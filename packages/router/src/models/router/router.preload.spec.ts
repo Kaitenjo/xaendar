@@ -2,11 +2,11 @@
 import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { FakeNavigation } from '../../testing';
 import type { GuardContext } from '../../types/guard.type';
 import type { Preload } from '../../types/preload.type';
 import type { Route } from '../../types/route.type';
-import { withGuards } from '../../features/guards/guards.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
 
@@ -29,7 +29,7 @@ let navigation: FakeNavigation;
 async function start(routes: readonly Route[], path = '/'): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot([{ token: API, value: { user: id => Promise.resolve(`user ${id}`) } }, ...provideRouter(routes, withGuards())]);
+  await provideRoot([{ token: API, value: { user: id => Promise.resolve(`user ${id}`) } }, ...provideRouter(routes, withPreloads())]);
   return inject(document, Router);
 }
 

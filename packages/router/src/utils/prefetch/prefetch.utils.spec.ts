@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { withGuards } from '../../features/guards/guards.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { PREFETCH, Router } from '../../models/router/router.model';
 import type { GuardContext } from '../../types/guard.type';
 import { startRouter } from '../../testing';
@@ -75,7 +75,7 @@ describe('prefetch', () => {
       using app = await startRouter([
         { path: '', component: Page },
         { path: 'users/:id', load, preload: { user }, canMatch: [() => true], canActivate: [canActivate] }
-      ], { features: [withGuards()] });
+      ], { features: [withPreloads()] });
 
       // the code alone without the option
       await prefetch(app.router, '/users/42');
@@ -108,7 +108,7 @@ describe('prefetch', () => {
       }));
       using app = await startRouter([
         { path: 'users', component: Page, preload: { layout }, children: [{ path: '', component: Page }, { path: 'tab', component: Page, preload: { tab } }] }
-      ], { url: '/users', features: [withGuards()] });
+      ], { url: '/users', features: [withPreloads()] });
       expect(layout).toHaveBeenCalledTimes(1);
 
       const prefetched = prefetch(app.router, '/users/tab', { preloads: true });
@@ -132,7 +132,7 @@ describe('prefetch', () => {
         { path: 'page', component: Page, canMatch: [() => admin], preload: { value } },
         { path: 'page', component: Page, preload: { value } }
       ];
-      using app = await startRouter(routes, { features: [withGuards()] });
+      using app = await startRouter(routes, { features: [withPreloads()] });
       const { router } = app;
       let calls = 0;
       const refetched = async (navigate: () => Promise<unknown>, back = true): Promise<void> => {
@@ -190,7 +190,7 @@ describe('prefetch', () => {
         { path: '', component: Page },
         { path: 'page', component: Page, preload: { value } },
         { path: 'thrown', component: Page, preload: { thrown } }
-      ], { features: [withGuards()] });
+      ], { features: [withPreloads()] });
 
       await expect(prefetch(app.router, '/page', { preloads: true })).resolves.toBeUndefined();
       await expect(prefetch(app.router, '/thrown', { preloads: true })).resolves.toBeUndefined();
@@ -216,7 +216,7 @@ describe('prefetch', () => {
         { path: 'slow', component: Page, preload: { slow } },
         { path: 'old', redirectTo: '/target' },
         { path: 'target', component: Page, preload: { target } }
-      ], { features: [withGuards()] });
+      ], { features: [withPreloads()] });
 
       await prefetch(app.router, '/old', { preloads: true });
       expect(target).not.toHaveBeenCalled();
@@ -238,7 +238,7 @@ describe('prefetch', () => {
         void prefetch(inject(Router), '/target', { preloads: true });
         return true;
       });
-      using early = await startRouter([{ path: '', component: Page, canActivate: [asked] }, { path: 'target', component: Page, preload: { target } }], { features: [withGuards()] });
+      using early = await startRouter([{ path: '', component: Page, canActivate: [asked] }, { path: 'target', component: Page, preload: { target } }], { features: [withPreloads()] });
       expect(asked).toHaveBeenCalledTimes(1);
       expect(early.router.path()).toBe('/');
       expect(target).not.toHaveBeenCalled();
@@ -252,7 +252,7 @@ describe('prefetch', () => {
         { path: '', component: Page },
         { path: 'now', component: Page, preload: { now } },
         { path: 'later', component: Page, preload: { later } }
-      ], { features: [withGuards()] });
+      ], { features: [withPreloads()] });
       const kept = (app.router as unknown as { _prefetched: Map<string, unknown> })._prefetched;
 
       const reader = new Signal.Computed(() => {
@@ -283,7 +283,7 @@ describe('prefetch', () => {
         { path: '', component: Page },
         { path: 'broken', component: Page, preload: { value: () => { if (fail) { throw new Error('down'); } return 1; } }, errorComponent: Page },
         { path: 'users/:id', component: Page, preload: { user } }
-      ], { features: [withGuards()] });
+      ], { features: [withPreloads()] });
 
       await prefetch(app.router, '/users/2', { preloads: true });
       await app.router.refresh();
@@ -308,7 +308,7 @@ describe('prefetch', () => {
         { path: '', component: Page },
         { path: 'slow', component: Page, preload: { slow } },
         { path: 'other', component: Page }
-      ], { features: [withGuards()] });
+      ], { features: [withPreloads()] });
 
       const prefetched = prefetch(app.router, '/slow', { preloads: true });
       const first = app.router.navigate('/slow');

@@ -75,7 +75,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 **Design** (decided with the owner, 2026-12-15).
 - `@xaendar/router` depends on `@xaendar/di`, never on `core`: its state is made of the global TC39 `Signal.State` and
   `Signal.Computed` (installed by `loadSignals()`), exposed as callable getters as core's signals are.
-- Routes are data (`defineRoutes`), given to the root by `provideRouter(routes, ...features)` spread into `provideRoot`; each part beyond matching and navigating is a feature bundled only when given (`withGuards()`, `withAnnouncer()`, `withErrorComponent()`, `withTitle()`, `withHead()`, `withViewTransitions()`).
+- Routes are data (`defineRoutes`), given to the root by `provideRouter(routes, ...features)` spread into `provideRoot`; each part beyond matching and navigating is a feature bundled only when given (`withGuards()`, `withPreloads()`, `withAnnouncer()`, `withErrorComponent()`, `withTitle()`, `withHead()`, `withViewTransitions()`).
 - The Navigation API only (Baseline 2026): its `navigate` event intercepts the links, back/forward and the reloads,
   scroll and focus included; no History API fallback, no hash mode (real paths only).
 - A routed component reads `router.params()`, `router.query()`, `router.data()`: a change of query or of path params

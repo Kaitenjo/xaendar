@@ -4,9 +4,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { notFound } from '../../utils/not-found/not-found.utils';
-import { withGuards } from '../../features/guards/guards.feature';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
 import { withHead } from '../../features/head/head.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { withTitle } from '../../features/title/title.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
@@ -86,7 +86,7 @@ async function render(url: string | undefined, options: { base?: string, signal?
   documents.push(document);
   // each page is its own request: the root gets the providers of its table
   resetRoot();
-  provideRoot([...provideRouter(options.routes ?? ROUTES, withGuards(), ...(options.features ?? [])), ...(options.providers ?? [])] as never);
+  provideRoot([...provideRouter(options.routes ?? ROUTES, withPreloads(), ...(options.features ?? [])), ...(options.providers ?? [])] as never);
   await (globalThis as unknown as Record<symbol, (node: object, run: (fn: () => unknown) => unknown) => unknown>)[CONNECTED](document, fn => fn());
   return { document, page: served, router: inject(document as unknown as Node, Router) };
 }
@@ -385,7 +385,7 @@ describe('Router on the server', () => {
     const document: ServerDocument = { nodeType: 9, parentNode: null, [PAGE]: served };
     documents.push(document);
     resetRoot();
-    provideRoot(provideRouter(routes, withGuards()) as never);
+    provideRoot(provideRouter(routes, withPreloads()) as never);
     await expect((globalThis as unknown as Record<symbol, (node: object, run: (fn: () => unknown) => unknown) => unknown>)[CONNECTED](document, fn => fn())).rejects.toThrow('down');
     expect(served.headers).toEqual({ 'retry-after': '120' });
     // no response in the pages of a table whose guards give none

@@ -7,7 +7,7 @@ import type { RouterFeature } from '../../types/router-feature.type';
 import { findBase, normalizeBases } from '../../utils/bases/bases.utils';
 import { encodePath } from '../../utils/match/match.utils';
 import { andThen, isThenable } from '../../utils/maybe-async/maybe-async.utils';
-import { withGuards } from '../guards/guards.feature';
+import { guarded } from '../guards/guards.feature';
 
 /**
  * Extends the router with several bases, one per variant of the application, the one shown changing in place.
@@ -19,9 +19,7 @@ import { withGuards } from '../guards/guards.feature';
  * @returns The class following the navigations to every base.
  */
 function rebased(Base: typeof Router): typeof Router {
-  const Guarded = '_decide' in Base.prototype ? Base : withGuards().extend!(Base);
-
-  return class RebasingRouter extends Guarded {
+  return class RebasingRouter extends guarded(Base) {
     /**
      * Whether the URLs of every base are pages of this document: `false` when neither its base nor its first URL is
      * of one given, the browser then loading the document of the others; `undefined` before the router starts and on

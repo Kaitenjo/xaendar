@@ -14,7 +14,7 @@ const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const { inject, provideRoot } = await import('@xaendar/di');
 // the outlet extends the `HTMLElement` of the server DOM: imported once it is installed, as an entry of the server does
-const { defineRouterOutlet, provideRouter, withGuards, withHead, withRouteProviders, withTitle } = await import('@xaendar/router');
+const { defineRouterOutlet, provideRouter, withHead, withPreloads, withRouteProviders, withTitle } = await import('@xaendar/router');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { CustomElement } = core;
 const { _defineServerRender } = ssr;
@@ -93,7 +93,7 @@ beforeAll(async () => {
     { path: 'shop', component: ShopElement, providers: [ShopStore], preload: { store: ({ inject }) => inject(ShopStore).id } },
     { path: 'old', redirectTo: '/admin/users' },
     { path: '**', component: MissingElement, status: 404 }
-  ], withGuards(), withRouteProviders(), withTitle(title => `${title} · Shop`), withHead(({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: `https://shop.example${path}` }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] }))));
+  ], withPreloads(), withRouteProviders(), withTitle(title => `${title} · Shop`), withHead(({ path, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: `https://shop.example${path}` }], meta: [{ property: 'og:title', content: title ?? 'Shop' }] }))));
 });
 
 describe('renderPage with @xaendar/router', () => {

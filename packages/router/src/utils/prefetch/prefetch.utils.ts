@@ -7,7 +7,7 @@ import type { RouteTarget } from '../../types/route-path.type';
 export type PrefetchOptions = {
   /**
    * Whether the routes also preload their values (their `preload`), which the navigation to the URL then takes
-   * instead of calling them again: only with `withGuards()`. No guard is called first: never for a preload relying on
+   * instead of calling them again: only with `withPreloads()`. No guard is called first: never for a preload relying on
    * a guard of its route to have let the user in. `false` by default.
    */
   readonly preloads?: boolean;

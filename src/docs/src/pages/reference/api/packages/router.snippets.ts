@@ -621,7 +621,7 @@ export const PRELOAD_KEEP: SourceFile = {
   name: 'main.ts',
   lang: 'ts',
   code: `import { provideRoot } from '@xaendar/di';
-import { defineRouterOutlet, provideRouter, withGuards, withPreloadCache } from '@xaendar/router';
+import { defineRouterOutlet, provideRouter, withPreloadCache, withPreloads } from '@xaendar/router';
 import { loadSignals } from '@xaendar/signals';
 import { doc, user } from './app/app.preloads';
 
@@ -633,7 +633,7 @@ await provideRoot(provideRouter(
     // Reused while the entry stays in the history
     { path: 'docs/:page', load: () => import('./app/doc-page.xd.component').then(module => module.DocPageComponent), preload: { doc }, preloadKeep: true }
   ],
-  withGuards(),
+  withPreloads(),
   withPreloadCache()
 ));
 defineRouterOutlet();
@@ -783,7 +783,7 @@ export const routes = defineRoutes([
   }
 ]);
 
-// main.ts, for the routes declaring none: provideRouter(routes, withGuards(), withErrorComponent(AppErrorPageComponent))`
+// main.ts, for the routes declaring none: provideRouter(routes, withPreloads(), withErrorComponent(AppErrorPageComponent))`
 };
 
 /**
@@ -924,8 +924,25 @@ import { loadSignals } from '@xaendar/signals';
 import { routes } from './app/app.routes';
 
 loadSignals();
-// The routes declare canActivate, redirectTo or preload: without withGuards() the router refuses to start
+// The routes declare canActivate or redirectTo: without withGuards() the router refuses to start
 await provideRoot(provideRouter(routes, withGuards(), withAnnouncer()));
+defineRouterOutlet();`
+};
+
+/**
+ * The snippet `main.ts` of a router whose routes declare preloads, shown by the API reference of router.
+ */
+export const PRELOADED_MAIN: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter, withAnnouncer, withPreloads } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+import { routes } from './app/app.routes';
+
+loadSignals();
+// The routes declare a preload: without withPreloads(), which includes withGuards(), the router refuses to start
+await provideRoot(provideRouter(routes, withPreloads(), withAnnouncer()));
 defineRouterOutlet();`
 };
 
@@ -965,12 +982,12 @@ loadServerDom();
 
 const { renderPage, renderToStream } = await import('@xaendar/ssr');
 const { provideRoot } = await import('@xaendar/di');
-const { defineRouterOutlet, provideRouter, withGuards } = await import('@xaendar/router');
+const { defineRouterOutlet, provideRouter, withPreloads } = await import('@xaendar/router');
 const { routes } = await import('./app.routes');
 const { AppComponent } = await import('./app/app.xd.component');
 
 // The same routes, features and providers as main.ts: each page gets its own router, started on the URL of the request
-await provideRoot(provideRouter(routes, withGuards()));
+await provideRoot(provideRouter(routes, withPreloads()));
 defineRouterOutlet();
 
 export function render(url: string, request?: Request): Promise<RenderedPage> {
@@ -1030,13 +1047,13 @@ export const GUARD_TRACE: SourceFile = {
   name: 'main.ts',
   lang: 'ts',
   code: `import { provideRoot } from '@xaendar/di';
-import { defineRouterOutlet, provideRouter, withGuards, withGuardTrace } from '@xaendar/router';
+import { defineRouterOutlet, provideRouter, withGuardTrace, withPreloads } from '@xaendar/router';
 import { loadSignals } from '@xaendar/signals';
 import { routes } from './app/app.routes';
 
 loadSignals();
 // Only while developing: the production build leaves the feature out
-await provideRoot(provideRouter(routes, withGuards(), ...(import.meta.env.DEV ? [withGuardTrace()] : [])));
+await provideRoot(provideRouter(routes, withPreloads(), ...(import.meta.env.DEV ? [withGuardTrace()] : [])));
 defineRouterOutlet();
 
 // The console, for a link to /admin/users the guard of /admin sends to the login:

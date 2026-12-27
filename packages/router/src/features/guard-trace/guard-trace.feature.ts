@@ -92,7 +92,7 @@ function describe(command: unknown): string {
  * bundled then.
  *
  * @param report - Receives each answer, the console by default.
- * @returns The feature, for `provideRouter`, next to `withGuards()`.
+ * @returns The feature, for `provideRouter`, next to `withGuards()` or `withPreloads()`.
  * @example
  * provideRouter(routes, withGuards(), ...(import.meta.env.DEV ? [withGuardTrace()] : []));
  * // [router] /admin/users: canActivate of "/admin" → redirect "/login" (12 ms)

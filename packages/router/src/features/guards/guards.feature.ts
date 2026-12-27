@@ -1,7 +1,6 @@
-import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, PREFETCH, REVERT, type Allowed, type Preloaded, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
+import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, REVERT, type Allowed, type ContextOf, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import type { GuardContext, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
-import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
@@ -9,36 +8,11 @@ import type { RouterFeature } from '../../types/router-feature.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
-import { sameList, sameRecord } from '../../utils/equality/equality.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { firstValues } from '../../utils/query/query.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
-
-/**
- * How long the values `prefetch()` preloaded wait for the navigation taking them, in milliseconds: a link hovered is
- * followed at once or not at all.
- */
-const PREFETCH_LIFE = 30_000;
-
-/**
- * The values `prefetch()` made the routes of an URL preload.
- */
-type Prefetched = {
-  /**
-   * When they were asked for, as `performance.now()` tells it.
-   */
-  readonly time: number;
-  /**
-   * The routes they were preloaded for, matched without calling a guard: the navigation may match others.
-   */
-  readonly match: RouteMatch;
-  /**
-   * The values, by record.
-   */
-  readonly values: Promise<Preloaded>;
-};
 
 /**
  * Lists the routes leading to a record, from the root of the table to its own.
@@ -62,7 +36,7 @@ function routesTo(record: RouteRecord): readonly Route[] {
  * @param from - The page shown.
  * @returns How many, none when an error page is shown.
  */
-function sharedRecords(match: RouteMatch, from: RouterState): number {
+export function sharedRecords(match: RouteMatch, from: RouterState): number {
   const { records } = match;
   const previous = from.match.records;
   let shared = 0;
@@ -84,7 +58,7 @@ function sharedRecords(match: RouteMatch, from: RouterState): number {
  * @param shared - How many routes they share (see {@link sharedRecords}).
  * @returns How many.
  */
-function keptRecords(match: RouteMatch, from: RouterState, shared: number): number {
+export function keptRecords(match: RouteMatch, from: RouterState, shared: number): number {
   const { records, params } = match;
   const previous = from.match.params;
   for (let i = 0; i < shared; i++) {
@@ -100,83 +74,41 @@ function keptRecords(match: RouteMatch, from: RouterState, shared: number): numb
 }
 
 /**
- * Extends the router with the guards, the redirects and the preloads of its routes.
+ * Starts the guarding of a navigation.
+ *
+ * @param from - The page it starts from.
+ * @param type - The type of the navigation.
+ * @param force - Whether the elements of the routes are created again.
+ * @param signal - Aborted when another navigation supersedes it.
+ * @param entry - The `id` of the history entry a move in the history goes to.
+ * @returns The guarding.
+ */
+export function startRun(from: RouterState, type: Run['type'], force: boolean, signal: AbortSignal, entry?: string): Run {
+  return {
+    type,
+    force,
+    signal,
+    from,
+    deactivated: new Set(),
+    hops: [],
+    entry,
+    replace: type === 'replace' || type === 'reload' || type === 'initial'
+  };
+}
+
+/**
+ * Extends the router with the guards and the redirects of its routes, once: the features relying on them
+ * (`withPreloads()`, `withBases()`) bring them to an application giving no `withGuards()`.
  *
  * @param Base - The class of the router.
- * @returns The class running them.
+ * @returns The class running them, the one given when it does already.
  */
-function guarded(Base: typeof Router): typeof Router {
+export function guarded(Base: typeof Router): typeof Router {
+  if ('_decide' in Base.prototype) {
+    return Base;
+  }
+
   return class GuardedRouter extends Base {
-    protected override readonly _guards = true;
-    /**
-     * The values `prefetch()` made the routes of an URL preload, by path and query: a navigation there takes them
-     * instead of calling the preloads again (see {@link Prefetched}).
-     */
-    protected readonly _prefetched = new Map<string, Prefetched>();
-
-    public override [PREFETCH](target: string | URL, preloads: boolean): Promise<unknown> | undefined {
-      const loading = super[PREFETCH](target, preloads);
-      if (!loading || !preloads) {
-        return loading;
-      }
-
-      const from = this._state.get();
-      if (from === INITIAL_STATE) {
-        return loading;
-      }
-
-      const url = typeof target === 'string' ? new URL(this.href(target), this._origin) : target;
-      const path = this._pathOf(url)!;
-      const key = path + url.search;
-      const prefetched = this._prefetched;
-      // what was preloaded too long ago is never taken (`_apply` drops what was preloaded from another page)
-      for (const [other, { time }] of prefetched) {
-        if (performance.now() - time > PREFETCH_LIFE) {
-          prefetched.delete(other);
-        }
-      }
-
-      let entry = prefetched.get(key);
-      if (!entry) {
-        const run = this._run('push', false, new AbortController().signal);
-        const context = this._context(run, url, path, undefined);
-        const match = matchGuarded(this._records, path) as RouteMatch;
-        const first = keptRecords(match, from, sharedRecords(match, from));
-        let values: MaybeAsync<Preloaded>;
-        try {
-          values = this._preload(run, match, first, url.search, record => context(record, match.params, match.records));
-        } catch {
-          // the navigation calls the preloads itself, and shows what they throw
-          return loading;
-        }
-
-        // values there at once are not kept: the navigation gets them as fast, and stays synchronous
-        if (!isThenable(values)) {
-          return loading;
-        }
-
-        // a navigation taking them calls the preloads itself when they failed
-        const pending = Promise.resolve(values);
-        pending.catch(ignore);
-        prefetched.set(key, entry = { time: performance.now(), match, values: pending });
-      }
-
-      return Promise.all([loading, entry.values]);
-    }
-
-    /**
-     * Drops what `prefetch()` preloaded from the page left: which routes preload again depends on the page shown.
-     */
-    protected override _apply(...shown: Parameters<Router['_apply']>): void {
-      this._prefetched.clear();
-      super._apply(...shown);
-    }
-
-    public override [Symbol.dispose](): void {
-      this._prefetched.clear();
-      super[Symbol.dispose]();
-    }
-
     /**
      * Shows the first URL of the document once guarded as any navigation, or as the server decided it (see
      * `decidedByServer`): refused it shows no route, redirected it replaces its entry.
@@ -197,7 +129,7 @@ function guarded(Base: typeof Router): typeof Router {
       }
 
       const controller = this._pending = new AbortController();
-      const guarded = attempt(() => this._decide(this._run('initial', false, controller.signal), url, data));
+      const guarded = attempt(() => this._decide(startRun(this._state.get(), 'initial', false, controller.signal), url, data));
       return Promise.resolve(guarded).then(
         result => {
           if (controller.signal.aborted) {
@@ -245,7 +177,7 @@ function guarded(Base: typeof Router): typeof Router {
         return super._serve(page, url);
       }
 
-      const run = this._run('initial', false, page.signal ?? new AbortController().signal);
+      const run = startRun(this._state.get(), 'initial', false, page.signal ?? new AbortController().signal);
       const result = await attempt(() => this._decide(run, url, undefined));
       if (result !== BLOCKED && result.redirected) {
         page.status ??= run.status ?? 302;
@@ -315,7 +247,7 @@ function guarded(Base: typeof Router): typeof Router {
       const end = (): void => this._end(pending);
       const controller = this._pending = new AbortController();
       // a move in the history may reuse the values its entry showed
-      const run = this._run(navigationType, force, controller.signal, navigationType === 'traverse' ? event.destination.id : undefined);
+      const run = startRun(this._state.get(), navigationType, force, controller.signal, navigationType === 'traverse' ? event.destination.id : undefined);
       const guarded = attempt(() => this._decide(run, url, data));
       if (!isThenable(guarded) && guarded !== BLOCKED && !guarded.redirected) {
         this._pending = undefined;
@@ -512,33 +444,10 @@ function guarded(Base: typeof Router): typeof Router {
 
 
     /**
-     * Starts the guarding of a navigation.
-     *
-     * @param type - The type of the navigation.
-     * @param force - Whether the elements of the routes are created again.
-     * @param signal - Aborted when another navigation supersedes it.
-     * @param entry - The `id` of the history entry a move in the history goes to.
-     * @returns The guarding.
-     */
-    protected _run(type: NavigationType | 'initial', force: boolean, signal: AbortSignal, entry?: string): Run {
-      return {
-        type,
-        force,
-        signal,
-        from: this._state.get(),
-        deactivated: new Set(),
-        hops: [],
-        entry,
-        replace: type === 'replace' || type === 'reload' || type === 'initial'
-      };
-    }
-
-
-    /**
      * Calls the guards of a navigation to an URL: the `canMatch` ones of the routes its path reaches, the `canDeactivate`
      * ones of the routes it leaves (the innermost first), then the `canActivate` ones of the routes it enters, or keeps
-     * with other parameters, and of the ones below (the outermost first), following the redirects. None for a change of the query or the fragment alone, which runs only the preloads of the
-     * routes whose `preloadOn` names what changed.
+     * with other parameters, and of the ones below (the outermost first), following the redirects. None for a change of
+     * the query or the fragment alone. Once they let it go, `withPreloads()` gives the values of its routes.
      *
      * @param run - The guarding.
      * @param url - The URL.
@@ -571,9 +480,9 @@ function guarded(Base: typeof Router): typeof Router {
      * @param url - The URL guarded.
      * @param path - Its path.
      * @param data - The data of its entry.
-     * @returns Makes the context of a route, given the parameters matched.
+     * @returns Makes the context of a route.
      */
-    protected _context(run: Run, url: URL, path: string, data: unknown): (record: RouteRecord, params: Readonly<Record<string, string>>, matched?: readonly RouteRecord[]) => GuardContext {
+    protected override _context(run: Run, url: URL, path: string, data: unknown): ContextOf {
       const { from } = run;
       let target: string | undefined;
       let query: Readonly<Record<string, string>>;
@@ -603,48 +512,6 @@ function guarded(Base: typeof Router): typeof Router {
         signal: run.signal,
         request: this._server?.request,
         response: this._response
-      });
-    }
-
-
-    /**
-     * Runs the preloads of the routes shown again, as a reload does, keeping their elements: no guard is called, and the
-     * values replace the ones of `preloaded()` once they are all loaded. What `prefetch()` preloaded is dropped, older than
-     * what it loads, even when it shows no page (an error page, before the first navigation).
-     *
-     * @returns A promise of `done`, or of `cancelled` when a navigation began meanwhile, rejected with what a preload
-     *   throws, the page and its values kept.
-     */
-    public override refresh(): Promise<NavigationOutcome> {
-      this._prefetched.clear();
-      const from = this._state.get();
-      if (from === INITIAL_STATE || from.failure || !this._navigation) {
-        return super.refresh();
-      }
-
-      this._pending?.abort();
-      const controller = this._pending = new AbortController();
-      const url = new URL(from.href);
-      const pending = this._begin(url, 'reload');
-      const run = this._run('reload', true, controller.signal);
-      const context = this._context(run, url, from.path, from.data);
-      const loaded = attempt(() => this._preload(run, from.match, 0, from.search, record => context(record, from.match.params, from.match.records)));
-      return new Promise<NavigationOutcome>((resolve, reject) => {
-        // a navigation, another refresh or `cancel` ends it at once, whatever its preloads still wait for
-        controller.signal.addEventListener('abort', () => resolve('cancelled'), { once: true });
-        Promise.resolve(loaded).then(
-          preloads => {
-            // never once aborted, by a navigation setting the state first: `_preload` then throws
-            this._apply(url, from.path, from.data, from.match, undefined, false, { match: from.match, preloads });
-            resolve('done');
-          },
-          (error: unknown) => reject(error instanceof Blamed ? error.error : error)
-        );
-      }).finally(() => {
-        this._end(pending);
-        if (this._pending === controller) {
-          this._pending = undefined;
-        }
       });
     }
 
@@ -684,18 +551,20 @@ function guarded(Base: typeof Router): typeof Router {
     protected _guard(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
       const path = this._pathOf(url)!;
       const { from } = run;
+      const context = this._context(run, url, path, data);
+      const allow = (match: RouteMatch, kept: number): MaybeAsync<Allowed> => andThen(
+        this._values?.(run, url, data, match, kept, context) ?? NO_PRELOADS,
+        (preloads): Allowed => ({ url, data, match, preloads, force: run.force, redirected: run.hops.length > 0, replace: run.replace })
+      );
       // nothing is shown before the first navigation, whatever the path of the initial state, nor for a first URL out of
       // the base, whose path `/` is no path of the application; an error page shown is tried again, whatever changed
-      const same = !run.force && from !== INITIAL_STATE && !from.failure && path === from.path && this._pathOf(new URL(from.href)) !== undefined;
-      // but the preloads of the routes shown that depend on what changed of the query, which run again, alone
-      if (same && !from.match.records.some(record => queryChanged(record, from.search, url.search))) {
-        return { url, data, match: from.match, preloads: from.preloads, force: false, redirected: run.hops.length > 0, replace: run.replace };
+      if (!run.force && from !== INITIAL_STATE && !from.failure && path === from.path && this._pathOf(new URL(from.href)) !== undefined) {
+        // the same path is the same match, whose guards answered already
+        return allow(from.match, from.match.records.length);
       }
 
-      const context = this._context(run, url, path, data);
       const shown = path + url.search + url.hash;
-      // the same path is the same match: no route is tried again
-      const matched = same ? from.match : matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, params)))), run.signal)));
+      const matched = matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, params)))), run.signal)));
       return andThen(matched, match => {
         if (match instanceof Redirection) {
           return this._redirect(run, url, data, match.target, match.static, match.status);
@@ -742,141 +611,11 @@ function guarded(Base: typeof Router): typeof Router {
 
         return andThen(this._sequence(checks, run.signal), answer => {
           if (answer === true) {
-            const preload = (): MaybeAsync<Preloaded> => this._preload(run, match, kept, url.search, (record: RouteRecord) => context(record, params, records));
-            // what `prefetch()` preloaded for this URL from this page, unless the navigation carries what the preloads
-            // would read (its data) or asks for them again (`force`, a reload)
-            const key = path + url.search;
-            const ready = this._prefetched.get(key);
-            let loaded: MaybeAsync<Preloaded>;
-            if (ready && !run.force && data === undefined && performance.now() - ready.time <= PREFETCH_LIFE && sameList(ready.match.records, records) && sameRecord(ready.match.params, params)) {
-              this._prefetched.delete(key);
-              loaded = ready.values.then(
-                values => {
-                  if (run.signal.aborted) {
-                    throw ABORTED;
-                  }
-
-                  return values;
-                },
-                () => {
-                  if (run.signal.aborted) {
-                    throw ABORTED;
-                  }
-
-                  return preload();
-                }
-              );
-            } else {
-              loaded = preload();
-            }
-
-            return andThen(loaded, (preloads): Allowed => (
-              { url, data, match, preloads, force: run.force, redirected: run.hops.length > 0, replace: run.replace }
-            ));
+            return allow(match, kept);
           }
 
           return answer === false ? BLOCKED : this._redirect(run, url, data, answer, false);
         });
-      });
-    }
-
-
-    /**
-     * Loads the values the routes of a match preload, all at once: the routes entered, and the routes kept whose
-     * parameters (of their segments and of their parents') changed or whose `preloadOn` names what changed of the query, or
-     * all with `force` and reloads; the other routes keep
-     * the values they preloaded.
-     *
-     * @param run - The guarding.
-     * @param match - The match.
-     * @param first - The index of the first record entered, or kept with other parameters.
-     * @param search - The query of the destination.
-     * @param context - Makes the context of the preloads of a record.
-     * @returns The values preloaded by record: at once when none runs or all answer at once, else a promise.
-     */
-    protected _preload(run: Run, match: RouteMatch, first: number, search: string, context: (record: RouteRecord) => GuardContext): MaybeAsync<Preloaded> {
-      const { from } = run;
-      const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
-      const pending: Promise<unknown>[] = [];
-      // what each route preloading gives the ones below it: its values, and what they still wait for
-      const above: { readonly values: Readonly<Record<string, unknown>>, readonly waited: Promise<unknown>[] }[] = [];
-      // a route preloading again makes the ones below it preload again: their values may derive from its own
-      let fresh = false;
-      try {
-        match.records.forEach((record, index) => {
-          if (!record.preload.length) {
-            return;
-          }
-
-          const previous = from.preloads.get(record);
-          if (previous && index < first && !queryChanged(record, from.search, search)) {
-            preloads.set(record, previous);
-            above.push({ values: previous, waited: [] });
-            return;
-          }
-
-          const reused = fresh ? undefined : this._reused(run, record);
-          if (reused) {
-            preloads.set(record, reused);
-            above.push({ values: reused, waited: [] });
-            return;
-          }
-
-          fresh = true;
-
-          const values: Record<string, unknown> = {};
-          const waited: Promise<unknown>[] = [];
-          const given = context(record);
-          const parents = above.slice();
-          const parent = (): Promise<Readonly<Record<string, unknown>>> => {
-            const merged = Promise.all(parents.flatMap(one => one.waited)).then(
-              () => Object.assign({}, ...parents.map(one => one.values)) as Readonly<Record<string, unknown>>,
-              (error: unknown) => {
-                // what the preload above threw, without the route `blame` names with it, as it does for every preload
-                throw (error as Blamed).error;
-              }
-            );
-            // a preload asking without waiting leaves no rejection unhandled: the route above reports its own error
-            merged.catch(ignore);
-            return merged;
-          };
-
-          above.push({ values, waited });
-          for (const [key, preload] of record.preload) {
-            const value = blame(record, match.params, () => this._call('preload', record, given.url, () => preload(given, parent), key));
-            if (isThenable(value)) {
-              const loading = Promise.resolve(value).then(result => {
-                values[key] = result;
-              });
-              waited.push(loading);
-              pending.push(loading);
-            } else {
-              values[key] = value;
-            }
-          }
-
-          preloads.set(record, values);
-        });
-      } catch (error) {
-        // a preload throwing at once leaves the ones already called pending: handled here, their rejection is no
-        // unhandled one, which would end the process of a server
-        for (const promise of pending) {
-          promise.catch(ignore);
-        }
-
-        throw error;
-      }
-
-      if (!pending.length) {
-        return preloads;
-      }
-
-      return Promise.all(pending).then(() => {
-        if (run.signal.aborted) {
-          throw ABORTED;
-        }
-
-        return preloads;
       });
     }
 
@@ -985,41 +724,13 @@ function guarded(Base: typeof Router): typeof Router {
 /**
  * The feature of {@link withGuards}, one for every router.
  */
-/**
- * Tells whether the preloads of a route depend on what changed between two queries: its `preloadOn` is `true` and they
- * differ, or names a key whose values, all of them in their order, do.
- *
- * @param record - The record of the route.
- * @param from - The query left, as the URL holds it.
- * @param to - The query of the destination.
- * @returns Whether its preloads run again.
- */
-function queryChanged(record: RouteRecord, from: string, to: string): boolean {
-  const on = record.preloadOn;
-  if (!on || from === to) {
-    return false;
-  }
-
-  if (on === true) {
-    return true;
-  }
-
-  const left = new URLSearchParams(from);
-  const reached = new URLSearchParams(to);
-  return on.some(key => {
-    const values = left.getAll(key);
-    const others = reached.getAll(key);
-    return values.length !== others.length || values.some((value, index) => value !== others[index]);
-  });
-}
-
 const GUARDS: RouterFeature = { order: 0, extend: guarded };
 
 /**
- * Makes the router run the guards (`canMatch`, `canActivate`, `canDeactivate`), the redirects (`redirectTo`) and the
- * preloads (`preload`) of its routes. A table declaring one without it is refused when the router starts, with a
- * `TypeError`: a guard left out would let everything in. An application whose routes declare none leaves it out, and
- * bundles none of it.
+ * Makes the router run the guards (`canMatch`, `canActivate`, `canDeactivate`) and the redirects (`redirectTo`) of its
+ * routes. A table declaring one without it is refused when the router starts, with a `TypeError`: a guard left out would
+ * let everything in. An application whose routes declare none leaves it out, and bundles none of it; one whose routes
+ * preload values gives `withPreloads()`, which includes it.
  *
  * @returns The feature, for `provideRouter`.
  * @example

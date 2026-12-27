@@ -6,8 +6,8 @@ import { defineRouterOutlet, ROUTER_OUTLET_TAG, type RouterOutlet } from '../../
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { notFound } from '../../utils/not-found/not-found.utils';
-import { withGuards } from '../../features/guards/guards.feature';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { ELEMENTS, ErrorView, Router, VIEWS } from './router.model';
@@ -33,7 +33,7 @@ let navigation: FakeNavigation;
 async function start(routes: readonly Route[], path = '/', ...features: readonly RouterFeature[]): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(routes, withGuards(), ...features));
+  await provideRoot(provideRouter(routes, withPreloads(), ...features));
   return inject(document, Router);
 }
 

@@ -3,7 +3,7 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startRouter, type RouterHarness } from '../../testing';
 import type { Route } from '../../types/route.type';
-import { withGuards } from '../guards/guards.feature';
+import { withPreloads } from '../preloads/preloads.feature';
 import { withPreloadCache } from './preload-cache.feature';
 
 class ListPage extends HTMLElement {}
@@ -22,7 +22,7 @@ let now = 0;
  * @returns The harness.
  */
 async function start(routes: readonly Route[], url = '/'): Promise<RouterHarness> {
-  app = await startRouter(routes, { url, features: [withGuards(), withPreloadCache()] });
+  app = await startRouter(routes, { url, features: [withPreloads(), withPreloadCache()] });
   return app;
 }
 

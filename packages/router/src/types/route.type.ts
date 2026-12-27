@@ -99,10 +99,11 @@ export type ViewRoute = RouteBase & {
    */
   readonly canDeactivate?: readonly CanDeactivate[];
   /**
-   * The values loaded before the route is shown, by key, read with `router.preloaded()`: the navigation waits for them,
-   * after its guards, the previous page shown meanwhile. Called again when the parameters of the path change, with
-   * `force` and on a reload, never for a change of the fragment alone, nor of the query unless `preloadOn` names it.
-   * All the preloads of a navigation run at once: a nested route does not see the values of its parent.
+   * The values loaded before the route is shown, with `withPreloads()`, by key, read with `router.preloaded()`: the
+   * navigation waits for them, after its guards, the previous page shown meanwhile. Called again when the parameters of
+   * the path change, with `force` and on a reload, never for a change of the fragment alone, nor of the query unless
+   * `preloadOn` names it. All the preloads of a navigation run at once: one needing the values of the routes above asks
+   * for them with its second argument (see `Preload`).
    */
   readonly preload?: Preloads;
   /**

@@ -10,5 +10,5 @@ import type { RouterFeature } from '../../types/router-feature.type';
  * provideRouter(routes, withTitle(title => `${title} · Acme`));
  */
 export function withTitle(title: (title: string) => string): RouterFeature {
-  return { order: 4, options: { title } };
+  return { order: 14, options: { title } };
 }

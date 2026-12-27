@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { startRouter } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { withErrorComponent } from '../error-component/error-component.feature';
-import { withGuards } from '../guards/guards.feature';
+import { withPreloads } from '../preloads/preloads.feature';
 import { withFocus } from './focus.feature';
 
 /**
@@ -52,7 +52,7 @@ beforeAll(() => {
 
 describe('withFocus()', () => {
   it('gives the focus to the heading of the page a navigation shows, found in its shadow root', async () => {
-    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus()] });
+    using app = await startRouter(ROUTES, { features: [withPreloads(), withFocus()] });
     // the first URL is the document's: nothing moved
     expect(document.activeElement).toBe(document.body);
 
@@ -64,7 +64,7 @@ describe('withFocus()', () => {
   });
 
   it('leaves the focus to the browser for the query, a fragment, the history and a reload', async () => {
-    using app = await startRouter(ROUTES, { url: '/users/1', features: [withGuards(), withFocus()] });
+    using app = await startRouter(ROUTES, { url: '/users/1', features: [withPreloads(), withFocus()] });
     const { navigation } = app;
 
     await app.navigate('/users/1?tab=posts');
@@ -80,7 +80,7 @@ describe('withFocus()', () => {
 
   it('takes a selector or a function, keeps the tabindex of an element that has one and gives a page without the element its autofocus or the document', async () => {
     {
-      using app = await startRouter(ROUTES, { features: [withGuards(), withFocus('main')] });
+      using app = await startRouter(ROUTES, { features: [withPreloads(), withFocus('main')] });
       await app.navigate('/users/1');
       const main = app.page()!.shadowRoot!.querySelector('main')!;
       expect(focused(app.page())).toBe(main);
@@ -113,7 +113,7 @@ describe('withFocus()', () => {
     }
 
     let target: Element | null | undefined;
-    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus(() => target)] });
+    using app = await startRouter(ROUTES, { features: [withPreloads(), withFocus(() => target)] });
     await app.navigate('/bare');
     expect(document.activeElement).toBe(document.body);
 
@@ -131,7 +131,7 @@ describe('withFocus()', () => {
   });
 
   it('takes the focus away from an element holding it itself in the shadow root of another one', async () => {
-    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus('main')] });
+    using app = await startRouter(ROUTES, { features: [withPreloads(), withFocus('main')] });
     // a focusable host (a button component) in the shadow root of a shell, which stays
     const shell = document.body.appendChild(document.createElement('div'));
     const button = shell.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
@@ -150,7 +150,7 @@ describe('withFocus()', () => {
     const reported = vi.fn();
     vi.stubGlobal('reportError', reported);
     const error = new Error('no shell');
-    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus(() => {
+    using app = await startRouter(ROUTES, { features: [withPreloads(), withFocus(() => {
       throw error;
     })] });
 
@@ -161,7 +161,7 @@ describe('withFocus()', () => {
   });
 
   it('moves nothing for a navigation showing nothing new, and focuses the page after an error page', async () => {
-    using app = await startRouter(ROUTES, { features: [withGuards(), withFocus(), withErrorComponent(Bare)] });
+    using app = await startRouter(ROUTES, { features: [withPreloads(), withFocus(), withErrorComponent(Bare)] });
     expect(await app.navigate('/blocked')).toBe('blocked');
     expect(document.activeElement).toBe(document.body);
 

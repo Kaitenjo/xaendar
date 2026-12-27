@@ -5,12 +5,23 @@ import { describe, expect, it } from 'vitest';
 /**
  * What each feature of `provideRouter` adds to the bundle: the class extending the router with it.
  */
-const FEATURES = { withGuards: 'GuardedRouter', withHead: 'HeadedRouter', withViewTransitions: 'AnimatedRouter', withAnnouncer: 'AnnouncingRouter', withServerPaths: 'LeavingRouter', withChunkReload: 'ReloadingRouter', withFocus: 'FocusingRouter', withPreloadCache: 'CachingRouter', withRouteProviders: 'ProvidingRouter', withBases: 'RebasingRouter' };
+const FEATURES = { withGuards: 'GuardedRouter', withPreloads: 'PreloadingRouter', withHead: 'HeadedRouter', withViewTransitions: 'AnimatedRouter', withAnnouncer: 'AnnouncingRouter', withServerPaths: 'LeavingRouter', withChunkReload: 'ReloadingRouter', withFocus: 'FocusingRouter', withPreloadCache: 'CachingRouter', withRouteProviders: 'ProvidingRouter', withBases: 'RebasingRouter' };
 
 /**
  * The argument of the features that need one.
  */
 const ARGUMENTS: Partial<Record<string, string>> = { withHead: '() => undefined', withBases: '{ en: "/en/" }' };
+
+/**
+ * The features bringing the guards: the values of a route load once they let the navigation go, and the change of base is
+ * the last of them.
+ */
+const GUARDING = ['withPreloads', 'withBases'];
+
+/**
+ * What the router keeps only to preload values.
+ */
+const PRELOAD_CODE = ['PreloadingRouter', '_preload', '_prefetched', 'PREFETCH_LIFE', 'queryChanged', 'preloadOn'];
 
 /**
  * What the router keeps only to render the page of a request on the server.
@@ -70,7 +81,7 @@ describe('the bundle of @xaendar/router', () => {
   it('holds the features an application gives only', async () => {
     const every = Object.values(FEATURES);
     const plain = await bundle(application());
-    expect(found(plain, [...every, '_decide', '_preload', '_settle', 'startViewTransition', 'aria-live', 'provideOn', 'createInjector'])).toEqual([]);
+    expect(found(plain, [...every, '_sequence', '_settle', ...PRELOAD_CODE, 'startViewTransition', 'aria-live', 'provideOn', 'createInjector'])).toEqual([]);
     expect(plain).toContain('Router = class');
     expect(found(plain, ['BATCHES', 'queueMicrotask(() => {\n      BATCHES'])).toEqual([]);
     expect(await bundle(`import { queryParam } from '@xaendar/router'; console.log(queryParam);`)).toContain('BATCHES');
@@ -78,12 +89,16 @@ describe('the bundle of @xaendar/router', () => {
     expect(await bundle(`import { back } from '@xaendar/router'; console.log(back);`)).toContain('navigation.back()');
     expect(found(plain, ['withBases', 'switchBase', 'enterBase', 'normalizeBases'])).toEqual([]);
     expect(await bundle(`import { switchBase } from '@xaendar/router'; console.log(switchBase);`)).not.toContain('RebasingRouter');
-    // the change of base is the last guard: `withBases()` brings the guards
     for (const [feature, name] of Object.entries(FEATURES)) {
-      expect(found(await bundle(application(`${feature}(${ARGUMENTS[feature] ?? ''})`)), every)).toEqual(feature === 'withBases' ? ['GuardedRouter', name] : [name]);
+      expect(found(await bundle(application(`${feature}(${ARGUMENTS[feature] ?? ''})`)), every)).toEqual(GUARDING.includes(feature) ? ['GuardedRouter', name] : [name]);
     }
 
-    expect(found(await bundle(application('withGuards()', 'withHead(() => undefined)', 'withViewTransitions()', 'withAnnouncer()', 'withFocus()', 'withPreloadCache()', 'withRouteProviders()', 'withBases({ en: "/en/" })', 'withServerPaths(\'logout\')', 'withChunkReload()', 'withTitle(title => title)', 'withErrorComponent(HTMLElement)')), every)).toEqual(every);
+    expect(found(await bundle(application('withGuards()', 'withPreloads()', 'withHead(() => undefined)', 'withViewTransitions()', 'withAnnouncer()', 'withFocus()', 'withPreloadCache()', 'withRouteProviders()', 'withBases({ en: "/en/" })', 'withServerPaths(\'logout\')', 'withChunkReload()', 'withTitle(title => title)', 'withErrorComponent(HTMLElement)')), every)).toEqual(every);
+  });
+
+  it('leaves the preloads out of an application whose routes only have guards and redirects', async () => {
+    expect(found(await bundle(application('withGuards()')), PRELOAD_CODE)).toEqual([]);
+    expect(found(await bundle(application('withPreloads()')), PRELOAD_CODE)).toEqual(PRELOAD_CODE);
   });
 
   it('leaves the rendering of a request out of the bundle of the browser', async () => {

@@ -42,7 +42,7 @@
     "members": {
       "on": "<p>Quando caricare. <code>hover</code>, il default: dopo che il puntatore è rimasto 80 ms sull’elemento, e subito quando prende il focus o un dito lo tocca. <code>visible</code>: appena l’elemento entra nella vista (un <code>IntersectionObserver</code>), una volta per connessione; da riservare ai pochi link che quasi tutti i lettori seguono.</p>",
       "to": "<p>Il target, come lo accetta <code>router.navigate()</code>, per un elemento senza <code>href</code> (una card con <code>@@routerLink</code>). <code>null</code>, il default, legge l’<code>href</code> dell’elemento.</p><p>Controllata rispetto alla tabella registrata come il <code>to</code> di <code>@@routerLink</code> (<a href=\"/it/reference/api/router/RouteTarget\"><code>RouteTarget</code></a>).</p>",
-      "preloads": "<p>Se le route precaricano anche i loro valori (<code>withGuards()</code>), che la navigazione poi prende: <code>false</code> per default. I loro preload girano prima di qualsiasi guard: da lasciare spento per una route il cui preload conta sulle sue guard.</p>"
+      "preloads": "<p>Se le route precaricano anche i loro valori (<a href=\"/it/reference/api/router/withPreloads\"><code>withPreloads()</code></a>), che la navigazione poi prende: <code>false</code> per default. I loro preload girano prima di qualsiasi guard: da lasciare spento per una route il cui preload conta sulle sue guard.</p>"
     },
     "usage": {
       "links": {

@@ -2,6 +2,7 @@
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withGuards } from '../../features/guards/guards.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { startRouter } from '../../testing';
 
 /**
@@ -51,7 +52,7 @@ describe('the warning of a path no route matches', () => {
       expect(warn.mock.calls[0][0]).toContain('"/gone"');
     }
 
-    using app = await startRouter([{ path: '', component: Page }, { path: '**', component: Page, preload: { value: () => 1 } }], { features: [withGuards()] });
+    using app = await startRouter([{ path: '', component: Page }, { path: '**', component: Page, preload: { value: () => 1 } }], { features: [withPreloads()] });
     await app.navigate('/anything');
     expect(warn).toHaveBeenCalledTimes(1);
   });

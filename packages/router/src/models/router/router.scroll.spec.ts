@@ -4,8 +4,8 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
-import { withGuards } from '../../features/guards/guards.feature';
 import { withAnnouncer } from '../../features/announcer/announcer.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
@@ -49,7 +49,7 @@ let navigation: FakeNavigation;
 async function start(path = '/', features: readonly RouterFeature[] = [withAnnouncer()], routes = ROUTES): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(routes, withGuards(), ...features));
+  await provideRoot(provideRouter(routes, withPreloads(), ...features));
   return inject(document, Router);
 }
 

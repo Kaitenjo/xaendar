@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
-import { provideRouter, Router, withGuards } from '@xaendar/router';
+import { provideRouter, Router, withPreloads } from '@xaendar/router';
 import { installFakeNavigation } from '@xaendar/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HOVER_DELAY, PrefetchLink, type PrefetchLinkInputs } from './prefetch-link.model';
@@ -80,7 +80,7 @@ beforeEach(async () => {
     { path: '', component: Page },
     { path: 'about', load: about },
     { path: 'users/:id', component: Page, preload: { user } }
-  ], withGuards()));
+  ], withPreloads()));
   router = inject(document, Router);
 });
 

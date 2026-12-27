@@ -25,6 +25,7 @@ export { withAnnouncer } from './features/announcer/announcer.feature';
 export { withFocus } from './features/focus/focus.feature';
 export { withChunkReload } from './features/chunk-reload/chunk-reload.feature';
 export { withPreloadCache } from './features/preload-cache/preload-cache.feature';
+export { withPreloads } from './features/preloads/preloads.feature';
 export { withKeepAlive } from './features/keep-alive/keep-alive.feature';
 export { dropKeptPages } from './utils/drop-kept-pages/drop-kept-pages.utils';
 export { withRouteProviders } from './features/route-providers/route-providers.feature';

@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { withGuards } from '../../features/guards/guards.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import type { Transfer } from '../../utils/server-transfer/server-transfer.utils';
 import { Router } from './router.model';
@@ -44,14 +45,15 @@ const TRANSFER: Transfer = { base: '/', path: '/users/7', search: '?tab=posts', 
  * @param path - The path, query and fragment shown.
  * @param transfer - What the server transferred, nothing without.
  * @param data - The data of the history entry.
+ * @param providers - The routes and their features.
  * @returns The router.
  */
-async function start(path: string, transfer?: unknown, data?: unknown): Promise<Router> {
+async function start(path: string, transfer?: unknown, data?: unknown, providers = provideRouter(ROUTES, withPreloads())): Promise<Router> {
   const navigation = new FakeNavigation(ORIGIN + path, data);
   (globalThis as { navigation?: unknown }).navigation = navigation;
   document.head.innerHTML = `<script type="application/json" data-xd-state>${JSON.stringify({ app: 1 })}</script>`
     + (transfer === undefined ? '' : `<script type="application/json" data-xd-state>${JSON.stringify({ 'xaendar.router': transfer })}</script>`);
-  await provideRoot(provideRouter(ROUTES, withGuards()));
+  await provideRoot(providers);
   return inject(document, Router);
 }
 
@@ -93,6 +95,14 @@ describe('Router reusing the navigation of the server', () => {
 
     expect(router.preloaded()).toEqual({});
     expect(preload).not.toHaveBeenCalled();
+  });
+
+  it('shows the routes the server matched, running no guard, for a table preloading nothing', async () => {
+    const routes: Route[] = [{ path: '', component: HomePage }, { path: 'account', component: UserPage, canActivate: [guard] }];
+    const router = await start('/account', { base: '/', path: '/account', search: '', records: [1], preloads: [null] }, undefined, provideRouter(routes, withGuards()));
+
+    expect(router.matches()).toEqual([routes[1]]);
+    expect(guard).not.toHaveBeenCalled();
   });
 
   it('guards the first URL as any when the transfer is not the one of this URL, its table or its history entry', async () => {

@@ -9,7 +9,7 @@ import type { Route } from '../../types/route.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { dropKeptPages } from '../../utils/drop-kept-pages/drop-kept-pages.utils';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
-import { withGuards } from '../guards/guards.feature';
+import { withPreloads } from '../preloads/preloads.feature';
 import { withRouteProviders } from '../route-providers/route-providers.feature';
 import { withKeepAlive } from './keep-alive.feature';
 
@@ -114,7 +114,7 @@ let outlet: RouterOutlet;
  */
 async function start(path: string, feature: RouterFeature = withKeepAlive()): Promise<void> {
   (globalThis as { navigation?: unknown }).navigation = new FakeNavigation(location.origin + path);
-  await provideRoot(provideRouter(ROUTES, withGuards(), withRouteProviders(), feature));
+  await provideRoot(provideRouter(ROUTES, withPreloads(), withRouteProviders(), feature));
   defineRouterOutlet();
   outlet = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
   document.body.append(outlet);

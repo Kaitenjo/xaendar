@@ -17,9 +17,9 @@ const EXTENDED = /* @__PURE__ */ new Map<string, typeof Router>();
 /**
  * Gives the providers of the router of an application, for `provideRoot`: the routes, the router and its start, whose
  * promise `provideRoot` waits for (the classes of the routes of the current URL loaded). The router does what its
- * routes need only with the features given: `withGuards()` for guards, redirects and preloads, `withHead()`,
- * `withTitle()`, `withErrorComponent()`, `withViewTransitions()`, `withAnnouncer()`; an application bundles the ones
- * it gives only.
+ * routes need only with the features given: `withGuards()` for guards and redirects, `withPreloads()` for preloads,
+ * `withHead()`, `withTitle()`, `withErrorComponent()`, `withViewTransitions()`, `withAnnouncer()`; an application
+ * bundles the ones it gives only.
  *
  * @param routes - The routes of the application.
  * @param features - The features of the router, in any order; given twice, the last one wins.

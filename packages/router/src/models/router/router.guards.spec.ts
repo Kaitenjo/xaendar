@@ -7,6 +7,7 @@ import type { CanActivate, CanDeactivate, CanMatch, GuardContext, GuardResult } 
 import type { RouteRecord } from '../route-record/route-record.model';
 import type { Route } from '../../types/route.type';
 import { withGuards } from '../../features/guards/guards.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { ELEMENTS, RELOADS, Router, VIEWS } from './router.model';
 
@@ -26,12 +27,13 @@ let navigation: FakeNavigation;
  * @param routes - The routes.
  * @param path - The path, query and fragment shown.
  * @param state - The state of the current entry.
+ * @param feature - The feature its routes need.
  * @returns The router.
  */
-async function start(routes: readonly Route[], path = '/', state?: unknown): Promise<Router> {
+async function start(routes: readonly Route[], path = '/', state?: unknown, feature = withGuards()): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path, state);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot([{ token: AUTH, value: { logged: false } }, ...provideRouter(routes, withGuards())]);
+  await provideRoot([{ token: AUTH, value: { logged: false } }, ...provideRouter(routes, feature)]);
   return inject(document, Router);
 }
 
@@ -214,7 +216,7 @@ describe('Router guards', () => {
 
     it('calls the guards, and the preloads, of a route shown again whose ** matches another rest', async () => {
       const guard = vi.fn<CanActivate>(({ params }) => params['**'] !== 'secret');
-      const router = await start([{ path: 'docs/**', component: UserPage, canActivate: [guard], preload: { page: ({ params }) => params['**'] } }], '/docs/a');
+      const router = await start([{ path: 'docs/**', component: UserPage, canActivate: [guard], preload: { page: ({ params }) => params['**'] } }], '/docs/a', undefined, withPreloads());
       expect(await router.navigate('/docs/a/b')).toBe('done');
       expect(router.preloaded()).toEqual({ page: 'a/b' });
       expect(await router.navigate('/docs/secret')).toBe('blocked');
@@ -769,7 +771,7 @@ describe('Router guards', () => {
       try {
         const guard = vi.fn<CanActivate>(async () => true);
         const preload = vi.fn(() => 'value');
-        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }, { path: 'users/:id', component: UserPage, canActivate: [guard] }], '/elsewhere');
+        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }, { path: 'users/:id', component: UserPage, canActivate: [guard] }], '/elsewhere', undefined, withPreloads());
         expect(router.matches()).toEqual([]);
         expect(router.navigating()).toBeNull();
         expect(guard).not.toHaveBeenCalled();
@@ -790,7 +792,7 @@ describe('Router guards', () => {
       try {
         const guard = vi.fn<CanActivate>(async () => true);
         const preload = vi.fn(() => 'value');
-        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }], '/elsewhere');
+        const router = await start([{ path: '', component: HomePage, canActivate: [guard], preload: { value: preload } }], '/elsewhere', undefined, withPreloads());
         expect(router.path()).toBe('/');
         expect(await router.navigate('/')).toBe('done');
         expect(navigation.history.at(-1)!.url).toBe(`${ORIGIN}/app/`);

@@ -2,7 +2,7 @@
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { withGuards } from '../../features/guards/guards.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { Router } from '../../models/router/router.model';
 import { FakeNavigation } from '../../testing';
 import type { QueryParam } from '../../types/query-param.type';
@@ -26,7 +26,7 @@ let navigation: FakeNavigation;
 async function start(path: string, routes: readonly Route[] = [{ path: 'list', component: ListPage }]): Promise<Router> {
   navigation = new FakeNavigation(ORIGIN + path);
   (globalThis as { navigation?: unknown }).navigation = navigation;
-  await provideRoot(provideRouter(routes, withGuards()));
+  await provideRoot(provideRouter(routes, withPreloads()));
   return inject(document, Router);
 }
 

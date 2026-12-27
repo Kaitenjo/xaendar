@@ -1,6 +1,6 @@
 import type { ApiPackage } from '../api.data';
 import { TYPED_LINK, TYPED_ROUTES } from '../../../patterns/router/router.snippets';
-import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, DROP_KEPT_PAGES, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, KEEP_ALIVE, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, SWITCH_BASE, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, DROP_KEPT_PAGES, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, KEEP_ALIVE, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, SWITCH_BASE, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS, PRELOADED_MAIN } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -856,6 +856,15 @@ export const ROUTER_API: ApiPackage = {
       signature: 'function withGuards(): RouterFeature',
       usage: [
         { key: 'required', snippets: [GUARDED_MAIN] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withPreloads',
+      kind: 'function',
+      signature: 'function withPreloads(): RouterFeature',
+      usage: [
+        { key: 'required', snippets: [PRELOADED_MAIN] }
       ],
       guides: ['patterns/router']
     },

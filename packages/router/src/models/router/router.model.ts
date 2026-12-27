@@ -9,7 +9,7 @@ import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
 import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
 import type { Getter } from '../../types/getter.type';
-import type { GuardInject, MaybeAsync } from '../../types/guard.type';
+import type { GuardContext, GuardInject, MaybeAsync } from '../../types/guard.type';
 import type { GuardTrace } from '../../types/guard-trace.type';
 import type { HrefOptions } from '../../types/href-options.type';
 import type { NavigateOptions } from '../../types/navigate-options.type';
@@ -397,6 +397,12 @@ export type Run = {
 };
 
 /**
+ * Makes the context of a guard or of a preload of a route, given its record, the parameters matched and, once the whole
+ * path matches, the records matched.
+ */
+export type ContextOf = (record: RouteRecord, params: Readonly<Record<string, string>>, matched?: readonly RouteRecord[]) => GuardContext;
+
+/**
  * Calls a function, turning what it throws into a rejected promise.
  *
  * @param call - The function.
@@ -522,13 +528,25 @@ export type KeepingOutlet = HTMLElement & {
 };
 
 /**
- * Whether a route of a table, or one nested in it, declares `providers`.
+ * Tells whether a route of a table, or one nested in it, declares something.
  *
  * @param records - The records of the routes.
+ * @param declares - Whether a route does.
  * @returns `true` when one does.
  */
-function provides(records: readonly RouteRecord[]): boolean {
-  return records.some(record => record.route.providers !== undefined || provides(record.children));
+function anyDeclares(records: readonly RouteRecord[], declares: (record: RouteRecord) => boolean): boolean {
+  return records.some(record => declares(record) || anyDeclares(record.children, declares));
+}
+
+/**
+ * Makes the error of a table declaring what only a feature runs, not given to `provideRouter`.
+ *
+ * @param declared - What the routes declare.
+ * @param feature - The name of the feature.
+ * @returns The error.
+ */
+function missing(declared: string, feature: string): TypeError {
+  return new TypeError(`@xaendar/router: the ${declared} of the routes need ${feature}() in provideRouter`);
 }
 
 /**
@@ -761,20 +779,14 @@ export class Router {
    */
   protected readonly _records: readonly RouteRecord[] = compileRoutes(inject(ROUTES));
   /**
-   * Whether a route has a guard or redirects: the navigations of a table without any are never guarded.
+   * Whether a route has a guard, redirects or preloads: the navigations of a table without any are never guarded.
    *
-   * N.B. A table with one needs `withGuards()`, which {@link START} checks: a guard left out would let everything in.
-   * `withBases()` sets it: every navigation is then guarded, the change of base being the last guard.
+   * N.B. A table with one needs the feature running it, which {@link START} checks: a guard left out would let
+   * everything in. `withBases()` sets it: every navigation is then guarded, the change of base being the last guard.
    *
    * @internal
    */
   protected _guarded = this._records.some(record => record.guarded);
-  /**
-   * Whether the router runs the guards, the redirects and the preloads of its routes: with `withGuards()`.
-   *
-   * @internal
-   */
-  protected readonly _guards: boolean = false;
   /**
    * What the features of `provideRouter` give the router.
    *
@@ -1053,23 +1065,26 @@ export class Router {
   }
 
   /**
-   * Checks that the router runs what its routes declare: a table with a guard, a redirect or a preload needs
-   * `withGuards()`.
+   * Checks that the router runs what its routes declare: a table with a `preload` needs `withPreloads()`, one with a
+   * guard or a redirect `withGuards()` (which `withPreloads()` includes), one with `providers` `withRouteProviders()`.
    *
    * N.B. Always checked, in a build for production too: a guard left out lets everything in.
    *
-   * @throws {TypeError} For such a table without `withGuards()`, and for a table with `providers` without
-   *   `withRouteProviders()`.
+   * @throws {TypeError} For a table without the feature it needs.
    * @internal
    */
   protected _checkTable(): void {
-    if (this._guarded && !this._guards) {
-      throw new TypeError('@xaendar/router: the routes declare guards, redirects or preloads, which need withGuards(): provideRouter(routes, withGuards())');
+    if (!this._values && anyDeclares(this._records, record => record.preload.length > 0)) {
+      throw missing('preloads', 'withPreloads');
+    }
+
+    if (this._guarded && !this._decide) {
+      throw missing('guards and redirects', 'withGuards');
     }
 
     // a class scoped to a route by its providers would be the root's, shared by every route
-    if (!this[PROVIDE] && provides(this._records)) {
-      throw new TypeError('@xaendar/router: the routes declare providers, which need withRouteProviders(): provideRouter(routes, withRouteProviders())');
+    if (!this[PROVIDE] && anyDeclares(this._records, record => record.route.providers !== undefined)) {
+      throw missing('providers', 'withRouteProviders');
     }
   }
 
@@ -1192,7 +1207,7 @@ export class Router {
   /**
    * Runs the preloads of the routes shown again, keeping their elements and calling no guard: after a mutation, the
    * page reads the new values in `preloaded()` with its form, focus and scroll as they are. `navigate` with `force`
-   * creates the elements again instead. Nothing to load without `withGuards()`.
+   * creates the elements again instead. Nothing to load without `withPreloads()`.
    *
    * @returns A promise of `done` once the values are replaced, or of `cancelled` when a navigation began meanwhile,
    *   rejected with what a preload throws, the page and its values kept.
@@ -1258,11 +1273,11 @@ export class Router {
 
   /**
    * Loads the classes of the lazy routes an URL matches, before a navigation asks for them: no guard is called, a
-   * route with `canMatch` matches as if it had none and a route redirecting loads nothing. `withGuards()` adds the
+   * route with `canMatch` matches as if it had none and a route redirecting loads nothing. `withPreloads()` adds the
    * values the routes preload.
    *
    * @param target - The URL: a target as `navigate` takes it, or the URL itself (the one of a link).
-   * @param _values - Whether the routes also preload their values, which only `withGuards()` does.
+   * @param _values - Whether the routes also preload their values, which only `withPreloads()` does.
    * @returns What is loading, nothing for an URL out of the application, before the router starts and on a server.
    * @throws {TypeError} When the target is a string out of the application.
    * @internal
@@ -1546,7 +1561,7 @@ export class Router {
   }
 
   /**
-   * Calls a guard or a preload of a route: `withGuards()` calls each of them through it, so that
+   * Calls a guard or a preload of a route: `withGuards()` and `withPreloads()` call each of them through it, so that
    * `withGuardTrace()` tells what it answers.
    *
    * @param _kind - Which one: a guard of the route, or `preload`.
@@ -1610,6 +1625,34 @@ export class Router {
    * @internal
    */
   protected _decide?(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED>;
+
+  /**
+   * Makes what gives the guards and the preloads of a navigation their context: defined by `withGuards()` only, called
+   * by `withPreloads()` too.
+   *
+   * @param run - The guarding.
+   * @param url - The URL guarded.
+   * @param path - Its path.
+   * @param data - The data of its entry.
+   * @returns Makes the context of a route.
+   * @internal
+   */
+  protected _context?(run: Run, url: URL, path: string, data: unknown): ContextOf;
+
+  /**
+   * Gives the values of the routes a navigation shows, once its guards let it: defined by `withPreloads()` only, called
+   * by `withGuards()`.
+   *
+   * @param run - The guarding.
+   * @param url - The URL shown.
+   * @param data - The data of its entry.
+   * @param match - The match.
+   * @param first - The index of the first record entered, or kept with other parameters.
+   * @param context - Makes the context of the preloads.
+   * @returns The values, by record.
+   * @internal
+   */
+  protected _values?(run: Run, url: URL, data: unknown, match: RouteMatch, first: number, context: ContextOf): MaybeAsync<Preloaded>;
 
   /**
    * Gives values a route preloaded before, reused instead of preloading them: never without `withPreloadCache()`.

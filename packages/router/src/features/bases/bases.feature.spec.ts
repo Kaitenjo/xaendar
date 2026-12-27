@@ -16,6 +16,7 @@ import { withErrorComponent } from '../error-component/error-component.feature';
 import { withFocus } from '../focus/focus.feature';
 import { withGuards } from '../guards/guards.feature';
 import { withHead } from '../head/head.feature';
+import { withPreloads } from '../preloads/preloads.feature';
 import { withBases } from './bases.feature';
 
 const ORIGIN = location.origin;
@@ -372,7 +373,7 @@ describe('withBases()', () => {
   it('guards nor preloads the page again when only the base changes, unless forced', async () => {
     const guard = vi.fn(() => true);
     const user = vi.fn(({ params }: { readonly params: Readonly<Record<string, string>> }) => params.id);
-    using app = await start('/en/users/1', [{ path: 'users/:id', component: UserPage, canActivate: [guard], preload: { user } }]);
+    using app = await start('/en/users/1', [{ path: 'users/:id', component: UserPage, canActivate: [guard], preload: { user } }], withPreloads());
     const page = app.page();
     await app.router.navigate(`${ORIGIN}/it/users/1`);
     expect([guard.mock.calls.length, user.mock.calls.length]).toEqual([1, 1]);
@@ -384,7 +385,7 @@ describe('withBases()', () => {
   });
 
   it('shows the error page of a route failing under the base asked for', async () => {
-    using app = await start('/en/about', [...ROUTES, { path: 'broken', component: UserPage, preload: { user: () => Promise.reject(new Error('down')) } }], withErrorComponent(ErrorPage));
+    using app = await start('/en/about', [...ROUTES, { path: 'broken', component: UserPage, preload: { user: () => Promise.reject(new Error('down')) } }], withPreloads(), withErrorComponent(ErrorPage));
     await follow(app, '/it/broken');
     await app.settled();
     expect(app.page()).toBeInstanceOf(ErrorPage);

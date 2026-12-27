@@ -290,8 +290,8 @@ export function docsHead({ path, params, matches, title }: HeadContext): PageHea
 }
 
 /**
- * The features of the router of the site: the guards and the preloads of its routes, the announcement of each page,
- * its error page, shown when a page or its texts cannot be loaded, and the head of each page.
+ * The features of the router of the site: the guards of its routes, the announcement of each page, its error page, shown
+ * when a page or its texts cannot be loaded, and the head of each page.
  */
 export const routerFeatures: readonly RouterFeature[] = [withGuards(), withAnnouncer(), withErrorComponent(DocsLoadErrorComponent), withHead(docsHead)];
 

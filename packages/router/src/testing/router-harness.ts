@@ -31,7 +31,7 @@ export type RouterHarnessOptions = {
   readonly state?: unknown;
   /**
    * The features of the router, as the application gives them to `provideRouter`: `withGuards()` as soon as a route
-   * declares a guard, a redirect or a preload.
+   * declares a guard or a redirect, `withPreloads()` as soon as one declares a preload.
    */
   readonly features?: readonly RouterFeature[];
   /**

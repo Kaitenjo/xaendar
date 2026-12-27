@@ -2,7 +2,7 @@
 import { loadSignals } from '@xaendar/signals';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
-import { withGuards } from '../../features/guards/guards.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { startRouter } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { matchedRoutes } from './matched-routes.utils';
@@ -32,7 +32,7 @@ describe('matchedRoutes', () => {
   ];
 
   it('gives each route of the page its path, its parameters, the values it preloaded and its title', async () => {
-    using app = await startRouter(routes, { features: [withGuards()] });
+    using app = await startRouter(routes, { features: [withPreloads()] });
     expect(matchedRoutes(app.router)).toEqual([{ route: routes[0], path: '/', params: {}, preloaded: {}, title: 'Home' }]);
 
     await app.navigate('/teams/a%20b/7?tab=posts');
@@ -50,7 +50,7 @@ describe('matchedRoutes', () => {
   });
 
   it('gives no route where none matches, and the routes down to the one showing an error page', async () => {
-    using app = await startRouter(routes, { url: '/nowhere', features: [withGuards(), withErrorComponent(ErrorPage)] });
+    using app = await startRouter(routes, { url: '/nowhere', features: [withPreloads(), withErrorComponent(ErrorPage)] });
     expect(matchedRoutes(app.router)).toEqual([]);
 
     expect(await app.navigate('/broken/page')).toBe('error');
@@ -75,7 +75,7 @@ describe('matchedRoutes', () => {
         { path: 'edit', component: Page, title: 'Edit', errorComponent: ErrorPage, preload: { form: () => { throw new Error('down'); } } }
       ] }
     ];
-    using app = await startRouter(table, { features: [withGuards()] });
+    using app = await startRouter(table, { features: [withPreloads()] });
 
     expect(await app.navigate('/users/1/edit')).toBe('error');
     expect(matchedRoutes(app.router).map(level => level.title)).toEqual([undefined, 'Edit']);

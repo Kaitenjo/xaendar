@@ -10,7 +10,7 @@ import type { Route } from '../../types/route.type';
 import { prefetch } from '../../utils/prefetch/prefetch.utils';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { withPreloadCache } from '../preload-cache/preload-cache.feature';
-import { withGuards } from '../guards/guards.feature';
+import { withPreloads } from '../preloads/preloads.feature';
 import { withViewTransitions } from '../view-transitions/view-transitions.feature';
 import { withRouteProviders } from './route-providers.feature';
 
@@ -87,11 +87,11 @@ let app: RouterHarness | undefined;
  *
  * @param routes - The routes.
  * @param url - The URL shown first.
- * @param guards - Whether the guards run.
+ * @param guards - Whether the guards and the preloads run.
  * @returns The harness.
  */
 async function start(routes: readonly Route[], url = '/', guards = true): Promise<RouterHarness> {
-  app = await startRouter(routes, { url, features: guards ? [withGuards(), withRouteProviders()] : [withRouteProviders()] });
+  app = await startRouter(routes, { url, features: guards ? [withPreloads(), withRouteProviders()] : [withRouteProviders()] });
   return app;
 }
 
@@ -413,7 +413,7 @@ describe('withRouteProviders', () => {
       { path: '', component: OtherPage },
       { path: 'other', component: OtherPage, preload: { other }, preloadKeep: true },
       { path: 'items', component: StorePage, providers: [Store], preload: { store: ({ inject }) => (calls++, inject(Store)) }, preloadKeep: true }
-    ], { features: [withGuards(), withPreloadCache(), withRouteProviders()] });
+    ], { features: [withPreloads(), withPreloadCache(), withRouteProviders()] });
     await app.navigate('/other');
     await app.navigate('/items');
     await app.navigate('/other');
@@ -429,7 +429,7 @@ describe('withRouteProviders', () => {
 
   it('refuses a table with providers without the feature, nested ones included, in a build for production too', async () => {
     await expect(startRouter([{ path: 'shop', component: OtherPage, children: [{ path: 'a', component: OtherPage, providers: [Store] }] }])).rejects.toThrow(
-      'the routes declare providers, which need withRouteProviders()'
+      'the providers of the routes need withRouteProviders() in provideRouter'
     );
   });
 });

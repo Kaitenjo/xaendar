@@ -8,7 +8,7 @@ import type { GuardTrace } from '../../types/guard-trace.type';
 import type { Route } from '../../types/route.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
-import { withGuards } from '../guards/guards.feature';
+import { withPreloads } from '../preloads/preloads.feature';
 import { withGuardTrace } from './guard-trace.feature';
 
 const ORIGIN = location.origin;
@@ -42,7 +42,7 @@ const ROUTES: readonly Route[] = [{ path: '', component: HomePage, canActivate: 
  */
 async function start(trace: RouterFeature): Promise<Router> {
   (globalThis as { navigation?: unknown }).navigation = new FakeNavigation(`${ORIGIN}/`);
-  await provideRoot(provideRouter(ROUTES, withGuards(), trace));
+  await provideRoot(provideRouter(ROUTES, withPreloads(), trace));
   return inject(document, Router);
 }
 

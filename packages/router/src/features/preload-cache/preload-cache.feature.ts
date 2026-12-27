@@ -6,7 +6,7 @@ import type { RouterFeature } from '../../types/router-feature.type';
 /**
  * Extends the router with the values preloaded kept by history entry, reused by a move back or forward to it.
  *
- * @param Base - The router to extend, with the guards.
+ * @param Base - The router to extend, with the preloads.
  * @returns The router keeping them.
  */
 function caching(Base: typeof Router): typeof Router {
@@ -133,7 +133,7 @@ const PRELOAD_CACHE: RouterFeature = { order: 10, extend: caching };
 /**
  * Keeps the values a route preloaded for a move back or forward in the history to the entry that showed them, instead
  * of preloading them again: for the routes declaring `preloadKeep`, the time in milliseconds the values stay fresh
- * since they were loaded, or `true` while the entry is in the history. Needs `withGuards()`, which runs the preloads.
+ * since they were loaded, or `true` while the entry is in the history. Needs `withPreloads()`, which runs the preloads.
  *
  * The guards still run on every move; a navigation to a new entry (a link, `navigate`, a redirect), a reload and
  * `refresh()` preload again, `refresh()` also forgetting the values of the other entries: call it after a login or a
@@ -147,7 +147,7 @@ const PRELOAD_CACHE: RouterFeature = { order: 10, extend: caching };
  * provideRouter([
  *   { path: 'users/:id', component: UserPage, preload: { user }, preloadKeep: 5 * 60_000 },
  *   { path: 'docs/:page', component: DocPage, preload: { doc }, preloadKeep: true }
- * ], withGuards(), withPreloadCache());
+ * ], withPreloads(), withPreloadCache());
  * ```
  */
 export function withPreloadCache(): RouterFeature {

@@ -29,7 +29,7 @@ With `@xaendar/router`, render the root at the URL instead, with the same provid
 
 ```ts
 const { provideRoot } = await import('@xaendar/di');
-const { defineRouterOutlet, provideRouter } = await import('@xaendar/router');
+const { defineRouterOutlet, provideRouter, withGuards } = await import('@xaendar/router');
 const { routes } = await import('./app.routes');
 await provideRoot(provideRouter(routes, withGuards())); // the same features as main.ts
 defineRouterOutlet();
