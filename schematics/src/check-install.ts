@@ -1,18 +1,24 @@
 import { spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, join } from 'node:path';
+import { basename, delimiter, dirname, join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import type { PackageJson } from 'type-fest';
 import { listEntries, listFiles } from './lib/package-entries.ts';
 import { startRegistry } from './lib/package-registry.ts';
 import { readPackedPackages, type PackedPackage } from './lib/packed-packages.ts';
+import { createReadmeFiles } from './lib/readme-examples.ts';
 
 /**
  * The package managers an application is also installed with, besides npm: pnpm, whose packages reach only what they
  * declare, and yarn, which installs no peer by itself.
  */
 const PACKAGE_MANAGERS = ['pnpm@11.29.1', 'yarn@1.22.22'];
+
+/**
+ * The README of the repository, whose examples the application holds. The scripts run from the `schematics` directory.
+ */
+const README = '../README.md';
 
 /**
  * How many lines of what a failed command printed are shown, from the last one.
@@ -191,8 +197,8 @@ async function checkServer(project: string, env: NodeJS.ProcessEnv): Promise<boo
 }
 
 /**
- * Creates an application with `xd new`, as the guide says to, builds it, renders its pages with its server, tests it and
- * type-checks it, then installs and builds it with the other package managers.
+ * Creates an application with `xd new`, as the guide says to, installs and builds it with the other package managers,
+ * then adds the examples of the README to it, builds it, renders its pages with its server, tests it and type-checks it.
  *
  * @param registry - The address of the registry.
  * @param folder - The folder to create the application in.
@@ -216,7 +222,15 @@ async function checkApplication(registry: string, folder: string, env: NodeJS.Pr
       && passed;
   }
 
-  passed = await run('Build the application', 'npx --no-install xd build', project, env) && await checkServer(project, env) && passed;
+  for (const [name, content] of Object.entries(createReadmeFiles(readFileSync(README, 'utf8')))) {
+    const path = join(project, 'src', name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, content);
+  }
+
+  passed = await run('Build the application, with the examples of the README', 'npx --no-install xd build', project, env)
+    && await checkServer(project, env)
+    && passed;
   passed = await run('Test the application', 'npx --no-install xd test', project, env) && passed;
   return await run('Type-check the application without skipLibCheck', 'npx --no-install tsc --noEmit -p . --skipLibCheck false', project, env) && passed;
 }

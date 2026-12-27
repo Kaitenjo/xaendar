@@ -37,7 +37,7 @@ export class CounterComponent extends CustomElement {
 
   public increment(): void {
     this.count.update(count => count + this.step());
-    this.changed.emit(this.count());
+    this.changed.dispatch(this.count());
   }
 }
 ```
@@ -122,13 +122,12 @@ A [Claude Code plugin](plugins/xaendar) with a Xaendar skill, commands and a rev
 
 The documentation site is written in Xaendar itself and lives in [`src/docs`](src/docs). It is bilingual (English and Italian) and covers components, templates, signals, directives, patterns, the API reference and the error messages, with live examples shown next to their source.
 
-It is a separate npm project, run by the `xd` CLI built from the sources of this repository. To run it locally:
+It is a separate npm project, run by the `xd` CLI from the sources of this repository. To run it locally:
 
 ```bash
-npm install                     # the dependencies of the monorepo
-npm install --prefix src/docs   # the dependencies of the site
-(cd packages/cli && npm link)   # makes the xd command run the CLI from the sources
-npm start                       # http://localhost:4200
+npm ci --ignore-scripts                     # the dependencies of the monorepo
+npm ci --ignore-scripts --prefix src/docs   # the dependencies of the site
+npm start                                   # http://localhost:4200
 ```
 
 ## Security

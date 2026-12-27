@@ -21,8 +21,8 @@ npm run pack:projects       # each package built into output/, as npm and the Ma
 npm run check:install       # the tarballs of output/ installed from a registry on this computer (lib/package-registry.ts) in
                             # projects out of the repository: the files their package.json names, the types of every entry
                             # without skipLibCheck, their imports, each of a package their package.json names, then an
-                            # application of `xd new` built, its pages rendered by its `server.ts`, tested and type-checked, and
-                            # built with pnpm and yarn too
+                            # application of `xd new` built with pnpm and yarn, then built, its pages rendered by its `server.ts`,
+                            # tested and type-checked with the examples of README.md in it (lib/readme-examples.ts)
                             # (needs the network: the rest comes from npm)
 npm run check:language-server # after build:projects: the server of the extension opens a template on the Node running it, as an
                             # editor starts it: its problems, completions and formatting
