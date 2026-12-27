@@ -68,7 +68,7 @@
   },
   "compileCatalog": {
     "summary": "Compiles the catalog of a language into the one the browser downloads.",
-    "description": "<p>For the build tools: <code>xaendarPlugin()</code> calls it for each language of a build holding them all. The messages are parsed once here, so the browser needs no parser; an empty translation is left out, and its message shows the text of the code. A message that is not valid is a <a href=\"/en/reference/api/i18n/compiler/MessageSyntaxError\"><code>MessageSyntaxError</code></a>.</p>",
+    "description": "<p>For the build tools: <code>xaendarPlugin()</code> calls it for each language of a build holding them all. The messages are parsed once here, so the browser needs no parser; an empty translation is left out, and its message shows the text of the code. A key that is no id of a message (letters, digits and <code>_ . : -</code>) is an error, and a message that is not valid is a <a href=\"/en/reference/api/i18n/compiler/MessageSyntaxError\"><code>MessageSyntaxError</code></a>.</p>",
     "members": {
       "catalog": "<p>The texts by id, in the format of the catalogs.</p>"
     },

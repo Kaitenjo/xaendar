@@ -2,6 +2,7 @@ import { findContentEnd, findContentStart } from '@xaendar/compiler/extension';
 import type { CompiledCatalog } from '../../../types/compiled-catalog.type';
 import type { CompiledMessage } from '../../../types/compiled-message.type';
 import type { CompiledPart } from '../../../types/compiled-part.type';
+import { MESSAGE_ID } from '../../constants/message-id.constant';
 import { MessageSyntaxError } from '../../models/message-syntax-error/message-syntax-error.model';
 import type { MessageNode } from '../../types/message-node.type';
 import { parseMessage } from '../message-parser/message-parser.utils';
@@ -21,7 +22,8 @@ const ELEMENT_NUMBER = /^[1-9]\d*$/;
  * of each branch, for a plural or a select), and a message without elements nor branches, which a `msg` may be, has a second entry when they change
  * it, its id followed by `=` (a character no id holds), with the text as it is written.
  *
- * An empty translation is a missing one: it has no entry, and the text of the code is shown.
+ * An empty translation is a missing one: it has no entry, and the text of the code is shown. A key that is no id of a message
+ * is refused: `<id>=` would be read as the exact text of `<id>`, whose translation is the one checked against the code.
  *
  * @example
  * compileCatalog({ title: 'Ciao', hello: 'Ciao, {name}! <1>Apri</1>', later: '' });
@@ -29,14 +31,20 @@ const ELEMENT_NUMBER = /^[1-9]\d*$/;
  *
  * @param catalog - The translations by id of message, in the format of the catalogs (see `extractMessages`).
  * @returns The compiled catalog.
- * @throws If a translation is not a text, or is not written in the format of the catalogs (a `MessageSyntaxError`), naming
- *   the id of its message.
+ * @throws If a key is no id of a message, naming it (its control characters as escapes: a build prints the error in a terminal,
+ *   which would run them), or if a translation is not a text or is not written in the format of the catalogs (a
+ *   `MessageSyntaxError`), naming the id of its message.
  */
 export function compileCatalog(catalog: Readonly<Record<string, string>>): CompiledCatalog {
   const compiled = new Array<[string, CompiledMessage]>();
   const ids = Object.keys(catalog);
   for (let i = 0; i < ids.length; i++) {
     const id = ids[i];
+    if (!MESSAGE_ID.test(id)) {
+      const key = id.replace(/\p{Cc}/gu, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
+      throw new Error(`"${key}" is not a valid id of a message, which holds letters, digits and _ . : - only: remove it, or write the id its message has in the code`);
+    }
+
     const text: unknown = catalog[id];
     if (typeof text !== 'string') {
       throw new Error(`The translation of the message "${id}" is a text: write it as one, "${id}": "Ciao, {name}!"`);

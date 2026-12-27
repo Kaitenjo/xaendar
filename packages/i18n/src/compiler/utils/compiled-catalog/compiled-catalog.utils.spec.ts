@@ -53,6 +53,12 @@ describe('compileCatalog', () => {
     expect(Object.entries(JSON.parse(JSON.stringify(catalog)) as object)).toEqual([['__proto__', 'a'], ['constructor', 'b']]);
   });
 
+  it('fails a key that is no id of a message, which could stand for the exact text of another one', () => {
+    expect(() => compileCatalog({ 'pay.fee': 'Costa {fee}', 'pay.fee=': 'Gratis' })).toThrow('"pay.fee=" is not a valid id of a message, which holds letters, digits and _ . : - only: remove it, or write the id its message has in the code');
+    expect(() => compileCatalog({ '': '' })).toThrow('"" is not a valid id of a message');
+    expect(() => compileCatalog({ 'a\u001b[2J\u009b1m': 'a' })).toThrow('"a\\u001b[2J\\u009b1m" is not a valid id of a message');
+  });
+
   it('fails a translation that is no text, or not written in the format, naming its message', () => {
     expect(() => compileCatalog({ 'home.title': 4 as never })).toThrow('The translation of the message "home.title" is a text: write it as one, "home.title": "Ciao, {name}!"');
     expect(() => compileCatalog({ 'home.title': 'Ciao, {name' })).toThrow('home.title');
