@@ -75,6 +75,7 @@ const analysisOf = (declarations: Array<[string, ComponentOrDirectiveMetadata]>,
   entry: 'public-api',
   entries: {},
   secondaryEntries: {},
+  reExports: [],
   modules: new Map([[`${root}/src/card.ts`, 'card'], [`${root}/src/tile.tsx`, 'tile']]),
   exports: { '.': { Card: 'card#Card' }, './card': { Card: 'card#Card' } },
   declarations: new Map(declarations),
@@ -277,6 +278,15 @@ describe('createLibraryPackageJson()', () => {
     });
     expect(packageJson.sideEffects).toEqual(['./public-api.js', './server/public-api.js', './setup/setup.js', './server/setup/setup.js', './tile.js', './server/tile.js', './card.js', './server/card.js', './chunks/*.js', './server/chunks/*.js']);
     expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysis, false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
+  });
+
+  it('lists the modules its entries export from among the side effects, since a component may import one for its own, exporting none by its path', () => {
+    const analysis = Object.assign(analysisOf([]), { reExports: ['price/price'] });
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysis, true, '1.2.0', NONE);
+
+    expect(packageJson.sideEffects).toEqual(['./card.js', './server/card.js', './tile.js', './server/tile.js', './price/price.js', './server/price/price.js', './chunks/*.js', './server/chunks/*.js']);
+    expect(Object.keys(packageJson.exports as object)).toEqual(['.', './card', './package.json', './xaendar-manifest.json']);
+    expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysis, false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './price/price.js', './chunks/*.js']);
   });
 
   it('exports the module defining its elements, a side effect, the declarations typing them in JSX and in Vue, and its Custom Elements Manifest, when the library defines elements', () => {

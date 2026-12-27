@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "Importing a function, a constant or a service a library exports beside its components no longer brings every component of the library into the application: `xd build` gives each module the entry exports from a file of its own. With a library of ten components, an application using one of them and a function goes from 25 KB to 13 KB of gzipped JavaScript. In a library with `\"ssr\": true`, whose build for the server goes there, none of those modules can be in the folder `server` beside the entry.",
+  "it": "Importare una funzione, una costante o un servizio che una libreria esporta accanto ai suoi componenti non porta più nell'applicazione tutti i componenti della libreria: `xd build` dà un file a sé a ogni modulo da cui l'entry esporta. Con una libreria di dieci componenti, un'applicazione che ne usa uno e una funzione passa da 25 KB a 13 KB di JavaScript gzippato. In una libreria con `\"ssr\": true` nessuno di quei moduli può stare nella cartella `server` accanto all'entry, dove va la sua build per il server."
+}

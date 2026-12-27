@@ -184,6 +184,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A key of the `entries` of a library in `libs` of xaendar.json (or of `buildLibrary`) that does not start with `./`, ends with `/` or holds a `*`: the paths of the `exports` of a package start with `./`, and patterns are not supported.
 - **Fix:** Write the key as `./testing`.
 
+### `Error: <path>/src/server/render.ts, which @acme/ui exports render from, is in <path>/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`
+
+- **Cause:** xd build of a library with `ssr` whose entry, or a secondary one, exports a function, a constant or a class from a module in the folder `server` beside the entry: each such module is a file of the package, and the build for the server empties that folder.
+- **Fix:** Move the module to another folder (`src/rendering/render.ts`).
+
 ### `Error: The secondary entry ./jsx of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.`
 
 - **Cause:** xd build of a library one of whose `entries` takes `./elements`, `./jsx`, `./vue`, `./package.json` or `./xaendar-manifest.json` (a file the build writes), or the path of the module of a component or of a directive (`./card/card.xd.component`, `the module of a component or of a directive`).

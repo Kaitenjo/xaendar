@@ -201,6 +201,41 @@ describe('analyzeLibrary()', () => {
     expect((await analyzeLibrary(browserOnly, createLibraryProgram(browserOnly, '/out'))).secondaryEntries).toEqual({ './server': { name: 'server/index', sideEffects: false } });
   });
 
+  it('makes an entry of each other module its entries export from, through other re-exports too', async () => {
+    const library = writeLibrary({
+      'src/public-api.ts': 'import { TOKEN } from \'./token/token\';\nexport * from \'./card/card.xd.component\';\nexport * from \'./utils/index\';\nexport * as icons from \'./icons/icons\';\nexport type { Service } from \'./service/service\';\nexport type { Tone } from \'./types/tone.type\';\nexport { join } from \'../outside/join\';\nexport { declared } from \'./declared\';\nexport { TOKEN };\nexport const VERSION = 1;\n',
+      'src/card/card.xd.component.ts': `${component('CardComponent', 'ui-card')}export const CARD_SIZE = 1;\n`,
+      'src/utils/index.ts': 'export * from \'./format\';\nexport { default as register } from \'./register\';\n',
+      'src/utils/format.ts': 'import { inner } from \'./inner\';\nexport function format(): string { return inner; }\nexport const LOCALE = \'en\';\n',
+      'src/utils/inner.ts': 'export const inner = \'\';\n',
+      'src/utils/register.ts': 'export default function register(): void {}\nregister();\n',
+      'src/icons/icons.ts': 'export const ICONS = [];\n',
+      'src/token/token.ts': 'export const TOKEN = new Map();\n',
+      'src/service/service.ts': 'export class Service {}\n',
+      'src/types/tone.type.ts': 'export type Tone = string;\n',
+      'src/declared.d.ts': 'export declare const declared: string;\n',
+      'src/testing/index.ts': 'export { harness } from \'./harness\';\n',
+      'src/testing/harness.ts': 'export function harness(): void {}\n',
+      'outside/join.ts': 'export function join(): void {}\n'
+    });
+    const withEntries = Object.assign({}, library, { ssr: true, entries: { './testing': `${library.root}/src/testing/index.ts` } });
+
+    const analysis = await analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'));
+
+    expect(analysis.reExports).toEqual(['icons/icons', 'token/token', 'utils/register', 'utils/format', 'testing/harness']);
+    expect(Object.keys(analysis.entries).sort()).toEqual(['card/card.xd.component', 'icons/icons', 'public-api', 'testing/harness', 'testing/index', 'token/token', 'utils/format', 'utils/register']);
+    expect(analysis.entries['utils/format']).toBe(`${library.root}/src/utils/format.ts`);
+    expect(Object.keys(analysis.exports)).toEqual(['.', './testing', './card/card.xd.component']);
+  });
+
+  it('throws on a module its entry exports from in the folder server of a library rendering on the server, where its build for the server goes', async () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export { render } from \'./server/render\';\n', 'src/server/render.ts': 'export function render(): void {}\n' });
+    const rendering = Object.assign({}, library, { ssr: true });
+
+    await expect(analyzeLibrary(rendering, createLibraryProgram(rendering, '/out'))).rejects.toThrow(`${library.root}/src/server/render.ts, which @acme/ui exports render from, is in ${library.root}/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+    expect((await analyzeLibrary(library, createLibraryProgram(library, '/out'))).reExports).toEqual(['server/render']);
+  });
+
   it('reads the modules the files of its tsconfig.json import, which may list its entry alone', async () => {
     const library = writeLibrary({
       'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext' }, files: ['src/public-api.ts'] }),
@@ -217,8 +252,11 @@ describe('analyzeLibrary()', () => {
   it.each([
     ['an import for its side effects', 'import \'./setup\';\nexport * from \'./card/card.xd.component\';\n', true],
     ['a call', 'import { register } from \'./setup\';\nregister();\n', true],
-    ['a variable', 'export const VERSION = 1;\n', true],
-    ['a class', 'export class Plain {}\n', true],
+    ['a loop', 'for (const name of [\'a\']) {\n  console.log(name);\n}\n', true],
+    ['a variable whose value a call gives', 'import { register } from \'./setup\';\nconst off = register();\n', true],
+    ['a static block', 'export class Plain {\n  static { customElements.define(\'ui-plain\', this); }\n}\n', true],
+    ['a decorator of a class, and of one of its members', 'const mark = (_value: unknown, _context: unknown): void => {};\nexport class Plain {\n  @mark\n  public run(): void {}\n}\n', true],
+    ['a variable, a class, an enum and a default export calling nothing yet', 'import { register } from \'./setup\';\nexport const VERSION = 1;\nexport const later = () => register();\nexport class Plain {\n  public static size = 1;\n  public value = register();\n  public run(): void { register(); }\n}\nexport enum Size { Small }\nexport default VERSION;\n', false],
     ['imports, re-exports, types, interfaces, functions and ambient declarations only', 'import { register } from \'./setup\';\nimport type { Setup } from \'./setup\';\nexport * from \'./card/card.xd.component\';\nexport { register };\nexport type Kind = Setup;\nexport interface Shape { size: number }\nexport function format(): string { return \'\'; }\ndeclare const injected: string;\nexport {};\n', false]
   ])('tells whether the entry runs code of its own: %s', async (_name, entry, expected) => {
     const library = writeLibrary({ 'src/public-api.ts': entry, 'src/setup.ts': 'export type Setup = string;\nexport function register(): void {}\n', 'src/card/card.xd.component.ts': component('CardComponent', 'ui-card') });

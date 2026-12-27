@@ -287,11 +287,11 @@ function toConditions(name: string, ssr: boolean): Record<string, string> {
 
 /**
  * Lists the files of the package of a library that have side effects: the modules defining a component or a directive
- * when they are evaluated, the one importing them all (see {@link ELEMENTS_MODULE}), the chunks they share, and the entry
- * and each secondary entry when it runs code of its own
- * (see `LibraryAnalysis.entrySideEffects` and `LibrarySecondaryEntry.sideEffects`), unless the library declares none:
- * left out, the bundler of an application drops that code, which the sources of a library declaring no `sideEffects`
- * keep.
+ * when they are evaluated, the one importing them all (see {@link ELEMENTS_MODULE}), the other modules the entries export
+ * from and the chunks, which one of them may import for their own side effects alone, and the entry and each secondary
+ * entry when it runs code of its own (see `LibraryAnalysis.entrySideEffects` and `LibrarySecondaryEntry.sideEffects`),
+ * unless the library declares none: left out, the bundler of an application drops that code, which the sources of a
+ * library declaring no `sideEffects` keep.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -311,10 +311,15 @@ function createSideEffects(analysis: LibraryAnalysis, ssr: boolean, declared: bo
         names.add(name);
       }
     }
+
   }
 
   for (const name of analysis.modules.values()) {
     names.add(name);
+  }
+
+  for (let i = 0; i < analysis.reExports.length; i++) {
+    names.add(analysis.reExports[i]);
   }
 
   if (collectLibraryElements(analysis)?.length) {

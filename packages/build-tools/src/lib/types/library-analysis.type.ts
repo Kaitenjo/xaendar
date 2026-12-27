@@ -15,15 +15,20 @@ export type LibraryAnalysis = {
    */
   readonly entry: string;
   /**
-   * The entries of the build, by name: the entry of the library, its secondary entries and every module declaring a
-   * component or a directive, so that each one is a file of its own, which an application imports and a `@defer` loads
-   * alone.
+   * The entries of the build, by name: the entry of the library, its secondary entries, every module declaring a
+   * component or a directive and the others the entries export from, so that each one is a file of its own, which an
+   * application imports and a `@defer` loads alone.
    */
   readonly entries: Readonly<Record<string, string>>;
   /**
    * The secondary entries of the package, by the path of its `exports` they take (`./testing`).
    */
   readonly secondaryEntries: Readonly<Record<string, LibrarySecondaryEntry>>;
+  /**
+   * The modules the entry and the secondary entries export from that declare neither a component nor a directive (a
+   * function, a constant, a service), by name.
+   */
+  readonly reExports: readonly string[];
   /**
    * The modules declaring a component or a directive, by absolute path, mapped to their name in the build.
    */
@@ -44,7 +49,7 @@ export type LibraryAnalysis = {
   readonly selectors: readonly string[];
   /**
    * Whether the entry runs code of its own when it is evaluated (an import for its side effects, `import './setup'`, a
-   * call, a variable), which the package lists among its side effects.
+   * call), which the package lists among its side effects.
    */
   readonly entrySideEffects: boolean;
 };

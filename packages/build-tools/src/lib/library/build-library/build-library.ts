@@ -35,8 +35,9 @@ let queue: Promise<unknown> = Promise.resolve();
  * the package, without compiling them.
  *
  * The package holds:
- * - the JavaScript of the browser: an ES module for the entry and one for each module declaring a component or a
- *   directive, named after its path relative to the folder of the entry (`card/card.xd.component.js`), the templates
+ * - the JavaScript of the browser: an ES module for the entry, one for each module declaring a component or a directive
+ *   and one for each other module the entry exports from (a function, a constant), so that importing it brings no
+ *   component, named after their path relative to the folder of the entry (`card/card.xd.component.js`), the templates
  *   compiled into them, the packages the library depends on, the Xaendar ones included, left to the application;
  * - with `ssr`, the same modules compiled for the server, in `server`;
  * - the declarations of the modules (`.d.ts`), and the ones typing its elements in the DOM, in JSX and in Vue (see

@@ -1,7 +1,7 @@
 import { type ComponentOrDirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile } from '@xaendar/compiler';
 import { loadTsConfig } from '@xaendar/language-core';
 import { posix } from 'node:path';
-import { canHaveModifiers, createProgram, createSourceFile, getModifiers, isClassDeclaration, isImportDeclaration, type Program, ScriptTarget, type SourceFile, SymbolFlags, SyntaxKind, type TypeChecker } from 'typescript';
+import { canHaveDecorators, createProgram, createSourceFile, forEachChild, getCombinedModifierFlags, getDecorators, isClassDeclaration, isFunctionLike, isImportDeclaration, isPropertyDeclaration, isTypeOnlyExportDeclaration, ModifierFlags, type Node, type Program, ScriptTarget, type SourceFile, type Symbol, SymbolFlags, SyntaxKind, type TypeChecker } from 'typescript';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibrarySecondaryEntry } from '../../types/library-secondary-entry.type';
@@ -25,6 +25,24 @@ const SERVER_FOLDER = 'server';
  * entry nor the module of a component or of a directive can take. `./angular` is one too with the wrappers for Angular.
  */
 const RESERVED_PATHS: ReadonlySet<string> = new Set(['./elements', './jsx', './vue', './package.json', './custom-elements.json', './xaendar-manifest.json']);
+
+/**
+ * What runs code when it is evaluated: a call, as `new`, a tagged template and a decorator are, and an expression
+ * written for what it does (`window.theme = 'dark'`).
+ */
+const RUNNING_CODE: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.CallExpression,
+  SyntaxKind.NewExpression,
+  SyntaxKind.TaggedTemplateExpression,
+  SyntaxKind.Decorator,
+  SyntaxKind.ExpressionStatement
+]);
+
+/**
+ * The files of the program that are modules of the build, a JSON file or a JavaScript one, whose name keeps its
+ * extension, being none.
+ */
+const SOURCE_FILE = /\.[cm]?tsx?$/;
 
 /**
  * The stories of the components, for Storybook: no part of the package, as its specs.
@@ -69,7 +87,8 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  * Reads what the build of a library needs of its sources: the modules of its program (the files of its `tsconfig.json`
  * and the ones they import) declaring its components and directives, each one
  * an entry of the build named after its path relative to the folder of the entry (`card/card.xd.component`), every
- * selector they define, its secondary entries, named the same way (`testing/index`), and what the entry and the
+ * selector they define, its secondary entries, named the same way (`testing/index`), the other modules the entry and the
+ * secondary entries export from (see {@link collectReExports}), and what the entry and the
  * secondary entries export, with the modules of the exported components and directives, which the package exports by
  * paths of their own.
  *
@@ -81,7 +100,8 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  *   the entry, or, when the library
  *   renders on the server, in its folder `server`, where the build for the server goes, or in a file whose path the
  *   package gives to one the build writes (`src/elements.ts`), or two of them define the same
- *   selector, or if a secondary entry cannot be built (see {@link collectSecondaryEntries}).
+ *   selector, or if a secondary entry cannot be built (see {@link collectSecondaryEntries}), or
+ *   another module exported (see {@link collectReExports}).
  */
 export async function analyzeLibrary(library: WorkspaceLibrary, program: Program): Promise<LibraryAnalysis> {
   if (!program.getSourceFile(library.entry)) {
@@ -135,6 +155,7 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
   }
 
   const secondaryEntries = collectSecondaryEntries(library, program, base, entries, modules);
+  const reExports = collectReExports(library, program, base, [entry, ...Object.values(secondaryEntries).map(({ name }) => name)], entries);
   const exports = collectExports(program, entry, secondaryEntries, entries, modules, metadatas);
   const declarations = new Map<string, ComponentOrDirectiveMetadata>();
   const paths = Object.values(exports);
@@ -145,7 +166,7 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     }
   }
 
-  return { base, entry, entries, secondaryEntries, modules, exports, declarations, selectors, entrySideEffects: hasOwnSideEffects(program.getSourceFile(library.entry)!) };
+  return { base, entry, entries, secondaryEntries, reExports, modules, exports, declarations, selectors, entrySideEffects: hasOwnSideEffects(program.getSourceFile(library.entry)!) };
 }
 
 /**
@@ -213,30 +234,93 @@ function isReservedPath(path: string, library: WorkspaceLibrary): boolean {
 }
 
 /**
- * Tells whether a module runs code of its own when it is evaluated: any statement but an import of names, a re-export,
- * a type, an interface, a function or an ambient declaration. An import for its side effects (`import './setup'`) runs
- * the code of its module, which the build may put into the one of the entry.
+ * Adds to the entries of the build the modules of the library that its entry and its secondary entries export from,
+ * through other re-exports too, beside the ones of the components and of the directives: written into the module of the
+ * entry, which imports every component, a function would bring them all into the application importing it. A type leaves
+ * no code, and a module outside of the folder of the entry has no path in the package: neither is one.
+ *
+ * @param library - The library.
+ * @param program - The program of the library.
+ * @param base - The folder of the entry.
+ * @param exporting - The names of the entry and of the secondary entries in the build.
+ * @param entries - The entries of the build, by name, filled.
+ * @returns The names of the modules added.
+ * @throws If the library renders on the server and one of them is in its folder `server`, which the build for the server
+ *   empties.
+ */
+function collectReExports(library: WorkspaceLibrary, program: Program, base: string, exporting: readonly string[], entries: Record<string, string>): string[] {
+  const reExports = new Array<string>();
+  const checker = program.getTypeChecker();
+  for (let i = 0; i < exporting.length; i++) {
+    const moduleSymbol = checker.getSymbolAtLocation(program.getSourceFile(entries[exporting[i]])!);
+    const symbols = moduleSymbol ? checker.getExportsOfModule(moduleSymbol) : [];
+    for (let j = 0; j < symbols.length; j++) {
+      const sourceFile = symbols[j].declarations?.some(isTypeOnlyExportDeclaration) ? undefined : resolveAlias(checker, symbols[j]).valueDeclaration?.getSourceFile();
+      const fileName = sourceFile && toPosixPath(sourceFile.fileName);
+      if (!fileName?.startsWith(`${base}/`) || sourceFile!.isDeclarationFile || !SOURCE_FILE.test(fileName)) {
+        continue;
+      }
+
+      const name = toEntryName(base, fileName);
+      if (Object.hasOwn(entries, name)) {
+        continue;
+      }
+
+      if (library.ssr && name.startsWith(`${SERVER_FOLDER}/`)) {
+        throw new Error(`${fileName}, which ${library.name} exports ${symbols[j].name} from, is in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+      }
+
+      entries[name] = fileName;
+      reExports.push(name);
+    }
+  }
+
+  return reExports;
+}
+
+/**
+ * Tells whether an entry runs code of its own when it is evaluated, which the bundlers have to keep: an import for its
+ * side effects (`import './setup'`), whose module the build may put into the one importing it, or a statement running
+ * some (see {@link runsCode}).
+ *
+ * N.B. Deliberate: a `const VERSION = '1'` or a class is none. Listed among the side effects of the package, the entry
+ * brings every component into the application importing one.
  *
  * @param sourceFile - The module.
  * @returns `true` when it does.
  */
 function hasOwnSideEffects(sourceFile: SourceFile): boolean {
-  return sourceFile.statements.some(statement => {
-    if (isImportDeclaration(statement)) {
-      return !statement.importClause;
-    }
+  return sourceFile.statements.some(statement => isImportDeclaration(statement) ? !statement.importClause : runsCode(statement));
+}
 
-    switch (statement.kind) {
-      case SyntaxKind.ExportDeclaration:
-      case SyntaxKind.InterfaceDeclaration:
-      case SyntaxKind.TypeAliasDeclaration:
-      case SyntaxKind.FunctionDeclaration:
-        return false;
+/**
+ * Tells whether evaluating a node runs code (see {@link RUNNING_CODE}), leaving out what runs later: the body of a
+ * function, and the value of a field, given to each instance.
+ *
+ * @param node - The node.
+ * @returns `true` when it does.
+ */
+function runsCode(node: Node): boolean {
+  if (RUNNING_CODE.has(node.kind)) {
+    return true;
+  }
 
-      default:
-        return !(canHaveModifiers(statement) && getModifiers(statement)?.some(modifier => modifier.kind === SyntaxKind.DeclareKeyword));
-    }
-  });
+  if (isFunctionLike(node) || (isPropertyDeclaration(node) && !(getCombinedModifierFlags(node) & ModifierFlags.Static))) {
+    return canHaveDecorators(node) && !!getDecorators(node)?.length;
+  }
+
+  return !!forEachChild(node, runsCode);
+}
+
+/**
+ * Gives the symbol an exported one leads to: the declaration behind a re-export, or itself.
+ *
+ * @param checker - The type checker of the program.
+ * @param symbol - The symbol.
+ * @returns The symbol declared.
+ */
+function resolveAlias(checker: TypeChecker, symbol: Symbol): Symbol {
+  return symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
 }
 
 /**
@@ -330,8 +414,7 @@ function readExportedDeclarations(program: Program, checker: TypeChecker, fileNa
   const symbols = checker.getExportsOfModule(moduleSymbol);
   for (let i = 0; i < symbols.length; i++) {
     const symbol = symbols[i];
-    const target = symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-    const declaration = target.declarations?.find(isClassDeclaration);
+    const declaration = resolveAlias(checker, symbol).declarations?.find(isClassDeclaration);
     const module = declaration && modules.get(toPosixPath(declaration.getSourceFile().fileName));
     const key = module && declaration.name && `${module}#${declaration.name.text}`;
     if (key && metadatas.has(key)) {

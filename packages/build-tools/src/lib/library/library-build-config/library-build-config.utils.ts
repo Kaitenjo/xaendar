@@ -29,8 +29,8 @@ export function createExternalMatcher(packageJson: LibraryPackageJson, xaendarPa
 
 /**
  * Creates the configuration of Vite building a library, for the browser or, when it renders on the server, for the
- * server, into the folder `server` of its build: an ES module for its entry and one for each module declaring a
- * component or a directive, named after their path (`card/card.xd.component.js`), the code they share in `chunks`.
+ * server, into the folder `server` of its build: an ES module for its entry, for each module declaring a
+ * component or a directive and for the others its entries export from, named after their path (`card/card.xd.component.js`), the code they share in `chunks`.
  * Nothing is minified but the stylesheets, and nothing of the machine building it (the ids of the modules) is written.
  * The build fails on a stylesheet a module imports (see {@link createStylesheetsPlugin}).
  *
