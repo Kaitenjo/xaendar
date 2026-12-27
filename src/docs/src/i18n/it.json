@@ -3885,7 +3885,7 @@
           },
           "callout3": {
             "heading": "Errori",
-            "body": "Leggere il signal lancia l’errore della sua sorgente, come fa un signal derivato, finché la sorgente non dà un altro valore o un’altra sorgente non ne prende il posto. In un template intercettalo con <code>@try</code>. Un signal che nessuno legge più dimentica l’errore, e alla lettura successiva segue di nuovo la sua sorgente."
+            "body": "Leggere il signal lancia l’errore della sua sorgente, come fa un signal derivato, finché la sorgente non dà un altro valore o un’altra sorgente non ne prende il posto. Un <code>@try</code> che lo contiene nel template non lo cattura: copre <a href=\"/it/templates/try\">solo il primo render</a>, e questi signal partono dopo. Leggi il signal nella classe, in un <code>computed</code> con un <code>try</code>/<code>catch</code>, e mostra il risultato: <code>computed(() =&gt; { try { return { price: price() }; } catch (error) { return { error }; } })</code>. Un signal che nessuno legge più dimentica l’errore, e alla lettura successiva segue di nuovo la sua sorgente."
           },
           "callout4": {
             "heading": "Un oggetto modificato sul posto",
