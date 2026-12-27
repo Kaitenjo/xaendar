@@ -1,4 +1,3 @@
-import { SyntaxKind } from 'typescript';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { ComponentOrDirectiveMetadata } from '../../../types/component-or-directive-metadata.type';
@@ -35,7 +34,7 @@ export async function getGlobalChecks(nodes: readonly ASTNode[], generatorContex
     const metadata = selector.includes(':') ? undefined : await cache.getOrInsert(selector);
     if (metadata && isChecked(metadata, selector, lazy)) {
       const local = `__global${entries.length}`;
-      lines.push(`import { ${isDefaultExport(metadata) ? 'default' : metadata.className} as ${local} } from ${toStringLiteral(metadata.importPath ?? metadata.modulePath)};`);
+      lines.push(`import { ${metadata.exportName ?? metadata.className} as ${local} } from ${toStringLiteral(metadata.importPath ?? metadata.modulePath)};`);
       entries.push(`[${toStringLiteral(selector)}, ${local}]`);
     }
   }
@@ -64,17 +63,6 @@ export async function getGlobalChecks(nodes: readonly ASTNode[], generatorContex
  */
 function isChecked(metadata: ComponentOrDirectiveMetadata, selector: string, lazy: ReadonlySet<string>): boolean {
   return metadata.type === (selector.startsWith('@@') ? 'directive' : 'component') && !(metadata.type === 'component' && metadata.extends) && !lazy.has(metadata.className) && !!(metadata.importPath ?? metadata.modulePath);
-}
-
-/**
- * Tells whether the module of a class of the project exports it as default, which the import names `default`.
- *
- * @param metadata - The metadata.
- * @returns `true` for a default export.
- */
-function isDefaultExport(metadata: ComponentOrDirectiveMetadata): boolean {
-  // A class of a compiled library has no nodes: its manifest exports it by name
-  return 'typescriptNodes' in metadata && !!metadata.typescriptNodes?.klass.modifiers?.some(({ kind }) => kind === SyntaxKind.DefaultKeyword);
 }
 
 /**

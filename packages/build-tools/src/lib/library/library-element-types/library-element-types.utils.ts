@@ -56,7 +56,7 @@ export function collectLibraryElements(analysis: LibraryAnalysis): LibraryElemen
     const firstDefault = parameters.findIndex(({ hasDefault }) => hasDefault);
     const required = firstDefault === -1 ? parameters.length : firstDefault;
     const type = required ? `${local}<${new Array<string>(required).fill('any').join(', ')}>` : local;
-    elements.push({ selector: metadata.selector, local, className, module: key.slice(0, separator), type });
+    elements.push({ selector: metadata.selector, local, className, exportName: metadata.exportName ?? className, module: key.slice(0, separator), type });
   }
 
   return elements.length ? elements.sort((first, second) => first.selector.localeCompare(second.selector, 'en')) : undefined;
@@ -209,7 +209,7 @@ export function createVueDeclarations(elements: LibraryElement[]): string {
  * @returns The imports, one per line.
  */
 function toImports(elements: LibraryElement[]): string {
-  return elements.map(({ local, className, module }) => `import type { ${local === className ? className : `${className} as ${local}`} } from './${module}.js';`).join('\n');
+  return elements.map(({ local, exportName, module }) => `import type { ${local === exportName ? local : `${exportName} as ${local}`} } from './${module}.js';`).join('\n');
 }
 
 /**

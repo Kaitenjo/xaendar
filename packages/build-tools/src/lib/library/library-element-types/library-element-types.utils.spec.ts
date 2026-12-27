@@ -50,8 +50,8 @@ afterEach(() => {
 describe('collectLibraryElements', () => {
   it('gives the components by selector, two classes named alike imported under different names', () => {
     expect(ELEMENTS).toEqual([
-      { selector: 'ui-card', local: 'Card2', className: 'Card', module: 'card/card', type: 'Card2' },
-      { selector: 'ui-tile', local: 'Card', className: 'Card', module: 'tile/tile', type: 'Card' }
+      { selector: 'ui-card', local: 'Card2', className: 'Card', exportName: 'Card', module: 'card/card', type: 'Card2' },
+      { selector: 'ui-tile', local: 'Card', className: 'Card', exportName: 'Card', module: 'tile/tile', type: 'Card' }
     ]);
   });
 
@@ -114,6 +114,20 @@ describe('createVueDeclarations', () => {
     expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void }');
     expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2>;');
     expect(createVueDeclarations(GENERIC_ELEMENTS)).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
+  });
+});
+
+describe('the declarations of a component its module exports by another name', () => {
+  it('import the class by that name, called as the class', () => {
+    const elements = collectLibraryElements(analysisOf([
+      ['badge/badge#Badge', Object.assign(metadata('component', 'ui-badge'), { exportName: 'default' })],
+      ['card/card#Card', Object.assign(metadata('component', 'ui-card'), { exportName: 'UiCard' })]
+    ]))!;
+
+    expect(elements).toMatchObject([{ local: 'Badge', className: 'Badge', exportName: 'default' }, { local: 'Card', className: 'Card', exportName: 'UiCard' }]);
+    for (const declarations of [createElementsDeclarations(elements), createJsxDeclarations(elements), createVueDeclarations(elements)]) {
+      expect(declarations).toContain('import type { default as Badge } from \'./badge/badge.js\';\nimport type { UiCard as Card } from \'./card/card.js\';\n');
+    }
   });
 });
 

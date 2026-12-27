@@ -17,6 +17,10 @@ export type LibraryManifestDeclaration = {
    */
   className: string;
   /**
+   * The name the module declaring it exports its class with, when it is not the one of the class (`default`).
+   */
+  exportName?: string;
+  /**
    * The tag name of the component, or the selector of the directive.
    */
   selector: string;

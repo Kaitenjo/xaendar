@@ -11,7 +11,7 @@ const CARD: ElementWrapper = {
   name: 'UiCard',
   selector: 'ui-card',
   module: 'card/card',
-  className: 'Card',
+  exportName: 'Card',
   type: '_Element',
   doc: 'A card.',
   inputs: [
@@ -31,12 +31,12 @@ const VALUE: ElementWrapperInput = { name: 'value', doc: '', required: true, boo
 /**
  * An element with a model `v-model` binds.
  */
-const FIELD: ElementWrapper = { name: 'UiField', selector: 'ui-field', module: 'field/field', className: 'Field', type: '_Element', doc: '', inputs: [VALUE], events: [], form: VALUE };
+const FIELD: ElementWrapper = { name: 'UiField', selector: 'ui-field', module: 'field/field', exportName: 'Field', type: '_Element', doc: '', inputs: [VALUE], events: [], form: VALUE };
 
 /**
  * An element without inputs nor events.
  */
-const DIVIDER: ElementWrapper = { name: 'UiDivider', selector: 'ui-divider', module: 'divider', className: 'Divider', type: '_Element', doc: '', inputs: [], events: [] };
+const DIVIDER: ElementWrapper = { name: 'UiDivider', selector: 'ui-divider', module: 'divider', exportName: 'Divider', type: '_Element', doc: '', inputs: [], events: [] };
 
 describe('createVueComponent()', () => {
   it('writes the component with the props of the inputs, a boolean not given left to the element', () => {

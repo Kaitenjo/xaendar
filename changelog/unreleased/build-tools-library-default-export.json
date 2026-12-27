@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "compiler"
+  ],
+  "en": "A component or a directive exported as `default`, or under another name (`export { CardComponent as Card }`), has its inputs and events typed in the templates using it, which failed with `Argument of type 'unknown' is not assignable…` on right types, and can be part of a library: `xd build` refused it with an error about the type of a binding, or wrote declarations TypeScript rejects.",
+  "it": "Un componente o una direttiva esportati come `default`, o con un altro nome (`export { CardComponent as Card }`), hanno input ed eventi tipizzati nei template che li usano, che fallivano con `Argument of type 'unknown' is not assignable…` su tipi giusti, e possono far parte di una libreria: `xd build` li rifiutava con un errore sul tipo di un binding, o scriveva dichiarazioni che TypeScript non accetta."
+}

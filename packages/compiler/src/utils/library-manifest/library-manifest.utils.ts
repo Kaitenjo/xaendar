@@ -70,8 +70,12 @@ export function listTypeReferences(type: string): TypeReference[] | undefined {
  * @returns The description.
  */
 export function toLibraryDeclaration(metadata: ComponentOrDirectiveMetadata, module: string, types: string, mapModule: (module: string) => string, parts?: ComponentParts): LibraryManifestDeclaration {
-  const { type, className, selector, typeParameters } = metadata;
+  const { type, className, exportName, selector, typeParameters } = metadata;
   const declaration: LibraryManifestDeclaration = { type, className, selector, module, types, inputs: toInputs(metadata, mapModule), events: toEvents(metadata, mapModule) };
+  if (exportName) {
+    declaration.exportName = exportName;
+  }
+
   if (typeParameters?.length) {
     declaration.typeParameters = typeParameters;
   }
@@ -176,7 +180,7 @@ function toContentTemplates(contentTemplates: ReadonlyMap<string, ComponentConte
  * @returns The metadata.
  */
 export function toLibraryMetadata(declaration: LibraryManifestDeclaration, manifest: LibraryManifest, root: string): LibraryComponentMetadata | LibraryDirectiveMetadata {
-  const { type, className, selector, module, types, typeParameters, inputs, events, contentTemplates, ssr, parts } = declaration;
+  const { type, className, exportName, selector, module, types, typeParameters, inputs, events, contentTemplates, ssr, parts } = declaration;
   const metadata: LibraryComponentMetadata | LibraryDirectiveMetadata = {
     type,
     className,
@@ -187,6 +191,10 @@ export function toLibraryMetadata(declaration: LibraryManifestDeclaration, manif
     properties: toPropertiesMetadata(inputs, root),
     events: toEventsMetadata(events, root)
   };
+  if (exportName) {
+    metadata.exportName = exportName;
+  }
+
   if (typeParameters?.length) {
     metadata.typeParameters = typeParameters;
   }

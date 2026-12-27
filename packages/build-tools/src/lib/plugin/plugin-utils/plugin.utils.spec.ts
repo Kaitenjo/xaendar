@@ -244,16 +244,14 @@ describe('generateStaticModule()', () => {
     expect(generateStaticModule([])).toBe('export {};\n');
   });
 
-  it('exports each class it declares as undefined, by name or as default, which the check of the global elements of a template imports', () => {
-    const named = createSourceFile('/src/a.ts', 'export class Card {}', ScriptTarget.Latest, true).statements[0];
-    const unnamed = createSourceFile('/src/b.ts', 'export default class Badge {}', ScriptTarget.Latest, true).statements[0];
+  it('exports each class it declares as undefined, by the name its module exports it with, which the check of the global elements of a template imports', () => {
     const components = [
-      { className: 'Card', typescriptNodes: { klass: named } },
-      { className: 'Badge', typescriptNodes: { klass: unnamed } },
-      { className: 'Tag' }
+      { className: 'Card' },
+      { className: 'Badge', exportName: 'default' },
+      { className: 'Tag', exportName: 'UiTag' }
     ] as unknown as ComponentOrDirectiveMetadata[];
 
-    expect(generateStaticModule(['/src/c.xd.component.ts'], components)).toBe('import "/src/c.xd.component.ts";\nexport const Card = undefined;\nexport default undefined;\nexport const Tag = undefined;\nexport {};\n');
+    expect(generateStaticModule(['/src/c.xd.component.ts'], components)).toBe('import "/src/c.xd.component.ts";\nexport const Card = undefined;\nexport default undefined;\nexport const UiTag = undefined;\nexport {};\n');
   });
 });
 

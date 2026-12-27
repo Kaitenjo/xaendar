@@ -12,9 +12,13 @@ export type LibraryElement = {
    */
   readonly local: string;
   /**
-   * The name the class is exported as by its module.
+   * The name of the class in its module.
    */
   readonly className: string;
+  /**
+   * The name its module exports the class as: its own, `default`, or another one.
+   */
+  readonly exportName: string;
   /**
    * The name of its module in the build, relative to the folder of the package and without extension.
    */

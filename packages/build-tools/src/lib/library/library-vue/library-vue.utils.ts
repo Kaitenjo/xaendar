@@ -173,7 +173,7 @@ function toObject(entries: readonly string[]): string {
  * @param wrapper - The element.
  * @returns The declarations.
  */
-function writeDeclarations({ className, module, type, name, doc, inputs, events, form, formAttributes = [] }: ElementWrapper): string {
+function writeDeclarations({ exportName, module, type, name, doc, inputs, events, form, formAttributes = [] }: ElementWrapper): string {
   const lines = new Array<string>();
   for (const input of inputs) {
     const value = `types.InputValue<${type}, ${JSON.stringify(input.name)}>`;
@@ -198,7 +198,7 @@ function writeDeclarations({ className, module, type, name, doc, inputs, events,
   }
 
   return [
-    `import type { ${className} as _Element } from '../../${module}.js';`,
+    `import type { ${exportName} as _Element } from '../../${module}.js';`,
     'import type * as types from \'../types.js\';',
     'import type { ElementComponent } from \'./runtime.js\';',
     '',

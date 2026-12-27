@@ -489,13 +489,17 @@ function findInvalidDeclaration({ schemaVersion, name, version, xaendar, ssr, ex
  * @returns What is wrong, `undefined` when nothing is.
  */
 function findInvalidMembers(declaration: Record<string, unknown>): string | undefined {
-  const { type, className, selector, extends: extended, module, types, typeParameters, ssr } = declaration;
+  const { type, className, exportName, selector, extends: extended, module, types, typeParameters, ssr } = declaration;
   if (type !== 'component' && type !== 'directive') {
     return `is a ${String(type)}, neither a component nor a directive`;
   }
 
   if (typeof className !== 'string' || !isValidIdentifier(className)) {
     return `has the class name ${String(className)}`;
+  }
+
+  if (exportName !== undefined && exportName !== 'default' && !(typeof exportName === 'string' && isValidIdentifier(exportName))) {
+    return `has the export name ${String(exportName)}`;
   }
 
   if (!isName(selector)) {

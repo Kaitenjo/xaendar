@@ -1,6 +1,6 @@
 import { slice, toKebabCase } from '@xaendar/common';
 import { acceptsShadowRoot, isValidCustomElementName, toModelChangeEvent } from '@xaendar/internals';
-import { CallExpression, ClassDeclaration, ClassLikeDeclaration, CompilerOptions, Decorator, EntityName, EnumDeclaration, Expression, forEachChild, FunctionDeclaration, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, InterfaceDeclaration, isArrayLiteralExpression, isArrowFunction, isBlock, isCallExpression, isClassDeclaration, isClassLike, isDecorator, isEnumDeclaration, isExportDeclaration, isFunctionDeclaration, isFunctionExpression, isFunctionLike, isIdentifier, isImportDeclaration, isImportTypeNode, isInterfaceDeclaration, isLiteralTypeNode, isMethodDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isSourceFile, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeQueryNode, isTypeReferenceNode, isVariableStatement, ModifierFlags, ModifierLike, Node, NodeArray, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeAliasDeclaration, TypeNode, TypeParameterDeclaration, VariableStatement } from 'typescript';
+import { CallExpression, ClassDeclaration, ClassLikeDeclaration, CompilerOptions, Decorator, EntityName, EnumDeclaration, Expression, forEachChild, FunctionDeclaration, getCombinedModifierFlags, getDecorators, getNameOfDeclaration, Identifier, InterfaceDeclaration, isArrayLiteralExpression, isArrowFunction, isBlock, isCallExpression, isClassDeclaration, isClassLike, isDecorator, isEnumDeclaration, isExportAssignment, isExportDeclaration, isFunctionDeclaration, isFunctionExpression, isFunctionLike, isIdentifier, isImportDeclaration, isImportTypeNode, isInterfaceDeclaration, isLiteralTypeNode, isMethodDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isObjectLiteralExpression, isPropertyAssignment, isPropertyDeclaration, isQualifiedName, isShorthandPropertyAssignment, isSourceFile, isStringLiteral, isStringLiteralLike, isTypeAliasDeclaration, isTypeQueryNode, isTypeReferenceNode, isVariableStatement, ModifierFlags, ModifierLike, Node, NodeArray, ObjectLiteralElementLike, ObjectLiteralExpression, PropertyAssignment, PropertyDeclaration, ShorthandPropertyAssignment, SourceFile, Statement, StringLiteralLike, SyntaxKind, TypeAliasDeclaration, TypeNode, TypeParameterDeclaration, VariableStatement } from 'typescript';
 import { toStringLiteral } from '../../generator/utils/generator/generator.utils';
 import { ComponentPropertyMetadataWithSpan } from '../../models/component-property-metadata-with-span/component-property-metadata-with-span.model';
 import { ComponentPropertyMetadata } from '../../type-checker/models/component-property-metadata/component-property-metadata.model';
@@ -84,6 +84,11 @@ export async function extractComponentsMetadataFromSourceFile(sourceFile: Source
     const typeParameters = extractTypeParameters(klass);
     if (typeParameters) {
       metadata.typeParameters = typeParameters;
+    }
+
+    const exportName = findExportedName(klass, className, sourceFile);
+    if (exportName && exportName !== className) {
+      metadata.exportName = exportName;
     }
 
     if (clientOnly) {
@@ -739,6 +744,11 @@ export async function extractDirectivesMetadataFromSourceFile(sourceFile: Source
     const typeParameters = extractTypeParameters(klass);
     if (typeParameters) {
       metadata.typeParameters = typeParameters;
+    }
+
+    const exportName = findExportedName(klass, className, sourceFile);
+    if (exportName && exportName !== className) {
+      metadata.exportName = exportName;
     }
 
     metadatas.set(className, metadata);
@@ -1778,7 +1788,7 @@ function declaresName(statement: Statement, name: string): statement is Interfac
 
 /**
  * Finds the name a file exports one of its declarations with: its own (`export interface Tag`), `default`
- * (`export default class Tag`), or the one an `export { Tag as Label }` of the file gives it.
+ * (`export default class Tag`, `export default Tag`), or the one an `export { Tag as Label }` of the file gives it.
  *
  * @param statement - The statement declaring the name.
  * @param name - The name.
@@ -1794,6 +1804,10 @@ function findExportedName(statement: InterfaceDeclaration | TypeAliasDeclaration
   const statements = sourceFile.statements;
   for (let i = 0; i < statements.length; i++) {
     const exported = statements[i];
+    if (isExportAssignment(exported) && !exported.isExportEquals && isIdentifier(exported.expression) && exported.expression.text === name) {
+      return 'default';
+    }
+
     if (isExportDeclaration(exported) && !exported.moduleSpecifier && exported.exportClause && isNamedExports(exported.exportClause)) {
       const element = exported.exportClause.elements.find(({ name: exportedName, propertyName }) => (propertyName ?? exportedName).text === name);
       if (element) {
@@ -1885,10 +1899,11 @@ function toMemberDeclaration(nameNode: Identifier, sourceFile: SourceFile): Memb
  * @param klass - The class to reference.
  * @param sourceFile - The source file declaring the class.
  * @returns The type of the instances of the class, e.g. `import('/src/x.xd.component').XComponent`, or
- *   `import('/src/list.directive').List<Item>` for a generic class.
+ *   `import('/src/list.directive').List<Item>` for a generic class, by the name its file exports it with
+ *   (`import('/src/x.xd.component').default`).
  */
 function getAccessorOwnerType(klass: ClassDeclarationWithName, sourceFile: SourceFile): string {
-  return toOwnerType(sourceFile.fileName, klass.name.text, klass.typeParameters?.map(({ name }) => name.text));
+  return toOwnerType(sourceFile.fileName, findExportedName(klass, klass.name.text, sourceFile) ?? klass.name.text, klass.typeParameters?.map(({ name }) => name.text));
 }
 
 /**
@@ -1900,20 +1915,20 @@ function getAccessorOwnerType(klass: ClassDeclarationWithName, sourceFile: Sourc
  * @returns The type of the instances of the class, e.g. `import('/src/x.xd.component').XComponent`, or
  *   `import('/src/list.directive').List<Item>` for a generic class whose type parameters are referenced.
  */
-export function getOwnerType({ modulePath, className, typeParameters }: Pick<ComponentOrDirectiveMetadata, 'modulePath' | 'className' | 'typeParameters'>, withTypeParameters: boolean): string {
-  return toOwnerType(modulePath, className, withTypeParameters ? typeParameters?.map(({ name }) => name) : undefined);
+export function getOwnerType({ modulePath, className, exportName, typeParameters }: Pick<ComponentOrDirectiveMetadata, 'modulePath' | 'className' | 'exportName' | 'typeParameters'>, withTypeParameters: boolean): string {
+  return toOwnerType(modulePath, exportName ?? className, withTypeParameters ? typeParameters?.map(({ name }) => name) : undefined);
 }
 
 /**
  * Writes the `import()` type of a class, its module referenced without the TypeScript extension.
  *
  * @param modulePath - The path of the file declaring the class.
- * @param className - The name of the class.
+ * @param exportName - The name the module exports the class with.
  * @param typeParameters - The names of the type parameters to reference the class with, if any.
  * @returns The type, e.g. `import('/src/list.directive').List<Item>`.
  */
-function toOwnerType(modulePath: string, className: string, typeParameters: readonly string[] | undefined): string {
-  const owner = `import(${toStringLiteral(toTypeCheckModuleSpecifier({ modulePath: modulePath.replaceAll('\\', '/') }))}).${className}`;
+function toOwnerType(modulePath: string, exportName: string, typeParameters: readonly string[] | undefined): string {
+  const owner = `import(${toStringLiteral(toTypeCheckModuleSpecifier({ modulePath: modulePath.replaceAll('\\', '/') }))}).${exportName}`;
   return typeParameters?.length ? `${owner}<${typeParameters.join(', ')}>` : owner;
 }
 

@@ -19,6 +19,11 @@ export type ComponentMetadata = {
    */
   className: string;
   /**
+   * The name its module exports the class with, when it is not the one of the class: `default`
+   * (`export default class Card`), or the one an `export { Card as UiCard }` gives it.
+   */
+  exportName?: string;
+  /**
    * Path of the file declaring the class, as it was read (e.g. `/src/card/card.xd.component.ts`): the module whose
    * evaluation defines the component, which the generated code imports, and the module the type-check references the
    * class through. A component imported through a barrel (`export * from './card/card.xd.component'`) keeps the file

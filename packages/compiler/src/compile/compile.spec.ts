@@ -186,11 +186,10 @@ describe('compile', () => {
   });
 
   it('checks in development the classes the template uses without a scope, leaving out the lazy, deferred, scoped and built-in ones', async () => {
-    const { SyntaxKind } = await import('typescript');
     const metadatas: Record<string, object> = {
       'x-eager': { ...component, selector: 'x-eager', className: 'Eager', modulePath: '/base/eager.ts' },
-      'x-default': { ...component, selector: 'x-default', className: 'Fallback', modulePath: '/base/default.ts', typescriptNodes: { klass: { modifiers: [{ kind: SyntaxKind.ExportKeyword }, { kind: SyntaxKind.DefaultKeyword }] } } },
-      'x-plain': { ...component, selector: 'x-plain', className: 'Plain', modulePath: '/base/plain.ts', typescriptNodes: { klass: {} } },
+      'x-default': { ...component, selector: 'x-default', className: 'Fallback', exportName: 'default', modulePath: '/base/default.ts' },
+      'x-plain': { ...component, selector: 'x-plain', className: 'Plain', modulePath: '/base/plain.ts' },
       'x-library': { ...component, selector: 'x-library', className: 'Library', modulePath: '/lib/library.d.ts', importPath: '@acme/ui/library' },
       'x-lazy': { ...component, selector: 'x-lazy', className: 'Lazy', modulePath: '/base/lazy.ts' },
       'x-deferred': { ...component, selector: 'x-deferred', className: 'Deferred', modulePath: '/base/deferred.ts' },

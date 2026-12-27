@@ -317,7 +317,7 @@ describe('buildLibrary()', () => {
   });
 
   it('writes the wrappers of its elements for the frameworks the library lists', async () => {
-    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card', type: 'Card' }];
+    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', exportName: 'Card', module: 'card/card', type: 'Card' }];
     const manifest = { schemaVersion: '2.1.0' as const, modules: [] };
     const options = { name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' };
     vi.mocked(collectLibraryElements).mockReturnValueOnce(elements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
@@ -340,7 +340,7 @@ describe('buildLibrary()', () => {
   });
 
   it('writes the module defining its elements and the declarations typing them when the library defines some', async () => {
-    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card', type: 'Card' }];
+    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', exportName: 'Card', module: 'card/card', type: 'Card' }];
     vi.mocked(collectLibraryElements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });

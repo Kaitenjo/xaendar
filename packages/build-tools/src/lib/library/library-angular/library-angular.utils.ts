@@ -202,13 +202,13 @@ function writeDirective({ selector, name, inputs, events, form, formInitial, for
  * @param wrapper - The element.
  * @returns The declarations.
  */
-function writeDeclarations({ selector, className, module, type, name, doc, inputs, events, form, formAttributes = [] }: ElementWrapper): string {
+function writeDeclarations({ selector, exportName, module, type, name, doc, inputs, events, form, formAttributes = [] }: ElementWrapper): string {
   const models = inputs.filter(({ change }) => change !== undefined);
   const valueOf = (input: string) => `types.InputValue<${type}, ${JSON.stringify(input)}>`;
   const lines = [
     'import type * as i0 from \'@angular/core\';',
     ...(form ? ['import type * as i1 from \'@angular/forms\';'] : []),
-    `import type { ${className} as _Element } from '../../${module}.js';`,
+    `import type { ${exportName} as _Element } from '../../${module}.js';`,
     'import type * as types from \'../types.js\';',
     '',
     `${writeDoc(doc)}export declare class ${name}${form ? ' implements i1.ControlValueAccessor' : ''} {`,

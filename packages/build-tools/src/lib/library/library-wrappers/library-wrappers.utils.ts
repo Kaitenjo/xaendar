@@ -85,7 +85,7 @@ const FORM_ATTRIBUTES: readonly FormAttribute[] = ['disabled', 'name', 'form'];
 export function collectElementWrappers(analysis: LibraryAnalysis, elements: readonly LibraryElement[], manifest: CustomElementsManifest, formFields: ReadonlySet<string>, nullInputs: ReadonlySet<string>): ElementWrapper[] {
   const declarations = new Map(manifest.modules.flatMap(module => module.declarations).map(declaration => [declaration.tagName, declaration]));
   const names = new Set<string>();
-  return elements.map(({ selector, module, className, local, type }) => {
+  return elements.map(({ selector, module, className, exportName, local, type }) => {
     const { properties, events } = analysis.declarations.get(`${module}#${className}`)!;
     const declaration = declarations.get(selector)!;
     const fields = declaration.members?.filter(member => member.kind === 'field') ?? [];
@@ -110,7 +110,7 @@ export function collectElementWrappers(analysis: LibraryAnalysis, elements: read
       name,
       selector,
       module,
-      className,
+      exportName,
       type: `_Element${type.slice(local.length)}`,
       doc: toDocText(declaration),
       inputs,

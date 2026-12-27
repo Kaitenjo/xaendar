@@ -166,9 +166,8 @@ export function generateTemplateModule(compiledFunctions: string, dependencyPath
 export function generateStaticModule(renderedModules: readonly string[], components: Iterable<ComponentOrDirectiveMetadata> = []): string {
   const lines = renderedModules.map(path => `import ${JSON.stringify(path)};`);
   for (const metadata of components) {
-    // Imported as the check imports it (see `getGlobalChecks` of the compiler): `default`, else the name of the class
-    const isDefault = 'typescriptNodes' in metadata && metadata.typescriptNodes?.klass.modifiers?.some(({ kind }) => kind === SyntaxKind.DefaultKeyword);
-    lines.push(isDefault ? 'export default undefined;' : `export const ${metadata.className} = undefined;`);
+    // Imported as the check imports it (see `getGlobalChecks` of the compiler)
+    lines.push(metadata.exportName === 'default' ? 'export default undefined;' : `export const ${metadata.exportName ?? metadata.className} = undefined;`);
   }
 
   return `${lines.concat('export {};').join('\n')}\n`;

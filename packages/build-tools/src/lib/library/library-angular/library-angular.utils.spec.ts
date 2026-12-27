@@ -11,7 +11,7 @@ const CARD: ElementWrapper = {
   name: 'UiCard',
   selector: 'ui-card',
   module: 'card/card',
-  className: 'Card',
+  exportName: 'Card',
   type: '_Element<any>',
   doc: 'A card.',
   inputs: [
@@ -34,7 +34,7 @@ const FIELD: ElementWrapper = {
   name: 'UiField',
   selector: 'ui-field',
   module: 'field/field',
-  className: 'Field',
+  exportName: 'Field',
   type: '_Element',
   doc: '',
   inputs: [VALUE, { name: 'disabled', doc: '', required: false, boolean: true }],
@@ -46,7 +46,7 @@ const FIELD: ElementWrapper = {
 /**
  * An element without inputs nor events.
  */
-const DIVIDER: ElementWrapper = { name: 'UiDivider', selector: 'ui-divider', module: 'divider', className: 'Divider', type: '_Element', doc: '', inputs: [], events: [] };
+const DIVIDER: ElementWrapper = { name: 'UiDivider', selector: 'ui-divider', module: 'divider', exportName: 'Divider', type: '_Element', doc: '', inputs: [], events: [] };
 
 /**
  * What the directives import from the code they share.

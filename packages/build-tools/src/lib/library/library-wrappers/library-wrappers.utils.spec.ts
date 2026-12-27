@@ -30,7 +30,7 @@ type Fixture = {
  * @returns The wrappers.
  */
 function collect(...fixtures: readonly Fixture[]): ElementWrapper[] {
-  const elements = fixtures.map(({ selector }, index): LibraryElement => ({ selector, local: index ? `Card${index + 1}` : 'Card', className: 'Card', module: `card-${index}`, type: index ? `Card${index + 1}<any>` : 'Card' }));
+  const elements = fixtures.map(({ selector }, index): LibraryElement => ({ selector, local: index ? `Card${index + 1}` : 'Card', className: 'Card', exportName: 'Card', module: `card-${index}`, type: index ? `Card${index + 1}<any>` : 'Card' }));
   const analysis = {
     declarations: new Map(fixtures.map(({ inputs = {}, events = [] }, index) => [`card-${index}#Card`, {
       properties: new Map(Object.entries(inputs).map(([name, required]) => [name, { name, required }])),
@@ -68,7 +68,7 @@ describe('collectElementWrappers()', () => {
       name: 'UiCard',
       selector: 'ui-card',
       module: 'card-0',
-      className: 'Card',
+      exportName: 'Card',
       type: '_Element',
       doc: 'A card.',
       inputs: [

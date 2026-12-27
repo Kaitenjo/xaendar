@@ -1186,6 +1186,33 @@ describe('getOwnerType', () => {
   });
 });
 
+describe('the name a module exports a class with', () => {
+  it.each([
+    ['export default class List {', '', 'default'],
+    ['class List {', 'export default List;', 'default'],
+    ['class List {', 'export { List as UiList };', 'UiList'],
+    ['class List {', 'export { List };', undefined],
+    ['export class List {', 'export default List;', undefined],
+    ['class List {', 'export default { List };', undefined],
+    ['class List {', '', undefined]
+  ])('is kept when it is not the one of the class, whose type is referenced by it: %s … %s', async (declaration, statement, exportName) => {
+    const body = `${declaration}\n  @Property() accessor items!: InputSignal<string>;\n  @Event() accessor closed!: Output<string>;\n}\n${statement}`;
+    const directiveFile = createSourceFile('/src/list.ts', `@Directive({ selector: 'list' })\n${body}`, ScriptTarget.Latest, true);
+    const componentFile = createSourceFile('/src/list.ts', `@WebComponent({ selector: 'x-list', templateUrl: './list.html' })\n${body}`, ScriptTarget.Latest, true);
+    const directive = (await extractDirectivesMetadataFromSourceFile(directiveFile))!.get('List')!;
+    const component = (await extractComponentsMetadataFromSourceFile(componentFile))!.get('List')!;
+    const owner = `import('/src/list').${exportName ?? 'List'}`;
+
+    for (const metadata of [directive, component]) {
+      expect(metadata.className).toBe('List');
+      expect(metadata.exportName).toBe(exportName);
+      expect(metadata.properties.get('items')!.type).toBe(`ReturnType<${owner}['items']>`);
+      expect(metadata.events.get('closed')!.type).toContain(`${owner}['closed']`);
+      expect(getOwnerType(metadata, true)).toBe(owner);
+    }
+  });
+});
+
 describe('findReflectedInputs', () => {
   it('warns about the inputs bound by the name of an attribute every element reflects, by their name or by their alias, on it', () => {
     const sourceFile = sourceFileOf(component([

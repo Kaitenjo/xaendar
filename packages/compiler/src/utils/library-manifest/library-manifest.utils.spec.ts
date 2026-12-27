@@ -123,6 +123,15 @@ describe('toLibraryMetadata()', () => {
     expect(toLibraryMetadata(CARD, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('extends');
   });
 
+  it('describes and reads the name the module of a class exports it with, when it is not its own', () => {
+    const metadata = { type: 'component', className: 'Badge', exportName: 'default', selector: 'ui-badge', modulePath: '/lib/src/badge.ts', properties: new Map(), events: new Map(), typescriptNodes: {} } as unknown as ComponentOrDirectiveMetadata;
+    const declaration = toLibraryDeclaration(metadata, './badge', './badge.d.ts', toPackage);
+
+    expect(declaration).toEqual({ type: 'component', className: 'Badge', exportName: 'default', selector: 'ui-badge', module: './badge', types: './badge.d.ts', inputs: [], events: [] });
+    expect(toLibraryMetadata(declaration, MANIFEST, '/app/node_modules/@acme/ui')).toMatchObject({ className: 'Badge', exportName: 'default' });
+    expect(toLibraryMetadata(CARD, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('exportName');
+  });
+
   it('describes and reads the templates a component reads from its content, with their modules relative to the package, and none for a directive', () => {
     const contentTemplates = new Map([
       ['row', { type: '(ReturnType<import(\'/lib/src/list\').List[\'row\']> extends import(\'@xaendar/core\').TemplateRef<infer Params> | null ? Params : never)', kind: 'required' as const, declaration: { fileName: '/lib/src/list.ts', span: { start: 0, end: 3 } } }],

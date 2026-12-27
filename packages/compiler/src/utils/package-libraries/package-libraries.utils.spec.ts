@@ -231,6 +231,8 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     ['ssr', { manifest: { ssr: 'yes' } }, 'it renders on the server: yes'],
     ['type', { card: { type: 'widget' } }, `${card} is a widget, neither a component nor a directive`],
     ['class-type', { card: { className: ['Card'] } }, `${card} has the class name Card`],
+    ['export', { card: { exportName: 'Card, x' } }, `${card} has the export name Card, x`],
+    ['export-type', { card: { exportName: ['default'] } }, `${card} has the export name default`],
     ['class-reserved', { card: { className: 'class' } }, `${card} has the class name class`],
     ['selector-type', { card: { selector: { length: 0 } } }, `${card} has the selector [object Object]`],
     ['extends', { card: { extends: 1 } }, `${card} extends 1`],

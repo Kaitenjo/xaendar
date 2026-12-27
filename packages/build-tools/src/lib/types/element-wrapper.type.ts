@@ -17,7 +17,7 @@ export type ElementWrapper = {
   /**
    * The name its module exports the class as.
    */
-  readonly className: string;
+  readonly exportName: string;
   /**
    * The type of the element in the declarations of the wrapper, which import its class as `_Element`: the wrapper may
    * have the name of the class.
