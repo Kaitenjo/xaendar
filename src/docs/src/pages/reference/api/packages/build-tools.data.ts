@@ -13,7 +13,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
     {
       name: 'xaendarPlugin',
       kind: 'function',
-      signature: 'function xaendarPlugin(options?: XaendarPluginOptions): Plugin',
+      signature: 'function xaendarPlugin(options?: XaendarPluginOptions): Plugin[]',
       members: [
         {
           name: 'customElements',

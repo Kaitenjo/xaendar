@@ -174,6 +174,7 @@ describe('extractCodeMessages', () => {
 
     it('is a property, a key or a type named msg', () => {
       expect(texts('foo.msg`a`; const o = { msg: 1 }; o.msg; type T = typeof msg; let x: { msg: string }; class C { msg = 1; static msg() {} get msg() { return 1; } set msg(v) {} } enum E { msg } const { msg: renamed } = o; a?.msg; import ns = N.msg;')).toEqual([]);
+      expect(texts('interface Toast { msg: string; show?(msg: string): void } interface Call<msg> { msg(): msg } function f() { type msg = string; }')).toEqual([]);
     });
 
     it('is a function of the package with another name, called with something else', () => {

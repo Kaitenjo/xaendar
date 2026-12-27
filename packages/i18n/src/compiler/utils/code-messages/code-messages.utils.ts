@@ -31,7 +31,7 @@ const OPTIONS_EXAMPLE = "msg({ id: 'greeting' })`Hello, ${name}!`";
  * exact), in the format of the catalogs: the characters `\`, `{`, `}` and `<` are written `\\`, `\{`, `\}` and `\<`, each
  * interpolation `{name}`, named like the one of a template (`a.b.c` is `a_b_c`, any other expression `INTERPOLATION`, a
  * number appended to the names the message gives to different expressions; a cast, `!` and parentheses around an expression
- * are ignored, so that the code and the one a transpiler wrote of it give the same message). The id is the `id` option, else
+ * are no part of its name). The id is the `id` option, else
  * the digest of the text, preceded by the `meaning` and a separator when there is one.
  *
  * It reads the code with the `typescript` it is given, never imports it: the tools pass theirs.
@@ -68,8 +68,8 @@ export function findCodeMessages(code: string, fileName: string, typescript: Ext
 
   const bound = new Set([...tags, ...namespaces]);
   const visit = (node: Node, shadowed: ReadonlySet<string>, atLoad: boolean): void => {
-    // The imports and the re-exports of the package name `msg`, and a type never runs
-    if (typescript.isImportDeclaration(node) || (typescript.isExportDeclaration(node) && node.moduleSpecifier) || (typescript.isTypeNode(node) && !typescript.isExpressionWithTypeArguments(node))) {
+    // The imports and the re-exports of the package name `msg`, and a type never runs, whatever its members are called
+    if (typescript.isImportDeclaration(node) || (typescript.isExportDeclaration(node) && node.moduleSpecifier) || isType(node, typescript)) {
       return;
     }
 
@@ -101,6 +101,17 @@ export function findCodeMessages(code: string, fileName: string, typescript: Ext
   }
 
   return sites;
+}
+
+/**
+ * Tells whether a node is only a type, which nothing is left of when the module runs.
+ *
+ * @param node - The node.
+ * @param typescript - TypeScript.
+ * @returns `true` for a type and for what declares one: an interface, an alias, a type parameter.
+ */
+function isType(node: Node, typescript: ExtensionTypescript): boolean {
+  return typescript.isTypeNode(node) ? !typescript.isExpressionWithTypeArguments(node) : typescript.isInterfaceDeclaration(node) || typescript.isTypeAliasDeclaration(node) || typescript.isTypeParameterDeclaration(node);
 }
 
 /**
@@ -259,9 +270,8 @@ function readTemplate(template: TemplateLiteral): { parts: string[]; expressions
 
 /**
  * Gives the source an interpolation is named after: a chain of members, `a.b.c`, or the call with no arguments of one,
- * `a.b()`, written without what only TypeScript writes in it (parentheses, `as`, `satisfies`, `<T>` and `!`), so that the
- * name is the same in the code and in the code a transpiler wrote of it, which keeps none of it; any other expression
- * as it is written, but for what wraps it.
+ * `a.b()`, written without the parentheses and the types in it (`as`, `satisfies`, `<T>` and `!`), which say nothing of the
+ * value a translator reads the name of; any other expression as it is written, but for what wraps it.
  *
  * @param expression - The expression of an interpolation.
  * @param source - The module.
@@ -303,11 +313,11 @@ function getChain(expression: Expression, typescript: ExtensionTypescript): stri
 }
 
 /**
- * Takes the expression out of what only TypeScript writes around it: parentheses, `as`, `satisfies`, `<T>` and `!`.
+ * Takes the expression out of the parentheses and the types around it: `as`, `satisfies`, `<T>` and `!`.
  *
  * @param expression - The expression of an interpolation.
  * @param typescript - TypeScript.
- * @returns The expression, which a transpiler leaves as it is.
+ * @returns The expression they are around.
  */
 function unwrap(expression: Expression, typescript: ExtensionTypescript): Expression {
   let current = expression;

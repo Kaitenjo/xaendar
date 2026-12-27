@@ -116,8 +116,14 @@ beforeEach(() => {
 });
 
 describe('xaendarPlugin()', () => {
+  it('runs the compiler extensions in a hook before the ones of any plugin, on the modules of the project only', () => {
+    const [source] = xaendarPlugin();
+
+    expect(source).toEqual({ name: 'xaendar:source', transform: { order: 'pre', filter: { id: { include: expect.any(RegExp), exclude: expect.any(RegExp) } }, handler: expect.any(Function) } });
+  });
+
   it('builds a Vite plugin wiring the config, configEnvironment, configResolved, resolveId, load, transform, buildEnd, watchChange, hotUpdate and configureServer hooks', () => {
-    const plugin = xaendarPlugin();
+    const [, plugin] = xaendarPlugin();
 
     expect(plugin.name).toBe('xaendar');
     expect(plugin.config).toEqual(expect.any(Function));
@@ -193,7 +199,7 @@ describe('xaendarPlugin()', () => {
   });
 
   it('transforms the index.html, into the one of the locale the config hook describes in the state', () => {
-    const plugin = xaendarPlugin({ i18n: { locale: 'it' } });
+    const [, plugin] = xaendarPlugin({ i18n: { locale: 'it' } });
     const state = vi.mocked(createTransformHook).mock.calls.at(-1)![0];
 
     expect(state.i18n).toEqual({ locale: 'it' });
@@ -202,14 +208,14 @@ describe('xaendarPlugin()', () => {
   });
 
   it('makes a build holding every locale one of no locale, whose catalogs the config hook reads', () => {
-    const plugin = xaendarPlugin({ i18n: { mode: 'runtime', sourceLocale: 'en', catalogs: { it: { a: 'b' } } } });
+    const [, plugin] = xaendarPlugin({ i18n: { mode: 'runtime', sourceLocale: 'en', catalogs: { it: { a: 'b' } } } });
 
     const [state] = vi.mocked(createTransformHook).mock.calls[0];
     expect(state.extensionOptions).toEqual({ '@xaendar/i18n': {} });
     expect(state.i18n).toBeUndefined();
     expect(plugin.generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
-    expect(xaendarPlugin({ i18n: { locale: 'it' } }).generateBundle).toBeUndefined();
-    expect(xaendarPlugin({ ssr: { entry: 'src/entry-server' } }).generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
+    expect(xaendarPlugin({ i18n: { locale: 'it' } })[1].generateBundle).toBeUndefined();
+    expect(xaendarPlugin({ ssr: { entry: 'src/entry-server' } })[1].generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
   });
 
   it('stores the i18n option as the options of the compiler extension @xaendar/i18n, none by default', () => {

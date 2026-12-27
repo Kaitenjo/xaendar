@@ -50,7 +50,7 @@ export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonl
     }
   }
 
-  allPlugins.push(xaendarPlugin({ library }), createSideEffectsPlugin(analysis.modules), createStylesheetsPlugin(library));
+  allPlugins.push(...xaendarPlugin({ library }), createSideEffectsPlugin(analysis.modules), createStylesheetsPlugin(library));
   const config: InlineConfig = {
     configFile: false,
     root: library.root,

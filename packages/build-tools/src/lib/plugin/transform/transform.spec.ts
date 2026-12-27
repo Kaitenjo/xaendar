@@ -38,11 +38,6 @@ vi.mock('../../registry/dependency-registry/dependency-registry', () => ({
   registerDependency: vi.fn()
 }));
 
-vi.mock('../../utils/module-transform/module-transform.utils', async (importOriginal) => ({
-  ...await importOriginal<typeof import('../../utils/module-transform/module-transform.utils')>(),
-  transformModules: vi.fn()
-}));
-
 vi.mock('../../utils/project-dependencies/project-dependencies.utils', () => ({
   collectProjectDependencies: vi.fn()
 }));
@@ -102,7 +97,6 @@ vi.mock('../plugin-utils/plugin.utils', () => ({
   injectTemplate: vi.fn()
 }));
 
-import MagicString from 'magic-string';
 import { compile, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors } from '@xaendar/compiler';
 import { createShim, getImportConflictDiagnostics, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import { TransformPluginContext } from 'rolldown';
@@ -111,11 +105,10 @@ import { TypeCheckQueue } from '../../models/type-check-queue/type-check-queue.m
 import { clearDependenciesForComponent, registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import { clearComponentToImports, registerImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-registry/metadata-registry';
-import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
+import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
 import { clearTransformRegistry, isTransformedFile } from '../../registry/transform-registry/transform-registry';
-import { transformModules } from '../../utils/module-transform/module-transform.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { collectFileDiagnostics } from '../../utils/type-check/type-check.utils';
@@ -282,10 +275,6 @@ describe('createTransformHook()', () => {
     vi.mocked(findWebComponentErrors).mockReturnValueOnce([{ message: 'wrong' }] as never);
     vi.mocked(readFile).mockResolvedValueOnce('class Foo { }');
     expect(await createTransformHook(state).call(createPluginContext(), 'const count = signal(0);', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: `const count = signal(0);${names.replace('util', 'foo.xd.component')}`, map: null });
-
-    const map = { version: 3, mappings: 'AAAA', sources: [], names: [] };
-    vi.mocked(transformModules).mockReturnValueOnce({ code: 'const count = signal(1);', map } as never);
-    expect(await run('const count = signal(0);')).toEqual({ code: `const count = signal(1);${names}`, map });
   });
 
   it('reads the source of a TypeScript file mentioning WebComponent outside the component convention, returning it unchanged without components', async () => {
@@ -1220,105 +1209,5 @@ describe('createTransformHook()', () => {
 
     expect(await createTransformHook(createState()).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toBeNull();
     expect(ctx.error).not.toHaveBeenCalled();
-  });
-});
-
-describe('createTransformHook() with the module transforms of the compiler extensions', () => {
-  // clearAllMocks keeps the implementations: a module transform given by a test must not leak into the next one
-  beforeEach(() => { vi.mocked(transformModules).mockReset(); });
-
-  /**
-   * The result of a module transform of a module of one line, `const a = 1;`, giving `const a = 2;`.
-   */
-  function rewrite() {
-    const result = new MagicString('const a = 1;\nclass FooComponent {}');
-    result.overwrite(10, 11, '2');
-    return { code: result.toString(), map: result.generateMap({ source: COMPONENT_PATH, hires: true }) };
-  }
-
-  it('gives the extensions the module and shows their warnings through the context', async () => {
-    const ctx = createPluginContext();
-    const state = createState();
-
-    await createTransformHook(state).call(ctx, 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
-    vi.mocked(transformModules).mock.calls[0][3]('Careful');
-
-    expect(transformModules).toHaveBeenCalledWith(state, 'const x = 1;', '/src/foo/util.ts', expect.any(Function));
-    expect(ctx.warn).toHaveBeenCalledWith('Careful');
-  });
-
-  it('shows the warnings of the browser only, the environment of the server transforming the same module', async () => {
-    const ctx = createPluginContext('server');
-
-    await createTransformHook(createState()).call(ctx, 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
-    vi.mocked(transformModules).mock.calls[0][3]('Careful');
-
-    expect(ctx.warn).not.toHaveBeenCalled();
-  });
-
-  it('is the module as a component alone transforms it when no extension changes it', async () => {
-    expect(await createTransformHook(createState()).call(createPluginContext(), 'const x = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS)).toBe('const x = 1;');
-  });
-
-  it('gives the code of the extensions and their map for a module that is no component', async () => {
-    const module = rewrite();
-    vi.mocked(transformModules).mockReturnValue(module);
-
-    expect(await createTransformHook(createState()).call(createPluginContext(), 'const a = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS)).toEqual({ code: module.code, map: module.map });
-  });
-
-  it('registers a module with messages in an application holding every locale, whose catalogs it is checked against', async () => {
-    const state = { ...createState(), i18nRuntime: { messageModules: new Set() } } as unknown as XaendarPluginState;
-    await createTransformHook(state).call(createPluginContext(), 'const a = 1;', '/src/foo/plain.ts', TRANSFORM_OPTIONS);
-    vi.mocked(transformModules).mockReturnValue(rewrite());
-    await createTransformHook(state).call(createPluginContext(), 'const a = 1;', '/src/foo/util.ts', TRANSFORM_OPTIONS);
-
-    expect([...state.i18nRuntime!.messageModules]).toEqual(['/src/foo/util.ts']);
-  });
-
-  it('gives them for a module the component transform leaves out altogether', async () => {
-    const module = rewrite();
-    vi.mocked(transformModules).mockReturnValue(module);
-
-    expect(await createTransformHook(createState()).call(createPluginContext(), 'const a = 1;', '/src/App.vue?vue&lang.ts', TRANSFORM_OPTIONS)).toEqual({ code: module.code, map: module.map });
-  });
-
-  it('fails the build with the error of an extension, naming the file', async () => {
-    vi.mocked(transformModules).mockImplementation(() => { throw new Error('/src/foo/util.ts\n[Ln 1, Col 1] - Bad msg\n ---> msg'); });
-    const ctx = createPluginContext();
-
-    await expect(createTransformHook(createState()).call(ctx, 'msg', '/src/foo/util.ts', TRANSFORM_OPTIONS)).rejects.toThrow('/src/foo/util.ts\n[Ln 1, Col 1] - Bad msg\n ---> msg');
-    expect(ctx.error).toHaveBeenCalledWith('/src/foo/util.ts\n[Ln 1, Col 1] - Bad msg\n ---> msg');
-  });
-
-  it('compiles a component from the code of the extensions, composing the maps of both', async () => {
-    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
-    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
-    const module = rewrite();
-    vi.mocked(transformModules).mockReturnValue(module);
-
-    const result = await createTransformHook(createState()).call(createPluginContext(), 'const a = 1;\nclass FooComponent {}', COMPONENT_PATH, TRANSFORM_OPTIONS) as { code: string; map: { version: number; sources: string[] } };
-
-    expect(result.code).toBe(module.code);
-    expect(result.map).not.toBe(module.map);
-    expect(result.map).toMatchObject({ version: 3, sources: [COMPONENT_PATH] });
-  });
-
-  it('keeps the empty map of the module of static components', async () => {
-    const metadata = createMetadata();
-    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
-    vi.mocked(transformModules).mockReturnValue(rewrite());
-    const state = { ...createState(), staticComponents: { modules: new Map([[COMPONENT_PATH, ['/src/bar.ts']]]) } } as unknown as XaendarPluginState;
-
-    expect(await createTransformHook(state).call(createPluginContext(), 'class FooComponent {}', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'static: /src/bar.ts', map: { mappings: '' } });
-  });
-
-  it('gives the code of a component the transform left as a text, with the map of the extensions', async () => {
-    const module = rewrite();
-    vi.mocked(transformModules).mockReturnValue(module);
-    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map());
-    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
-
-    expect(await createTransformHook(createState()).call(createPluginContext(), 'const a = 1;', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: module.code, map: module.map });
   });
 });

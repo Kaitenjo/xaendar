@@ -200,7 +200,7 @@ describe('the dev server of the same project', () => {
     write({ 'src/routes.ts': routes('/users', '/a/') });
     const { environments: { client } } = await start();
 
-    await expect(client.transformRequest('/src/routes.ts')).rejects.toMatchObject({ message: expect.stringContaining('A route ends with no slash'), plugin: 'xaendar', id: `${root}/src/routes.ts`, loc: { file: `${root}/src/routes.ts`, line: 4, column: 8 } });
+    await expect(client.transformRequest('/src/routes.ts')).rejects.toMatchObject({ message: expect.stringContaining('A route ends with no slash'), plugin: 'xaendar:source', id: `${root}/src/routes.ts`, loc: { file: `${root}/src/routes.ts`, line: 4, column: 8 } });
 
     write({ 'src/routes.ts': routes('/users') });
     client.moduleGraph.invalidateAll();

@@ -2,7 +2,7 @@ import type { Plugin } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../plugin/plugin/plugin', () => ({
-  xaendarPlugin: vi.fn((options: unknown) => ({ name: 'xaendar', options }))
+  xaendarPlugin: vi.fn((options: unknown) => [{ name: 'xaendar:source' }, { name: 'xaendar', options }])
 }));
 
 import { xaendarPlugin } from '../../plugin/plugin/plugin';
@@ -71,7 +71,7 @@ describe('createLibraryBuildConfig()', () => {
       }
     });
     expect(config.ssr).toBeUndefined();
-    expect(config.plugins?.map(plugin => (plugin as Plugin).name)).toEqual(['babel', 'xaendar', 'xaendar:library-side-effects', 'xaendar:library-stylesheets']);
+    expect(config.plugins?.map(plugin => (plugin as Plugin).name)).toEqual(['babel', 'xaendar:source', 'xaendar', 'xaendar:library-side-effects', 'xaendar:library-stylesheets']);
     expect(xaendarPlugin).toHaveBeenCalledWith({ library: LIBRARY });
   });
 
@@ -80,7 +80,7 @@ describe('createLibraryBuildConfig()', () => {
 
     expect(config.build).toMatchObject({ outDir: '/ws/dist/ui/server', ssr: true });
     expect(config.ssr).toEqual({ noExternal: true });
-    expect(config.plugins?.map(plugin => (plugin as Plugin).name)).toEqual(['xaendar', 'xaendar:library-side-effects', 'xaendar:library-stylesheets']);
+    expect(config.plugins?.map(plugin => (plugin as Plugin).name)).toEqual(['xaendar:source', 'xaendar', 'xaendar:library-side-effects', 'xaendar:library-stylesheets']);
   });
 
   it('marks the modules declaring a component or a directive as having side effects', () => {

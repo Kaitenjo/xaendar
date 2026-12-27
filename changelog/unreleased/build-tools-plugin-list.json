@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "`xaendarPlugin()` returns a list of plugins, as many Vite plugins do. In the `plugins` of a Vite configuration nothing changes; code that reads the plugin itself (its `name`, its hooks) finds the one named `xaendar` in the list.",
+  "it": "`xaendarPlugin()` restituisce una lista di plugin, come fanno molti plugin di Vite. Nei `plugins` di una configurazione di Vite non cambia nulla; il codice che legge il plugin stesso (il suo `name`, i suoi hook) trova quello di nome `xaendar` nella lista."
+}

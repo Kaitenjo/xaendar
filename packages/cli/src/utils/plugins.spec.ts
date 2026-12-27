@@ -11,7 +11,7 @@ vi.mock('@rolldown/plugin-babel', () => ({
 
 vi.mock('@xaendar/build-tools', () => ({
   createComponentDescriber: vi.fn(() => async () => ({})),
-  xaendarPlugin: vi.fn(() => ({ name: 'xaendar' }))
+  xaendarPlugin: vi.fn(() => [{ name: 'xaendar:source' }, { name: 'xaendar' }])
 }));
 
 /**
@@ -34,7 +34,7 @@ describe('createPlugins()', () => {
   it('creates the babel plugin and the plugin of its helpers, followed by the xaendar plugin and the plugin of the cache', () => {
     const plugins = createPlugins();
 
-    expect(plugins.flat().map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar', 'xaendar:library-tokens', 'xaendar:cache']);
+    expect(plugins.flat(2).map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar:source', 'xaendar', 'xaendar:library-tokens', 'xaendar:cache']);
     expect(xaendarPlugin).toHaveBeenCalledTimes(1);
   });
 
@@ -171,7 +171,7 @@ describe('createProjectPlugins()', () => {
       i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } }
     }));
 
-    expect(createProjectPlugins().flat().map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar', 'xaendar:library-tokens', 'xaendar-design-tokens']);
+    expect(createProjectPlugins().flat(2).map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar:source', 'xaendar', 'xaendar:library-tokens', 'xaendar-design-tokens']);
     expect(xaendarPlugin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ customElements: ['sl-*'], ssr: undefined, devtools: undefined, i18n: expect.objectContaining({ locale: 'en' }) }));
   });
 });

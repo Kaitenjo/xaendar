@@ -2,6 +2,7 @@ import { loadTsConfig } from '@xaendar/language-core';
 import { resolve } from 'node:path';
 import type { Logger, Plugin } from 'vite';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
+import { MODULE_FILE_RE, NODE_MODULES_RE } from '../../costants/module-file-regex';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
@@ -17,12 +18,13 @@ import { createGenerateBundleHook } from '../generate-bundle/generate-bundle';
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
 import { createResolveIdHook } from '../resolve-id/resolve-id';
+import { createSourceTransformHook } from '../source-transform/source-transform';
 import { createTransformIndexHtmlHook } from '../transform-index-html/transform-index-html';
 import { createTransformHook } from '../transform/transform';
 import { createWatchChangeHook } from '../watch-change/watch-change';
 
 /**
- * Vite plugin that compiles Xaendar DSL template files (`.xd.component.html`)
+ * Vite plugins that compile Xaendar DSL template files (`.xd.component.html`)
  * and wires the generated render function to the associated component class.
  *
  * ## Template modules
@@ -38,6 +40,11 @@ import { createWatchChangeHook } from '../watch-change/watch-change';
  * Likewise, every style file is compiled into its own virtual module exporting
  * a `CSSStyleSheet`, so components sharing a style file, in the same file or in
  * different ones, share the same module and adopt the same stylesheet instance.
+ *
+ * ## Compiler extensions
+ *
+ * The compiler extensions of the project check and transform its modules in a plugin of their own, before any other: they
+ * read the source of a module, never what a transpiler wrote of it (see `createSourceTransformHook`).
  *
  * ## Dev mode
  *
@@ -75,7 +82,7 @@ import { createWatchChangeHook } from '../watch-change/watch-change';
  * custom elements of other libraries its templates use.
  *
  * @param options - The options of the plugin.
- * @returns A Vite {@link Plugin} instance.
+ * @returns The Vite plugins, for the `plugins` of the configuration: the one of the compiler extensions, and `xaendar`.
  *
  * @example
  * // vite.config.ts
@@ -86,7 +93,7 @@ import { createWatchChangeHook } from '../watch-change/watch-change';
  *   plugins: [xaendarPlugin({ customElements: ['sl-*'] })],
  * });
  */
-export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
+export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
   const host = new NodeCompilerHost;
   // The project tsconfig is resolved from the directory Vite is launched from, the one of a library from its folder.
   const tsConfig = loadTsConfig(options.library ? resolve(options.library.root) : process.cwd());
@@ -132,20 +139,27 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     }
   };
 
-  return {
-    name: 'xaendar',
-    config: createConfigHook(state, options.i18n),
-    configEnvironment: createConfigEnvironmentHook(),
-    configResolved: createConfigResolvedHook(state),
-    buildStart: createBuildStartHook(state),
-    resolveId: createResolveIdHook(state),
-    load: createLoadHook(state),
-    transform: createTransformHook(state),
-    transformIndexHtml: createTransformIndexHtmlHook(state),
-    generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
-    buildEnd: createBuildEndHook(state),
-    watchChange: createWatchChangeHook(state),
-    hotUpdate: createHotUpdateHook(state),
-    configureServer: createConfigureServerHook(state),
-  };
+  return [
+    {
+      name: 'xaendar:source',
+      // The order of the hook, not of the plugin: Babel, listed before, is a plugin enforced before the others too
+      transform: { order: 'pre', filter: { id: { include: MODULE_FILE_RE, exclude: NODE_MODULES_RE } }, handler: createSourceTransformHook(state) }
+    },
+    {
+      name: 'xaendar',
+      config: createConfigHook(state, options.i18n),
+      configEnvironment: createConfigEnvironmentHook(),
+      configResolved: createConfigResolvedHook(state),
+      buildStart: createBuildStartHook(state),
+      resolveId: createResolveIdHook(state),
+      load: createLoadHook(state),
+      transform: createTransformHook(state),
+      transformIndexHtml: createTransformIndexHtmlHook(state),
+      generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
+      buildEnd: createBuildEndHook(state),
+      watchChange: createWatchChangeHook(state),
+      hotUpdate: createHotUpdateHook(state),
+      configureServer: createConfigureServerHook(state),
+    }
+  ];
 }

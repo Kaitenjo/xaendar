@@ -2,7 +2,8 @@ import { clearCompilerExtensionsCache } from '@xaendar/compiler';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { PluginContext } from 'rolldown';
+import type { PluginContext, RolldownOutput } from 'rolldown';
+import { build as buildWithVite } from 'vite';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
@@ -10,8 +11,9 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { createConfigHook } from '../config/config';
 import { createLoadHook } from '../load/load';
-import { createTransformHook } from '../transform/transform';
 import { createTemplateModuleSpecifier } from '../plugin-utils/plugin.utils';
+import { createSourceTransformHook } from '../source-transform/source-transform';
+import { xaendarPlugin } from './plugin';
 
 /**
  * Temporary directory holding the fixture projects.
@@ -220,10 +222,10 @@ describe('the i18n option of the plugin for the messages in code', () => {
   const catalog = { title: 'Ciao, {name}!' };
 
   /**
-   * Runs the `config` hook, then the `transform` hook of the plugin on a module of the project, in a build.
+   * Runs the `config` hook, then the transform of the compiler extensions on a module of the project, in a build.
    *
    * @param project - The folder of the project.
-   * @param code - The code of the module, as the plugins before the transform give it.
+   * @param code - The code of the module.
    * @param consumer - The environment: the browser or the server.
    * @param i18n - The `i18n` option of the plugin, if any.
    * @returns What the hook returned, and the warnings it gave Vite.
@@ -235,7 +237,7 @@ describe('the i18n option of the plugin for the messages in code', () => {
     const warn = vi.fn();
     const ctx = { warn, error: (message: string) => { throw new Error(message); }, environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } } } as unknown as PluginContext;
     const path = `${root}/${project}/src/util.ts`;
-    const result = await createTransformHook(state).call(ctx as never, code, path, { moduleType: 'ts', rawId: path, attributes: {}, ssr: consumer === 'server' });
+    const result = await createSourceTransformHook(state).call(ctx as never, code, path, { moduleType: 'ts', rawId: path, attributes: {}, ssr: consumer === 'server' });
     return { result, warn };
   }
 
@@ -251,7 +253,7 @@ describe('the i18n option of the plugin for the messages in code', () => {
 
   it('leaves a module as it is without the i18n option, and in a project not depending on the package', async () => {
     for (const result of [(await transform('app', MODULE, 'client')).result, (await transform('plain', MODULE, 'client')).result]) {
-      expect((result as { code: string } | null)?.code ?? MODULE).toBe(MODULE);
+      expect(result).toBeUndefined();
     }
   });
 
@@ -270,6 +272,29 @@ describe('the i18n option of the plugin for the messages in code', () => {
   it('fails the build of a message without a translation when it says so', async () => {
     await expect(transform('app', MODULE, 'client', { locale: 'it', catalog: {}, missing: 'error' })).rejects.toThrow('No translation of the message "title"');
   });
+
+  it('reads the module before Vite writes the value of the member of an enum in its place, which would name another placeholder', async () => {
+    const source = "import { msg } from '@xaendar/i18n';\nenum Status { Open = 'open' }\nexport const label = (count: number) => msg({ id: 'status' })`Status: ${Status.Open}, ${count as number}`;\n";
+    write({
+      'enum/package.json': { name: 'enum', type: 'module', dependencies: { '@xaendar/i18n': '^1.0.0' } },
+      'enum/node_modules/@xaendar/i18n/package.json': { name: '@xaendar/i18n', version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } },
+      'enum/node_modules/@xaendar/i18n/compiler.js': 'export { default } from \'@xaendar/i18n/compiler\';\n',
+      'enum/tsconfig.json': { compilerOptions: { strict: true, noEmit: true, target: 'esnext', module: 'esnext', moduleResolution: 'bundler', types: [], skipLibCheck: true, paths: { '@xaendar/i18n': ['./stubs/i18n.ts'] } }, include: ['src'] },
+      'enum/stubs/i18n.ts': 'export declare function msg(options: { id: string }): (texts: TemplateStringsArray, ...values: unknown[]) => string;\n',
+      'enum/src/main.ts': source
+    });
+    vi.spyOn(process, 'cwd').mockReturnValue(`${root}/enum`);
+
+    const [{ output: [{ code }] }] = await buildWithVite({
+      root: `${root}/enum`,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [xaendarPlugin({ i18n: { locale: 'it', catalog: { status: '{count}: stato {Status_Open}' }, missing: 'error' } })],
+      build: { write: false, minify: false, lib: { entry: `${root}/enum/src/main.ts`, formats: ['es'] }, rolldownOptions: { external: [/^@xaendar\//] } }
+    }) as RolldownOutput[];
+
+    expect(code).toMatch(/\$\{_1\}: stato \$\{_0\}`\)\("open", count\)/);
+  }, 60_000);
 });
 
 describe('the i18n option of the plugin for a build holding every locale', () => {
