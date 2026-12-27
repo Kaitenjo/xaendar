@@ -29,9 +29,9 @@ const PRELOAD_CODE = ['PreloadingRouter', '_preload', '_prefetched', 'PREFETCH_L
 const SERVER_CODE = ['ServedRouter', '_startOnServer', '_respond', 'isPlainJson'];
 
 /**
- * What the router keeps only to reuse, for the first URL, what the server decided.
+ * What the router keeps only to reuse, for the first URL, what the server preloaded.
  */
-const HYDRATION_CODE = ['decidedByServer', 'readTransfer'];
+const HYDRATION_CODE = ['preloadedByServer', 'readTransfer'];
 
 /**
  * Bundles a module importing the given exports of the router as the plugin of `@xaendar/build-tools` bundles an
@@ -102,21 +102,21 @@ describe('the bundle of @xaendar/router', () => {
   });
 
   it('leaves the rendering of a request out of the bundle of the browser', async () => {
-    const guarded = application('withGuards()');
-    expect(found(await bundle(guarded, false, true), SERVER_CODE)).toEqual([]);
-    expect(found(await bundle(guarded, true, true), SERVER_CODE)).toEqual(SERVER_CODE);
-    // without guards, nothing is transferred to the browser
-    expect(found(await bundle(application(), true, true), SERVER_CODE)).toEqual(['ServedRouter', '_startOnServer', '_respond']);
+    const preloading = application('withPreloads()');
+    expect(found(await bundle(preloading, false, true), SERVER_CODE)).toEqual([]);
+    expect(found(await bundle(preloading, true, true), SERVER_CODE)).toEqual(SERVER_CODE);
+    // without preloads, nothing is transferred to the browser
+    expect(found(await bundle(application('withGuards()'), true, true), SERVER_CODE)).toEqual(['ServedRouter', '_startOnServer', '_respond']);
   });
 
   it('leaves the warnings of the development out of a build for production', async () => {
     expect(found(await bundle(application('withGuards()')), ['no route matches', 'warnUnmatched'])).toEqual([]);
   });
 
-  it('leaves the reading of what the server decided out of an application not rendered on the server', async () => {
-    const guarded = application('withGuards()');
-    expect(found(await bundle(guarded, false, false), HYDRATION_CODE)).toEqual([]);
-    expect(found(await bundle(guarded, false, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);
-    expect(found(await bundle(application(), false, true), HYDRATION_CODE)).toEqual([]);
+  it('leaves the reading of what the server preloaded out of an application not rendered on the server', async () => {
+    const preloading = application('withPreloads()');
+    expect(found(await bundle(preloading, false, false), HYDRATION_CODE)).toEqual([]);
+    expect(found(await bundle(preloading, false, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);
+    expect(found(await bundle(application('withGuards()'), false, true), HYDRATION_CODE)).toEqual([]);
   });
 });

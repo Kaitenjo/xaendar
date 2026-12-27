@@ -1,10 +1,8 @@
 import type { RouteRecord } from '../../models/route-record/route-record.model';
-import type { RouteMatch } from '../../types/route-match.type';
 import { sameList } from '../equality/equality.utils';
-import { matchRoutes } from '../match/match.utils';
 
 /**
- * The key of the transfer state of a page rendered on the server holding what its router decided (see `Transfer`).
+ * The key of the transfer state of a page rendered on the server holding what its router preloaded (see `Transfer`).
  */
 export const TRANSFER_KEY = 'xaendar.router';
 
@@ -17,8 +15,8 @@ export const TRANSFER_KEY = 'xaendar.router';
 const STATE_SELECTOR = 'script[type="application/json"][data-xd-state]';
 
 /**
- * What the server decided for the URL of a page, which the browser reuses at its first navigation instead of running
- * the guards and the preloads again: the URL, the routes matched and their values preloaded.
+ * What the server preloaded for the URL of a page, which the browser reuses at its first navigation instead of running
+ * the preloads again: the URL, the routes matched and their values.
  */
 export type Transfer = {
   /**
@@ -45,7 +43,7 @@ export type Transfer = {
 };
 
 /**
- * Makes what the server transfers of a navigation, when its values preloaded are plain JSON: the browser reads it with
+ * Makes what the server transfers to the browser, when the values preloaded are plain JSON: the browser reads it with
  * `JSON.parse`, so a `Date`, a `Map` or `undefined` would come back as another value.
  *
  * @param roots - The records of the table.
@@ -59,11 +57,11 @@ export type Transfer = {
 export function toTransfer(roots: readonly RouteRecord[], base: string, path: string, search: string, records: readonly RouteRecord[], preloads: ReadonlyMap<RouteRecord, Readonly<Record<string, unknown>>>): Transfer | undefined {
   const values = records.map(record => preloads.get(record) ?? null);
   if (!values.every(value => isPlainJson(value, new Set()))) {
-    console.warn(`@xaendar/router: the values preloaded for ${path} are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $): the browser runs the guards and the preloads again`);
+    console.warn(`@xaendar/router: the values preloaded for ${path} are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $): the browser runs the preloads again`);
     return undefined;
   }
 
-  return { base, path, search, records: records.map(record => (record.parent?.children ?? roots).indexOf(record)), preloads: values };
+  return { base, path, search, records: indexesOf(roots, records), preloads: values };
 }
 
 /**
@@ -84,26 +82,14 @@ export function readTransfer(owner: Document): Transfer | undefined {
 }
 
 /**
- * Finds the records a transfer names by their indexes.
+ * Names records by their indexes: the server and the browser hold the same table, never the same records.
  *
  * @param roots - The records of the table.
- * @param indexes - The index of each record among the records of its parent, outermost first.
- * @returns The records, `undefined` when an index names none (the table of the browser is not the one of the server).
+ * @param records - The records matched, outermost first.
+ * @returns The index of each record among the records of its parent.
  */
-export function recordsOf(roots: readonly RouteRecord[], indexes: readonly number[]): RouteRecord[] | undefined {
-  const records: RouteRecord[] = [];
-  let siblings = roots;
-  for (const index of indexes) {
-    const record = siblings[index];
-    if (!record) {
-      return undefined;
-    }
-
-    records.push(record);
-    siblings = record.children;
-  }
-
-  return records;
+function indexesOf(roots: readonly RouteRecord[], records: readonly RouteRecord[]): number[] {
+  return records.map(record => (record.parent?.children ?? roots).indexOf(record));
 }
 
 /**
@@ -150,25 +136,20 @@ function isPlainJson(value: unknown, ancestors: Set<object>): boolean {
 }
 
 /**
- * Gives what the server decided for the first URL of the browser, which the router reuses instead of running the guards
- * and the preloads again: only when the page transferred it for the same base, path and query, and its routes are the
- * ones the table of the browser matches (their classes are loaded when the URL is shown).
+ * Gives the values the server preloaded for the first URL of the browser, which the router shows instead of running the
+ * preloads again: only when the page transferred them for the same base, path and query, and for the routes the guards
+ * of the browser let match.
  *
  * @param roots - The records of the table.
  * @param base - The base of the application.
  * @param path - The path of the first URL, from the base.
  * @param search - Its query, `?` included.
- * @returns The match and the values preloaded, `undefined` to guard the URL.
+ * @param records - The records matched, outermost first.
+ * @returns The values preloaded, by record, `undefined` to run the preloads.
  */
-export function decidedByServer(roots: readonly RouteRecord[], base: string, path: string, search: string): { readonly match: RouteMatch, readonly preloads: ReadonlyMap<RouteRecord, Readonly<Record<string, unknown>>> } | undefined {
+export function preloadedByServer(roots: readonly RouteRecord[], base: string, path: string, search: string, records: readonly RouteRecord[]): ReadonlyMap<RouteRecord, Readonly<Record<string, unknown>>> | undefined {
   const transfer = readTransfer(document);
-  if (!transfer || transfer.base !== base || transfer.path !== path || transfer.search !== search) {
-    return undefined;
-  }
-
-  const records = recordsOf(roots, transfer.records);
-  const match = matchRoutes(roots, path);
-  if (!records || !sameList(records, match.records)) {
+  if (!transfer || transfer.base !== base || transfer.path !== path || transfer.search !== search || !sameList(indexesOf(roots, records), transfer.records)) {
     return undefined;
   }
 
@@ -179,5 +160,5 @@ export function decidedByServer(roots: readonly RouteRecord[], base: string, pat
       preloads.set(record, values);
     }
   });
-  return { match, preloads };
+  return preloads;
 }

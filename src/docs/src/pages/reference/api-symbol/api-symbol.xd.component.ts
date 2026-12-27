@@ -34,8 +34,8 @@ type SymbolView = {
    */
   readonly found: boolean;
   /**
-   * Whether the texts of the symbol found are not loaded: the guard of its route loads them, but the first page of the
-   * browser runs none, reusing what the server decided. The page then offers to reload the site.
+   * Whether the texts of the symbol found are not loaded: the guard of its route loads them, but a browser without the
+   * Navigation API runs none, and they may not load. The page then offers to reload the site.
    */
   readonly textsMissing: boolean;
   /**

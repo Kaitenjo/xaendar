@@ -512,14 +512,14 @@ describe('Router on the server', () => {
     expect(started.router.path()).toBe('/users/1');
   });
 
-  it('transfers the routes matched and their values preloaded, as plain JSON, for the browser to reuse', async () => {
+  it('transfers the values preloaded and the routes they are of, as plain JSON, for the browser to reuse', async () => {
     const { page: served } = await render('/shop/items/7?tab=specs', { base: '/shop/' });
 
     expect(served.state).toEqual({ 'xaendar.router': { base: '/shop/', path: '/items/7', search: '?tab=specs', records: [9], preloads: [{ item: { id: '7', tags: ['new'] } }] } });
     expect(JSON.parse(JSON.stringify(served.state))).toEqual(served.state);
   });
 
-  it('transfers nothing for a table without guards, an URL refused or redirected, an error page or values that are not plain JSON', async () => {
+  it('transfers nothing for a page preloading nothing, an URL refused or redirected, an error page or values that are not plain JSON', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       expect((await render('/', { routes: [{ path: '', component: Home }] })).page.state).toEqual({});

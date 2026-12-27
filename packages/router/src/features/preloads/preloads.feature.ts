@@ -4,10 +4,12 @@ import type { MaybeAsync } from '../../types/guard.type';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { RouterFeature } from '../../types/router-feature.type';
-import { SERVER } from '../../utils/build-flags/build-flags.utils';
+import type { ServerPage } from '../../types/server-page.type';
+import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
 import { sameList, sameRecord } from '../../utils/equality/equality.utils';
 import { matchGuarded } from '../../utils/match/match.utils';
 import { isThenable } from '../../utils/maybe-async/maybe-async.utils';
+import { preloadedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
 import { guarded, keptRecords, sharedRecords, startRun } from '../guards/guards.feature';
 
 /**
@@ -127,6 +129,29 @@ function preloading(Base: typeof Router): typeof Router {
     }
 
     /**
+     * Shows the URL of the request of a page on the server, then transfers to the browser the values its routes
+     * preloaded, which the first navigation of the browser reuses (see `_values`).
+     *
+     * @param page - The page.
+     * @param url - The URL of the request.
+     * @returns Whether a guard refused the URL, `undefined` when the page answers a redirection.
+     */
+    protected override async _serve(page: ServerPage, url: URL): Promise<boolean | undefined> {
+      const blocked = await super._serve(page, url);
+      // nothing of it in the bundle of the browser
+      if (SERVER && blocked === false) {
+        const { match, preloads, failure } = this._state.get();
+        // never an error page, whose error JSON does not hold
+        const transfer = failure || !preloads.size ? undefined : toTransfer(this._records, this._base, this._pathOf(url)!, url.search, match.records, preloads);
+        if (transfer) {
+          page.state[TRANSFER_KEY] = transfer;
+        }
+      }
+
+      return blocked;
+    }
+
+    /**
      * Drops what `prefetch()` preloaded from the page left: which routes preload again depends on the page shown.
      */
     protected override _apply(...shown: Parameters<Router['_apply']>): void {
@@ -192,8 +217,9 @@ function preloading(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Gives the values of the routes a navigation shows: the ones `prefetch()` preloaded for its URL from this page,
-     * unless it carries what the preloads would read (its data) or asks for them again (`force`, a reload); else loads
+     * Gives the values of the routes a navigation shows: for the first URL of a page the server rendered, the ones it
+     * transferred (see `preloadedByServer`); for another, the ones `prefetch()` preloaded for its URL from this page.
+     * Unless it carries what the preloads would read (its data) or asks for them again (`force`, a reload); else loads
      * them.
      *
      * @param run - The guarding.
@@ -205,8 +231,16 @@ function preloading(Base: typeof Router): typeof Router {
      * @returns The values, by record.
      */
     protected override _values(run: Run, url: URL, data: unknown, match: RouteMatch, first: number, context: ContextOf): MaybeAsync<Preloaded> {
+      const path = this._pathOf(url)!;
+      if (HYDRATION && run.type === 'initial' && data === undefined && !(SERVER && this._server)) {
+        const transferred = preloadedByServer(this._records, this._base, path, url.search, match.records);
+        if (transferred) {
+          return transferred;
+        }
+      }
+
       const preload = (): MaybeAsync<Preloaded> => this._preload(run, match, first, url.search, context);
-      const key = this._pathOf(url)! + url.search;
+      const key = path + url.search;
       const ready = this._prefetched.get(key);
       if (!ready || run.force || data !== undefined || performance.now() - ready.time > PREFETCH_LIFE || !sameList(ready.match.records, match.records) || !sameRecord(ready.match.params, match.params)) {
         return preload();

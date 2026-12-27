@@ -299,6 +299,8 @@ export const EXTERNAL_REDIRECT: SourceFile = {
 
 /**
  * Lets in the requests carrying a session, else sends the document to the identity provider.
+ * The browser calls it again for the first page: its code never reads an HttpOnly cookie, for which it asks the API
+ * instead, or the provider and this guard would send the document to each other forever.
  * In the routes: { path: 'account', component: AccountPageComponent, canActivate: [hasSession], headers: { 'Cache-Control': 'private, no-store' } }
  */
 export const hasSession: CanActivate = ({ request, url }) => {

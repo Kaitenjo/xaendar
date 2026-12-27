@@ -461,19 +461,19 @@ describe('withBases()', () => {
       expect(shown(app)).toEqual(['/it/about', '/it/', '/it/', 'it']);
     });
 
-    it('reuses what the server decided for it', async () => {
-      const guard = vi.fn(() => true);
+    it('reuses what the server preloaded for it', async () => {
+      const preload = vi.fn(() => 'browser');
       const script = document.body.appendChild(document.createElement('script'));
       script.type = 'application/json';
       script.setAttribute('data-xd-state', '');
-      script.textContent = JSON.stringify({ 'xaendar.router': { base: '/en/', path: '/users/1', search: '', records: [0], preloads: [null] } });
-      using app = await start('/en/users/1', [{ path: 'users/:id', component: UserPage, canActivate: [guard] }]);
+      script.textContent = JSON.stringify({ 'xaendar.router': { base: '/en/', path: '/users/1', search: '', records: [0], preloads: [{ user: 'server' }] } });
+      using app = await start('/en/users/1', [{ path: 'users/:id', component: UserPage, preload: { user: preload } }], withPreloads());
       script.remove();
       expect(app.page()).toBeInstanceOf(UserPage);
-      expect(guard).not.toHaveBeenCalled();
+      expect(app.router.preloaded()).toEqual({ user: 'server' });
       expect(enter).not.toHaveBeenCalled();
       expect(await switchBase(app.router, 'it')).toBe('done');
-      expect(guard).not.toHaveBeenCalled();
+      expect(preload).not.toHaveBeenCalled();
     });
 
     it('keeps the base of a document of none of them, the others left to the browser', async () => {

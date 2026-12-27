@@ -155,12 +155,13 @@ export type GuardContext<Path extends string = string, FromPath extends string =
   readonly signal: AbortSignal;
   /**
    * The request of the page rendered on the server, as the entry gives it to `renderPage` (`request`): its headers and
-   * cookies. `undefined` in the browser, and on the server when the entry gives none (`xd prerender`).
+   * cookies. `undefined` on the server when the entry gives none (`xd prerender`), and in the browser, which calls the
+   * guards of the first URL again: there the API tells who is asking, as no script reads an `HttpOnly` cookie.
    *
    * @example
    * ```ts
-   * const signedIn: CanActivate = ({ request, inject }) =>
-   *   request ? /(^|; )session=/.test(request.headers.get('cookie') ?? '') || '/login' : inject(Session).signedIn() || '/login';
+   * const signedIn: CanActivate = async ({ request, inject, signal }) =>
+   *   (request ? /(^|; )session=/.test(request.headers.get('cookie') ?? '') : (await inject(HttpClient).fetch('/api/session', signal)).ok) || '/login';
    * ```
    */
   readonly request: Request | undefined;
@@ -171,6 +172,7 @@ export type GuardContext<Path extends string = string, FromPath extends string =
    * @example
    * ```ts
    * const signedIn: CanActivate = async ({ request, response, inject }) => {
+   *   // in the browser, which gives no request, the service asks the API
    *   const session = await inject(Sessions).renew(request?.headers.get('cookie'));
    *   response?.headers.append('set-cookie', `session=${session.id}; Path=/; HttpOnly; Secure; SameSite=Lax`);
    *   response?.headers.set('cache-control', 'private, no-store');
@@ -210,6 +212,9 @@ export type CanMatch<Path extends string = string> = {
 /**
  * Tells whether the navigation enters a route: called when the route was not shown, or was with other parameters, its
  * own or the ones of the routes above (or with `force`, a reload), the outermost route first.
+ *
+ * For the first URL of a page rendered on the server it is called there, then in the browser before the page hydrates: a
+ * guard answering `true` on the server lets the browser decide, and what it writes in a service is there on both sides.
  *
  * N.B. Deliberate: a method, as {@link CanMatch}.
  *

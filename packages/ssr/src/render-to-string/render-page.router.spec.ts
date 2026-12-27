@@ -100,7 +100,7 @@ describe('renderPage with @xaendar/router', () => {
   it('writes the element of each route in the outlet of its depth, with the status and the title of the route', async () => {
     const page = await render('/admin/users/7');
 
-    expect(page.html).toBe('<app-root><template shadowrootmode="open"><nav>Menu</nav><xd-router-outlet><admin-layout><template shadowrootmode="open"><h1>Admin</h1><xd-router-outlet><user-page><template shadowrootmode="open"><p>User</p></template></user-page></xd-router-outlet></template></admin-layout></xd-router-outlet></template></app-root><script type="application/json" data-xd-state>{"xaendar.router":{"base":"/","path":"/admin/users/7","search":"","records":[0,1],"preloads":[null,null]}}</script>');
+    expect(page.html).toBe('<app-root><template shadowrootmode="open"><nav>Menu</nav><xd-router-outlet><admin-layout><template shadowrootmode="open"><h1>Admin</h1><xd-router-outlet><user-page><template shadowrootmode="open"><p>User</p></template></user-page></xd-router-outlet></template></admin-layout></xd-router-outlet></template></app-root>');
     expect(page).toMatchObject({ status: 200, title: 'User 7 · Shop', lang: 'en', links: [{ rel: 'canonical', href: 'https://shop.example/admin/users/7' }], meta: [{ property: 'og:title', content: 'User 7' }] });
   });
 

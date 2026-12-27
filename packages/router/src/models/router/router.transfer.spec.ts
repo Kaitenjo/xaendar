@@ -4,7 +4,6 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
-import { withGuards } from '../../features/guards/guards.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import type { Transfer } from '../../utils/server-transfer/server-transfer.utils';
@@ -74,14 +73,14 @@ afterEach(() => {
 });
 
 describe('Router reusing the navigation of the server', () => {
-  it('shows the routes and the values the server preloaded at the first navigation, running no guard nor preload', async () => {
+  it('shows the values the server preloaded at the first navigation, running its guards and no preload', async () => {
     const router = await start('/users/7?tab=posts#bio', TRANSFER);
 
     expect(router.path()).toBe('/users/7');
     expect(router.params()).toEqual({ id: '7' });
     expect(router.preloaded()).toEqual({ user: { name: 'server user 7' } });
     expect(router.matches()).toEqual([ROUTES[1]]);
-    expect(guard).not.toHaveBeenCalled();
+    expect(guard).toHaveBeenCalledTimes(1);
     expect(preload).not.toHaveBeenCalled();
     expect(router.navigating()).toBeNull();
 
@@ -97,15 +96,37 @@ describe('Router reusing the navigation of the server', () => {
     expect(preload).not.toHaveBeenCalled();
   });
 
-  it('shows the routes the server matched, running no guard, for a table preloading nothing', async () => {
-    const routes: Route[] = [{ path: '', component: HomePage }, { path: 'account', component: UserPage, canActivate: [guard] }];
-    const router = await start('/account', { base: '/', path: '/account', search: '', records: [1], preloads: [null] }, undefined, provideRouter(routes, withGuards()));
+  it('shows no page the guards refuse in the browser, whatever the server let in', async () => {
+    guard.mockReturnValueOnce(false);
+    const router = await start('/users/7?tab=posts', TRANSFER);
 
-    expect(router.matches()).toEqual([routes[1]]);
-    expect(guard).not.toHaveBeenCalled();
+    expect(router.matches()).toEqual([]);
+    expect(router.preloaded()).toEqual({});
   });
 
-  it('guards the first URL as any when the transfer is not the one of this URL, its table or its history entry', async () => {
+  it('waits for a guard answering later, whose services the root then reads', async () => {
+    let user: string | undefined;
+    guard.mockImplementationOnce((() => Promise.resolve().then(() => (user = 'Ada', true))) as unknown as () => boolean);
+    const router = await start('/users/7?tab=posts', TRANSFER);
+
+    expect(user).toBe('Ada');
+    expect(router.preloaded()).toEqual({ user: { name: 'server user 7' } });
+    expect(preload).not.toHaveBeenCalled();
+  });
+
+  it('preloads again for a route the guards of the browser choose in place of the one of the server', async () => {
+    const other = vi.fn(() => 'other');
+    const routes: Route[] = [
+      { path: 'users/:id', component: HomePage, canMatch: [() => false], preload: { user: () => 'never' } },
+      { path: 'users/:id', component: UserPage, preload: { user: other } }
+    ];
+    const router = await start('/users/7?tab=posts', { ...TRANSFER, records: [0] }, undefined, provideRouter(routes, withPreloads()));
+
+    expect(router.matches()).toEqual([routes[1]]);
+    expect(router.preloaded()).toEqual({ user: 'other' });
+  });
+
+  it('preloads the first URL as any when the transfer is not the one of this URL, its table or its history entry', async () => {
     const cases: [string, unknown, unknown?][] = [
       ['/users/7?tab=posts', undefined],
       ['/users/7?tab=posts', TRANSFER, { from: 'list' }],
@@ -117,18 +138,18 @@ describe('Router reusing the navigation of the server', () => {
     ];
     for (const [path, transfer, data] of cases) {
       const router = await start(path, transfer, data);
-      expect(guard).toHaveBeenCalledTimes(1);
+      expect(preload).toHaveBeenCalledTimes(1);
       expect(router.preloaded()).toEqual({ user: { name: `user ${router.params()['id']}` } });
       disposeProviders(document);
       resetRoot();
-      guard.mockClear();
+      preload.mockClear();
     }
   });
 
-  it('guards the first URL in an application not rendered on the server, whose bundle reads no transfer', async () => {
+  it('preloads the first URL in an application not rendered on the server, whose bundle reads no transfer', async () => {
     flags.hydration = false;
     const router = await start('/users/7?tab=posts', TRANSFER);
-    expect(guard).toHaveBeenCalledTimes(1);
+    expect(preload).toHaveBeenCalledTimes(1);
     expect(router.preloaded()).toEqual({ user: { name: 'user 7' } });
   });
 });

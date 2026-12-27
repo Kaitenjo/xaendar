@@ -6,14 +6,13 @@ import type { RouteMatch } from '../../types/route-match.type';
 import type { Route } from '../../types/route.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import type { ServerPage } from '../../types/server-page.type';
-import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
+import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 import { sameRecord } from '../../utils/equality/equality.utils';
 import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { firstValues } from '../../utils/query/query.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
-import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
 import { distanceTo, trailOf } from '../../utils/trail/trail.utils';
 
 /**
@@ -107,8 +106,12 @@ export function guarded(Base: typeof Router): typeof Router {
 
   return class GuardedRouter extends Base {
     /**
-     * Shows the first URL of the document once guarded as any navigation, or as the server decided it (see
-     * `decidedByServer`): refused it shows no route, redirected it replaces its entry.
+     * Shows the first URL of the document once guarded as any navigation: refused it shows no route, redirected it
+     * replaces its entry.
+     *
+     * N.B. Deliberate: a page the server rendered is guarded again. Its guards may let everyone in on the server and
+     * decide in the browser (a token in `localStorage`), or have answered while `xd prerender` ran, for nobody; and what
+     * they write into the services stays on the server. Its outlets keep the page meanwhile.
      *
      * @param navigation - The Navigation API of the document.
      * @param url - The first URL.
@@ -118,11 +121,6 @@ export function guarded(Base: typeof Router): typeof Router {
     protected override _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
       if (!this._guarded) {
         return super._first(navigation, url, data);
-      }
-
-      const transferred = HYDRATION && data === undefined ? decidedByServer(this._records, this._base, this._pathOf(url)!, url.search) : undefined;
-      if (transferred) {
-        return this._commit(url, data, false, undefined, transferred);
       }
 
       const controller = this._pending = new AbortController();
@@ -161,8 +159,8 @@ export function guarded(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Shows the URL of the request of a page on the server once guarded as the first one of a browser, and transfers
-     * what it decided to the browser. A redirection renders no route: the page answers it.
+     * Shows the URL of the request of a page on the server once guarded as the first one of a browser. A redirection
+     * renders no route: the page answers it.
      *
      * @param page - The page.
      * @param url - The URL of the request.
@@ -185,13 +183,6 @@ export function guarded(Base: typeof Router): typeof Router {
 
       const blocked = result === BLOCKED;
       await this._commit(url, undefined, false, undefined, blocked ? NOTHING : result as Allowed);
-      const { match, preloads, failure } = this._state.get();
-      // what the browser reuses at its first navigation: never an error page, whose error JSON does not hold
-      const transfer = blocked || failure ? undefined : toTransfer(this._records, this._base, this._pathOf(url)!, url.search, match.records, preloads);
-      if (transfer) {
-        page.state[TRANSFER_KEY] = transfer;
-      }
-
       return blocked;
     }
 

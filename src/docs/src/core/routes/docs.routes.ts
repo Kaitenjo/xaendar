@@ -130,8 +130,8 @@ function canMatchSymbol({ params, path }: GuardContext): Promise<boolean> {
 }
 
 /**
- * Loads what the first page of the browser reads, before the router starts: the router takes the routes the server
- * decided for that page from the page itself, without running their guards, which load the texts of the others.
+ * Loads what the page of a path reads, as the guards of its routes would. For a browser without the Navigation API, where
+ * the router cannot run.
  *
  * @param path - The path of the page, from the root.
  * @returns A promise resolving once the texts of its language, and the ones of its symbol if any, are loaded.

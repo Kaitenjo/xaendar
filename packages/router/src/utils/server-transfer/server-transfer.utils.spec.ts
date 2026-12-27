@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { compileRoutes } from '../../models/route-record/route-record.model';
-import { readTransfer, recordsOf, toTransfer, TRANSFER_KEY } from './server-transfer.utils';
+import { readTransfer, toTransfer, TRANSFER_KEY } from './server-transfer.utils';
 
 const Page = class { } as unknown as CustomElementConstructor;
 const ROOTS = compileRoutes([
@@ -53,7 +53,7 @@ describe('toTransfer', () => {
     }
 
     expect(warn).toHaveBeenCalledTimes(values.length);
-    expect(warn).toHaveBeenCalledWith('@xaendar/router: the values preloaded for /admin/users are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $): the browser runs the guards and the preloads again');
+    expect(warn).toHaveBeenCalledWith('@xaendar/router: the values preloaded for /admin/users are not plain JSON (a Date, a Map, undefined, an instance of a class or a key starting with $): the browser runs the preloads again');
     expect(toTransfer(ROOTS, '/', '/admin/users', '', [ADMIN, USERS], new Map([[USERS, { a: shared, b: shared }]]))).toBeDefined();
   });
 });
@@ -65,14 +65,5 @@ describe('readTransfer', () => {
     expect(readTransfer(page('null', '{"other":1}', JSON.stringify({ [TRANSFER_KEY]: transfer }), JSON.stringify({ [TRANSFER_KEY]: 2 })))).toEqual(transfer);
     expect(readTransfer(page('{"other":1}'))).toBeUndefined();
     expect(readTransfer(page())).toBeUndefined();
-  });
-});
-
-describe('recordsOf', () => {
-  it('finds the records by their indexes, nothing for an index naming none', () => {
-    expect(recordsOf(ROOTS, [1, 1])).toEqual([ADMIN, USERS]);
-    expect(recordsOf(ROOTS, [])).toEqual([]);
-    expect(recordsOf(ROOTS, [1, 2])).toBeUndefined();
-    expect(recordsOf(ROOTS, [0, 0])).toBeUndefined();
   });
 });
