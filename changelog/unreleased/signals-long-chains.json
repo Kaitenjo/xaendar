@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A change reaches every computed signal of a long chain, such as the running total of a list where each row adds itself to the previous one: from about 3,000 rows it overflowed the stack, and the page showed wrong values.",
+  "it": "Una modifica raggiunge ogni computed di una catena lunga, come il totale progressivo di una lista in cui ogni riga si aggiunge alla precedente: da circa 3.000 righe esauriva lo stack, e la pagina mostrava valori sbagliati."
+}

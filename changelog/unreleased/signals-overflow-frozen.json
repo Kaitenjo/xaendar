@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "A stack overflow the application catches, such as a recursion without end writing a signal, breaks only what it was doing: it could leave every signal of the page throwing that the state is frozen, or a computed signal throwing a circular dependency at every read, until the page was loaded again.",
+  "it": "Uno stack overflow intercettato dall'applicazione, come una ricorsione senza fine che scrive un signal, rompe solo l'operazione in corso: poteva lasciare ogni signal della pagina a lanciare l'errore dello stato bloccato, o un computed a lanciare una dipendenza circolare a ogni lettura, fino al ricaricamento della pagina."
+}

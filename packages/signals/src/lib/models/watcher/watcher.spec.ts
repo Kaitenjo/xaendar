@@ -246,6 +246,26 @@ describe('Watcher', () => {
       }
     });
 
+    it('freezes the signals no longer than the callback, though every call overflows the stack at its end', () => {
+      const watcher = new Watcher(vi.fn());
+      const state = new State(1);
+      watcher.watch(state);
+      const setState = watcher.setState.bind(watcher);
+      vi.spyOn(watcher, 'setState').mockImplementation((newState, symbol) => {
+        if (newState === 'waiting') {
+          throw new RangeError('Maximum call stack size exceeded');
+        }
+
+        setState(newState, symbol);
+      });
+
+      state.set(2);
+
+      expect(GLOBAL_STATE.frozen).toBe(false);
+      expect(state.get()).toBe(2);
+      expect(watcher.getState(PRIVATE)).toBe('waiting');
+    });
+
     it('transitions to ~waiting~ after the callback runs', () => {
       const watcher = new Watcher(vi.fn());
       watcher.watch(new State(1));

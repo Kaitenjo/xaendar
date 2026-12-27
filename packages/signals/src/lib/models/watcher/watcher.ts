@@ -251,8 +251,12 @@ export class Watcher {
       }
       throw error;
     } finally {
-      this.setState('waiting', PRIVATE);
+      /*
+        N.B. Deliberate: assigned, never put back by a call, which would overflow too in a recursion of the application
+        that overflowed the stack here, leaving every Signal of the page frozen for good
+      */
       GLOBAL_STATE.frozen = false;
+      this.#state = 'waiting';
     }
   }
 }
@@ -284,12 +288,5 @@ function collectPending(signal: State<unknown> | Computed<unknown>, pending: Com
  * @returns `true` when the proposal has the transition.
  */
 function isValidTransition(from: WatcherState, to: WatcherState): boolean {
-  switch (from) {
-    case 'waiting':
-      return to === 'watching';
-    case 'watching':
-      return to === 'pending' || to === 'waiting';
-    case 'pending':
-      return to === 'waiting';
-  }
+  return from === 'waiting' ? to === 'watching' : to !== 'watching';
 }

@@ -79,6 +79,78 @@ describe('Computed', () => {
     });
   });
 
+  describe('stack overflows', () => {
+    /**
+     * A chain of Computed, each one reading the previous one and watched, as the running total of a list on the page.
+     */
+    const makeChain = (start: () => number) => {
+      const chain = new Array<Computed<number>>();
+      const notify = vi.fn();
+      for (let i = 0; i < 20000; i++) {
+        const previous = chain[i - 1];
+        chain.push(new Computed(previous ? () => previous.get() + 1 : start));
+        new Watcher(notify).watch(chain[i]);
+        chain[i].get();
+      }
+
+      return { chain, notify };
+    };
+
+    it('tells a change along a chain of any length', () => {
+      const state = new State(1);
+      const { chain, notify } = makeChain(() => state.get());
+
+      state.set(2);
+
+      expect(notify).toHaveBeenCalledTimes(20000);
+      expect(chain.every((total, i) => total.get() === i + 2)).toBe(true);
+    });
+
+    it('tells along a chain of any length that nothing changed', () => {
+      const state = new State(1);
+      const { chain } = makeChain(() => Math.sign(state.get()));
+
+      state.set(2);
+
+      expect(chain[0].get()).toBe(1);
+      expect(chain.every(total => total.getState(PRIVATE) === CLEAN)).toBe(true);
+    });
+
+    it('evaluates again one stopped once its callback was over, giving its sinks the new value', () => {
+      setDevMode(true);
+      const state = new State(1);
+      let fails = false;
+      const total: Computed<number> = new Computed(() => {
+        if (fails) {
+          throw new Error('total');
+        }
+
+        return state.get();
+      });
+      const shown = new Computed(() => total.get());
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      watcher.watch(shown);
+      shown.get();
+
+      // The log of the error finds no room left in the stack
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { throw new RangeError('Maximum call stack size exceeded'); });
+      fails = true;
+      state.set(2);
+      expect(() => shown.get()).toThrow(RangeError);
+      errorSpy.mockRestore();
+      setDevMode(false);
+
+      fails = false;
+      expect(total.get()).toBe(2);
+      expect(shown.get()).toBe(2);
+      watcher.watch();
+      state.set(3);
+      expect(notify).toHaveBeenCalledTimes(2);
+      expect(shown.get()).toBe(3);
+    });
+  });
+
   describe('get()', () => {
     it('evaluates the callback and returns the value', () => {
       const computed = new Computed(() => 42);
@@ -194,6 +266,23 @@ describe('Computed', () => {
       watcher.unwatch(outer);
       fails.set(false);
       expect(outer.get()).toBe(2);
+    });
+
+    it('takes without sinks the change a callback made to a source looked at before', () => {
+      const start = new State(1);
+      const level = new State(0);
+      const doubled = new Computed(() => {
+        const value = start.get();
+        untrack(() => level.set(value * 2));
+        return 0;
+      });
+      const total = new Computed(() => level.get() + doubled.get());
+      total.get();
+
+      start.set(5);
+      total.get();
+
+      expect(total.get()).toBe(10);
     });
 
     it('evaluates again without sinks a chain that overflowed the stack, read from its start once a State changed', () => {
@@ -1290,25 +1379,18 @@ describe('Computed', () => {
     });
 
     it('tells its Watcher the next change when a stale source left it checked as it became live', () => {
-      const other = new State(0);
       const price = new State(1);
-      // In a cycle, it is stale at any change without sinks
-      const rate: Computed<number> = new Computed(() => rate.get() * 2);
-      const total = new Computed(() => price.get() * 10);
-      const label = new Computed(() => {
-        const value = total.get();
-        try {
-          return `${value * rate.get()} USD`;
-        } catch {
-          return `${value} EUR`;
-        }
+      const level = new State(1);
+      const double = new Computed(() => level.get() * 2);
+      // Without sinks, it is not told that its own write leaves its source stale
+      const rate = new Computed(() => {
+        const value = double.get();
+        untrack(() => level.set(10));
+        return value;
       });
-      const page = new Watcher(() => undefined);
-      page.watch(rate);
-      expect(() => rate.get()).toThrow('Circular dependency');
-      other.set(1);
-      label.get();
-      page.unwatch(rate);
+      const total = new Computed(() => price.get() * 10);
+      const label = new Computed(() => total.get() * rate.get());
+      expect(label.get()).toBe(20);
 
       const notify = vi.fn();
       new Watcher(notify).watch(label);
@@ -1316,7 +1398,7 @@ describe('Computed', () => {
 
       price.set(5);
       expect(notify).toHaveBeenCalledOnce();
-      expect(label.get()).toBe('50 EUR');
+      expect(label.get()).toBe(1000);
     });
 
     it('tells the next change, still stale since its last sink left', () => {

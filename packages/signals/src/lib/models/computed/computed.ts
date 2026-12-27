@@ -8,6 +8,7 @@ import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
+import { walk } from '../../utils/walk/walk';
 import { State } from '../state/state';
 import { Watcher } from '../watcher/watcher';
 
@@ -254,70 +255,81 @@ export class Computed<T = any> {
   /**
    * Brings the cached value of a Computed up to date, evaluating its `#callback` when it is stale (see {@link get}).
    *
-   * @param computed - The Computed.
+   * `~checked~`, its sources are brought up to date in the order it read them, each one once, until one changed value:
+   * `~dirty~`, it is evaluated and reads again only the sources it still needs. None did: it is `~clean~`. A callback
+   * writing a State may have made stale again a source looked at before: then they are looked at again.
+   *
+   * Without sinks it is not told about the changes of its sources, so it looks at them once a State changed since its last
+   * evaluation (the global version is another). Evaluated at every read, a Computed read through several others (diamonds)
+   * ran once per path, exponentially, at the first read of a graph. One left `~checked~` by its last sink looks at them
+   * too, unless its own evaluation made it so (no State changed since), when they do not tell. One in a cycle, or stopped
+   * by a stack overflow, is evaluated again at any change: a source may be missing from its sources. One that
+   * threw anything else is not: its error is kept as a value is.
+   *
+   * N.B. Deliberate: one pass, never a search from the first source after each evaluation, which cost the square of the
+   * sources: a page showing a list as long as the data of a user froze at every change. The loop is written here, not
+   * given to `findInSmallSet`: each Computed of a chain takes one frame of the stack, not three, with which a chain of a
+   * few thousand, as the running total of a list, overflows it.
+   *
+   * @param computed - The Computed, not `~computing~`: reading it is a cycle.
    */
   static #refresh(computed: Computed): void {
-    if (smallSetSize(computed.#sinks) === 0) {
-      /*
-        Without sinks it is not told about the changes of its sources, so it looks at them once a State changed since
-        its last evaluation (the global version is another), in the order it read them, and is evaluated again when one
-        changed: it becomes ~dirty~ first, which has no sinks to notify, so that it enters ~computing~ and a read of
-        itself is a cycle. One in a cycle, or stopped by a stack overflow, is evaluated again at any change: a source may
-        be missing from its sources. One that threw anything else is not: its error is kept as a value is. One left
-        ~checked~ by its last sink looks at them too, unless its own evaluation made it so (no State changed since), when
-        they do not tell. Evaluated at every read, a Computed read through several others (diamonds) ran once per path,
-        exponentially, at the first read of a graph
-      */
-      const { version } = GLOBAL_STATE;
-      const state = computed.#flags & STATE_BITS;
-      if (computed.#version === version ? state !== CLEAN : state === DIRTY || computed.#flags & INCOMPLETE || findInSmallSet(computed.#sources, Computed.#hasChanged, computed)) {
-        computed.setState(DIRTY, PRIVATE);
-        Computed.#computeValue(computed);
-      } else {
-        Computed.#settleClean(computed);
-      }
+    const { version } = GLOBAL_STATE;
+    const live = smallSetSize(computed.#sinks) !== 0;
+    const changed = computed.#version !== version;
+    let state = computed.#flags & STATE_BITS;
+    if (changed ? !live && computed.#flags & INCOMPLETE : !live && state !== CLEAN) {
+      state = DIRTY;
+    } else if (changed && !live && state === CLEAN) {
+      state = CHECKED;
+    }
+
+    if (state === CLEAN) {
       return;
     }
 
-    /*
-      ~checked~, its sources are brought up to date in the order it read them, each one once, until one tells it that its
-      value changed: ~dirty~, it is evaluated and reads again only the sources it still needs. None did: it is ~clean~.
-      A callback writing a State may have made stale again a source looked at before: then they are looked at again.
-      N.B. Deliberate: one pass, never a search from the first source after each evaluation, which cost the square of the
-      sources: a page showing a list as long as the data of a user froze at every change. The loop is written here, not
-      given to `findInSmallSet`: each Computed of a chain takes one frame of the stack, not three, with which a chain of
-      a few thousand, as the running total of a list, overflows it
-    */
-    computed.#flags |= CHECKING;
+    const checking = computed.#flags & CHECKING;
     try {
+      computed.#flags = computed.#flags & ~STATE_BITS | state | CHECKING;
       while ((computed.#flags & STATE_BITS) === CHECKED) {
         const sources = computed.#sources;
         const size = smallSetSize(sources);
         const items = sources instanceof Set ? sources.values() : undefined;
         for (let i = 0; i < size && (computed.#flags & STATE_BITS) === CHECKED; i++) {
-          const source = items ? items.next().value : Array.isArray(sources) ? sources[i] : sources;
+          const source = items ? items.next().value! : Array.isArray(sources) ? sources[i] : sources as State | Computed;
           if (source instanceof Computed) {
             // Computing or being brought up to date by a read not over yet, it is in a cycle, which the callback finds
             source.#flags & CHECKING || (source.#flags & STATE_BITS) === COMPUTING ? Computed.#computeValue(computed) : Computed.#refresh(source);
           }
+
+          // Live, it was told of the changes it is to be evaluated for, not of the ones its own evaluation made
+          if (!live && Computed.#changedMeanwhile(source, computed)) {
+            computed.#flags = computed.#flags & ~STATE_BITS | DIRTY;
+          }
         }
 
-        if (smallSetSize(computed.#sinks) === 0) {
-          // A callback of a source stopped the effect watching it: its sources no longer tell it
-          Computed.#refresh(computed);
-        } else if ((computed.#flags & STATE_BITS) === CHECKED && !findInSmallSet(computed.#sources, Computed.#isNotClean, undefined)) {
-          Computed.#settleClean(computed);
-          Computed.#propagateClean(computed);
+        if ((computed.#flags & STATE_BITS) === CHECKED) {
+          if (smallSetSize(computed.#sinks) === 0) {
+            // A callback of a source stopped the effect watching it: its sources no longer tell it
+            live ? Computed.#refresh(computed) : Computed.#settleClean(computed, version);
+          } else if (!findInSmallSet(computed.#sources, Computed.#isNotClean, undefined)) {
+            Computed.#settleClean(computed, version);
+            Computed.#propagateClean(computed);
+          }
         }
       }
-    } finally {
-      // Left on by an exception, a stack overflow too, it would be a cycle for the next reads
-      computed.#flags &= ~CHECKING;
-    }
 
-    // ~computing~, it never gets here: reading it is a cycle
-    if ((computed.#flags & STATE_BITS) !== CLEAN) {
-      Computed.#computeValue(computed);
+      if ((computed.#flags & STATE_BITS) !== CLEAN) {
+        Computed.#computeValue(computed);
+      }
+    } finally {
+      /*
+        N.B. Deliberate: assignments, never a call, which would overflow too after a stack overflow. Left on, the flag
+        would be a cycle for the next reads, as ~computing~ would: stopped after its callback, or in the log of its error,
+        this one is stale, evaluated again by the next read, whose outcome its sinks take whatever it is
+      */
+      const flags = computed.#flags;
+      computed.#flags = ((flags & STATE_BITS) === COMPUTING ? flags & EVALUATED | FAILED | DIRTY | ARMED | INCOMPLETE : flags & ~CHECKING) | checking;
     }
   }
 
@@ -429,26 +441,39 @@ export class Computed<T = any> {
       return;
     }
 
+    if (Computed.#markStale(this, newState)) {
+      walk(this.#sinks, Computed.#tellSink);
+    }
+  }
+
+  /**
+   * Makes a Computed `~checked~` or `~dirty~`, a source having changed. The state changes before the sinks are told: a
+   * Watcher whose notify throws does not keep this Signal, nor the next sinks, from the change. A `~dirty~` Signal stays
+   * `~dirty~` when another source changes.
+   *
+   * @param computed - The Computed.
+   * @param newState - The target state.
+   * @returns `true` when its sinks are to be told: it was `~clean~`, or one was not told yet (see {@link ARMED}).
+   */
+  static #markStale(computed: Computed, newState: typeof CHECKED | typeof DIRTY): boolean {
+    const state = computed.#flags & STATE_BITS;
     /*
       A source changed while this Signal computes: its run is not done again. A State tells the next change by itself, a
       Computed left stale must be made to (see `#computeValue`)
     */
     if (state === COMPUTING) {
       if (newState === CHECKED) {
-        this.#flags |= CHANGED_WHILE_COMPUTING;
+        computed.#flags |= CHANGED_WHILE_COMPUTING;
       }
-      return;
+      return false;
     }
 
-    /*
-      The state changes before the sinks are told: a Watcher whose notify throws does not keep this Signal, nor the next
-      sinks, from the change, its exception thrown once every sink is told. A ~dirty~ Signal stays ~dirty~ when another
-      source changes, telling its sinks only when one was not told yet
-    */
-    if (newState > state || this.#flags & ARMED) {
-      this.#flags = this.#flags & ~(STATE_BITS | ARMED) | Math.max(state, newState);
-      forEachSettled(this.#sinks, Computed.#markSinkChecked, undefined);
+    if (newState <= state && !(computed.#flags & ARMED)) {
+      return false;
     }
+
+    computed.#flags = computed.#flags & ~(STATE_BITS | ARMED) | Math.max(state, newState);
+    return true;
   }
 
   /**
@@ -498,7 +523,9 @@ export class Computed<T = any> {
     }
 
     // Stale, it told the sinks it had, if any: the next change reaching it must be told to this one
-    Computed.#armStale(this);
+    if (Computed.#armStale(this)) {
+      walk(this.#sources, Computed.#armStale);
+    }
     this.#sinks = addToSmallSet(this.#sinks, sink);
   }
 
@@ -519,17 +546,18 @@ export class Computed<T = any> {
       return;
     }
 
-    Computed.#settleClean(computed);
+    Computed.#settleClean(computed, GLOBAL_STATE.version);
   }
 
   /**
    * Makes a Computed whose sources did not change `~clean~`, as if just evaluated.
    *
    * @param computed - The Computed.
+   * @param version - The value `GLOBAL_STATE.version` had when its sources began to be looked at.
    */
-  static #settleClean(computed: Computed): void {
+  static #settleClean(computed: Computed, version: number): void {
     computed.#flags &= ~(STATE_BITS | ARMED);
-    computed.#version = GLOBAL_STATE.version;
+    computed.#version = version;
   }
 
   /**
@@ -671,7 +699,7 @@ export class Computed<T = any> {
         }
       }
       computed.#flags &= ~CHANGED_WHILE_COMPUTING;
-      forEachInSmallSet(computed.#sources, Computed.#armStale, undefined);
+      walk(computed.#sources, Computed.#armStale);
     }
 
     computed.setState(CLEAN, PRIVATE);
@@ -744,24 +772,27 @@ export class Computed<T = any> {
    * @see Signal algorithms — "Algorithm: recalculate dirty computed Signal"
    */
   static #propagateClean(computed: Computed): void {
-    forEachInSmallSet(computed.#sinks, Computed.#cleanSink, undefined);
+    walk(computed.#sinks, Computed.#cleanSink);
   }
 
   /**
-   * Marks a sink `~checked~` whose immediate sources are all `~clean~` as `~clean~` too, then its own sinks (see
-   * {@link #propagateClean}). A Watcher is left as it is.
+   * Marks a sink `~checked~` whose immediate sources are all `~clean~` as `~clean~` too (see {@link #propagateClean}). A
+   * Watcher is left as it is.
    *
    * N.B. Deliberate: a sink reading many sources, kept in a `Set`, stays `~checked~`. Looked through after the evaluation
    * of each of them, they cost their square; its next read looks at them once (see {@link #refresh}), the Watchers it
    * told finding it in `getPending`. One being read already is left to that read (see {@link CHECKING}).
    *
    * @param sink - The sink.
+   * @returns Its own sinks, to look at next (see `walk`), `undefined` when it did not become `~clean~`.
    */
-  static #cleanSink(sink: Computed<unknown> | Watcher): void {
+  static #cleanSink(sink: Computed<unknown> | Watcher): SmallSet<Computed<unknown> | Watcher> | undefined {
     if (sink instanceof Computed && (sink.#flags & (STATE_BITS | CHECKING)) === CHECKED && !(sink.#sources instanceof Set) && !findInSmallSet(sink.#sources, Computed.#isNotClean, undefined)) {
-      Computed.#settleClean(sink);
-      Computed.#propagateClean(sink);
+      Computed.#settleClean(sink, GLOBAL_STATE.version);
+      return sink.#sinks;
     }
+
+    return undefined;
   }
 
   /**
@@ -786,26 +817,6 @@ export class Computed<T = any> {
   }
 
   /**
-   * Tells whether a source changed value since the last evaluation of a Computed without sinks, bringing a Computed
-   * source up to date first. One computing reads the Computed right now: its evaluation finds the cycle.
-   *
-   * @param source - The source.
-   * @param computed - The Computed.
-   * @returns `true` when it did.
-   */
-  static #hasChanged(source: State<unknown> | Computed<unknown>, computed: Computed<any>): boolean {
-    if (source instanceof Computed) {
-      if ((source.#flags & STATE_BITS) === COMPUTING) {
-        return true;
-      }
-
-      Computed.#refresh(source);
-    }
-
-    return Computed.#changedMeanwhile(source, computed);
-  }
-
-  /**
    * Tells whether a source is a Computed `~dirty~` or `~checked~` (see {@link #armStale}).
    *
    * @param source - The source.
@@ -821,13 +832,18 @@ export class Computed<T = any> {
   }
 
   /**
-   * Tells a sink that a source it reads changed or may have changed: a Computed becomes `~checked~`, a Watcher is
-   * notified (see `setState`).
+   * Tells a sink that a source it reads may have changed: a Computed becomes `~checked~`, a Watcher is notified.
    *
    * @param sink - The sink.
+   * @returns The sinks to tell next (see `walk`), `undefined` when none is to be.
    */
-  static #markSinkChecked(sink: Computed<unknown> | Watcher): void {
-    sink instanceof Computed ? sink.setState(CHECKED, PRIVATE) : sink.notify(PRIVATE);
+  static #tellSink(sink: Computed<unknown> | Watcher): SmallSet<Computed<unknown> | Watcher> | undefined {
+    if (sink instanceof Computed) {
+      return Computed.#markStale(sink, CHECKED) ? sink.#sinks : undefined;
+    }
+
+    sink.notify(PRIVATE);
+    return undefined;
   }
 
   /**
@@ -853,16 +869,19 @@ export class Computed<T = any> {
   }
 
   /**
-   * Makes a stale Computed tell its sinks of the next change reaching it (see {@link ARMED}), and the stale ones below it
-   * tell theirs, or the change would stop at one of them. Below one ~clean~ or armed already they all do.
+   * Makes a stale Computed tell its sinks of the next change reaching it (see {@link ARMED}). The stale ones below it must
+   * tell theirs too, or the change would stop at one of them: below one ~clean~ or armed already they all do.
    *
    * @param source - The Computed; a State tells every change.
+   * @returns The sources to arm next (see `walk`), `undefined` when none is to be.
    */
-  static #armStale(source: State<unknown> | Computed<unknown>): void {
+  static #armStale(source: State<unknown> | Computed<unknown>): SmallSet<State<unknown> | Computed<unknown>> | undefined {
     if (Computed.#isStale(source) && !((source as Computed).#flags & ARMED)) {
       (source as Computed).#flags |= ARMED;
-      forEachInSmallSet((source as Computed).#sources, Computed.#armStale, undefined);
+      return (source as Computed).#sources;
     }
+
+    return undefined;
   }
 
   /**
