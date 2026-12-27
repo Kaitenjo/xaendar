@@ -1,6 +1,7 @@
 import type { _ResourceEntry } from '@xaendar/reactivity';
+import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _RESOURCE_STATE_KEY } from '../../costants';
-import { isHydrating } from '../hydrating-components/hydrating-components.util';
+import { isHydrating, keepRetry } from '../hydrating-components/hydrating-components.util';
 import { waitForEntry } from '../stream-parts/stream-parts.util';
 import { _readPageTransferEntries } from '../transfer-state/transfer-state.util';
 
@@ -30,4 +31,17 @@ export function adoptResource(owner: object, readKey: () => string | undefined, 
   }
 
   return entry.length ? entry : waitForEntry(key!, settle) ? 'pending' : undefined;
+}
+
+/**
+ * Keeps what runs again a resource without params yet, if its owner is a component hydrating in a page holding values of
+ * the server (see `_ReactivityHost.adoptLater`): run before the component renders.
+ *
+ * @param owner - The owner of the resource.
+ * @param retry - Runs the resource again.
+ */
+export function adoptLater(owner: object, retry: NoArgsVoidFunction): void {
+  if (isHydrating(owner) && _readPageTransferEntries(_RESOURCE_STATE_KEY).size) {
+    keepRetry(owner, retry);
+  }
 }

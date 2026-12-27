@@ -1922,6 +1922,105 @@ describe('renderToString', () => {
       }
     });
 
+    it('starts the resources another one gives params to once it settles, whatever their order, without waiting for the slower ones, and transfers them', async () => {
+      const loads = new Array<string>();
+      const slow = Promise.withResolvers<string>();
+      const load = <Value>(name: string, value: Value) => {
+        loads.push(name);
+        return Promise.resolve(value);
+      };
+      class ChainCard extends CustomElement {
+        public readonly lines: Resource<string | undefined> = resource(() => this.orders()?.[0], ({ params }) => load(`lines ${params}`, 'pen'), { owner: this, key: id => `lines:${id}` });
+        public readonly user = resource(() => 1, ({ params }) => load(`user ${params}`, { id: 7 }), { owner: this, key: 'user' });
+        // The params throw until the user is there
+        public readonly orders: Resource<number[] | undefined> = resource(() => this.user()!.id, ({ params }) => load(`orders ${params}`, [40, 41]), { owner: this, key: id => `orders:${id}` });
+        public readonly slow = resource(() => 1, () => slow.promise, { owner: this });
+        public readonly never = resource(() => this.slow() === 'other' ? 1 : undefined, () => load('never', 'never'), { owner: this, key: 'never' });
+        public declare created: Resource<string | undefined>;
+        public readonly creating = resource(() => this.user()?.id, () => {
+          this.created = resource(() => 1, () => load('created', 'new'), { owner: this });
+          this.dropped[Symbol.dispose]();
+          return 'at once';
+        }, { owner: this });
+        public readonly dropped = resource(() => this.user()?.id, () => load('dropped', 'dropped'), { owner: this, key: 'dropped' });
+      }
+      customElements.define('chain-card', ChainCard);
+      _defineServerRender(ChainCard, await compile('@await (user, orders, lines) {<p>{ orders().length } { lines() } { slow() } { created() } { creating() }</p>}@await (never) {<i>never</i>}'));
+
+      const html = renderToString(ChainCard);
+      await new Promise(resolve => setTimeout(resolve));
+      expect(loads).toEqual(['user 1', 'orders 7', 'created', 'lines 40']);
+      slow.resolve('slow');
+      expect(await html).toBe(`<chain-card><template shadowrootmode="open"><!--xd-a:0--><p><!---->2<!----> <!---->pen<!----> <!---->slow<!----> <!---->new<!----> <!---->at once</p><!--/xd-a--><!--xd-a--></template></chain-card>${resourceScript({ user: [{ id: 7 }], 'orders:7': [[40, 41]], 'lines:40': ['pen'] })}`);
+      expect(loads).toHaveLength(4);
+    });
+
+    it('starts the resources its onInit gives params to, and the ones a value given at once does, whatever their order', async () => {
+      const load = <Value>(value: Value) => vi.fn(() => value);
+      const loaders = { lines: load('pen'), orders: load([40]), user: load(7), notes: load(Promise.resolve('note')), never: load('never') };
+      class GivenCard extends CustomElement {
+        public readonly page = signal<number | undefined>(undefined);
+        public readonly notes = resource(() => this.page(), loaders.notes, { owner: this, key: id => `notes:${id}` });
+        public readonly lines: Resource<string | undefined> = resource(() => this.orders()?.[0], loaders.lines, { owner: this, key: 'lines' });
+        public readonly orders: Resource<number[] | undefined> = resource(() => this.user(), loaders.orders, { owner: this, key: 'orders' });
+        public readonly user = resource(() => 1, loaders.user, { owner: this, key: 'user' });
+        public readonly never = resource(() => this.page() === 1 ? 1 : undefined, loaders.never, { owner: this, key: 'never' });
+
+        public onInit(): void {
+          this.page.set(3);
+        }
+      }
+      customElements.define('given-card', GivenCard);
+      _defineServerRender(GivenCard, await compile('<p>{ notes() } { lines() }</p>'));
+      expect(await renderToString(GivenCard)).toBe(`<given-card><template shadowrootmode="open"><p><!---->note<!----> <!---->pen</p></template></given-card>${resourceScript({ user: [7], orders: [[40]], lines: ['pen'], 'notes:3': ['note'] })}`);
+      expect(Object.values(loaders).map(loader => loader.mock.calls.length)).toEqual([1, 1, 1, 1, 0]);
+    });
+
+    it('waits for the only resource of a component, created by its onInit', async () => {
+      class InitCard extends CustomElement {
+        public declare user: Resource<string | undefined>;
+
+        public onInit(): void {
+          this.user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this, key: 'user' });
+        }
+      }
+      customElements.define('init-card', InitCard);
+      _defineServerRender(InitCard, await compile('<p>{ user() }</p>'));
+      expect(await renderToString(InitCard)).toBe(`<init-card><template shadowrootmode="open"><p><!---->Ada</p></template></init-card>${resourceScript({ user: ['Ada'] })}`);
+    });
+
+    it('starts no resource another one gives params to once the page is over, and transfers none of a content its @try drops', async () => {
+      const user = Promise.withResolvers<number>();
+      const loads = new Array<number>();
+      class OverCard extends CustomElement {
+        public readonly user = resource(() => 1, () => user.promise, { owner: this });
+        public readonly orders = resource(() => this.user(), ({ params }) => {
+          loads.push(params);
+          return Promise.resolve('orders');
+        }, { owner: this, key: 'orders' });
+
+        public fail(): string {
+          throw new Error(this.orders());
+        }
+      }
+      class DroppingPage extends CustomElement { }
+      customElements.define('over-card', OverCard);
+      customElements.define('dropping-page', DroppingPage);
+      _defineServerRender(OverCard, await compile('<p>{ fail() }</p>'));
+      _defineServerRender(DroppingPage, await compile('@try {<over-card></over-card>} @catch (error) {<b>{ error.message }</b>}', [], [], [imported('component', 'over-card', {})]));
+
+      const controller = new AbortController();
+      const aborted = renderToString(OverCard, undefined, { signal: controller.signal });
+      controller.abort(new Error('left'));
+      await expect(aborted).rejects.toThrow('left');
+      user.resolve(7);
+      await new Promise(resolve => setTimeout(resolve));
+      expect(loads).toEqual([]);
+
+      expect(await renderToString(DroppingPage)).toBe('<dropping-page><template shadowrootmode="open"><!--xd-t:1--><b><!---->orders</b></template></dropping-page>');
+      expect(loads).toEqual([7]);
+    });
+
     it('transfers only the values the HTML shows: not of a resource disposed before its component starts, nor of one started once its component is written, unless it settled at once', async () => {
       const loads = new Array<string>();
       class LateCard extends CustomElement {

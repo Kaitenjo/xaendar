@@ -185,6 +185,19 @@ describe('renderToStream()', () => {
     ]);
   });
 
+  it('follows a resource declared with stream which another one of its component gave params to', async () => {
+    const orders = Promise.withResolvers<string>();
+    class Page extends CustomElement {
+      public readonly user = resource(() => 1, () => Promise.resolve(7), { owner: this, key: 'user' });
+      public readonly orders = resource(() => this.user(), () => orders.promise, { owner: this, key: id => `orders:${id}`, stream: true });
+    }
+    await define('page', Page, '<p>{ user() }</p>@await (orders) {<b>{ orders() }</b>} @loading {<i>loading</i>}', ['user', 'orders']);
+    const page = await renderToStream(Page);
+    expect(strip(page.html)).toBe(`<${tag('page')}><template shadowrootmode="open"><p><!---->7</p><!--xd-a:1:1--><i>loading</i></template></${tag('page')}>${state({ user: [7], 'orders:7': [] })}`);
+    orders.resolve('Orders');
+    expect(await readAll(page.stream!)).toEqual([`${state({ 'orders:7': ['Orders'] })}<template data-xd-part="1:0"><b><!---->Orders</b></template>${call('"1","0",[]', true)}`]);
+  });
+
   it('writes the value of a resource two blocks list once, the @error of one failing, and no branch for a value undefined', async () => {
     const shared = Promise.withResolvers<string>();
     const other = Promise.withResolvers<string>();

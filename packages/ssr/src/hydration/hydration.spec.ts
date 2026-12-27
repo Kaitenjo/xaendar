@@ -1561,6 +1561,70 @@ describe('hydration', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
+    it('adopts the contents of the resources loaded one after the other, the params of one read from another', async () => {
+      const loads = new Array<string>();
+      /**
+       * An account loading its user, then the orders of that user.
+       */
+      class AwaitAccount extends CustomElement {
+        public readonly user = resource(() => 1, () => this.load('user', { id: 7, name: 'Ada' }), { owner: this, key: 'account-user' });
+        public readonly orders = resource(() => this.user()?.id, () => this.load('orders', ['pen', 'ink']), { owner: this, key: id => `account-orders:${id}` });
+
+        private load<Value>(name: string, value: Value): Promise<Value> {
+          onServer || loads.push(name);
+          return Promise.resolve(value);
+        }
+      }
+      const account = await register('await-account', AwaitAccount, () => '@await (user) {<h1>{ user().name }</h1>} @loading {<i>loading</i>}@await (orders) {<p>{ orders().length }</p>} @loading {<i>loading</i>}', ['user', 'orders']);
+      const html = await renderToString(account.Server);
+      const host = load(html);
+      const nodes = [...host.shadowRoot!.querySelectorAll('h1, p')];
+      onServer = false;
+
+      account.define();
+      await flush();
+
+      expect(nodes.map(node => node.textContent)).toEqual(['Ada', '2']);
+      expect([...host.shadowRoot!.querySelectorAll('*')]).toEqual(nodes);
+      expect(loads).toEqual([]);
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('adopts the resources whose first run finds no params: declared before the one they read, or given them by onInit', async () => {
+      const loads = new Array<string>();
+      /**
+       * An account whose orders are declared before the user they read, and whose notes get their params in `onInit`.
+       */
+      class AwaitLateParams extends CustomElement {
+        public readonly orders = resource(() => this.user()?.id, () => this.load('orders', ['pen', 'ink']), { owner: this, key: id => `late-orders:${id}` });
+        public readonly user = resource(() => 1, () => this.load('user', { id: 7, name: 'Ada' }), { owner: this, key: 'late-user' });
+        public readonly page = signal<number | undefined>(undefined);
+        public readonly notes = resource(() => this.page(), () => this.load('notes', ['a', 'b', 'c']), { owner: this, key: id => `late-notes:${id}` });
+
+        public override onInit(): void {
+          this.page.set(3);
+        }
+
+        private load<Value>(name: string, value: Value): Promise<Value> {
+          onServer || loads.push(name);
+          return Promise.resolve(value);
+        }
+      }
+      const account = await register('await-late-params', AwaitLateParams, () => '@await (user) {<h1>{ user().name }</h1>} @loading {<i>loading</i>}@await (orders) {<p>{ orders().length }</p>} @loading {<i>loading</i>}@await (notes) {<b>{ notes().length }</b>} @loading {<i>loading</i>}', ['user', 'orders', 'notes']);
+      const html = await renderToString(account.Server);
+      const host = load(html);
+      const nodes = [...host.shadowRoot!.querySelectorAll('h1, p, b')];
+      onServer = false;
+
+      account.define();
+      await flush();
+
+      expect(nodes.map(node => node.textContent)).toEqual(['Ada', '2', '3']);
+      expect([...host.shadowRoot!.querySelectorAll('*')]).toEqual(nodes);
+      expect(loads).toEqual([]);
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
     it('adopts the @error the server rendered with the error it transfers, as the last block of its parent', async () => {
       /**
        * A profile whose user fails to load.

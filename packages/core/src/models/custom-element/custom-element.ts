@@ -21,7 +21,7 @@ import { DEVTOOLS } from '../../utils/devtools-hook/devtools-hook.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { checkExposedFields, createHostDirectives } from '../../utils/host-directive-hooks/host-directive-hooks.util';
-import { endHydration, startHydration } from '../../utils/hydrating-components/hydrating-components.util';
+import { endHydration, runRetries, startHydration } from '../../utils/hydrating-components/hydrating-components.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
@@ -942,6 +942,10 @@ export class CustomElement extends HTMLElement {
     }
 
     this.onInit?.();
+    // The resources disposed with it, if it removed the element, run nothing
+    if (HYDRATION) {
+      runRetries(this);
+    }
   }
 
   /**

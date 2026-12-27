@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import { effect, resource, signal, type EffectOwner, type ResourceLoaderContext } from '@xaendar/reactivity';
+import { effect, resource, signal, type EffectOwner, type Resource, type ResourceLoaderContext } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { _getComponentRuntime } from '../component-runtime/component-runtime.util';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
-import { endHydration, startHydration } from '../hydrating-components/hydrating-components.util';
+import { endHydration, runRetries, startHydration } from '../hydrating-components/hydrating-components.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { _defineRender } from '../render-registry/render-registry.util';
 
@@ -122,6 +122,40 @@ describe('adoptResource', () => {
       endHydration(owner);
     }
   }
+
+  it('takes the value for the params another resource gives it, whatever their order, when its owner is about to render', () => {
+    const loader = vi.fn(({ params }: ResourceLoaderContext<string>) => `loaded ${params}`);
+    const create = () => {
+      const starts = new Array<() => void>();
+      // As a component, whose effects start once its fields hold every resource
+      const owner: EffectOwner = { effect: (fn, options) => {
+        starts.push(() => effect(fn, options));
+        return () => undefined;
+      } };
+      const first = signal<string | undefined>(undefined);
+      const last: Resource<string | undefined> = resource(() => middle(), loader, { owner, key: 'last' });
+      const middle = resource(first, loader, { owner, key: 'middle' });
+      hydrating(owner, () => {
+        starts.forEach(start => start());
+        first.set('1');
+        runRetries(owner);
+      });
+      return [middle(), last()];
+    };
+
+    // A page holding no value of a server: nothing to run again before the microtask of the effects
+    expect(create()).toEqual([undefined, undefined]);
+    transfer({ middle: ['m'], last: ['l'] });
+    expect(create()).toEqual(['m', 'l']);
+    expect(loader).not.toHaveBeenCalled();
+    // Of an owner not hydrating, a directive or a component created in the browser
+    const owner = startedOwner();
+    const id = signal<string | undefined>(undefined);
+    const user = standalone(resource(id, loader, { owner, key: 'middle' }));
+    id.set('2');
+    runRetries(owner);
+    expect(user.status()).toBe('idle');
+  });
 
   it('starts from the value the server rendered it with while its owner hydrates, without calling its loader', async () => {
     transfer({ 'user:1': ['Ada'], failed: ['nobody', 'down'] });

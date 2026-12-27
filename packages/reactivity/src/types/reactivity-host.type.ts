@@ -19,7 +19,7 @@ export type _ReactivityHost = {
    */
   readonly resource?: (resource: _ServerResource, owner: EffectOwner) => NoArgsVoidFunction;
   /**
-   * Gives a resource holding a `key`, at its first run in a browser, the value a server loaded for it.
+   * Gives a resource holding a `key`, for its first params in a browser, the value a server loaded for it.
    *
    * @param owner - The owner of the resource.
    * @param readKey - Gives the key of the resource for the params it loads, `undefined` for a value never transferred:
@@ -29,4 +29,13 @@ export type _ReactivityHost = {
    * @returns The value, `pending` for one still to come, `undefined` when there is none: the resource calls its loader.
    */
   readonly adoptResource?: (owner: EffectOwner, readKey: () => string | undefined, settle: (entry: _ResourceEntry | undefined) => void) => _ResourceEntry | 'pending' | undefined;
+  /**
+   * Takes what runs again a resource holding a `key` whose first run in a browser found no params: they may come from a
+   * resource its owner created after it, or from the code of the owner, and a server waited for them. The host calls it
+   * before the owner renders, so that the resource takes the value of the server then.
+   *
+   * @param owner - The owner of the resource.
+   * @param retry - Runs the resource again, only if what its params read changed.
+   */
+  readonly adoptLater?: (owner: EffectOwner, retry: NoArgsVoidFunction) => void;
 };

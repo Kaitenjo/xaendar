@@ -88,7 +88,7 @@ function defineResourceClass() {
     public controller: AbortController | undefined;
     /**
      * Whether the effect of the resource runs: from its first run (once the owner is connected) until it is disposed;
-     * `undefined` until its first run, the only one taking the value the server rendered it with (see {@link adopt}).
+     * `undefined` until its first run.
      */
     public live: boolean | undefined;
     /**
@@ -262,9 +262,9 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
  * On the server (a runtime giving `resource`, as `@xaendar/ssr`'s does) the resource of an owner is handed to the runtime
  * instead of an effect: the server starts it with its component, before `onInit`, waits for its first run before writing
  * the component, transfers its value under its `key` and disposes it at the end of the page; one without owner stays
- * `idle` there, the effects of the server running nothing. In the browser the first run of a resource holding a key,
- * under {@link HYDRATION}, takes the value the server wrote for its key while its owner hydrates the HTML of the server
- * (see {@link adopt}).
+ * `idle` there, the effects of the server running nothing. In the browser the first params of a resource holding a
+ * key, under {@link HYDRATION}, take the value the server wrote for that key while its owner hydrates the HTML of the
+ * server (see {@link adopt}).
  *
  * The loader receives the params and an `AbortSignal` aborted when the run is no longer needed. During a `reload()`
  * the resource keeps its value, which the loader may read from it (untracked); for new params it holds the default one.
@@ -354,8 +354,15 @@ function read(node: ResourceNode): unknown {
  * @param node - The node of the resource.
  */
 function step(node: ResourceNode): void {
-  if (Signal.subtle.currentComputed()) {
+  const run = Signal.subtle.currentComputed();
+  if (run) {
+    const first = node.live === undefined;
     track(node);
+    // Read directly: under the flag, as in `start`
+    if (HYDRATION && first && node.loaded === undefined && node.options?.owner && node.options.key !== undefined) {
+      // Untracked: a component may hydrate in the run of another effect. Disposed meanwhile, it loads nothing
+      getReactivityHost()?.adoptLater?.(node.options.owner, () => node.live && Signal.subtle.untrack(() => run.get()));
+    }
   } else {
     node.live = false;
     const aborted = detach(node);
@@ -378,7 +385,6 @@ function step(node: ResourceNode): void {
  * @param node - The node of the resource.
  */
 function track(node: ResourceNode): PromiseLike<void> | undefined {
-  const first = node.live === undefined;
   node.live = true;
   let params: unknown;
   try {
@@ -393,7 +399,7 @@ function track(node: ResourceNode): PromiseLike<void> | undefined {
     return undefined;
   }
 
-  return Signal.subtle.untrack(() => start(node, params, first));
+  return Signal.subtle.untrack(() => start(node, params));
 }
 
 /**
@@ -401,15 +407,14 @@ function track(node: ResourceNode): PromiseLike<void> | undefined {
  * `reload()` or other params, never by a signal `params` reads giving the same params, a resumption or a restart of the
  * owner): `undefined` makes the resource `idle`.
  *
- * A resource with a `key` takes at its first run the value the server rendered it with, if its owner is hydrating and the
- * page holds one (see {@link adopt}).
+ * A resource with a `key` takes for its first params the value the server rendered it with, if its owner is hydrating and
+ * the page holds one (see {@link adopt}).
  *
  * @param node - The node of the resource.
  * @param params - The params.
- * @param first - Whether it is the first run of the resource.
  * @returns What settles once the run started settles, if any (see {@link load}).
  */
-function start(node: ResourceNode, params: unknown, first: boolean): PromiseLike<void> | undefined {
+function start(node: ResourceNode, params: unknown): PromiseLike<void> | undefined {
   if (params === undefined) {
     // A value set while there are no params (`loaded` undefined) stays: no params changed
     if (node.status !== 'idle' && (node.status !== 'local' || node.loaded !== undefined)) {
@@ -433,8 +438,8 @@ function start(node: ResourceNode, params: unknown, first: boolean): PromiseLike
   }
 
   // Read directly: under the flag, so that an application not rendered on the server leaves the adoption out. Only the
-  // first run, which nothing runs before: later params are not the ones the server rendered with
-  if (HYDRATION && first && node.options?.owner && node.options.key !== undefined) {
+  // first params: later ones are not the ones the server rendered with
+  if (HYDRATION && loaded === undefined && node.options?.owner && node.options.key !== undefined) {
     const adoptResource = getReactivityHost()?.adoptResource;
     if (adoptResource && adopt(node, params, adoptResource)) {
       return undefined;
@@ -502,16 +507,18 @@ function take(node: ResourceNode, params: unknown, entry: _ResourceEntry): void 
 }
 
 /**
- * Starts a resource on the server, as its first run in a browser does: reads its params once and calls its loader,
- * untracked. Called by `@xaendar/ssr` on the resources its runtime takes (see `_ReactivityHost.resource`); a module
- * function, never a method of the node, so that a browser bundle leaves it out.
+ * Starts a resource on the server, as its first run in a browser does: reads its params and calls its loader, untracked.
+ * One without params yet may be started again once what they read has changed, which nothing tells the server. Called by
+ * `@xaendar/ssr` on the resources its runtime takes (see `_ReactivityHost.resource`); a module function, never a method of
+ * the node, so that a browser bundle leaves it out.
  *
  * @param resource - The resource, as the runtime received it.
- * @returns A promise settling once the run settles, never rejecting; `undefined` when nothing is to wait for (the
- *   params `undefined` or throwing, a value given at once, a loader throwing).
+ * @returns A promise settling once the run settles, never rejecting; `true` when nothing is to wait for (a value given at
+ *   once, a loader throwing); `false` when it did not start, its params `undefined` or throwing.
  */
-export function _serveResource(resource: _ServerResource): PromiseLike<void> | undefined {
-  return Signal.subtle.untrack(() => track(resource as unknown as ResourceNode));
+export function _serveResource(resource: _ServerResource): PromiseLike<void> | boolean {
+  const node = resource as unknown as ResourceNode;
+  return Signal.subtle.untrack(() => track(node)) ?? node.loaded !== undefined;
 }
 
 /**

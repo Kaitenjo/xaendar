@@ -66,16 +66,17 @@ export type ServerRuntime = _ComponentRuntime & {
    */
   readonly transferable: _ServerResource[];
   /**
-   * The resources each owner created before it started, by owner: a component starts them before its `onInit`, as a
-   * browser starts its effects, and the ones of an owner that never starts (a directive) never load.
+   * The resources of each owner not started, by owner. The ones created before it started: a component starts them before
+   * its `onInit`, as a browser starts its effects, and the ones of an owner that never starts (a directive) never load.
+   * The ones without params yet: started once the value of another resource of the component gives them.
    */
   readonly keptResources: Map<object, _ServerResource[]>;
   /**
    * What each component started waits for before writing its shadow root, by element: the runs of its resources still in
-   * progress, collected from its start until its `onInit` returns; `null` from then on, a resource it creates later
-   * loading without being waited for.
+   * progress, collected from its start until its `onInit` returns, and again while it starts the resources another one
+   * gave params to; `null` otherwise, a resource it creates then loading without being waited for.
    */
-  readonly resourceWaits: Map<object, Array<PromiseLike<void>> | null>;
+  readonly resourceWaits: Map<object, Array<PromiseLike<unknown>> | null>;
   /**
    * The innermost `@try` whose content renders, `undefined` outside any: a component waiting for its resources tells it
    * whether its template threw (see `_renderInTry`).

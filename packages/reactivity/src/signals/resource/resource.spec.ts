@@ -8,7 +8,7 @@ import { NODE } from '../node/node.symbol';
 import { signal } from '../signal/signal';
 import type { EffectOptions } from '../types/effect-options.type';
 import type { EffectOwner } from '../types/effect-owner.type';
-import type { ReadonlyResource, Resource, ResourceLoaderContext } from '../types/resource.type';
+import type { ReadonlyResource, Resource, ResourceLoaderContext, ResourceOptions } from '../types/resource.type';
 import { _serveResource, _streamedKeyOf, _toServerResource, _transferResource, resource } from './resource';
 
 loadSignals();
@@ -662,6 +662,28 @@ describe('resource rendered on the server', () => {
     warn.mockRestore();
   });
 
+  it('tells the server whether it started, so that one without params is started again once they come', () => {
+    const served = new Array<_ServerResource>();
+    setReactivityHost({ effect: () => () => undefined, resource: (taken: _ServerResource) => {
+      served.push(taken);
+      return () => taken.onCleanup();
+    } });
+    const owner = laterOwner();
+    const id = signal<number | undefined>(undefined);
+    let user: Resource<string | undefined>;
+    try {
+      user = resource(id, ({ params }) => `user ${params}`, { owner });
+      resource(() => id()!.toFixed(), ({ params }) => `throwing ${params}`, { owner });
+    } finally {
+      setReactivityHost(undefined);
+    }
+
+    expect(served.map(_serveResource)).toEqual([false, false]);
+    id.set(1);
+    expect(served.map(_serveResource)).toEqual([true, true]);
+    expect(user()).toBe('user 1');
+  });
+
   it('is given to the host of a server with its owner, which starts it, waits for it and reads its entry', async () => {
     const taken = new Array<[_ServerResource, EffectOwner]>();
     setReactivityHost({ effect: () => () => undefined, resource: (served: _ServerResource, owner: EffectOwner) => {
@@ -700,7 +722,7 @@ describe('resource rendered on the server', () => {
     load.resolve('Ada');
     await run;
     expect(_transferResource(served)).toEqual(['user:1', 'Ada']);
-    expect(_serveResource(setServed)).toBeUndefined();
+    expect(_serveResource(setServed)).toBe(true);
     set.set('local');
     expect(_transferResource(setServed)).toEqual(['set', 'local']);
     _serveResource(keylessServed);
@@ -770,6 +792,44 @@ describe('resource adopting the value of a server', () => {
     const missing = adopting({ user: 'pending' }, create);
     missing.settle(undefined);
     expect([missing.user(), loader.mock.calls.length]).toEqual(['loaded', 1]);
+  });
+
+  it('gives the host what runs it again when its first run found no params, to take the value once they come', async () => {
+    const loader = vi.fn(() => 'loaded');
+    const id = signal<number | undefined>(undefined);
+    const retries = new Array<() => void>();
+    const adoptLater = vi.fn((_owner: EffectOwner, retry: () => void) => {
+      retries.push(retry);
+    });
+    setReactivityHost({ adoptResource: (_owner, readKey) => readKey() === 'user:1' ? ['Ada'] : undefined, adoptLater });
+    try {
+      const create = (options: ResourceOptions<number, string>) => standalone(resource(id, loader, options));
+      const user = create({ owner, key: params => `user:${params}` });
+      const disposed = create({ owner, key: 'disposed' });
+      const throwing = standalone(resource(() => id()!.toFixed(), loader, { owner, key: params => `user:${params}` }));
+      create({ owner });
+      create({ key: 'user:1' });
+      standalone(resource(() => 2, loader, { owner, key: 'started' }));
+      expect(adoptLater.mock.calls.map(([given]) => given)).toEqual([owner, owner, owner]);
+      expect(loader).toHaveBeenCalledOnce();
+
+      retries.forEach(retry => retry());
+      expect([user.status(), throwing.status()]).toEqual(['idle', 'error']);
+      id.set(1);
+      disposed[Symbol.dispose]();
+      // In the run of another effect, as a component hydrating in a block: never a dependency of it
+      const around = vi.fn(() => retries.forEach(retry => retry()));
+      const stop = effect(around);
+      expect([user(), throwing(), disposed.status(), loader.mock.calls.length]).toEqual(['Ada', 'Ada', 'idle', 1]);
+
+      // Run already: the effect does not run again in its microtask, but for the one without key
+      await flush();
+      expect([user(), user.status(), around.mock.calls.length]).toEqual(['Ada', 'resolved', 1]);
+      expect(loader).toHaveBeenCalledTimes(3);
+      stop();
+    } finally {
+      setReactivityHost(undefined);
+    }
   });
 
   it('drops the value arriving once it was set meanwhile', () => {

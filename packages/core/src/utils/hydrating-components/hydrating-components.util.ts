@@ -1,9 +1,12 @@
+import type { NoArgsVoidFunction } from '@xaendar/types';
+
 /**
  * The elements of the components hydrating right now: from the start of the connection adopting what the server rendered
- * until it ends, theirs and the ones of the components their render hydrates inside it. Emptied at the end of each
- * hydration, so it holds no element for good.
+ * until it ends, theirs and the ones of the components their render hydrates inside it, each with what runs again its
+ * resources without params yet, if any (see {@link keepRetry}). Emptied at the end of each hydration, so it holds no
+ * element for good.
  */
-const hydrating = /* @__PURE__ */ new Set<object>();
+const hydrating = /* @__PURE__ */ new Map<object, NoArgsVoidFunction[] | undefined>();
 
 /**
  * The element of the server the hydration going on adopted last, whose attributes it writes before it adopts another
@@ -17,7 +20,7 @@ let adopted: Element | null = null;
  * @param element - The element.
  */
 export function startHydration(element: object): void {
-  hydrating.add(element);
+  hydrating.set(element, undefined);
 }
 
 /**
@@ -61,4 +64,34 @@ export function setAdopted(element: Element | null): void {
  */
 export function isBeingAdopted(element: Element): boolean {
   return element === adopted || hydrating.has(element);
+}
+
+/**
+ * Keeps what runs again a resource of a component hydrating, whose first run found no params (see {@link runRetries}).
+ *
+ * @param owner - The component, hydrating.
+ * @param retry - Runs the resource again, only if what its params read changed.
+ */
+export function keepRetry(owner: object, retry: NoArgsVoidFunction): void {
+  const retries = hydrating.get(owner);
+  retries ? retries.push(retry) : hydrating.set(owner, [retry]);
+}
+
+/**
+ * Runs again the resources of a component hydrating which had no params, once its `onInit` returned: another resource of
+ * the component, or its code, may have given them, and the component is about to adopt the HTML the server rendered with
+ * their values.
+ *
+ * @param element - The element of the component.
+ */
+export function runRetries(element: object): void {
+  const retries = hydrating.get(element);
+  if (retries) {
+    // As many rounds as the resources: the params of one may come from a resource run after it
+    for (let i = 0; i < retries.length; i++) {
+      for (let j = 0; j < retries.length; j++) {
+        retries[j]();
+      }
+    }
+  }
 }

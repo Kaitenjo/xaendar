@@ -87,7 +87,8 @@ export function _createServerRuntime(state: RenderOptions['state'], nonce?: stri
 
 /**
  * Takes a resource of a page (see `ServerRuntime.resource`): started at once when its owner is a component already
- * started, its run waited for while the component collects them, else kept until its owner starts.
+ * started, its run waited for while the component collects them, else kept until its owner starts; without params yet,
+ * kept until its owner or another of its resources gives them (see {@link startKept}).
  *
  * @param runtime - The runtime of the page.
  * @param resource - The resource.
@@ -97,27 +98,87 @@ export function _createServerRuntime(state: RenderOptions['state'], nonce?: stri
 function takeResource(runtime: ServerRuntime, resource: _ServerResource, owner: object): NoArgsVoidFunction {
   runtime.resources.push(resource);
   const waits = runtime.resourceWaits.get(owner);
-  if (waits === undefined) {
+  if (waits === undefined || !serve(runtime, resource, owner, waits)) {
     const kept = runtime.keptResources.get(owner);
     kept ? kept.push(resource) : runtime.keptResources.set(owner, [resource]);
-  } else {
-    const run = _serveResource(resource);
-    if (run && waits && isStreamed(runtime, resource, run)) {
-      return () => disposeResource(runtime, resource, owner);
-    }
-
-    // Not waited for: transferred only when the component was written with its value, settled at once
-    if (run && waits) {
-      waits.push(run);
-    }
-
-    if (waits || !run) {
-      _addTransferable(runtime, runtime.tryBlock, resource);
-    }
   }
 
   // Server only: a closure per resource costs a browser nothing
   return () => disposeResource(runtime, resource, owner);
+}
+
+/**
+ * Starts a resource of a page, waited for unless the page follows it (see {@link isStreamed}).
+ *
+ * @param runtime - The runtime of the page.
+ * @param resource - The resource.
+ * @param owner - Its owner.
+ * @param waits - What its owner waits for, `null` once it waits for nothing more.
+ * @returns `false` when it did not start, having no params yet.
+ */
+function serve(runtime: ServerRuntime, resource: _ServerResource, owner: object, waits: Array<PromiseLike<unknown>> | null): boolean {
+  const run = _serveResource(resource);
+  if (typeof run === 'boolean') {
+    run && _addTransferable(runtime, runtime.tryBlock, resource);
+    return run;
+  }
+
+  // Not waited for, it is not transferred either: the component was written without its value
+  if (waits && !isStreamed(runtime, resource, run)) {
+    const { tryBlock } = runtime;
+    waits.push(run.then(() => serveKept(runtime, owner, tryBlock)));
+    _addTransferable(runtime, tryBlock, resource);
+  }
+
+  return true;
+}
+
+/**
+ * Starts the resources of a component the value of another one just gave params to (`resource(() => this.user()?.id, …)`),
+ * as a browser runs their effects again: the component waits for them too, and so on for the ones their values give
+ * params to. Each resource starts once, so this ends.
+ *
+ * @param runtime - The runtime of the page.
+ * @param owner - The component, waiting for its resources.
+ * @param tryBlock - The `@try` whose content renders the component, if any.
+ * @returns What settles once the ones started do, `undefined` when none is left or the page is over.
+ */
+function serveKept(runtime: ServerRuntime, owner: object, tryBlock: ServerTryBlock | undefined): Promise<unknown> | undefined {
+  if (runtime.ended || !runtime.keptResources.get(owner)?.length) {
+    return undefined;
+  }
+
+  return _runOnServer(runtime, () => {
+    const previous = runtime.tryBlock;
+    runtime.tryBlock = tryBlock;
+    const waits = new Array<PromiseLike<unknown>>();
+    runtime.resourceWaits.set(owner, waits);
+    startKept(runtime, owner, waits);
+    runtime.resourceWaits.set(owner, null);
+    runtime.tryBlock = previous;
+    return Promise.all(waits);
+  });
+}
+
+/**
+ * Starts the resources kept for an owner, the ones without params yet staying kept: tried again after each one started,
+ * whose value, given at once, may be what they read.
+ *
+ * @param runtime - The runtime of the page.
+ * @param owner - The owner.
+ * @param waits - What the owner waits for, to which their runs are added.
+ */
+function startKept(runtime: ServerRuntime, owner: object, waits: Array<PromiseLike<unknown>>): void {
+  // Read again at each step: a loader may create or dispose of other ones
+  const kept = runtime.keptResources.get(owner) ?? [];
+  for (let i = 0; i < kept.length; i++) {
+    const resource = kept[i];
+    if (serve(runtime, resource, owner, waits)) {
+      const index = kept.indexOf(resource);
+      index >= 0 && kept.splice(index, 1);
+      i = -1;
+    }
+  }
 }
 
 /**
@@ -149,28 +210,10 @@ function disposeResource(runtime: ServerRuntime, resource: _ServerResource, owne
  */
 export function _startResources(element: object): void {
   const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
-  const waits = runtime.resourceWaits;
-  if (!waits) {
-    return;
-  }
-
-  const collected = new Array<PromiseLike<void>>();
-  waits.set(element, collected);
-  const kept = runtime.keptResources!.get(element);
-  if (kept) {
-    runtime.keptResources!.delete(element);
-    for (let i = 0; i < kept.length; i++) {
-      const run = _serveResource(kept[i]);
-      if (run) {
-        if (isStreamed(runtime as ServerRuntime, kept[i], run)) {
-          continue;
-        }
-
-        collected.push(run);
-      }
-
-      _addTransferable(runtime as ServerRuntime, runtime.tryBlock, kept[i]);
-    }
+  if (runtime.resourceWaits) {
+    const waits = new Array<PromiseLike<unknown>>();
+    runtime.resourceWaits.set(element, waits);
+    startKept(runtime as ServerRuntime, element, waits);
   }
 }
 
@@ -212,19 +255,21 @@ export function _addTransferable(runtime: ServerRuntime, block: ServerTryBlock |
 }
 
 /**
- * Ends the collection of the runs a component waits for (see {@link _startResources}), once its `onInit` returned.
+ * Ends the collection of the runs a component waits for (see {@link _startResources}), once its `onInit` returned: the
+ * resources it gave params to start too, as the browser starts them before it adopts the HTML of the component.
  *
  * @param element - The element of the component.
  * @returns The runs still in progress, `undefined` when none: the component is written at once.
  */
-export function _endResourceWaits(element: object): Array<PromiseLike<void>> | undefined {
-  const waits = (_getComponentRuntime() as Partial<ServerRuntime>).resourceWaits;
-  const collected = waits?.get(element);
+export function _endResourceWaits(element: object): Array<PromiseLike<unknown>> | undefined {
+  const runtime = _getComponentRuntime() as ServerRuntime;
+  const collected = (runtime as Partial<ServerRuntime>).resourceWaits?.get(element);
   if (!collected) {
     return undefined;
   }
 
-  waits!.set(element, null);
+  startKept(runtime, element, collected);
+  runtime.resourceWaits.set(element, null);
   return collected.length ? collected : undefined;
 }
 

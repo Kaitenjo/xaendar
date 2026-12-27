@@ -11,7 +11,8 @@ import type { Unlistener } from './unlistener.type';
  * reads the transfer state, and what `onLeave` registers. The one of the browser is the default: the server rendering
  * replaces it while it runs the code of the components, so that an effect does not run, a component is not rendered into a
  * document the server does not have, and the transfer state is the one of the page being rendered. It is the host of the signals too
- * (`_ReactivityHost` of `@xaendar/reactivity`), which takes its `effect`, `resource` and `adoptResource`.
+ * (`_ReactivityHost` of `@xaendar/reactivity`), which takes its `effect`, `resource`,
+ * `adoptResource` and `adoptLater`.
  */
 export type _ComponentRuntime = {
   /**
@@ -37,10 +38,15 @@ export type _ComponentRuntime = {
    */
   readonly resource?: (resource: _ServerResource, owner: object) => NoArgsVoidFunction;
   /**
-   * Gives a resource, at its first run, the value the server rendered it with (see `adoptResource`), in place of a call of
+   * Gives a resource, for its first params, the value the server rendered it with (see `adoptResource`), in place of a call of
    * its loader: only the one of the browser gives it, in an application rendered on the server.
    */
   readonly adoptResource?: _ReactivityHost['adoptResource'];
+  /**
+   * Keeps a resource whose first run found no params, to run it again before its component renders (see `adoptLater`), in
+   * the runtime giving {@link adoptResource} only.
+   */
+  readonly adoptLater?: _ReactivityHost['adoptLater'];
   /**
    * Reads a value of the transfer state.
    */
