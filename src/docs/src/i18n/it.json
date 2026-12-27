@@ -2490,7 +2490,7 @@
         "title": "Aggiungere Xaendar a mano",
         "li1": "Installa i pacchetti di runtime e gli strumenti di build.",
         "li2": "Registra la trasformazione dei decorator e il plugin di Xaendar nella configurazione di Vite, in quest’ordine.",
-        "li3": "Configura TypeScript. Xaendar usa i decorator standard e la parola chiave <code>accessor</code>: quindi <strong>non</strong> abilitare <code>experimentalDecorators</code>. In <code>lib</code> servono <code>DOM</code> ed <code>ES2022</code> o una versione successiva. Il plugin verifica i tipi dei template con il <code>tsconfig.json</code> che trova nella cartella da cui viene avviato Vite.",
+        "li3": "Configura TypeScript. Xaendar usa i decorator standard e la parola chiave <code>accessor</code>: quindi <strong>non</strong> abilitare <code>experimentalDecorators</code>. In <code>lib</code> servono <code>DOM</code> ed <code>ES2022</code> o una versione successiva. <code>types</code> carica i tipi di Vite, senza i quali <code>import.meta.env</code> e gli import di fogli di stile e immagini sono errori; aggiungi anche <code>node</code> quando il progetto ha un server. Il plugin verifica i tipi dei template con il <code>tsconfig.json</code> che trova nella cartella da cui viene avviato Vite.",
         "li4": "Chiama <code>loadSignals()</code> nell’entry point, poi carica il resto dell’applicazione con <code>await import()</code>, come fa il <code>main.ts</code> qui sopra: <code>@xaendar/core</code> viene allora valutato dopo l’installazione del polyfill."
       },
       "yourFirstComponent": {

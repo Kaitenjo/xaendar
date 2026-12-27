@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The `tsconfig.json` of `xd new` and `xd generate library` loads the types of Vite: `import.meta.env` and the imports of stylesheets, images and other assets no longer fail the build with a TypeScript error. In a project written before, add `\"types\": [\"vite/client\"]` to its `compilerOptions`, beside `node` when it is there.",
+  "it": "Il `tsconfig.json` di `xd new` e `xd generate library` carica i tipi di Vite: `import.meta.env` e gli import di fogli di stile, immagini e altri asset non fanno più fallire la build con un errore di TypeScript. In un progetto creato prima, aggiungi `\"types\": [\"vite/client\"]` alle sue `compilerOptions`, accanto a `node` se c'è già."
+}

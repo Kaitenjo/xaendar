@@ -15,11 +15,11 @@ describe('tsconfigJson()', () => {
     expect(result.exclude).toContain('**/*.spec.ts');
   });
 
-  it('includes only the files of src, without compiler options of the rendering, for a project rendering in the browser only', () => {
+  it('includes only the files of src, with the types of Vite alone, for a project rendering in the browser only', () => {
     const result = JSON.parse(tsconfigJson(CLIENT_RENDERING));
 
     expect(result.include).toEqual(['src/**/*.ts']);
-    expect(result.compilerOptions.types).toBeUndefined();
+    expect(result.compilerOptions.types).toEqual(['vite/client']);
   });
 
   it('sets no rootDir, which would reject the files included outside of src', () => {
@@ -29,20 +29,18 @@ describe('tsconfigJson()', () => {
   it('adds the types of Node and the server for a project rendering on the server', () => {
     const result = JSON.parse(tsconfigJson(SERVER_RENDERING));
 
-    expect(result.compilerOptions.types).toEqual(['node']);
+    expect(result.compilerOptions.types).toEqual(['vite/client', 'node']);
     expect(result.include).toEqual(['src/**/*.ts', 'server.ts']);
   });
 
-  it('writes each compiler option of the rendering after the ones of every project, as its JSON value', () => {
-    const content = tsconfigJson({ compilerOptions: { types: ['node'], strict: false, jsx: 'preserve' } });
+  it('writes the types of the rendering after the ones of Vite, in their order', () => {
+    const content = tsconfigJson({ types: ['node', 'web'] });
 
     expect(content).toContain([
       '    "paths": {',
       '      "@/*": ["./src/*"]',
       '    },',
-      '    "types": ["node"],',
-      '    "strict": false,',
-      '    "jsx": "preserve"',
+      '    "types": ["vite/client", "node", "web"]',
       '  },'
     ].join('\n'));
   });

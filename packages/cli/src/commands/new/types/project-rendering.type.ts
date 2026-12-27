@@ -40,10 +40,9 @@ export type ProjectRendering = {
    */
   readonly customElements?: readonly string[];
   /**
-   * The compiler options of `tsconfig.json` besides the ones of every project, by name, with the value they get in
-   * the JSON (`{ types: ['node'] }` for the types of Node the server needs).
+   * The packages whose types `tsconfig.json` loads besides the ones of Vite every project has (`node`, for the server).
    */
-  readonly compilerOptions?: Readonly<Record<string, unknown>>;
+  readonly types?: readonly string[];
   /**
    * The files TypeScript checks besides the ones of `src`, relative to the root of the project (`server.ts`).
    */

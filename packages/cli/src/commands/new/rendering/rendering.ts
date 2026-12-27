@@ -36,7 +36,7 @@ export const SERVER_RENDERING: ProjectRendering = {
     entry: 'src/entry-server', 
     prerender: ['/'] 
   },
-  compilerOptions: { types: ['node'] },
+  types: ['node'],
   include: ['server.ts'],
   rootFiles: componentName => [{ type: 'file', name: 'server.ts', content: serverTs(componentName) }],
   sourceFiles: componentName => [{ type: 'file', name: 'entry-server.ts', content: entryServerTs(componentName) }]

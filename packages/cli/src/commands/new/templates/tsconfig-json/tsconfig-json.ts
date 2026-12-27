@@ -8,18 +8,21 @@ import type { ProjectRendering } from '../../types/project-rendering.type';
  * Several options that were non-default in earlier versions are now the
  * TypeScript 6 default and are therefore omitted.
  *
- * The rendering of the project adds its own compiler options after the ones of every project, and the files outside of
- * `src` it type-checks: for a project rendering its pages on the server, the types of Node and `server.ts`. No
- * `rootDir` is set, since nothing is emitted (`noEmit`) and it would reject those files.
+ * The `types` give the modules what Vite adds to them: `import.meta.env`, and the imports of stylesheets, images and other
+ * assets. The libraries of a workspace get them too, since their `tsconfig.json` extends this one.
  *
- * @param rendering - The rendering of the project, with its compiler options and the files it includes.
+ * The rendering of the project adds its own types after them, and the files outside of `src` it type-checks: for a project
+ * rendering its pages on the server, the types of Node and `server.ts`. No `rootDir` is set, since nothing is emitted
+ * (`noEmit`) and it would reject those files.
+ *
+ * @param rendering - The rendering of the project, with the types it needs and the files it includes.
  * @returns The formatted JSON string.
  */
-export function tsconfigJson(rendering: Pick<ProjectRendering, 'compilerOptions' | 'include'>): string {
-  let options = '';
-  if (rendering.compilerOptions) {
-    for (const [name, value] of Object.entries(rendering.compilerOptions)) {
-      options = `${options},\n    ${JSON.stringify(name)}: ${JSON.stringify(value)}`;
+export function tsconfigJson(rendering: Pick<ProjectRendering, 'types' | 'include'>): string {
+  let types = '"vite/client"';
+  if (rendering.types?.length) {
+    for (let i = 0; i < rendering.types.length; i++) {
+      types = `${types}, ${JSON.stringify(rendering.types[i])}`;
     }
   }
 
@@ -50,7 +53,8 @@ export function tsconfigJson(rendering: Pick<ProjectRendering, 'compilerOptions'
     "skipLibCheck": true,
     "paths": {
       "@/*": ["./src/*"]
-    }${options}
+    },
+    "types": [${types}]
   },
   "include": [${include}],
   "exclude": [
