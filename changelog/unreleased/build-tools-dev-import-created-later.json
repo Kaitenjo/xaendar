@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "In `xd start`, a component that does not compile because of another file (an `@import` of a file not created yet, or deleted and then restored, a barrel missing an export, a selector two components share) renders as soon as that file is right: the page stayed blank, even reloaded, until the component or its template was saved again.",
+  "it": "In `xd start`, un componente che non si compila per colpa di un altro file (un `@import` di un file non ancora creato, o cancellato e poi ripristinato, un barrel a cui manca un export, un selettore in comune tra due componenti) si vede appena quel file è a posto: la pagina restava bianca, anche ricaricandola, finché non si salvava di nuovo il componente o il suo template."
+}

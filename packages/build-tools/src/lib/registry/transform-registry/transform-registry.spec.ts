@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearTransformRegistry, isTransformedFile, registerTransformedFile } from './transform-registry';
+import { clearTransformRegistry, findFailedComponents, isTransformedFile, registerTransformedFile, setFailedComponent } from './transform-registry';
 
 beforeEach(() => {
   clearTransformRegistry();
@@ -23,11 +23,27 @@ describe('transform-registry', () => {
     expect(isTransformedFile('client', '/src/entry-server.ts')).toBe(false);
   });
 
+  it('gives the files of the components an environment could not compile, until every environment compiles them', () => {
+    setFailedComponent('client', '/src/a.xd.component.ts', false);
+    expect(findFailedComponents()).toEqual(new Set());
+
+    setFailedComponent('client', '/src/a.xd.component.ts', true);
+    setFailedComponent('ssr', '/src/a.xd.component.ts', true);
+    setFailedComponent('client', '/src/b.xd.component.ts', true);
+    setFailedComponent('client', '/src/a.xd.component.ts', false);
+    expect(findFailedComponents()).toEqual(new Set(['/src/a.xd.component.ts', '/src/b.xd.component.ts']));
+
+    setFailedComponent('ssr', '/src/a.xd.component.ts', false);
+    expect(findFailedComponents()).toEqual(new Set(['/src/b.xd.component.ts']));
+  });
+
   it('forgets every file once cleared', () => {
     registerTransformedFile('client', '/src/main.ts');
+    setFailedComponent('client', '/src/a.xd.component.ts', true);
 
     clearTransformRegistry();
 
+    expect(findFailedComponents()).toEqual(new Set());
     expect(isTransformedFile('client', '/src/main.ts')).toBe(false);
   });
 });

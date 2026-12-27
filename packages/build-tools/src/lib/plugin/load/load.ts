@@ -5,6 +5,7 @@ import { RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
 import { RELOAD_MODULE_CODE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-module';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { setFailedStyleModule } from '../../registry/style-registry/style-registry';
+import { setFailedTemplateModule } from '../../registry/template-registry/template-registry';
 import type { LoadHook } from '../../types/load-hook.type';
 import type { XaendarPluginStrategy } from '../../types/plugin-strategy.type';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
@@ -49,7 +50,7 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
     const request = parseTemplateModuleId(id);
     if (request) {
       assertModuleFile(this, request.templatePath);
-      return loadTemplateModule(this, request, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
+      return loadTemplateModule(this, id, request, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
     }
 
     if (id === RESOLVED_DEVTOOLS_MODULE) {
@@ -126,17 +127,21 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, id: string,
 
 /**
  * Compiles a template into the module exporting its render function, watching the template and the components it
- * imports: editing any of them invalidates the module.
+ * imports: editing any of them invalidates the module. A module failing to load is registered (see
+ * `setFailedTemplateModule`), so that the `hotUpdate` hook loads it again once a TypeScript file changes, which may correct it.
  *
  * @param context - The context of the hook.
+ * @param id - The id of the module.
  * @param request - The template module request, with the path of the template and the members of its components.
  * @param strategy - The functions compiling the template and generating the module: for the browser, or for the server
  * rendering, whose render function writes the HTML of the template.
  * @returns The module.
  * @throws The error of `context.error` when the template cannot be found or compiled.
  */
-async function loadTemplateModule(context: ThisParameterType<LoadHook>, request: TemplateModuleRequest, strategy: XaendarPluginStrategy): Promise<ReturnType<LoadHook>> {
-   const { templatePath, signals, shadowingMembers } = request;
+async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: string, request: TemplateModuleRequest, strategy: XaendarPluginStrategy): Promise<ReturnType<LoadHook>> {
+    const { templatePath, signals, shadowingMembers } = request;
+    const environment = context.environment.name;
+    setFailedTemplateModule(environment, id, templatePath);
 
     /*
       Watching the template, and the components it imports whose metadata shape the generated bindings,
@@ -215,6 +220,8 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
       }
     }
+
+    setFailedTemplateModule(environment, id, undefined);
 
     /*
       An empty mappings map marks the module as having no original source. Without it, Vite would generate

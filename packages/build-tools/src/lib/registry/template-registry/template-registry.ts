@@ -25,6 +25,11 @@ const templateToComponentsPath = new Map<string, Set<string>>();
  * - A component path could reference 1 to N template files where N is the number of components declared in that file.
  */
 const componentPathToTemplates = new Map<string, Set<string>>();
+/**
+ * The template modules whose `load` failed, by environment: their ids, and the path of their template. No module watches the
+ * file correcting them, created later maybe (see the `hotUpdate` hook).
+ */
+const failedTemplateModules = new Map<string, Map<string, string>>();
 
 /**
  * Registers (or updates) the association between a template file and the
@@ -81,6 +86,30 @@ export function removeComponentPath(componentPath: string): void {
 }
 
 /**
+ * Registers a template module whose `load` failed, or forgets it once its `load` succeeds.
+ *
+ * @param environment - The name of the environment loading the module.
+ * @param id - The id of the module.
+ * @param templatePath - Absolute path of its template, `undefined` once the module loads.
+ */
+export function setFailedTemplateModule(environment: string, id: string, templatePath: string | undefined): void {
+  if (templatePath !== undefined) {
+    getOrInsertComputed(failedTemplateModules, environment, () => new Map()).set(id, templatePath);
+  } else {
+    failedTemplateModules.get(environment)?.delete(id);
+  }
+}
+
+/**
+ * Returns the template modules whose `load` failed, whatever the environment (see `findFailedComponents`).
+ *
+ * @returns The paths of their templates, by the ids of the modules.
+ */
+export function findFailedTemplateModules(): Map<string, string> {
+  return new Map([...failedTemplateModules.values()].flatMap(modules => [...modules]));
+}
+
+/**
  * Clears the entire registry. Intended to be called alongside
  * `disposeLanguageService()` so a dev-server restart doesn't leak stale
  * mappings into a fresh session.
@@ -88,4 +117,5 @@ export function removeComponentPath(componentPath: string): void {
 export function clearTemplateRegistry(): void {
   templateToComponentsPath.clear();
   componentPathToTemplates.clear();
+  failedTemplateModules.clear();
 }

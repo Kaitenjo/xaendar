@@ -9,12 +9,13 @@ vi.mock('../../registry/import-registry/import-registry', () => ({
 }));
 
 vi.mock('../../registry/template-registry/template-registry', () => ({
-  findComponentPathsForTemplate: vi.fn()
+  findComponentPathsForTemplate: vi.fn(),
+  findFailedTemplateModules: vi.fn(() => new Map())
 }));
 
 vi.mock('../../registry/style-registry/style-registry', () => ({
   findComponentPathsForStyleDependency: vi.fn(),
-  findFailedStyleModules: vi.fn()
+  findFailedStyleModules: vi.fn(() => new Map())
 }));
 
 import type { EnvironmentModuleNode, HookHandler, HotUpdateOptions, Plugin } from 'vite';
@@ -22,8 +23,8 @@ import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategi
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { findComponentPathsForStyleDependency, findFailedStyleModules } from '../../registry/style-registry/style-registry';
-import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
-import { clearTransformRegistry, registerTransformedFile } from '../../registry/transform-registry/transform-registry';
+import { findComponentPathsForTemplate, findFailedTemplateModules } from '../../registry/template-registry/template-registry';
+import { clearTransformRegistry, registerTransformedFile, setFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { reloadCatalogs } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { createHotUpdateHook } from './hot-update';
@@ -223,7 +224,7 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
       vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
       vi.mocked(findComponentPathsForStyleDependency).mockImplementation(path => path === '/src/foo.scss' ? new Set(['/src/foo.xd.component.ts']) : undefined);
       // The second one of a stylesheet no component holds any more, nor the graph
-      vi.mocked(findFailedStyleModules).mockImplementation(environment => environment === 'client' ? new Map([[STYLE_ID, '/src/foo.scss'], ['\0virtual:xaendar-style?path=/src/old.scss&lang.js', '/src/old.scss']]) : undefined);
+      vi.mocked(findFailedStyleModules).mockReturnValue(new Map([[STYLE_ID, '/src/foo.scss'], ['\0virtual:xaendar-style?path=/src/old.scss&lang.js', '/src/old.scss']]));
     });
 
     it.each([
@@ -236,7 +237,6 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
 
       const result = await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions(modules, type, file));
 
-      expect(findFailedStyleModules).toHaveBeenCalledWith('client');
       expect(result).toEqual([...modules, failedModule, fooModule]);
       expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(failedModule, new Set(), 42, true);
       expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(fooModule, new Set(), 42, true);
@@ -248,12 +248,57 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
       expect(await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions([], 'create', '/src/_vars.scss'))).toEqual([fooModule]);
     });
 
-    it('leaves it as it is when a file other than a stylesheet changes, or in an environment where none failed', async () => {
+    it('leaves it as it is when a file other than a stylesheet changes, or in an environment not holding it', async () => {
       const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule], [STYLE_ID]: [failedModule] });
 
       expect(await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions([], 'create', '/src/vars.ts'))).toBeUndefined();
-      expect(await createHotUpdateHook(CLIENT_STATE).call(createContext({}, 'server'), createOptions([], 'update', '/src/_vars.scss'))).toBeUndefined();
-      expect(findFailedStyleModules).toHaveBeenCalledExactlyOnceWith('ssr');
+      expect(await createHotUpdateHook(CLIENT_STATE).call(createContext({}, 'server'), createOptions([], 'update', '/src/_vars.scss'))).toEqual([]);
+      expect(findFailedStyleModules).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('what failed to compile', () => {
+    /**
+     * The id of the module of a template whose load failed.
+     */
+    const TEMPLATE_ID = '\0virtual:xaendar-template:/src/bar.html?signals=&lang.js';
+
+    /**
+     * The module of the template whose load failed, in the graph of the environment.
+     */
+    const failedModule = { id: TEMPLATE_ID } as EnvironmentModuleNode;
+
+    beforeEach(() => {
+      vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+      vi.mocked(findComponentPathsForTemplate).mockImplementation(path => path === '/src/bar.html' ? new Set(['/src/bar.xd.component.ts']) : undefined);
+      // The second one of a template no component holds any more, nor the graph
+      vi.mocked(findFailedTemplateModules).mockReturnValue(new Map([[TEMPLATE_ID, '/src/bar.html'], ['\0virtual:xaendar-template:/src/old.html?signals=&lang.js', '/src/old.html']]));
+      // By the server, whose page the browser never evaluates: its own modules are invalidated too
+      setFailedComponent('ssr', '/src/foo.xd.component.ts', true);
+    });
+
+    afterEach(() => {
+      vi.mocked(findComponentPathsForTemplate).mockReset();
+      vi.mocked(findFailedTemplateModules).mockReset();
+      clearTransformRegistry();
+    });
+
+    it.each(['create', 'update', 'delete'] as const)('is compiled again at the %s of a TypeScript file, which a template may import', async type => {
+      const ctx = createContext({ '/src/foo.xd.component.ts': [fooModule], '/src/bar.xd.component.ts': [barModule], [TEMPLATE_ID]: [failedModule] });
+
+      const result = await createHotUpdateHook(CLIENT_STATE).call(ctx, createOptions([], type, '/src/card.xd.component.ts'));
+
+      expect(result).toEqual([failedModule, fooModule, barModule]);
+      for (const module of [failedModule, fooModule, barModule]) {
+        expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledWith(module, new Set(), 42, true);
+      }
+    });
+
+    it('stays as it is when another file changes, or in an environment not holding it', async () => {
+      const modules = { '/src/foo.xd.component.ts': [fooModule], [TEMPLATE_ID]: [failedModule] };
+
+      expect(await createHotUpdateHook(CLIENT_STATE).call(createContext(modules), createOptions([], 'create', '/src/card.css'))).toBeUndefined();
+      expect(await createHotUpdateHook(CLIENT_STATE).call(createContext({}, 'server'), createOptions([], 'create', '/src/card.ts'))).toEqual([]);
     });
   });
 

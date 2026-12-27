@@ -85,13 +85,12 @@ export function setFailedStyleModule(environment: string, id: string, stylePath:
 }
 
 /**
- * Returns the style modules of an environment whose `load` failed.
+ * Returns the style modules whose `load` failed, whatever the environment (see `findFailedComponents`).
  *
- * @param environment - The name of the environment.
- * @returns The paths of their stylesheets, by the ids of the modules, `undefined` if none failed.
+ * @returns The paths of their stylesheets, by the ids of the modules.
  */
-export function findFailedStyleModules(environment: string): ReadonlyMap<string, string> | undefined {
-  return failedStyleModules.get(environment);
+export function findFailedStyleModules(): Map<string, string> {
+  return new Map([...failedStyleModules.values()].flatMap(modules => [...modules]));
 }
 
 /**

@@ -109,7 +109,7 @@ import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
-import { clearTransformRegistry, isTransformedFile } from '../../registry/transform-registry/transform-registry';
+import { clearTransformRegistry, findFailedComponents, isTransformedFile } from '../../registry/transform-registry/transform-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { collectFileDiagnostics } from '../../utils/type-check/type-check.utils';
@@ -486,6 +486,20 @@ describe('createTransformHook()', () => {
     expect(state.logError).not.toHaveBeenCalled();
     expect(compile).not.toHaveBeenCalled();
     expect(result).not.toBeNull();
+  });
+
+  it('tells the dev server the component it could not compile, until it compiles it', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+    let exists = false;
+    const hook = createTransformHook(createState({ fileExists: () => exists }));
+
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    expect(findFailedComponents()).toEqual(new Set([COMPONENT_PATH]));
+
+    exists = true;
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    expect(findFailedComponents()).toEqual(new Set());
   });
 
   it('warns about an input named like an attribute every element reflects, only in the environment type-checking', async () => {

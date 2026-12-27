@@ -15,7 +15,7 @@ import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { clearStyleDependenciesForComponent, registerStyleDependency } from '../../registry/style-registry/style-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
-import { registerTransformedFile } from '../../registry/transform-registry/transform-registry';
+import { registerTransformedFile, setFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -112,9 +112,14 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       (state.typeCheckQueue ??= new TypeCheckQueue(state)).queueFile(componentPath);
     }
 
+    if (!state.isBuild) {
+      setFailedComponent(this.environment.name, componentPath, false);
+    }
+
     /**
      * Leaves the component without its render function, once its errors are reported, failing the build
-     * when the plugin runs in one.
+     * when the plugin runs in one. The dev server compiles it again once a TypeScript file changes, which
+     * may correct it (see the `hotUpdate` hook).
      *
      * @returns `null`, leaving the code untouched.
      */
@@ -122,6 +127,8 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       if (state.isBuild) {
         this.error(`Failed to compile component - ${componentPath}`);
       }
+
+      setFailedComponent(this.environment.name, componentPath, true);
       return null;
     };
 

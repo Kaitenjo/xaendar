@@ -1,10 +1,12 @@
 import type { EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
 import { RESOLVED_I18N_MODULE } from '../../costants/i18n-module';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
+import { TS_FILE_RE } from '../../costants/ts-file-regex';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { findComponentPathsForStyleDependency, findFailedStyleModules } from '../../registry/style-registry/style-registry';
-import { findComponentPathsForTemplate } from '../../registry/template-registry/template-registry';
+import { findComponentPathsForTemplate, findFailedTemplateModules } from '../../registry/template-registry/template-registry';
+import { findFailedComponents } from '../../registry/transform-registry/transform-registry';
 import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { reloadCatalogs } from '../../utils/i18n-runtime/i18n-runtime.utils';
@@ -30,7 +32,9 @@ const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
  * graph at all: a hard invalidation forces the `transform` hook to run again. A component transformed before
  * its template or its style existed was left without its render function, so it is compiled again once the file is
  * created; and so is a component whose style module failed to load, which links no file to the module, along with the
- * module, once a stylesheet changes, the one it imports maybe, created or fixed. The components are added to the HMR
+ * module, once a stylesheet changes, the one it imports maybe, created or fixed. What failed to compile otherwise, a
+ * component or the module of its template, is compiled again once any TypeScript file is created, changed or deleted: the
+ * one it imports maybe, or another component with its selector. The components are added to the HMR
  * update as well, since the changed file might not be part of the module graph at all (e.g. a `.d.ts` file).
  *
  * The hook runs for each environment, invalidating the modules of its own graph: the ones of the server are evaluated
@@ -106,9 +110,35 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
       }
     }
 
+    /*
+      Any TypeScript file may correct what did not compile: the one an `@import` leads to, through others, with no extension
+      or by an alias, or another component with its selector. Nothing relates them: everything that failed is compiled again
+    */
+    if (TS_FILE_RE.test(file)) {
+      for (const componentPath of findFailedComponents()) {
+        componentPaths.add(componentPath);
+      }
+
+      for (const [id, templatePath] of findFailedTemplateModules()) {
+        // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
+        const templateModule = moduleGraph.getModuleById(id);
+        if (templateModule) {
+          moduleGraph.invalidateModule(templateModule, new Set(), timestamp, true);
+          updatedModules.add(templateModule);
+        }
+
+        const templateComponents = findComponentPathsForTemplate(templatePath);
+        if (templateComponents?.size) {
+          for (const componentPath of templateComponents) {
+            componentPaths.add(componentPath);
+          }
+        }
+      }
+    }
+
     // The style modules that failed to load watch no file: any stylesheet may be the one they need, created or fixed
-    const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules(this.environment.name) : undefined;
-    if (failedStyleModules?.size) {
+    const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules() : undefined;
+    if (failedStyleModules) {
       for (const [id, stylePath] of failedStyleModules) {
         // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
         const styleModule = moduleGraph.getModuleById(id);

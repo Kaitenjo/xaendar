@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { clearTemplateRegistry, findComponentPathsForTemplate, registerTemplatePath, removeComponentPath } from './template-registry';
+import { clearTemplateRegistry, findComponentPathsForTemplate, findFailedTemplateModules, registerTemplatePath, removeComponentPath, setFailedTemplateModule } from './template-registry';
 
 beforeEach(() => {
   clearTemplateRegistry();
@@ -34,11 +34,27 @@ describe('template-registry', () => {
     expect(findComponentPathsForTemplate('/src/card.html')).toEqual(new Set(['/src/a.xd.component.ts']));
   });
 
+  it('gives the template modules an environment failed to load, until every environment loads them', () => {
+    setFailedTemplateModule('client', 'card', undefined);
+    expect(findFailedTemplateModules()).toEqual(new Map());
+
+    setFailedTemplateModule('client', 'card', '/src/card.html');
+    setFailedTemplateModule('ssr', 'card', '/src/card.html');
+    setFailedTemplateModule('client', 'tabs', '/src/tabs.html');
+    setFailedTemplateModule('client', 'card', undefined);
+    expect(findFailedTemplateModules()).toEqual(new Map([['tabs', '/src/tabs.html'], ['card', '/src/card.html']]));
+
+    setFailedTemplateModule('ssr', 'card', undefined);
+    expect(findFailedTemplateModules()).toEqual(new Map([['tabs', '/src/tabs.html']]));
+  });
+
   it('resets every mapping', () => {
     registerTemplatePath('/src/card.html', '/src/a.xd.component.ts');
+    setFailedTemplateModule('client', 'card', '/src/card.html');
 
     clearTemplateRegistry();
 
+    expect(findFailedTemplateModules()).toEqual(new Map());
     expect(findComponentPathsForTemplate('/src/card.html')).toBeUndefined();
   });
 });

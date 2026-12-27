@@ -18,6 +18,12 @@ import { getOrInsertComputed } from '@xaendar/common';
 const transformedFiles = new Map<string, Set<string>>();
 
 /**
+ * The files of the components each environment left without their render function, by the name of the environment: nothing
+ * relates them to the file correcting them, which a template imports maybe through others (see the `hotUpdate` hook).
+ */
+const failedComponents = new Map<string, Set<string>>();
+
+/**
  * Registers a file an environment transformed. Safe to call on every `transform` run.
  *
  * @param environment - The name of the environment.
@@ -39,9 +45,35 @@ export function isTransformedFile(environment: string, file: string): boolean {
 }
 
 /**
+ * Registers a file whose components an environment could not compile, or forgets it, as it compiles it again.
+ *
+ * @param environment - The name of the environment.
+ * @param file - The absolute path of the file.
+ * @param failed - Whether its components failed to compile.
+ */
+export function setFailedComponent(environment: string, file: string, failed: boolean): void {
+  if (failed) {
+    getOrInsertComputed(failedComponents, environment, () => new Set()).add(file);
+  } else {
+    failedComponents.get(environment)?.delete(file);
+  }
+}
+
+/**
+ * Returns the files whose components could not be compiled, whatever the environment: the browser is not given the page
+ * the server fails to render, and its environment must know them all the same to load the page again.
+ *
+ * @returns Their absolute paths.
+ */
+export function findFailedComponents(): Set<string> {
+  return new Set([...failedComponents.values()].flatMap(files => [...files]));
+}
+
+/**
  * Clears the entire registry. Intended to be called alongside `disposeLanguageService()` so a dev-server restart
  * doesn't leak stale files into a fresh session.
  */
 export function clearTransformRegistry(): void {
   transformedFiles.clear();
+  failedComponents.clear();
 }
