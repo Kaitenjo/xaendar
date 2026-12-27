@@ -86,10 +86,10 @@ export function startDevtools(load: () => Promise<Runtime>, options: { readonly 
 }
 
 /**
- * Waits for the application to install the global `Signal`.
+ * Waits for the application to install the global `Signal`, which an element with `id="Signal"` is not.
  */
 async function waitForSignals(): Promise<void> {
-  while (!('Signal' in globalThis)) {
+  while (!Object.hasOwn(globalThis, 'Signal')) {
     await new Promise(resolve => setTimeout(resolve, SIGNALS_DELAY));
   }
 }

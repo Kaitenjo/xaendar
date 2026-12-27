@@ -165,11 +165,14 @@ function readForm(inputs: readonly ElementWrapperInput[], fields: readonly Custo
  * @returns A promise resolving once the files are written.
  */
 export async function writeLibraryWrappers(outDir: string, wrappers: readonly ElementWrapper[], frameworks: readonly LibraryWrapper[]): Promise<void> {
-  // The signals must exist before the classes of the elements are evaluated, and the application may have loaded them
+  /*
+    The signals must exist before the classes of the elements are evaluated, and the application may have loaded them: a
+    second call would turn its dev mode off. An element with `id="Signal"` is no property of the global object's own
+  */
   const files: Record<string, string> = {
     'types.d.ts': TYPES_DECLARATIONS,
     'lifecycle.js': LIFECYCLE_MODULE,
-    'signals.js': 'import { loadSignals } from \'@xaendar/signals\';\n\nglobalThis.Signal ?? loadSignals();\n'
+    'signals.js': 'import { loadSignals } from \'@xaendar/signals\';\n\nObject.hasOwn(globalThis, \'Signal\') || loadSignals();\n'
   };
   for (let i = 0; i < wrappers.length; i++) {
     const { selector, module } = wrappers[i];

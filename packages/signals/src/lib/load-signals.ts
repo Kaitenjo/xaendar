@@ -20,7 +20,8 @@ import { UNWATCHED, WATCHED } from './utils/watched-symbols/watched-symbols';
  *  - `hasSources`: Returns `true` if a given `Computed` or `Watcher` has at least one source.
  *  - `Watcher`: The `Watcher` class for observing changes in signals.
  * 
- * This function should be called once to initialize the Signals library and make its API available globally.
+ * This function should be called once to initialize the Signals library and make its API available globally. A `Signal`
+ * defined already is left as it is.
  *
  * @param options - Optional configuration object.
  * @param options.devMode - When `true`, enables development mode, which logs the errors of the callbacks and the invalid
@@ -32,10 +33,18 @@ export function loadSignals(options?: { devMode?: boolean }): void {
   }
 
   /*
+    Only a `Signal` of the page itself is kept: an element with that `id`, or a frame with that name, which the HTML of a
+    comment may hold, is read from `globalThis` too, but as an inherited property, which the assignment covers
+  */
+  if (Object.hasOwn(globalThis, 'Signal') && globalThis.Signal) {
+    return;
+  }
+
+  /*
     The global declaration is the public shape of the proposal, made nominal by a brand of its own: the classes of the
     implementation, nominal through their own `#` fields, are installed as the declared ones
   */
-  globalThis.Signal ??= {
+  globalThis.Signal = {
     State: State as unknown as typeof Signal.State,
     Computed: Computed as unknown as typeof Signal.Computed,
     subtle: {
@@ -49,5 +58,5 @@ export function loadSignals(options?: { devMode?: boolean }): void {
       hasSources: hasSources as unknown as typeof Signal.subtle.hasSources,
       Watcher: Watcher as unknown as typeof Signal.subtle.Watcher
     }
-  }
+  };
 }

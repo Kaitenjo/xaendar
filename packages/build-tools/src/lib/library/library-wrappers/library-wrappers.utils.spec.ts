@@ -144,6 +144,8 @@ describe('writeLibraryWrappers()', () => {
       'vue/index.d.ts', 'vue/index.js', 'vue/runtime.d.ts', 'vue/runtime.js', 'vue/ui-card.d.ts', 'vue/ui-card.js', 'vue/ui-tile.d.ts', 'vue/ui-tile.js'
     ]);
     expect(read('elements/ui-card.js')).toBe('import \'../signals.js\';\nimport \'../../card-0.js\';\n');
+    // Not `globalThis.Signal`, which an element with that id is too
+    expect(read('signals.js')).toContain('Object.hasOwn(globalThis, \'Signal\') || loadSignals();');
     expect(read('elements/server/ui-card.js')).toContain('if (typeof customElements !== \'undefined\') {\n  import(\'../../../card-0.js\');\n}');
     expect(read('angular/index.d.ts')).toBe('export { UiCard } from \'./ui-card.js\';\nexport { UiTile } from \'./ui-tile.js\';\n');
     // The types of the tags stay under the same path

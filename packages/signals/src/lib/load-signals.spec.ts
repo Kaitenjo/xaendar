@@ -4,6 +4,7 @@ describe('loadSignals', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetModules();
+    Reflect.deleteProperty(globalThis, 'Signal');
   });
 
   it.each([
@@ -18,6 +19,30 @@ describe('loadSignals', () => {
     loadSignals({ devMode: true });
 
     expect(isDevMode()).toBe(dev);
+  });
+
+  it('leaves a Signal defined already as it is', async () => {
+    const defined = {};
+    vi.stubGlobal('Signal', defined);
+    const { loadSignals } = await import('./load-signals');
+
+    loadSignals();
+
+    expect(globalThis.Signal).toBe(defined);
+  });
+
+  it('takes the place of an element with id="Signal", which the global object inherits', async () => {
+    const page = Object.getPrototypeOf(globalThis);
+    Object.defineProperty(page, 'Signal', { value: { id: 'Signal' }, writable: true, configurable: true });
+    try {
+      const { loadSignals } = await import('./load-signals');
+
+      loadSignals();
+
+      expect(new Signal.State(1).get()).toBe(1);
+    } finally {
+      Reflect.deleteProperty(page, 'Signal');
+    }
   });
 
   it('names the options watched and unwatched with the symbols of the proposal', async () => {

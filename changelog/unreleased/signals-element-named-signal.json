@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "An element with `id=\"Signal\"` in the page, as in a comment a sanitizer let through or in the heading of a wiki, no longer keeps `loadSignals()` from installing the signals: the application did not start.",
+  "it": "Un elemento con `id=\"Signal\"` nella pagina, per esempio in un commento lasciato passare da un sanificatore o nel titolo di un wiki, non impedisce più a `loadSignals()` di installare i signal: l'applicazione non partiva."
+}

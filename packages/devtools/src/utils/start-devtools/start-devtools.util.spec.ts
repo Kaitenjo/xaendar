@@ -30,8 +30,12 @@ it('starts once per page, and loads the runtime once a panel connects and the ap
   startDevtools(load, { panel: '/panel/' });
   expect(Array.from(document.documentElement.children).filter(({ shadowRoot }) => shadowRoot)).toHaveLength(1);
 
+  // An element with id="Signal", which the global object inherits, is not the signals of the application
+  const inherited = Object.getPrototypeOf(globalThis);
+  Object.defineProperty(inherited, 'Signal', { value: document.createElement('p'), writable: true, configurable: true });
   send({ type: 'connect' });
   await new Promise(resolve => setTimeout(resolve, 60));
+  Reflect.deleteProperty(inherited, 'Signal');
   expect(load).not.toHaveBeenCalled();
 
   // The application starts: the differences of its hydration are kept, up to a limit, and its signals named
