@@ -71,6 +71,6 @@ export function chooseRequestLocale({ bases, locales, sourceLocale }: Pick<I18nR
  * @param request - The request.
  * @returns `true` for a `GET` or a `HEAD` accepting HTML, or anything.
  */
-function isPageRequest({ method, headers: { accept } }: IncomingMessage): boolean {
+export function isPageRequest({ method, headers: { accept } }: IncomingMessage): boolean {
   return (method === 'GET' || method === 'HEAD') && (!accept || accept.includes('text/html') || accept.includes('*/*'));
 }

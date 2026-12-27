@@ -404,18 +404,37 @@ describe('createConfigureServerHook()', () => {
       expect(response.end).toHaveBeenCalledWith(`<html><head><script type="module" src="/@vite/client"></script></head><body>${page}</body></html>`);
     });
 
+    it('renders the page for the ones that are no browser, and for a fetch asking for HTML', async () => {
+      const { request } = configure(async () => '<app-root></app-root>');
+
+      const answers = [
+        await request('HEAD', '*/*'),
+        await request('GET', '*/*'),
+        await request('GET', undefined),
+        await request('GET', '*/*', '/about', true, false, { 'sec-fetch-mode': 'navigate' }),
+        await request('GET', 'text/html', '/about', true, false, { 'sec-fetch-mode': 'cors' })
+      ];
+
+      for (const { response, next } of answers) {
+        expect(next).not.toHaveBeenCalled();
+        expect(response.statusCode).toBe(200);
+      }
+    });
+
     it('leaves to the next middleware a request not asking for HTML, and one a page sends', async () => {
       const { server, request } = configure(async () => '');
 
       const post = await request('POST', 'text/html');
       const json = await request('GET', 'application/json');
-      const none = await request('GET', undefined);
       const own = await request('GET', 'text/html', '/partial', true, false, { 'x-xaendar-page': '1' });
+      const script = await request('GET', '*/*', '/missing.js', true, false, { 'sec-fetch-mode': 'no-cors' });
+      const data = await request('GET', '*/*', '/api/users', true, false, { 'sec-fetch-mode': 'cors' });
 
       expect(own.next).toHaveBeenCalledWith();
       expect(post.next).toHaveBeenCalledWith();
       expect(json.next).toHaveBeenCalledWith();
-      expect(none.next).toHaveBeenCalledWith();
+      expect(script.next).toHaveBeenCalledWith();
+      expect(data.next).toHaveBeenCalledWith();
       expect(server.ssrLoadModule).not.toHaveBeenCalled();
     });
 

@@ -19,7 +19,7 @@ import { clearTransformRegistry } from '../../registry/transform-registry/transf
 import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { createPanelMiddleware } from '../../utils/devtools/devtools.utils';
-import { chooseRequestLocale, createLocaleMiddleware } from '../../utils/locale-requests/locale-requests.utils';
+import { chooseRequestLocale, createLocaleMiddleware, isPageRequest } from '../../utils/locale-requests/locale-requests.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 
 /**
@@ -93,9 +93,11 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * HTML alone, answered 200), followed by the parts it streams, if any; a redirect (a 3xx status with a `location`) is answered with its `Location` and no body. `url`
  * being the path of the request with its query string, which keeps the origin of any base it is resolved against (see
  * `toSameOriginPath` of `@xaendar/common`). The entry is loaded through the server module graph of Vite, so that it and
- * the components it renders follow the changes of their files. A request not asking for HTML is left to the next
- * middleware, and so is one a page sends ({@link PAGE_REQUEST}), which its page would send again, endlessly, and an error,
- * once its stack trace points to the sources: an entry not exporting `render` is one.
+ * the components it renders follow the changes of their files. A request accepting anything is given the page too, as the
+ * server in production does (a `HEAD`, `curl`, the tool of the tests waiting for the server), unless its `Sec-Fetch-Mode`
+ * tells it is no navigation. Any other one is left to the next middleware, and so is one a page sends
+ * ({@link PAGE_REQUEST}), which its page would send again, endlessly, and an error, once its stack trace points to the
+ * sources: an entry not exporting `render` is one.
  *
  * The entry is evaluated again once one of its modules changes, while the others keep their state: the mark
  * {@link DEV_SERVER} tells it to the packages keeping one an entry sets once, as `provideRoot` of `@xaendar/di` does.
@@ -111,7 +113,9 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * @param next - Hands the request, or an error, to the next middleware.
  */
 async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRuntimeState | undefined, request: Connect.IncomingMessage, response: ServerResponse, next: Connect.NextFunction): Promise<void> {
-  if (request.method !== 'GET' || !request.headers.accept?.includes('text/html') || request.headers[PAGE_REQUEST] !== undefined) {
+  // A script or an image that is missing and the `fetch` of a page accept anything too, but are no page
+  const { accept, 'sec-fetch-mode': fetchMode } = request.headers;
+  if (!isPageRequest(request) || request.headers[PAGE_REQUEST] !== undefined || (fetchMode && fetchMode !== 'navigate' && !accept?.includes('text/html'))) {
     next();
     return;
   }

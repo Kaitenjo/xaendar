@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "In a project rendering on the server, `xd start` answers with the page a request that is not a browser's too (a `HEAD`, `curl`, the `webServer` of Playwright), as the server in production does: it answered 404, and Playwright waited until its timeout.",
+  "it": "In un progetto con rendering sul server, `xd start` risponde con la pagina anche a chi non è un browser (una `HEAD`, `curl`, il `webServer` di Playwright), come fa il server in produzione: rispondeva 404 e Playwright aspettava fino al timeout."
+}
