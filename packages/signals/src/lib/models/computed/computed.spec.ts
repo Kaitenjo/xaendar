@@ -919,6 +919,94 @@ describe('Computed', () => {
       expect(computed.get()).toBe(2);
     });
 
+    it('takes the changes missed without sinks when the last one left it checked', () => {
+      const since = new State(1);
+      const name = new State('Ada');
+      const online = new Computed(() => since.get() > 0);
+      const label = new Computed(() => online.get() ? name.get() : 'offline');
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      watcher.watch(label);
+      label.get();
+      since.set(2);
+      watcher.unwatch(label);
+      name.set('Grace');
+
+      watcher.watch(label);
+      expect(watcher.getPending()).toEqual([label]);
+      expect(label.get()).toBe('Grace');
+
+      notify.mockClear();
+      watcher.watch();
+      name.set('Alan');
+      expect(notify).toHaveBeenCalledOnce();
+      expect(label.get()).toBe('Alan');
+    });
+
+    it('is clean again, once watched again, when the source that left it checked kept its value', () => {
+      const since = new State(1);
+      const online = new Computed(() => since.get() > 0);
+      const callback = vi.fn(() => online.get());
+      const label = new Computed(callback);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(label);
+      label.get();
+      since.set(2);
+      watcher.unwatch(label);
+      online.get();
+
+      watcher.watch(label);
+      expect(watcher.getPending()).toEqual([]);
+      expect(label.get()).toBe(true);
+      expect(callback).toHaveBeenCalledOnce();
+    });
+
+    it('is not evaluated when read without sinks, left checked by a source that kept its value', () => {
+      const since = new State(1);
+      const online = new Computed(() => since.get() > 0);
+      const callback = vi.fn(() => online.get());
+      const label = new Computed(callback);
+      const watcher = new Watcher(() => undefined);
+      watcher.watch(label);
+      label.get();
+      since.set(2);
+      watcher.unwatch(label);
+
+      expect(label.get()).toBe(true);
+      expect(label.getState(PRIVATE)).toBe(CLEAN);
+      expect(callback).toHaveBeenCalledOnce();
+
+      since.set(-1);
+      expect(label.get()).toBe(false);
+    });
+
+    it('is evaluated, left checked by its own run, whether read without sinks or watched again', () => {
+      const state = new State('a');
+      const inner = new Computed(() => state.get().toLowerCase());
+      const outer = new Computed(() => {
+        const value = inner.get();
+        state.set('B');
+        return value;
+      });
+      const leave = (): void => {
+        state.set('a');
+        outer.get();
+        const watcher = new Watcher(() => undefined);
+        watcher.watch(outer);
+        watcher.unwatch(outer);
+        expect(outer.getState(PRIVATE)).toBe(CHECKED);
+        // Evaluated since, with no State changed: it does not tell its value is another
+        inner.get();
+      };
+
+      leave();
+      expect(outer.get()).toBe('b');
+
+      leave();
+      new Watcher(() => undefined).watch(outer);
+      expect(outer.get()).toBe('b');
+    });
+
     it('leaves a sink that is not clean as it is when it is stale', () => {
       const state = new State(1);
       const inner = new Computed(() => state.get());

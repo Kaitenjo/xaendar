@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "An effect or a binding suspended right after a signal it depends on changed, as those of a component taken out of the page by the handler setting the signal, follows the changes made meanwhile once resumed; before it could keep the old value for good.",
+  "it": "Un effect o un binding sospeso subito dopo il cambio di un signal da cui dipende, come quelli di un componente tolto dalla pagina dal gestore che imposta il signal, una volta ripreso segue i cambiamenti avvenuti nel frattempo; prima poteva mantenere per sempre il valore vecchio."
+}

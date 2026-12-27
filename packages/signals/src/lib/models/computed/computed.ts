@@ -244,15 +244,17 @@ export class Computed<T = any> {
         its last evaluation (the global version is another), in the order it read them, and is evaluated again when one
         changed: it becomes ~dirty~ first, which has no sinks to notify, so that it enters ~computing~ and a read of
         itself is a cycle. One that threw is evaluated again at any change: a source it was reading then may be missing
-        from its sources, as the one closing a cycle. Evaluated at every read, a Computed read through several others (diamonds) ran once per path,
-        exponentially, at the first read of a graph
+        from its sources, as the one closing a cycle. One left ~checked~ by its last sink looks at them too, unless its own
+        evaluation made it so (no State changed since), when they do not tell. Evaluated at every read, a Computed read
+        through several others (diamonds) ran once per path, exponentially, at the first read of a graph
       */
       const { version } = GLOBAL_STATE;
-      if ((computed.#flags & (EVALUATED | STATE_BITS)) !== EVALUATED || computed.#version !== version && (computed.#flags & FAILED || findInSmallSet(computed.#sources, Computed.#hasChanged, computed))) {
+      const state = computed.#flags & STATE_BITS;
+      if (computed.#version === version ? state !== CLEAN : state === DIRTY || computed.#flags & FAILED || findInSmallSet(computed.#sources, Computed.#hasChanged, computed)) {
         computed.setState(DIRTY, PRIVATE);
         Computed.#computeValue(computed);
       } else {
-        computed.#version = version;
+        Computed.#settleClean(computed);
       }
     } else {
       // ~computing~, it never gets here: reading it is a cycle
@@ -374,10 +376,11 @@ export class Computed<T = any> {
     assertPrivateContext(symbol);
     if (smallSetSize(this.#sinks) === 0) {
       // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it
-      // stale, which its sources tell once they are live too
-      const missed = (this.#flags & STATE_BITS) === CLEAN && this.#version !== GLOBAL_STATE.version;
+      // stale, ~checked~ already when its last sink left or not, which its sources tell once they are live too
+      const state = this.#flags & STATE_BITS;
+      const missed = state === CHECKED || state === CLEAN && this.#version !== GLOBAL_STATE.version;
       if (missed) {
-        this.#flags |= DIRTY | ARMED;
+        this.#flags = this.#flags & ~STATE_BITS | DIRTY | ARMED;
       }
 
       forEachInSmallSet(this.#sources, Computed.#linkSource, this);
@@ -399,12 +402,13 @@ export class Computed<T = any> {
 
   /**
    * Gives a Computed, marked `~dirty~` as it becomes live, the state its sources tell: `~dirty~` when one changed since
-   * its last evaluation or when that one threw (see {@link #refresh}), `~checked~` when one is stale itself, else `~clean~` again.
+   * its last evaluation, or may have though they do not tell (see {@link #refresh}), `~checked~` when one is stale itself,
+   * else `~clean~` again.
    *
    * @param computed - The Computed.
    */
   static #settleMissed(computed: Computed): void {
-    if (computed.#flags & FAILED || findInSmallSet(computed.#sources, Computed.#changedMeanwhile, computed)) {
+    if (computed.#flags & FAILED || computed.#version === GLOBAL_STATE.version || findInSmallSet(computed.#sources, Computed.#changedMeanwhile, computed)) {
       return;
     }
 
@@ -413,6 +417,15 @@ export class Computed<T = any> {
       return;
     }
 
+    Computed.#settleClean(computed);
+  }
+
+  /**
+   * Makes a Computed whose sources did not change `~clean~`, as if just evaluated.
+   *
+   * @param computed - The Computed.
+   */
+  static #settleClean(computed: Computed): void {
     computed.#flags &= ~(STATE_BITS | ARMED);
     computed.#version = GLOBAL_STATE.version;
   }
