@@ -88,7 +88,7 @@ export function getFileWarnings(file: FileVariables, path: string, variables: Pr
     if (located?.some(declaration => declaration.path === path) && required.has(name) && !named.has(name) && !registered.has(name) && declarations.get(name)!.length === located.length) {
       const [condition, ...others] = new Set(located.map(declaration => getThemeCondition(declaration.rules)));
       // A selector declaring names of its own (`.card { --card-gap: 4px }`) is no theme
-      if (condition !== undefined && !others.length && (themes ??= findThemes(tokens)).has(condition)) {
+      if (condition !== undefined && !others.length && (themes ??= findThemes(tokens, registered)).has(condition)) {
         warnings.push({ span, message: `${name} has a value only under ${rules.map(shortenRule).join(' ')}: elsewhere the declarations reading it have no effect. Declare it in :root too.` });
       }
     }
@@ -102,15 +102,17 @@ export function getFileWarnings(file: FileVariables, path: string, variables: Pr
 }
 
 /**
- * Finds the themes of the design tokens: the conditions giving another value to tokens declared elsewhere too.
+ * Finds the themes of the design tokens: the conditions giving another value to tokens declared elsewhere too, but the ones
+ * registered not to inherit, whose value is only for the elements a rule selects.
  *
  * @param tokens - The design tokens.
+ * @param registered - The custom properties registered with `@property`.
  * @returns The conditions, with `undefined` for the page without a theme.
  */
-function findThemes(tokens: ProjectVariables['tokens']): Set<string | undefined> {
+function findThemes(tokens: ProjectVariables['tokens'], registered: ProjectVariables['registered']): Set<string | undefined> {
   const themes = new Set<string | undefined>();
-  for (const declarations of tokens.values()) {
-    const conditions = new Set(declarations.map(({ rules }) => getThemeCondition(rules)));
+  for (const [name, declarations] of tokens) {
+    const conditions = new Set(registered.get(name)?.inherits === false ? [] : declarations.map(({ rules }) => getThemeCondition(rules)));
     if (conditions.size > 1) {
       conditions.forEach(condition => themes.add(condition));
     }

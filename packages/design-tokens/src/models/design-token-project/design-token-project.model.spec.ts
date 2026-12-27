@@ -109,6 +109,10 @@ describe('DesignTokenProject', () => {
       expect(checkTokens('@property --a { syntax: "*"; initial-value: 1 } .dark { --a: 2; --b: 3 }')).toEqual([expect.stringMatching(/^--b has a value only under \.dark/)]);
     });
 
+    it('takes for no theme a rule changing a token that does not inherit', () => {
+      expect(checkTokens('@property --a { syntax: "*"; inherits: false; initial-value: 1 } .spinner { --a: 2; --b: 3; x: var(--b) }')).toEqual([]);
+    });
+
     it.each([':where(html)', ':where(:root)', ':is(:root, :host)', 'html:root'])('takes %s for no theme', selector => {
       expect(checkTokens(`${selector} { --a: 1; --b: 2 } .dark { --a: 3 }`)).toEqual([]);
     });
