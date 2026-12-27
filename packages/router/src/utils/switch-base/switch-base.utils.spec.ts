@@ -135,6 +135,28 @@ describe('switchBase()', () => {
     expect(app.router.href('/')).toBe('/it/');
   });
 
+  it('goes back to the base of the page still loading, the first one', async () => {
+    const { promise, resolve } = Promise.withResolvers<CustomElementConstructor>();
+    let switched: Promise<unknown>[] = [];
+    using app = await startRouter([{ path: 'lazy', load: () => promise, canActivate: [({ inject, navigationType }) => {
+      if (navigationType === 'initial') {
+        setTimeout(() => {
+          const router = inject(Router);
+          switched = [switchBase(router, 'it'), switchBase(router, 'en')];
+          resolve(Page);
+        });
+      }
+
+      return true;
+    }] }], { base: '/en/', url: '/en/lazy?x=1', features: [withBases({ en: '/en/', it: '/it/' }, enter)] });
+    loadings.forEach(loading => loading.resolve());
+    expect(await Promise.all(switched)).toEqual(['cancelled', 'done']);
+    await app.settled();
+    expect(entries(app)).toEqual(['/en/lazy?x=1']);
+    expect(app.router.url()).toBe('/lazy?x=1');
+    expect(app.router.href('/')).toBe('/en/');
+  });
+
   it('loads the document of another base from a page of none of them', async () => {
     const assign = vi.fn();
     const replace = vi.fn();

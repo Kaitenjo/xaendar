@@ -1189,9 +1189,10 @@ export class Router {
    * @param target - The target.
    * @param options - The query added and its handling, the data of the navigation, whether it replaces the current
    *   history entry and whether it happens even to the current URL.
-   * @returns A promise fulfilled with how the navigation ended once it did (`error` for an error page shown), rejected
-   *   with what a guard threw, the error of the loading of a route, or after too many redirects, when no
-   *   `errorComponent` shows it.
+   * @returns A promise fulfilled with how the navigation ended once it did (`error` for an error page shown,
+   *   `same-url` at once for the page shown, which stops a navigation in progress to another one), rejected with what
+   *   a guard threw, the error of the loading of a route, or after too many redirects, when no `errorComponent` shows
+   *   it.
    * @throws {TypeError} Before the router starts.
    */
   public navigate<const Target extends string>(target: RouteTarget<Target>, options: NavigateOptions = {}): Promise<NavigationOutcome> {
@@ -1202,6 +1203,7 @@ export class Router {
 
     const url = this._resolve(target, options, new URL(this._state.get().href));
     if (!options.force && url.href === this._state.get().href) {
+      this._return();
       return Promise.resolve('same-url');
     }
 
@@ -1225,6 +1227,19 @@ export class Router {
         throw error;
       }
     );
+  }
+
+  /**
+   * Stops the navigation in progress to another URL than the one shown, as a link to the page shown does: the browser
+   * aborts it, lazy routes still loading included, for a navigation {@link _onNavigate} refuses.
+   *
+   * @internal
+   */
+  protected _return(): void {
+    const { href } = this._state.get();
+    if (this._overtaken() && this._navigating.get()!.url !== href) {
+      finishedOf(this._navigation!.navigate(href)).catch(ignore);
+    }
   }
 
   /**

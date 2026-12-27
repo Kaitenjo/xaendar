@@ -385,6 +385,18 @@ describe('Router', () => {
         expect(router.path()).toBe('/users/1');
       });
 
+      it('takes the URL back when `navigate` to the page shown stops it, as a link does', async () => {
+        const router = await start('/users/1', LAZY);
+        const outcome = router.navigate('/slow');
+        expect(await router.navigate('/users/1')).toBe('same-url');
+        expect(router.navigating()).toBeNull();
+        await flush();
+        expect(entries()).toEqual(['> /users/1', '/slow']);
+        loaded();
+        expect(await outcome).toBe('cancelled');
+        expect(router.path()).toBe('/users/1');
+      });
+
       it('takes the URL back when its routes cannot be loaded, once its promise is rejected', async () => {
         const router = await start('/users/1', LAZY);
         await expect(router.navigate('/broken')).rejects.toBe(error);

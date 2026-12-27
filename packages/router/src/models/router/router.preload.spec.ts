@@ -564,6 +564,26 @@ describe('Router preload', () => {
       expect(entries()).toEqual(['/']);
     });
 
+    it('goes with a navigation to the page shown, which stops the one to another page only', async () => {
+      const value = deferred<number>();
+      const routes: Route[] = [{ path: '', component: HomePage, preloadOn: true, preload: { page: ({ query }) => query['page'] ? new Promise(() => {}) : value.promise } }];
+      const starting = start(routes);
+      value.resolve(1);
+      const router = await starting;
+      const outcome = router.navigate('?page=5');
+      expect(await router.navigate('?')).toBe('same-url');
+      expect(await outcome).toBe('cancelled');
+      expect(router.navigating()).toBeNull();
+      expect(entries()).toEqual(['/']);
+
+      const refreshed = router.refresh();
+      expect(await router.navigate('/')).toBe('same-url');
+      expect(await refreshed).toBe('done');
+      const forced = router.navigate('/', { force: true });
+      expect(await router.navigate('/')).toBe('same-url');
+      expect(await forced).toBe('done');
+    });
+
     it('takes back a move in the history the browser made already', async () => {
       let wait = false;
       const routes: Route[] = [{ path: '', component: HomePage, preload: { value: () => wait ? new Promise(() => {}) : 1 } }, { path: 'other', component: UserPage }];

@@ -33,16 +33,18 @@ export function switchBase(router: Router, key: string, options?: SwitchBaseOpti
     throw new TypeError(`@xaendar/router: switchBase() is given ${JSON.stringify(key)}, which is no key of the bases of withBases()`);
   }
 
+  const state = router[SHOWN]();
   const pending = router.navigating();
-  if (base === router['_base']) {
-    if (pending && findBase(bases!, new URL(pending.url).pathname)?.[1] !== base) {
-      router.cancel();
+  const leaving = pending && findBase(bases!, new URL(pending.url).pathname)?.[1] !== base;
+  // without a page shown yet, there is none to stay on: the first one is asked for again
+  if (base === router['_base'] && !(leaving && state === INITIAL_STATE)) {
+    if (leaving) {
+      router['_return']();
     }
 
     return Promise.resolve('same-url');
   }
 
-  const state = router[SHOWN]();
   // while the first page is loading, the state has no URL yet: the one of the document is
   const { origin, pathname, search, hash } = new URL(state === INITIAL_STATE && pending ? pending.url : state.href);
   const shown = findBase(bases!, pathname);
