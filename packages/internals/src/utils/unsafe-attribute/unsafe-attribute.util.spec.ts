@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttributeReader } from '../../types/attribute-reader.type';
-import { describeUnsafeAttribute, describeUnsafeElementAttribute } from './unsafe-attribute.util';
+import { describeUnsafeAttribute, describeUnsafeElementAttribute, isFramePolicyAttribute } from './unsafe-attribute.util';
 
 /**
  * Reads the attributes of an element from an object, as the compiler and core read them.
@@ -20,6 +20,15 @@ describe('describeUnsafeAttribute()', () => {
 
   it('allows the other attributes', () => {
     expect(describeUnsafeAttribute('title')).toBeUndefined();
+  });
+});
+
+describe('isFramePolicyAttribute()', () => {
+  it('tells the attributes restricting the page of an iframe, whatever their case', () => {
+    expect(isFramePolicyAttribute('iframe', 'sandbox')).toBe(true);
+    expect(isFramePolicyAttribute('IFRAME', 'referrerPolicy')).toBe(true);
+    expect(isFramePolicyAttribute('iframe', 'src')).toBe(false);
+    expect(isFramePolicyAttribute('x-frame', 'sandbox')).toBe(false);
   });
 });
 

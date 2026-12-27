@@ -43,6 +43,18 @@ export function describeUnsafeAttribute(name: string): string | undefined {
 }
 
 /**
+ * Tells whether an attribute restricts the page an `<iframe>` holds (`sandbox`, `allow`…): the browser applies it only to
+ * the page the frame loads next, so it must be on the frame before its first page, never written later.
+ *
+ * @param tagName - The tag name of the element.
+ * @param name - The name of the attribute.
+ * @returns `true` for a restriction of an `<iframe>`.
+ */
+export function isFramePolicyAttribute(tagName: string, name: string): boolean {
+  return tagName.toLowerCase() === 'iframe' && IFRAME_POLICY_ATTRIBUTES.has(name.toLowerCase());
+}
+
+/**
  * Tells why binding a value to an attribute of an element would run code, or lift a restriction, from the values of the
  * application, besides what {@link describeUnsafeAttribute} rejects on any element:
  * - the attributes restricting the page of an `<iframe>` (`sandbox`, `allow`…), which the browser applies only to the
@@ -59,11 +71,11 @@ export function describeUnsafeAttribute(name: string): string | undefined {
  *   for an attribute that is safe to bind on the element.
  */
 export function describeUnsafeElementAttribute(tagName: string, name: string, element: AttributeReader): string | undefined {
-  const lowerCaseTag = tagName.toLowerCase();
-  if (lowerCaseTag === 'iframe') {
-    return IFRAME_POLICY_ATTRIBUTES.has(name.toLowerCase()) ? 'sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute' : undefined;
+  if (isFramePolicyAttribute(tagName, name)) {
+    return 'sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute';
   }
 
+  const lowerCaseTag = tagName.toLowerCase();
   if (ANIMATION_ELEMENTS.has(lowerCaseTag)) {
     return describeUnsafeAnimationAttribute(name.toLowerCase(), element);
   }

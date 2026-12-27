@@ -1,4 +1,4 @@
-import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeEvent } from '@xaendar/internals';
+import { describeUnsafeAttribute, describeUnsafeElementAttribute, isFramePolicyAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
 import { collectDirectiveArguments, findDirectiveEntries } from '../../../extension/utils/directive-arguments/directive-arguments.utils';
@@ -1014,20 +1014,32 @@ function typeCheckNativeBindings(node: ElementNode, nativeEvents: NativeEvents, 
  * `on`, as Angular checks it) or a `srcdoc` on any element (see `describeUnsafeAttribute`), the attributes restricting
  * the page of an `<iframe>`, the `attributeName` of an SVG animation and the values of one animating an `href`, the
  * `http-equiv` of a `<meta>` and the `content` of a refresh (see `describeUnsafeElementAttribute`, reading the static
- * attributes of the element). A value written in the template is the author's own, and is allowed.
+ * attributes of the element). A value written in the template is the author's own, and is allowed, except for a
+ * restriction of an `<iframe>` in a branch of a conditional binding: chosen when the page of the frame changes, it is
+ * written while that page is already loading without it, and the element shows a restriction the page does not have.
  *
  * @param attribute - The attribute node, written with `attr.` or not.
  * @param element - The element holding it, or the one a directive is applied to.
  * @param context - Current type-check scope.
- * @throws If the attribute is bound to an expression and the browser runs its value, or it lifts a restriction.
+ * @throws If the attribute is bound to an expression and the browser runs its value, or it lifts a restriction, or if a
+ *   branch of a conditional binding writes a restriction of an `<iframe>`.
  */
 function assertSafeBinding(node: AttributeNode, element: ElementNode, context: TypeCheckContext): void {
   const { name, attribute, value, span } = node;
-  if (typeof value === 'string' || !context.rejectUnsafeBindings) {
+  if (!context.rejectUnsafeBindings) {
     return;
   }
 
   const written = attribute ?? name;
+  if (typeof value === 'string') {
+    // The attributes of the element itself are always on it: any other one is of a branch
+    if (isFramePolicyAttribute(element.tagName, written) && !element.attributes.includes(node)) {
+      throw new Error(`${name} in a conditional binding of an <iframe> restricts only the page it loads next, not the one already loading: write it outside of the binding, or choose between two <iframe> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`, { cause: span });
+    }
+
+    return;
+  }
+
   const unsafe = describeUnsafeAttribute(written) ?? describeUnsafeInBranches(element, node, written);
   if (unsafe) {
     throw new Error(`Binding ${name} ${unsafe}, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`, { cause: span });

@@ -44,6 +44,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** An expression bound to an event handler attribute (any name starting with on, attr. included), or to srcdoc (`… writes a document the browser runs …`), outside the inputs of a component. The same message family covers `Binding sandbox sets a restriction of the <iframe> …` (sandbox, allow, allowfullscreen, referrerpolicy, csp, credentialless of an <iframe>), `Binding attributeName chooses the attribute the animation writes …` and `Binding to writes into href a value of the application …` (SVG animations), `Binding http-equiv chooses the pragma of the <meta> …` and `Binding content writes the page a refresh of the <meta> goes to …`.
 - **Fix:** Listen with (event)="…", load a page with src, or write the attribute statically (choose between elements with @if); allow it in xaendar.json only for a value the application controls.
 
+### `[TypeChecker] sandbox in a conditional binding of an <iframe> restricts only the page it loads next, not the one already loading: write it outside of the binding, or choose between two <iframe> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
+
+- **Cause:** A static `sandbox`/`allow`/`allowfullscreen`/`referrerpolicy`/`csp`/`credentialless` in a branch of an @if or @switch of the tag of an <iframe>: when the src changes with the branch, the new page is already loading without the restriction, though the DOM shows it.
+- **Fix:** Write it on the tag, or two frames in an @if block: `@if (file().ours) { <iframe src="{ file().url }"></iframe> } @else { <iframe src="{ file().url }" sandbox=""></iframe> }`.
+
 ### `@HostAttribute('sandbox') on <iframe> sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
 
 - **Cause:** Thrown at run time by a @HostAttribute writing an attribute the template type-check would reject: `@HostAttribute('onclick')`/`('srcdoc')` throw when the class is declared, element-dependent ones (iframe restrictions, SVG animation of href, meta refresh) when the directive or component starts on that element. Uses the `security` of the project (`__XAENDAR_SECURITY__`).

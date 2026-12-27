@@ -794,6 +794,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/binding'
   },
   {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] sandbox in a conditional binding of an <iframe> restricts only the page it loads next, not the one already loading: write it outside of the binding, or choose between two <iframe> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.',
+    page: 'templates/binding'
+  },
+  {
     phase: 'Runtime',
     message: '@HostAttribute(\'sandbox\') on <iframe> sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.',
     page: 'templates/binding'

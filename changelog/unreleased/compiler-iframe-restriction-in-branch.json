@@ -1,0 +1,6 @@
+{
+  "type": "breaking",
+  "packages": ["compiler", "internals"],
+  "en": "A restriction of an `<iframe>` (`sandbox`, `allow`, `allowfullscreen`, `referrerpolicy`, `csp`, `credentialless`) written in a branch of a conditional binding, as in `<iframe src=\"{ file().url }\" @if (!file().ours) { sandbox=\"\" }>`, no longer compiles: when the page changed with the branch, the browser loaded it without the restriction, though the element showed it. Write it outside of the branch, or two `<iframe>` in an `@if` block (or set `security.rejectUnsafeBindings` to `false`).",
+  "it": "Una restrizione di un `<iframe>` (`sandbox`, `allow`, `allowfullscreen`, `referrerpolicy`, `csp`, `credentialless`) scritta in un ramo di un conditional binding, come in `<iframe src=\"{ file().url }\" @if (!file().ours) { sandbox=\"\" }>`, non compila più: quando la pagina cambiava insieme al ramo, il browser la caricava senza la restrizione, anche se l'elemento la mostrava. Scrivila fuori dal ramo, o usa due `<iframe>` in un blocco `@if` (oppure imposta `security.rejectUnsafeBindings` a `false`)."
+}

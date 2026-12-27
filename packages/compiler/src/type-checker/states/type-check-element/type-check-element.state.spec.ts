@@ -401,6 +401,19 @@ describe('typeCheckElement', () => {
         expect(() => run(template, metadata({ label: new ComponentPropertyMetadata('label', 'string') }))).toThrow(message);
       });
 
+      it.each([
+        ['of an @if', '<iframe src="{ url }" @if (theirs) { sandbox="" }></iframe>', 'sandbox in a conditional binding of an <iframe> restricts only the page it loads next, not the one already loading: write it outside of the binding, or choose between two <iframe> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.'],
+        ['of an @else, written with attr. and in any case', '<iframe @if (ours) { title="a" } @else { attr.Sandbox="allow-scripts" }></iframe>', 'attr.Sandbox in a conditional binding of an <iframe>'],
+        ['nested in the case of a @switch, without a value', '<iframe @if (on) { @switch (kind) { @case (1) { allowfullscreen } } }></iframe>', 'allowfullscreen in a conditional binding of an <iframe>']
+      ])('rejects a restriction of an iframe written in a branch %s', (_description, template, message) => {
+        expect(() => run(template)).toThrow(message);
+      });
+
+      it('allows the restrictions of an iframe written outside of its conditional bindings, and the same names in a branch of another element', () => {
+        expect(() => run('<iframe sandbox="" allow="camera" @if (on) { title="a" }></iframe>')).not.toThrow();
+        expect(() => run('<my-el @if (on) { sandbox="" }></my-el>', metadata({ label: new ComponentPropertyMetadata('label', 'string') }))).not.toThrow();
+      });
+
       it('allows the values written in the template, the inputs of a component named like them, and every binding when the option is off', () => {
         expect(text(run('<iframe onload="init()" srcdoc="<p>a</p>" sandbox="allow-scripts"></iframe>'))).toEqual([]);
         expect(text(run('<animate attributeName="opacity" to="{ level }" />'))).toEqual(['root.level;']);
@@ -414,6 +427,7 @@ describe('typeCheckElement', () => {
         context.strictEvents = false;
         context.rejectUnsafeBindings = false;
         expect(text(typeCheckElement(parse('<iframe onload="{ code }" srcdoc="{ html }"></iframe>'), processNode, context))).toEqual(['root.code;', 'root.html;']);
+        expect(() => typeCheckElement(parse('<iframe @if (on) { sandbox="" }></iframe>'), processNode, context)).not.toThrow();
       });
     });
 

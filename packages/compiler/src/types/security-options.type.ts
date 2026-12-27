@@ -31,11 +31,13 @@ export interface SecurityOptions {
   readonly trustedOrigins?: readonly string[];
   /**
    * Whether binding a value to an attribute the browser runs, or that would lift a restriction, is an error of the
-   * type-check of the templates of the project, and of the runtime for a `@HostAttribute`: an event handler attribute (`onclick="{ code }"`, any name
-   * starting with `on`), a `srcdoc`, the attributes restricting the page of an `<iframe>` (`sandbox`, `allow`…), the
-   * `attributeName` of an SVG animation and the values of one animating an `href`, the `http-equiv` of a `<meta>` and the
-   * `content` of a `<meta http-equiv="refresh">`. The values written in the template are allowed. Defaults to `true`; the templates of a library are
-   * always checked, since they must work in any project.
+   * type-check of the templates of the project, and of the runtime for a `@HostAttribute`: an event handler attribute
+   * (`onclick="{ code }"`, any name starting with `on`), a `srcdoc`, the attributes restricting the page of an `<iframe>`
+   * (`sandbox`, `allow`…), the `attributeName` of an SVG animation and the values of one animating an `href`, the
+   * `http-equiv` of a `<meta>` and the `content` of a `<meta http-equiv="refresh">`. The values written in the template are
+   * allowed, except for a restriction of an `<iframe>` in a branch of a conditional binding, which the page already
+   * loading would not get. Defaults to `true`; the templates of a library are always checked, since they must work in any
+   * project.
    */
   readonly rejectUnsafeBindings?: boolean;
 }
