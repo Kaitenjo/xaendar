@@ -2,13 +2,13 @@
 import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FakeNavigation } from '../../testing';
-import type { CanActivate, CanDeactivate, CanMatch, GuardContext, GuardResult } from '../../types/guard.type';
-import type { RouteRecord } from '../route-record/route-record.model';
-import type { Route } from '../../types/route.type';
 import { withGuards } from '../../features/guards/guards.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
+import { FakeNavigation } from '../../testing';
+import type { CanActivate, CanDeactivate, CanMatch, GuardContext, GuardResult } from '../../types/guard.type';
+import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import type { RouteRecord } from '../route-record/route-record.model';
 import { ELEMENTS, RELOADS, REVERT, Router, VIEWS } from './router.model';
 
 const ORIGIN = location.origin;
@@ -226,6 +226,26 @@ describe('Router guards', () => {
       expect(leave).not.toHaveBeenCalled();
     });
 
+    it('gives the guards and the preloads of a route its own parameters, never the ones of a route below naming one alike', async () => {
+      const calls: string[] = [];
+      const mine: CanActivate = ({ params, from }) => (calls.push(`guard ${params.id} from ${from.params.id}`), params.id !== '3');
+      const router = await start([{ path: '', component: HomePage }, { path: 'accounts/:id', component: AdminPage, canActivate: [mine], preload: { account: ({ params }) => params.id }, children: [
+        { path: 'invoices/:id', component: UserPage, preload: { invoice: ({ params }) => params.id } }
+      ] }], '/', undefined, withPreloads());
+      expect(await router.navigate('/accounts/1/invoices/3')).toBe('done');
+      expect(router.preloaded()).toEqual({ account: '1', invoice: '3' });
+      expect(router.params()).toEqual({ id: '3' });
+
+      // the page of another account, whatever the invoice
+      expect(await router.navigate('/accounts/2/invoices/3')).toBe('done');
+      expect(router.preloaded()).toEqual({ account: '2', invoice: '3' });
+      expect(await router.navigate('/accounts/3/invoices/1')).toBe('blocked');
+
+      // another invoice of the same account
+      expect(await router.navigate('/accounts/2/invoices/4')).toBe('done');
+      expect(calls).toEqual(['guard 1 from undefined', 'guard 2 from 3', 'guard 3 from 3']);
+    });
+
     it('calls the guards, and the preloads, of a route shown again whose ** matches another rest', async () => {
       const guard = vi.fn<CanActivate>(({ params }) => params['**'] !== 'secret');
       const router = await start([{ path: 'docs/**', component: UserPage, canActivate: [guard], preload: { page: ({ params }) => params['**'] } }], '/docs/a', undefined, withPreloads());
@@ -285,6 +305,16 @@ describe('Router guards', () => {
       answer.resolve(false);
       expect(await outcome).toBe('blocked');
       expect(router.path()).toBe('/edit');
+    });
+
+    it('gives a guard the parameters of the route it leaves, never the ones of a route below naming one alike', async () => {
+      const calls: string[] = [];
+      const leave = (name: string): CanDeactivate => (_, { from, params }) => (calls.push(`${name} ${from.params.id} to ${params.id}`), true);
+      const router = await start([{ path: 'accounts/:id', component: AdminPage, canDeactivate: [leave('account')], children: [
+        { path: 'invoices/:id', component: UserPage, canDeactivate: [leave('invoice')] }
+      ] }, { path: 'users/:id', component: UserPage }], '/accounts/1/invoices/7');
+      expect(await router.navigate('/users/9')).toBe('done');
+      expect(calls).toEqual(['invoice 7 to 9', 'account 1 to 9']);
     });
 
     it('is called once when the guards of the target redirect', async () => {

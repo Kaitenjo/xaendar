@@ -80,4 +80,16 @@ describe('checkRoutes()', () => {
       ['redirect', '"/shop/:shop/gone/:id": its redirectTo "/items/:item/**" reads "**", which its path does not give']
     ]);
   });
+
+  it('tells a parameter named again by a nested route, or by the same path', () => {
+    const routes: Route[] = [
+      { path: 'accounts/:id', children: [{ path: 'invoices/:id', component }, { path: 'users/:user', component }] },
+      { path: 'compare/:id/:id', component }
+    ];
+
+    expect(checkRoutes(routes).map(({ kind, path, message }) => [kind, path, message])).toEqual([
+      ['repeated', '/accounts/:id/invoices/:id', '"/accounts/:id/invoices/:id": the parameter ":id" is named twice, router.params() gives the last one alone: give it another name'],
+      ['repeated', '/compare/:id/:id', '"/compare/:id/:id": the parameter ":id" is named twice, router.params() gives the last one alone: give it another name']
+    ]);
+  });
 });

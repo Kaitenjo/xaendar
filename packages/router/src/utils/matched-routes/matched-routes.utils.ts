@@ -1,6 +1,5 @@
 import { SHOWN, type Router } from '../../models/router/router.model';
 import type { Route } from '../../types/route.type';
-import { decode } from '../match/match.utils';
 
 /**
  * A route of the page shown, with what its level of the URL gives: see {@link matchedRoutes}.
@@ -59,27 +58,12 @@ export function matchedRoutes(router: Router): readonly MatchedRoute[] {
   const { path, match, preloads, failure } = router[SHOWN]();
   const segments = path.split('/').filter(Boolean);
   let taken = 0;
-  // no prototype, as `router.params()`: a parameter named as a member of `Object.prototype` is a value
-  let params = Object.create(null) as Record<string, string>;
   let merged = NONE;
-  return match.records.map(record => {
+  return match.records.map((record, level) => {
     const { route } = record;
-    // one record per level, the parameters of the levels above copied: read from its own segments of the path, since
-    // the parameters of the match hold, for a name given twice, the innermost value only
-    params = Object.assign(Object.create(null), params) as Record<string, string>;
-    for (const segment of record.segments) {
-      if (segment === '**') {
-        // the rest of the path
-        params[segment] = segments.slice(taken).map(decode).join('/');
-        taken = segments.length;
-      } else {
-        if (segment.charCodeAt(0) === 58 /* : */) {
-          params[segment.slice(1)] = decode(segments[taken]);
-        }
-
-        taken++;
-      }
-    }
+    const params = match.levels[level];
+    // a `**` takes the rest of the path
+    taken = record.segments.includes('**') ? segments.length : taken + record.segments.length;
 
     const preloaded = preloads.get(record) ?? NONE;
     if (preloaded !== NONE) {

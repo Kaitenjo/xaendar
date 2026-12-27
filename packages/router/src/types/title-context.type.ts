@@ -8,7 +8,7 @@ import type { RouteParams } from './route-path.type';
  */
 export type TitleContext<Path extends string = string> = {
   /**
-   * The parameters of the segments of the routes matched, decoded.
+   * The parameters of the route declaring the title and of the routes above it, decoded.
    */
   readonly params: RouteParams<Path>;
   /**

@@ -1,19 +1,20 @@
-import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, shownIn, type Allowed, type ContextOf, type Decided, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
-import type { GuardContext, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
+import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, ignore, INITIAL_STATE, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, shownIn, type Allowed, type ContextOf, type Decided, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
+import type { GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
-import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
+import type { Route } from '../../types/route.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
-import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
+import { sameRecord } from '../../utils/equality/equality.utils';
 import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
-import { distanceTo, trailOf } from '../../utils/trail/trail.utils';
+import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { firstValues } from '../../utils/query/query.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
+import { distanceTo, trailOf } from '../../utils/trail/trail.utils';
 
 /**
  * Lists the routes leading to a record, from the root of the table to its own.
@@ -52,7 +53,7 @@ export function sharedRecords(match: RouteMatch, from: RouterState): number {
 
 /**
  * Counts the routes a match shares with the page shown whose parameters are the same, from the root: the ones of their
- * segments and of their parents', the rest a `**` matches included.
+ * segments and of their parents', the rest a `**` matches included, never the ones of the routes below.
  *
  * @param match - The match.
  * @param from - The page shown.
@@ -60,18 +61,12 @@ export function sharedRecords(match: RouteMatch, from: RouterState): number {
  * @returns How many.
  */
 export function keptRecords(match: RouteMatch, from: RouterState, shared: number): number {
-  const { records, params } = match;
-  const previous = from.match.params;
-  for (let i = 0; i < shared; i++) {
-    for (const segment of records[i].segments) {
-      const name = segment.charCodeAt(0) === 58 /* : */ ? segment.slice(1) : segment;
-      if ((name !== segment || segment === '**') && params[name] !== previous[name]) {
-        return i;
-      }
-    }
+  let kept = 0;
+  while (kept < shared && sameRecord(match.levels[kept], from.match.levels[kept])) {
+    kept++;
   }
 
-  return shared;
+  return kept;
 }
 
 /**
@@ -478,16 +473,16 @@ export function guarded(Base: typeof Router): typeof Router {
       const { from } = run;
       let target: string | undefined;
       let query: Readonly<Record<string, string>>;
-      let left: GuardContext['from'];
+      let origin: string | undefined;
       let routes: readonly Route[] | undefined;
       let routed: readonly RouteRecord[] | RouteRecord | undefined;
-      return (record, params, matched) => ({
+      return (record, params, matched, left) => ({
         url: target ??= path + url.search + url.hash,
         path,
         params,
         query: query ??= firstValues(url.search),
         data,
-        from: left ??= { url: from.path + from.search + from.hash, path: from.path, params: from.match.params },
+        from: { url: origin ??= from.path + from.search + from.hash, path: from.path, params: left ?? from.match.params },
         navigationType: run.type,
         route: record.route,
         // read by few guards: made when asked for, once for the guards of a match
@@ -550,7 +545,7 @@ export function guarded(Base: typeof Router): typeof Router {
       const shown = path + url.search + url.hash;
       const matched = rescue(
         (): MaybeAsync<Decided | Redirection> => andThen(
-          matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, params)))), run.signal))),
+          matchGuarded(this._records, path, (record, levels) => blame(record, levels, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, levels.at(-1)!)))), run.signal))),
           (match): Decided | Redirection => match instanceof Redirection ? match : { match, preloads: NO_PRELOADS }
         ),
         error => {
@@ -574,7 +569,7 @@ export function guarded(Base: typeof Router): typeof Router {
           warnUnmatched(path);
         }
 
-        const { records, params } = match;
+        const { records, levels, params } = match;
         const previous = from.match.records;
         const first = run.force ? 0 : sharedRecords(match, from);
         // a guard answered for the parameters it was given: a route kept with others is entered again
@@ -586,7 +581,7 @@ export function guarded(Base: typeof Router): typeof Router {
           if (record.canDeactivate.length && !run.deactivated.has(record)) {
             for (const guard of record.canDeactivate) {
               // a guard redirecting lets the route go: the redirect leaves it too
-              checks.push(() => andThen(this._call('canDeactivate', record, shown, () => guard(this[ELEMENTS].get(record), context(record, params, records))), answer => {
+              checks.push(() => andThen(this._call('canDeactivate', record, shown, () => guard(this[ELEMENTS].get(record), context(record, params, records, from.match.levels[i]))), answer => {
                 if (typeof answer !== 'boolean') {
                   run.deactivated.add(record);
                 }
@@ -605,7 +600,7 @@ export function guarded(Base: typeof Router): typeof Router {
         for (let i = kept; i < records.length; i++) {
           const record = records[i];
           for (const guard of record.canActivate) {
-            checks.push(() => blame(record, params, () => this._call('canActivate', record, shown, () => guard(context(record, params, records)))));
+            checks.push(() => blame(record, levels, () => this._call('canActivate', record, shown, () => guard(context(record, levels[i], records)))));
           }
         }
 
@@ -677,7 +672,7 @@ export function guarded(Base: typeof Router): typeof Router {
         next = typeof target === 'string' ? this._resolve(target, undefined, url) : this._resolve(target.path, target.options, url);
       } catch (error) {
         // a redirect out of the application is an error of the routes: the error page of the options, never a location
-        throw new Blamed(undefined, error, {});
+        throw new Blamed(undefined, error, []);
       }
 
       if (typeof target === 'string') {
@@ -693,7 +688,7 @@ export function guarded(Base: typeof Router): typeof Router {
 
       if (hops.length > MAX_REDIRECTS) {
         // no route to blame: the error page of the options only
-        throw new Blamed(undefined, new Error(`The routes redirect in a loop: ${hops.join(' -> ')} -> ${this._pathOf(next)! + next.search}`), {});
+        throw new Blamed(undefined, new Error(`The routes redirect in a loop: ${hops.join(' -> ')} -> ${this._pathOf(next)! + next.search}`), []);
       }
 
       return this._decide(run, next, nextData);
@@ -712,7 +707,7 @@ export function guarded(Base: typeof Router): typeof Router {
     protected _leave(run: Run, target: string): Allowed {
       const url = URL.canParse(target) ? new URL(target) : undefined;
       if (!url || !/^https?:$/.test(url.protocol)) {
-        throw new Blamed(undefined, new TypeError(`@xaendar/router: a guard redirects out of the application to an absolute http: or https: URL, not ${JSON.stringify(target)}`), {});
+        throw new Blamed(undefined, new TypeError(`@xaendar/router: a guard redirects out of the application to an absolute http: or https: URL, not ${JSON.stringify(target)}`), []);
       }
 
       return { url, data: undefined, match: NO_MATCH, preloads: NO_PRELOADS, force: false, redirected: true, replace: run.replace, external: true };

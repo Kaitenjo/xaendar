@@ -9,9 +9,11 @@ export type RouteProblem = {
    * - `duplicate`: the path of the route is the one of a route before it, which always matches first;
    * - `unreachable`: a route before it (a `**`, a `:name` where it has a static segment) matches every path it would;
    * - `wildcard`: a `**` is followed by other segments, which it takes too;
-   * - `redirect`: its `redirectTo` names a parameter, or a `**`, its path does not give.
+   * - `redirect`: its `redirectTo` names a parameter, or a `**`, its path does not give;
+   * - `repeated`: its path names a parameter a route above it, or itself, names already: `router.params()` holds the last
+   *   one alone.
    */
-  readonly kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect';
+  readonly kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect' | 'repeated';
   /**
    * The path of the route from the root of the table, with the paths of the routes it is nested in.
    */

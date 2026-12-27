@@ -107,7 +107,7 @@ export const NOTHING: Decided = /* @__PURE__ */ Object.freeze({ match: NO_MATCH,
  * @returns Their match.
  */
 export function shownIn({ match, failure }: Decided): RouteMatch {
-  return failure?.record ? { records: match.records.slice(0, -1), params: match.params } : match;
+  return failure?.record ? { ...match, records: match.records.slice(0, -1) } : match;
 }
 
 /**
@@ -283,21 +283,21 @@ export class Blamed {
    */
   public readonly error: unknown;
   /**
-   * The parameters matched.
+   * The parameters matched, down to each route.
    */
-  public readonly params: Readonly<Record<string, string>>;
+  public readonly levels: RouteMatch['levels'];
 
   /**
    * Blames a route for an error.
    *
    * @param record - The record of the route, `undefined` for none.
    * @param error - What was thrown.
-   * @param params - The parameters matched.
+   * @param levels - The parameters matched, down to each route.
    */
-  constructor(record: RouteRecord | undefined, error: unknown, params: Readonly<Record<string, string>>) {
+  constructor(record: RouteRecord | undefined, error: unknown, levels: RouteMatch['levels']) {
     this.record = record;
     this.error = error;
-    this.params = params;
+    this.levels = levels;
   }
 }
 
@@ -316,14 +316,14 @@ export const ABORTED = /* @__PURE__ */ Object.freeze({ aborted: true });
  * Calls a function of a route, blaming the route for what it throws or rejects with (a superseded guarding excepted).
  *
  * @param record - The record of the route.
- * @param params - The parameters matched.
+ * @param levels - The parameters matched, down to each route.
  * @param call - The function.
  * @returns What it returns.
  * @throws {Blamed} What it throws, with the route.
  */
-export function blame<Value>(record: RouteRecord, params: Readonly<Record<string, string>>, call: () => MaybeAsync<Value>): MaybeAsync<Value> {
+export function blame<Value>(record: RouteRecord, levels: RouteMatch['levels'], call: () => MaybeAsync<Value>): MaybeAsync<Value> {
   return rescue(call, error => {
-    throw error === ABORTED ? error : new Blamed(record, error, params);
+    throw error === ABORTED ? error : new Blamed(record, error, levels);
   });
 }
 
@@ -425,10 +425,11 @@ export type Loading = {
 };
 
 /**
- * Makes the context of a guard or of a preload of a route, given its record, the parameters matched and, once the whole
- * path matches, the records matched.
+ * Makes the context of a guard or of a preload of a route, given its record, the parameters down to it and, once the whole
+ * path matches, the records matched. A `canDeactivate` guard is given the parameters of the destination, and the ones
+ * down to its route in the page left.
  */
-export type ContextOf = (record: RouteRecord, params: Readonly<Record<string, string>>, matched?: readonly RouteRecord[]) => GuardContext;
+export type ContextOf = (record: RouteRecord, params: Readonly<Record<string, string>>, matched?: readonly RouteRecord[], left?: Readonly<Record<string, string>>) => GuardContext;
 
 /**
  * Calls a function, turning what it throws into a rejected promise.
@@ -1094,7 +1095,7 @@ export class Router {
         const given = shown[i].route.title;
         if (given !== undefined) {
           // A function reading data may give null all the same: no title
-          return typeof given === 'string' ? given : given({ params: params.get(), query: query.get(), preloaded: preloaded.get() }) ?? undefined;
+          return typeof given === 'string' ? given : given({ params: state.get().match.levels[i], query: query.get(), preloaded: preloaded.get() }) ?? undefined;
         }
       }
 
@@ -2138,7 +2139,8 @@ export class Router {
       }
     }
 
-    return { match: { records, params: blamed.params }, preloads: kept, failure: new ErrorView(boundary, component, blamed.error) };
+    const { levels } = blamed;
+    return { match: { records, levels, params: levels.at(-1) ?? {} }, preloads: kept, failure: new ErrorView(boundary, component, blamed.error) };
   }
 
   /**
@@ -2181,7 +2183,7 @@ export class Router {
         return;
       }
 
-      decided = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params), decided.preloads);
+      decided = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.levels), decided.preloads);
     }
 
     const show = (): void => {

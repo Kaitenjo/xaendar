@@ -63,7 +63,12 @@ function checkLevel(routes: readonly Route[], prefix: string, inherited: Readonl
     const params = new Set(inherited);
     for (const segment of segments) {
       if (segment.charCodeAt(0) === 58 /* : */) {
-        params.add(segment.slice(1));
+        const name = segment.slice(1);
+        if (params.has(name)) {
+          problems.push({ kind: 'repeated', path, route, message: `"${path}": the parameter "${segment}" is named twice, router.params() gives the last one alone: give it another name` });
+        }
+
+        params.add(name);
       }
     }
 

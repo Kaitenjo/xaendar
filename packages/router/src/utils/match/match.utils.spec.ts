@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileRoutes } from '../../models/route-record/route-record.model';
-import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
+import type { Route } from '../../types/route.type';
 import { encodePath, matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
 
 class Page extends EventTarget {}
@@ -113,8 +113,8 @@ describe('matchGuarded', () => {
     const guard = () => true;
     const records = compileRoutes([{ path: 'a/:id', canMatch: [guard] }, { path: 'a/:id', component }]);
     const visited: [string, Record<string, string>][] = [];
-    const result = matchGuarded(records, '/a/1', (record, params) => (visited.push([record.route.path, { ...params }]), false));
-    expect(result).toEqual({ records: [records[1]], params: { id: '1' } });
+    const result = matchGuarded(records, '/a/1', (record, levels) => (visited.push([record.route.path, { ...levels.at(-1) }]), false));
+    expect(result).toEqual({ records: [records[1]], levels: [{ id: '1' }], params: { id: '1' } });
     expect(visited).toEqual([['a/:id', { id: '1' }]]);
   });
 
@@ -122,10 +122,17 @@ describe('matchGuarded', () => {
     const records = compileRoutes([{ path: '', canMatch: [() => true], component }, { path: ':lang', children: [{ path: 'a', component }] }]);
     const visited: string[] = [];
     const result = matchGuarded(records, '/it/a', record => (visited.push(record.route.path), true));
-    expect(result).toEqual({ records: [records[1], records[1].children[0]], params: { lang: 'it' } });
+    expect(result).toEqual({ records: [records[1], records[1].children[0]], levels: [{ lang: 'it' }, { lang: 'it' }], params: { lang: 'it' } });
     expect(visited).toEqual([]);
-    expect(matchGuarded(records, '/', record => (visited.push(record.route.path), true))).toEqual({ records: [records[0]], params: {} });
+    expect(matchGuarded(records, '/', record => (visited.push(record.route.path), true))).toEqual({ records: [records[0]], levels: [{}], params: {} });
     expect(visited).toEqual(['']);
+  });
+
+  it('gives the parameters down to each route, the ones of the routes below apart whatever their names', () => {
+    const records = compileRoutes([{ path: 'accounts/:id', children: [{ path: 'invoices', children: [{ path: ':id/**', component }] }] }]);
+    const { levels, params } = matchRoutes(records, '/accounts/1/invoices/7/a/b');
+    expect(levels).toEqual([{ id: '1' }, { id: '1' }, { 'id': '7', '**': 'a/b' }]);
+    expect(params).toEqual({ 'id': '7', '**': 'a/b' });
   });
 
   it('waits for a visitor answering later', async () => {

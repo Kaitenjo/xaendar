@@ -276,10 +276,10 @@
     "members": {
       "url": "<p>The URL the navigation goes to, from the root of the application: path, query and fragment.</p>",
       "path": "<p>Its path, from the root of the application.</p>",
-      "params": "<p>The parameters of its routes, decoded. In a <code>canMatch</code>, only the ones of the routes matched so far, the guarded one included. Named by the <code>Path</code> the context is typed with: <code>params.id</code> for <code>'users/:id'</code>.</p>",
+      "params": "<p>The parameters of the route the guard or the preload is declared on and of the routes above it, decoded; never the ones of the routes below: under <code>accounts/:id</code>, the <code>:id</code> of a nested <code>invoices/:id</code> is not the account’s. In a <code>canDeactivate</code>, every parameter of the destination. Named by the <code>Path</code> the context is typed with: <code>params.id</code> for <code>'users/:id'</code>.</p>",
       "query": "<p>Its query parameters, the first value of a repeated one.</p>",
       "data": "<p>The data of the navigation, as <code>router.data()</code> will give it.</p>",
-      "from": "<p>The URL shown when the navigation started, its path and its parameters: <code>/</code> and no parameter for the first URL. Its parameters named by <code>FromPath</code>.</p>",
+      "from": "<p>The URL shown when the navigation started, its path and its parameters: <code>/</code> and no parameter for the first URL. In a <code>canDeactivate</code>, the parameters of the route left and of the routes above it, never of the routes below. Its parameters named by <code>FromPath</code>.</p>",
       "navigationType": "<p>The type of the navigation, as the Navigation API tells it (<code>push</code>, <code>replace</code>, <code>reload</code>, <code>traverse</code>), and <code>'initial'</code> for the URL the page opens on.</p>",
       "route": "<p>The route the guard is declared on, as written in the table.</p>",
       "matches": "<p>The routes the destination matches, the outermost first, as <code>router.matches()</code> will give them once shown: one guard on the route of a layout reads there what the pages below ask for, in their <a href=\"/en/reference/api/router/RouteMeta\"><code>meta</code></a> (<code>matches.every(route =&gt; !route.meta?.role || session.has(route.meta.role))</code>). In a <code>canMatch</code>, whose routes below are not matched yet, the routes down to the guarded one; in a <code>canDeactivate</code>, the routes the navigation goes to.</p>",
@@ -810,7 +810,7 @@
     "summary": "What the title function of a route reads.",
     "description": "<p>The parameters and the query of the URL shown, and the values its routes preloaded, merged as <code>router.preloaded()</code> gives them: a title reading a preload is ready when the page shows. Typed with the path of the route from the root, <code>TitleContext&lt;'users/:id'&gt;</code>, its <code>params</code> are named (<a href=\"/en/reference/api/router/RouteParams\"><code>RouteParams</code></a>).</p>",
     "members": {
-      "params": "<p>The parameters of the segments of the routes matched, decoded. Named by the <code>Path</code> the context is typed with.</p>",
+      "params": "<p>The parameters of the route declaring the title and of the routes above it, decoded; never the ones of the routes below. Named by the <code>Path</code> the context is typed with.</p>",
       "query": "<p>The query parameters, the first value of a repeated one.</p>",
       "preloaded": "<p>The values the routes matched preloaded, by key, the innermost route winning.</p>"
     },

@@ -69,20 +69,15 @@ type Kept = Shown & {
 
 /**
  * Writes the values of the parameters of a route and of the routes above it: a page is shown again for the same ones
- * only.
+ * only, whatever the ones of the routes below.
  *
+ * @param match - The match holding the route.
  * @param record - The record of the route.
- * @param params - The parameters matched.
  * @returns The values, as one string.
  */
-function paramsKey(record: RouteRecord, params: RouteMatch['params']): string {
-  const values: (string | undefined)[] = [];
-  for (let one: RouteRecord | undefined = record; one; one = one.parent) {
-    // a static segment names no parameter: it adds nothing that tells two pages apart
-    values.push(...one.segments.map(segment => params[segment.replace(/^:/, '')]));
-  }
-
-  return JSON.stringify(values);
+function paramsKey({ records, levels }: RouteMatch, record: RouteRecord): string {
+  // every level, a name given twice holding one value in each
+  return JSON.stringify(levels.slice(0, records.indexOf(record) + 1));
 }
 
 /**
@@ -155,7 +150,7 @@ function keeping(Base: typeof Router): typeof Router {
         }
       }
 
-      if (page && (forced || page.key !== paramsKey(page.record, this._state.get().match.params))) {
+      if (page && (forced || page.key !== paramsKey(this._state.get().match, page.record))) {
         discard(page);
         page = undefined;
       }
@@ -206,10 +201,11 @@ function keeping(Base: typeof Router): typeof Router {
      * Notes what the page left was shown with, then forgets the pages no outlet can show again.
      */
     protected override _apply(...shown: Parameters<Router['_apply']>): void {
-      const { records, params } = this._state.get().match;
+      const { match } = this._state.get();
+      const { records } = match;
       for (const record of records) {
         if (record.route.keepAlive) {
-          this._shown.set(record, { key: paramsKey(record, params), records });
+          this._shown.set(record, { key: paramsKey(match, record), records });
         }
       }
 

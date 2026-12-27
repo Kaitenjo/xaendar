@@ -101,7 +101,9 @@ export type GuardContext<Path extends string = string, FromPath extends string =
    */
   readonly path: string;
   /**
-   * The parameters of its routes: in a `canMatch`, the ones of the routes matched so far, the guarded one included.
+   * The parameters of the route the guard or the preload is declared on and of the routes above it, never the ones of
+   * the routes below: under `accounts/:id`, the `:id` of `invoices/:id` is not the account's. In a `canDeactivate`,
+   * whose route is left, every parameter of the destination.
    */
   readonly params: RouteParams<Path>;
   /**
@@ -113,7 +115,8 @@ export type GuardContext<Path extends string = string, FromPath extends string =
    */
   readonly data: unknown;
   /**
-   * The URL shown when the navigation started, `/` and no parameter for the first one.
+   * The URL shown when the navigation started, `/` and no parameter for the first one. In a `canDeactivate`, its
+   * `params` are the ones of the route left and of the routes above it, never of the routes below.
    */
   readonly from: {
     readonly url: string;

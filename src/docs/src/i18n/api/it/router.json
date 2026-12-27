@@ -276,10 +276,10 @@
     "members": {
       "url": "<p>L’URL verso cui va la navigazione, dalla radice dell’applicazione: percorso, query e frammento.</p>",
       "path": "<p>Il suo percorso, dalla radice dell’applicazione.</p>",
-      "params": "<p>I parametri delle sue route, decodificati. In una <code>canMatch</code>, solo quelli delle route riconosciute fin lì, compresa quella protetta. Con i nomi del <code>Path</code> con cui il contesto è tipizzato: <code>params.id</code> per <code>'users/:id'</code>.</p>",
+      "params": "<p>I parametri della route su cui la guard o il preload è dichiarato e delle route sopra, decodificati; mai quelli delle route sotto: in <code>accounts/:id</code>, l’<code>:id</code> di una <code>invoices/:id</code> annidata non è quello dell’account. In una <code>canDeactivate</code>, tutti i parametri della destinazione. Con i nomi del <code>Path</code> con cui il contesto è tipizzato: <code>params.id</code> per <code>'users/:id'</code>.</p>",
       "query": "<p>I suoi parametri della query, il primo valore per uno ripetuto.</p>",
       "data": "<p>I dati della navigazione, come li darà <code>router.data()</code>.</p>",
-      "from": "<p>L’URL mostrato quando la navigazione è iniziata, il suo percorso e i suoi parametri: <code>/</code> e nessun parametro per il primo URL. I suoi parametri hanno i nomi di <code>FromPath</code>.</p>",
+      "from": "<p>L’URL mostrato quando la navigazione è iniziata, il suo percorso e i suoi parametri: <code>/</code> e nessun parametro per il primo URL. In una <code>canDeactivate</code>, i parametri della route lasciata e delle route sopra, mai quelli delle route sotto. I suoi parametri hanno i nomi di <code>FromPath</code>.</p>",
       "navigationType": "<p>Il tipo della navigazione, come lo dice la Navigation API (<code>push</code>, <code>replace</code>, <code>reload</code>, <code>traverse</code>), e <code>'initial'</code> per l’URL su cui si apre la pagina.</p>",
       "route": "<p>La route su cui la guard è dichiarata, come scritta nella tabella.</p>",
       "matches": "<p>Le route a cui corrisponde la destinazione, dalla più esterna, come le darà <code>router.matches()</code> una volta mostrata: una sola guard sulla route di un layout ci legge ciò che chiedono le pagine sottostanti, nel loro <a href=\"/it/reference/api/router/RouteMeta\"><code>meta</code></a> (<code>matches.every(route =&gt; !route.meta?.role || session.has(route.meta.role))</code>). In un <code>canMatch</code>, le cui route sottostanti non hanno ancora trovato corrispondenza, le route fino a quella protetta; in un <code>canDeactivate</code>, le route verso cui va la navigazione.</p>",
@@ -810,7 +810,7 @@
     "summary": "Ciò che legge la funzione title di una route.",
     "description": "<p>I parametri e la query dell’URL mostrato, e i valori precaricati dalle sue route, uniti come li dà <code>router.preloaded()</code>: un titolo che legge un preload è pronto quando la pagina viene mostrata. Tipizzato con il path della route dalla radice, <code>TitleContext&lt;'users/:id'&gt;</code>, i suoi <code>params</code> hanno un nome (<a href=\"/it/reference/api/router/RouteParams\"><code>RouteParams</code></a>).</p>",
     "members": {
-      "params": "<p>I parametri dei segmenti delle route trovate, decodificati. Con i nomi del <code>Path</code> con cui il contesto è tipizzato.</p>",
+      "params": "<p>I parametri della route che dichiara il titolo e delle route sopra, decodificati; mai quelli delle route sotto. Con i nomi del <code>Path</code> con cui il contesto è tipizzato.</p>",
       "query": "<p>I parametri della query, il primo valore di uno ripetuto.</p>",
       "preloaded": "<p>I valori precaricati dalle route trovate, per chiave, la route più interna vincente.</p>"
     },

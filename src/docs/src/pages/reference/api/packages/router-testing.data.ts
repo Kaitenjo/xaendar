@@ -126,9 +126,9 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'RouteProblem',
       kind: 'type',
-      signature: 'type RouteProblem = {\n  readonly kind: \'duplicate\' | \'unreachable\' | \'wildcard\' | \'redirect\';\n  readonly path: string;\n  readonly route: Route;\n  readonly by?: Route;\n  readonly message: string;\n};',
+      signature: 'type RouteProblem = {\n  readonly kind: \'duplicate\' | \'unreachable\' | \'wildcard\' | \'redirect\' | \'repeated\';\n  readonly path: string;\n  readonly route: Route;\n  readonly by?: Route;\n  readonly message: string;\n};',
       members: [
-        { name: 'kind', group: 'properties', signature: 'readonly kind: \'duplicate\' | \'unreachable\' | \'wildcard\' | \'redirect\'' },
+        { name: 'kind', group: 'properties', signature: 'readonly kind: \'duplicate\' | \'unreachable\' | \'wildcard\' | \'redirect\' | \'repeated\'' },
         { name: 'path', group: 'properties', signature: 'readonly path: string' },
         { name: 'route', group: 'properties', signature: 'readonly route: Route' },
         { name: 'by', group: 'properties', signature: 'readonly by?: Route' },

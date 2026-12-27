@@ -236,7 +236,7 @@ function preloading(Base: typeof Router): typeof Router {
      * @returns The values preloaded by record: at once when none runs or all answer at once, else a promise.
      */
     protected _preload(run: Run, match: RouteMatch, first: number, search: string, context: ContextOf): MaybeAsync<Preloaded> {
-      const { records, params } = match;
+      const { records, levels } = match;
       const { from, loads } = run;
       if (SERVER && this._server) {
         this._announceCache!(records);
@@ -282,7 +282,7 @@ function preloading(Base: typeof Router): typeof Router {
 
           const values: Record<string, unknown> = {};
           const waited: Promise<unknown>[] = [];
-          const given = context(record, params, records);
+          const given = context(record, levels[index], records);
           const parents = above.slice();
           const parent = (): Promise<Readonly<Record<string, unknown>>> => {
             const merged = Promise.all(parents.flatMap(one => one.waited)).then(
@@ -299,7 +299,7 @@ function preloading(Base: typeof Router): typeof Router {
 
           keep(record, { values, waited });
           for (const [key, preload] of record.preload) {
-            const value = blame(record, params, () => this._call('preload', record, given.url, () => preload(given, parent), key));
+            const value = blame(record, levels, () => this._call('preload', record, given.url, () => preload(given, parent), key));
             if (isThenable(value)) {
               const loading = Promise.resolve(value).then(result => {
                 values[key] = result;

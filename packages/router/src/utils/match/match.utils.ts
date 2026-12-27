@@ -6,7 +6,7 @@ import { andThen } from '../maybe-async/maybe-async.utils';
 /**
  * A match of no route.
  */
-export const NO_MATCH: RouteMatch = /* @__PURE__ */ Object.freeze({ records: Object.freeze([]), params: Object.freeze({}) });
+export const NO_MATCH: RouteMatch = /* @__PURE__ */ Object.freeze({ records: Object.freeze([]), levels: Object.freeze([]), params: Object.freeze({}) });
 
 /**
  * A target starting with a dot segment, `./` or `../`: relative to the path shown.
@@ -68,18 +68,18 @@ export class Redirection {
 }
 
 /**
- * Tells whether a route the path reaches matches: its `canMatch` guards, called with the parameters matched so far.
+ * Tells whether a route the path reaches matches: its `canMatch` guards, called with the parameters of each level
+ * matched so far, its own last (see `RouteMatch.levels`).
  */
-export type MatchVisitor = (record: RouteRecord, params: Readonly<Record<string, string>>) => MaybeAsync<GuardResult>;
+export type MatchVisitor = (record: RouteRecord, levels: RouteMatch['levels']) => MaybeAsync<GuardResult>;
 
 /**
- * A walk of the routes for one path: the segments, then the records and their parameters, one level each, of the
- * routes matched so far.
+ * A walk of the routes for one path: the segments, then the records matched so far and the parameters down to each one.
  */
 type Walk = {
   readonly segments: readonly string[];
   readonly chain: RouteRecord[];
-  readonly found: Record<string, string>[];
+  readonly levels: Record<string, string>[];
   readonly visit: MatchVisitor | undefined;
 };
 
@@ -109,33 +109,14 @@ export function matchRoutes(records: readonly RouteRecord[], path: string): Rout
  * @returns The match, or the redirect it ends on: at once while every guard answers at once, else a promise.
  */
 export function matchGuarded(records: readonly RouteRecord[], path: string, visit?: MatchVisitor): MaybeAsync<RouteMatch | Redirection> {
-  const walk: Walk = { segments: path.split('/').filter(Boolean), chain: [], found: [], visit };
+  const walk: Walk = { segments: path.split('/').filter(Boolean), chain: [], levels: [], visit };
   return andThen(matchIn(walk, records, 0, 0), result => {
     if (result === false) {
       return NO_MATCH;
     }
 
-    return result === true ? { records: walk.chain, params: paramsOf(walk) } : result;
+    return result === true ? { records: walk.chain, levels: walk.levels, params: walk.levels.at(-1)! } : result;
   });
-}
-
-/**
- * Merges the parameters of the routes matched so far, the innermost winning.
- *
- * @param walk - The walk.
- * @returns The parameters.
- */
-function paramsOf(walk: Walk): Record<string, string> {
-  // no prototype: a parameter named as a member of `Object.prototype` is a value as any other
-  const params = Object.create(null) as Record<string, string>;
-  for (let i = walk.found.length - 1; i >= 0; i--) {
-    const found = walk.found[i];
-    for (const name in found) {
-      params[name] ??= found[name];
-    }
-  }
-
-  return params;
 }
 
 /**
@@ -152,7 +133,9 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
   const { segments } = walk;
   for (let i = from; i < records.length; i++) {
     const record = records[i];
-    const found = Object.create(null) as Record<string, string>;
+    // over the ones of the routes above; no prototype: a parameter named as a member of `Object.prototype` is a value as
+    // any other
+    const found = Object.assign(Object.create(null), walk.levels.at(-1)) as Record<string, string>;
     const end = matchSegments(record.segments, segments, start, found);
     // a redirect and a route without nested routes take the whole path: their guards never run for a longer one
     if (end === -1 || ((record.redirectTo !== undefined || !record.children.length) && end !== segments.length)) {
@@ -160,8 +143,8 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
     }
 
     walk.chain.push(record);
-    walk.found.push(found);
-    const allowed = walk.visit && record.canMatch.length ? walk.visit(record, paramsOf(walk)) : true;
+    walk.levels.push(found);
+    const allowed = walk.visit && record.canMatch.length ? walk.visit(record, walk.levels) : true;
     const result = andThen(allowed, answer => {
       if (answer === true) {
         return enter(walk, record, start, end);
@@ -175,7 +158,7 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
       }
 
       walk.chain.pop();
-      walk.found.pop();
+      walk.levels.pop();
       return matchIn(walk, records, start, i + 1);
     });
   }
@@ -193,7 +176,7 @@ function matchIn(walk: Walk, records: readonly RouteRecord[], start: number, fro
  */
 function enter(walk: Walk, record: RouteRecord, start: number, end: number): MaybeAsync<boolean | Redirection> {
   if (record.redirectTo !== undefined) {
-    const params = paramsOf(walk);
+    const params = walk.levels.at(-1)!;
     // the rest of a `**` as the URL writes it, never decoded: an encoded slash stays one segment of the target
     const wildcard = record.segments.indexOf('**');
     const rest = wildcard === -1 ? '' : walk.segments.slice(start + wildcard).join('/');
