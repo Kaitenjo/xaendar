@@ -259,7 +259,7 @@
     "usage": {
       "serving": {
         "title": "Rispondere con la pagina di render",
-        "body": "<p>Un reindirizzamento risponde con il suo status e la sua <code>Location</code>, ogni altra pagina con il suo status, scritta nel template.</p>"
+        "body": "<p>Un reindirizzamento risponde con il suo status e la sua <code>Location</code>, ogni altra pagina con il suo status, scritta nel template, entrambi con gli header della pagina. Una pagina che fallisce è un <code>500</code>: un errore che nessuno gestisce terminerebbe il processo.</p>"
       }
     }
   },
@@ -269,7 +269,7 @@
     "usage": {
       "serving": {
         "title": "Inviare una pagina mentre viene renderizzata",
-        "body": "<p>In Node <code>Readable.fromWeb()</code> la trasforma in uno stream di Node, che <code>pipeline()</code> annulla quando il visitatore se ne va. Sulla Fetch API passala a una <code>Response</code>.</p>"
+        "body": "<p>In Node <code>Readable.fromWeb()</code> la trasforma in uno stream di Node, che <code>pipeline()</code> annulla quando il visitatore se ne va. Sulla Fetch API passala a una <code>Response</code>, con lo status e gli header della pagina.</p>"
       }
     }
   },

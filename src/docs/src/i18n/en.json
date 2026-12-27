@@ -5381,7 +5381,8 @@
           "server": {
             "title": "Sending the page",
             "p1": "The entry renders the page with <a href=\"/en/reference/api/ssr/renderToStream\"><code>renderToStream()</code></a> in place of <code>renderPage()</code>: the same arguments and the same result, whose <code>stream</code> gives the parts. A page without a streamed resource has none. The entry of <code>xd new --ssr</code> does so for every request, and <code>server.ts</code> and <code>xd start</code> send the parts:",
-            "p2": "A server of your own writes the page with <a href=\"/en/reference/api/common/streamPageTemplate\"><code>streamPageTemplate()</code></a>, which gives the bytes of the document as they are ready. On a server built on the Fetch API, return them as the body of a <code>Response</code>:",
+            "p2": "A server of your own writes the page with <a href=\"/en/reference/api/common/streamPageTemplate\"><code>streamPageTemplate()</code></a>, which gives the bytes of the document as they are ready. Answer with the status and the headers of the page, a redirect with its <code>Location</code>, and a page that fails with a <code>500</code>:",
+            "fetch": "On a server built on the Fetch API, the bytes are the body of a <code>Response</code>:",
             "p3": "A browser runs the module scripts of a document once it has read all of it, which would be the last part. So <code>streamPageTemplate()</code> writes the ones of the template after the page, as <code>async</code>: they run as soon as they load, in any order. A script that must wait for the whole document keeps its place with a <code>defer</code> attribute."
           },
           "edgeCases": {

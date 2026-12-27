@@ -282,11 +282,24 @@ export function fillPageTemplate(template: string, outlet: string, page: Rendere
  *
  * @example
  * ```ts
- * // Node, `Readable` of `node:stream`, `pipeline` of `node:stream/promises` and the type `ReadableStream` of `node:stream/web`
- * response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
- * await pipeline(Readable.fromWeb(streamPageTemplate(template, '<!--xd-ssr-->', page) as NodeReadableStream), response);
- * // A server on the Fetch API
- * return new Response(streamPageTemplate(template, '<!--xd-ssr-->', page), { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
+ * // Node, for a page that is no redirect (`isRedirectPage`): `Readable` of `node:stream`, `pipeline` of `node:stream/promises`
+ * // and the type `ReadableStream` of `node:stream/web`
+ * const body = Readable.fromWeb(streamPageTemplate(template, '<!--xd-ssr-->', page) as NodeReadableStream);
+ * response.writeHead(page.status ?? 200, { ...page.headers, 'Content-Type': 'text/html; charset=utf-8' });
+ * await pipeline(body, response);
+ * ```
+ *
+ * @example
+ * ```ts
+ * // A server on the Fetch API. A header sent several times (`Set-Cookie`) is an array
+ * const headers = new Headers(Object.entries(page.headers ?? {}).flatMap(([name, value]) => [value].flat().map((one): [string, string] => [name, one])));
+ * if (isRedirectPage(page)) {
+ *   headers.set('Location', page.location);
+ *   return new Response(null, { status: page.status, headers });
+ * }
+ *
+ * headers.set('Content-Type', 'text/html; charset=utf-8');
+ * return new Response(streamPageTemplate(template, '<!--xd-ssr-->', page), { status: page.status, headers });
  * ```
  */
 export function streamPageTemplate(template: string, outlet: string, page: RenderedPage): ReadableStream<Uint8Array<ArrayBuffer>> {

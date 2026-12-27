@@ -5381,7 +5381,8 @@
           "server": {
             "title": "Inviare la pagina",
             "p1": "L’entry renderizza la pagina con <a href=\"/it/reference/api/ssr/renderToStream\"><code>renderToStream()</code></a> al posto di <code>renderPage()</code>: gli stessi argomenti e lo stesso risultato, il cui <code>stream</code> dà le parti. Una pagina senza risorse in streaming non ne ha. L’entry di <code>xd new --ssr</code> lo fa per ogni richiesta, e <code>server.ts</code> e <code>xd start</code> inviano le parti:",
-            "p2": "Un server tuo scrive la pagina con <a href=\"/it/reference/api/common/streamPageTemplate\"><code>streamPageTemplate()</code></a>, che dà i byte del documento man mano che sono pronti. Su un server basato sulla Fetch API restituiscili come corpo di una <code>Response</code>:",
+            "p2": "Un server tuo scrive la pagina con <a href=\"/it/reference/api/common/streamPageTemplate\"><code>streamPageTemplate()</code></a>, che dà i byte del documento man mano che sono pronti. Rispondi con lo status e gli header della pagina, a un redirect con la sua <code>Location</code> e a una pagina che fallisce con un <code>500</code>:",
+            "fetch": "Su un server basato sulla Fetch API i byte sono il corpo di una <code>Response</code>:",
             "p3": "Un browser esegue gli script module di un documento quando lo ha letto tutto, cioè dopo l’ultima parte. Per questo <code>streamPageTemplate()</code> scrive quelli del template dopo la pagina, come <code>async</code>: girano appena si caricano, in qualunque ordine. Uno script che deve attendere tutto il documento resta al suo posto con un attributo <code>defer</code>."
           },
           "edgeCases": {

@@ -1,5 +1,5 @@
 import { EARLY_HINTS } from '../../../tools/ssr/deployment/deployment.snippets';
-import { STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
+import { STREAM_FETCH, STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
 import type { ApiPackage } from '../api.data';
 import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
@@ -276,7 +276,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       name: 'streamPageTemplate',
       kind: 'function',
       signature: 'function streamPageTemplate(template: string, outlet: string, page: RenderedPage): ReadableStream<Uint8Array<ArrayBuffer>>',
-      usage: [{ key: 'serving', snippets: [STREAM_SERVER] }],
+      usage: [{ key: 'serving', snippets: [STREAM_SERVER, STREAM_FETCH] }],
       guides: ['tools/ssr/streaming', 'tools/ssr/deployment']
     },
     {

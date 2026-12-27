@@ -259,7 +259,7 @@
     "usage": {
       "serving": {
         "title": "Answering the page of render",
-        "body": "<p>A redirection is answered with its status and its <code>Location</code>, any other page with its status, written into the template.</p>"
+        "body": "<p>A redirection is answered with its status and its <code>Location</code>, any other page with its status, written into the template, both with the headers of the page. A page that fails is a <code>500</code>: an error nothing handles would end the process.</p>"
       }
     }
   },
@@ -269,7 +269,7 @@
     "usage": {
       "serving": {
         "title": "Sending a page as it is rendered",
-        "body": "<p>In Node <code>Readable.fromWeb()</code> turns it into a stream of Node, which <code>pipeline()</code> cancels when the visitor leaves. On the Fetch API give it to a <code>Response</code>.</p>"
+        "body": "<p>In Node <code>Readable.fromWeb()</code> turns it into a stream of Node, which <code>pipeline()</code> cancels when the visitor leaves. On the Fetch API give it to a <code>Response</code>, with the status and the headers of the page.</p>"
       }
     }
   },

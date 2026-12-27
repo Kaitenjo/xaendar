@@ -2,7 +2,7 @@
 @import { HtmlTranslationDirective } from '../../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../../ui/docs-code/docs-code.xd.component.ts'
-@import { STREAM_COMPONENT, STREAM_ENTRY, STREAM_SERVER } from './streaming.snippets.ts'
+@import { STREAM_COMPONENT, STREAM_ENTRY, STREAM_FETCH, STREAM_SERVER } from './streaming.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.ssr.streaming.eyebrow') }
@@ -36,6 +36,8 @@
 <docs-code snippet="{STREAM_ENTRY}" />
 <p @@htmlTranslation(key="pages.tools.ssr.streaming.server.p2") />
 <docs-code snippet="{STREAM_SERVER}" />
+<p @@htmlTranslation(key="pages.tools.ssr.streaming.server.fetch") />
+<docs-code snippet="{STREAM_FETCH}" />
 <p @@htmlTranslation(key="pages.tools.ssr.streaming.server.p3") />
 
 <section class="edge-cases">

@@ -327,16 +327,22 @@ import { render } from './dist/server/entry-server.js';
 const template = await readFile('dist/client/index.html', 'utf8');
 
 createServer(async (request, response) => {
-  // render(url) gives the page, or its HTML alone
-  const page = toRenderedPage(await render(toSameOriginPath(request.url ?? '/')));
-  if (isRedirectPage(page)) {
-    response.writeHead(page.status, { Location: page.location }).end();
-    return;
-  }
+  try {
+    // render(url) gives the page, or its HTML alone
+    const page = toRenderedPage(await render(toSameOriginPath(request.url ?? '/')));
+    if (isRedirectPage(page)) {
+      response.writeHead(page.status!, { ...page.headers, Location: page.location }).end();
+      return;
+    }
 
-  response.writeHead(page.status ?? 200, { 'Content-Type': 'text/html; charset=utf-8' });
-  // The title of the page in place of the one of the template, the page in place of the outlet
-  response.end(fillPageTemplate(template, '<!--xd-ssr-->', page));
+    // The title of the page in place of the one of the template, the page in place of the outlet
+    const document = fillPageTemplate(template, '<!--xd-ssr-->', page);
+    response.writeHead(page.status ?? 200, { ...page.headers, 'Content-Type': 'text/html; charset=utf-8' }).end(document);
+  } catch (error) {
+    // Unhandled, the error of one page would end the server for every visitor
+    console.error(error);
+    response.writeHead(500).end();
+  }
 }).listen(3000);`
 };
 
