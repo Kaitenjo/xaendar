@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A page rendered on the server hydrates in the browsers whose `Map` has no `getOrInsert` too, where it stopped with `getOrInsert is not a function`.",
+  "it": "Una pagina renderizzata sul server si idrata anche nei browser in cui `Map` non ha `getOrInsert`, dove si fermava con `getOrInsert is not a function`."
+}

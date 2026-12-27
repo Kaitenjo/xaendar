@@ -406,7 +406,13 @@ export class ClaimNodes implements NodeStrategy {
    * @returns The node, `null` when every child is adopted.
    */
   private _next(parentNode: Node): Node | null {
-    return this._positions.getOrInsert(parentNode, parentNode.firstChild);
+    let position = this._positions.get(parentNode);
+    if (position === undefined) {
+      position = parentNode.firstChild;
+      this._positions.set(parentNode, position);
+    }
+
+    return position;
   }
 
   /**
