@@ -98,7 +98,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     try {
       await Promise.all(Array.from(files, async ([url, hash]) => {
         const copy = known[url] === hash ? await old!.match(url, MATCH) : undefined;
-        await cache.put(url, copy ?? await download(scope, url));
+        await cache.put(url, copy ?? await download(scope, url, hash));
       }));
       await cache.put(listUrl, Response.json(Object.fromEntries(files)));
     } catch (error) {
@@ -226,16 +226,21 @@ function cachePrefix(base: string): string {
  *
  * @param scope - The global scope of the worker.
  * @param url - The URL of the file.
+ * @param hash - The hash of its content in the build.
  * @returns The answer, to be stored.
- * @throws When the server does not have the file, so that the version is not installed: the browser tries again later, and the one
- *   before it goes on.
+ * @throws When the server does not answer with that very file, so that the version is not installed: the browser tries again later,
+ *   and the one before it goes on.
  */
-async function download(scope: WorkerScope, url: string): Promise<Response> {
+async function download(scope: WorkerScope, url: string, hash: string): Promise<Response> {
   const response = await scope.fetch(url, { cache: 'no-cache' });
-  // Servers answering every missing path with the index.html of the application say 200
-  const isPage = response.headers.get('content-type')?.includes('text/html');
-  if (!response.ok || (isPage && !/(?:\/|\.html)$/.test(url))) {
-    throw new Error(`Cannot store ${url}: the server answered ${response.status}${isPage ? ' with a page' : ''}.`);
+  if (!response.ok) {
+    throw new Error(`Cannot store ${url}: the server answered ${response.status}.`);
+  }
+
+  // A 200 may hold the page of a login, the one of a user, the one of another version a CDN still has
+  const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+  if (!btoa(String.fromCharCode(...new Uint8Array(digest))).startsWith(hash)) {
+    throw new Error(`Cannot store ${url}: the server answers with something else than the file of the build.`);
   }
 
   // A page cannot be answered with a response that followed a redirect (/offline.html to /offline)

@@ -8,7 +8,9 @@ export type PwaOptions = {
    * - `shell`, the default: the `index.html` of the build, the one of the closest folder, whichever the URL, for an application rendered in the browser. Its pages
    *   open without the network;
    * - `network`: what the server answers, for pages rendered on the server or written at build time. They are never stored,
-   *   since they may hold the data of a user; without the network, the page of `offline` is shown.
+   *   since they may hold the data of a user; without the network, the page of `offline` is shown. It is the one for a server or a
+   *   CDN changing the `index.html` of the build too (a nonce, a script, the name of the user): the worker installs only with the
+   *   files of the build.
    *
    * A build with no `index.html` is always `network`.
    */

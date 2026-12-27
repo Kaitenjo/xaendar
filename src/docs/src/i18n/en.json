@@ -6410,9 +6410,10 @@
           "p1": "In place of <code>true</code>, <code>pwa</code> takes an object:",
           "li1": "<code>serverPaths</code>: the paths the server answers itself, in an application rendered in the browser, such as a logout or a file it writes. Any other path opens the application. <code>*</code> stands for one segment, <code>**</code> for any number;",
           "li2": "<code>exclude</code>: files of the build not to download in advance, written the same way. <code>xd build</code> warns about the ones over 2 MB;",
-          "li3": "<code>offline</code>: the page shown without the network by a project rendering on the server;",
+          "li3": "<code>offline</code>: the page shown without the network by a project rendering on the server, or with <code>pages</code> below;",
           "li4": "<code>worker</code>: the module added to the service worker, <code>src/service-worker.ts</code> by default;",
-          "li5": "<code>file</code>: the name of the service worker, <code>service-worker.js</code> by default. An application which already had one, from another tool, gives its name here, so that the new one takes its place. Never change it after that."
+          "li5": "<code>file</code>: the name of the service worker, <code>service-worker.js</code> by default. An application which already had one, from another tool, gives its name here, so that the new one takes its place. Never change it after that.",
+          "li6": "<code>pages</code>: <code>\"network\"</code> when the server or a CDN changes the <code>index.html</code> of the build, with the name of the user, a nonce or a script of its own. The pages then come from the network, as the ones rendered on the server, which need no setting."
         },
         "worker": {
           "title": "Adding code to the service worker",
@@ -6429,12 +6430,13 @@
           "p1": "The service worker needs nothing particular of the server, but:",
           "li1": "HTTPS, without which browsers have no service workers, <code>localhost</code> aside;",
           "li2": "with a <code>Content-Security-Policy</code>, <code>worker-src 'self'</code> and <code>manifest-src 'self'</code>, unless <code>default-src</code> allows them already;",
-          "li3": "in a project with languages, one service worker for each language built on its own (<code>/it/service-worker.js</code>), and one for all with <code>\"mode\": \"runtime\"</code>: the build writes them."
+          "li3": "in a project with languages, one service worker for each language built on its own (<code>/it/service-worker.js</code>), and one for all with <code>\"mode\": \"runtime\"</code>: the build writes them.",
+          "li4": "the files as the build wrote them: the service worker checks each one, and is not installed when the server answers with something else, such as the page of a login. The version before goes on, and the browser tries again later. For a server that changes the pages on purpose there is <code>\"pages\": \"network\"</code>, for a file written again at each deploy (<code>config.json</code>) <code>exclude</code>."
         },
         "frameworks": {
           "title": "Without Xaendar",
-          "p1": "<code>@xaendar/pwa</code> depends on nothing else of Xaendar: any application built by Vite uses its plugin, with the settings above and two more.",
-          "p2": "<code>pages</code> tells where the pages are rendered: <code>'shell'</code>, the default, in the browser, <code>'network'</code> on the server. <code>manifest</code> is the name of the web app manifest in the public folder, <code>false</code> for a project linking its own. The manifest is written by hand, as in the list above."
+          "p1": "<code>@xaendar/pwa</code> depends on nothing else of Xaendar: any application built by Vite uses its plugin, with the settings above and one more.",
+          "p2": "<code>pages</code> has to be <code>'network'</code> for pages rendered on the server too. The other setting is <code>manifest</code>, the name of the web app manifest in the public folder, <code>false</code> for a project linking its own. The manifest is written by hand, as in the list above."
         }
       },
       "storybook": {
@@ -8084,6 +8086,10 @@
     "The plugin pwa needs an index.html in the build for \"pages\": \"shell\", which <path> does not have: use \"network\" for pages the server answers.": {
       "cause": "The plugin used outside of the CLI with <code>pages: 'shell'</code>, in a build without pages.",
       "fix": "Write <code>pages: 'network'</code>, or leave the option out."
+    },
+    "Cannot store <url>: the server answers with something else than the file of the build.": {
+      "cause": "The server answered the service worker with another content than the file of the build: the page of a login, a file a CDN still has of the version before, or an <code>index.html</code> it changes, with a nonce, a script or the name of the user. The version is not installed, and the one before goes on.",
+      "fix": "Nothing when it passes: the browser tries again at the next visit. For a server or a CDN that always changes the pages, write <code>\"pages\": \"network\"</code> in <code>pwa</code>, or have it leave the files of the build as they are. A file written again at each deploy, such as a <code>config.json</code>, goes in <code>exclude</code>."
     },
     "✖  No xaendar.json found: run xd add storybook inside a project.": {
       "cause": "xd add storybook outside of any project: no folder from the current one up holds an xaendar.json.",

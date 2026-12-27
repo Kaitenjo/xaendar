@@ -14,10 +14,10 @@ const APPLICATION_FILE = /\.(?:m?js|css|html|wasm|json|webmanifest|svg|png|jpe?g
  * Hashes a content.
  *
  * @param content - The content.
- * @returns The start of its hash, long enough to tell the versions of a file apart.
+ * @returns The start of its SHA-256 in base64, as the worker computes it, long enough to tell the versions of a file apart.
  */
 export function hash(content: string | Buffer): string {
-  return createHash('sha256').update(content).digest('base64url').slice(0, 12);
+  return createHash('sha256').update(content).digest('base64').slice(0, 12);
 }
 
 /**

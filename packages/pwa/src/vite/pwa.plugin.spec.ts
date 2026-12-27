@@ -55,7 +55,7 @@ describe('pwa', () => {
     const { files, version, ...config } = worker();
     expect(Object.keys(files).map(url => url.replace(/-[\w-]{8}\./, '-#.'))).toEqual(['assets/index-#.js', 'assets/lazy-#.js', 'icon.svg', 'images/a.png', './', 'manifest.webmanifest']);
     expect(config).toEqual({ assets: 'assets/', pages: 'shell', serverPaths: [] });
-    expect(version).toMatch(/^[\w-]{12}$/);
+    expect(version).toMatch(/^[\w+/]{12}$/);
     expect(read(Object.keys(files)[0])).toContain('/service-worker.js');
     expect(read('index.html')).toContain('<link rel="manifest" href="/manifest.webmanifest">');
     expect(printed).toEqual([expect.stringMatching(/^\[pwa\] service-worker\.js stores 6 files \(\d+ kB\)/)]);

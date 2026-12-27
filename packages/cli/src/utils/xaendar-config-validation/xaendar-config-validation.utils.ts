@@ -127,12 +127,17 @@ const URL_SANITIZATION: ConfigRule = {
   test: value => value === 'off' || value === 'warn' || value === 'remove'
 };
 
+const PWA_PAGES: ConfigRule = {
+  kind: 'value',
+  expected: '"shell" or "network"',
+  test: value => value === 'shell' || value === 'network'
+};
 // The service worker of the build: its options, or whether it is written with the default ones
 const PWA: ConfigRule = {
   kind: 'object',
   closed: true,
   boolean: true,
-  fields: { offline: OPTIONAL_TEXT, serverPaths: STRINGS, exclude: STRINGS, worker: OPTIONAL_TEXT, file: OPTIONAL_TEXT, remove: BOOLEAN }
+  fields: { pages: PWA_PAGES, offline: OPTIONAL_TEXT, serverPaths: STRINGS, exclude: STRINGS, worker: OPTIONAL_TEXT, file: OPTIONAL_TEXT, remove: BOOLEAN }
 };
 
 /**

@@ -15,8 +15,10 @@ it('adds no plugin to a project without a service worker', () => {
 it('gives the plugin the options of the project, and what its pages are', () => {
   expect(createPwaPlugins({ pwa: true })).toEqual([{ name: 'pwa' }]);
   createPwaPlugins({ pwa: { offline: 'offline.html', worker: 'src/push.ts' }, ssr: { entry: 'src/entry-server' } });
+  createPwaPlugins({ pwa: { pages: 'network' } });
   expect(vi.mocked(pwa).mock.calls).toEqual([
     [{ worker: undefined, pages: undefined }],
-    [{ offline: 'offline.html', worker: resolve('src/push.ts'), pages: 'network' }]
+    [{ offline: 'offline.html', worker: resolve('src/push.ts'), pages: 'network' }],
+    [{ worker: undefined, pages: 'network' }]
   ]);
 });

@@ -5,7 +5,7 @@ import type { XaendarConfig } from '../../types/xaendar-config.type';
 
 /**
  * Creates the plugin writing the service worker of the project in the working directory, when its `xaendar.json` has `pwa`: a project
- * rendering its pages on the server leaves them to it, any other opens its `index.html` whichever the URL.
+ * rendering its pages on the server leaves them to it, any other opens its `index.html` whichever the URL, unless its `pages` tells otherwise.
  *
  * @param config - The content of the file.
  * @returns The plugin, none without `pwa`.
@@ -19,6 +19,6 @@ export function createPwaPlugins(config: XaendarConfig | undefined): Plugin[] {
   return [pwa({
     ...options,
     worker: options.worker && resolve(process.cwd(), options.worker),
-    pages: config.ssr ? 'network' : undefined
+    pages: config.ssr ? 'network' : options.pages
   })];
 }

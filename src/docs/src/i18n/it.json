@@ -6410,9 +6410,10 @@
           "p1": "Al posto di <code>true</code>, <code>pwa</code> accetta un oggetto:",
           "li1": "<code>serverPaths</code>: i percorsi a cui risponde il server, in un’applicazione renderizzata nel browser, come un logout o un file che genera. Ogni altro percorso apre l’applicazione. <code>*</code> sta per un segmento, <code>**</code> per qualsiasi numero;",
           "li2": "<code>exclude</code>: i file della build da non scaricare in anticipo, scritti allo stesso modo. <code>xd build</code> avvisa di quelli oltre i 2 MB;",
-          "li3": "<code>offline</code>: la pagina mostrata senza rete da un progetto che renderizza sul server;",
+          "li3": "<code>offline</code>: la pagina mostrata senza rete da un progetto che renderizza sul server, o con <code>pages</code> qui sotto;",
           "li4": "<code>worker</code>: il modulo aggiunto al service worker, di default <code>src/service-worker.ts</code>;",
-          "li5": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai."
+          "li5": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai.",
+          "li6": "<code>pages</code>: <code>\"network\"</code> quando il server o una CDN cambia l’<code>index.html</code> della build, con il nome dell’utente, un nonce o uno script suo. Le pagine arrivano allora dalla rete, come quelle renderizzate sul server, che non hanno bisogno di questa impostazione."
         },
         "worker": {
           "title": "Aggiungere codice al service worker",
@@ -6429,12 +6430,13 @@
           "p1": "Il service worker non chiede niente di particolare al server, a parte:",
           "li1": "HTTPS, senza cui i browser non hanno service worker, tranne che su <code>localhost</code>;",
           "li2": "con una <code>Content-Security-Policy</code>, <code>worker-src 'self'</code> e <code>manifest-src 'self'</code>, a meno che <code>default-src</code> li permetta già;",
-          "li3": "in un progetto con più lingue, un service worker per ogni lingua compilata a parte (<code>/it/service-worker.js</code>), e uno per tutte con <code>\"mode\": \"runtime\"</code>: li scrive la build."
+          "li3": "in un progetto con più lingue, un service worker per ogni lingua compilata a parte (<code>/it/service-worker.js</code>), e uno per tutte con <code>\"mode\": \"runtime\"</code>: li scrive la build.",
+          "li4": "i file così come li ha scritti la build: il service worker li controlla uno per uno, e non si installa se il server risponde con altro, come la pagina di un login. Resta la versione di prima, e il browser riprova più tardi. Per un server che cambia le pagine di proposito c’è <code>\"pages\": \"network\"</code>, per un file riscritto a ogni rilascio (<code>config.json</code>) <code>exclude</code>."
         },
         "frameworks": {
           "title": "Senza Xaendar",
-          "p1": "<code>@xaendar/pwa</code> non dipende da nient’altro di Xaendar: qualsiasi applicazione costruita da Vite usa il suo plugin, con le impostazioni qui sopra e altre due.",
-          "p2": "<code>pages</code> dice dove vengono renderizzate le pagine: <code>'shell'</code>, il default, nel browser, <code>'network'</code> sul server. <code>manifest</code> è il nome del web app manifest nella cartella pubblica, <code>false</code> per un progetto che collega il suo. Il manifest si scrive a mano, come nell’elenco qui sopra."
+          "p1": "<code>@xaendar/pwa</code> non dipende da nient’altro di Xaendar: qualsiasi applicazione costruita da Vite usa il suo plugin, con le impostazioni qui sopra e un’altra.",
+          "p2": "<code>pages</code> deve essere <code>'network'</code> anche per le pagine renderizzate sul server. L’altra impostazione è <code>manifest</code>, il nome del web app manifest nella cartella pubblica, <code>false</code> per un progetto che collega il suo. Il manifest si scrive a mano, come nell’elenco qui sopra."
         }
       },
       "storybook": {
@@ -8084,6 +8086,10 @@
     "The plugin pwa needs an index.html in the build for \"pages\": \"shell\", which <path> does not have: use \"network\" for pages the server answers.": {
       "cause": "Il plugin usato fuori dalla CLI con <code>pages: 'shell'</code>, in una build senza pagine.",
       "fix": "Scrivi <code>pages: 'network'</code>, oppure togli l’opzione."
+    },
+    "Cannot store <url>: the server answers with something else than the file of the build.": {
+      "cause": "Il server ha risposto al service worker con un contenuto diverso dal file della build: la pagina di un login, un file della versione precedente che una CDN ha ancora, o un <code>index.html</code> modificato dal server, con un nonce, uno script o il nome dell’utente. La versione non si installa e resta quella di prima.",
+      "fix": "Niente, se è passeggero: il browser riprova alla prossima visita. Se il server o la CDN cambia sempre le pagine, scrivi <code>\"pages\": \"network\"</code> in <code>pwa</code>, oppure fai in modo che lasci i file della build come sono. Un file riscritto a ogni rilascio, come un <code>config.json</code>, va in <code>exclude</code>."
     },
     "✖  No xaendar.json found: run xd add storybook inside a project.": {
       "cause": "xd add storybook fuori da ogni progetto: nessuna cartella, da quella corrente in su, contiene un xaendar.json.",

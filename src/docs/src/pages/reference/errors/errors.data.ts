@@ -1959,6 +1959,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/pwa'
   },
   {
+    phase: 'Runtime',
+    message: 'Cannot store <url>: the server answers with something else than the file of the build.',
+    page: 'tools/pwa'
+  },
+  {
     phase: 'Build',
     message: '✖  No xaendar.json found: run xd add storybook inside a project.',
     page: 'tools/storybook'

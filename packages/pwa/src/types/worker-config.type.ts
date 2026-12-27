@@ -7,7 +7,8 @@ export type WorkerConfig = {
    */
   readonly version: string;
   /**
-   * The files stored when the version is installed, by their URL relative to the worker, each with the hash of its content.
+   * The files stored when the version is installed, by their URL relative to the worker, each with the start of the SHA-256 of its
+   * content, in base64: the server has to answer with that very file.
    */
   readonly files: Readonly<Record<string, string>>;
   /**

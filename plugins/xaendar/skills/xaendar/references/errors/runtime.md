@@ -368,6 +368,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** Watcher.unwatch called with a signal the watcher does not watch, as one already unwatched.
 - **Fix:** Unwatch only the signals the watcher watches: Signal.subtle.introspectSources(watcher) lists them.
 
+### `Cannot store <url>: the server answers with something else than the file of the build.`
+
+- **Cause:** The server answered the service worker with another content than the file of the build: the page of a login, a file a CDN still has of the version before, or an `index.html` it changes, with a nonce, a script or the name of the user. The version is not installed, and the one before goes on.
+- **Fix:** Nothing when it passes: the browser tries again at the next visit. For a server or a CDN that always changes the pages, write `"pages": "network"` in `pwa`, or have it leave the files of the build as they are. A file written again at each deploy, such as a `config.json`, goes in `exclude`.
+
 ### `` The story <id> has no component to render: add `component` to the default export of its file, or a `render` to the story ``
 
 - **Cause:** The default export of a file of stories names no component.

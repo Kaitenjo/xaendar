@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkerConfig } from '../types/worker-config.type';
 import type { WorkerScope } from '../types/worker-scope.type';
+import { hash } from '../utils/build-files/build-files.utils';
 import { removeServiceWorker, runServiceWorker } from './index';
 
 const ORIGIN = 'https://site.test';
@@ -40,7 +41,12 @@ type Started = {
   message: (data: unknown) => unknown[];
 };
 
+/** The config of a worker, its files told by their URLs alone: the hashes are the ones of the build. */
+type Options = Partial<Omit<WorkerConfig, 'files'>> & { files?: string[] };
+
 let caches: FakeCaches;
+/** The files of the build, by path. */
+let built: Record<string, string>;
 /** What the server answers, by path: nothing is a network failure. */
 let server: Record<string, () => Response>;
 let fetched: string[];
@@ -48,6 +54,12 @@ let preload: string[];
 let languages: string[];
 
 const text = (body: string, type = 'text/javascript', status = 200) => () => new Response(body, { status, headers: { 'content-type': type } });
+
+/** Adds a file to the build, which the server has. */
+function publish(path: string, body: string, type?: string): void {
+  built[path] = body;
+  server[path] = text(body, type);
+}
 
 function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = true): Started {
   const listeners = new Map<string, (event: never) => void>();
@@ -98,13 +110,13 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
   };
 }
 
-const config = (version: string, options: Partial<WorkerConfig> = {}): WorkerConfig => ({
-  version, files: { './': `page${version}`, 'assets/main.js': `main${version}`, 'logo.svg': 'logo' }, assets: 'assets/', pages: 'shell', serverPaths: [], ...options
+const config = (version: string, { files = ['./', 'assets/main.js', 'logo.svg'], ...options }: Options = {}, folder = '/'): WorkerConfig => ({
+  version, files: Object.fromEntries(files.map(url => [url, hash(built[new URL(url, `${ORIGIN}${folder}`).pathname])])), assets: 'assets/', pages: 'shell', serverPaths: [], ...options
 });
 
-/** Installs and activates a version, the server having its files. */
-async function release(version: string, options?: Partial<WorkerConfig>, folder?: string): Promise<Started> {
-  const worker = start(scope => runServiceWorker(scope, config(version, options)), folder);
+/** Installs and activates a version, with the files of the build. */
+async function release(version: string, options?: Options, folder?: string): Promise<Started> {
+  const worker = start(scope => runServiceWorker(scope, config(version, options, folder)), folder);
   await worker.send('install');
   await worker.send('activate');
   return worker;
@@ -117,9 +129,12 @@ beforeEach(() => {
   fetched = [];
   preload = [];
   languages = ['fr', 'it-IT'];
-  server = {
-    '/': text('page', 'text/html'), '/assets/main.js': text('main'), '/logo.svg': text('logo', 'image/svg+xml'), '/offline.html': text('offline', 'text/html')
-  };
+  built = {};
+  server = {};
+  publish('/', 'page', 'text/html');
+  publish('/assets/main.js', 'main');
+  publish('/logo.svg', 'logo', 'image/svg+xml');
+  publish('/offline.html', 'offline', 'text/html');
 });
 
 describe('runServiceWorker', () => {
@@ -141,17 +156,18 @@ describe('runServiceWorker', () => {
   });
 
   it('opens the page of the closest folder, as the one of a language', async () => {
-    server['/it/'] = text('pagina', 'text/html');
-    const worker = await release('1', { files: { './': 'page', 'it/': 'pagina' } });
+    publish('/it/', 'pagina', 'text/html');
+    const worker = await release('1', { files: ['./', 'it/'] });
     expect(await read(worker.ask('/it/ordini/3', { mode: 'navigate' }))).toBe('pagina');
     expect(await read(worker.ask('/it', { mode: 'navigate' }))).toBe('pagina');
     expect(await read(worker.ask('/item', { mode: 'navigate' }))).toBe('page');
   });
 
   it('opens the page of the language of the user when the root has none and the server cannot be reached', async () => {
-    server['/it/'] = server['/en/'] = text('pagina', 'text/html');
+    publish('/it/', 'pagina', 'text/html');
+    publish('/en/', 'page', 'text/html');
     server['/'] = text('chosen by the server', 'text/html');
-    const worker = await release('1', { files: { 'en/': 'page', 'it/': 'pagina' } });
+    const worker = await release('1', { files: ['en/', 'it/'] });
     expect(await read(worker.ask('/', { mode: 'navigate' }))).toBe('chosen by the server');
     server = {};
     expect((await worker.ask('/', { mode: 'navigate' }))!.headers.get('location')).toBe(`${ORIGIN}/it/`);
@@ -186,9 +202,10 @@ describe('runServiceWorker', () => {
   });
 
   it('downloads only what changed, and keeps the files of the previous version alone', async () => {
-    server['/assets/old.js'] = text('old');
-    await release('1', { files: { './': 'page1', 'assets/old.js': 'old', 'logo.svg': 'logo' } });
+    publish('/assets/old.js', 'old');
+    await release('1', { files: ['./', 'assets/old.js', 'logo.svg'] });
     fetched = [];
+    publish('/', 'page2', 'text/html');
     const second = await release('2');
     expect(fetched.sort()).toEqual(['/', '/assets/main.js']);
     delete server['/assets/old.js'];
@@ -211,26 +228,31 @@ describe('runServiceWorker', () => {
     expect(caches.stores.get('pwa|/|1')!.has(`${ORIGIN}/other.js`)).toBe(false);
   });
 
-  it('installs nothing when a file is missing, or is the page a server answers any path with', async () => {
+  it('installs nothing when the server does not answer with the files of the build, and the version before goes on', async () => {
     server['/assets/main.js'] = text('gone', 'text/plain', 404);
     await expect(release('1')).rejects.toThrow('Cannot store https://site.test/assets/main.js: the server answered 404.');
+    // The page a server answers any path with
     server['/assets/main.js'] = text('page', 'text/html');
-    await expect(release('1')).rejects.toThrow('the server answered 200 with a page.');
+    await expect(release('1')).rejects.toThrow('Cannot store https://site.test/assets/main.js: the server answers with something else than the file of the build.');
     server['/assets/main.js'] = () => new Response('main');
-    await release('1');
+    const first = await release('1');
+    publish('/', 'page2', 'text/html');
+    server['/'] = text('login', 'text/html');
+    await expect(release('2')).rejects.toThrow('Cannot store https://site.test/: the server answers with something else');
     expect(await caches.keys()).toEqual(['pwa|/|1']);
+    expect(await read(first.ask('/', { mode: 'navigate' }))).toBe('page');
   });
 
   it('stores what a redirect leads to as the answer of the file', async () => {
-    server['/logo.svg'] = () => Object.defineProperty(new Response('moved'), 'redirected', { value: true });
+    server['/logo.svg'] = () => Object.defineProperty(new Response('logo'), 'redirected', { value: true });
     const worker = await release('1');
     const answer = await worker.ask('/logo.svg');
-    expect([answer!.redirected, await answer!.text()]).toEqual([false, 'moved']);
+    expect([answer!.redirected, await answer!.text()]).toEqual([false, 'logo']);
   });
 
   it('has caches of its own for each application of the site', async () => {
-    server['/it/'] = text('pagina', 'text/html');
-    const files = { './': 'pagina' };
+    publish('/it/', 'pagina', 'text/html');
+    const files = ['./'];
     await release('1');
     await release('1', { files }, '/it/');
     await release('2', { files }, '/it/');
@@ -239,7 +261,7 @@ describe('runServiceWorker', () => {
   });
 
   it('answers the pages of the server, then the offline page without the network', async () => {
-    const worker = await release('1', { pages: 'network', files: { 'offline.html': 'offline' }, offline: 'offline.html', assets: undefined });
+    const worker = await release('1', { pages: 'network', files: ['offline.html'], offline: 'offline.html', assets: undefined });
     server['/orders'] = text('orders', 'text/html');
     expect(preload).toEqual(['enable']);
     expect(await read(worker.ask('/orders', { mode: 'navigate' }))).toBe('orders');
@@ -277,8 +299,8 @@ describe('runServiceWorker', () => {
 describe('removeServiceWorker', () => {
   it('removes what the application stored, then the worker', async () => {
     await release('1');
-    server['/it/'] = text('pagina', 'text/html');
-    await release('1', { files: { './': 'pagina' } }, '/it/');
+    publish('/it/', 'pagina', 'text/html');
+    await release('1', { files: ['./'] }, '/it/');
     const worker = start(removeServiceWorker);
     await worker.send('install');
     expect(worker.scope.skipWaiting).toHaveBeenCalledOnce();
