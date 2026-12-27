@@ -4,6 +4,7 @@ import { toSameOriginPath } from '../../utils/url/url.util';
 import { CONTENT_TYPES, readBuildFile, readPrerendered } from '../build-file/build-file.util';
 import { createDestinationFinder } from '../destination/destination.util';
 import { answerPage, createFailedPage } from '../page-answer/page-answer.util';
+import { createRequestQueue } from '../request-queue/request-queue.util';
 import type { Destination } from '../types/destination.type';
 import type { RequestHandlerOptions } from '../types/request-handler-options.type';
 import type { RequestHandler } from '../types/request-handler.type';
@@ -22,7 +23,7 @@ import type { RequestHandler } from '../types/request-handler.type';
  * {@link RenderedPage}, in place of `<!--xd-ssr-->` in the template, the copy of `index.html` `xd build` writes into the build of the
  * server (the `index.html` of the build of the browser without one, as in a build of Vite alone). `url` is the path of the
  * request with its query string, on the origin of any base it is resolved against. A page failing to render gets `fallback` with
- * a 500. A visitor leaving aborts the signal of their request.
+ * a 500. A visitor leaving aborts the signal of their request. The requests of a connection are answered one at a time.
  *
  * In a project with `i18n`, `i18n.json` tells where the pages of each language are. With a build for each, the entry of a language
  * runs in a worker thread of its own, started by its first request. With the mode `runtime`, `render(url, request, { locale, base })`
@@ -41,8 +42,13 @@ import type { RequestHandler } from '../types/request-handler.type';
  */
 export async function createRequestHandler({ dist, fallback }: RequestHandlerOptions): Promise<RequestHandler> {
   const findDestination = await createDestinationFinder(dist);
+  const waitForTurn = createRequestQueue();
 
   return async (request, response) => {
+    if (!await waitForTurn(request, response)) {
+      return;
+    }
+
     // The browser reads a file as the type the server gives it, never as a script it looks like
     response.setHeader('X-Content-Type-Options', 'nosniff');
     // The path with its query string, on the origin of any base it is resolved against

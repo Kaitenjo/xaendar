@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli",
+    "common"
+  ],
+  "en": "Security: a visitor can no longer fill the memory of the server of `xd new --ssr` with one packet. The requests sent together on a connection (pipelining) were all answered at once, each with its file or its page in memory, even for a visitor reading none: 64 KB of requests for an image of 1.5 MB took 2.8 GB. They are now answered one at a time, and a connection with more than a hundred waiting is closed.",
+  "it": "Sicurezza: un visitatore non può più riempire la memoria del server di `xd new --ssr` con un solo pacchetto. Le richieste inviate insieme su una connessione (pipelining) ricevevano risposta tutte in una volta, ognuna con il suo file o la sua pagina in memoria, anche per un visitatore che non ne leggeva nessuna: 64 KB di richieste per un'immagine da 1,5 MB occupavano 2,8 GB. Ora ricevono risposta una alla volta, e una connessione con più di cento in attesa viene chiusa."
+}

@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, request as sendRequest, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -268,6 +268,25 @@ describe('createRequestHandler()', () => {
       await expect(new Promise((resolve, reject) => sendRequest({ port, path: '/' }, resolve).on('error', reject).end())).rejects.toThrow();
       await answered;
       expect(render).not.toHaveBeenCalled();
+    });
+
+    it('prepares one answer at a time for the requests of a connection, sent in their order', async () => {
+      const answers = new Array<(html: string) => void>();
+      render.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
+      const port = await listen(await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' }));
+      let received = '';
+      const socket = connect(port, 'localhost').on('data', chunk => void (received += chunk));
+      socket.write('GET /a HTTP/1.1\r\nHost: a\r\n\r\n'.repeat(3));
+
+      for (const count of [1, 2, 3]) {
+        await vi.waitFor(() => expect(answers).toHaveLength(count));
+        await new Promise(resolve => setTimeout(resolve, 5));
+        expect(render).toHaveBeenCalledTimes(count);
+        answers[count - 1](`answer ${count}`);
+      }
+
+      await vi.waitFor(() => expect(received.match(/answer \d/g)).toEqual(['answer 1', 'answer 2', 'answer 3']));
+      socket.destroy();
     });
 
     it('serves the files of the build, a dot in their path or not, a 404 for a missing one, and renders any other path', async () => {
