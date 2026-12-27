@@ -5,12 +5,6 @@ import type { LibraryBuild } from '../../types/library-build.type';
 import { resolvePosixPath } from '../path/path.utils';
 
 /**
- * The packages of Xaendar the compiled code imports: an application and its libraries share one copy of each, as
- * `@xaendar/core` keeps the registries of the components and of the directives at module level.
- */
-const XAENDAR_PACKAGES = ['@xaendar/core', '@xaendar/signals', '@xaendar/common', '@xaendar/internals', '@xaendar/reactivity', '@xaendar/types', '@xaendar/ssr'];
-
-/**
  * The packages of Xaendar the dev server does not optimize: the ones holding the state the application and its libraries
  * share, that a project may import from their sources.
  *
@@ -21,16 +15,15 @@ const XAENDAR_PACKAGES = ['@xaendar/core', '@xaendar/signals', '@xaendar/common'
 const NOT_OPTIMIZED_PACKAGES = ['@xaendar/core', '@xaendar/signals', '@xaendar/reactivity', '@xaendar/ssr'];
 
 /**
- * Configures Vite for the compiled libraries a project depends on: one copy of each package of Xaendar
- * (`resolve.dedupe`), and every module the libraries export optimized when the dev server starts
- * (`optimizeDeps.include`), not when a page imports it first, which would reload the page. The packages of Xaendar
+ * Configures the optimization of the dev server for the compiled libraries a project depends on: every module they export
+ * is optimized when the server starts, not when a page imports it first, which would reload the page. The packages of Xaendar
  * holding state are left out of the optimization, so that a project importing them from their sources (an alias) gets no
  * second copy of them inside the optimized libraries.
  *
  * @param libraries - The libraries.
- * @returns The configuration.
+ * @returns The `optimizeDeps` of the configuration.
  */
-export function getPackageLibrariesConfig(libraries: readonly PackageLibrary[]): Pick<UserConfig, 'resolve' | 'optimizeDeps'> {
+export function getPackageLibrariesConfig(libraries: readonly PackageLibrary[]): NonNullable<UserConfig['optimizeDeps']> {
   const include = new Array<string>();
   for (let i = 0; i < libraries.length; i++) {
     const { name, exports } = libraries[i].manifest;
@@ -40,7 +33,7 @@ export function getPackageLibrariesConfig(libraries: readonly PackageLibrary[]):
     }
   }
 
-  return { resolve: { dedupe: XAENDAR_PACKAGES }, optimizeDeps: { include, exclude: NOT_OPTIMIZED_PACKAGES } };
+  return { include, exclude: NOT_OPTIMIZED_PACKAGES };
 }
 
 /**

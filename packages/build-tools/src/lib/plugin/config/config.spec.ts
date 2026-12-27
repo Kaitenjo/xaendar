@@ -13,6 +13,7 @@ vi.mock('@xaendar/compiler', async (importOriginal) => ({
 
 vi.mock('../../utils/i18n-runtime/i18n-runtime.utils', () => ({ startI18nRuntime: vi.fn() }));
 
+import { RUNTIME_PACKAGES } from '../../costants/runtime-packages';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { startI18nRuntime } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { createConfigHook } from './config';
@@ -34,17 +35,17 @@ const LIBRARY = { name: '@acme/ui', root: '/ws/libraries/ui', entry: '/ws/librar
 
 describe('createConfigHook()', () => {
   it('sets the application type to custom when the plugin renders on the server', async () => {
-    expect(await run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' } }))).toEqual({ appType: 'custom', ssr: { noExternal: [/^@xaendar\//] }, define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'true', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+    expect(await run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts' } }))).toEqual({ appType: 'custom', resolve: { dedupe: RUNTIME_PACKAGES }, ssr: { noExternal: [/^@xaendar\//] }, define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'true', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
   });
 
   it('turns the hydration of core off when the plugin does not render on the server', async () => {
-    expect(await run(createConfigHook({ security: {} }))).toEqual({ define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+    expect(await run(createConfigHook({ security: {} }))).toEqual({ resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
     // the public origin of the site, when the project declares one
     expect(((await run(createConfigHook({ security: {}, ssr: { entry: 'entry-server.ts', origin: 'https://example.com' } }))) as { define: Record<string, string> }).define['__XAENDAR_ORIGIN__']).toBe('"https://example.com"');
   });
 
   it('turns the checks of development of core off in the mode production', async () => {
-    expect(await run(createConfigHook({ security: {} }), 'production')).toEqual({ define: { __XAENDAR_DEV__: 'false', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+    expect(await run(createConfigHook({ security: {} }), 'production')).toEqual({ resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: 'false', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
   });
 
   it('adds the devtools to a dev server alone, optimizing the entries of the runtime with the application', async () => {
@@ -103,22 +104,25 @@ describe('createConfigHook()', () => {
     await expect(run(createConfigHook({ security: {}, i18n: { locale: 'not_a_tag' } }))).rejects.toThrow('The i18n option of the plugin has the locale "not_a_tag"');
   });
 
+  it('keeps one copy of the packages holding state, for a library linked from its own folder too', async () => {
+    expect(((await run(createConfigHook({ security: {} }))) as UserConfig).resolve?.dedupe).toEqual(expect.arrayContaining(['@xaendar/core', '@xaendar/reactivity', '@xaendar/di', '@xaendar/http', '@xaendar/i18n', '@xaendar/router']));
+  });
+
   it('sets nothing else otherwise', async () => {
-    expect(await run(createConfigHook({ security: {}, libraries: [] }))).toEqual({ define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+    expect(await run(createConfigHook({ security: {}, libraries: [] }))).toEqual({ resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: 'true', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
   });
 });
 
 describe('createConfigHook() with compiled libraries', () => {
   const library = { manifest: { name: '@acme/ui', selectors: [], exports: { '.': {} } } } as unknown as PackageLibrary;
 
-  it('shares the packages of Xaendar with the compiled libraries the project depends on, and optimizes their modules', async () => {
+  it('optimizes the modules of the compiled libraries the project depends on', async () => {
     vi.mocked(findPackageLibraries).mockReturnValue([library]);
     const state: Parameters<typeof createConfigHook>[0] = { security: {} };
     const config = await run(createConfigHook(state)) as UserConfig;
 
     expect(findPackageLibraries).toHaveBeenCalledWith(process.cwd());
     expect(state.packageLibraries).toEqual([library]);
-    expect(config.resolve?.dedupe).toContain('@xaendar/core');
     expect(config.optimizeDeps).toEqual({ include: ['@acme/ui'], exclude: expect.arrayContaining(['@xaendar/core']) });
   });
 

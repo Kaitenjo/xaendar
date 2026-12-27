@@ -2,6 +2,7 @@ import { findPackageLibraries, loadCompilerExtensions, type LoadedCompilerExtens
 import type { HookHandler, Plugin, UserConfig } from 'vite';
 import { DEVTOOLS_PACKAGE } from '../../costants/devtools-module';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
+import { RUNTIME_PACKAGES } from '../../costants/runtime-packages';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -31,9 +32,11 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * of the build, read by `@xaendar/i18n` and `@xaendar/ssr`) with the `i18n` option of a build in one locale, and `__XAENDAR_SECURITY__` (`SECURITY` of core), the `security` of the project with
  * the trusted origins of its libraries (see `toRuntimeSecurity`), which the runtime applies to the `@HostAttribute`. When
  * the project belongs to a workspace, its libraries are imported from their sources: their names lead to their
- * entries (see `getLibraryAliases`). The compiled libraries the project depends on, found from the directory Vite is
- * launched from, share the packages of Xaendar with it, and are optimized when the dev server starts (see
- * `getPackageLibrariesConfig`). The ones of a library `buildLibrary` builds are found from its own `package.json` and
+ * entries (see `getLibraryAliases`). The page holds one copy of each package of Xaendar keeping state (`resolve.dedupe`,
+ * see `RUNTIME_PACKAGES`), whatever imports it: a library linked from its own folder (`npm link`, `file:`) finds other ones
+ * beside itself. The compiled libraries the project depends on, found from the directory Vite is launched from, are
+ * optimized when the dev server starts (see `getPackageLibrariesConfig`). The ones of a library `buildLibrary` builds are
+ * found from its own `package.json` and
  * the builds of the libraries of the workspace it depends on (see `findLibraryBuildLibraries`). It loads the compiler
  * extensions of the project, the ones it lists (`compilerExtensions` of `xaendar.json`) and the ones of the packages it
  * depends on (the ones of the library built, found from its folder), into `state.extensions`, which every compilation
@@ -67,7 +70,7 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
       await startI18nRuntime(state, i18n, dir);
     }
 
-    const config: UserConfig = { define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
+    const config: UserConfig = { resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
     if (state.i18n) {
       // The build is one locale: its code, on the server too, reads it from the flag; the page gets its lang, dir and base
       const { html, flag } = resolveLocaleBuild(state.i18n.locale, userConfig.base);
@@ -85,13 +88,11 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
     }
 
     if (state.libraries?.length) {
-      config.resolve = { alias: getLibraryAliases(state.libraries) };
+      config.resolve!.alias = getLibraryAliases(state.libraries);
     }
 
     if (state.packageLibraries) {
-      const { resolve, optimizeDeps } = getPackageLibrariesConfig(state.packageLibraries);
-      config.resolve = Object.assign({}, config.resolve, resolve);
-      config.optimizeDeps = optimizeDeps;
+      config.optimizeDeps = getPackageLibrariesConfig(state.packageLibraries);
       if (config.ssr) {
         // A library imports the packages of Xaendar: bundled with them, or it would import a second copy of core
         for (let i = 0; i < state.packageLibraries.length; i++) {
