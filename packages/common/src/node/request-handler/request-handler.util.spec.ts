@@ -315,6 +315,22 @@ describe('createRequestHandler()', () => {
       }
     });
 
+    it.each([
+      ['robots.txt', 'text/plain; charset=utf-8'],
+      ['sitemap.xml', 'application/xml'],
+      ['guide.pdf', 'application/pdf'],
+      ['module.mjs', 'text/javascript'],
+      ['module.wasm', 'application/wasm'],
+      ['intro.mp4', 'video/mp4'],
+      ['logo.SVG', 'image/svg+xml']
+    ])('sends %s as %s, which the browser reads it as, and a 404 without it', async (name, type) => {
+      const ask = await start({ ...SINGLE_BUILD, [`client/${name}`]: 'x' });
+
+      expect((await ask(`/${name}`)).headers['content-type']).toBe(type);
+      expect((await ask(`/missing/${name}`)).status).toBe(404);
+      expect(render).not.toHaveBeenCalled();
+    });
+
     it('sends a file with its length, the part a Range asks for unless the file changed since, and no body for HEAD', async () => {
       const text = 'video '.repeat(100_000);
       const ask = await start({ ...SINGLE_BUILD, 'client/video': text });

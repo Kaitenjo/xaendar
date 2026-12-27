@@ -80,7 +80,8 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
       }
     }
 
-    const extension = extname(pathname);
+    // A file system may hold a name in any case: logo.SVG
+    const extension = extname(pathname).toLowerCase();
     const file = await openBuildFile(site, pathname);
     if (file) {
       await sendBuildFile(request, response, file, CONTENT_TYPES[extension] ?? 'application/octet-stream');
