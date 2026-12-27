@@ -26,6 +26,23 @@ const ICU_UNIT_TYPE = 'xd:icu';
 const ELEMENT_SUB_TYPE = 'xd:element';
 
 /**
+ * The `type` XLIFF requires beside a `subType`: `other`, since the message does not tell what the element is.
+ */
+const ELEMENT_TYPE = 'other';
+
+/**
+ * What the name of a placeholder holds that its `id` in the file cannot, an `id` being an NMTOKEN of XML (`$index` is none): any
+ * character but the ASCII ones every tool accepts, a `.`, which only the `id` of a copy has (see `writeCode`), and a `_` that
+ * `ENCODED_CHARACTER` could take for the start of an encoded one.
+ */
+const UNSAFE_IN_ID = /[^\w:-]|_(?=x[0-9A-F])/gu;
+
+/**
+ * A character of a name as the `id` holds it: `_x24_` is `$`.
+ */
+const ENCODED_CHARACTER = /_x([0-9A-F]{1,6})_/g;
+
+/**
  * What the notes of a unit are, by their `category`.
  */
 const NOTE_CATEGORIES = ['description', 'meaning', 'location'] as const;
@@ -36,7 +53,8 @@ const NOTE_CATEGORIES = ['description', 'meaning', 'location'] as const;
  * A message is a unit with one segment: the `<source>` is the message, the `<target>` its translation when it has one (the
  * segment is then `state="translated"`, else `initial`). A message made of text, interpolations and elements is written with
  * the inline codes of XLIFF: `{name}` is `<ph id="name" equiv="name" disp="{name}"/>`, `<1>…</1>` is `<pc id="1">…</pc>`
- * and `<1/>` is a `<ph>` of the sub type `xd:element`; a placeholder written again in the message is a `<ph copyOf="…"/>`.
+ * and `<1/>` is a `<ph>` of the sub type `xd:element`; a placeholder written again in the message is a `<ph copyOf="…"/>`, and
+ * a character of a name an `id` cannot hold is encoded in it, `_x24_index` for `$index`.
  * A message with a plural or a select is written as the text of an ICU message, with the apostrophes ICU asks for and the tools
  * expect (`l''uso`, `'{'`), XML-escaped, and its unit is of the type `xd:icu`. The meaning, the description and the places of a
  * message are the notes of its unit. `fromXliff` reads it all back: the file round-trips every message, escapes included.
@@ -70,7 +88,7 @@ export function toXliff(units: readonly XliffUnit[], options: XliffOptions): str
  * Reads an XLIFF 2.0 file: the messages with their translations, back in the format of the catalogs, whoever wrote it (this
  * module or a tool of translation). A unit of type `xd:icu` gives the message its ICU text says (see `fromIcuMessage`); any
  * other gives its text, with the characters the catalogs escape escaped, and its inline codes as placeholders: a `<ph>` as
- * `{id}` (or `<id/>` of the sub type `xd:element`), a `<pc>` as `<id>…</id>`, the id being the `copyOf` of a copy, a `<cp hex>`
+ * `{id}`, the characters `toXliff` encoded decoded (or `<id/>` of the sub type `xd:element`), a `<pc>` as `<id>…</id>`, the id being the `copyOf` of a copy, a `<cp hex>`
  * as its character, a `<mrk>` as its content. A segmented unit gives the segments one after the other, its target only when
  * every segment has one. The elements of the other modules (matches, glossary…), the ignorables and the notes of other
  * categories are skipped.
@@ -174,7 +192,7 @@ function writeNodes(id: string, nodes: readonly MessageNode[], written: Map<stri
     } else if (node.kind === 'argument') {
       content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`{${node.name}}`)}"/>`;
     } else if (node.kind === 'element' && node.empty) {
-      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`<${node.name}/>`)}" subType="${ELEMENT_SUB_TYPE}"/>`;
+      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`<${node.name}/>`)}" type="${ELEMENT_TYPE}" subType="${ELEMENT_SUB_TYPE}"/>`;
     } else if (node.kind === 'element') {
       content += `<pc${writeCode(node.name, written)} dispStart="${escapeXmlAttribute(`<${node.name}>`)}" dispEnd="${escapeXmlAttribute(`</${node.name}>`)}">${writeNodes(id, node.children, written)}</pc>`;
     } else {
@@ -187,7 +205,7 @@ function writeNodes(id: string, nodes: readonly MessageNode[], written: Map<stri
 
 /**
  * Writes the `id` of an inline code, and its `copyOf` when the message wrote the placeholder before: the id is then made
- * unique, as XLIFF requires.
+ * unique, as XLIFF requires: no other one has a `.`.
  *
  * @param name - The name of the placeholder.
  * @param written - How many times each placeholder was written so far.
@@ -196,7 +214,31 @@ function writeNodes(id: string, nodes: readonly MessageNode[], written: Map<stri
 function writeCode(name: string, written: Map<string, number>): string {
   const count = (written.get(name) ?? 0) + 1;
   written.set(name, count);
-  return count === 1 ? ` id="${escapeXmlAttribute(name)}"` : ` id="${escapeXmlAttribute(`${name}_copy${count}`)}" copyOf="${escapeXmlAttribute(name)}"`;
+  const id = encodeName(name);
+  return count === 1 ? ` id="${id}"` : ` id="${id}.copy${count}" copyOf="${id}"`;
+}
+
+/**
+ * Writes the name of a placeholder as an `id`, which `decodeName` reads back whatever else a tool keeps of the code.
+ *
+ * @param name - The name of the placeholder.
+ * @returns The name, the characters an `id` cannot hold encoded.
+ */
+function encodeName(name: string): string {
+  return name.replace(UNSAFE_IN_ID, character => `_x${character.codePointAt(0)!.toString(16).toUpperCase()}_`);
+}
+
+/**
+ * Reads the name of a placeholder from the `id` of its inline code.
+ *
+ * @param id - The `id`, written by `encodeName` or by a tool.
+ * @returns The name of the placeholder.
+ */
+function decodeName(id: string): string {
+  return id.replace(ENCODED_CHARACTER, (code, hex: string) => {
+    const codePoint = Number.parseInt(hex, 16);
+    return codePoint > 0x10FFFF ? code : String.fromCodePoint(codePoint);
+  });
 }
 
 /**
@@ -309,11 +351,12 @@ function readContent(id: string, element: XmlElement, raw: boolean): string {
     } else if (child.name === 'mrk') {
       message += readContent(id, child, raw);
     } else if (child.name === 'ph' || child.name === 'pc') {
-      const name = child.attributes.copyOf ?? child.attributes.id;
-      if (!name) {
+      const code = child.attributes.copyOf ?? child.attributes.id;
+      if (!code) {
         throw new Error(`A <${child.name}> in the ${element.name} of the unit "${id}" has no id: <ph id="name" equiv="name" disp="{name}"/>`);
       }
 
+      const name = decodeName(code);
       if (child.name === 'pc') {
         message += `<${name}>${readContent(id, child, raw)}</${name}>`;
       } else {

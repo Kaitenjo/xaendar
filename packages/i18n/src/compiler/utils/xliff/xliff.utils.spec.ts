@@ -39,8 +39,8 @@ describe('toXliff', () => {
       '        <note category="location">src/app.ts:10</note>',
       '      </notes>',
       '      <segment state="translated">',
-      '        <source xml:space="preserve">Hello, <ph id="user_name" equiv="user_name" disp="{user_name}"/>! <pc id="1" dispStart="&lt;1>" dispEnd="&lt;/1>">Open</pc><ph id="2" equiv="2" disp="&lt;2/>" subType="xd:element"/> {x}</source>',
-      '        <target xml:space="preserve">Ciao, <ph id="user_name" equiv="user_name" disp="{user_name}"/>! <pc id="1" dispStart="&lt;1>" dispEnd="&lt;/1>">Apri</pc><ph id="2" equiv="2" disp="&lt;2/>" subType="xd:element"/></target>',
+      '        <source xml:space="preserve">Hello, <ph id="user_name" equiv="user_name" disp="{user_name}"/>! <pc id="1" dispStart="&lt;1>" dispEnd="&lt;/1>">Open</pc><ph id="2" equiv="2" disp="&lt;2/>" type="other" subType="xd:element"/> {x}</source>',
+      '        <target xml:space="preserve">Ciao, <ph id="user_name" equiv="user_name" disp="{user_name}"/>! <pc id="1" dispStart="&lt;1>" dispEnd="&lt;/1>">Apri</pc><ph id="2" equiv="2" disp="&lt;2/>" type="other" subType="xd:element"/></target>',
       '      </segment>',
       '    </unit>',
       '  </file>',
@@ -59,7 +59,27 @@ describe('toXliff', () => {
   });
 
   it('writes a placeholder written again as a copy of the first', () => {
-    expect(toXliff([{ id: 'a', source: '{n} and {n} and {n}' }], OPTIONS)).toContain('<ph id="n" equiv="n" disp="{n}"/> and <ph id="n_copy2" copyOf="n" equiv="n" disp="{n}"/> and <ph id="n_copy3" copyOf="n" equiv="n" disp="{n}"/>');
+    expect(toXliff([{ id: 'a', source: '{n} and {n} and {n}' }], OPTIONS)).toContain('<ph id="n" equiv="n" disp="{n}"/> and <ph id="n.copy2" copyOf="n" equiv="n" disp="{n}"/> and <ph id="n.copy3" copyOf="n" equiv="n" disp="{n}"/>');
+  });
+
+  it('writes no id twice, whatever the placeholders are called', () => {
+    const source = '{a} {a} {a_copy2} {a.copy2} <1>x</1>';
+    const xml = toXliff([{ id: 'u', source }], OPTIONS);
+
+    expect([...xml.matchAll(/<p[hc] id="([^"]*)"/g)].map(([, id]) => id)).toEqual(['a', 'a.copy2', 'a_copy2', 'a_x2E_copy2', '1']);
+    expect(fromXliff(xml).units).toEqual([{ id: 'u', source }]);
+  });
+
+  it('writes the ids of the placeholders with the characters every tool accepts, and reads their names back', () => {
+    const source = 'Row {$index} {$index} {prénom} {_x24_} {_x24$} {user_name} {𠮷}';
+    const xml = toXliff([{ id: 'a', source }], OPTIONS);
+
+    expect(xml).toContain('<ph id="_x24_index" equiv="$index" disp="{$index}"/> <ph id="_x24_index.copy2" copyOf="_x24_index" equiv="$index" disp="{$index}"/> <ph id="pr_xE9_nom" equiv="prénom" disp="{prénom}"/>');
+    for (const [, id] of xml.matchAll(/ (?:id|copyOf)="([^"]*)"/g)) {
+      expect(id).toMatch(/^[\w.:-]+$/);
+    }
+    expect(fromXliff(xml).units).toEqual([{ id: 'a', source }]);
+    expect(fromXliff(file('<unit id="a"><segment><source><ph id="$index"/><ph id="_xFFFFFF_"/></source></segment></unit>')).units[0].source).toBe('{$index}{_xFFFFFF_}');
   });
 
   it('writes a plural or a select as the ICU text of a unit of type xd:icu', () => {
