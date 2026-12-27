@@ -287,7 +287,8 @@ function releaseChangelog(): void {
     changes: fragments.map(({ fragment }) => ({ type: fragment.type, packages: fragment.packages, en: toHtml(fragment.en), it: toHtml(fragment.it) }))
   };
   const section = writeSection(release, fragments.map(({ fragment }) => fragment));
-  writeFileSync(CHANGELOG_MD, changelog.replace(RELEASES_MARKER, `${RELEASES_MARKER}\n\n${section}`));
+  // Through a function: `$&`, `$'` and `$$` mean something in a replacement given as a text, and a change may name them
+  writeFileSync(CHANGELOG_MD, changelog.replace(RELEASES_MARKER, () => `${RELEASES_MARKER}\n\n${section}`));
   writeFileSync(CHANGELOG_JSON, `${JSON.stringify({ releases: [release, ...data.releases] }, null, 2)}\n`);
   for (const { name } of fragments) {
     rmSync(`${UNRELEASED_DIR}/${name}`);
