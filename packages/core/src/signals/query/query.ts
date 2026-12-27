@@ -165,6 +165,21 @@ const CHILDREN_OPTIONS: MutationObserverInit = /* @__PURE__ */ Object.freeze({ c
 const MANY_OPTIONS = /* @__PURE__ */ Object.freeze({ equals: sameElements });
 
 /**
+ * The Shadow DOM of the component of a query, where its template renders.
+ */
+export const ROOT_SCOPE: QueryScope = { observe: observeRoot, find: findInRoot, findFirst: findFirstInRoot };
+
+/**
+ * The children of the element of the component of a query, in the content passed to it.
+ */
+export const CHILDREN_SCOPE: QueryScope = { observe: observeChildren, find: findChildren };
+
+/**
+ * The children of the element of the component of a query and their descendants, in the content passed to it.
+ */
+export const DESCENDANTS_SCOPE: QueryScope = { observe: observeDescendants, find: findDescendants, findFirst: findFirstDescendant };
+
+/**
  * The observer of the Shadow DOM of the components holding a query looking into it, created by the first of them.
  *
  * N.B. Deliberate, to save memory: one observer for every shadow root, and one for each way the content of an element
@@ -256,7 +271,7 @@ function defineQueryClass() {
      */
     public connect(): void {
       this.active = true;
-      observe(this.element, this.definition.scope);
+      this.definition.scope.observe(this.element);
       this.update();
     }
 
@@ -357,25 +372,30 @@ function requireValue<Value>(query: ElementQuery<Value>): Value {
 }
 
 /**
- * Observes what a query of an element looks into, with the observer every query looking there shares. An element, or
- * a shadow root, already observed stays observed once.
+ * Observes the Shadow DOM of an element (see {@link ROOT_SCOPE}).
  *
  * @param element - The element.
- * @param scope - Where the query looks.
  */
-function observe(element: CustomElement, scope: QueryScope): void {
-  switch (scope) {
-    case 'root':
-      (rootObserver ??= new MutationObserver(updateRootQueries)).observe(element.shadowRoot!, SUBTREE_OPTIONS);
-      break;
+function observeRoot(element: CustomElement): void {
+  (rootObserver ??= new MutationObserver(updateRootQueries)).observe(element.shadowRoot!, SUBTREE_OPTIONS);
+}
 
-    case 'children':
-      (childrenObserver ??= new MutationObserver(updateChildrenQueries)).observe(element, CHILDREN_OPTIONS);
-      break;
+/**
+ * Observes the children of an element (see {@link CHILDREN_SCOPE}).
+ *
+ * @param element - The element.
+ */
+function observeChildren(element: CustomElement): void {
+  (childrenObserver ??= new MutationObserver(updateChildrenQueries)).observe(element, CHILDREN_OPTIONS);
+}
 
-    default:
-      (descendantsObserver ??= new MutationObserver(updateDescendantsQueries)).observe(element, SUBTREE_OPTIONS);
-  }
+/**
+ * Observes the children of an element and their descendants (see {@link DESCENDANTS_SCOPE}).
+ *
+ * @param element - The element.
+ */
+function observeDescendants(element: CustomElement): void {
+  (descendantsObserver ??= new MutationObserver(updateDescendantsQueries)).observe(element, SUBTREE_OPTIONS);
 }
 
 /**
@@ -400,7 +420,7 @@ function updateRootQueries(records: MutationRecord[]): void {
     }
   }
 
-  updateChanged('root');
+  updateChanged(ROOT_SCOPE);
 }
 
 /**
@@ -414,7 +434,7 @@ function updateChildrenQueries(records: MutationRecord[]): void {
     changed.add(records[i].target as Element);
   }
 
-  updateChanged('children');
+  updateChanged(CHILDREN_SCOPE);
 }
 
 /**
@@ -437,7 +457,7 @@ function updateDescendantsQueries(records: MutationRecord[]): void {
     }
   }
 
-  updateChanged('descendants');
+  updateChanged(DESCENDANTS_SCOPE);
 }
 
 /**
@@ -481,55 +501,78 @@ function updateQuery(query: ElementQuery, scope: QueryScope): void {
 
 /**
  * Reads what a query finds in the DOM of its element: every value its matcher finds where the query looks, in
- * document order, or the first one, `null` when there is none.
+ * document order, or the first one, `null` when there is none. The elements leaving the DOM are no longer part of the
+ * template (see `onLeave`): they are passed over.
  *
  * @param element - The component whose DOM is queried.
  * @param definition - What the query looks for.
  * @returns The value of the query.
  */
 function readQuery(element: CustomElement, { matcher: { selector, pick }, many, scope }: QueryDefinition): unknown {
-  if (scope === 'root') {
-    const shadowRoot = element.shadowRoot!;
-    // Only a query holding the elements themselves can stop at the first one
-    if (!many && !pick) {
-      return readFirst(shadowRoot, selector);
+  // Only a query holding the elements themselves can stop at the first one
+  if (!many && !pick && scope.findFirst) {
+    const found = scope.findFirst(element, selector);
+    if (!found || !goesWithLeaving(found)) {
+      return found;
     }
-
-    // The elements leaving the DOM are no longer part of the template (see `onLeave`)
-    const elements = withoutLeaving(Array.from(shadowRoot.querySelectorAll(selector)));
-    const values = pick ? pick(elements) : elements;
-    return many ? values : values[0] ?? null;
   }
 
-  const elements = getContentElements(element, selector, scope === 'descendants');
+  const elements = withoutLeaving(scope.find(element, selector));
   const values = pick ? pick(elements) : elements;
   return many ? values : values[0] ?? null;
 }
 
 /**
- * Reads the first element of a Shadow DOM matching a selector, passing over the elements leaving the DOM (see
- * `onLeave`), which are no longer part of the template.
+ * Finds the elements of the Shadow DOM of an element matching a selector, in document order.
  *
- * @param shadowRoot - The Shadow DOM.
+ * @param element - The element.
  * @param selector - The selector.
- * @returns The element, `null` when there is none.
+ * @returns The elements.
  */
-function readFirst(shadowRoot: ShadowRoot, selector: string): Element | null {
-  const found = shadowRoot.querySelector(selector);
-  return found && goesWithLeaving(found) ? withoutLeaving(Array.from(shadowRoot.querySelectorAll(selector)))[0] ?? null : found;
+function findInRoot(element: CustomElement, selector: string): Element[] {
+  return Array.from(element.shadowRoot!.querySelectorAll(selector));
 }
 
 /**
- * Finds the elements of the light DOM of an element matching a selector, in document order.
+ * Finds the first element of the Shadow DOM of an element matching a selector.
  *
- * @param element - The element whose light DOM is inspected.
- * @param selector - The CSS selector the elements must match.
- * @param descendants - Whether the elements at any depth are inspected, or only the children of the element.
- * @returns The matching elements.
+ * @param element - The element.
+ * @param selector - The selector.
+ * @returns The first one, `null` when there is none.
  */
-function getContentElements(element: CustomElement, selector: string, descendants: boolean): Element[] {
-  // The elements leaving the DOM are no longer part of the template rendering the content (see `onLeave`)
-  return withoutLeaving(descendants
-    ? Array.from(element.querySelectorAll(selector))
-    : Array.from(element.children).filter(child => child.matches(selector)));
+function findFirstInRoot(element: CustomElement, selector: string): Element | null {
+  return element.shadowRoot!.querySelector(selector);
+}
+
+/**
+ * Finds the children of an element matching a selector, in document order.
+ *
+ * @param element - The element.
+ * @param selector - The selector.
+ * @returns The children.
+ */
+function findChildren(element: CustomElement, selector: string): Element[] {
+  return Array.from(element.children).filter(child => child.matches(selector));
+}
+
+/**
+ * Finds the elements at any depth of the light DOM of an element matching a selector, in document order.
+ *
+ * @param element - The element.
+ * @param selector - The selector.
+ * @returns The elements.
+ */
+function findDescendants(element: CustomElement, selector: string): Element[] {
+  return Array.from(element.querySelectorAll(selector));
+}
+
+/**
+ * Finds the first element at any depth of the light DOM of an element matching a selector.
+ *
+ * @param element - The element.
+ * @param selector - The selector.
+ * @returns The first one, `null` when there is none.
+ */
+function findFirstDescendant(element: CustomElement, selector: string): Element | null {
+  return element.querySelector(selector);
 }

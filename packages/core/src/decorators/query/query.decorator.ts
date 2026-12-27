@@ -1,7 +1,7 @@
 import type { AccessorDecorator } from '@xaendar/types';
 import { INTERNAL_QUERIES } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
-import { asQuerySignal, createQuerySignal, toMatcher, toRefMatcher } from '../../signals/query/query';
+import { asQuerySignal, CHILDREN_SCOPE, createQuerySignal, DESCENDANTS_SCOPE, ROOT_SCOPE, toMatcher, toRefMatcher } from '../../signals/query/query';
 import type { QueryContentOptions } from '../../signals/types/query-content-options.type';
 import type { QueryDefinition } from '../../signals/types/query-definition.type';
 import type { QueryElement } from '../../signals/types/query-element.type';
@@ -16,6 +16,72 @@ import type { WebComponentMetadata } from '../../types/web-component/web-compone
 import { getContentTemplate, getContentTemplates, NO_CONTENT_TEMPLATES } from '../../utils/content-templates/content-templates.util';
 import { _queryElementRef } from '../../utils/element-refs/element-refs.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
+
+/**
+ * `@Query` alone, without the forms {@link Query} holds: compiling the decorators, the CLI writes the export of the
+ * form a component uses in place of it (`_QueryRequired` for `Query.required`), since a bundler drops no member of an
+ * object. `Query` holds them all for the code compiled otherwise.
+ *
+ * N.B. The export of a form is named `_Query` followed by its name, the first letter uppercase: a form added to `Query`
+ * needs it, and its name in the list of the CLI (`QUERY_FORMS` of `utils/decorator-forms`), or its applications bundle
+ * every form.
+ */
+export const _Query = /* @__PURE__ */ targetQuery(defineQuery);
+
+/**
+ * `@Query.required` alone (see {@link _Query}).
+ */
+export const _QueryRequired = /* @__PURE__ */ targetQuery(defineRequiredQuery);
+
+/**
+ * `@Query.all` alone (see {@link _Query}).
+ */
+export const _QueryAll = /* @__PURE__ */ targetQuery(defineQueryAll);
+
+/**
+ * `@Query.ref` alone (see {@link _Query}).
+ */
+export const _QueryRef = /* @__PURE__ */ refQuery(defineRefQuery);
+
+/**
+ * `@Query.refRequired` alone (see {@link _Query}).
+ */
+export const _QueryRefRequired = /* @__PURE__ */ refQuery(defineRequiredRefQuery);
+
+/**
+ * `@Query.refAll` alone (see {@link _Query}).
+ */
+export const _QueryRefAll = /* @__PURE__ */ refQuery(defineRefQueryAll);
+
+/**
+ * `@Query.content` alone (see {@link _Query}).
+ */
+export const _QueryContent = /* @__PURE__ */ targetQuery(defineContentQuery);
+
+/**
+ * `@Query.contentRequired` alone (see {@link _Query}).
+ */
+export const _QueryContentRequired = /* @__PURE__ */ targetQuery(defineRequiredContentQuery);
+
+/**
+ * `@Query.contentAll` alone (see {@link _Query}).
+ */
+export const _QueryContentAll = /* @__PURE__ */ targetQuery(defineContentQueryAll);
+
+/**
+ * `@Query.contentTemplate` alone (see {@link _Query}).
+ */
+export const _QueryContentTemplate = /* @__PURE__ */ templateQuery(queryContentTemplate);
+
+/**
+ * `@Query.contentTemplateRequired` alone (see {@link _Query}).
+ */
+export const _QueryContentTemplateRequired = /* @__PURE__ */ templateQuery(queryContentTemplateRequired);
+
+/**
+ * `@Query.contentTemplateAll` alone (see {@link _Query}).
+ */
+export const _QueryContentTemplateAll = /* @__PURE__ */ templateQuery(queryContentTemplateAll);
 
 /**
  * Decorator that binds an accessor of a web component to the first element
@@ -48,7 +114,7 @@ import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
  * accessor withTooltip: QuerySignal<HTMLButtonElement | null>;
  * ```
  */
-export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as unknown as SingleQueryDecorator<null, object>, {
+export const Query = /* @__PURE__ */ Object.assign(_Query as unknown as SingleQueryDecorator<null, object>, {
   /**
    * Decorator that binds an accessor of a web component to the first element
    * of its Shadow DOM that matches the given CSS selector, or that is an instance of the given web component,
@@ -64,7 +130,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor preview: QuerySignal<HTMLElement>;
    * ```
    */
-  required: singleQuery(defineRequiredQuery) as unknown as SingleQueryDecorator<never, object>,
+  required: _QueryRequired as unknown as SingleQueryDecorator<never, object>,
   /**
    * Decorator that binds an accessor of a web component to all the elements
    * of its Shadow DOM that match the given CSS selector, or that are instances of the given web component.
@@ -87,9 +153,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor buttons: QuerySignal<MyButtonComponent[]>;
    * ```
    */
-  all: function all<ElementType extends HTMLElement = HTMLElement, Target extends QueryTarget = string, Class extends CustomElement = CustomElement>(target: Target): AccessorDecorator<Class, QuerySignal<QueryElement<Target, ElementType>[]>> {
-    return definedQuery<QueryElement<Target, ElementType>[], Class>(() => defineQueryAll(target));
-  },
+  all: _QueryAll as unknown as <ElementType extends HTMLElement = HTMLElement, Target extends QueryTarget = string, Class extends CustomElement = CustomElement>(target: Target) => AccessorDecorator<Class, QuerySignal<QueryElement<Target, ElementType>[]>>,
   /**
    * Decorator that binds an accessor of a web component to the first element of its Shadow DOM named by an element ref
    * (`#name`) of its template, or, with the `read` option, to the instance of a directive applied to it.
@@ -107,7 +171,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor fieldTooltip: QuerySignal<TooltipDirective | null>;
    * ```
    */
-  ref: refQuery(defineRefQuery) as unknown as RefQueryDecorator<null>,
+  ref: _QueryRef as unknown as RefQueryDecorator<null>,
   /**
    * Decorator that binds an accessor of a web component to the first element of its Shadow DOM named by an element
    * ref (`#name`) of its template, when there must be one. It takes the options of `@Query.ref`.
@@ -122,7 +186,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor field: QuerySignal<HTMLInputElement>;
    * ```
    */
-  refRequired: refQuery(defineRequiredRefQuery) as unknown as RefQueryDecorator<never>,
+  refRequired: _QueryRefRequired as unknown as RefQueryDecorator<never>,
   /**
    * Decorator that binds an accessor of a web component to all the elements of its Shadow DOM named by an element ref
    * (`#name`) of its template: one for each row of the `@for` declaring it.
@@ -140,10 +204,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor notes: QuerySignal<HTMLInputElement[]>;
    * ```
    */
-  refAll: function refAll<ElementType extends Element = HTMLElement, Class extends CustomElement = CustomElement>(name: string): AccessorDecorator<Class, QuerySignal<ElementType[]>> {
-    _queryElementRef(name);
-    return definedQuery<ElementType[], Class>(() => defineRefQueryAll(name));
-  },
+  refAll: _QueryRefAll as unknown as <ElementType extends Element = HTMLElement, Class extends CustomElement = CustomElement>(name: string) => AccessorDecorator<Class, QuerySignal<ElementType[]>>,
   /**
    * Decorator that binds an accessor of a web component to the first element of the content passed to it, its light
    * DOM, that matches the given CSS selector or is an instance of the given web component, as `contentChild` of
@@ -167,7 +228,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor button: QuerySignal<MyButtonComponent | null>;
    * ```
    */
-  content: singleQuery(defineContentQuery) as unknown as SingleQueryDecorator<null, QueryContentOptions>,
+  content: _QueryContent as unknown as SingleQueryDecorator<null, QueryContentOptions>,
   /**
    * Decorator that binds an accessor of a web component to the first element of the content passed to it, its light
    * DOM, that matches the given CSS selector or is an instance of the given web component, when there must be one.
@@ -183,7 +244,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor header: QuerySignal<HTMLElement>;
    * ```
    */
-  contentRequired: singleQuery(defineRequiredContentQuery) as unknown as SingleQueryDecorator<never, QueryContentOptions>,
+  contentRequired: _QueryContentRequired as unknown as SingleQueryDecorator<never, QueryContentOptions>,
   /**
    * Decorator that binds an accessor of a web component to all the elements of the content passed to it, its light
    * DOM, that match the given CSS selector or are instances of the given web component, in document order, as
@@ -210,9 +271,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor buttons: QuerySignal<MyButtonComponent[]>;
    * ```
    */
-  contentAll: function contentAll<ElementType extends HTMLElement = HTMLElement, Target extends QueryTarget = string, Class extends CustomElement = CustomElement>(target: Target, options?: QueryContentOptions): AccessorDecorator<Class, QuerySignal<QueryElement<Target, ElementType>[]>> {
-    return definedQuery<QueryElement<Target, ElementType>[], Class>(() => defineContentQueryAll(target, options));
-  },
+  contentAll: _QueryContentAll as unknown as <ElementType extends HTMLElement = HTMLElement, Target extends QueryTarget = string, Class extends CustomElement = CustomElement>(target: Target, options?: QueryContentOptions) => AccessorDecorator<Class, QuerySignal<QueryElement<Target, ElementType>[]>>,
   /**
    * Decorator that binds an accessor of a web component to the template passed to it as content under a name, a
    * `<template name(…)>` written among the children of its element, as `contentChild` of Angular reading a
@@ -234,9 +293,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * // In the template of my-list: @for (item of items(); track item.id) { @render row()(item) }
    * ```
    */
-  contentTemplate: function contentTemplate<Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string): AccessorDecorator<Class, QuerySignal<TemplateRef<Params> | null>> {
-    return lazyQuery<TemplateRef<Params> | null, Class>(element => queryContentTemplate<Params>(element, name));
-  },
+  contentTemplate: _QueryContentTemplate as unknown as <Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string) => AccessorDecorator<Class, QuerySignal<TemplateRef<Params> | null>>,
   /**
    * Decorator that binds an accessor of a web component to the template passed to it as content under a name, when
    * there must be one. It takes the name of `@Query.contentTemplate`.
@@ -253,9 +310,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * accessor row!: QuerySignal<TemplateRef<[user: User]>>;
    * ```
    */
-  contentTemplateRequired: function contentTemplateRequired<Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string): AccessorDecorator<Class, QuerySignal<TemplateRef<Params>>> {
-    return lazyQuery<TemplateRef<Params>, Class>(element => queryContentTemplateRequired<Params>(element, name));
-  },
+  contentTemplateRequired: _QueryContentTemplateRequired as unknown as <Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string) => AccessorDecorator<Class, QuerySignal<TemplateRef<Params>>>,
   /**
    * Decorator that binds an accessor of a web component to all the templates passed to it as content under a name, in
    * the order they are written, each one with the static attributes of its `<template>`: the columns of a table, the
@@ -276,9 +331,7 @@ export const Query = /* @__PURE__ */ Object.assign(singleQuery(defineQuery) as u
    * // In the template of ex-table: @for (column of columns(); track $index) { <th>{ column.attributes.header }</th> }
    * ```
    */
-  contentTemplateAll: function contentTemplateAll<Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string): AccessorDecorator<Class, QuerySignal<readonly ContentTemplate<Params>[]>> {
-    return lazyQuery<readonly ContentTemplate<Params>[], Class>(element => queryContentTemplateAll<Params>(element, name));
-  }
+  contentTemplateAll: _QueryContentTemplateAll as unknown as <Params extends unknown[] = [], Class extends CustomElement = CustomElement>(name: string) => AccessorDecorator<Class, QuerySignal<readonly ContentTemplate<Params>[]>>
 });
 
 /**
@@ -406,20 +459,20 @@ function definedQuery<Value, Class extends CustomElement = CustomElement>(define
 }
 
 /**
- * Creates a decorator of a query holding a single element, given the function telling what it looks for: its typed
- * signatures are described by {@link SingleQueryDecorator}.
+ * Creates the decorator of a query of the elements matching a target, given the function telling what it looks for: its
+ * typed signatures are the ones {@link Query} declares.
  *
  * @template Options - The options of the query.
  * @param define - Tells what the query looks for, from its target and its options.
  * @returns The decorator, taking the target and the options.
  */
-function singleQuery<Options>(define: (target: QueryTarget, options?: Options) => QueryDefinition): (target: QueryTarget, options?: Options) => AccessorDecorator<CustomElement, QuerySignal<unknown>> {
+function targetQuery<Options>(define: (target: QueryTarget, options?: Options) => QueryDefinition): (target: QueryTarget, options?: Options) => AccessorDecorator<CustomElement, QuerySignal<unknown>> {
   return (target, options) => definedQuery(() => define(target, options));
 }
 
 /**
- * Creates a decorator of a query holding the element an element ref names, given the function telling what it looks
- * for: its typed signatures are described by {@link RefQueryDecorator}.
+ * Creates the decorator of a query of the elements an element ref names, given the function telling what it looks for:
+ * its typed signatures are the ones {@link Query} declares.
  *
  * N.B. The name of the ref is declared as soon as the decorator is created, when the class is declared, and not when
  * what the query looks for is resolved, the first time an instance reads it: the elements the ref names are registered
@@ -437,6 +490,17 @@ function refQuery(define: (name: string, options?: QueryOptions) => QueryDefinit
 }
 
 /**
+ * Creates the decorator of a query of the templates passed as content under a name, given the function creating its
+ * signal: its typed signatures are the ones {@link Query} declares.
+ *
+ * @param create - Creates the signal of the query on the component, from the name of the templates.
+ * @returns The decorator, taking the name.
+ */
+function templateQuery(create: (element: CustomElement, name: string) => QuerySignal<unknown>): (name: string) => AccessorDecorator<CustomElement, QuerySignal<unknown>> {
+  return name => lazyQuery(element => create(element, name));
+}
+
+/**
  * Tells what a query of the first element of a Shadow DOM matching a target looks for.
  *
  * @param target - A CSS selector, the class of a web component or the class of a custom directive.
@@ -445,7 +509,7 @@ function refQuery(define: (name: string, options?: QueryOptions) => QueryDefinit
  * @throws When the target is a class neither decorated with `@WebComponent` nor extending `CustomDirective`.
  */
 function defineQuery(target: QueryTarget, options?: QueryOptions): QueryDefinition {
-  return { matcher: toMatcher(target, options?.read), many: false, scope: 'root' };
+  return { matcher: toMatcher(target, options?.read), many: false, scope: ROOT_SCOPE };
 }
 
 /**
@@ -457,7 +521,7 @@ function defineQuery(target: QueryTarget, options?: QueryOptions): QueryDefiniti
  * @throws When the target is a class neither decorated with `@WebComponent` nor extending `CustomDirective`.
  */
 function defineRequiredQuery(target: QueryTarget, options?: QueryOptions): QueryDefinition {
-  return { matcher: toMatcher(target, options?.read), many: false, scope: 'root', required: 'No element matches the required query' };
+  return { matcher: toMatcher(target, options?.read), many: false, scope: ROOT_SCOPE, required: 'No element matches the required query' };
 }
 
 /**
@@ -468,7 +532,7 @@ function defineRequiredQuery(target: QueryTarget, options?: QueryOptions): Query
  * @throws When the target is a class neither decorated with `@WebComponent` nor extending `CustomDirective`.
  */
 function defineQueryAll(target: QueryTarget): QueryDefinition {
-  return { matcher: toMatcher(target), many: true, scope: 'root' };
+  return { matcher: toMatcher(target), many: true, scope: ROOT_SCOPE };
 }
 
 /**
@@ -479,7 +543,7 @@ function defineQueryAll(target: QueryTarget): QueryDefinition {
  * @returns What the query looks for.
  */
 function defineRefQuery(name: string, options?: QueryOptions): QueryDefinition {
-  return { matcher: toRefMatcher(name, options?.read), many: false, scope: 'root' };
+  return { matcher: toRefMatcher(name, options?.read), many: false, scope: ROOT_SCOPE };
 }
 
 /**
@@ -490,7 +554,7 @@ function defineRefQuery(name: string, options?: QueryOptions): QueryDefinition {
  * @returns What the query looks for.
  */
 function defineRequiredRefQuery(name: string, options?: QueryOptions): QueryDefinition {
-  return { matcher: toRefMatcher(name, options?.read), many: false, scope: 'root', required: 'No element is named by the required ref' };
+  return { matcher: toRefMatcher(name, options?.read), many: false, scope: ROOT_SCOPE, required: 'No element is named by the required ref' };
 }
 
 /**
@@ -500,7 +564,7 @@ function defineRequiredRefQuery(name: string, options?: QueryOptions): QueryDefi
  * @returns What the query looks for.
  */
 function defineRefQueryAll(name: string): QueryDefinition {
-  return { matcher: toRefMatcher(name), many: true, scope: 'root' };
+  return { matcher: toRefMatcher(name), many: true, scope: ROOT_SCOPE };
 }
 
 /**
@@ -513,7 +577,7 @@ function defineRefQueryAll(name: string): QueryDefinition {
  * @throws When the target is a class neither decorated with `@WebComponent` nor extending `CustomDirective`.
  */
 function defineContentQuery(target: QueryTarget, options?: QueryContentOptions & QueryOptions): QueryDefinition {
-  return { matcher: toMatcher(target, options?.read), many: false, scope: (options?.descendants ?? true) ? 'descendants' : 'children' };
+  return { matcher: toMatcher(target, options?.read), many: false, scope: (options?.descendants ?? true) ? DESCENDANTS_SCOPE : CHILDREN_SCOPE };
 }
 
 /**
@@ -526,7 +590,7 @@ function defineContentQuery(target: QueryTarget, options?: QueryContentOptions &
  * @throws When the target is a class neither decorated with `@WebComponent` nor extending `CustomDirective`.
  */
 function defineRequiredContentQuery(target: QueryTarget, options?: QueryContentOptions & QueryOptions): QueryDefinition {
-  return { matcher: toMatcher(target, options?.read), many: false, scope: (options?.descendants ?? true) ? 'descendants' : 'children', required: 'No element matches the required content query' };
+  return { matcher: toMatcher(target, options?.read), many: false, scope: (options?.descendants ?? true) ? DESCENDANTS_SCOPE : CHILDREN_SCOPE, required: 'No element matches the required content query' };
 }
 
 /**
@@ -539,7 +603,7 @@ function defineRequiredContentQuery(target: QueryTarget, options?: QueryContentO
  * @throws When the target is a class neither decorated with `@WebComponent` nor extending `CustomDirective`.
  */
 function defineContentQueryAll(target: QueryTarget, options?: QueryContentOptions): QueryDefinition {
-  return { matcher: toMatcher(target), many: true, scope: options?.descendants ? 'descendants' : 'children' };
+  return { matcher: toMatcher(target), many: true, scope: options?.descendants ? DESCENDANTS_SCOPE : CHILDREN_SCOPE };
 }
 
 /**

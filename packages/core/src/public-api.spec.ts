@@ -57,6 +57,12 @@ const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAtt
 const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry', 'parseStyleDeclarations'];
 
 /**
+ * What the runtime keeps only for some of the forms of `Query`: the queries by selector, component or directive, the
+ * ones of every element, the ones of the content passed to the component and the ones of the templates among it.
+ */
+const QUERY_FORMS_CODE = ['function toMatcher', 'function defineQueryAll', 'function defineContentQuery', 'updateChildrenQueries', 'updateDescendantsQueries', 'function queryContentTemplate'];
+
+/**
  * What the runtime keeps only for the resources, which `resource` of `@xaendar/reactivity` creates.
  */
 const RESOURCE_CODE = ['RESOURCE_PROTOTYPE', 'ResourceNode', 'STANDALONE'];
@@ -148,6 +154,14 @@ describe('the bundle of @xaendar/core', () => {
   it('leaves out every module of an application using none of it', async () => {
     expect(found(await bundle(['_DEV_MODE']), MODULE_CODE)).toEqual([]);
     expect(found(await bundle(['Query', 'Model']), ['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE'])).toEqual(['QUERY_PROTOTYPE', 'MODEL_PROTOTYPE']);
+  });
+
+  it('leaves the other forms of Query out of an application using one, through its own export', async () => {
+    const exports = ['CustomElement', 'WebComponent'];
+    expect(found(await bundle(exports.concat('_QueryRef', '_QueryRefRequired', '_QueryRefAll')), QUERY_FORMS_CODE)).toEqual([]);
+    expect(found(await bundle(exports.concat('_Query', '_QueryRequired')), QUERY_FORMS_CODE)).toEqual(['function toMatcher']);
+    expect(found(await bundle(exports.concat('_QueryContentTemplate')), QUERY_FORMS_CODE)).toEqual(['function queryContentTemplate']);
+    expect(found(await bundle(exports.concat('Query')), QUERY_FORMS_CODE)).toEqual(QUERY_FORMS_CODE);
   });
 
   it('leaves the resources out of an application not creating any', async () => {

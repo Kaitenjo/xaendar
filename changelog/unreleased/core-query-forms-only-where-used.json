@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "cli"],
+  "en": "Smaller bundles: an application built by the CLI holds only the forms of `@Query` its components use, no longer all of them: 2.8 KB less, 0.7 KB compressed, for one using `@Query.refRequired` alone.",
+  "it": "Bundle più piccoli: un'applicazione compilata dalla CLI contiene solo le forme di `@Query` che i suoi componenti usano, non più tutte: 2,8 KB in meno, 0,7 KB compressi, per una che usa soltanto `@Query.refRequired`."
+}

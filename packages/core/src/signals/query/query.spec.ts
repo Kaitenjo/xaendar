@@ -14,7 +14,7 @@ import { reportError } from '../../utils/report-error/report-error.util';
 import type { QueryDefinition } from '../types/query-definition.type';
 import type { QueryMatcher } from '../types/query-matcher.type';
 import type { QueryScope } from '../types/query-scope.type';
-import { asQuerySignal, createQuerySignal, toMatcher, toRefMatcher } from './query';
+import { asQuerySignal, CHILDREN_SCOPE, createQuerySignal, DESCENDANTS_SCOPE, ROOT_SCOPE, toMatcher, toRefMatcher } from './query';
 
 vi.mock('../../utils/report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
@@ -59,7 +59,7 @@ function create(render: (element: CustomElement) => void = () => undefined): Cus
 /**
  * Tells what a query looks for, as the decorators do once per accessor.
  */
-function define(matcher: QueryMatcher | string, many = true, scope: QueryScope = 'root', required?: string): QueryDefinition {
+function define(matcher: QueryMatcher | string, many = true, scope: QueryScope = ROOT_SCOPE, required?: string): QueryDefinition {
   return { matcher: typeof matcher === 'string' ? toMatcher(matcher) : matcher, many, scope, required };
 }
 
@@ -461,7 +461,7 @@ describe('createQuerySignal', () => {
   });
 
   describe('of a query that has to find something', () => {
-    const required = define('span', false, 'root', 'No element matches the required query');
+    const required = define('span', false, ROOT_SCOPE, 'No element matches the required query');
 
     it('throws while it finds nothing, also before the element is connected', () => {
       const element = create();
@@ -495,7 +495,7 @@ describe('createQuerySignal on the content', () => {
    * Creates a content query signal looking for `[item]` on the given element, then connects the element to the document.
    */
   function connectedContent(element: CustomElement, descendants = true, matcher: QueryMatcher | string = '[item]') {
-    const signal = createQuerySignal<Element[]>(element, define(matcher, true, descendants ? 'descendants' : 'children'));
+    const signal = createQuerySignal<Element[]>(element, define(matcher, true, descendants ? DESCENDANTS_SCOPE : CHILDREN_SCOPE));
     document.body.appendChild(element);
     return signal;
   }
@@ -504,8 +504,8 @@ describe('createQuerySignal on the content', () => {
     const element = withSlots('');
     element.append(item());
 
-    expect(createQuerySignal(element, define('[item]', true, 'descendants'))()).toEqual([]);
-    expect(createQuerySignal(element, define('[item]', false, 'descendants'))()).toBeNull();
+    expect(createQuerySignal(element, define('[item]', true, DESCENDANTS_SCOPE))()).toEqual([]);
+    expect(createQuerySignal(element, define('[item]', false, DESCENDANTS_SCOPE))()).toBeNull();
   });
 
   it('holds the matching elements of the light DOM and their descendants in document order, whether a slot renders them or not', () => {
@@ -521,15 +521,18 @@ describe('createQuerySignal on the content', () => {
 
   it('holds the first matching element of the content, and null when there is none', async () => {
     const element = withSlots('');
-    const signal = createQuerySignal<Element | null>(element, define('[item]', false, 'descendants'));
+    const signal = createQuerySignal<Element | null>(element, define('[item]', false, DESCENDANTS_SCOPE));
     document.body.appendChild(element);
     expect(signal()).toBeNull();
 
     const [first, second] = [item(), item()];
     element.append(first, second);
+    const findAll = vi.spyOn(element, 'querySelectorAll');
     await flush();
 
     expect(signal()).toBe(first);
+    // Without looking for the others
+    expect(findAll).not.toHaveBeenCalled();
     element.remove();
   });
 
@@ -590,8 +593,8 @@ describe('createQuerySignal on the content', () => {
     element.append(forwarded);
     outer.attachShadow({ mode: 'open' }).append(element);
     outer.append(item());
-    const items = createQuerySignal(element, define('[item]', true, 'descendants'));
-    const slots = createQuerySignal(element, define('slot', true, 'descendants'));
+    const items = createQuerySignal(element, define('[item]', true, DESCENDANTS_SCOPE));
+    const slots = createQuerySignal(element, define('slot', true, DESCENDANTS_SCOPE));
 
     document.body.appendChild(outer);
 
@@ -661,9 +664,9 @@ describe('createQuerySignal on the content', () => {
     const deepOuter = recording('[item]');
     const shallowOuter = recording('[item]');
     const deepInner = recording('[item]');
-    const outerSignal = createQuerySignal<Element[]>(outer, define(deepOuter.matcher, true, 'descendants'));
-    createQuerySignal<Element[]>(outer, define(shallowOuter.matcher, true, 'children'));
-    const innerSignal = createQuerySignal<Element[]>(inner, define(deepInner.matcher, true, 'descendants'));
+    const outerSignal = createQuerySignal<Element[]>(outer, define(deepOuter.matcher, true, DESCENDANTS_SCOPE));
+    createQuerySignal<Element[]>(outer, define(shallowOuter.matcher, true, CHILDREN_SCOPE));
+    const innerSignal = createQuerySignal<Element[]>(inner, define(deepInner.matcher, true, DESCENDANTS_SCOPE));
     document.body.appendChild(outer);
     deepOuter.pick.mockClear();
     shallowOuter.pick.mockClear();

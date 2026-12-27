@@ -5,6 +5,6 @@ export { HostAttribute } from './host-attribute/host-attribute.decorator';
 export * from './host-listener/host-listener.decorator';
 export * from './model/model.decorator';
 export * from './property/property.decorator';
-export { Query } from './query/query.decorator';
+export { _Query, _QueryAll, _QueryContent, _QueryContentAll, _QueryContentRequired, _QueryContentTemplate, _QueryContentTemplateAll, _QueryContentTemplateRequired, _QueryRef, _QueryRefAll, _QueryRefRequired, _QueryRequired, Query } from './query/query.decorator';
 export * from './reflected/reflected.decorator';
 export * from './web-component/web-component.decorator';
