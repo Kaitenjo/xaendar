@@ -3,6 +3,7 @@ import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { DOT_SEGMENT, encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
+import { activeElement, autofocus, focusOn } from '../../utils/focus/focus.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
@@ -678,6 +679,33 @@ function findById(root: Document | ShadowRoot, id: string): Element | null {
   }
 
   return null;
+}
+
+/**
+ * Tells whether a navigation goes back to the scroll position of its entry, a move in the history and a reload, instead
+ * of to a fragment or to the top.
+ *
+ * @param event - The event of the navigation.
+ * @returns Whether it does.
+ */
+function restoresScroll({ navigationType }: NavigateEvent): boolean {
+  return navigationType === 'traverse' || navigationType === 'reload';
+}
+
+/**
+ * Goes to the element of a fragment once the browser was asked to (`event.scroll()`), which moves the focus, `:target`
+ * and where Tab goes on from there: by hand where it did not, for an element in a shadow root, where no browser looks,
+ * and in Firefox, which goes to a single fragment per document in the navigations intercepted.
+ *
+ * @param target - The element.
+ * @param left - The element holding the focus before the browser was asked.
+ */
+function goTo(target: Element, left: Element | null): void {
+  target.scrollIntoView();
+  // an element that cannot take the focus takes it away from the link followed, Tab going on from the element
+  if (!target.matches(':target') || (left !== document.body && activeElement() === left)) {
+    focusOn(target);
+  }
 }
 
 /**
@@ -1719,9 +1747,12 @@ export class Router {
     return undefined;
   }
   /**
-   * Intercepts a navigation, scrolling once its page is shown, as `_show` does. The browser then resets the focus, as
-   * for a document loaded, unless the page shown stays (its query, its data or its base changes): the field typed in,
-   * whose value the query holds, keeps it.
+   * Intercepts a navigation, scrolling once its page is shown, as `_show` does. The focus then goes to the first
+   * element with `autofocus`, in the open shadow roots too, where only Chromium looks, scrolling to it as a document
+   * loaded does unless the scroll was restored or kept; else back to the document, reset by the browser: unless the
+   * page took it as it was shown, the element of a fragment has it,
+   * or the page shown stays (its query, its data or its base changes), whose field typed in, which the query holds,
+   * keeps it.
    *
    * @param event - The event of the navigation.
    * @param url - Its destination.
@@ -1730,12 +1761,27 @@ export class Router {
    * @internal
    */
   protected _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
-    event.intercept({ scroll: 'manual', focusReset: this._keepsPage(event, url) ? 'manual' : undefined, handler: () => this._show(event, url, commit, keepScroll) });
+    const stays = this._keepsPage(event, url);
+    const keepsScroll = keepScroll || restoresScroll(event);
+    const toFragment = !keepsScroll && url.hash.length > 1;
+    event.intercept({
+      scroll: 'manual',
+      // the reset of the browser would take the focus back from the element of the fragment
+      focusReset: stays || toFragment ? 'manual' : undefined,
+      handler: async () => {
+        const left = activeElement();
+        if (await this._show(event, url, commit, keepScroll) && !stays) {
+          const active = activeElement();
+          if ((!active || active === left || active === document.body) && !autofocus(document, keepsScroll) && toFragment) {
+            focusOn(null);
+          }
+        }
+      }
+    });
   }
 
   /**
-   * Tells whether a navigation keeps the page shown, with its elements: to its path, not forced, nor to another
-   * fragment, from whose element the reader goes on.
+   * Tells whether a navigation keeps the page shown, with its elements: to its path, not forced.
    *
    * @param event - The event of the navigation.
    * @param url - Its destination.
@@ -1748,15 +1794,15 @@ export class Router {
       && !from.failure
       && this._pathOf(url) === from.path
       && navigationType !== 'reload'
-      && !((info instanceof Ticket || info instanceof Passed) && info.force)
-      && (!url.hash || url.hash === from.hash);
+      && !((info instanceof Ticket || info instanceof Passed) && info.force);
   }
 
   /**
    * Shows the page of a navigation, then, unless it showed nothing new (superseded, taken back, redirected), scrolls
    * once the outlets updated and announces the page (with `withAnnouncer()`). A move in the history and a reload get the scroll the browser
-   * restores; a fragment, the element of its `id`, found in the open shadow roots too; anything else, the top of the
-   * page (or the fragment the browser finds, a named anchor); nothing with `scroll: 'preserve'`. The page is announced when the path changed, or an error
+   * restores; a fragment, the element of its `id`, found in the open shadow roots too, which takes the focus (see
+   * `goTo`); anything else, the top of the page (or the named anchor the browser finds); nothing with
+   * `scroll: 'preserve'`. The page is announced when the path changed, or an error
    * page was shown or left: by its title when the routes give one or the page changed it, else by its path. When it
    * showed nothing, the URL goes back to the one of the page shown.
    *
@@ -1768,10 +1814,11 @@ export class Router {
    * @param url - Its destination.
    * @param commit - Shows its page.
    * @param keepScroll - Whether it keeps the scroll position of the page.
-   * @returns A promise fulfilled once over.
+   * @returns A promise of whether the page shown is still to be given the focus: neither when the navigation showed
+   *   nothing new, nor when the element of its fragment took it.
    * @internal
    */
-  protected async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<void> {
+  protected async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<boolean> {
     this._track(event, url.href);
     if (event.navigationType === 'traverse') {
       await nextTask();
@@ -1789,23 +1836,24 @@ export class Router {
     }
 
     if (!isShown()) {
-      return;
+      return false;
     }
 
     // what the bindings of the page read of the router changes in a microtask queued when the state changed
     await Promise.resolve();
     // `scroll: 'preserve'` leaves the reader where they are: a switch of language, a tab or a filter in the query
+    let target: Element | null = null;
     if (!keepScroll) {
-      const id = decodeFragment(url.hash.slice(1));
-      const target = event.navigationType !== 'traverse' && event.navigationType !== 'reload' && id ? findById(document, id) : null;
+      target = url.hash.length > 1 && !restoresScroll(event) ? findById(document, decodeFragment(url.hash.slice(1))) : null;
+      const left = activeElement();
+      event.scroll();
       if (target) {
-        target.scrollIntoView();
-      } else {
-        event.scroll();
+        goTo(target, left);
       }
     }
 
     announce?.(this._state.get());
+    return !target;
   }
 
 

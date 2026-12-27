@@ -122,7 +122,96 @@ describe('Router scroll and announcements', () => {
     expect(scrollIntoView.mock.contexts).toEqual([deep]);
     await router.navigate('/users/1#top%20section');
     expect(scrollIntoView.mock.contexts).toEqual([deep, light]);
-    expect(navigation.scrolls).toEqual([]);
+    // the browser asked first: it alone sets `:target`
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/#bio`, `${ORIGIN}/users/1#top%20section`]);
+  });
+
+  it('gives the focus to the element of a fragment, by hand where the browser did not', async () => {
+    vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const router = await start();
+    const link = document.createElement('a');
+    link.href = '#bio';
+    const main = document.createElement('main');
+    main.id = 'main';
+    document.body.append(link, main);
+    const deep = deepTarget('bio');
+
+    link.focus();
+    await router.navigate('#bio');
+    expect(navigation.intercepted!.focusReset).toBe('manual');
+    expect((deep.getRootNode() as ShadowRoot).activeElement).toBe(deep);
+    expect(deep.getAttribute('tabindex')).toBe('-1');
+
+    // no `:target` in happy-dom, as in Firefox after the first fragment
+    link.focus();
+    await router.navigate('/users/1#main');
+    expect(document.activeElement).toBe(main);
+
+    // the browser went to it, a `main` that takes no focus: it only takes it away from the link
+    main.removeAttribute('tabindex');
+    main.blur();
+    const matches = vi.spyOn(main, 'matches').mockReturnValue(true);
+    await router.navigate('#main', { force: true });
+    expect(matches).toHaveBeenCalledWith(':target');
+    expect(document.activeElement).toBe(document.body);
+    expect(main.hasAttribute('tabindex')).toBe(false);
+
+    // Firefox again, `:target` left from the first time
+    link.focus();
+    await router.navigate('#main', { force: true });
+    expect(document.activeElement).toBe(main);
+  });
+
+  it('gives the focus to the first element with autofocus that takes it, in the open shadow roots too, unless the page has it', async () => {
+    const router = await start();
+    const link = document.body.appendChild(document.createElement('a'));
+    link.href = '/users/1';
+    // as in a closed dialog
+    const hidden = document.body.appendChild(document.createElement('button'));
+    hidden.setAttribute('autofocus', '');
+    hidden.focus = () => undefined;
+    const field = deepTarget('field');
+    field.setAttribute('autofocus', '');
+    const root = field.getRootNode() as ShadowRoot;
+    const focused = vi.spyOn(field, 'focus');
+
+    link.focus();
+    await router.navigate('/users/1');
+    expect(navigation.intercepted!.focusReset).toBeUndefined();
+    expect(root.activeElement).toBe(field);
+
+    // the field that has it already keeps it
+    await router.navigate('/users/2');
+    expect(root.activeElement).toBe(field);
+
+    // out of view, it is scrolled to unless the scroll is kept or restored
+    await router.navigate('/users/1', { scroll: 'preserve' });
+    await navigation.reload().finished;
+    await navigation.traverse(0).finished;
+    expect(focused.mock.calls).toEqual([false, false, true, true, true].map(preventScroll => [{ preventScroll }]));
+    await router.navigate('/users/2');
+
+    // the page stays: the focus too
+    link.focus();
+    await router.navigate('?tab=posts');
+    expect(document.activeElement).toBe(link);
+
+    // the page took it as it was shown
+    const own = document.body.appendChild(document.createElement('input'));
+    const focus = (): void => own.focus();
+    navigation.addEventListener('navigate', () => queueMicrotask(focus), { once: true });
+    await router.navigate('/');
+    expect(document.activeElement).toBe(own);
+
+    // a fragment of another page no element has: the link followed never keeps the focus
+    link.focus();
+    await router.navigate('/users/1#missing');
+    expect(root.activeElement).toBe(field);
+    field.removeAttribute('autofocus');
+    link.focus();
+    await router.navigate('/#missing');
+    expect(navigation.intercepted!.focusReset).toBe('manual');
+    expect(document.activeElement).toBe(document.body);
   });
 
   it('keeps the scroll position with scroll: preserve, guarded or not, a fragment included', async () => {
@@ -145,7 +234,7 @@ describe('Router scroll and announcements', () => {
     document.body.append(odd);
     await router.navigate('#missing');
     await router.navigate('#%E0');
-    expect(navigation.scrolls).toEqual([`${ORIGIN}/#missing`]);
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/#missing`, `${ORIGIN}/#%E0`]);
     expect(scrollIntoView.mock.contexts).toEqual([odd]);
   });
 
@@ -157,13 +246,12 @@ describe('Router scroll and announcements', () => {
     expect(reset()).toBe('manual');
     await navigation.traverse(0);
     expect(reset()).toBe('manual');
-    // the reader goes on from the element of a fragment, not from the field that keeps it in the URL
     await router.navigate('#bio');
-    expect(reset()).toBeUndefined();
-    await router.navigate('?q=a#bio');
+    expect(reset()).toBe('manual');
+    await router.navigate('?q=a');
     expect(reset()).toBe('manual');
     // the elements are created again
-    await router.navigate('/users/1?q=a#bio', { force: true });
+    await router.navigate('/users/1?q=a', { force: true });
     expect(reset()).toBeUndefined();
     await navigation.reload().finished;
     expect(reset()).toBeUndefined();

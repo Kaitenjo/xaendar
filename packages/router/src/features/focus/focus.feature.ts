@@ -1,4 +1,5 @@
 import { INITIAL_STATE, type Router } from '../../models/router/router.model';
+import { autofocus, focusOn } from '../../utils/focus/focus.utils';
 import type { RouterFeature } from '../../types/router-feature.type';
 
 /**
@@ -11,9 +12,9 @@ function focusing(Base: typeof Router): typeof Router {
   return class FocusingRouter extends Base {
     /**
      * Intercepts a navigation to another page as the router does, keeping the focus for itself: once the page is
-     * shown, the element the options name takes it. A move in the history and a reload, whose focus the browser
-     * handles, an URL with a fragment, where the reader goes on from its element, and a change of the query of the page
-     * shown, whose focus stays, are left as they are.
+     * shown, the element the options name takes it. A move in the history and a reload, an URL with a fragment, where
+     * the reader goes on from its element, and a change of the query of the page shown, whose focus stays, are left as
+     * they are.
      *
      * @param event - The event of the navigation.
      * @param url - Its destination.
@@ -31,12 +32,14 @@ function focusing(Base: typeof Router): typeof Router {
       event.intercept({
         scroll: 'manual',
         focusReset: 'manual',
-        handler: () => this._show(event, url, commit, keepScroll).then(() => {
-          // nothing new shown: superseded, taken back, redirected elsewhere
-          if (!event.signal.aborted && this._state.get() !== from) {
+        handler: () => this._show(event, url, commit, keepScroll).then(shown => {
+          if (shown) {
             try {
               const { focus } = this._options;
-              focusOn((typeof focus === 'function' ? focus() : findDeep(document, focus!)) ?? findDeep(document, '[autofocus]'));
+              const target = typeof focus === 'function' ? focus() : findDeep(document, focus!);
+              if (target || !autofocus(document, keepScroll)) {
+                focusOn(target);
+              }
             } catch (error) {
               // the page is shown: a selector or a function throwing never fails its navigation
               reportError(error);
@@ -73,48 +76,16 @@ function findDeep(root: Document | ShadowRoot, selector: string): Element | null
 }
 
 /**
- * Gives the focus to an element without scrolling to it, the navigation having scrolled the page: one that cannot
- * take it (a heading, a `<main>`) gets `tabindex="-1"` first.
- *
- * @param target - The element, none to give the focus back to the document, as the browser does for a page without
- *   `autofocus`: it never stays on the link followed, an element of the page left.
- */
-function focusOn(target: Element | null | undefined): void {
-  if (target instanceof HTMLElement) {
-    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
-      target.setAttribute('tabindex', '-1');
-    }
-
-    target.focus({ preventScroll: true });
-    return;
-  }
-
-  // the element holding the focus, through the shadow roots (the walk of `deepActiveElement` of `@xaendar/internals`,
-  // which the router does not depend on)
-  let active = document.activeElement;
-  try {
-    while (active?.shadowRoot?.activeElement) {
-      active = active.shadowRoot.activeElement;
-    }
-  } catch {
-    // happy-dom's `activeElement` of a shadow root the focus is not in throws, where the browser gives `null`, when the
-    // element holding the focus is in another shadow root: `active`, a host in a shadow root, holds it itself
-  }
-
-  (active as Partial<HTMLElement> | null)?.blur?.();
-}
-
-/**
  * Makes the router give the focus to an element of the page a navigation shows, as a document loaded starts from its
  * top: a keyboard goes on from the new page instead of the link followed, and a screen reader reads from there. By
- * default the browser gives it to the `body`, or to the first element with `autofocus`.
+ * default it goes back to the `body`, or to the first element with `autofocus`.
  *
  * The element takes the focus once the outlets show the page, without scrolling, and gets `tabindex="-1"` when it
  * could not take it. Only for a navigation to another page (a link, `navigate`): a move in the history, a reload and an
- * URL with a fragment are left to the browser, and a change of the query alone leaves the focus where it is. A page
- * without the element gives the focus to its first element with `autofocus`, else back to the document, as the browser
- * does: it never stays on the link followed. A selector or a function throwing is reported (`reportError`), the page
- * shown.
+ * URL with a fragment, whose element takes it, are left as without the feature, and a change of the query alone leaves
+ * the focus where it is. A page without the element gives the focus to its first element with `autofocus`, scrolling to
+ * it as without the feature, else back to the document, as the browser does: it never stays on the link followed. A
+ * selector or a function throwing is reported (`reportError`), the page shown.
  *
  * @param target - The element: a selector, looked for in the document and in the open shadow roots of the elements
  *   shown, or a function answering it. The first `h1` by default.
