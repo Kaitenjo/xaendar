@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "ssr"
+  ],
+  "en": "Two applications built by `xd build` with `ssr` no longer render in the same Node process: importing the entry of the second throws, where its pages silently got the routes and the shared state of the first. Run each one in a process or in a worker thread of its own.",
+  "it": "Due applicazioni compilate da `xd build` con `ssr` non renderizzano più nello stesso processo Node: importare l'entry della seconda lancia un errore, mentre prima le sue pagine ricevevano in silenzio le route e lo stato condiviso della prima. Esegui ognuna in un processo o in un worker thread a sé."
+}

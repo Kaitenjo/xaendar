@@ -281,6 +281,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** On the server, the constructor or onInit of a directive or of a component calls on its element a method needing the tree of the page or its layout (closest, matches, querySelector, append, getRootNode, getBoundingClientRect, focus…): the server writes HTML and builds no tree.
 - **Fix:** Call it in an effect, which only runs in the browser. Write what must be in the HTML with the attributes of the element, its classList, style and dataset.
 
+### `Error: This process already renders another application built with @xaendar/ssr, whose elements, services and routes would mix with the ones of this one: run each application in a process, or in a worker thread, of its own`
+
+- **Cause:** A server imported the entries of two applications built by `xd build`: each holds its own copy of the packages, while the elements and what the packages share on `globalThis` are one per process, so the second would render the pages, the services and the routes of the first.
+- **Fix:** Give each application a process or a worker thread (`node:worker_threads`), as `server.ts` does for the languages, and choose between them by host or by path in front of them.
+
 ### `Error: ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module`
 
 - **Cause:** renderToString() received a class the server does not define as a custom element: a class without @WebComponent.

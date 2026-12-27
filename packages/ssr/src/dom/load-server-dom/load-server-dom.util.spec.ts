@@ -35,6 +35,24 @@ describe('loadServerDom', () => {
     expect(globalThis.HTMLVideoElement).toBe(ServerHTMLElement);
   });
 
+  it('refuses, built for production, a process where another copy of the package installed the server DOM', async () => {
+    loadServerDom();
+    vi.resetModules();
+    const other = await import('./load-server-dom.util');
+    // The dev server and the tests evaluate the same application again
+    for (const dev of [undefined, true]) {
+      vi.stubGlobal('__XAENDAR_DEV__', dev);
+      expect(() => other.loadServerDom()).not.toThrow();
+    }
+
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    expect(() => other.loadServerDom()).toThrow('This process already renders another application');
+    // The same copy, and a DOM that is not the one of the server
+    expect(() => loadServerDom()).not.toThrow();
+    vi.stubGlobal('customElements', {});
+    expect(() => other.loadServerDom()).not.toThrow();
+  });
+
   it('keeps the globals already there', () => {
     const element = class { };
     const registry = {};

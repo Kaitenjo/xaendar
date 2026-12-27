@@ -2,6 +2,12 @@ import { ServerCustomElementRegistry } from '../server-custom-element-registry/s
 import { ServerHTMLElement } from '../server-html-element/server-html-element';
 
 /**
+ * Whether the application runs in development, written by the plugin of `@xaendar/build-tools`: `true` in its dev
+ * server and in the tests, `false` in a build for production.
+ */
+declare const __XAENDAR_DEV__: boolean | undefined;
+
+/**
  * The classes of the native HTML elements, which a customized built-in element extends through `customElementOf`
  * (`customElementOf(HTMLButtonElement)`) when its module is evaluated.
  */
@@ -22,16 +28,23 @@ const DEV_SERVER = Symbol.for('xaendar.devServer');
 const SERVER_REGISTRY = Symbol.for('xaendar.serverRegistry');
 
 /**
- * Removes the server DOM another evaluation of this module installed: Vite restarting evaluates the whole application
- * again in the same process, and the registry left would keep the elements defined before (an element a package defines
- * once, as `<xd-router-outlet>`, keeps the first class), which the new modules know nothing of.
+ * Tells whether another evaluation of this module installed the server DOM of the process: the one before Vite restarted,
+ * or the one of another application, which holds its own copy of the package.
+ *
+ * @returns Whether the elements are the ones of its registry.
+ */
+function hasPreviousDom(): boolean {
+  const { customElements } = globalThis;
+  return !!customElements && customElements === Reflect.get(globalThis, SERVER_REGISTRY) && !(customElements instanceof ServerCustomElementRegistry);
+}
+
+/**
+ * Removes the server DOM another evaluation of this module installed (see {@link hasPreviousDom}): Vite restarting
+ * evaluates the whole application again in the same process, and the registry left would keep the elements defined before
+ * (an element a package defines once, as `<xd-router-outlet>`, keeps the first class), which the new modules know nothing
+ * of.
  */
 function removePreviousDom(): void {
-  const { customElements } = globalThis;
-  if (!customElements || customElements !== Reflect.get(globalThis, SERVER_REGISTRY) || customElements instanceof ServerCustomElementRegistry) {
-    return;
-  }
-
   const { HTMLElement } = globalThis;
   for (let i = 0; i < HTML_ELEMENT_CLASSES.length; i++) {
     if (Reflect.get(globalThis, HTML_ELEMENT_CLASSES[i]) === HTMLElement) {
@@ -53,6 +66,11 @@ function removePreviousDom(): void {
  * already there, such as the one of a browser or of a DOM emulated by the tests, is kept; on the dev server, the ones of
  * the server DOM installed before Vite restarted are replaced.
  *
+ * An application built for production is refused in a process where another one, with its own copy of the packages,
+ * installed the server DOM: they would share the elements and what the packages keep on `globalThis`, and the pages of
+ * the second would get the services and the routes of the first. The dev server and the tests evaluate the packages of
+ * the same application again, and go on.
+ *
  * It must run before the modules of `@xaendar/core` and of the components are evaluated: the entry of the server calls
  * it first, and imports them afterwards, as it does with `loadSignals()`.
  *
@@ -67,10 +85,16 @@ function removePreviousDom(): void {
  * const { renderToString } = await import('@xaendar/ssr');
  * const { AppRootComponent } = await import('./app-root/app-root.xd.component');
  * ```
+ *
+ * @throws An `Error` when the process already renders another application.
  */
 export function loadServerDom(): void {
-  if (Reflect.get(globalThis, DEV_SERVER) === true) {
-    removePreviousDom();
+  if (hasPreviousDom()) {
+    if (Reflect.get(globalThis, DEV_SERVER) === true) {
+      removePreviousDom();
+    } else if (typeof __XAENDAR_DEV__ === 'boolean' && !__XAENDAR_DEV__) {
+      throw new Error('This process already renders another application built with @xaendar/ssr, whose elements, services and routes would mix with the ones of this one: run each application in a process, or in a worker thread, of its own');
+    }
   }
 
   if (!globalThis.customElements) {

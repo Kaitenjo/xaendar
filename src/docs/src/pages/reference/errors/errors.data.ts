@@ -1300,6 +1300,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'This process already renders another application built with @xaendar/ssr, whose elements, services and routes would mix with the ones of this one: run each application in a process, or in a worker thread, of its own',
+    page: 'tools/ssr/deployment'
+  },
+  {
+    phase: 'Runtime',
     message: 'ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module',
     page: 'tools/ssr/overview'
   },
