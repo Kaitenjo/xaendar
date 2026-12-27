@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { PackageJson } from 'type-fest';
+import type { PackageJson } from 'type-fest';
 
 /**
  * Path of the root `package.json`, whose version names the release. This script runs from the `schematics` directory.
@@ -154,6 +154,22 @@ function readChangedFiles(): string[] {
 }
 
 /**
+ * Asks `origin` for the commits some of its refs name: what a clone knows of them may be old, and the checkout of a run
+ * of GitHub started again points `origin/main` at the commit of the run, whatever was pushed since.
+ *
+ * @param refs - The full names of the refs.
+ * @returns The hash each ref names, by the name of the ref, of the ones `origin` holds.
+ */
+function readRemoteRefs(...refs: string[]): Map<string, string> {
+  try {
+    const lines = git('ls-remote', 'origin', ...refs).split('\n').filter(Boolean);
+    return new Map(lines.map(line => line.split('\t')).map(([hash, ref]) => [ref, hash]));
+  } catch (error) {
+    fail(`Cannot read ${refs[0]} from origin: ${(error as { stderr?: string }).stderr?.trim() || (error as Error).message}`);
+  }
+}
+
+/**
  * Reads the commit a tag names, in the local repository or else on `origin`: a release stopped after pushing its tag
  * may be finished from another clone, which has not fetched it.
  *
@@ -164,60 +180,73 @@ function readTagCommit(tag: string): string | undefined {
   try {
     return git('rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`);
   } catch {
-    let output: string;
-    try {
-      output = git('ls-remote', '--tags', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`);
-    } catch (error) {
-      fail(`Cannot read whether origin holds ${tag}, which a release stopped in another clone may have pushed: ${(error as { stderr?: string }).stderr?.trim() || (error as Error).message}`);
-    }
-
     // An annotated tag is listed twice, the second time with the commit it names (^{})
-    const refs = output.split('\n').filter(Boolean).map(line => line.split('\t'));
-    return (refs.find(([, ref]) => ref.endsWith('^{}')) ?? refs[0])?.[0];
+    const refs = readRemoteRefs(`refs/tags/${tag}`, `refs/tags/${tag}^{}`);
+    return refs.get(`refs/tags/${tag}^{}`) ?? refs.get(`refs/tags/${tag}`);
   }
 }
 
 /**
- * Checks, before anything changes, that a release can start: from `main`, since `commit-release` pushes the branch
- * checked out, and from a clean working tree, since it commits every tracked file changed (`git commit --all`) but no
- * new file, and the packages are built from the working tree: a new file git does not ignore counts as a change.
+ * Tells whether `HEAD` is the commit of a release: the one its tag names or, when its tag is still to be made, the one
+ * `commit-release` made.
  *
- * With `--bump=none`, which finishes a release stopped halfway, the release must be finished from its own commit: the
- * one its tag `xaendar--v<version>` names when the tag exists (locally or on `origin`), else the commit
- * `Release <version>` at `HEAD`, both with a clean working tree; or, when the release stopped before its commit, a
- * working tree changing only the files of the release (see {@link RELEASE_FILES}), every version `update-version` writes
- * being the one of the release: a release stopped while writing them would build packages of mixed versions (`deploy`
- * updates the lockfile when it lags). Otherwise the remaining packages of the version would be built from later commits
- * than the ones already published and tagged: a new version is released instead.
- *
- * Exits the process with code `1` when the release cannot start.
+ * @param version - The version of the release.
+ * @param tagCommit - The hash of the commit its tag names, if the tag exists.
+ * @returns `true` when it is.
  */
-function checkRelease(): void {
-  const bump = readBump();
-  const branch = readBranch();
-  if (branch !== RELEASE_BRANCH) {
-    fail(`A release is made from ${RELEASE_BRANCH}, which commit-release pushes: ${branch ? `the branch is ${branch}` : 'HEAD is detached'}`);
-  }
+function isReleaseCommit(version: string, tagCommit: string | undefined): boolean {
+  return tagCommit ? tagCommit === git('rev-parse', 'HEAD') : git('log', '-1', '--format=%s') === `Release ${version}`;
+}
 
+/**
+ * Checks that a new version can be released: from a clean working tree, since `commit-release` commits every tracked
+ * file changed (`git commit --all`) but no new file, and the packages are built from the working tree, where a new file
+ * git does not ignore counts as a change; and from the last commit `origin` has on `main`, since the push of the commit
+ * of the release would otherwise be rejected, once everything is built.
+ *
+ * On the commit of the previous release there is nothing new to release: started again there with a bump, a release
+ * stopped halfway would leave its version on npm for good with some of its packages only.
+ */
+function checkNewRelease(): void {
   const changed = readChangedFiles();
-  if (bump !== 'none') {
-    if (changed.length) {
-      fail(`A release starts from a clean working tree, since its commit holds every tracked file changed but no new file, and the build reads them all: commit, stash or remove ${changed.join(', ')}`);
-    }
-
-    console.log(`✅ The release starts from ${RELEASE_BRANCH}, with a clean working tree`);
-    return;
+  if (changed.length) {
+    fail(`A release starts from a clean working tree, since its commit holds every tracked file changed but no new file, and the build reads them all: commit, stash or remove ${changed.join(', ')}, or finish with --bump=none the release that changed them`);
   }
 
   const version = readVersion();
-  const tag = `xaendar--v${version}`;
-  const head = git('rev-parse', 'HEAD');
-  const tagCommit = readTagCommit(tag);
-  const committed = tagCommit !== undefined || git('log', '-1', '--format=%s') === `Release ${version}`;
-  if (tagCommit !== undefined && tagCommit !== head) {
-    fail(`${tag} names ${tagCommit}, not HEAD ${head}: ${RELEASE_BRANCH} moved on since the release of ${version} stopped, and its remaining packages would be built from later commits. Release a new version`);
+  if (isReleaseCommit(version, readTagCommit(`xaendar--v${version}`))) {
+    fail(`HEAD is the commit of the release ${version}, with nothing after it to release: --bump=none finishes it, if it stopped halfway`);
   }
 
+  const head = git('rev-parse', 'HEAD');
+  const branch = `refs/heads/${RELEASE_BRANCH}`;
+  const remoteHead = readRemoteRefs(branch).get(branch);
+  if (remoteHead !== head) {
+    fail(`${RELEASE_BRANCH} is at ${remoteHead} on origin, HEAD at ${head}: pull it, or push the commits it lacks. On GitHub start a new run, since one run again keeps its commit, with none if a release stopped halfway`);
+  }
+
+  console.log(`✅ The release starts from the last commit of ${RELEASE_BRANCH}, with a clean working tree`);
+}
+
+/**
+ * Checks that a release stopped halfway can be finished, which must be done from its own commit: the one its tag
+ * `xaendar--v<version>` names when the tag exists (locally or on `origin`), else the commit `Release <version>` at
+ * `HEAD`, both with a clean working tree; or, when the release stopped before its commit, a working tree changing only
+ * the files of the release (see {@link RELEASE_FILES}), every version `update-version` writes being the one of the
+ * release: a release stopped while writing them would build packages of mixed versions (`deploy` updates the lockfile
+ * when it lags). Otherwise the remaining packages of the version would be built from later commits than the ones
+ * already published and tagged: a new version is released instead.
+ */
+function checkStoppedRelease(): void {
+  const version = readVersion();
+  const tag = `xaendar--v${version}`;
+  const tagCommit = readTagCommit(tag);
+  const committed = isReleaseCommit(version, tagCommit);
+  if (tagCommit && !committed) {
+    fail(`${tag} names ${tagCommit}, not HEAD ${git('rev-parse', 'HEAD')}: ${RELEASE_BRANCH} moved on since the release of ${version} stopped, and its remaining packages would be built from later commits. Release a new version`);
+  }
+
+  const changed = readChangedFiles();
   if (committed && changed.length) {
     fail(`The release ${version} is committed at HEAD: commit, stash or remove ${changed.join(', ')}, which would go out with it uncommitted`);
   }
@@ -235,6 +264,27 @@ function checkRelease(): void {
   }
 
   console.log(`✅ The release ${version} is finished from its commit${committed ? '' : ', still to be made'}`);
+}
+
+/**
+ * Checks, before anything changes, that a release can start: from `main`, since `commit-release` pushes the branch
+ * checked out, and as {@link checkNewRelease} asks for a new version or, with `--bump=none`, as
+ * {@link checkStoppedRelease} does for one stopped halfway.
+ *
+ * Exits the process with code `1` when the release cannot start.
+ */
+function checkRelease(): void {
+  const bump = readBump();
+  const branch = readBranch();
+  if (branch !== RELEASE_BRANCH) {
+    fail(`A release is made from ${RELEASE_BRANCH}, which commit-release pushes: ${branch ? `the branch is ${branch}` : 'HEAD is detached'}`);
+  }
+
+  if (bump === 'none') {
+    checkStoppedRelease();
+  } else {
+    checkNewRelease();
+  }
 }
 
 checkRelease();

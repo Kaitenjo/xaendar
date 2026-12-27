@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -47,6 +47,16 @@ export type ReleaseRepository = {
    * one of `schematics/src`, given its name, or one of the repository, given its absolute path.
    */
   run: (script: string, args?: readonly string[]) => ScriptResult;
+
+  /**
+   * Runs git at the root and returns what it prints, trimmed.
+   */
+  git: (...args: string[]) => string;
+
+  /**
+   * Commits every file under a subject and returns the hash of the commit.
+   */
+  commit: (subject: string) => string;
 };
 
 /**
@@ -55,10 +65,11 @@ export type ReleaseRepository = {
 const folders: string[] = [];
 
 /**
- * Creates a repository in a temporary folder.
+ * Creates a repository in a temporary folder, on `main`, its files in a commit pushed to an `origin` of its own.
  *
- * Its scripts reach nothing of the machine: the `npm` they run is the program given, and no variable of Git comes from
- * the process of the tests, since the one of a hook would name the repository the hook runs for.
+ * Its scripts reach nothing of the machine: the `npm` they run is the program given, git reads a configuration of its
+ * own, and none of its variables comes from the process of the tests, since the ones of a hook name the repository the
+ * hook runs for.
  *
  * @param files - The files it holds, their content by their path from its root.
  * @param npm - The source of the program run as `npm`, a module; without it `npm` fails.
@@ -84,12 +95,32 @@ export function createRepository(files: Record<string, string>, npm = 'process.e
     write(path, files[path]);
   }
 
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
-  env['PATH'] = `${bin}${delimiter}${process.env['PATH']}`;
+  const gitConfig = join(folder, 'gitconfig');
+  writeFileSync(gitConfig, '[user]\n\tname = Release\n\temail = release@example.invalid\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n');
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))),
+    PATH: `${bin}${delimiter}${process.env['PATH']}`,
+    GIT_CONFIG_GLOBAL: gitConfig,
+    GIT_CONFIG_NOSYSTEM: '1'
+  };
+  const git: ReleaseRepository['git'] = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf-8', env, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const commit: ReleaseRepository['commit'] = subject => {
+    git('add', '--all');
+    git('commit', '--quiet', '--allow-empty', '--message', subject);
+    return git('rev-parse', 'HEAD');
+  };
+  const origin = join(folder, 'origin.git');
+  git('init', '--quiet', '--bare', origin);
+  git('init', '--quiet');
+  git('remote', 'add', 'origin', origin);
+  commit('The work so far');
+  git('push', '--quiet', 'origin', 'main');
 
   return {
     root,
     write,
+    git,
+    commit,
     read: path => readFileSync(join(root, path), 'utf-8'),
     run: (script, args = []) => {
       const { status, stdout, stderr } = spawnSync(process.execPath, [resolve(SCRIPTS_DIR, script), ...args], { cwd: join(root, 'schematics'), encoding: 'utf-8', env });
