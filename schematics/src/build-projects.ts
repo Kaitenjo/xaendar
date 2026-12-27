@@ -277,7 +277,7 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
   mkdirSync(workspace, { recursive: true });
   writeFileSync(resolve(workspace, 'xaendar.json'), JSON.stringify(config, null, 2), 'utf-8');
   try {
-    await runCliBuild(repositoryRoot, workspace);
+    await runCliBuild(repositoryRoot, workspace, '--libs');
     // Retried a few times while a file of the folder is still held (EBUSY, EPERM on Windows: an editor, an antivirus)
     rmSync(outDir, { recursive: true, force: true, maxRetries: 3 });
     mkdirSync(dirname(outDir), { recursive: true });
@@ -288,19 +288,19 @@ async function buildLibraryProject(projectPath: string, pkg: XaendarPackageJson)
 }
 
 /**
- * Runs `xd build --libs` from the sources of the CLI, with the `paths` of the repository, in a workspace: it holds no
- * application.
+ * Runs `xd build` from the sources of the CLI, with the `paths` of the repository.
  *
  * @param repositoryRoot - The root of the repository.
- * @param workspace - The folder of the workspace.
+ * @param project - The folder of an application or of a workspace.
+ * @param options - The options of the command: `--libs` for a workspace holding no application.
  * @returns A promise resolving once the build ends.
  * @throws If the build exits with an error.
  */
-function runCliBuild(repositoryRoot: string, workspace: string): Promise<void> {
+function runCliBuild(repositoryRoot: string, project: string, ...options: string[]): Promise<void> {
   const tsx = createRequire(import.meta.url).resolve('tsx/cli');
-  const args = [tsx, '--tsconfig', resolve(repositoryRoot, 'tsconfig.json'), resolve(repositoryRoot, 'packages/cli/src/index.ts'), 'build', '--libs'];
+  const args = [tsx, '--tsconfig', resolve(repositoryRoot, 'tsconfig.json'), resolve(repositoryRoot, 'packages/cli/src/index.ts'), 'build', ...options];
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, args, { cwd: workspace, stdio: 'inherit' });
+    const child = spawn(process.execPath, args, { cwd: project, stdio: 'inherit' });
     child.on('error', reject);
     child.on('close', code => code === 0 ? resolvePromise() : reject(new Error(`xd build exited with code ${code}`)));
   });
