@@ -114,7 +114,9 @@ export type PageHead = {
   /**
    * The structured data of the page (JSON-LD, what the search engines read of a product, an article, a breadcrumb):
    * each value is written as a `<script type="application/ld+json">` of the head, in place of the ones the document
-   * holds. The ones written for a page go with it, as its links and its metas.
+   * holds. The ones written for a page go with it, as its links and its metas. A `Content-Security-Policy` requiring
+   * Trusted Types lists the policy `xaendar#json-ld`: without it they are written all the same, and the browser reports
+   * a violation.
    *
    * @example
    * ```ts

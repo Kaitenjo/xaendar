@@ -851,7 +851,7 @@
       "links": "<p>The links of the head.</p>",
       "meta": "<p>The metas of the head.</p>",
       "dir": "<p>The <code>dir</code> of the <code>&lt;html&gt;</code> of the document, the direction of its text: <code>'rtl'</code> for a page in Arabic or Hebrew, next to its <code>lang</code>. Left as it is when not given.</p>",
-      "jsonLd": "<p>The structured data of the page (JSON-LD: what the search engines read of a product, an article, a breadcrumb). Each value is written as a <code>&lt;script type=\"application/ld+json\"&gt;</code> of the head, its <code>&lt;</code> escaped so that nothing it holds ends the script, in place of the ones the document holds; the ones written for a page go with it, as its links and its metas. On the server they are in the HTML of the page.</p>"
+      "jsonLd": "<p>The structured data of the page (JSON-LD: what the search engines read of a product, an article, a breadcrumb). Each value is written as a <code>&lt;script type=\"application/ld+json\"&gt;</code> of the head, its <code>&lt;</code> escaped so that nothing it holds ends the script, in place of the ones the document holds; the ones written for a page go with it, as its links and its metas. On the server they are in the HTML of the page. Where the <code>Content-Security-Policy</code> requires Trusted Types, its <code>trusted-types</code> lists the policy <code>xaendar#json-ld</code>: without it they are written all the same, and the browser reports a violation.</p>"
     },
     "usage": {
       "head": {

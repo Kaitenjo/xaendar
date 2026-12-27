@@ -2,6 +2,7 @@ import type { Router } from '../../models/router/router.model';
 import type { HeadContext, PageHead } from '../../types/page-head.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
+import { writeJsonLd } from '../../utils/json-ld-script/json-ld-script.utils';
 import { SITE_ORIGIN } from '../../utils/site-origin/site-origin.utils';
 
 /**
@@ -91,7 +92,7 @@ function headed(Base: typeof Router): typeof Router {
         }
 
         if (text !== undefined && element.textContent !== text) {
-          element.textContent = text;
+          writeJsonLd(element, text);
         }
 
         // Connected once whole: a link starts loading as soon as it is in the document, without the crossorigin or integrity written after

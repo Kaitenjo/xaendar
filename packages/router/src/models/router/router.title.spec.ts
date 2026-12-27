@@ -290,6 +290,25 @@ describe('Router head', () => {
     expect(document.head.querySelectorAll('link').length).toBe(3);
   });
 
+  it('writes the structured data in a page whose Trusted Types refuse a string as the text of a script', async () => {
+    Object.defineProperty(HTMLScriptElement.prototype, 'textContent', {
+      configurable: true,
+      get(this: HTMLScriptElement) {
+        return this.innerHTML;
+      },
+      set() {
+        throw new TypeError("This document requires 'TrustedScript' assignment.");
+      }
+    });
+    try {
+      const router = await start('/', withHead(({ path }) => ({ jsonLd: [{ path }] })));
+      expect(await router.navigate('/users')).toBe('done');
+      expect(document.head.querySelector('script')?.innerHTML).toBe('{"path":"/users"}');
+    } finally {
+      Reflect.deleteProperty(HTMLScriptElement.prototype, 'textContent');
+    }
+  });
+
   it('writes the structured data as JSON-LD scripts, in place of the ones of the document, the server\'s left as they are', async () => {
     const article = { '@context': 'https://schema.org', '@type': 'Article', headline: '</script><b>' };
     document.head.innerHTML = `<script type="text/plain">kept</script><script type="Application/LD+JSON">${JSON.stringify(article).replaceAll('<', '\\u003c')}</script><script type="application/ld+json">{"old":true}</script>`;
