@@ -51,4 +51,24 @@ describe('lexEventHandler', () => {
     const cursor = new LexerCursor('()"');
     expect(() => lexEventHandler(cursor, context)).toThrow('Event handler cannot be empty');
   });
+
+  it.each([
+    ['save', '(click)="save" calls no method: write a call, e.g. (click)="save()"'],
+    ['cart?.items.clear', '(click)="cart?.items.clear" calls no method: write a call, e.g. (click)="cart?.items.clear()"'],
+    ['handlers["save"]', '(click)="handlers["save"]" calls no method: write a call, e.g. (click)="save()"'],
+    ['items]', '(click)="items]" calls no method: write a call, e.g. (click)="save()"'],
+    ['count=0', '(click)="count=0" calls no method: write a call, e.g. (click)="save()"'],
+    ['', 'Event handler cannot be empty']
+  ])('throws at the quote closing the value %j, which calls nothing', (handler, error) => {
+    const cursor = new LexerCursor(`${handler}">\n  Save (now)`);
+    const event = { type: TokenType.EVENT as const, parts: ['click'] as [string], span: { start: 0, end: 9 } };
+
+    expect(() => lexEventHandler(cursor, { history: [], tokens: [event] })).toThrow(error);
+    expect(cursor.currentChar.index).toBe(handler.length - 1);
+  });
+
+  it('reads the double quotes of a key as part of the path of the method', () => {
+    const cursor = new LexerCursor('handlers["save"](e)"');
+    expect(lexEventHandler(cursor, context).tokens).toEqual([{ type: TokenType.EVENT_HANDLER, parts: ['handlers["save"]'] }]);
+  });
 });

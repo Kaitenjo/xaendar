@@ -1,4 +1,5 @@
 (click)="save(); close()"             [Lexer] Event must be included in Double Quotes
+(click)="save"                        [Lexer] (click)="save" calls no method: write a call, e.g. (click)="save()"
 (click)="() => save()"                [Lexer] Event handler cannot be empty
 (click)="count = 0"                   [Lexer] No spaces are allowed in event handler name
 (input)="save($event.target.value)"   Property 'value' does not exist on type 'EventTarget'.

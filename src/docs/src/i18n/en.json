@@ -4150,7 +4150,7 @@
         },
         "whatAHandlerCannot": {
           "title": "What a handler cannot contain",
-          "p1": "Assignments, arrow functions and more than one statement are rejected. The messages of the lexer do not always say why, so here they are, next to the handler that produces them:",
+          "p1": "Assignments, arrow functions, the name of a method without its parentheses and more than one statement are rejected. The messages of the lexer do not always say why, so here they are, next to the handler that produces them:",
           "p2": "Each of these has the same fix: a method of the component that does the work, called with the values it needs."
         },
         "edgeCases": {
@@ -6608,8 +6608,12 @@
       "fix": "Call a single method, and do the rest in the method."
     },
     "[Lexer] Event handler cannot be empty": {
-      "cause": "An arrow function as listener, such as (click)=\"() => go()\".",
+      "cause": "An arrow function as listener, such as (click)=\"() => go()\", or an empty value, (click)=\"\".",
       "fix": "Name a method: (click)=\"go()\"."
+    },
+    "[Lexer] (click)=\"save\" calls no method: write a call, e.g. (click)=\"save()\"": {
+      "cause": "The name of a method as listener, without its parentheses, as Vue and Svelte take one. An event of a template calls a method.",
+      "fix": "Add the parentheses, (click)=\"save()\", with $event among the arguments when the method reads the event: (click)=\"save($event)\"."
     },
     "[Lexer] No spaces are allowed in event handler name": {
       "cause": "An assignment as listener, such as (click)=\"open = true\".",

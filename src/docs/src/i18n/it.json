@@ -4150,7 +4150,7 @@
         },
         "whatAHandlerCannot": {
           "title": "Cosa non può contenere un handler",
-          "p1": "Assegnazioni, arrow function e più di un’istruzione vengono rifiutate. I messaggi del lexer non sempre dicono perché, quindi eccoli, accanto all’handler che li produce:",
+          "p1": "Assegnazioni, arrow function, il nome di un metodo senza le parentesi e più di un’istruzione vengono rifiutati. I messaggi del lexer non sempre dicono perché, quindi eccoli, accanto all’handler che li produce:",
           "p2": "Per tutti la soluzione è la stessa: un metodo del componente che fa il lavoro, chiamato con i valori di cui ha bisogno."
         },
         "edgeCases": {
@@ -6608,8 +6608,12 @@
       "fix": "Chiama un solo metodo, e fai il resto nel metodo."
     },
     "[Lexer] Event handler cannot be empty": {
-      "cause": "Una arrow function come listener, come (click)=\"() => go()\".",
+      "cause": "Una arrow function come listener, come (click)=\"() => go()\", o un valore vuoto, (click)=\"\".",
       "fix": "Indica un metodo: (click)=\"go()\"."
+    },
+    "[Lexer] (click)=\"save\" calls no method: write a call, e.g. (click)=\"save()\"": {
+      "cause": "Il nome di un metodo come listener, senza le parentesi, come lo prendono Vue e Svelte. Un evento di un template chiama un metodo.",
+      "fix": "Aggiungi le parentesi, (click)=\"save()\", con $event fra gli argomenti quando il metodo legge l’evento: (click)=\"save($event)\"."
     },
     "[Lexer] No spaces are allowed in event handler name": {
       "cause": "Un’assegnazione come listener, come (click)=\"open = true\".",

@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler"],
+  "en": "An event given a method without its parentheses, `(click)=\"save\"`, is reported on the name of the method, with the call to write, `(click)=\"save()\"`, and an empty one, `(click)=\"\"`, as empty: the error spoke of spaces in the name, at a place after the tag.",
+  "it": "Un evento a cui si dà un metodo senza parentesi, `(click)=\"save\"`, viene segnalato sul nome del metodo, con la chiamata da scrivere, `(click)=\"save()\"`, e uno vuoto, `(click)=\"\"`, come vuoto: l'errore parlava di spazi nel nome, in un punto dopo il tag."
+}

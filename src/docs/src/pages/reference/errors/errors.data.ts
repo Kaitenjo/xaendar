@@ -65,6 +65,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
+    message: '[Lexer] (click)="save" calls no method: write a call, e.g. (click)="save()"',
+    page: 'templates/events'
+  },
+  {
+    phase: 'Lexer',
     message: '[Lexer] No spaces are allowed in event handler name',
     page: 'templates/events'
   },

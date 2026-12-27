@@ -46,8 +46,13 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 ### `[Lexer] Event handler cannot be empty`
 
-- **Cause:** An arrow function as listener, such as (click)="() => go()".
+- **Cause:** An arrow function as listener, such as (click)="() => go()", or an empty value, (click)="".
 - **Fix:** Name a method: (click)="go()".
+
+### `[Lexer] (click)="save" calls no method: write a call, e.g. (click)="save()"`
+
+- **Cause:** The name of a method as listener, without its parentheses, as Vue and Svelte take one. An event of a template calls a method.
+- **Fix:** Add the parentheses, (click)="save()", with $event among the arguments when the method reads the event: (click)="save($event)".
 
 ### `[Lexer] No spaces are allowed in event handler name`
 
