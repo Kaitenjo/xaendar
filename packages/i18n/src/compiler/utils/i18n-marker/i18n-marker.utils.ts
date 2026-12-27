@@ -105,7 +105,7 @@ export function takeI18n({ tagName, attributes, conditionalBindings }: Extension
       }
 
       marked.add(key);
-      assertMarkedAttribute(tagName, name, key, attributes, span);
+      assertMarkedAttribute(tagName, name, key, attributes, conditionalBindings, span);
       i18nAttributes.push({ ...parseI18nValue(value, span), attribute });
     }
   }
@@ -124,14 +124,14 @@ export function takeI18n({ tagName, attributes, conditionalBindings }: Extension
  * @param name - The name of the marker, as written.
  * @param key - The name of the attribute it marks, as the parser of the browser reads it (see `readAttributeName`).
  * @param attributes - The attributes of the element, the markers removed.
+ * @param conditionalBindings - The conditional bindings of the element, any branch of which may apply with the attribute.
  * @param span - The span of the marker.
  * @throws If the element writes no such attribute, or it is bound or written without a value, or the browser runs or
  *   applies its value (`onclick`, `srcdoc`, the `sandbox` of an `<iframe>`).
  */
-function assertMarkedAttribute(tagName: string, name: string, key: string, attributes: readonly AttributeNode[], span: Span): void {
-  const read = (name: string): string | undefined => attributes.find(({ name: other, value }) => readAttributeName(other) === name.toLowerCase() && typeof value === 'string')?.value as string | undefined;
+function assertMarkedAttribute(tagName: string, name: string, key: string, attributes: readonly AttributeNode[], conditionalBindings: readonly ConditionalBindingNode[], span: Span): void {
   // N.B. Deliberate: not on a custom element, where the name may be the one of an input holding a text (`on-label`)
-  if (!tagName.includes('-') && (describeUnsafeAttribute(key) ?? describeUnsafeElementAttribute(tagName, key, { getAttribute: read }))) {
+  if (!tagName.includes('-') && (describeUnsafeAttribute(key) || isUnsafeWith(tagName, key, attributes, conditionalBindings))) {
     throw new Error(`${name} marks the attribute ${key} of <${tagName}>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone`, { cause: span });
   }
 
@@ -147,6 +147,23 @@ function assertMarkedAttribute(tagName: string, name: string, key: string, attri
 
   const [{ value }] = written;
   throw new Error(`${name} marks the attribute ${attribute} of <${tagName}>, whose ${typeof value === 'string' ? 'value is missing' : 'value is bound to an expression'}: the message is the static text of the attribute, e.g. ${attribute}="Close"`, { cause: span });
+}
+
+/**
+ * Tells whether the browser runs or applies the value of an attribute of an element for one of its static attributes, or
+ * one a branch of its conditional bindings writes, nested branches included: the `to` of a `<set>` one of whose branches
+ * writes `attributeName="href"`.
+ *
+ * @param tagName - The tag name of the element.
+ * @param key - The name of the attribute.
+ * @param attributes - The attributes of the element, or of a branch.
+ * @param conditionalBindings - The conditional bindings of the element, or of a branch.
+ * @returns `true` for such an attribute.
+ */
+function isUnsafeWith(tagName: string, key: string, attributes: readonly AttributeNode[], conditionalBindings: readonly ConditionalBindingNode[]): boolean {
+  const read = (name: string): string | undefined => attributes.find(({ name: written, attribute = written, value }) => readAttributeName(attribute) === name.toLowerCase() && typeof value === 'string')?.value as string | undefined;
+  return describeUnsafeElementAttribute(tagName, key, { getAttribute: read }) !== undefined
+    || conditionalBindings.some(({ branches }) => branches.some(branch => isUnsafeWith(tagName, key, branch.attributes, branch.conditionalBindings)));
 }
 
 /**

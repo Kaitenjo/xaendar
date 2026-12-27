@@ -392,7 +392,11 @@ describe('typeCheckElement', () => {
         ['the page of a refresh', '<meta http-equiv="refresh" content="{ page }" />', 'Binding content writes the page a refresh of the <meta> goes to'],
         ['a value of an SVG animation whose branch animates an href', '<set @if (on) { attributeName="href" to="{ url }" } />', 'Binding to writes into href a value of the application'],
         ['a value of an SVG animation a nested branch makes animate an href', '<set to="{ url }" @if (on) { @switch (mode) { @case (1) { attributeName="href" } } } />', 'Binding to writes into href a value of the application'],
-        ['the page of a refresh a branch writes', '<meta content="{ page }" @if (on) { http-equiv="refresh" } />', 'Binding content writes the page a refresh of the <meta> goes to']
+        ['the page of a refresh a branch writes', '<meta content="{ page }" @if (on) { http-equiv="refresh" } />', 'Binding content writes the page a refresh of the <meta> goes to'],
+        ['a value of an SVG animation another conditional binding makes animate an href', '<set @if (on) { attributeName="href" } @if (url) { to="{ url }" } />', 'Binding to writes into href a value of the application'],
+        ['a value of an SVG animation written before the one making it animate an href', '<animate @if (url) { values="{ url }" } @switch (mode) { @case (1) { attributeName="opacity" } @case (2) { attributeName="xlink:href" } } />', 'Binding values writes into xlink:href a value of the application'],
+        ['a value of an SVG animation nested branches of one branch make animate an href', '<set @if (on) { @if (a) { attr.attributeName="href" } @if (b) { to="{ url }" } } @else { to="#a" } />', 'Binding to writes into href a value of the application'],
+        ['the page of a refresh another conditional binding writes', '<meta @if (on) { http-equiv="refresh" } @if (page) { content="{ page }" } />', 'Binding content writes the page a refresh of the <meta> goes to']
       ])('rejects a value bound to %s', (_description, template, message) => {
         expect(() => run(template, metadata({ label: new ComponentPropertyMetadata('label', 'string') }))).toThrow(message);
       });
@@ -402,6 +406,8 @@ describe('typeCheckElement', () => {
         expect(text(run('<animate attributeName="opacity" to="{ level }" />'))).toEqual(['root.level;']);
         expect(text(run('<meta name="theme" content="{ theme }" />'))).toEqual(['root.theme;']);
         expect(() => run('<set @if (on) { attributeName="opacity" to="{ level }" } @else { attributeName="href" to="#a" } />')).not.toThrow();
+        expect(() => run('<set @if (on) { @if (a) { attributeName="opacity" } @if (b) { to="{ level }" } } @else { attributeName="href" to="#a" } @if (c) { fill="freeze" } />')).not.toThrow();
+        expect(text(run('<my-el data-level="{ level }"></my-el>', metadata({ label: new ComponentPropertyMetadata('label', 'string') })))).toEqual(['root.level;']);
         expect(() => run('<my-el onToggle="{ handler }"></my-el>', metadata({ onToggle: new ComponentPropertyMetadata('onToggle', 'string') }))).not.toThrow();
 
         const context = new TypeCheckContext();

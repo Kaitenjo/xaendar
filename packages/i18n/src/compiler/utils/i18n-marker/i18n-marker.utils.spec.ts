@@ -63,13 +63,16 @@ describe('takeI18n', () => {
     '<button i18n.onclick onclick="go()">x</button>',
     '<iframe i18n.srcdoc srcdoc="<p>x</p>"></iframe>',
     '<iframe i18n.sandbox sandbox="allow-forms"></iframe>',
-    '<meta http-equiv="refresh" i18n.content content="0;url=/en" />'
+    '<meta http-equiv="refresh" i18n.content content="0;url=/en" />',
+    '<set attr.attributeName="href" i18n.to to="#a" />',
+    '<set i18n.to to="#a" @if (on) { fill="freeze" @switch (mode) { @case (1) { attributeName="href" } } } />'
   ])('refuses an attribute the browser runs or applies: %s', template => {
     expect(() => parseElement(template)).toThrow('which is not a text for a page to show');
   });
 
   it('marks the content of a <meta>, and an input of a component named like a listener', () => {
     expect(getI18nData(parseElement('<meta name="description" i18n.content content="Teas" />'))?.i18nAttributes).toHaveLength(1);
+    expect(getI18nData(parseElement('<animate i18n.to to="Red" @if (on) { attributeName="fill" } />'))?.i18nAttributes).toHaveLength(1);
     expect(getI18nData(parseElement('<x-toggle i18n.on-label on-label="On" />'))?.i18nAttributes).toHaveLength(1);
   });
 
