@@ -330,6 +330,60 @@ describe('_for', () => {
     expect(forFn).toHaveBeenCalledTimes(4);
   });
 
+  it('matches the rows of any change with the keys of the items, the repeated ones by occurrence, creating and destroying only the difference', async () => {
+    const { entries, forFn, parent, change } = setup([]);
+    const keysOf = () => entries.filter(entry => parent.contains(entry[HEADER + ALL_VARIABLES.used.length] as Node)).map(entry => String(entry[HEADER])).sort();
+    let previous = new Array<string>();
+    // A fixed sequence of numbers looking random, so that a failure repeats
+    let seed = 7;
+    const next = (limit: number) => (seed = seed * 48271 % 2147483647) % limit;
+    for (let step = 0; step < 200; step++) {
+      const list = previous.slice();
+      for (let edit = next(4); edit >= 0; edit--) {
+        next(2) ? list.splice(next(list.length + 1), next(3)) : list.splice(next(list.length + 1), 0, 'abcdef'[next(6)]);
+      }
+
+      const left = list.slice();
+      let kept = 0;
+      for (let i = 0; i < previous.length; i++) {
+        const index = left.indexOf(previous[i]);
+        if (index !== -1) {
+          left.splice(index, 1);
+          kept++;
+        }
+      }
+
+      forFn.mockClear();
+      await change(list);
+
+      expect(nodeTexts(parent)).toEqual([...list, 'for']);
+      expect(keysOf()).toEqual(list.toSorted());
+      expect(forFn).toHaveBeenCalledTimes(list.length - kept);
+      previous = list;
+    }
+  });
+
+  it('puts in a Map only the rows between the ones whose keys stay at the start and at the end of the list, none when one is added or removed', async () => {
+    const { change, texts } = setup(['a', 'b', 'c', 'd', 'e']);
+    const set = vi.spyOn(Map.prototype, 'set');
+    const written = async (items: string[]) => {
+      set.mockClear();
+      await change(items);
+      expect(texts()).toEqual(items);
+      // happy-dom writes in its own ones, under longer keys
+      return new Set(set.mock.calls.map(call => call[0]).filter(key => typeof key === 'string' && key.length === 1));
+    };
+
+    try {
+      expect(await written(['a', 'b', 'c', 'd', 'e', 'f'])).toEqual(new Set());
+      expect(await written(['a', 'b', 'd', 'e', 'f'])).toEqual(new Set());
+      expect(await written(['z', 'a', 'b', 'd', 'e', 'f'])).toEqual(new Set());
+      expect(await written(['z', 'b', 'a', 'd', 'e', 'f'])).toEqual(new Set(['a', 'b']));
+    } finally {
+      set.mockRestore();
+    }
+  });
+
   it('keeps no node of the items once a run has moved and created them', async () => {
     const { texts, change } = setup(['a', 'b', 'c']);
 

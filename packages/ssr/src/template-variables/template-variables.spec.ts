@@ -677,7 +677,7 @@ describe('the containers of the blocks', () => {
    */
   const rowsOf = (...names: string[]): Row[] => names.map((name, id) => ({ id, name }));
 
-  it('gives each occurrence of a key repeated its own row, reusing the rows of the occurrences kept in their order', async () => {
+  it('gives each occurrence of a key repeated its own row, reusing the rows of the occurrences kept in their order, the first and the last ones where they are', async () => {
     const { element, root } = await mount(listTemplate, List, ['rows']);
     element.rows.set(rowsOf('a', 'b', 'a'));
     await flush();
@@ -687,13 +687,14 @@ describe('the containers of the blocks', () => {
     await flush();
 
     expect(texts(root, 'li')).toEqual(['0', '1', '2', '3']);
-    expect(Array.from(root.querySelectorAll('li')).slice(0, 3)).toEqual([firstA, secondA, b]);
+    const rows = Array.from(root.querySelectorAll('li'));
+    expect(rows.toSpliced(1, 1)).toEqual([firstA, b, secondA]);
     expect(childrenOf(scopeOf(element))).toHaveLength(4);
 
     element.rows.set(rowsOf('b', 'a'));
     await flush();
 
-    expect(Array.from(root.querySelectorAll('li'))).toEqual([b, firstA]);
+    expect(Array.from(root.querySelectorAll('li'))).toEqual([b, secondA]);
     expect(childrenOf(scopeOf(element))).toHaveLength(2);
   });
 

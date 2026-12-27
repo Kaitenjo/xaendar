@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Updating a long list rendered by a `@for` takes less time and memory when most rows stay where they are, as when a row is added or removed, or the same rows come back from the server: what an update looks up is only what changed between them.",
+  "it": "Aggiornare una lista lunga renderizzata da un `@for` richiede meno tempo e memoria quando la maggior parte delle righe resta al suo posto, come quando una riga viene aggiunta o tolta, o le stesse righe tornano dal server: un aggiornamento cerca solo ciò che è cambiato in mezzo a loro."
+}

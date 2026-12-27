@@ -34,6 +34,11 @@ const NO_ROWS: readonly _Context[] = /* @__PURE__ */ Object.freeze([]);
 const NO_KEYS: ReadonlyArray<string | number> = /* @__PURE__ */ Object.freeze([]);
 
 /**
+ * What {@link matchRows} writes in place of the next row of the key of a row an item reuses.
+ */
+const MATCHED = -2;
+
+/**
  * The first node, in DOM order, of the item whose bounds {@link findItemBounds} found last, `null` when it renders none.
  *
  * N.B. Deliberate, to save memory: rendering is synchronous, so the bounds of an item travel through two variables of
@@ -266,17 +271,9 @@ function renderContent(context: _Context, config: ForConfig, container: number, 
  * two of them, not every row between them. Where the browser has no `moveBefore`, the row holding the focus is one of
  * those staying (see {@link focusedRow}).
  *
- * A key repeated in the items has a row per occurrence: the n-th occurrence of a key reuses the row of its n-th
- * occurrence in the previous run, and the occurrences beyond its new count are destroyed.
- *
  * When no row is kept, the ones of the new items are rendered in order, as in the first run (see
  * {@link replaceContent}). The content of the `@empty`, while it is shown, is destroyed once there are items, and
  * rendered again, before the anchor, once there are none: it stays as it is while there are none.
- *
- * N.B. Deliberate, to save memory: the rows to reuse are found through a `Map` of this run, by key, holding the index of
- * the first occurrence of each key, and a second one, created only when a key repeats, holding the others: both are dropped once
- * the rows are reconciled, and the container keeps only the new rows and keys, arrays of their exact length. Do not keep
- * a `Map` in the container between two runs, nor build the arrays with `push`.
  *
  * @param parentContext - The context holding the `@for`.
  * @param config - The `@for`.
@@ -306,36 +303,12 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
 
   const oldRows = shownKeys ? parentContext[container + CONTENT] as _Context[] : NO_ROWS;
   const oldKeys = shownKeys ?? NO_KEYS;
-  const occurrences = countOccurrences(newKeys);
-  const oldOccurrences = countOccurrences(oldKeys);
-  // The indexes of the rows kept, by key: the first occurrence of each key, then the following ones of a key repeated
-  const firsts = new Map<string | number, number>();
-  let repeated: Map<string | number, number[]> | null = null;
-
-  // The rows of the keys gone, and of the occurrences of a key beyond its new count, are destroyed
-  for (let i = 0; i < oldRows.length; i++) {
-    const key = oldKeys[i];
-    const occurrence = oldOccurrences.indexes[i];
-    if (occurrence >= (occurrences.counts.get(key) ?? 0)) {
-      clear(oldRows[i], true, parentContext);
-    } else if (occurrence === 0) {
-      firsts.set(key, i);
-    } else {
-      repeated ??= new Map();
-      const others = repeated.get(key);
-      others ? others.push(i) : repeated.set(key, [i]);
-    }
-  }
-
-  // The index of the previous row of each item, -1 for a new one: still increasing, the rows kept are in order
-  const sources = new Int32Array(items.length);
+  const sources = matchRows(parentContext, oldRows, oldKeys, newKeys);
+  // Still increasing, the rows kept are in order; still -1, there are none
   let previous = -1;
   let ordered = true;
-  for (let i = 0; i < items.length; i++) {
-    const key = newKeys[i];
-    const occurrence = occurrences.indexes[i];
-    const source = (occurrence === 0 ? firsts.get(key) : repeated?.get(key)?.[occurrence - 1]) ?? -1;
-    sources[i] = source;
+  for (let i = 0; i < sources.length; i++) {
+    const source = sources[i];
     if (source !== -1) {
       ordered &&= source > previous;
       previous = source;
@@ -399,6 +372,68 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   lastNode = null;
   parentContext[container + CONTENT] = rows;
   parentContext[container + KEYS] = newKeys;
+}
+
+/**
+ * Finds the row of the previous run each item reuses, by key, and destroys the ones no item does.
+ *
+ * The keys equal at the start and at the end of both lists are matched by position; only the rows between them are
+ * matched by key. A key repeated in the items has a row per occurrence: between the rows matched by position, its
+ * occurrences reuse the rows of the key in order, and the rows beyond their count are destroyed.
+ *
+ * N.B. Deliberate, to save memory: most updates change a few rows next to each other (one added, one removed, new items
+ * under the same keys), so no `Map` holds the whole list at each of them: the one of a run holds the rows between those
+ * matched by position alone, only when there are both rows and items there, and is dropped with it, and the container
+ * keeps the new rows and keys, arrays of their exact length. Do not keep a `Map` in the container between two runs, nor
+ * build the arrays with `push`.
+ *
+ * @param parentContext - The context holding the `@for`.
+ * @param oldRows - The rows of the previous run.
+ * @param oldKeys - Their keys.
+ * @param newKeys - The key of each item.
+ * @returns For each item, the index of its row among the previous ones, -1 for a new one.
+ */
+function matchRows(parentContext: _Context, oldRows: readonly _Context[], oldKeys: ReadonlyArray<string | number>, newKeys: ReadonlyArray<string | number>): Int32Array {
+  const sources = new Int32Array(newKeys.length).fill(-1);
+  let start = 0;
+  let oldEnd = oldKeys.length;
+  let newEnd = newKeys.length;
+  while (start < oldEnd && start < newEnd && oldKeys[start] === newKeys[start]) {
+    sources[start] = start++;
+  }
+
+  while (start < oldEnd && start < newEnd && oldKeys[oldEnd - 1] === newKeys[newEnd - 1]) {
+    sources[--newEnd] = --oldEnd;
+  }
+
+  // For each row between them, the index of the next one with its key, -1 for the last one, MATCHED once it is reused
+  let following: Int32Array | null = null;
+  if (start < oldEnd && start < newEnd) {
+    following = new Int32Array(oldEnd - start);
+    // The first row of each key no item reuses yet
+    const firsts = new Map<string | number, number>();
+    for (let i = oldEnd - 1; i >= start; i--) {
+      following[i - start] = firsts.get(oldKeys[i]) ?? -1;
+      firsts.set(oldKeys[i], i);
+    }
+
+    for (let i = start; i < newEnd; i++) {
+      const source = firsts.get(newKeys[i]) ?? -1;
+      if (source !== -1) {
+        sources[i] = source;
+        firsts.set(newKeys[i], following[source - start]);
+        following[source - start] = MATCHED;
+      }
+    }
+  }
+
+  for (let i = start; i < oldEnd; i++) {
+    if (following?.[i - start] !== MATCHED) {
+      clear(oldRows[i], true, parentContext);
+    }
+  }
+
+  return sources;
 }
 
 /**
@@ -578,23 +613,6 @@ function stayingRows(sources: Int32Array, held: number): Uint8Array {
   }
 
   return staying;
-}
-
-/**
- * Numbers the occurrences of each key: a key may be repeated in the items, and each occurrence keeps its own entry.
- *
- * @param keys - The keys of the items, in order.
- * @returns For each item, the index of its occurrence among the items with the same key, and the count of the occurrences of each key.
- */
-function countOccurrences(keys: ReadonlyArray<string | number>): { indexes: number[], counts: Map<string | number, number> } {
-  const counts = new Map<string | number, number>();
-  const indexes = keys.map(key => {
-    const occurrence = counts.get(key) ?? 0;
-    counts.set(key, occurrence + 1);
-    return occurrence;
-  });
-
-  return { indexes, counts };
 }
 
 /**
