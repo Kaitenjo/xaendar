@@ -214,7 +214,7 @@
   },
   "PositiveInteger": {
     "summary": "Resolves to a number literal type when it is an integer of zero or more, to <code>never</code> otherwise.",
-    "description": "<p>Reads the number as a string and rejects it when it contains a <code>-</code> or a <code>.</code>, with <a href=\"/en/reference/api/types/ContainsChar\"><code>ContainsChar</code></a>: negative numbers and decimals become <code>never</code>. Zero is accepted: <code>PositiveInteger&lt;0&gt;</code> is <code>0</code>.</p><p>As the type of a parameter, it rejects at compile time the literals that are not valid counts. Only literals are checked: for <code>number</code> the result is <code>number</code>. <a href=\"/en/reference/api/types/TupleOfLength\"><code>TupleOfLength</code></a> checks its length with it, and the cursors of the compiler the number of characters their <code>peek</code> reads.</p>",
+    "description": "<p>Reads the number as a string and rejects it when it contains a <code>-</code> or a <code>.</code>, with <a href=\"/en/reference/api/types/ContainsChar\"><code>ContainsChar</code></a>: negative numbers and decimals become <code>never</code>. Zero is accepted: <code>PositiveInteger&lt;0&gt;</code> is <code>0</code>.</p><p>As the type of a parameter, it rejects at compile time the literals that are not valid counts. Each number of a union is checked on its own: <code>PositiveInteger&lt;2 | -1&gt;</code> is <code>2</code>. Only literals are checked: for <code>number</code> the result is <code>number</code>. <a href=\"/en/reference/api/types/TupleOfLength\"><code>TupleOfLength</code></a> checks its length with it, and the cursors of the compiler the number of characters their <code>peek</code> reads.</p>",
     "usage": {
       "checkingACount": {
         "title": "Checking a count",
@@ -224,10 +224,10 @@
   },
   "RequireOne": {
     "summary": "Makes at least one of some keys of an object type required.",
-    "description": "<p>The result is a union with one member per key of <code>Keys</code>: in each, that key is required and the other keys of <code>Keys</code> are optional. The keys outside <code>Keys</code> keep their modifiers. An object fits when at least one of the keys is set, to a value other than <code>undefined</code>.</p><p>It suits an object of options that are optional one by one, when an empty object makes no sense: a search by id, by email or by both. Its hover lists the <code>Pick</code>s it is made of: wrapped in <a href=\"/en/reference/api/types/Beautify\"><code>Beautify</code></a>, it shows the union of object types.</p>",
+    "description": "<p>The result is a union with one member per key of <code>Keys</code>: in each, that key is required and the other keys of <code>Keys</code> are optional. The keys outside <code>Keys</code> keep their modifiers. An object fits when at least one of the keys is set, to a value other than <code>undefined</code>.</p><p>It suits an object of options that are optional one by one, when an empty object makes no sense: a search by id, by email or by both. Its hover lists the <code>Omit</code>s and the <code>Pick</code>s it is made of: wrapped in <a href=\"/en/reference/api/types/Beautify\"><code>Beautify</code></a>, it shows the union of object types.</p>",
     "members": {
-      "T": "<p>The object type.</p>",
-      "Keys": "<p>The keys of which at least one is required, every key of <code>T</code> by default. A key that <code>T</code> already requires satisfies the condition alone, so when <code>T</code> has one, list the optional keys here: <code>RequireOne&lt;Search, 'id' | 'email'&gt;</code>.</p>"
+      "T": "<p>The object type, or a union of object types, such as options told apart by their <code>kind</code>. Each member of the union is taken on its own: an object needs one of the <code>Keys</code> its member has, and a member having none of them accepts no object.</p>",
+      "Keys": "<p>The keys of which at least one is required, every key of <code>T</code> by default (<code>KeysOf&lt;T&gt;</code>: for a union, the keys of all its members). A key that <code>T</code> already requires satisfies the condition alone, so when <code>T</code> has one, list the optional keys here: <code>RequireOne&lt;Search, 'id' | 'email'&gt;</code>.</p>"
     },
     "usage": {
       "requiringOne": {
@@ -238,7 +238,7 @@
   },
   "TupleOfLength": {
     "summary": "A tuple of <code>Length</code> elements, all of type <code>TupleType</code>.",
-    "description": "<p><code>TupleOfLength&lt;3, string&gt;</code> is <code>[string, string, string]</code>; <code>TupleType</code> defaults to <code>number</code>. The tuple is built one element at a time in <code>Acc</code>, a parameter to leave out, so the length is limited by the recursion of TypeScript: up to 999 elements.</p><p><code>Length</code> goes through <a href=\"/en/reference/api/types/PositiveInteger\"><code>PositiveInteger</code></a>: a negative or a decimal literal gives <code>never</code>, and <code>0</code> gives the empty tuple. With <code>number</code>, which is not a literal, the result is the empty tuple too.</p>",
+    "description": "<p><code>TupleOfLength&lt;3, string&gt;</code> is <code>[string, string, string]</code>; <code>TupleType</code> defaults to <code>number</code>. The tuple is built one element at a time in <code>Acc</code>, a parameter to leave out, so the length is limited by the recursion of TypeScript: up to 999 elements.</p><p><code>Length</code> goes through <a href=\"/en/reference/api/types/PositiveInteger\"><code>PositiveInteger</code></a>: a negative or a decimal literal gives <code>never</code>, and <code>0</code> gives the empty tuple. A union of lengths gives a union of tuples: <code>TupleOfLength&lt;1 | 2&gt;</code> is <code>[number] | [number, number]</code>. With <code>number</code>, which is not a literal, the length is not known and the result is an array, <code>TupleType[]</code>.</p>",
     "usage": {
       "fixedLength": {
         "title": "Fixed-length results",

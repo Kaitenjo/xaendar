@@ -234,25 +234,29 @@ export const TYPES_API: ApiPackage = {
       name: 'PositiveInteger',
       kind: 'type',
       signature: `type PositiveInteger<Value extends number> =
-  ContainsChar<\`\${Value}\`, '-'> extends true
-    ? never
-    : ContainsChar<\`\${Value}\`, '.'> extends true
+  Value extends unknown
+    ? ContainsChar<\`\${Value}\`, '-' | '.'> extends true
       ? never
-      : Value;`,
+      : Value
+    : never;`,
       usage: [{ key: 'checkingACount', snippets: [POSITIVE_INTEGER] }]
     },
     {
       name: 'RequireOne',
       kind: 'type',
-      signature: `type RequireOne<T extends Object, Keys extends keyof T = keyof T> =
-  Pick<T, Exclude<keyof T, Keys>> &
+      signature: `type RequireOne<T extends Object, Keys extends KeysOf<T> = KeysOf<T>> =
   {
-    [K in Keys]-?: Required<Pick<T, K>> &
-      Partial<Pick<T, Exclude<Keys, K>>>
-  }[Keys];`,
+    [K in Keys]: T extends unknown
+      ? K extends keyof T
+        ? Omit<T, Keys> &
+          Required<Pick<T, K>> &
+          Partial<Pick<T, Exclude<Keys & keyof T, K>>>
+        : never
+      : never
+  }[Keys] & {};`,
       members: [
         { name: 'T', group: 'parameters', signature: 'T extends Object' },
-        { name: 'Keys', group: 'parameters', signature: 'Keys extends keyof T = keyof T' }
+        { name: 'Keys', group: 'parameters', signature: 'Keys extends KeysOf<T> = KeysOf<T>' }
       ],
       usage: [{ key: 'requiringOne', snippets: [REQUIRE_ONE] }]
     },
@@ -263,11 +267,13 @@ export const TYPES_API: ApiPackage = {
   Length extends number,
   TupleType = number,
   Acc extends TupleType[] = []
-> = PositiveInteger<Length> extends never
-      ? never
-      : Acc['length'] extends Length
-        ? Acc
-        : TupleOfLength<Length, TupleType, [...Acc, TupleType]>;`,
+> = Length extends PositiveInteger<Length>
+      ? \`\${number}\` extends \`\${Length}\`
+        ? TupleType[]
+        : Acc['length'] extends Length
+          ? Acc
+          : TupleOfLength<Length, TupleType, [...Acc, TupleType]>
+      : never;`,
       usage: [{ key: 'fixedLength', snippets: [TUPLE_OF_LENGTH] }]
     }
   ]

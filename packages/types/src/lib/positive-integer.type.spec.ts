@@ -12,6 +12,11 @@ describe('PositiveInteger', () => {
     expectTypeOf<PositiveInteger<1.5>>().toBeNever();
   });
 
+  it('checks each number of a union on its own', () => {
+    expectTypeOf<PositiveInteger<2 | -1 | 1.5>>().toEqualTypeOf<2>();
+    expectTypeOf<PositiveInteger<0 | 3>>().toEqualTypeOf<0 | 3>();
+  });
+
   it('leaves `number`, which is not a literal, as it is', () => {
     expectTypeOf<PositiveInteger<number>>().toEqualTypeOf<number>();
   });

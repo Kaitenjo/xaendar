@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "types"
+  ],
+  "en": "`PositiveInteger`, `TupleOfLength` and `RequireOne` of `@xaendar/types` take each member of a union on its own: `PositiveInteger<2 | -1>` is `2`, so a negative number coming from a condition is refused, `TupleOfLength<2 | 3>` is a tuple of two or of three elements instead of always two, and `RequireOne` accepts the options of a union told apart by a key such as `kind`. `TupleOfLength<number>` is an array instead of the empty tuple.",
+  "it": "`PositiveInteger`, `TupleOfLength` e `RequireOne` di `@xaendar/types` considerano ogni membro di un'unione da solo: `PositiveInteger<2 | -1>` è `2`, quindi un numero negativo che arriva da una condizione viene rifiutato, `TupleOfLength<2 | 3>` è una tupla di due o di tre elementi invece che sempre di due, e `RequireOne` accetta le opzioni di un'unione distinte da una chiave come `kind`. `TupleOfLength<number>` è un array invece della tupla vuota."
+}

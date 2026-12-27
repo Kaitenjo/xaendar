@@ -214,7 +214,7 @@
   },
   "PositiveInteger": {
     "summary": "Si risolve in un tipo numero letterale quando è un intero maggiore o uguale a zero, altrimenti in <code>never</code>.",
-    "description": "<p>Legge il numero come stringa e lo rifiuta quando contiene un <code>-</code> o un <code>.</code>, con <a href=\"/it/reference/api/types/ContainsChar\"><code>ContainsChar</code></a>: i numeri negativi e i decimali diventano <code>never</code>. Lo zero è accettato: <code>PositiveInteger&lt;0&gt;</code> è <code>0</code>.</p><p>Come tipo di un parametro, rifiuta in compilazione i letterali che non sono conteggi validi. Vengono controllati solo i letterali: per <code>number</code> il risultato è <code>number</code>. <a href=\"/it/reference/api/types/TupleOfLength\"><code>TupleOfLength</code></a> verifica con esso la sua lunghezza, e i cursori del compilatore il numero di caratteri che legge il loro <code>peek</code>.</p>",
+    "description": "<p>Legge il numero come stringa e lo rifiuta quando contiene un <code>-</code> o un <code>.</code>, con <a href=\"/it/reference/api/types/ContainsChar\"><code>ContainsChar</code></a>: i numeri negativi e i decimali diventano <code>never</code>. Lo zero è accettato: <code>PositiveInteger&lt;0&gt;</code> è <code>0</code>.</p><p>Come tipo di un parametro, rifiuta in compilazione i letterali che non sono conteggi validi. Ogni numero di un’unione viene controllato da solo: <code>PositiveInteger&lt;2 | -1&gt;</code> è <code>2</code>. Vengono controllati solo i letterali: per <code>number</code> il risultato è <code>number</code>. <a href=\"/it/reference/api/types/TupleOfLength\"><code>TupleOfLength</code></a> verifica con esso la sua lunghezza, e i cursori del compilatore il numero di caratteri che legge il loro <code>peek</code>.</p>",
     "usage": {
       "checkingACount": {
         "title": "Verificare un conteggio",
@@ -224,10 +224,10 @@
   },
   "RequireOne": {
     "summary": "Rende obbligatoria almeno una tra alcune chiavi di un tipo oggetto.",
-    "description": "<p>Il risultato è un’unione con un membro per ogni chiave di <code>Keys</code>: in ognuno quella chiave è obbligatoria e le altre chiavi di <code>Keys</code> sono opzionali. Le chiavi fuori da <code>Keys</code> mantengono i loro modificatori. Un oggetto è assegnabile quando almeno una delle chiavi è impostata, a un valore diverso da <code>undefined</code>.</p><p>È adatto a un oggetto di opzioni facoltative una per una, quando un oggetto vuoto non ha senso: una ricerca per id, per email o per entrambi. Il suo hover elenca i <code>Pick</code> di cui è fatto: racchiuso in <a href=\"/it/reference/api/types/Beautify\"><code>Beautify</code></a>, mostra l’unione di tipi oggetto.</p>",
+    "description": "<p>Il risultato è un’unione con un membro per ogni chiave di <code>Keys</code>: in ognuno quella chiave è obbligatoria e le altre chiavi di <code>Keys</code> sono opzionali. Le chiavi fuori da <code>Keys</code> mantengono i loro modificatori. Un oggetto è assegnabile quando almeno una delle chiavi è impostata, a un valore diverso da <code>undefined</code>.</p><p>È adatto a un oggetto di opzioni facoltative una per una, quando un oggetto vuoto non ha senso: una ricerca per id, per email o per entrambi. Il suo hover elenca gli <code>Omit</code> e i <code>Pick</code> di cui è fatto: racchiuso in <a href=\"/it/reference/api/types/Beautify\"><code>Beautify</code></a>, mostra l’unione di tipi oggetto.</p>",
     "members": {
-      "T": "<p>Il tipo oggetto.</p>",
-      "Keys": "<p>Le chiavi di cui almeno una è obbligatoria, di default tutte le chiavi di <code>T</code>. Una chiave che <code>T</code> già richiede soddisfa da sola la condizione, quindi quando <code>T</code> ne ha una, elenca qui le chiavi opzionali: <code>RequireOne&lt;Search, 'id' | 'email'&gt;</code>.</p>"
+      "T": "<p>Il tipo oggetto, o un’unione di tipi oggetto, come opzioni distinte dal loro <code>kind</code>. Ogni membro dell’unione viene considerato da solo: a un oggetto serve una delle <code>Keys</code> presenti nel suo membro, e un membro che non ne ha nessuna non accetta alcun oggetto.</p>",
+      "Keys": "<p>Le chiavi di cui almeno una è obbligatoria, di default tutte le chiavi di <code>T</code> (<code>KeysOf&lt;T&gt;</code>: per un’unione, le chiavi di tutti i suoi membri). Una chiave che <code>T</code> già richiede soddisfa da sola la condizione, quindi quando <code>T</code> ne ha una, elenca qui le chiavi opzionali: <code>RequireOne&lt;Search, 'id' | 'email'&gt;</code>.</p>"
     },
     "usage": {
       "requiringOne": {
@@ -238,7 +238,7 @@
   },
   "TupleOfLength": {
     "summary": "Una tupla di <code>Length</code> elementi, tutti di tipo <code>TupleType</code>.",
-    "description": "<p><code>TupleOfLength&lt;3, string&gt;</code> è <code>[string, string, string]</code>; <code>TupleType</code> è <code>number</code> di default. La tupla viene costruita un elemento alla volta in <code>Acc</code>, un parametro da non passare, quindi la lunghezza è limitata dalla ricorsione di TypeScript: fino a 999 elementi.</p><p><code>Length</code> passa per <a href=\"/it/reference/api/types/PositiveInteger\"><code>PositiveInteger</code></a>: un letterale negativo o decimale dà <code>never</code>, e <code>0</code> dà la tupla vuota. Con <code>number</code>, che non è un letterale, il risultato è anch’esso la tupla vuota.</p>",
+    "description": "<p><code>TupleOfLength&lt;3, string&gt;</code> è <code>[string, string, string]</code>; <code>TupleType</code> è <code>number</code> di default. La tupla viene costruita un elemento alla volta in <code>Acc</code>, un parametro da non passare, quindi la lunghezza è limitata dalla ricorsione di TypeScript: fino a 999 elementi.</p><p><code>Length</code> passa per <a href=\"/it/reference/api/types/PositiveInteger\"><code>PositiveInteger</code></a>: un letterale negativo o decimale dà <code>never</code>, e <code>0</code> dà la tupla vuota. Un’unione di lunghezze dà un’unione di tuple: <code>TupleOfLength&lt;1 | 2&gt;</code> è <code>[number] | [number, number]</code>. Con <code>number</code>, che non è un letterale, la lunghezza non è nota e il risultato è un array, <code>TupleType[]</code>.</p>",
     "usage": {
       "fixedLength": {
         "title": "Risultati di lunghezza fissa",
