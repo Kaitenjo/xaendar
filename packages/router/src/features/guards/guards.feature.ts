@@ -710,7 +710,7 @@ export function guarded(Base: typeof Router): typeof Router {
      * @throws {TypeError} For an URL that is not an absolute `http:` or `https:` one, as the error of the routes.
      */
     protected _leave(run: Run, target: string): Allowed {
-      const url = URL.parse(target);
+      const url = URL.canParse(target) ? new URL(target) : undefined;
       if (!url || !/^https?:$/.test(url.protocol)) {
         throw new Blamed(undefined, new TypeError(`@xaendar/router: a guard redirects out of the application to an absolute http: or https: URL, not ${JSON.stringify(target)}`), {});
       }

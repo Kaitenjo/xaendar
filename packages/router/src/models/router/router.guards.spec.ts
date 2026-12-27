@@ -348,6 +348,8 @@ describe('Router guards', () => {
       // as a browser, which tells the Navigation API about the document it is asked for
       const assign = vi.spyOn(location, 'assign').mockImplementation(url => void navigation.navigate(String(url)));
       const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
+      // Chrome 125, the oldest supported, has no URL.parse
+      vi.spyOn(URL, 'parse').mockImplementation(() => { throw new TypeError('URL.parse is not a function'); });
       const sso: CanActivate = ({ request }) => open || request !== undefined || { url: 'https://id.example.com/login' };
       const routes: Route[] = [
         { path: '', component: HomePage },
