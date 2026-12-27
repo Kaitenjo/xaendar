@@ -202,6 +202,17 @@ export const DISPOSED = Symbol.for('xaendar.disposed');
 export const DEV_SERVER = Symbol.for('xaendar.devServer');
 
 /**
+ * The key of the node a lookup goes on from in place of the parent of an element, on the elements `@xaendar/directives`
+ * adds elsewhere in the page to show what a component renders or opens: the holder of a `@@portal` (the place of the
+ * element in its template), the dialog of `openDialog` (its owner). On `globalThis` it is `true` once an element holds it
+ * (see {@link ownersGiven}).
+ *
+ * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
+ * from the other.
+ */
+export const OWNER: unique symbol = Symbol.for('xaendar.owner');
+
+/**
  * Runs a function, as the server runs component code in the runtime of its page (see {@link connected}).
  */
 type Runner = <Result>(fn: () => Result) => Result;
@@ -319,6 +330,16 @@ let forgottenValues: WeakSet<object> | null = null;
  * so that the lookups of an application giving none read no property more per level.
  */
 let linkedLookup: ((node: InjectionNode, token: Token<unknown>, merge: boolean | undefined) => unknown) | null = null;
+
+/**
+ * Whether an element of the page may hold the node the lookups go on from (see {@link OWNER}), read on `globalThis` as
+ * each walk up the tree starts (see {@link checkOwners}) until it is.
+ *
+ * N.B. Deliberate, for the time of a lookup: most applications open no portal and no dialog, and reading the key, or the
+ * name, of every node a lookup passes by takes it from a quarter to twice longer in the three engines. Do not read it on
+ * the nodes before it is `true`.
+ */
+let ownersGiven = false;
 
 /**
  * Starts the root of a document (see {@link startRoot}): `null` until {@link provideRootInitializer} is called, by
@@ -735,10 +756,10 @@ export function resetRoot(): void {
  *
  * A Xaendar component calls it in its `onDestroy`; any other element when it knows it will not be used again, since
  * an element disconnected may be moved and connected again. An element removed while it waits for its initializers (see
- * {@link waitForInitializers}), whose class is told nothing, calls it by itself. The injector out of the DOM given to a node (see
- * {@link provideOn}) is not the node's: disposing of the node leaves it as it is. Given an injector out of the DOM, it
- * disposes of its values only, the nodes it is given to keeping it: `[Symbol.dispose]()` of the injector unlinks them
- * too.
+ * {@link waitForInitializers}), whose class is told nothing, calls it by itself. The injector out of the DOM given to a
+ * node (see {@link provideOn}) is not the node's: disposing of the node leaves it as it is. Given an injector out of the
+ * DOM, it disposes of its values only, the nodes it is given to keeping it: `[Symbol.dispose]()` of the injector unlinks
+ * them too.
  *
  * @param node - The node, or an injector out of the DOM (see {@link createInjector}).
  * @throws What a `[Symbol.dispose]()` throws, once every value is disposed of: an `AggregateError` when several throw.
@@ -1188,6 +1209,7 @@ function notConnected(name: string, token: Token<unknown>): Error {
  * @throws When no provider gives a token that is not optional, or when its value depends on itself.
  */
 function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unknown {
+  checkOwners();
   if (flags & MERGE) {
     return lookupMerged(node, token, flags);
   }
@@ -1579,13 +1601,15 @@ function startRoot(root: InjectionNode, run: Runner = runDirectly): Promise<void
  * started, if it holds initializers.
  *
  * N.B. Deliberate: only a host of a shadow root is waited for, since a custom element never defined, a tag kept as a
- * container, has none, and would keep the injectors below it from starting for good.
+ * container, has none, and would keep the injectors below it from starting for good. The holder of a `@@portal` has one
+ * and is never defined: {@link isPending} leaves it out.
  *
  * @param node - The node.
  * @returns Whether the injector above is over (see {@link Started}), `undefined` when there is none.
  * @throws What an initializer of the root called at once throws.
  */
 function aboveOf(node: InjectionNode): Started | undefined {
+  checkOwners();
   let top = node;
   let current = parentOf(node);
   while (current) {
@@ -1594,13 +1618,8 @@ function aboveOf(node: InjectionNode): Started | undefined {
       return started;
     }
 
-    const { localName } = current;
-    // The name first: a form and a document, which give their elements by name before their own properties, have none like it
-    if (isCustomName(localName) && current.shadowRoot) {
-      const registry = current.customElementRegistry ?? globalThis.customElements;
-      if (!registry.get(localName)) {
-        return registry.whenDefined(localName).then(() => aboveOf(node) ?? true);
-      }
+    if (current.shadowRoot && isPending(current)) {
+      return registryOf(current)!.whenDefined(current.localName!).then(() => aboveOf(node) ?? true);
     }
 
     top = current;
@@ -2080,9 +2099,8 @@ function notFound(node: InjectionNode, token: Token<unknown>, flags: number): un
 function findUndefinedAncestor(node: InjectionNode): string | undefined {
   let current = parentOf(node);
   while (current) {
-    const { localName } = current;
-    if (isCustomName(localName) && !(current.customElementRegistry ?? globalThis.customElements)?.get(localName)) {
-      return localName;
+    if (isPending(current)) {
+      return current.localName;
     }
 
     current = parentOf(current);
@@ -2103,11 +2121,12 @@ function findUndefinedAncestor(node: InjectionNode): string | undefined {
  */
 function watchUndefinedAncestors(node: InjectionNode, start: InjectionNode | null, end: InjectionNode | null, token: Token<unknown>): void {
   for (let current = start; current && current !== end; current = parentOf(current)) {
-    const { localName } = current;
-    const registry = current.customElementRegistry ?? globalThis.customElements;
-    if (!isCustomName(localName) || !registry || registry.get(localName)) {
+    const registry = registryOf(current);
+    if (!registry || !isPending(current)) {
       continue;
     }
+
+    const localName = current.localName!;
 
     // Text alone is kept until the definition, once for all the elements injecting the token alike: never a node
     const message = `${describe(node)} injected ${nameOf(token)} before <${localName}>, which provides it, was defined: it did not get its value, and keeps the one found further up, or none. Define <${localName}> before the elements inside it, or inject the value once it is defined (customElements.whenDefined)`;
@@ -2126,17 +2145,34 @@ function watchUndefinedAncestors(node: InjectionNode, start: InjectionNode | nul
 }
 
 /**
- * Tells whether the `localName` of a node is one of a custom element.
+ * Tells whether a node is a custom element whose class is not defined yet. The holder of a `@@portal`, never defined, is
+ * not one (see {@link OWNER}).
  *
- * @param localName - The `localName`: of a form and of a document, any element named after it, which hides their own.
- * @returns Whether it is a name with a hyphen.
+ * N.B. The type of the name is read first: a form and a document give their elements by name before their own properties,
+ * so an element of the page may be their `localName`.
+ *
+ * @param node - The node.
+ * @returns Whether its class is still to be defined.
  */
-function isCustomName(localName: unknown): localName is string {
-  return typeof localName === 'string' && localName.includes('-');
+function isPending(node: InjectionNode): boolean {
+  const { localName } = node;
+  return typeof localName === 'string' && localName.includes('-') && !node[OWNER] && !registryOf(node)?.get(localName);
 }
 
 /**
- * Gives the node the lookup goes on from: the parent of a node, the host of a shadow root.
+ * Gives the registry defining a custom element: the one of its tree, else the global one.
+ *
+ * @param node - The element.
+ * @returns The registry, `undefined` where there is none.
+ */
+function registryOf(node: InjectionNode): CustomElementRegistry | undefined {
+  return node.customElementRegistry ?? globalThis.customElements;
+}
+
+/**
+ * Gives the node the lookup goes on from: the parent of a node, the host of a shadow root. From a dialog of `openDialog`
+ * it is the element opening it, and from the holder of a `@@portal` the place its content is written in (see
+ * {@link OWNER}).
  *
  * N.B. The parent in the tree the node is declared in, not the slot showing it: an element projected into a component
  * finds the providers of the component, not the ones of the elements around the slot in its shadow root.
@@ -2145,6 +2181,10 @@ function isCustomName(localName: unknown): localName is string {
  * @returns The node, `null` at the top of a tree.
  */
 function parentOf(node: InjectionNode): InjectionNode | null {
+  if (ownersGiven && node[OWNER]) {
+    return node[OWNER];
+  }
+
   const parent = unshadowed(node, 'parentNode', PARENT_NODE) as InjectionNode | null | undefined;
   if (parent) {
     return parent;
@@ -2160,6 +2200,14 @@ function parentOf(node: InjectionNode): InjectionNode | null {
   // element named after it
   const { localName } = node;
   return SERVER && typeof localName === 'string' && localName !== 'form' ? node.parentNode ?? null : null;
+}
+
+/**
+ * Reads whether an element of the page may hold the node the lookups go on from (see {@link ownersGiven}), called as a
+ * walk up the tree starts.
+ */
+function checkOwners(): void {
+  ownersGiven ||= (globalThis as Record<symbol, unknown>)[OWNER] === true;
 }
 
 /**
@@ -2573,6 +2621,7 @@ export function inspectProviders(node: Node): ProviderLevel[] {
   const levels = new Array<ProviderLevel>();
   const known = new Set<Token<unknown>>();
   const injectors = new Set<InjectionNode>();
+  checkOwners();
   let top = node as InjectionNode;
   for (let current: InjectionNode | null = top; current && !isDocument(current); current = parentOf(current)) {
     top = current;

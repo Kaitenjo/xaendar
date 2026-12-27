@@ -67,6 +67,31 @@ describe('openPortal', () => {
     expect(openPortal(document.body.appendChild(document.createElement('p')), target).holder.shadowRoot!.adoptedStyleSheets).toEqual([holderSheet]);
   });
 
+  it('makes the content find the services from the place it is written in, also while it leaves', () => {
+    const OWNER = Symbol.for('xaendar.owner');
+    const { root, element } = renderInComponent();
+    const portal = openPortal(element, document.body);
+    const holder = portal.holder as unknown as Record<symbol, unknown>;
+    expect(holder[OWNER]).toBe(portal.placeholder);
+    expect((globalThis as Record<symbol, unknown>)[OWNER]).toBe(true);
+
+    _releasePlacedNode(element);
+    closePortal(element, portal);
+
+    expect(portal.placeholder.parentNode).toBeNull();
+    expect(holder[OWNER]).toBe(root);
+  });
+
+  it('keeps the place of the content as it leaves when nothing holds it any more', () => {
+    const { root, element } = renderInComponent();
+    const portal = openPortal(element, document.body);
+    root.replaceChildren();
+    _releasePlacedNode(element);
+    closePortal(element, portal);
+
+    expect((portal.holder as unknown as Record<symbol, unknown>)[Symbol.for('xaendar.owner')]).toBe(portal.placeholder);
+  });
+
   it('moves the element with moveBefore where the browser has it, so that its components stay connected', () => {
     const { element } = renderInComponent();
     const moveBefore = vi.fn(function (this: ParentNode, node: Node) {

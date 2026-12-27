@@ -1,5 +1,6 @@
 import { _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
 import type { OpenPortal } from '../../types/open-portal.type';
+import { lookUpFrom } from '../lookup-owner/lookup-owner.utils';
 
 /**
  * The tag of the element holding the content a portal moves: a plain element, never defined, whose shadow root adopts
@@ -20,7 +21,8 @@ let holderSheet: CSSStyleSheet | undefined;
  * Moves an element into a target elsewhere in the DOM (see `@@portal`), inside a holder whose shadow root adopts the
  * stylesheets of the shadow root the element was rendered in: the rules of the component keep applying to it, as they
  * apply to nothing else of the target. The element keeps its bindings, its listeners and its effects, which refer to it
- * and not to its place, and the components it holds keep their state.
+ * and not to its place, and the components it holds keep their state, and find the services of `@xaendar/di` from the
+ * place the element is written in.
  *
  * A comment takes the place of the element, and the holder stands for it in the scope of its template (`_placeNode` of
  * core): clearing the scope removes the holder as it removes the nodes in place, once the element left (`onLeave`).
@@ -37,6 +39,7 @@ export function openPortal(element: Element, target: Element): OpenPortal {
   root.adoptedStyleSheets = source instanceof ShadowRoot ? [holderSheet].concat(source.adoptedStyleSheets) : [holderSheet];
   const placeholder = document.createComment('portal');
   element.parentNode?.insertBefore(placeholder, element);
+  lookUpFrom(holder, placeholder);
   target.append(holder);
   move(root, element);
   _placeNode(element, holder);
@@ -60,6 +63,9 @@ export function closePortal(element: Element, { holder, placeholder }: OpenPorta
     }
 
     detach(holder);
+  } else if (placeholder.parentNode) {
+    // The content leaving, after its exit animation, goes on finding the services of the component
+    lookUpFrom(holder, placeholder.parentNode);
   }
 
   detach(placeholder);

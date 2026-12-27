@@ -1,4 +1,4 @@
-import type { DEFERRED, INITIALIZED, LINK, LINKED, STATE } from '../utils/injector/injector.utils';
+import type { DEFERRED, INITIALIZED, LINK, LINKED, OWNER, STATE } from '../utils/injector/injector.utils';
 import type { InjectorLink } from './injector-link.type';
 
 /**
@@ -18,6 +18,11 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    * The element a shadow root is attached to.
    */
   readonly host?: InjectionNode | null;
+  /**
+   * The node the lookups go on from in place of its parent, for a dialog of `openDialog` and the holder of a `@@portal`
+   * (see `OWNER` of `injector.utils`).
+   */
+  readonly [OWNER]?: InjectionNode;
   /**
    * The values the providers of the node created (see `STATE` of `injector.utils`).
    */

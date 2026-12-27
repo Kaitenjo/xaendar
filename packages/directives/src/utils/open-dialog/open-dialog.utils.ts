@@ -6,12 +6,15 @@ import type { DialogOptions } from '../../types/dialog-options.type';
 import type { DialogValue } from '../../types/dialog-value.type';
 import { readAnimationTimes } from '../css-animation/css-animation.utils';
 import { findInitialFocus } from '../initial-focus/initial-focus.utils';
+import { lookUpFrom } from '../lookup-owner/lookup-owner.utils';
 
 /**
  * Shows a component in a modal `<dialog>` of the browser, at the end of the body, and waits for its answer: the value the
  * component dispatches with its `closed` event, which closes the dialog. The first element of the component with
  * `autofocus`, or the first one the Tab key reaches, gets the focus; the browser keeps it inside, makes the rest of the
  * page inert and gives the focus back.
+ *
+ * The component finds the services of `@xaendar/di` its owner finds, the ones the owner provides included.
  *
  * The component is destroyed once the dialog is closed, after the transition or the animation its exit runs, if any. The
  * dialog an owner leaving the page closes is removed at once. The stylesheet of the document styles the dialog and its
@@ -42,8 +45,9 @@ import { findInitialFocus } from '../initial-focus/initial-focus.utils';
 export async function openDialog<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: DialogOptions<Component, Directives> = {}): Promise<DialogValue<Component> | undefined> {
   const { label, dialogClass, closedBy, directives, ...creation } = options;
   const { owner } = creation;
+  const opener = owner instanceof HTMLElement ? owner : owner?.element;
   // Left during an `await` before the call, the page of the owner shows nothing over the one in its place
-  if (owner && !(owner instanceof HTMLElement ? owner : owner.element).isConnected) {
+  if (opener && !opener.isConnected) {
     return undefined;
   }
 
@@ -61,6 +65,10 @@ export async function openDialog<Component extends CustomElement, const Directiv
     if (!('closedBy' in dialog)) {
       closeWithoutClosedBy(dialog, closedBy);
     }
+  }
+
+  if (opener) {
+    lookUpFrom(dialog, opener);
   }
 
   document.body.append(dialog);

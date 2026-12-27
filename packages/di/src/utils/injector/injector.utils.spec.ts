@@ -5,7 +5,7 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { CONNECTED, defineClassProviders, defineRootClass, DEV_SERVER, DISPOSED, disposeProviders, INITIALIZED, inject, injectInto, isForgotten, MERGE, OPTIONAL, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
+import { CONNECTED, defineClassProviders, defineRootClass, DEV_SERVER, DISPOSED, disposeProviders, INITIALIZED, inject, injectInto, inspectProviders, isForgotten, MERGE, OPTIONAL, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
 
 // `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -52,6 +52,13 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) {
     await Promise.resolve();
   }
+}
+
+/**
+ * A promise with the functions settling it.
+ */
+function deferred(): PromiseWithResolvers<void> {
+  return Promise.withResolvers<void>();
 }
 
 class Counter {
@@ -248,6 +255,36 @@ describe('providers', () => {
     } finally {
       delete (document as { nodeType?: unknown }).nodeType;
       delete (document as { parentNode?: unknown }).parentNode;
+    }
+  });
+
+  it('looks up from the owner of an element added elsewhere in the page, once one has it', async () => {
+    const LIST = new DIToken<readonly string[]>('list');
+    const OWNER = Symbol.for('xaendar.owner');
+    const loaded = deferred();
+    const order = new Array<string>();
+    const page = connect([{ token: API_URL, value: 'page' }, { token: LIST, value: ['page'] }, provideInitializer(() => loaded.promise)]);
+    const place = page.attachShadow({ mode: 'open' }).appendChild(document.createComment('portal'));
+    // The holder of a portal, never defined, whose shadow root holds the content
+    const holder = document.body.appendChild(document.createElement('xd-portal'));
+    (holder as unknown as Record<symbol, Node>)[OWNER] = place;
+    const content = holder.attachShadow({ mode: 'open' });
+    const inside = child(content);
+    try {
+      expect(inject(inside, API_URL, { optional: true })).toBeUndefined();
+      (globalThis as Record<symbol, unknown>)[OWNER] = true;
+      expect(inject(inside, API_URL)).toBe('page');
+      expect(inject(inside, API_URL, { skipSelf: true })).toBe('page');
+      expect(inject(inside, LIST, { merge: true })).toEqual(['page']);
+      expect(inspectProviders(inside).map(({ node }) => node)).toEqual([page]);
+      expect(() => inject(inside, new DIToken('missing'))).toThrow(/^No provider of DIToken\(missing\) for <div>$/);
+      connect([provideInitializer(() => order.push('inside'))], content);
+      expect(order).toEqual([]);
+      loaded.resolve();
+      await flush();
+      expect(order).toEqual(['inside']);
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[OWNER];
     }
   });
 
@@ -935,13 +972,6 @@ describe('injectInto', () => {
 describe('provideInitializer', () => {
   class Store {
     public readonly log = new Array<string>();
-  }
-
-  /**
-   * A promise with the functions settling it.
-   */
-  function deferred(): PromiseWithResolvers<void> {
-    return Promise.withResolvers<void>();
   }
 
   /**

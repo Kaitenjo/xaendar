@@ -198,6 +198,19 @@ describe('openDialog', () => {
     expect(destroyed).toEqual([]);
   });
 
+  it('makes its component find the services of its owner, a component or the element of a directive', async () => {
+    const OWNER = Symbol.for('xaendar.owner');
+    const { element } = createComponent(OwnerComponent, { target: document.body, directives: [MarkDirective] });
+    for (const owner of [element, MarkDirective.last, undefined]) {
+      const answer = openDialog(ConfirmComponent, { owner });
+      expect((dialogOf() as unknown as Record<symbol, unknown>)[OWNER]).toBe(owner && element);
+      dialogOf().close();
+      await answer;
+    }
+
+    expect((globalThis as Record<symbol, unknown>)[OWNER]).toBe(true);
+  });
+
   it('keeps the dialog closed, inert, until its exit ends, having answered already', async () => {
     const answer = openDialog(ConfirmComponent);
     const dialog = dialogOf();
