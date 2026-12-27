@@ -19,7 +19,7 @@ computed<T>(fn: () => T, { equals? }?): Computed<T>
 computed<T>(fn: (previous: T | undefined) => T, { equals?, writable: true }): WritableComputed<T>
 ```
 
-A signal derived from others, evaluated lazily and cached until a dependency changes. With `writable: true` it can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` read when it was set holds another value (`Object.is`), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Three signals instead of one: only where the value is set.
+A signal derived from others, evaluated lazily and cached until a dependency changes. With `writable: true` it can also be set (Angular's `linkedSignal`): the value set is read until a signal `fn` reads changes (a resource or a `debounced` too), then `fn` runs again, receiving the previous value (set or derived, `undefined` at first) to keep a choice while still valid. Three signals instead of one: only where the value is set.
 
 ### effect (function)
 

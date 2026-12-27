@@ -9,6 +9,8 @@ await vi.hoisted(async () => {
 const { computed } = await import('./computed');
 const { signal } = await import('../signal/signal');
 const { effect } = await import('../effect/effect');
+const { fromExternal } = await import('../from-external/from-external');
+const { resource } = await import('../resource/resource');
 
 const flushMicrotasks = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
@@ -171,14 +173,102 @@ describe('computed writable', () => {
     dispose();
   });
 
-  it('keeps the value set while the signals the callback read hold the same values', () => {
+  it('drops the value set when a signal the callback reads changed, back to the value it held included', () => {
     const source = signal(1);
     const value = computed(() => source() * 2, { writable: true });
     value.set(10);
+    source.set(1);
+    expect(value()).toBe(10);
+
     source.set(2);
     source.set(1);
+    expect(value()).toBe(2);
+  });
 
-    expect(value()).toBe(10);
+  it('drops the value set when an object the callback reads was changed in place', () => {
+    const items = signal(['a'], { equals: () => false });
+    const last = computed(() => items().at(-1), { writable: true });
+    last.set('mine');
+    items().push('b');
+    items.set(items());
+
+    expect(last()).toBe('b');
+  });
+
+  it('drops the value set when a resource the callback reads loaded another value', async () => {
+    const id = signal(1);
+    const user = resource(() => id(), async ({ params }) => ({ name: `user ${params}` }));
+    const name = computed(() => user()?.name, { writable: true });
+    await vi.waitFor(() => expect(name()).toBe('user 1'));
+    name.set('edited');
+    expect(name()).toBe('edited');
+
+    id.set(2);
+    await vi.waitFor(() => expect(user()?.name).toBe('user 2'));
+    expect(name()).toBe('user 2');
+  });
+
+  it('drops the value set when another writable computed the callback reads is set, for an effect too', async () => {
+    const region = computed(() => 'Lazio', { writable: true });
+    const city = computed<string>(() => region() === 'Lazio' ? 'Roma' : 'Milano', { writable: true });
+    const seen = new Array<string>();
+    const dispose = effect(() => {
+      seen.push(`${region()}/${city()}`);
+    });
+    city.set('Latina');
+    await flushMicrotasks();
+    region.set('Lombardia');
+    await flushMicrotasks();
+
+    expect(seen).toEqual(['Lazio/Roma', 'Lazio/Latina', 'Lombardia/Milano']);
+    dispose();
+  });
+
+  it('drops the value set when a signal following a source gives another value', async () => {
+    let held = 1;
+    let tell: (() => void) | undefined;
+    const followed = fromExternal(notify => {
+      tell = notify;
+      return () => undefined;
+    }, () => held);
+    const copy = computed(() => followed(), { writable: true });
+    const dispose = effect(() => {
+      copy();
+    });
+    await flushMicrotasks();
+    copy.set(10);
+    expect(copy()).toBe(10);
+
+    held = 2;
+    tell?.();
+    expect(copy()).toBe(2);
+    dispose();
+  });
+
+  it('sets a value derived from thousands of signals running the callback no more than once', () => {
+    const prices = Array.from({ length: 2000 }, (_, i) => signal(i));
+    const runs = vi.fn(() => prices.reduce((sum, price) => sum + price(), 0));
+    const total = computed(runs, { writable: true });
+    total();
+    total.set(1);
+    total.set(2);
+    expect([total(), total()]).toEqual([2, 2]);
+    expect(runs).toHaveBeenCalledTimes(1);
+
+    prices[0].set(1);
+    expect(total()).toBe(1999001);
+    expect(runs).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the value set over an error of the callback while nothing watches it and another signal changes', () => {
+    const other = signal(1);
+    const value = computed((): number => {
+      throw new Error('failed');
+    }, { writable: true });
+    value.set(3);
+    other.set(2);
+
+    expect(value()).toBe(3);
   });
 
   it('keeps the value set while a computed signal the callback reads throws the same error', () => {

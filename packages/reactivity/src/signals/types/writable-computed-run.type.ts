@@ -1,5 +1,3 @@
-import type { WritableComputedOverride } from './writable-computed-override.type';
-
 /**
  * The state of a writable computed signal, which its getter gives when called with `WRITABLE_RUN`.
  *
@@ -11,13 +9,13 @@ export type WritableComputedRun<Value> = {
    */
   value: Value | undefined;
   /**
-   * The value set, read until a signal the callback read then changes: `undefined` when none is set, or once dropped.
+   * Whether `value` was set after the last run of the callback, which drops it.
    */
-  override: WritableComputedOverride<Value> | undefined;
+  overridden: boolean;
   /**
-   * The signal running the callback.
+   * The signal running the callback, never throwing: it gives an object standing for the error of the callback.
    */
-  readonly source: Signal.Computed<Value>;
+  readonly source: Signal.Computed<unknown>;
   /**
    * The signal set at every write, so that the signal the getter reads runs again.
    */
