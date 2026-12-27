@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "internals"],
+  "en": "An application no longer ships the expression checking the names of the custom elements, which only the build and the server use: about 200 bytes less (150 with gzip) in each one.",
+  "it": "Un'applicazione non contiene più l'espressione che controlla i nomi dei custom element, usata solo dalla build e dal server: circa 200 byte in meno (150 con gzip) in ognuna."
+}

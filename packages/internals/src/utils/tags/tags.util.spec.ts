@@ -79,6 +79,13 @@ describe('isValidCustomElementName()', () => {
       expect(isValidCustomElementName('')).toBe(false);
     });
 
+    it('should refuse a name of many hyphens in a time linear in their number', () => {
+      const started = process.cpuUsage();
+
+      expect(isValidCustomElementName(`a${'-'.repeat(50_000)}!`, false)).toBe(false);
+      expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+    });
+
     it('logs an error containing "is not a valid custom element name"', () => {
       isValidCustomElementName('InvalidTag');
       expect(console.error).toHaveBeenCalledWith(expect.stringContaining('is not a valid custom element name'));
