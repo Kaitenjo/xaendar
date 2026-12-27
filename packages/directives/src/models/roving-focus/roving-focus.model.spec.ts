@@ -13,10 +13,11 @@ type RovingFocus = InstanceType<typeof RovingFocus>;
 const OPTIONS: RovingFocusOptions = { items: ROVING_FOCUS_ITEMS, orientation: 'vertical', wrap: true };
 
 /**
- * Creates a container in the body holding the HTML given, and the roving tabindex of it.
+ * Creates a container in the body holding the HTML given, with the attributes given, and the roving tabindex of it.
  */
-function create(html: string, options: Partial<RovingFocusOptions> = {}) {
+function create(html: string, options: Partial<RovingFocusOptions> = {}, attributes: Record<string, string> = {}) {
   const container = document.body.appendChild(document.createElement('div'));
+  Object.entries(attributes).forEach(([name, value]) => container.setAttribute(name, value));
   container.innerHTML = html;
   const roving = new RovingFocus(container, { ...OPTIONS, ...options });
   return { container, roving };
@@ -46,6 +47,7 @@ const THREE = '<button role="tab" id="a">a</button><button role="tab" id="b">b</
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
 describe('RovingFocus', () => {
@@ -215,6 +217,64 @@ describe('RovingFocus', () => {
 
   it('has no active item without items', () => {
     expect(create('<p></p>').roving.active).toBeNull();
+  });
+
+  it.each([
+    ['not rendered, as a closed popover', 'style', 'display: none'],
+    ['with visibility: hidden', 'style', 'visibility: hidden'],
+    ['hidden', 'hidden', ''],
+    ['inert', 'inert', '']
+  ])('keeps in a group %s the stop the Tab key reaches once it is shown: its active item, at first the selected one, else the first one enabled', async (_description, name, value) => {
+    const { container, roving } = create('<button role="tab" id="a" disabled>a</button><button role="tab" id="b">b</button><button role="tab" id="c">c</button>', {}, { [name]: value });
+    expect(roving.items()).toEqual([]);
+    expect(tabIndexes(container)).toEqual([-1, 0, -1]);
+    expect(create('<i role="tab"></i><i role="tab" aria-selected="true" id="s"></i>', {}, { [name]: value }).roving.active?.id).toBe('s');
+
+    container.removeAttribute(name);
+    roving.handleEvent(Object.defineProperty(new FocusEvent('focusin'), 'target', { value: container.querySelector('#c') }));
+    container.setAttribute(name, value);
+    container.insertAdjacentHTML('afterbegin', '<button role="tab" id="d">d</button>');
+    await flush();
+    expect(tabIndexes(container)).toEqual([-1, -1, -1, 0]);
+  });
+
+  it('makes another item active when a class or a style hides its active one', async () => {
+    const { container } = create(`<style>.off { display: none }</style>${THREE}`);
+
+    container.querySelector('#a')!.className = 'off';
+    await flush();
+    expect(tabIndexes(container)).toEqual([-1, 0, -1]);
+
+    container.querySelector<HTMLElement>('#b')!.style.visibility = 'hidden';
+    await flush();
+    expect(tabIndexes(container)).toEqual([-1, -1, 0]);
+  });
+
+  it('makes another item active when the size of the container changes, as with its active one hidden by a media query, until it stops', () => {
+    let resize = () => {};
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal('ResizeObserver', class {
+      public readonly observe = observe;
+      public readonly disconnect = disconnect;
+
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+    });
+    const { container, roving } = create(THREE);
+    expect(observe).toHaveBeenCalledExactlyOnceWith(container);
+
+    document.body.insertAdjacentHTML('beforeend', '<style>#a { display: none }</style>');
+    resize();
+    expect(tabIndexes(container)).toEqual([-1, 0, -1]);
+
+    roving.destroy();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it('has no active item while each one is disabled', () => {
+    expect(create('<button role="tab" disabled></button><i role="tab" aria-disabled="true"></i>', {}, { style: 'display: none' }).roving.active).toBeNull();
   });
 
   it('moves the focus with the arrow keys of its orientation, Home and End, preventing only them', () => {

@@ -8,9 +8,9 @@ import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 export const ROVING_FOCUS_ITEMS = '[role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="radio"], [role="treeitem"], [role="gridcell"], [role="row"]';
 
 /**
- * The attributes making an item enter or leave the ones the focus moves among.
+ * The attributes making an item enter or leave the ones the focus moves among, a class or a style hiding it included.
  */
-const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert'];
+const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert', 'class', 'style'];
 
 /**
  * The groups started, by their container: a group leaves out the items of the groups it holds (a toolbar holding a
@@ -32,9 +32,9 @@ const HOLDERS = new WeakMap<HTMLElement, RovingFocus>();
  * `Home` and `End` move the focus among the items.
  *
  * The items are read from the container whenever they are needed, never kept: a `MutationObserver` makes another item
- * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled. An element gets back the
- * `tabindex` it had once it is no longer one of the group: with another selector, in a group started inside, or when the
- * group stops.
+ * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled or hidden, and so does a
+ * `ResizeObserver` for what no attribute of the container tells. An element gets back the `tabindex` it had once it is
+ * no longer one of the group: with another selector, in a group started inside, or when the group stops.
  */
 export class RovingFocus implements EventListenerObject {
   /**
@@ -53,6 +53,11 @@ export class RovingFocus implements EventListenerObject {
    * Follows the items entering and leaving the container.
    */
   private readonly _observer: MutationObserver;
+  /**
+   * Follows the size of the container: a popover opening or a media query shows the group, or hides an item, without
+   * changing an attribute.
+   */
+  private readonly _resizes: ResizeObserver;
   /**
    * The `tabindex` each element had before the group wrote its own, `null` for none: given back once the element is no
    * longer one of the group, which would else leave a button out of the Tab order for good.
@@ -83,6 +88,8 @@ export class RovingFocus implements EventListenerObject {
     this._options = options;
     this._observer = new MutationObserver(() => this.sync());
     this._observer.observe(container, { childList: true, subtree: true, attributes: true, attributeFilter: WATCHED_ATTRIBUTES });
+    this._resizes = new ResizeObserver(() => this.sync());
+    this._resizes.observe(container);
     GROUPS.set(container, this);
     // The groups holding the container first: they give back the `tabindex` of the items that are no longer theirs,
     // which this group then reads as the one they had
@@ -115,15 +122,21 @@ export class RovingFocus implements EventListenerObject {
 
   /**
    * Keeps one item active, the current one while it is among the items, else the selected, checked or current one,
-   * else the first one, giving it `tabindex="0"` and the others `-1`.
+   * else the first one, giving it `tabindex="0"` and the others `-1`. While none is shown (a menu in a closed popover, tabs
+   * in a hidden panel) it is one of the enabled ones, for the Tab key to find it as soon as the group is shown.
    */
   public sync(): void {
-    const items = this.items();
-    if (this._active === null || !items.includes(this._active)) {
-      this._active = items.find(isCurrent) ?? items[0] ?? null;
+    const found = this._found();
+    const active = this._active;
+    // Whether the other items are available is read only once the active one is not: any class changing in the container
+    // gets here
+    if (active === null || !found.includes(active) || !isAvailable(active, this._container)) {
+      const shown = found.filter(item => isAvailable(item, this._container));
+      const items = shown.length ? shown : found.filter(isEnabled);
+      this._active = active && items.includes(active) ? active : items.find(isCurrent) ?? items[0] ?? null;
     }
 
-    this._writeTabIndexes();
+    this._writeTabIndexes(found);
   }
 
   /**
@@ -139,7 +152,7 @@ export class RovingFocus implements EventListenerObject {
     const index = items.indexOf(target);
     if (event.type === 'focusin') {
       if (index !== -1) {
-        this._activate(items, index);
+        this._activate(found, target);
       }
 
       return;
@@ -156,7 +169,7 @@ export class RovingFocus implements EventListenerObject {
       : this._nextIndex(event as KeyboardEvent, index, items.length, true);
     if (next !== undefined) {
       event.preventDefault();
-      this._activate(items, next);
+      this._activate(found, items[next]);
       items[next].focus();
     }
   }
@@ -167,6 +180,7 @@ export class RovingFocus implements EventListenerObject {
    */
   public destroy(): void {
     this._observer.disconnect();
+    this._resizes.disconnect();
     this._release(new Set());
     GROUPS.delete(this._container);
     syncOuterGroups(this._container);
@@ -208,12 +222,12 @@ export class RovingFocus implements EventListenerObject {
   /**
    * Makes an item the active one.
    *
-   * @param items - The items.
-   * @param index - The index of the item.
+   * @param found - The elements matching the selector.
+   * @param item - The item.
    */
-  private _activate(items: HTMLElement[], index: number): void {
-    this._active = items[index];
-    this._writeTabIndexes();
+  private _activate(found: HTMLElement[], item: HTMLElement): void {
+    this._active = item;
+    this._writeTabIndexes(found);
   }
 
   /**
@@ -222,9 +236,10 @@ export class RovingFocus implements EventListenerObject {
    * not `tabIndex`: an element the browser does not focus by its nature (`li`, `div`) has a `tabIndex` of `-1` already,
    * yet without the attribute it takes the focus neither from the mouse nor from code. The elements that no longer match
    * get back the `tabindex` they had.
+   *
+   * @param found - The elements matching the selector.
    */
-  private _writeTabIndexes(): void {
-    const found = this._found();
+  private _writeTabIndexes(found: HTMLElement[]): void {
     this._release(new Set(found));
     for (let i = 0; i < found.length; i++) {
       const element = found[i];
@@ -351,11 +366,20 @@ function syncOuterGroups(container: Element): void {
  * @returns `true` when the focus can move to it.
  */
 export function isAvailable(item: HTMLElement, container: HTMLElement): boolean {
-  return !isDisabled(item)
-    && item.getAttribute('aria-disabled') !== 'true'
+  return isEnabled(item)
     && isShown(item)
     && !isHiddenOrInert(item, container)
     && container.closest('[hidden], [inert]') === null;
+}
+
+/**
+ * Tells whether an item is not disabled, by the property `disabled` or by `aria-disabled`.
+ *
+ * @param item - The item.
+ * @returns `true` when it is enabled.
+ */
+function isEnabled(item: HTMLElement): boolean {
+  return !isDisabled(item) && item.getAttribute('aria-disabled') !== 'true';
 }
 
 /**

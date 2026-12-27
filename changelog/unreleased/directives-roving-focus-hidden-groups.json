@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "The Tab key now reaches a `@@rovingFocus` group that was inside a `hidden` or `inert` element when it started, and one whose active item gets hidden by a class, a style or a media query; before, it skipped the whole group.",
+  "it": "Il tasto Tab ora raggiunge un gruppo `@@rovingFocus` che all'avvio era dentro un elemento `hidden` o `inert`, e quello la cui voce attiva viene nascosta da una classe, da uno stile o da una media query; prima saltava l'intero gruppo."
+}
