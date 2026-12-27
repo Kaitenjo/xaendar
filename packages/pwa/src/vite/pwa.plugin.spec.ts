@@ -139,6 +139,13 @@ describe('pwa', () => {
     expect((await run(root, undefined, { ...cdn, build: { ssr: 'main.js' } })).printed).toEqual([]);
   });
 
+  it('refuses a worker in a folder, below which it would look for the files', async () => {
+    const root = project();
+    for (const options of [{ file: 'sw/worker.js' }, { file: 'sw\\worker.js' }, { file: '/worker.js', remove: true }]) {
+      await expect(run(root, options)).rejects.toThrow(`The "file" of the plugin pwa is a name, not ${options.file}`);
+    }
+  });
+
   it('tells the folders the files of the build are in, whatever their names', async () => {
     const output = { entryFileNames: 'js/[name]-[hash].js', chunkFileNames: 'js/lazy parts/[name]-[hash].js' };
     const { worker } = await run(project(), undefined, { build: { rolldownOptions: { output } } });

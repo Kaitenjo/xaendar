@@ -6433,7 +6433,7 @@
           "li2": "<code>exclude</code>: i file della build da non scaricare in anticipo, scritti allo stesso modo. Una pagina tra questi arriva dal server, e ha bisogno della rete. <code>xd build</code> avvisa dei file oltre i 2 MB;",
           "li3": "<code>offline</code>: la pagina mostrata senza rete da un progetto che renderizza sul server, o con <code>pages</code> qui sotto;",
           "li4": "<code>worker</code>: il modulo aggiunto al service worker, di default <code>src/service-worker.ts</code>;",
-          "li5": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai.",
+          "li5": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>, sempre nella cartella principale della build. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai.",
           "li6": "<code>pages</code>: <code>\"network\"</code> quando il server o una CDN cambia l’<code>index.html</code> della build, con il nome dell’utente, un nonce o uno script suo. Le pagine arrivano allora dalla rete, come quelle renderizzate sul server, che non hanno bisogno di questa impostazione."
         },
         "worker": {
@@ -8120,6 +8120,10 @@
     "The plugin pwa needs an index.html in the build for \"pages\": \"shell\", which <path> does not have: use \"network\" for pages the server answers.": {
       "cause": "Il plugin usato fuori dalla CLI con <code>pages: 'shell'</code>, in una build senza pagine.",
       "fix": "Scrivi <code>pages: 'network'</code>, oppure togli l’opzione."
+    },
+    "The \"file\" of the plugin pwa is a name, not sw/worker.js: the service worker has to be in the root of the build, since it answers for the pages and the files below its folder.": {
+      "cause": "<code>file</code> di <code>pwa</code> indica una cartella. Un service worker trova i file della build accanto a sé e risponde solo per ciò che sta sotto la sua cartella.",
+      "fix": "Scrivi solo un nome, <code>worker.js</code>. Se è il service worker di uno strumento precedente, togli <code>file</code> e scrivi al vecchio percorso, nella cartella pubblica (<code>public/sw/worker.js</code>), uno script che vi rinuncia: chiama <code>skipWaiting()</code> su <code>install</code> e <code>registration.unregister()</code> su <code>activate</code>."
     },
     "The plugin pwa needs the files of the build on the origin of the pages, not on https://cdn.example.com/: browsers accept a service worker only from there, and it finds the files next to itself.": {
       "cause": "Il <code>base</code> di Vite è l’URL di un’altra origine, come una CDN, o ne dà uno il suo <code>renderBuiltUrl</code>. Anche il service worker sarebbe lì, oppure salverebbe file che le pagine non chiedono.",

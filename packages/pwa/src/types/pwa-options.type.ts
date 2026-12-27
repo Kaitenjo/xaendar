@@ -42,7 +42,7 @@ export type PwaOptions = {
    */
   readonly manifest?: string | false;
   /**
-   * The name of the service worker in the build: `service-worker.js` by default. Never change it once released, since the browsers
+   * The name of the service worker in the root of the build, never in a folder: `service-worker.js` by default. Never change it once released, since the browsers
    * look for new versions at the URL they know.
    */
   readonly file?: string;

@@ -791,6 +791,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The plugin used outside of the CLI with `pages: 'shell'`, in a build without pages.
 - **Fix:** Write `pages: 'network'`, or leave the option out.
 
+### `The "file" of the plugin pwa is a name, not sw/worker.js: the service worker has to be in the root of the build, since it answers for the pages and the files below its folder.`
+
+- **Cause:** `file` of `pwa` names a folder. A service worker finds the files of the build next to itself and answers only for what is below its folder.
+- **Fix:** Write a name alone, `worker.js`. When it is the service worker of an earlier tool, leave `file` out and write at the old path, in the public folder (`public/sw/worker.js`), a script which gives it up: it calls `skipWaiting()` on `install` and `registration.unregister()` on `activate`.
+
 ### `The plugin pwa needs the files of the build on the origin of the pages, not on https://cdn.example.com/: browsers accept a service worker only from there, and it finds the files next to itself.`
 
 - **Cause:** The `base` of Vite is the URL of another origin, such as a CDN, or its `renderBuiltUrl` gives one. The service worker would be there too, or would store files the pages do not ask for.

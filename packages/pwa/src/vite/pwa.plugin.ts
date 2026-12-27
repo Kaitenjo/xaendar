@@ -152,8 +152,16 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
       }
     },
     buildStart() {
+      if (config.command !== 'build' || !isApplication(this.environment.config)) {
+        return;
+      }
+
+      if (/[\\/]/.test(file)) {
+        throw new Error(`The "file" of the plugin pwa is a name, not ${file}: the service worker has to be in the root of the build, since it answers for the pages and the files below its folder.`);
+      }
+
       // The one removing the versions before asks for nothing, and is left where the site had them
-      const cdn = config.command === 'build' && !remove && isApplication(this.environment.config) ? findCdn(config) : undefined;
+      const cdn = remove ? undefined : findCdn(config);
       if (cdn) {
         throw new Error(`The plugin pwa needs the files of the build on the origin of the pages, not on ${cdn}: browsers accept a service worker only from there, and it finds the files next to itself.`);
       }

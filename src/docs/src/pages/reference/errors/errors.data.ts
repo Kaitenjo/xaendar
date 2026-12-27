@@ -1975,6 +1975,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: 'The "file" of the plugin pwa is a name, not sw/worker.js: the service worker has to be in the root of the build, since it answers for the pages and the files below its folder.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
     message: 'The plugin pwa needs the files of the build on the origin of the pages, not on https://cdn.example.com/: browsers accept a service worker only from there, and it finds the files next to itself.',
     page: 'tools/pwa'
   },
