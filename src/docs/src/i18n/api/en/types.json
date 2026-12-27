@@ -14,7 +14,7 @@
     "description": "<p>Any class whose instances are assignable to <code>T</code> fits, abstract classes included, whatever the parameters of its constructor. Since the class may be abstract, a value of this type cannot be called with <code>new</code>: it is a class to check with <code>instanceof</code>, to read static members from, or to extend in a mixin. To create instances, use <a href=\"/en/reference/api/types/Constructor\"><code>Constructor</code></a>, which accepts only concrete classes and describes how <code>T</code> is inferred.</p>",
     "members": {
       "T": "<p>The type of the instances. Without it, any class fits.</p>",
-      "Statics": "<p>The static members the class must have, as an object type: <code>AbstractConstructor&lt;Shape, { unit: string }&gt;</code> accepts only the classes with a static <code>unit</code> string. Without it, no static member is required.</p>"
+      "Statics": "<p>The static members the class must have, as an object type or an interface: <code>AbstractConstructor&lt;Shape, { unit: string }&gt;</code> accepts only the classes with a static <code>unit</code> string. With the <code>typeof</code> of a class, the classes extending it are accepted, whatever the parameters of their constructor. Without this argument, no static member is required.</p>"
     },
     "usage": {
       "abstractClasses": {
@@ -28,7 +28,7 @@
     "description": "<p>Any non-abstract class whose instances are assignable to <code>T</code> fits. The parameters of its constructor are not checked: the type is <code>new (...args: any[]) =&gt; T</code>, so <code>new type()</code> compiles even for a class whose constructor needs arguments. For abstract classes, use <a href=\"/en/reference/api/types/AbstractConstructor\"><code>AbstractConstructor</code></a>.</p><p>A function taking a <code>Constructor&lt;T&gt;</code> infers <code>T</code> from the constructor of the class alone. <code>NotInferred&lt;T&gt;</code> is <code>T</code>, left out of the inference: a class known by its signature, such as <code>new () =&gt; Card</code>, has a <code>prototype</code> of type <code>any</code>. Pass a generic class with its type arguments, <code>Box&lt;number&gt;</code>: without them a type parameter is its constraint, or <code>unknown</code>, never its default type.</p><p><code>@xaendar/core</code> uses it wherever a class is a value: the host directives of <a href=\"/en/reference/api/core/WebComponent\"><code>@WebComponent</code></a>, the target of <a href=\"/en/reference/api/core/Query\"><code>@Query</code></a>.</p>",
     "members": {
       "T": "<p>The type of the instances. Without it, any concrete class fits.</p>",
-      "Statics": "<p>The static members the class must have, as an object type: <code>Constructor&lt;Plugin, { id: string }&gt;</code> accepts only the classes with a static <code>id</code> string. Without it, no static member is required.</p>"
+      "Statics": "<p>The static members the class must have, as an object type or an interface: <code>Constructor&lt;Plugin, { id: string }&gt;</code> accepts only the classes with a static <code>id</code> string. With the <code>typeof</code> of a class, the classes extending it are accepted, whatever the parameters of their constructor. Without this argument, no static member is required.</p>"
     },
     "usage": {
       "creatingInstances": {

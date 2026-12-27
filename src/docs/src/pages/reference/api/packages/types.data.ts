@@ -20,13 +20,13 @@ export const TYPES_API: ApiPackage = {
       kind: 'type',
       signature: `type AbstractConstructor<
   T extends object = object,
-  Statics extends Record<string, unknown> | undefined = undefined
-> = (abstract new (...args: any[]) => T) & (Statics extends undefined ? object : Statics) & {
+  Statics extends object = object
+> = (abstract new (...args: any[]) => T) & { [Key in keyof Statics]: Statics[Key] } & {
   prototype: NotInferred<T>
 };`,
       members: [
         { name: 'T', group: 'parameters', signature: 'T extends object = object' },
-        { name: 'Statics', group: 'parameters', signature: 'Statics extends Record<string, unknown> | undefined = undefined' }
+        { name: 'Statics', group: 'parameters', signature: 'Statics extends object = object' }
       ],
       usage: [{ key: 'abstractClasses', snippets: [ABSTRACT_CONSTRUCTOR] }]
     },
@@ -35,13 +35,13 @@ export const TYPES_API: ApiPackage = {
       kind: 'type',
       signature: `type Constructor<
   T extends object = object,
-  Statics extends Record<string, unknown> | undefined = undefined
-> = (new (...args: any[]) => T) & (Statics extends undefined ? object : Statics) & {
+  Statics extends object = object
+> = (new (...args: any[]) => T) & { [Key in keyof Statics]: Statics[Key] } & {
   prototype: NotInferred<T>
 };`,
       members: [
         { name: 'T', group: 'parameters', signature: 'T extends object = object' },
-        { name: 'Statics', group: 'parameters', signature: 'Statics extends Record<string, unknown> | undefined = undefined' }
+        { name: 'Statics', group: 'parameters', signature: 'Statics extends object = object' }
       ],
       usage: [{ key: 'creatingInstances', snippets: [CONSTRUCTOR] }]
     },

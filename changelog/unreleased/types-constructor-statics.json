@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "types"
+  ],
+  "en": "The static members `Constructor` and `AbstractConstructor` of `@xaendar/types` ask for, their second type argument, can be an `interface` or the `typeof` of a class: both were a type error (\"Index signature for type 'string' is missing\"). To ask for none leave the argument out: `Constructor<Card, undefined>` is no longer accepted.",
+  "it": "I membri statici richiesti da `Constructor` e `AbstractConstructor` di `@xaendar/types`, il loro secondo argomento di tipo, possono essere una `interface` o il `typeof` di una classe: entrambi erano un errore di tipo (\"Index signature for type 'string' is missing\"). Per non richiederne nessuno ometti l'argomento: `Constructor<Card, undefined>` non è più accettato."
+}
