@@ -27,6 +27,7 @@ const WITHOUT_EXPRESSION: ReadonlySet<TokenType> = new Set([TokenType.CATCH, Tok
  *
  * @example
  * getExpressionContext('<b>{ ti</b>', 7);                  // { kind: 'interpolation', span: { start: 5, end: 7 }, source: '<b>{ ti }</b>' }
+ * getExpressionContext('<b>{ ok ? ti</b>', 12);            // { kind: 'interpolation', span: { start: 10, end: 12 }, source: '<b>{ ok ? ti : undefined }</b>' }
  * getExpressionContext('<b (click)="">x</b>', 12);         // { kind: 'handler', span: { start: 12, end: 12 }, source: '<b (click)="__xaendarCompletion__()">x</b>' }
  * getExpressionContext('<b (click)="pick()">x</b>', 17);   // { kind: 'argument', span: { start: 17, end: 17 }, source: '<b (click)="pick(__xaendarCompletion__, $event)">x</b>' }
  * getExpressionContext('@if (ok', 7);                      // { kind: 'condition', span: { start: 5, end: 7 }, source: '@if (ok) {}' }
@@ -142,17 +143,17 @@ function findIdentifierStart(text: string): number {
 }
 
 /**
- * Closes an expression at an offset: the groups and the template literals open there are closed, and the expression
- * written after the offset is dropped up to the character ending it, if any (see `findEnd`).
+ * Closes an expression at an offset: the groups, the template literals and the conditional operators open there are
+ * closed, and the expression written after the offset is dropped up to the character ending it, if any (see `findEnd`).
  *
  * @param source - The source of the template.
  * @param start - The offset the expression starts at.
  * @param offset - The offset the expression is closed at.
  * @param terminator - The character ending the expression: the `}` of an interpolation, the `)` of a condition or of the
  *   call of an event, the `;` ending the value of a `@let`.
- * @returns The characters closing the groups open at the offset, and the template after the character ending the
- *   expression (after the offset when none does), `undefined` if the offset is in a string or in the text of a template
- *   literal, where nothing is being written.
+ * @returns What closes the expression at the offset (see `ExpressionScanner.closers`), and the template after the
+ *   character ending the expression (after the offset when none does), `undefined` if the offset is in a string or in the
+ *   text of a template literal, where nothing is being written.
  */
 function closeExpression(source: string, start: number, offset: number, terminator: string): { closers: string, after: string } | undefined {
   const scanner = new ExpressionScanner();

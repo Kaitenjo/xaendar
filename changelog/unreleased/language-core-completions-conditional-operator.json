@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Completions now appear in the first branch of `a ? b : c` too, in every expression of a template and before its `:` is written, instead of only after it.",
+  "it": "I completamenti compaiono ora anche nel primo ramo di `a ? b : c`, in ogni espressione di un template e prima che i suoi `:` siano scritti, invece che solo dopo."
+}

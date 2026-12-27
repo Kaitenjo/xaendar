@@ -37,7 +37,12 @@ describe('getExpressionContext', () => {
     ['an interpolation after text', '<b>hello { |</b>', 'interpolation@11-11: <b>hello { P }</b>'],
     ['an interpolation starting the template', '{ |', 'interpolation@2-2: { P }'],
     ['a parenthesis closing nothing', '<b>{ a) + |</b>', 'interpolation@10-10: <b>{ a) + P }</b>'],
-    ['the cast after the offset dropped', '<b>{ ti| as string }</b>', 'interpolation@5-7: <b>{ ti }</b>']
+    ['the cast after the offset dropped', '<b>{ ti| as string }</b>', 'interpolation@5-7: <b>{ ti }</b>'],
+    ['the first half of a conditional operator', '<b>{ busy() ? to| : \'x\' }</b>', 'interpolation@14-16: <b>{ busy() ? to : undefined }</b>'],
+    ['nothing written after the ? of a conditional operator', '<b>{ busy() ? | }</b>', 'interpolation@14-14: <b>{ busy() ? P : undefined }</b>'],
+    ['a conditional operator in a group', '<b>{ pick(busy() ? a : ok ? to|, b) }</b>', 'interpolation@28-30: <b>{ pick(busy() ? a : ok ? to : undefined) }</b>'],
+    ['the second half of a conditional operator', '<b>{ busy() ? \'x\' : to| }</b>', 'interpolation@20-22: <b>{ busy() ? \'x\' : to }</b>'],
+    ['the first half of a conditional operator in an attribute', '<b class.on="{ busy() ? to| : 1 }"></b>', 'interpolation@24-26: <b class.on="{ busy() ? to : undefined }"></b>']
   ])('closes an interpolation: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -58,7 +63,8 @@ describe('getExpressionContext', () => {
     ['a following argument', '<b (click)="pick(a, |)">x</b>', 'argument@20-20: <b (click)="pick(a, P, $event)">x</b>'],
     ['a call in an argument', '<b (click)="pick(fn(|)">x</b>', 'argument@20-20: <b (click)="pick(fn(P), $event)">x</b>'],
     ['an argument after a closed call', '<b (click)="pick(fn(a), |)">x</b>', 'argument@24-24: <b (click)="pick(fn(a), P, $event)">x</b>'],
-    ['an argument after a cast', '<b (click)="pick(a as A, |)">x</b>', 'argument@25-25: <b (click)="pick(a as A, P, $event)">x</b>']
+    ['an argument after a cast', '<b (click)="pick(a as A, |)">x</b>', 'argument@25-25: <b (click)="pick(a as A, P, $event)">x</b>'],
+    ['the first half of a conditional operator', '<b (click)="pick(busy() ? to| : 1)">x</b>', 'argument@26-28: <b (click)="pick(busy() ? to : undefined, $event)">x</b>']
   ])('closes the arguments of the method of an event: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -78,7 +84,8 @@ describe('getExpressionContext', () => {
     ['the expression of the when of a @defer', '@defer (idle, when re|', 'condition@19-21: @defer (idle, when re) {}'],
     ['the expression of the when following prefetch', '@hydrate (prefetch when |) {\n}', 'condition@24-24: @hydrate (prefetch when P) {\n}'],
     ['the element ref a trigger watches', '@defer (hover(|', 'condition@14-14: @defer (hover(P)) {}'],
-    ['the options of visible', '@defer (visible(more, { rootMargin: |', 'condition@36-36: @defer (visible(more, { rootMargin: P})) {}']
+    ['the options of visible', '@defer (visible(more, { rootMargin: |', 'condition@36-36: @defer (visible(more, { rootMargin: P})) {}'],
+    ['the first half of a conditional operator', '@if (busy() ? to| : ok) {\n}', 'condition@14-16: @if (busy() ? to : undefined) {\n}']
   ])('closes the condition of a block: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -86,7 +93,8 @@ describe('getExpressionContext', () => {
   it.each([
     ['nothing written', '@render row(|', 'render@12-12: @render row(P)'],
     ['a partial identifier, the rest of the arguments dropped', '@render row(a, ti|tle, b)\n<p></p>', 'render@15-17: @render row(a, ti)\n<p></p>'],
-    ['a call left open', '@render row(fn(|', 'render@15-15: @render row(fn(P))']
+    ['a call left open', '@render row(fn(|', 'render@15-15: @render row(fn(P))'],
+    ['the first half of a conditional operator', '@render row(ok ? ti| : a)', 'render@17-19: @render row(ok ? ti : undefined)']
   ])('closes the arguments of a @render: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -95,7 +103,8 @@ describe('getExpressionContext', () => {
     ['nothing written', '@let total =|', 'let@12-12: @let total =P;'],
     ['a partial identifier, the rest of the value dropped', '@let total = pr|ice() * f(\';\', [1; 2]);\n<p></p>', 'let@13-15: @let total = pr;\n<p></p>'],
     ['the constructs left open closed', '@let total = f([a, |', 'let@19-19: @let total = f([a, P]);'],
-    ['a semicolon inside a construct before the offset', '@let total = { a: 1; b: |', 'let@24-24: @let total = { a: 1; b: P};']
+    ['a semicolon inside a construct before the offset', '@let total = { a: 1; b: |', 'let@24-24: @let total = { a: 1; b: P};'],
+    ['the first half of a conditional operator', '@let total = ok ? pr| : 0;', 'let@18-20: @let total = ok ? pr : undefined;']
   ])('closes the value of a @let: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });

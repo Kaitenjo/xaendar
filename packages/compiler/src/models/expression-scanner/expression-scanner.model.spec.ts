@@ -59,6 +59,39 @@ describe('ExpressionScanner', () => {
     expect([scanner.isCode, scanner.closers]).toEqual([true, closers]);
   });
 
+  it.each([
+    ['a conditional operator without its :', 'a ? b', ' : undefined'],
+    ['one with its :', 'a ? b : c', ''],
+    ['one in each half of another one', 'a ? b ? c', ' : undefined : undefined'],
+    ['one in the second half of another one', 'a ? b : c ? d', ' : undefined'],
+    ['one in a group, closed before the group is', 'f(a, [b ? c', ' : undefined])'],
+    ['one around a group', 'a ? f(b', ') : undefined'],
+    ['one in each group', 'a ? f(b ? c', ' : undefined) : undefined'],
+    ['one in a substitution of a template literal', '`${ a ? b', ' : undefined}`'],
+    ['one ending with its group', 'f(a ? b) + g(', ')'],
+    ['the : of a property in the first half of one', 'a ? { b: c', '} : undefined'],
+    ['the : of a property after one', '{ a: b ? c : d, e: f', '}'],
+    ['a ??, which is no conditional operator', 'a ?? b', ''],
+    ['one after a ??', 'a ?? b ? c', ' : undefined'],
+    ['a ?., which is no conditional operator', 'a?.b ?. c', ''],
+    ['the . of a number', 'a ?.5', ' : undefined'],
+    ['one in a string', '\'a ? b\'', ''],
+    ['one in a comment', 'a /* ? */', ''],
+    ['an optional member of a type', 'f(a as { b?: string, c?: number }, (', '))']
+  ])('follows %s: %s', (_name, text, closers) => {
+    expect(scan(text).closers).toBe(closers);
+  });
+
+  it('closes a conditional type as a conditional operator', () => {
+    expect(scan('Map<A extends B ? C', true).closers).toBe(' : undefined>');
+  });
+
+  it('ends a text in a conditional operator without its :', () => {
+    expect(endsAt('a ? b }', '}')).toBe(true);
+    expect(endsAt('a ? b;', ';')).toBe(true);
+    expect(scan('a ? b').isTopLevel).toBe(true);
+  });
+
   it('reads the angle brackets as groups only in a type, out of an arrow', () => {
     expect(scan('a < b').closers).toBe('');
     expect(scan('Map<string, () => void', true).closers).toBe('>');

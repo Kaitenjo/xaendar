@@ -1,4 +1,4 @@
-import { AMPERSAND, BACKSLASH, CARET, COLON, COMMA, CR, DOLLAR, DOUBLE_QUOTE, EQUAL_THEN, EXCLAMATION, FF, GRAVE_ACCENT, GREATER_THEN, LEFT_BRACE, LEFT_BRACKET, LESS_THAN, LF, LPAREN, MINUS, PERCENTAGE, PERIOD, PLUS, QUESTION, RIGHT_BRACKET, SEMICOLON, SINGLE_QUOTE, SLASH, SPACE, STAR, TAB, TILDE, VERTICAL_BAR, VERTICAL_TAB } from '../../costants/chars.constant';
+import { AMPERSAND, BACKSLASH, CARET, COLON, COMMA, CR, DOLLAR, DOUBLE_QUOTE, EQUAL_THEN, EXCLAMATION, FF, GRAVE_ACCENT, GREATER_THEN, LEFT_BRACE, LEFT_BRACKET, LESS_THAN, LF, LPAREN, MINUS, NINE, PERCENTAGE, PERIOD, PLUS, QUESTION, RIGHT_BRACKET, SEMICOLON, SINGLE_QUOTE, SLASH, SPACE, STAR, TAB, TILDE, VERTICAL_BAR, VERTICAL_TAB, ZERO } from '../../costants/chars.constant';
 import { CLOSERS } from '../../costants/closers.costant';
 import { IDENTIFIER_PART, isAsciiWhitespace } from '../../lexer/utils/chars/chars.utils';
 
@@ -140,6 +140,25 @@ function closesLiteral(text: string, index: number): boolean {
 }
 
 /**
+ * Tells whether a `?` of code is the one of a conditional operator (`a ? b : c`): not half of a `??`, nor the one of a
+ * `?.`, which a digit follows only when the `.` starts a number (`a ?.5 : 1`).
+ *
+ * @param text - The text.
+ * @param index - The index of the `?`.
+ * @param previous - The code of the character before it.
+ * @returns `true` if a `:` follows what the operator gives first.
+ */
+function isConditional(text: string, index: number, previous: number): boolean {
+  const next = text.charCodeAt(index + 1);
+  if (next !== PERIOD) {
+    return next !== QUESTION && previous !== QUESTION;
+  }
+
+  const following = text.charCodeAt(index + 2);
+  return following >= ZERO && following <= NINE;
+}
+
+/**
  * Follows an expression, or a type, of the template character by character, telling where it is: in code, in a
  * literal (a string, the text of a template literal, a regular expression) or in a comment, and in which groups
  * (`(…)`, `[…]`, `{…}`, and `<…>` in a type).
@@ -162,6 +181,11 @@ export class ExpressionScanner {
    * The groups and the template literals open, by their opening character, the innermost last.
    */
   private readonly _nesting = new Array<number>();
+  /**
+   * The conditional operators whose `:` is not read yet, each one by the number of groups its `?` is written in, the
+   * innermost last. Nothing ends in one (`{ a ? b }` closes its interpolation): they only tell what closes the text.
+   */
+  private readonly _conditionals = new Array<number>();
   /**
    * The quote of the string the scan is in, `null` outside of a string.
    */
@@ -225,15 +249,23 @@ export class ExpressionScanner {
   }
 
   /**
-   * The characters closing the groups and the template literals open, the innermost first: what closes the text read
-   * so far, e.g. `)]` after `f([a`.
+   * What closes the text read so far: the characters closing the groups and the template literals open, the innermost
+   * first, e.g. `])` after `f([a`, and the other half of the conditional operators still without their `:`, each one
+   * before the group it is written in closes, e.g. ` : undefined)` after `f(a ? b`.
    *
-   * @returns The closing characters.
+   * @returns The text to write after the one read.
    */
   public get closers(): string {
     let closers = '';
-    for (let i = this._nesting.length - 1; i >= 0; i--) {
-      closers = `${closers}${String.fromCharCode(CLOSERS.get(this._nesting[i])!)}`;
+    let conditional = this._conditionals.length - 1;
+    for (let depth = this._nesting.length; depth >= 0; depth--) {
+      for (; this._conditionals[conditional] === depth; conditional--) {
+        closers = `${closers} : undefined`;
+      }
+
+      if (depth) {
+        closers = `${closers}${String.fromCharCode(CLOSERS.get(this._nesting[depth - 1])!)}`;
+      }
     }
 
     return closers;
@@ -357,7 +389,8 @@ export class ExpressionScanner {
   }
 
   /**
-   * Reads a character of code: the start of a literal or of a comment, a character opening or closing a group.
+   * Reads a character of code: the start of a literal or of a comment, a character opening or closing a group, the `?`
+   * and the `:` of a conditional operator.
    *
    * @param text - The text.
    * @param index - The index of the character in the text.
@@ -401,11 +434,28 @@ export class ExpressionScanner {
         }
         break;
 
+      case QUESTION:
+        if (isConditional(text, index, previous)) {
+          this._conditionals.push(this._nesting.length);
+        }
+        break;
+
+      // The `:` of the last conditional operator of the group, or the one of a property (`{ a: b }`)
+      case COLON:
+        if (this._conditionals.at(-1) === this._nesting.length) {
+          this._conditionals.pop();
+        }
+        break;
+
       default: {
         const opener = OPENERS.get(char);
         const closed = opener === undefined || !this._isClosing(char, previous) ? -1 : this._nesting.lastIndexOf(opener);
         if (closed !== -1) {
           this._nesting.length = closed;
+          // The conditional operators left open in a group end with it
+          while (this._conditionals.at(-1)! > closed) {
+            this._conditionals.pop();
+          }
         }
       }
     }

@@ -140,6 +140,14 @@ describe('getTemplateExpressionCompletions', () => {
     expect(await completionsOf(`@render row(title, ite|)${declaration}`)).toContain('items:property:1@19-22');
   }, TIMEOUT);
 
+  it('proposes the same completions in the first half of a conditional operator, before its : is written too', async () => {
+    const first = ['items:property:1', 'title:property:1', 'select:method:2'];
+    expect((await sortedCompletionsOf('<b>{ title ? | }</b>')).slice(0, 3)).toEqual(first);
+    expect((await sortedCompletionsOf('<b title="{ title ? ti| : \'x\' }"></b>')).slice(0, 3)).toEqual(first);
+    expect((await sortedCompletionsOf('<b (click)="select(title ? | : 1)">x</b>')).slice(0, 4)).toEqual(['$event:let:0000', ...first]);
+    expect(await completionsOf('<b>{ title ? items[0].| : 1 }</b>')).toEqual(['id:property:11@22-22', 'name:property:11@22-22']);
+  }, TIMEOUT);
+
   it('proposes the values the template imports with the fields of the component, its types left out', async () => {
     const template = '@import { formatDate, Status as State, Row, * as utils } from \'./utils\';\n<b>{|</b>';
     const at = template.indexOf('|');
