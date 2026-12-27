@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@rovingFocus` now moves among items in rows (`role=\"row\"`, `<tr>`) as in a table: up and down follow the column, with the default `orientation` too, and with `orientation=\"both\"` `Home` and `End` go to the ends of the row, with `Control` to the first and the last cell; before, down went to the cell beside. The elements with `role=\"row\"` are no longer items by default: write `items=\"[role=row]\"` for a list of rows.",
+  "it": "`@@rovingFocus` ora si muove tra le voci in righe (`role=\"row\"`, `<tr>`) come in una tabella: su e giù seguono la colonna, anche con l'`orientation` predefinita, e con `orientation=\"both\"` `Home` e `End` vanno agli estremi della riga, con `Ctrl` alla prima e all'ultima cella; prima giù portava alla cella accanto. Gli elementi con `role=\"row\"` non sono più voci predefinite: scrivi `items=\"[role=row]\"` per un elenco di righe."
+}

@@ -5,7 +5,7 @@ import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
  * The items `@@rovingFocus` moves the focus among when its `items` are left out: the roles of the composite widgets of
  * WAI-ARIA.
  */
-export const ROVING_FOCUS_ITEMS = '[role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="radio"], [role="treeitem"], [role="gridcell"], [role="row"]';
+export const ROVING_FOCUS_ITEMS = '[role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="radio"], [role="treeitem"], [role="gridcell"]';
 
 /**
  * The attributes making an item enter or leave the ones the focus moves among, a class or a style hiding it included.
@@ -141,36 +141,31 @@ export class RovingFocus implements EventListenerObject {
 
   /**
    * Moves the focus for the keys of the pattern pressed on an item, `preventDefault` for them only, and makes active an
-   * item focused by the mouse or by code.
+   * item focused by the mouse or by code. An item disabled while it holds the focus keeps it (an `aria-disabled` one
+   * stays focusable): the keys move from its place.
    *
    * @param event - A `keydown` or a `focusin` heard on the container.
    */
   public handleEvent(event: Event): void {
     const target = event.target as HTMLElement;
     const found = this._found();
-    const items = found.filter(item => isAvailable(item, this._container));
-    const index = items.indexOf(target);
+    if (!found.includes(target)) {
+      return;
+    }
+
     if (event.type === 'focusin') {
-      if (index !== -1) {
+      if (isAvailable(target, this._container)) {
         this._activate(found, target);
       }
 
       return;
     }
 
-    // An item disabled while it holds the focus keeps it (an `aria-disabled` one stays focusable): the keys move from its
-    // place, between the items around it
-    if (index === -1 && !found.includes(target)) {
-      return;
-    }
-
-    const next = index === -1
-      ? this._nextIndex(event as KeyboardEvent, countItemsBefore(items, target), items.length, false)
-      : this._nextIndex(event as KeyboardEvent, index, items.length, true);
-    if (next !== undefined) {
+    const next = this._next(event as KeyboardEvent, found, target);
+    if (next) {
       event.preventDefault();
-      this._activate(found, items[next]);
-      items[next].focus();
+      this._activate(found, next);
+      next.focus();
     }
   }
 
@@ -275,71 +270,118 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Gives the index of the item a key moves the focus to.
+   * Gives the item a key moves the focus to. Among items in rows, up and down follow the column. With `both`, whose
+   * arrows reach every one of them, `Home` and `End` go to the ends of the row, with `Control` to the ones of the grid,
+   * and without `wrap` the arrows stay in the row and in the column.
    *
    * @param event - The `keydown`.
-   * @param index - The index of the item holding the focus, or, when the element holding it is not an item, the number of
-   *   items before it.
-   * @param count - The number of items.
-   * @param isItem - Whether the element holding the focus is the item of `index`, else it stands before that item.
-   * @returns The index, `undefined` for a key the pattern does not handle, or pressed with `Alt`, `Control` or `Meta`, or
-   *   without items.
+   * @param found - The elements matching the selector.
+   * @param target - The one holding the focus.
+   * @returns The item, the target when an arrow has nowhere to go, `undefined` for a key the pattern does not handle, or
+   *   pressed with `Alt`, `Control` or `Meta`, or when no item is available.
    */
-  private _nextIndex(event: KeyboardEvent, index: number, count: number, isItem: boolean): number | undefined {
-    if (event.altKey || event.ctrlKey || event.metaKey || count === 0) {
-      return undefined;
-    }
-
+  private _next(event: KeyboardEvent, found: HTMLElement[], target: HTMLElement): HTMLElement | undefined {
+    const { key, ctrlKey } = event;
     const { orientation, wrap } = this._options;
-    const vertical = orientation !== 'horizontal';
-    const horizontal = orientation !== 'vertical';
-    const forward = getComputedStyle(this._container).direction === 'rtl' ? -1 : 1;
-    let step: number;
-    switch (event.key) {
-      case 'Home':
-        return 0;
-      case 'End':
-        return count - 1;
-      case 'ArrowDown':
-        step = vertical ? 1 : 0;
-        break;
-      case 'ArrowUp':
-        step = vertical ? -1 : 0;
-        break;
-      case 'ArrowRight':
-        step = horizontal ? forward : 0;
-        break;
-      case 'ArrowLeft':
-        step = horizontal ? -forward : 0;
-        break;
-      default:
-        step = 0;
-    }
-
-    if (step === 0) {
+    const isItem = (item: HTMLElement) => isAvailable(item, this._container);
+    const row = this._rowOf(target);
+    const isGrid = row !== null && orientation === 'both';
+    const isEnd = key === 'Home' || key === 'End';
+    if (event.altKey || event.metaKey || (ctrlKey && !(isGrid && isEnd))) {
       return undefined;
     }
 
-    // From an element standing before the item of `index`, a step forward reaches that item
-    const next = index + step - (isItem || step < 0 ? 0 : 1);
-    return wrap ? (next + count) % count : Math.min(Math.max(next, 0), count - 1);
-  }
-}
+    if (isEnd) {
+      const items = isGrid && !ctrlKey ? found.filter(item => this._rowOf(item) === row) : found;
+      return key === 'Home' ? items.find(isItem) : items.findLast(isItem);
+    }
 
-/**
- * Counts the items before an element of the container in the order of the document.
- *
- * @param items - The items, in the order of the document.
- * @param element - The element, which is not one of them.
- * @returns The number of items before it.
- */
-function countItemsBefore(items: HTMLElement[], element: HTMLElement): number {
-  let count = 0;
-  while (count < items.length && items[count].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING) {
-    count++;
+    const isVertical = key === 'ArrowDown' || key === 'ArrowUp';
+    if (orientation === (isVertical ? 'horizontal' : 'vertical') || (!isVertical && key !== 'ArrowRight' && key !== 'ArrowLeft')) {
+      return undefined;
+    }
+
+    const forward = getComputedStyle(this._container).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    const step = key === 'ArrowDown' || key === forward ? 1 : -1;
+    const columns = row && isVertical ? this._columns(found) : null;
+    const items = columns ? found.toSorted((a, b) => columns.get(a)! - columns.get(b)!) : found;
+    let index = items.indexOf(target);
+    for (let i = 0; i < items.length; i++) {
+      index = wrap ? (index + step + items.length) % items.length : index + step;
+      const item = items[index];
+      if (!item || (isGrid && !wrap && (columns ? columns.get(item) !== columns.get(target) : this._rowOf(item) !== row))) {
+        break;
+      }
+
+      if (isItem(item)) {
+        return item;
+      }
+    }
+
+    return isItem(target) ? target : undefined;
   }
 
-  return count;
+  /**
+   * Gives the column of each item. The items sharing a cell, as the buttons acting on a row, make columns of their own
+   * between it and the next one: the second button of a cell is above the second one of the row below.
+   *
+   * @param items - The items, in the order of the document.
+   * @returns The columns, to be compared only.
+   */
+  private _columns(items: HTMLElement[]): ReadonlyMap<HTMLElement, number> {
+    const columns = new Map<HTMLElement, number>();
+    let row: Element | null = null;
+    let cell = 0;
+    let place = 0;
+    for (const item of items) {
+      const itemRow = this._rowOf(item);
+      const itemCell = this._columnOf(item, itemRow);
+      place = itemRow === row && itemCell === cell ? place + 1 : 0;
+      row = itemRow;
+      cell = itemCell;
+      columns.set(item, cell + place / items.length);
+    }
+
+    return columns;
+  }
+
+  /**
+   * Gives the column of an item: the cells before its own in the row, each one counted for its `colspan`, as the empty one
+   * the first week of a month starts with.
+   *
+   * @param item - The item.
+   * @param row - Its row, `null` when it is in none.
+   * @returns The column, `-1` for an item in no row.
+   */
+  private _columnOf(item: HTMLElement, row: Element | null): number {
+    if (!row) {
+      return -1;
+    }
+
+    let cell: Element = item;
+    while (cell.parentElement !== row) {
+      cell = cell.parentElement!;
+    }
+
+    let column = 0;
+    while (cell.previousElementSibling) {
+      cell = cell.previousElementSibling;
+      column += (cell as HTMLTableCellElement).colSpan || 1;
+    }
+
+    return column;
+  }
+
+  /**
+   * Gives the row of the container an item is in.
+   *
+   * @param item - The item.
+   * @returns The row, `null` when the item is in none.
+   */
+  private _rowOf(item: HTMLElement): Element | null {
+    const row = item.parentElement!.closest('[role="row"], tr');
+    return this._container.contains(row) ? row : null;
+  }
 }
 
 /**

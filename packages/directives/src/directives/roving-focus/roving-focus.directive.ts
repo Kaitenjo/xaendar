@@ -28,18 +28,22 @@ import type { RovingFocusOrientation } from '../../types/roving-focus-orientatio
 export class RovingFocusDirective extends CustomDirective<HTMLElement> {
   /**
    * The CSS selector of the items, matched among the descendants of the element: by default the roles of the composite
-   * widgets (`tab`, `menuitem`, `menuitemradio`, `menuitemcheckbox`, `option`, `radio`, `treeitem`, `gridcell`, `row`).
+   * widgets (`tab`, `menuitem`, `menuitemradio`, `menuitemcheckbox`, `option`, `radio`, `treeitem`, `gridcell`). Give
+   * `items="[role=row]"` for a list of rows the focus moves among as a whole.
    */
   @Property<InputSignal<string>>(ROVING_FOCUS_ITEMS)
   public accessor items!: InputSignal<string>;
   /**
    * The arrow keys moving the focus: up and down (`vertical`, the default), left and right (`horizontal`, swapped in a
-   * right-to-left text), or all four (`both`).
+   * right-to-left text), or all four (`both`). Among items in rows (`role="row"`, `<tr>`) up and down follow the
+   * column, and with `both` the keys are the ones of a grid: `Home` and `End` go to the ends of the row, with `Control`
+   * to the first and the last cell.
    */
   @Property<InputSignal<RovingFocusOrientation>>('vertical')
   public accessor orientation!: InputSignal<RovingFocusOrientation>;
   /**
-   * Whether the focus goes from the last item to the first one, and back: `true` by default.
+   * Whether the focus goes from the last item to the first one, and back: `true` by default. In a grid, whether it goes from
+   * the end of a row or of a column to the next one.
    */
   @Property<InputSignal<boolean>>(true)
   public accessor wrap!: InputSignal<boolean>;

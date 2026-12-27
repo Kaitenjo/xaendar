@@ -13,7 +13,8 @@ export type RovingFocusOptions = {
    */
   readonly orientation: RovingFocusOrientation;
   /**
-   * Whether the focus goes from the last item to the first one, and back.
+   * Whether the focus goes from the last item to the first one, and back; in a grid, from the end of a row or of a
+   * column to the next one.
    */
   readonly wrap: boolean;
 }

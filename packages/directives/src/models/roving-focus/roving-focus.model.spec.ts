@@ -369,6 +369,112 @@ describe('RovingFocus', () => {
     expect(press(roving, item('c'), 'ArrowDown').defaultPrevented).toBe(false);
   });
 
+  describe('among items in rows', () => {
+    const rows = (...cells: string[]) => cells.map(row => `<div role="row">${row.split(' ').map(id => `<i role="gridcell" id="${id}"></i>`).join('')}</div>`).join('');
+    const THREE_ROWS = rows('a0 b0 c0', 'a1 b1 c1', 'a2 b2 c2');
+
+    /**
+     * Presses a key on an element of the document, telling the id of the one focused then.
+     */
+    function moveFrom(roving: RovingFocus, id: string, key: string, init?: KeyboardEventInit): string | undefined {
+      const target = document.getElementById(id)!;
+      target.focus();
+      expect(press(roving, target, key, init).defaultPrevented).toBe(true);
+      return document.activeElement?.id;
+    }
+
+    it('moves among the cells, never on the rows holding them, as in a grid: along the row, then to the next one, and along the column', () => {
+      const { container, roving } = create(THREE_ROWS, { orientation: 'both' });
+      expect(roving.items()).toHaveLength(9);
+      expect(container.querySelector('[role="row"]')!.hasAttribute('tabindex')).toBe(false);
+
+      expect(moveFrom(roving, 'a0', 'ArrowRight')).toBe('b0');
+      expect(moveFrom(roving, 'c0', 'ArrowRight')).toBe('a1');
+      expect(moveFrom(roving, 'a1', 'ArrowLeft')).toBe('c0');
+      expect(moveFrom(roving, 'c2', 'ArrowRight')).toBe('a0');
+      expect(moveFrom(roving, 'b0', 'ArrowDown')).toBe('b1');
+      expect(moveFrom(roving, 'b1', 'ArrowUp')).toBe('b0');
+      expect(moveFrom(roving, 'b2', 'ArrowDown')).toBe('c0');
+      expect(moveFrom(roving, 'c0', 'ArrowUp')).toBe('b2');
+      expect(moveFrom(roving, 'a0', 'ArrowUp')).toBe('c2');
+    });
+
+    it('goes to the ends of the row with Home and End, and with Control to the ones of the grid', () => {
+      const { roving } = create(THREE_ROWS, { orientation: 'both' });
+
+      expect(moveFrom(roving, 'b1', 'Home')).toBe('a1');
+      expect(moveFrom(roving, 'b1', 'End')).toBe('c1');
+      expect(moveFrom(roving, 'b1', 'Home', { ctrlKey: true })).toBe('a0');
+      expect(moveFrom(roving, 'b1', 'End', { ctrlKey: true })).toBe('c2');
+      expect(press(roving, document.getElementById('b1')!, 'ArrowDown', { ctrlKey: true }).defaultPrevented).toBe(false);
+    });
+
+    it('stays in the row and in the column without wrap', () => {
+      const { roving } = create(THREE_ROWS, { orientation: 'both', wrap: false });
+
+      expect(moveFrom(roving, 'b0', 'ArrowDown')).toBe('b1');
+      expect(moveFrom(roving, 'b0', 'ArrowRight')).toBe('c0');
+      expect(moveFrom(roving, 'c0', 'ArrowRight')).toBe('c0');
+      expect(moveFrom(roving, 'a1', 'ArrowLeft')).toBe('a1');
+      expect(moveFrom(roving, 'a2', 'ArrowDown')).toBe('a2');
+      expect(moveFrom(roving, 'b0', 'ArrowUp')).toBe('b0');
+    });
+
+    it('follows the column with the orientation vertical too, then the next one, which no other arrow reaches', () => {
+      const { roving } = create(THREE_ROWS, { wrap: false });
+
+      expect(moveFrom(roving, 'a0', 'ArrowDown')).toBe('a1');
+      expect(moveFrom(roving, 'a2', 'ArrowDown')).toBe('b0');
+      expect(moveFrom(roving, 'b1', 'Home')).toBe('a0');
+      expect(moveFrom(roving, 'c2', 'ArrowDown')).toBe('c2');
+    });
+
+    it('counts the columns by the cells of the row, with their colspan, skipping the rows without an item available there', () => {
+      const cell = (id: string) => `<td><p><button id="${id}">${id}</button></p></td>`;
+      const { roving } = create(`<table><tr><td colspan="2"></td>${cell('wed')}</tr><tr>${cell('mon')}<td></td><td><button disabled></button></td></tr><tr><td></td>${cell('tue')}${cell('next')}</tr></table>`, { items: 'button', orientation: 'both' });
+
+      expect(moveFrom(roving, 'wed', 'ArrowDown')).toBe('next');
+      expect(moveFrom(roving, 'next', 'ArrowUp')).toBe('wed');
+      expect(moveFrom(roving, 'mon', 'ArrowDown')).toBe('tue');
+    });
+
+    it('keeps the place in the cell among the items sharing it, the ones in no row apart', () => {
+      const actions = (row: number) => `<tr><td>${row}</td><td><button id="edit${row}"></button><button id="delete${row}"></button></td></tr>`;
+      const { roving } = create(`<button id="add"></button><table>${actions(0)}${actions(1)}</table>`, { items: 'button', orientation: 'both' });
+
+      expect(moveFrom(roving, 'edit0', 'ArrowDown')).toBe('edit1');
+      expect(moveFrom(roving, 'delete0', 'ArrowDown')).toBe('delete1');
+      expect(moveFrom(roving, 'edit1', 'ArrowDown')).toBe('delete0');
+      expect(moveFrom(roving, 'edit1', 'ArrowUp')).toBe('edit0');
+      expect(moveFrom(roving, 'edit0', 'ArrowUp')).toBe('add');
+      expect(moveFrom(roving, 'add', 'ArrowDown')).toBe('edit0');
+    });
+
+    it('moves among whole rows, given as the items, and among the items of a container inside a row, one after the other', () => {
+      const { roving } = create(THREE_ROWS, { items: '[role="row"]', orientation: 'both' });
+      const [first, second, third] = roving.items();
+      press(roving, first, 'ArrowDown');
+      expect(document.activeElement).toBe(second);
+      press(roving, first, 'End');
+      expect(document.activeElement).toBe(third);
+
+      const outer = document.body.appendChild(document.createElement('table'));
+      outer.innerHTML = `<tr><td><div>${THREE}</div></td></tr>`;
+      const inner = new RovingFocus(outer.querySelector('div')!, { ...OPTIONS, orientation: 'both', wrap: false });
+      expect(moveFrom(inner, 'a', 'ArrowDown')).toBe('b');
+      expect(press(inner, document.getElementById('b')!, 'Home', { ctrlKey: true }).defaultPrevented).toBe(false);
+    });
+  });
+
+  it('keeps the active item when a disabled one takes the focus, as the mouse gives it to an aria-disabled one', () => {
+    const { container, roving } = create('<i role="tab" id="a"></i><i role="tab" id="b" aria-disabled="true"></i>');
+    const event = new FocusEvent('focusin', { bubbles: true });
+    container.querySelector('#b')!.dispatchEvent(event);
+    roving.handleEvent(event);
+
+    expect(roving.active?.id).toBe('a');
+  });
+
   it('ignores the events of an element that is not an item', () => {
     const { container, roving } = create(`${THREE}<input id="field" />`);
     const field = container.querySelector<HTMLElement>('#field')!;
