@@ -24,7 +24,7 @@ const TRANSFERABLE = /* @__PURE__ */ new WeakMap<PreparedRequest, () => boolean>
  * is resolved against the origin of the site, carries the cookies of the request of the page as the browser would send
  * them (to the site, and with `credentials: 'include'` to the origins of `withForwardedCookies`, see `HttpClient`), and
  * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL (with a
- * digest of its credentials and headers when it gives some).
+ * digest of its credentials and headers when it gives some, and the `key` of the resource).
  *
  * @template Value - The type of the value, as the server answers it: nothing checks it but `parse`.
  * @param request - Gives the request, or the URL of a `GET`, `undefined` for none.
@@ -60,6 +60,9 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
   const owner = options?.owner;
   const parse = options?.parse;
   const transfer = options?.transfer;
+  const name = options?.key;
+  // A value `parse` reads is never the one another resource takes from the JSON of the same request
+  const mark = name ?? (parse ? 'parsed' : undefined);
   let client: HttpClient | undefined;
   return resource<Value, PreparedRequest>(() => {
     const given = request();
@@ -84,7 +87,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 
       throw error;
     }
-  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, stream: options?.stream, key: (transfer ?? !parse) ? keyOf : undefined });
+  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, stream: options?.stream, key: transfer ?? (!parse || name !== undefined) ? params => keyOf(params, mark) : undefined });
 }
 
 /**
@@ -97,17 +100,22 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
  * the server, and a header may hold a secret (an API key the server alone gives).
  *
  * @param request - The request loaded.
+ * @param mark - What tells its value from the others read from the same request, `undefined` for its JSON.
  * @returns `http:` with its method and URL for a `GET`, then `#` and the digest of its credentials and headers when it
- *   gives some; `undefined` for any other method and for a request the server writes into no page.
+ *   gives some, then the mark; `undefined` for any other method and for a request the server writes into no page.
  */
-function keyOf(request: PreparedRequest): string | undefined {
+function keyOf(request: PreparedRequest, mark: string | undefined): string | undefined {
   if (request.method !== 'GET' || SERVER && TRANSFERABLE.get(request)?.() === false) {
     return undefined;
   }
 
   const { credentials, headers } = request;
-  const key = `http:GET ${request.url}`;
-  return credentials === undefined && headers.length === 0 ? key : `${key} #${digest(JSON.stringify([credentials ?? null, headers]))}`;
+  let key = `http:GET ${request.url}`;
+  if (credentials !== undefined || headers.length > 0) {
+    key += ` #${digest(JSON.stringify([credentials ?? null, headers]))}`;
+  }
+
+  return mark === undefined ? key : `${key} ${mark}`;
 }
 
 /**

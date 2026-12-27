@@ -23,9 +23,10 @@ export type HttpResourceOptions<Value> = {
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   /**
    * Whether the value of a `GET` the server loaded is written into the page for the browser, which then does not load it
-   * again while the component hydrates. By default `true` without `parse`, `false` with one (its value may be what the
-   * page cannot carry: a `Blob`, an instance of a class). The whole value is written, the fields the template does not
-   * show included, for the visitor whose cookies the request carried too: give `false` to keep it out of the page.
+   * again while the component hydrates. By default `true` without `parse`, `false` with one unless a `key` is given (its
+   * value may be what the page cannot carry: a `Blob`, an instance of a class). The whole value is written, the fields the
+   * template does not show included, for the visitor whose cookies the request carried too: give `false` to keep it out
+   * of the page.
    *
    * By default nothing is written for a request carrying the cookies of the page when the `Cache-Control` of the page
    * lets a cache give it to others (neither `private` nor `no-store`), for one with credentials of its own (an
@@ -37,6 +38,13 @@ export type HttpResourceOptions<Value> = {
    * the server a guest's, whose value the browser adopts; give such a resource `false`.
    */
   readonly transfer?: boolean;
+  /**
+   * Names the value among the ones other resources of the page read from the same request with another `parse`: each
+   * needs a name of its own, or the server writes none of them and the browser loads them again. It follows the request
+   * in the key of the transfer state, which holds the URL already: a constant is enough. Given with `parse`, the value
+   * is transferred as one without `parse` is.
+   */
+  readonly key?: string;
   /**
    * Whether a page `renderToStream` of `@xaendar/ssr` renders is sent without waiting for the response, as for
    * `resource()`: the `@await` listing the resource shows its `@loading`, then its content, which follows the page. Only

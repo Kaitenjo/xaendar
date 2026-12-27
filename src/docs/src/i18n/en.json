@@ -7489,7 +7489,7 @@
     },
     "Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own": {
       "cause": "Two resources of the page give the same key for other data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out: every resource giving it loads again, showing its loading state over the HTML of the server.",
-      "fix": "Build the key from the params (id => `user:${id}`), and give each kind of data a prefix of its own."
+      "fix": "Build the key from the params (id => `user:${id}`), and give each kind of data a prefix of its own. For two httpResource() reading one URL with two parse, give each a key."
     },
     "inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of": {
       "cause": "renderToString() received an input, or a value of the transfer state, holding a plain object with a symbol key, such as the value of trustHtml(): JSON leaves the key out, and the browser would read an empty object.",

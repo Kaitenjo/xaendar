@@ -18,6 +18,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
         { name: 'defaultValue', group: 'options', signature: 'readonly defaultValue?: NoInfer<Value>' },
         { name: 'parse', group: 'options', signature: 'readonly parse?: (response: Response) => Value | PromiseLike<Value>' },
         { name: 'transfer', group: 'options', signature: 'readonly transfer?: boolean' },
+        { name: 'key', group: 'options', signature: 'readonly key?: string' },
         { name: 'stream', group: 'options', signature: 'readonly stream?: boolean' }
       ],
       usage: [
@@ -143,6 +144,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
   readonly defaultValue?: NoInfer<Value>;
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   readonly transfer?: boolean;
+  readonly key?: string;
   readonly stream?: boolean;
 };`,
       guides: ['patterns/async-data']

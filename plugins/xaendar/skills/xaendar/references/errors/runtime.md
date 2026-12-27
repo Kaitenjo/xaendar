@@ -319,7 +319,7 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 ### `Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own` (warning)
 
 - **Cause:** Two resources of the page give the same key for different data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out of the page: every resource giving it loads again, showing `loading` over the server's HTML.
-- **Fix:** Build the key from the params (`` id => `user:${id}` ``), and give each kind of data a prefix of its own.
+- **Fix:** Build the key from the params (`` id => `user:${id}` ``), and give each kind of data a prefix of its own. For two `httpResource()` reading one URL with two `parse`, give each a `key` (`key: 'count'`).
 
 ### `setLocale: "x y" is not a language tag`
 

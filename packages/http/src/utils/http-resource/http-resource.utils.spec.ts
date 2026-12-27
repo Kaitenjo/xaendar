@@ -212,7 +212,19 @@ describe('httpResource', () => {
     httpResource(() => 'a', { owner: ownerOf(document), transfer: false });
     await settle();
     expect(created.map(({ options }) => options.key === undefined)).toEqual([true, false, true]);
-    expect(keyOf(1)).toBe('http:GET a');
+    expect(keyOf(1)).toBe('http:GET a parsed');
+  });
+
+  it('keys a value read with parse apart from the JSON of the same request, and from another one by its key', async () => {
+    const owner = ownerOf(documentOf());
+    const parse = (response: Response): Promise<string> => response.text();
+    httpResource(() => 'a', { owner });
+    httpResource(() => 'a', { owner, parse, transfer: true });
+    httpResource(() => 'a', { owner, parse, key: 'count' });
+    httpResource(() => ({ url: 'a', headers: { 'x-page': '1' } }), { owner, parse, key: 'names' });
+    httpResource(() => 'a', { owner, parse, key: 'names', transfer: false });
+    await settle();
+    expect(created.map((_, index) => keyOf(index))).toEqual(['http:GET a', 'http:GET a parsed', 'http:GET a count', expect.stringMatching(/^http:GET a #[0-9a-z]+ names$/), undefined]);
   });
 
   it('transfers the value of a request carrying the cookies of the page, which its visitor alone receives', async () => {

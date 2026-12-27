@@ -7489,7 +7489,7 @@
     },
     "Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own": {
       "cause": "Due risorse della pagina danno la stessa key per dati diversi: una key costante per params che variano, o una key condivisa da due loader. Il browser non confronta i params, quindi la key viene lasciata fuori: ogni risorsa che la dà carica di nuovo, mostrando il suo stato di caricamento sopra l’HTML del server.",
-      "fix": "Costruisci la key dai params (id => `user:${id}`), e dai a ogni tipo di dato un prefisso suo."
+      "fix": "Costruisci la key dai params (id => `user:${id}`), e dai a ogni tipo di dato un prefisso suo. Per due httpResource() che leggono un URL con due parse, dai una key a ognuna."
     },
     "inputs.body holds Symbol(safe html), a symbol key, which cannot be written into the HTML: a trustHtml() or trustUrl() value is built in the component, from the data it is made of": {
       "cause": "renderToString() ha ricevuto un input, o un valore del transfer state, con un oggetto semplice che ha una chiave simbolo, come il valore di trustHtml(): il JSON tralascia la chiave, e il browser leggerebbe un oggetto vuoto.",
