@@ -22,4 +22,12 @@ describe('DecoratorMetadataContext', () => {
 
     expectTypeOf<Omit<DecoratorMetadataContext<Context, FormMetadata>, 'metadata'>>().toEqualTypeOf<Omit<Context, 'metadata'>>();
   });
+
+  it('keeps the contexts of a union apart, which their kind tells', () => {
+    type Context = DecoratorMetadataContext<ClassFieldDecoratorContext<Form, string> | ClassGetterDecoratorContext<Form, string>, FormMetadata>;
+
+    expectTypeOf<Extract<Context, { kind: 'field' }>['access']>().toEqualTypeOf<ClassFieldDecoratorContext<Form, string>['access']>();
+    expectTypeOf<Extract<Context, { kind: 'getter' }>['access']>().toEqualTypeOf<ClassGetterDecoratorContext<Form, string>['access']>();
+    expectTypeOf<Context['metadata']>().toEqualTypeOf<{ fields?: string[] }>();
+  });
 });

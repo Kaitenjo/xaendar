@@ -110,9 +110,9 @@ export const TYPES_API: ApiPackage = {
       signature: `type DecoratorMetadataContext<
   Context extends { metadata: DecoratorMetadata },
   Metadata extends object = DecoratorMetadataObject
-> = Omit<Context, 'metadata'> & {
+> = Context extends unknown ? Omit<Context, 'metadata'> & {
   metadata: Partial<Metadata> | Extract<DecoratorMetadata, undefined>
-};`,
+} : never;`,
       members: [
         { name: 'Context', group: 'parameters', signature: 'Context extends { metadata: DecoratorMetadata }' },
         { name: 'Metadata', group: 'parameters', signature: 'Metadata extends object = DecoratorMetadataObject' }

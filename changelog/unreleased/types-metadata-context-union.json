@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "types"
+  ],
+  "en": "A decorator of several kinds of member can type its context with `DecoratorMetadataContext<ClassMemberDecoratorContext, …>`: checking `context.kind` tells which context it is, as with the ones of TypeScript, so `context.access.set` no longer needs a cast.",
+  "it": "Un decoratore valido per più tipi di membro può tipizzare il suo contesto con `DecoratorMetadataContext<ClassMemberDecoratorContext, …>`: controllare `context.kind` indica di quale contesto si tratta, come con quelli di TypeScript, quindi `context.access.set` non richiede più un cast."
+}
