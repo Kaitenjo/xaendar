@@ -118,9 +118,24 @@ describe('pwa', () => {
 
   it('registers the worker below the base as Vite resolves it', async () => {
     const root = project();
-    for (const [base, url] of [['/app', '/app/'], ['app', '/app/'], ['', './'], ['./', './'], ['../app', '/']]) {
+    for (const [base, url] of [['/app', '/app/'], ['app', '/app/'], ['', '../'], ['./', '../'], ['../app', '/']]) {
       const { worker, read } = await run(root, undefined, { base });
       expect(read(Object.keys(worker().files).find(path => path.startsWith('assets/index-'))!)).toMatch(new RegExp(`["'\`]${url.replaceAll('.', '\\.')}service-worker\\.js`));
+    }
+  });
+
+  it('registers the worker from the module when the base is relative, since the page may be in a folder', async () => {
+    const root = project();
+    const script = async (entryFileNames: string, build: InlineConfig['build'] = {}) => (await run(root, undefined, {
+      base: './', build: { ...build, rolldownOptions: { output: { entryFileNames, ...build.rolldownOptions?.output } } }
+    })).read(entryFileNames);
+    expect(await script('main.js')).toMatch(/new URL\([`"]\.\/service-worker\.js[`"],import\.meta\.url\)\.href/);
+    expect(await script('js/app/main.js')).toMatch(/new URL\([`"]\.\.\/\.\.\/service-worker\.js[`"],import\.meta\.url\)\.href/);
+    // Neither has an `import.meta.url` to rely on
+    for (const build of [{ ssr: 'main.js' }, { rolldownOptions: { output: { format: 'iife' } } }] as const) {
+      const code = await script('js/main.js', build);
+      expect(code).toMatch(/[`"]\.\/service-worker\.js[`"]/);
+      expect(code).not.toContain('import.meta');
     }
   });
 

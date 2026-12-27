@@ -20,6 +20,12 @@ const ENTRY = 'virtual:pwa-service-worker';
 const ENTRY_ID = /^virtual:pwa-service-worker$/;
 
 /**
+ * What the modules hold in place of the way to the folder of the build when the `base` is relative, since it depends on where each of them
+ * is written.
+ */
+const ROOT = '__PWA_ROOT__/';
+
+/**
  * Where a project writes the module added to its service worker, relative to the root of Vite.
  */
 const WORKER_FILES = ['service-worker.ts', 'service-worker.js', 'src/service-worker.ts', 'src/service-worker.js'];
@@ -143,6 +149,17 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
     configResolved(resolved) {
       config = resolved;
     },
+    renderChunk(code, { fileName }, { format }) {
+      if (!code.includes(ROOT)) {
+        return;
+      }
+
+      // From the module, since the page may be in a folder; the servers have no `import.meta.url` to start from everywhere
+      const url = format === 'es' && isApplication(this.environment.config)
+        ? `new URL(${JSON.stringify(`${'../'.repeat(fileName.split('/').length - 1) || './'}${file}`)},import.meta.url).href`
+        : JSON.stringify(`./${file}`);
+      return { code: code.replaceAll(new RegExp(`(["'\`])${ROOT}.*?\\1`, 'g'), () => url), map: null };
+    },
     transformIndexHtml: {
       // Before Vite reads the page: it writes the base before the URL
       order: 'pre',
@@ -247,11 +264,11 @@ function findCdn({ base, experimental: { renderBuiltUrl } }: ResolvedConfig): st
  * Gives the base of the build as Vite resolves it, which it does only after the plugins add their constants.
  *
  * @param base - The `base` of the configuration, a path: the build refuses a URL.
- * @returns The base, ending with `/`: a path from the root of the site, `./` for a relative one.
+ * @returns The base, ending with `/`: a path from the root of the site, {@link ROOT} for a relative one.
  */
 function resolveBase(base = '/'): string {
   if (!base || base === './') {
-    return './';
+    return ROOT;
   }
 
   // Any other relative one is the root for Vite, which warns about it
