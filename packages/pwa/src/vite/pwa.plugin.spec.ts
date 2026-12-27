@@ -54,7 +54,7 @@ describe('pwa', () => {
     const { worker, read, printed } = await run(project());
     const { files, version, ...config } = worker();
     expect(Object.keys(files).map(url => url.replace(/-[\w-]{8}\./, '-#.'))).toEqual(['assets/index-#.js', 'assets/lazy-#.js', 'icon.svg', 'images/a.png', './', 'manifest.webmanifest']);
-    expect(config).toEqual({ assets: ['assets/'], pages: 'shell', serverPaths: [] });
+    expect(config).toEqual({ assets: ['assets/'], pages: 'shell', serverPaths: [], excludedPages: [] });
     expect(version).toMatch(/^[\w+/]{12}$/);
     expect(read(Object.keys(files)[0])).toContain('/service-worker.js');
     expect(read('index.html')).toContain('<link rel="manifest" href="/manifest.webmanifest">');
@@ -110,6 +110,23 @@ describe('pwa', () => {
   it('opens the page of each folder of a build with none at its root', async () => {
     const { worker } = await run(project({ 'index.html': '', 'public/en/index.html': 'en', 'public/it/index.html': 'it' }), undefined, { build: { rolldownOptions: { input: 'main.js' } } });
     expect([worker().pages, Object.keys(worker().files).filter(url => url.endsWith('/'))]).toEqual(['shell', ['en/', 'it/']]);
+  });
+
+  it('tells the pages left out, which the server answers', async () => {
+    const root = project({ 'public/about.html': 'about', 'public/admin/index.html': 'admin', 'public/admin/.draft.html': 'draft', 'public/admin/logo.svg': '<svg/>' });
+    const { files, excludedPages } = (await run(root, { exclude: ['admin/**', 'about.html'] })).worker();
+    expect(excludedPages).toEqual(['about.html', 'admin/']);
+    expect(Object.keys(files).filter(url => /about|admin/.test(url))).toEqual([]);
+    expect((await run(root, { pages: 'network', exclude: ['admin/**'] })).worker().excludedPages).toEqual([]);
+  });
+
+  it('tells only the first page left out of a folder, and the ones a page stored is closer to', async () => {
+    const pages = ['reference/index.html', 'reference/a.html', 'reference/deep/b.html', 'reference/deep/index.html', 'reference/help/index.html', 'reference/help/c.html', 'loose/d.html'];
+    const root = project(Object.fromEntries(pages.map(path => [`public/${path}`, path])));
+    const exclude = ['reference/*.html', 'reference/deep/**', 'reference/help/c.html', 'loose/**'];
+    expect((await run(root, { exclude })).worker().excludedPages).toEqual(['loose/d.html', 'reference/', 'reference/help/c.html']);
+    const withoutHome = (await run(root, { exclude: ['index.html', ...exclude] })).worker();
+    expect(withoutHome.excludedPages).toEqual(['./', 'reference/help/c.html']);
   });
 
   it('leaves the pages to the server when the build has none', async () => {

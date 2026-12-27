@@ -6394,7 +6394,7 @@
         "offline": {
           "title": "What works offline",
           "p1": "The first visit downloads the files of the build in the background, the modules loaded on demand included. What a page without the network shows depends on where it is rendered:",
-          "li1": "<strong>in the browser</strong>: every page opens, whatever its URL, and faster with the network too, since nothing waits for the server;",
+          "li1": "<strong>in the browser</strong>: every page opens, whatever its URL, and faster with the network too, since nothing waits for the server. In a build of several HTML pages each URL opens its own (<code>about.html</code> for <code>/about</code> too), else the <code>index.html</code> of the closest folder;",
           "li2": "<strong>on the server</strong>, or prerendered: the pages always come from the network, and <code>offline.html</code> takes their place without it. They are never stored: they may hold the data of a user, who may since have signed out;",
           "li3": "<strong>the data of an API</strong>: never stored, for the same reason. Requests fail without the network, as they do without a service worker.",
           "p2": "Source maps, audio and video are not downloaded in advance, nor is what only servers and search engines read, such as <code>robots.txt</code>."
@@ -6409,7 +6409,7 @@
           "title": "Settings",
           "p1": "In place of <code>true</code>, <code>pwa</code> takes an object:",
           "li1": "<code>serverPaths</code>: the paths the server answers itself, in an application rendered in the browser, such as a logout or a file it writes. Any other path opens the application. <code>*</code> stands for one segment, <code>**</code> for any number;",
-          "li2": "<code>exclude</code>: files of the build not to download in advance, written the same way. <code>xd build</code> warns about the ones over 2 MB;",
+          "li2": "<code>exclude</code>: files of the build not to download in advance, written the same way. A page among them comes from the server, and needs the network. <code>xd build</code> warns about the files over 2 MB;",
           "li3": "<code>offline</code>: the page shown without the network by a project rendering on the server, or with <code>pages</code> below;",
           "li4": "<code>worker</code>: the module added to the service worker, <code>src/service-worker.ts</code> by default;",
           "li5": "<code>file</code>: the name of the service worker, <code>service-worker.js</code> by default. An application which already had one, from another tool, gives its name here, so that the new one takes its place. Never change it after that.",

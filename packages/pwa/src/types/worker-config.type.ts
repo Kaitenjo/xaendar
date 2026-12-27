@@ -30,4 +30,9 @@ export type WorkerConfig = {
    * The paths of the pages always left to the server, with the pages of the `shell`: regular expressions.
    */
   readonly serverPaths: readonly string[];
+  /**
+   * The pages of the build not stored, with the pages of the `shell`, by their URL relative to the worker: the server answers them, and
+   * the paths they are the closest page of, so that the ones below another of them are not listed.
+   */
+  readonly excludedPages: readonly string[];
 };

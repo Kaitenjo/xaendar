@@ -4,7 +4,7 @@ import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig, type R
 import type { AppManifest } from '../types/app-manifest.type';
 import type { PwaOptions } from '../types/pwa-options.type';
 import type { WorkerConfig } from '../types/worker-config.type';
-import { hash, listBuildFiles, listFolders } from '../utils/build-files/build-files.utils';
+import { hash, listBuildFiles, listExcludedPages, listFolders } from '../utils/build-files/build-files.utils';
 import { checkManifest } from '../utils/manifest-check/manifest-check.utils';
 import { patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
 import { findWorkerModule } from '../utils/worker-module/worker-module.utils';
@@ -192,7 +192,8 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
           assets: listFolders(files.filter(({ path }) => path in bundle && !path.endsWith('.html'))),
           pages: shell ? 'shell' : 'network',
           offline: offline && files.find(({ path }) => path === offline)!.url,
-          serverPaths: serverPaths.map(patternToRegExp)
+          serverPaths: serverPaths.map(patternToRegExp),
+          excludedPages: shell ? listExcludedPages(dir, exclude, files) : []
         };
         const version = hash(`${JSON.stringify(content)}${code}`);
         writeFileSync(join(dir, file), `const __PWA_CONFIG__=${JSON.stringify({ version, ...content })};\n${code}`);

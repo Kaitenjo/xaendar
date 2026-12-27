@@ -111,7 +111,7 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
 }
 
 const config = (version: string, { files = ['./', 'assets/main.js', 'logo.svg'], ...options }: Options = {}, folder = '/'): WorkerConfig => ({
-  version, files: Object.fromEntries(files.map(url => [url, hash(built[new URL(url, `${ORIGIN}${folder}`).pathname])])), assets: ['assets/'], pages: 'shell', serverPaths: [], ...options
+  version, files: Object.fromEntries(files.map(url => [url, hash(built[new URL(url, `${ORIGIN}${folder}`).pathname])])), assets: ['assets/'], pages: 'shell', serverPaths: [], excludedPages: [], ...options
 });
 
 /** Installs and activates a version, with the files of the build. */
@@ -161,6 +161,27 @@ describe('runServiceWorker', () => {
     expect(await read(worker.ask('/it/ordini/3', { mode: 'navigate' }))).toBe('pagina');
     expect(await read(worker.ask('/it', { mode: 'navigate' }))).toBe('pagina');
     expect(await read(worker.ask('/item', { mode: 'navigate' }))).toBe('page');
+  });
+
+  it('opens a page of its own without the .html of its file, as servers do', async () => {
+    publish('/about.html', 'about', 'text/html');
+    const worker = await release('1', { files: ['./', 'about.html'] });
+    for (const url of ['/about.html', '/about', '/about/', '/about?from=home']) {
+      expect(await read(worker.ask(url, { mode: 'navigate' }))).toBe('about');
+    }
+
+    expect(await read(worker.ask('/about/us', { mode: 'navigate' }))).toBe('page');
+  });
+
+  it('leaves the pages which are not stored to the server, with the paths below them', async () => {
+    publish('/admin/help/', 'help', 'text/html');
+    const worker = await release('1', { files: ['./', 'admin/help/'], excludedPages: ['admin/', 'about.html'] });
+    for (const url of ['/admin', '/admin/', '/admin/users/3', '/about', '/about.html']) {
+      expect(worker.ask(url, { mode: 'navigate' })).toBeUndefined();
+    }
+
+    expect(await read(worker.ask('/admin/help/faq', { mode: 'navigate' }))).toBe('help');
+    expect(await read(worker.ask('/orders', { mode: 'navigate' }))).toBe('page');
   });
 
   it('opens the page of the language of the user when the root has none and the server cannot be reached', async () => {

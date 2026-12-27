@@ -5,8 +5,8 @@ export type PwaOptions = {
   /**
    * What the service worker answers a page with:
    *
-   * - `shell`, the default: the `index.html` of the build, the one of the closest folder, whichever the URL, for an application rendered in the browser. Its pages
-   *   open without the network;
+   * - `shell`, the default: the pages of the build, for an application rendered in the browser. Each URL opens its own (`about.html` for
+   *   `/about`), else the `index.html` of the closest folder, without the network too;
    * - `network`: what the server answers, for pages rendered on the server or written at build time. They are never stored,
    *   since they may hold the data of a user; without the network, the page of `offline` is shown. It is the one for a server or a
    *   CDN changing the `index.html` of the build too (a nonce, a script, the name of the user): the worker installs only with the
@@ -26,8 +26,8 @@ export type PwaOptions = {
    */
   readonly serverPaths?: readonly string[];
   /**
-   * The files of the build left out of the ones downloaded in advance, which then need the network: `images/**`,
-   * written as `serverPaths`.
+   * The files of the build left out of the ones downloaded in advance, which then need the network: `images/**`, a `config.json`
+   * written again at each deploy, as `serverPaths` are written. A page among them is the server's, with the paths below its folder which have no page of their own.
    */
   readonly exclude?: readonly string[];
   /**

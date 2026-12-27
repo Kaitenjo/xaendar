@@ -6394,7 +6394,7 @@
         "offline": {
           "title": "Cosa funziona offline",
           "p1": "La prima visita scarica in sottofondo i file della build, compresi i moduli caricati su richiesta. Cosa mostra una pagina senza rete dipende da dove viene renderizzata:",
-          "li1": "<strong>nel browser</strong>: ogni pagina si apre, qualunque sia il suo URL, e più in fretta anche con la rete, perché niente aspetta il server;",
+          "li1": "<strong>nel browser</strong>: ogni pagina si apre, qualunque sia il suo URL, e più in fretta anche con la rete, perché niente aspetta il server. In una build con più pagine HTML ogni URL apre la sua (<code>about.html</code> anche per <code>/about</code>), altrimenti l’<code>index.html</code> della cartella più vicina;",
           "li2": "<strong>sul server</strong>, o prerenderizzata: le pagine arrivano sempre dalla rete, e senza rete il loro posto lo prende <code>offline.html</code>. Non vengono mai salvate: possono contenere i dati di una persona, che nel frattempo può essere uscita dal suo account;",
           "li3": "<strong>i dati di un’API</strong>: mai salvati, per lo stesso motivo. Senza rete le richieste falliscono, come senza service worker.",
           "p2": "Source map, audio e video non vengono scaricati in anticipo, e nemmeno ciò che leggono solo server e motori di ricerca, come <code>robots.txt</code>."
@@ -6409,7 +6409,7 @@
           "title": "Impostazioni",
           "p1": "Al posto di <code>true</code>, <code>pwa</code> accetta un oggetto:",
           "li1": "<code>serverPaths</code>: i percorsi a cui risponde il server, in un’applicazione renderizzata nel browser, come un logout o un file che genera. Ogni altro percorso apre l’applicazione. <code>*</code> sta per un segmento, <code>**</code> per qualsiasi numero;",
-          "li2": "<code>exclude</code>: i file della build da non scaricare in anticipo, scritti allo stesso modo. <code>xd build</code> avvisa di quelli oltre i 2 MB;",
+          "li2": "<code>exclude</code>: i file della build da non scaricare in anticipo, scritti allo stesso modo. Una pagina tra questi arriva dal server, e ha bisogno della rete. <code>xd build</code> avvisa dei file oltre i 2 MB;",
           "li3": "<code>offline</code>: la pagina mostrata senza rete da un progetto che renderizza sul server, o con <code>pages</code> qui sotto;",
           "li4": "<code>worker</code>: il modulo aggiunto al service worker, di default <code>src/service-worker.ts</code>;",
           "li5": "<code>file</code>: il nome del service worker, di default <code>service-worker.js</code>. Un’applicazione che ne aveva già uno, di un altro strumento, scrive qui il suo nome, così quello nuovo ne prende il posto. Dopo, non cambiarlo mai.",

@@ -27,7 +27,7 @@ const MATCH: CacheQueryOptions = { ignoreVary: true };
  * @param scope - The global scope of the worker.
  * @param config - What the build tells about its version.
  */
-export function runServiceWorker(scope: WorkerScope, { version, files: hashes, assets, pages, offline, serverPaths }: WorkerConfig): void {
+export function runServiceWorker(scope: WorkerScope, { version, files: hashes, assets, pages, offline, serverPaths, excludedPages }: WorkerConfig): void {
   const { caches } = scope;
   const base = new URL('.', scope.location.href).href;
   const prefix = cachePrefix(base);
@@ -36,6 +36,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   const files = new Map(Object.entries(hashes).map(([url, hash]) => [new URL(url, base).href, hash]));
   const folders = assets.map(folder => new URL(folder, base).href);
   const offlineUrl = offline && new URL(offline, base).href;
+  const excluded = new Set(excludedPages.map(url => new URL(url, base).href));
   const patterns = serverPaths.map(pattern => new RegExp(pattern));
 
   /**
@@ -54,19 +55,21 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   const read = async (url: string): Promise<Response | undefined> => (await caches.open(name)).match(url, MATCH);
 
   /**
-   * Finds the page of the application a URL shows: the file of its own, else the `index.html` of the closest folder, since a build may
-   * hold several (`it/index.html`, one for each language).
+   * Finds the page of the application a URL shows: the file of its own, which servers answer without its `.html` too (`/about`), else the
+   * `index.html` of the closest folder, since a build may hold several (`it/index.html`, one for each language).
    *
    * @param url - The URL, without its query.
-   * @returns The URL of the page, the root of the application when no folder above has one.
+   * @returns The URL of the page, stored or not, the root of the application when no folder above has one.
    */
   const findPage = (url: string): string => {
-    if (files.has(url)) {
-      return url;
+    const isPage = (page: string): boolean => files.has(page) || excluded.has(page);
+    let folder = url.replace(/\/?$/, '/');
+    const page = [url, `${folder.slice(0, -1)}.html`].find(isPage);
+    if (page) {
+      return page;
     }
 
-    let folder = url.replace(/\/?$/, '/');
-    while (folder.length > base.length && !files.has(folder)) {
+    while (folder.length > base.length && !isPage(folder)) {
       folder = new URL('..', folder).href;
     }
 
@@ -170,6 +173,10 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       }
 
       const file = findPage(url);
+      if (excluded.has(file)) {
+        return;
+      }
+
       event.respondWith((async () => {
         // A path like the one of a file (`report.pdf`) may be one the build does not know
         if (!files.has(file) || (file !== url && /\.[^/]*$/.test(path))) {
