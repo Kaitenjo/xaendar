@@ -1,0 +1,36 @@
+# The updates Dependabot proposes, each week a pull request for the actions and one for the packages: never a version
+# younger than 7 days, in which a version published by who took an account over is usually found and removed. A major of
+# a package comes in a pull request of its own.
+# An update fixing a vulnerability waits neither the week nor the 7 days, once the owner turns on the alerts and those
+# updates (Settings → Advanced Security → Dependabot alerts, Dependabot security updates).
+version: 2
+updates:
+  # The actions, pinned by commit: Dependabot changes the hash and the version in the comment beside it together
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+
+  # The tools that build, test and publish the packages, the site, the checks on the packages built and Wrangler. Not the
+  # applications of src/docs/comparison and src/docs/demos: their versions are the ones the site compares and shows
+  - package-ecosystem: npm
+    directories:
+      - /
+      - /.github/wrangler
+      - /attacks
+      - /interop/angular
+      - /interop/vue
+      - /src/docs
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      packages:
+        patterns: ['*']
+        update-types: [minor, patch]

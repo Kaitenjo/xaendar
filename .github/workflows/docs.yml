@@ -29,12 +29,12 @@ jobs:
       contents: read
     steps:
       # The tip of main: after a release, main with its commit "Release <version>", not the commit the workflow started from
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           cache: npm
@@ -60,7 +60,7 @@ jobs:
         run: npm run prerender
 
       # The folder src/docs of the job below, with what Wrangler reads alone
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: docs
           path: |
@@ -82,13 +82,13 @@ jobs:
       contents: read
     steps:
       # The lockfile of Wrangler alone: nothing of the site is run here
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           sparse-checkout: .github/wrangler
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -98,7 +98,7 @@ jobs:
         working-directory: .github/wrangler
         run: npm ci --ignore-scripts
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: docs
           path: docs

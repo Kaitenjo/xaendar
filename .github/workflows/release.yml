@@ -68,13 +68,13 @@ jobs:
       packages: ${{ steps.packages.outputs.artifact-id }}
     steps:
       # The whole history and the tags, for the checks of where the release starts from
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
 
       # Without the cache of npm: what is packed here is published, and takes nothing another job may have written there
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -97,7 +97,7 @@ jobs:
         env:
           BUMP: ${{ inputs.bump }}
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         id: packages
         with:
           name: packages
@@ -128,12 +128,12 @@ jobs:
       id-token: write
     steps:
       # The whole history and the tags: tag-release refuses a tag that already exists
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
       # No registry-url: it would set NODE_AUTH_TOKEN to the token of GitHub, which npm would try instead of OIDC
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -147,7 +147,7 @@ jobs:
         run: npm install --global npm@12.2.3
 
       # By its id: an artifact another job put in its place, under the same name, has another one
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           artifact-ids: ${{ needs.pack.outputs.packages }}
           path: output
@@ -178,11 +178,11 @@ jobs:
       # Trusted Publishing on the VS Code Marketplace
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
 
@@ -193,7 +193,7 @@ jobs:
       - name: Install
         run: npm ci --ignore-scripts
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           artifact-ids: ${{ needs.pack.outputs.packages }}
           path: output
