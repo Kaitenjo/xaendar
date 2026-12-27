@@ -3,8 +3,8 @@ import type { ServerParentNode } from '../../dom/types/server-parent-node.type';
 import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerRuntime, ServerTryBlock } from '../../types/server-runtime.type';
 import { abandonOutput, renderLater } from '../abandon-output/abandon-output.util';
+import { settle } from '../flatten/flatten.util';
 import { _addTransferable, _renderInTree, _runOnServer } from '../server-runtime/server-runtime.util';
-import { settle } from '../server-styles/server-styles.util';
 
 /**
  * The detail of the marker of a `@try` whose content is rendered.
