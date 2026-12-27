@@ -546,19 +546,20 @@ export class Computed<T = any> {
       }
     }
     computed.#version = GLOBAL_STATE.version;
-    if (computed.#flags & CHANGED_WHILE_COMPUTING) {
-      computed.#flags &= ~CHANGED_WHILE_COMPUTING;
-      /*
-        A Computed source made stale by a write of the evaluation (an effect writing a State it reads through a Computed)
-        told this Signal, which was computing and kept its outcome: stale, it would tell no sink of the next changes, and
-        this Signal would never run again. It tells the next one, as when it became live stale
-      */
-      forEachInSmallSet(computed.#sources, Computed.#armStale, undefined);
-    }
 
     const changed = Computed.#setOutcome(computed, outcome, thrown);
     if (changed) {
       computed.#changedAt = computed.#version;
+    }
+
+    if (computed.#flags & CHANGED_WHILE_COMPUTING) {
+      computed.#flags &= ~CHANGED_WHILE_COMPUTING;
+      /*
+        A Computed source made stale by a write of the evaluation, `equals` included (an effect writing a State it reads
+        through a Computed), told this Signal, which was computing and kept its outcome: stale, it would tell no sink of
+        the next changes, and this Signal would never run again. It tells the next one, as when it became live stale
+      */
+      forEachInSmallSet(computed.#sources, Computed.#armStale, undefined);
     }
 
     computed.setState(CLEAN, PRIVATE);
@@ -725,13 +726,15 @@ export class Computed<T = any> {
   }
 
   /**
-   * Makes a Computed source left stale tell its sinks of the next change reaching it (see {@link ARMED}).
+   * Makes a stale Computed tell its sinks of the next change reaching it (see {@link ARMED}), and the stale ones below it
+   * tell theirs, or the change would stop at one of them. Below one ~clean~ or armed already they all do.
    *
-   * @param source - The source.
+   * @param source - The Computed; a State tells every change.
    */
   static #armStale(source: State<unknown> | Computed<unknown>): void {
-    if (Computed.#isStale(source)) {
+    if (Computed.#isStale(source) && !((source as Computed).#flags & ARMED)) {
       (source as Computed).#flags |= ARMED;
+      forEachInSmallSet((source as Computed).#sources, Computed.#armStale, undefined);
     }
   }
 

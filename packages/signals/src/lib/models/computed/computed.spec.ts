@@ -1345,6 +1345,57 @@ describe('Computed', () => {
       expect(seen).toEqual([0, 5, 6, 1]);
     });
 
+    it('tells a sink again of the changes of a State it wrote while computing and reads through several Computed', () => {
+      const page = new State(1);
+      const total = new Computed(() => page.get());
+      const shown = new Computed(() => total.get());
+      const label = new Computed(() => shown.get());
+      const seen = new Array<number>();
+      const sink = new Computed(() => {
+        const value = label.get();
+        seen.push(value);
+        if (value > 10) {
+          page.set(10);
+        }
+      });
+      const watcher = makeMockWatcher();
+      sink.addSink(watcher, PRIVATE);
+      sink.get();
+
+      for (const value of [15, 5, 20, 6]) {
+        vi.mocked(watcher.notify).mockClear();
+        page.set(value);
+        expect(watcher.notify).toHaveBeenCalled();
+        sink.get();
+      }
+
+      expect(seen).toEqual([1, 15, 5, 20, 6]);
+      expect(page.get()).toBe(6);
+    });
+
+    it('tells a sink of the next changes of a State its `equals` wrote, read through a Computed', () => {
+      const page = new State(1);
+      const shown = new Computed(() => page.get());
+      const sink = new Computed(() => shown.get(), {
+        equals: (previous, value) => {
+          if (value > 10) {
+            page.set(10);
+          }
+          return previous === value;
+        }
+      });
+      const watcher = makeMockWatcher();
+      sink.addSink(watcher, PRIVATE);
+      sink.get();
+      page.set(15);
+      sink.get();
+
+      vi.mocked(watcher.notify).mockClear();
+      page.set(5);
+      expect(watcher.notify).toHaveBeenCalledOnce();
+      expect(sink.get()).toBe(5);
+    });
+
     it('re-arms once a Computed two sinks computing together made stale, which tells them its next changes', () => {
       const items = new State<number[]>([]);
       const tick = new State(0);

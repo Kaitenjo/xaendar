@@ -3662,7 +3662,7 @@
           },
           "callout3": {
             "heading": "An effect is not run again by its own writes",
-            "p1": "Writing signals inside an effect is allowed. When it writes one it also reads, its own write does not run it again, while any other write of that signal does: <code>total.set(total() + 1)</code> adds once more each time someone else changes <code>total</code>. <code>update()</code> reads the previous value without depending on it. Two effects writing each the signal the other reads, with a new value every time, never stop: the page freezes."
+            "p1": "Writing signals inside an effect is allowed. When it writes one it also reads, its own write does not run it again, while any other write of that signal does: <code>total.set(total() + 1)</code> adds once more each time someone else changes <code>total</code>. When it reads that signal through a computed one, the write must also give the computed signal a value other than the one the effect last read. <code>update()</code> reads the previous value without depending on it. Two effects writing each the signal the other reads, with a new value every time, never stop: the page freezes."
           }
         },
         "summary": {
