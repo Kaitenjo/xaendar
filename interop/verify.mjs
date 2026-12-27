@@ -246,6 +246,12 @@ async function verifyVue() {
   await writeFile(page, (await readFile(page, 'utf-8')).replace('<!--app-->', () => html), 'utf-8');
   await drive(join(app, 'dist'), 'named', async (find, waitFor) => {
     assertEqual('The class of the tag', find('ui-card').className, 'card');
+    const items = find('ui-list').items();
+    find('#add').click();
+    await waitFor('The array changed in place', () => find('ui-list').items(), ['a', 'b', 'c']);
+    find('#sort').click();
+    await waitFor('The array reversed in place', () => find('ui-list').items(), ['c', 'b', 'a']);
+    assertEqual('The array given before, left as it was', items, ['a', 'b']);
     for (const disabled of [null, '', null]) {
       await waitFor('The attribute disabling the field', () => find('#saving').getAttribute('disabled'), disabled);
       find('#save').click();

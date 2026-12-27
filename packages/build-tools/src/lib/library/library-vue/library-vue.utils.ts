@@ -7,8 +7,13 @@ import { toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.ut
  * The code the Vue components of the elements share.
  */
 export const VUE_RUNTIME: GeneratedModule = {
-  js: `import { camelize, defineComponent, getCurrentInstance, h, onMounted, onUnmounted } from 'vue';
+  js: `import { camelize, computed, defineComponent, getCurrentInstance, getCurrentScope, h, isReactive, onMounted, onUnmounted } from 'vue';
 import { discard, start } from '../lifecycle.js';
+
+/**
+ * Tells whether a value is an array Vue follows, which the application changes in place (\`push\`, \`sort\`).
+ */
+const isReactiveArray = value => Array.isArray(value) && isReactive(value);
 
 /**
  * Makes the Vue component rendering an element: its props are assigned to the properties of the element, a model updates
@@ -16,7 +21,8 @@ import { discard, start } from '../lifecycle.js';
  * slots take the children by their \`slot\` attribute. In a page written by a server the browser has the element before
  * Vue assigns its props: an attribute the server writes makes it wait until the component is mounted. The element is
  * destroyed with the component. A field of a form without an input \`disabled\` takes the attribute only while it is true:
- * any value of it, \`false\` included, disables the element.
+ * any value of it, \`false\` included, disables the element. An input compares its values by identity, so an array changed
+ * in place reaches the element as a copy, a new one each time the array changes.
  */
 export function wrapElement(name, tag, inputs, models, events, form, disables) {
   const props = { ...inputs };
@@ -58,6 +64,19 @@ export function wrapElement(name, tag, inputs, models, events, form, disables) {
         };
       }
 
+      const read = input => {
+        const prop = props[camelize(input)];
+        return input === form && prop === undefined ? props.modelValue : prop;
+      };
+      // The copies of the arrays, by input, created only for the inputs given one, in the scope of the component, which
+      // stops them with it: a render has no scope, and in Vue 3.4 the array would keep them, and the element
+      const copies = {};
+      const scope = getCurrentScope();
+      const copy = input => (copies[input] ??= scope.run(() => computed(() => {
+        const value = read(input);
+        // Not \`slice\`, for which Vue follows every index
+        return isReactiveArray(value) ? [...value] : value;
+      }))).value;
       const { proxy } = getCurrentInstance();
       let element;
       onMounted(() => start(element = proxy.$el));
@@ -76,12 +95,11 @@ export function wrapElement(name, tag, inputs, models, events, form, disables) {
         }
 
         for (const input in inputs) {
-          const prop = props[camelize(input)];
-          const value = input === form && prop === undefined ? props.modelValue : prop;
+          const value = read(input);
           if (value !== undefined || given.has(input)) {
             given.add(input);
             // A dot before the name writes the property, also before the element is defined
-            data[\`.\${input}\`] = value;
+            data[\`.\${input}\`] = isReactiveArray(value) ? copy(input) : value;
           }
         }
 

@@ -11,6 +11,7 @@ const team = ref('blue');
 const first = ref(true);
 const second = ref(false);
 const saving = ref(false);
+const items = ref(['a', 'b']);
 const on = ref(true);
 const changes = ref(0);
 const closed = ref('');
@@ -27,7 +28,7 @@ const state = computed(() => JSON.stringify({ name: name.value, email: email.val
   <UiInput id="named" v-model:value="email" />
   <UiRating id="saving" :disabled="saving" name="rating" />
   <UiSwitch v-model="on" />
-  <UiList :items="['a', 'b']" @item-picked="picked = $event.detail" />
+  <UiList :items="items" @item-picked="picked = $event.detail" />
   <UiGroup>
     <UiOption v-model:selected="first">First</UiOption>
     <UiOption v-model:selected="second">Second</UiOption>
@@ -36,6 +37,8 @@ const state = computed(() => JSON.stringify({ name: name.value, email: email.val
   <pre>{{ state }}</pre>
   <button id="set" @click="name = 'Zoe'; email = 'zoe@acme.com'">Set</button>
   <button id="remove" @click="user = null">Remove</button>
+  <button id="add" @click="items.push('c')">Add</button>
+  <button id="sort" @click="items.reverse()">Reverse</button>
   <button id="save" @click="saving = !saving">Save</button>
   <button id="close" @click="card!.$el.close('method')">Close</button>
 </template>

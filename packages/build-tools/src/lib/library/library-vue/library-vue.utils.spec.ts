@@ -89,6 +89,16 @@ describe('createVueComponent()', () => {
     expect(VUE_RUNTIME.js).toContain('data[\'^disabled\'] = props.disabled ? \'\' : null;');
   });
 
+  it('gives the element a copy of a reactive array, a new one when it changes in place', () => {
+    expect(VUE_RUNTIME.js).toContain('return isReactiveArray(value) ? [...value] : value;');
+    expect(VUE_RUNTIME.js).toContain('data[`.${input}`] = isReactiveArray(value) ? copy(input) : value;');
+  });
+
+  it('creates the copies in the scope of the component, which stops them with it', () => {
+    expect(VUE_RUNTIME.js).toContain('const scope = getCurrentScope();');
+    expect(VUE_RUNTIME.js).toContain('copies[input] ??= scope.run(() => computed(');
+  });
+
   it('destroys the element with the component', () => {
     expect(VUE_RUNTIME.js).toContain('onUnmounted(() => element && discard(element));');
   });
