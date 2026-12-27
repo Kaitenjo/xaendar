@@ -160,6 +160,30 @@ describe('Router scroll and announcements', () => {
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it('shows and scrolls a move in the history in the next task, once the browser made it, unless superseded meanwhile', async () => {
+    const router = await start();
+    await router.navigate('/users/1');
+    await router.navigate('/users/2');
+    navigation.scrolls.length = 0;
+    const move = async (index: number): Promise<void> => {
+      navigation.traverse(index).finished!.catch(() => undefined);
+      for (let i = 0; i < 30; i++) {
+        await Promise.resolve();
+      }
+    };
+    await move(1);
+    expect(router.path()).toBe('/users/2');
+    expect(navigation.scrolls).toEqual([]);
+    await flush();
+    expect(router.path()).toBe('/users/1');
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
+    await move(0);
+    await router.navigate('/users/3');
+    await flush();
+    expect(router.path()).toBe('/users/3');
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`, `${ORIGIN}/users/3`]);
+  });
+
   it('scrolls the navigation issued again once guarded, never one showing nothing new', async () => {
     const router = await start();
     expect(await router.navigate('/old')).toBe('redirected');

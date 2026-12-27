@@ -449,6 +449,15 @@ export function finishedOf(result: NavigationResult): Promise<NavigationHistoryE
 }
 
 /**
+ * Waits for the next task.
+ *
+ * @returns A promise fulfilled in the next task.
+ */
+export function nextTask(): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve));
+}
+
+/**
  * The key of the getter of the records of the routes showing an element, outermost first, the one of depth `n` shown
  * by the outlet of depth `n`: read by `<xd-router-outlet>` only.
  */
@@ -1479,7 +1488,9 @@ export class Router {
    * page (or the fragment the browser finds, a named anchor); nothing with `scroll: 'preserve'`. The page is announced when the path changed, or an error
    * page was shown or left: by its title when the routes give one or the page changed it, else by its path.
    *
-   * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws.
+   * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws. For a move in the history,
+   * in the next task: WebKit makes its entry the current one only once the handlers ran, and until then the document is
+   * on the entry left, whose scroll `event.scroll()` would restore.
    *
    * @param event - The event of the navigation.
    * @param url - Its destination.
@@ -1489,9 +1500,12 @@ export class Router {
    * @internal
    */
   protected async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<void> {
+    if (event.navigationType === 'traverse') {
+      await nextTask();
+    }
+
     const from = this._state.get();
     const announce = this._announcement(from);
-
     await commit();
     const state = this._state.get();
     if (event.signal.aborted || state === from) {

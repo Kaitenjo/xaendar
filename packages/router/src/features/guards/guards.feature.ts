@@ -265,6 +265,8 @@ export function guarded(Base: typeof Router): typeof Router {
         return;
       }
 
+      // read in the next task (see `_show`): a rejection is not one nobody handles
+      Promise.resolve(guarded).catch(ignore);
       this._intercept(event, url, () => this._guardInPlace(guarded, url, data, force, signal, controller, types).finally(end));
     }
 
