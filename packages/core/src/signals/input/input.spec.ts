@@ -107,4 +107,13 @@ describe('input', () => {
 
     expect(state()).toBe(initial);
   });
+
+  it('gives watched and unwatched to the underlying state under the symbols of the proposal too', () => {
+    const State = vi.spyOn(Signal, 'State');
+    const [watched, unwatched] = [vi.fn(), vi.fn()];
+    input(1, { watched, unwatched });
+
+    expect(State).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ [Signal.subtle.watched]: watched, [Signal.subtle.unwatched]: unwatched }));
+    State.mockRestore();
+  });
 });

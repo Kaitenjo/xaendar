@@ -19,4 +19,18 @@ describe('loadSignals', () => {
 
     expect(isDevMode()).toBe(dev);
   });
+
+  it('names the options watched and unwatched with the symbols of the proposal', async () => {
+    vi.stubGlobal('Signal', undefined);
+    const { loadSignals } = await import('./load-signals');
+    loadSignals();
+    const [watched, unwatched] = [vi.fn(), vi.fn()];
+    const state = new Signal.State(0, { [Signal.subtle.watched]: watched, [Signal.subtle.unwatched]: unwatched });
+    const watcher = new Signal.subtle.Watcher(() => {});
+
+    watcher.watch(state);
+    expect([watched.mock.calls.length, unwatched.mock.calls.length]).toEqual([1, 0]);
+    watcher.unwatch(state);
+    expect([watched.mock.calls.length, unwatched.mock.calls.length]).toEqual([1, 1]);
+  });
 });

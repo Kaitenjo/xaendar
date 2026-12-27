@@ -1,4 +1,4 @@
-import { _NODE as NODE, untracked } from '@xaendar/reactivity';
+import { _NODE as NODE, _stateOptions as stateOptions, untracked } from '@xaendar/reactivity';
 import type { SignalOptions } from '@xaendar/signals';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { ModelChange } from '../../types/model/model-change.type';
@@ -86,7 +86,7 @@ export function createModelPrototype(initialValue: unknown, modelChange: ModelCh
  * @returns The model, holding the initial value of the prototype.
  */
 export function model<Value>(prototype: object, host: EventHost, options: SignalOptions<Value> | undefined): ModelSignal<Value> {
-  const node = new Signal.State<Value>((prototype as Record<typeof INITIAL_VALUE, Value>)[INITIAL_VALUE], options);
+  const node = new Signal.State<Value>((prototype as Record<typeof INITIAL_VALUE, Value>)[INITIAL_VALUE], stateOptions(options));
   // The getter keeps its state and its host in its closure, and gives them when called with their keys (see `signal`)
   return Object.setPrototypeOf((key?: unknown) => key === undefined ? node.get() : readKey(key, node, host), prototype);
 }

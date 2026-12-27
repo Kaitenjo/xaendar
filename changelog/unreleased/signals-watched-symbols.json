@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals",
+    "reactivity",
+    "core"
+  ],
+  "en": "The options `watched` and `unwatched` of `signal()`, `@Property` and `@Model` are called when the page already has the `Signal` of another library implementing the TC39 proposal, which `loadSignals()` keeps: they never were. `Signal.subtle` has the symbols `watched` and `unwatched` of the proposal, which `Signal.State` accepts beside the two names.",
+  "it": "Le opzioni `watched` e `unwatched` di `signal()`, `@Property` e `@Model` vengono chiamate anche quando nella pagina c'è già il `Signal` di un'altra libreria che implementa la proposta TC39, che `loadSignals()` lascia al suo posto: prima non succedeva mai. `Signal.subtle` ha i simboli `watched` e `unwatched` della proposta, che `Signal.State` accetta accanto ai due nomi."
+}

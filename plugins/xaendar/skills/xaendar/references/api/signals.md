@@ -211,7 +211,7 @@ The classes of the TC39 proposal, installed globally by loadSignals. signal() an
 ### Signal.subtle (global)
 
 ```ts
-Watcher, untrack, currentComputed, introspectSources, introspectSinks, hasSources, hasSinks
+Watcher, watched, unwatched, untrack, currentComputed, introspectSources, introspectSinks, hasSources, hasSinks
 ```
 
-The low-level API of the proposal: watchers and introspection. It works on `Signal.State` / `Signal.Computed` nodes only, not on the functions returned by `signal()` and `computed()`.
+The low-level API of the proposal: watchers, introspection, and the symbols naming the options `watched` and `unwatched` of a `Signal.State`, which takes the plain names too. It works on `Signal.State` / `Signal.Computed` nodes only, not on the functions returned by `signal()` and `computed()`.

@@ -3,6 +3,7 @@ import { DIRTY } from '../../costants/computed-flags.constant';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE } from '../../utils/private-symbol/private-symbol';
+import { UNWATCHED, WATCHED } from '../../utils/watched-symbols/watched-symbols';
 import { Computed } from '../computed/computed';
 import { State } from './state';
 
@@ -182,6 +183,17 @@ describe('State', () => {
       const state = new State(0, { watched });
       state.addSink(makeMockWatcher(), PRIVATE);
       expect(watched).toHaveBeenCalledOnce();
+    });
+
+    it('takes the callbacks under the symbols of the proposal too, before the ones under their names', () => {
+      const [watched, unwatched, named] = [vi.fn(), vi.fn(), vi.fn()];
+      const state = new State(0, { [WATCHED]: watched, [UNWATCHED]: unwatched, watched: named, unwatched: named });
+      const watcher = makeMockWatcher();
+      state.addSink(watcher, PRIVATE);
+      expect(watched.mock.contexts).toEqual([state]);
+      state.removeSink(watcher, PRIVATE);
+      expect(unwatched.mock.contexts).toEqual([state]);
+      expect(named).not.toHaveBeenCalled();
     });
 
     it('does not invoke watched callback again for subsequent sinks', () => {

@@ -32,6 +32,15 @@ function createPrototype(initialValue: unknown, change: Partial<ModelChange> = {
 }
 
 describe('model', () => {
+  it('gives watched and unwatched to the underlying state under the symbols of the proposal too', () => {
+    const State = vi.spyOn(Signal, 'State');
+    const [watched, unwatched] = [vi.fn(), vi.fn()];
+    model<number>(createPrototype(5), createHost(), { watched, unwatched });
+
+    expect(State).toHaveBeenCalledExactlyOnceWith(5, expect.objectContaining({ [Signal.subtle.watched]: watched, [Signal.subtle.unwatched]: unwatched }));
+    State.mockRestore();
+  });
+
   it('gives the state and the host when called with their keys, the initial value and the change on the prototype of the accessor', () => {
     const host = createHost();
     const prototype = createPrototype(5);

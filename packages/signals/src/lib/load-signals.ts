@@ -3,6 +3,7 @@ import { State } from './models/state/state';
 import { Watcher } from './models/watcher/watcher';
 import { currentComputed, hasSinks, hasSources, introspectSinks, introspectSources, untrack } from './subtle';
 import { DEV_CODE, setDevMode } from './utils/dev-mode/dev-mode';
+import { UNWATCHED, WATCHED } from './utils/watched-symbols/watched-symbols';
 
 /**
  * Loads the Signals library by defining the `Signal` global object with the following properties:
@@ -10,6 +11,7 @@ import { DEV_CODE, setDevMode } from './utils/dev-mode/dev-mode';
  * - `Computed`: The `Computed` class for creating derived reactive values.
  * - `Watcher`: The `Watcher` class for observing changes in signals.
  * - `subtle`: An object containing internal utility functions for working with signals, including:
+ *  - `watched`, `unwatched`: The symbols naming the options of a `State` called when it gains its first sink and loses its last one.
  *  - `untrack`: Executes a function without tracking dependencies.
  *  - `currentComputed`: Returns the currently active `Computed` instance being evaluated, or `null` if none.
  *  - `introspectSources`: Returns the list of sources for a given `Computed` or `Watcher`.
@@ -37,6 +39,8 @@ export function loadSignals(options?: { devMode?: boolean }): void {
     State: State as unknown as typeof Signal.State,
     Computed: Computed as unknown as typeof Signal.Computed,
     subtle: {
+      watched: WATCHED as symbol as typeof Signal.subtle.watched,
+      unwatched: UNWATCHED as symbol as typeof Signal.subtle.unwatched,
       untrack,
       currentComputed: currentComputed as unknown as typeof Signal.subtle.currentComputed,
       introspectSources: introspectSources as unknown as typeof Signal.subtle.introspectSources,

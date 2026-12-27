@@ -5,6 +5,7 @@ import { NODE } from '../../signals/node/node.symbol';
 import type { Computed } from '../../signals/types/computed.type';
 import { untracked } from '../../signals/untracked';
 import type { LiveNode } from '../../types/live-node.type';
+import { stateOptions } from '../state-options/state-options.util';
 
 /**
  * The class of the nodes, defined by the first signal created (see {@link defineLiveClass}).
@@ -36,6 +37,7 @@ const LIVE_OPTIONS = {
  * @returns The class.
  */
 function defineLiveClass(): new (start: LiveNode['start'], idle: LiveNode['idle'], initial: unknown) => LiveNode {
+  const options = stateOptions<undefined>(LIVE_OPTIONS);
   return class extends Signal.State<undefined> implements LiveNode {
     /**
      * Starts following what gives the values, telling them with {@link deliver}, and returns what stops it.
@@ -83,7 +85,7 @@ function defineLiveClass(): new (start: LiveNode['start'], idle: LiveNode['idle'
      * @param initial - The value until the first one, without `idle`.
      */
     constructor(start: (node: LiveNode) => NoArgsVoidFunction | void, idle: NoArgsFunction<unknown> | undefined, initial: unknown) {
-      super(undefined, LIVE_OPTIONS);
+      super(undefined, options);
       this.start = start;
       this.idle = idle;
       this.value = initial;

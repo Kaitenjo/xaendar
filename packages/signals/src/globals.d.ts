@@ -17,10 +17,10 @@ declare global {
        * @param initialValue - The initial value of the signal.
        * @param options - Optional configuration:
        *   - `equals` — custom equality function; defaults to `Object.is`.
-       *   - `watched` — called when the signal gains its first sink.
-       *   - `unwatched` — called when the signal loses its last sink.
+       *   - `watched`, or `Signal.subtle.watched` — called when the signal gains its first sink.
+       *   - `unwatched`, or `Signal.subtle.unwatched` — called when the signal loses its last sink.
        */
-      constructor(value: T, options?: { equals?: (a: T, b: T) => boolean, watched?: () => void, unwatched?: () => void });
+      constructor(value: T, options?: { equals?: (a: T, b: T) => boolean, watched?: () => void, unwatched?: () => void, [subtle.watched]?: () => void, [subtle.unwatched]?: () => void });
       /**
        * Returns the current value of the signal, registering this Signal as a
        * source of the innermost `Computed` currently being evaluated (if any).
@@ -89,6 +89,14 @@ declare global {
     }
 
     namespace subtle {
+      /**
+       * The name the proposal gives to the option `watched` of a `State`.
+       */
+      const watched: unique symbol;
+      /**
+       * The name the proposal gives to the option `unwatched` of a `State`.
+       */
+      const unwatched: unique symbol;
       /**
        * Executes a function without tracking any dependencies.
        * @param fn - The function to execute without tracking.

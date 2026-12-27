@@ -1,4 +1,5 @@
 import type { SignalOptions } from '@xaendar/signals';
+import { stateOptions } from '../../utils/state-options/state-options.util';
 import { NODE } from '../node/node.symbol';
 import type { Signal as SignalType } from '../types/signal.type';
 import { untracked } from '../untracked';
@@ -76,6 +77,6 @@ const SIGNAL_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype
  * @returns A {@link SignalType} instance.
  */
 export function signal<T = unknown>(value: T, options?: SignalOptions<T>): SignalType<T> {
-  const node = new Signal.State(value, options);
+  const node = new Signal.State(value, stateOptions(options));
   return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? node.get() : node, SIGNAL_PROTOTYPE);
 }

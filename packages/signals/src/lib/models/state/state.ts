@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
 import { DIRTY } from '../../costants/computed-flags.constant';
-import { SignalOptions } from '../../types/signal-options.type';
+import type { SignalOptions } from '../../types/signal-options.type';
+import type { StateOptions } from '../../types/state-options.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE, assertPrivateContext } from '../../utils/private-symbol/private-symbol';
+import { UNWATCHED, WATCHED } from '../../utils/watched-symbols/watched-symbols';
 import { Computed } from '../computed/computed';
 import { Watcher } from '../watcher/watcher';
 
@@ -110,17 +112,18 @@ export class State<T = any> {
    * @param initialValue - The initial value of the signal.
    * @param options - Optional configuration:
    *   - `equals` — custom equality function; defaults to `Object.is`.
-   *   - `watched` — called when the signal gains its first sink.
-   *   - `unwatched` — called when the signal loses its last sink.
+   *   - `watched`, or `Signal.subtle.watched` — called when the signal gains its first sink.
+   *   - `unwatched`, or `Signal.subtle.unwatched` — called when the signal loses its last sink.
    *
    * @see Signal algorithms — 'Constructor: Signal.State(initialValue, options)'
    */
-  constructor(initialValue: T, options?: SignalOptions<T>) {
+  constructor(initialValue: T, options?: StateOptions<T>) {
     this.#value = initialValue;
     // Copied, as the proposal reads them once: the object given may change, or be shared by other Signals
-    this.#options = options && (options.equals || options.watched || options.unwatched)
-      ? { equals: options.equals, watched: options.watched, unwatched: options.unwatched }
-      : undefined;
+    const equals = options?.equals;
+    const watched = options?.[WATCHED] ?? options?.watched;
+    const unwatched = options?.[UNWATCHED] ?? options?.unwatched;
+    this.#options = equals || watched || unwatched ? { equals, watched, unwatched } : undefined;
     this.#sinks = emptySmallSet();
     this.#changedAt = 0;
   }

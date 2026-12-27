@@ -1,4 +1,4 @@
-import { _NODE as NODE } from '@xaendar/reactivity';
+import { _NODE as NODE, _stateOptions as stateOptions } from '@xaendar/reactivity';
 import { InputSignalOptions } from '../types/input-signal.options.type';
 import { InputSignal } from '../types/input-signal.type';
 import { INITIAL_VALUE, INPUT_SIGNAL_INSTANCE_SYMBOL, TRANSFORM } from './input-instance.symbol';
@@ -68,8 +68,8 @@ export const INPUT_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.pro
  * N.B. Deliberate, to save memory: the getter keeps its state, its initial value and its options in its closure, and
  * gives them to the methods of its prototype when called with their keys (see {@link readKey}), instead of three
  * properties of its own, which cost every input the array of its properties on top of the context of the closure. The
- * options are the ones it is given, kept as they are: no object is created for them. Do not give the getter properties
- * of its own, nor copy the options.
+ * options are the ones it is given, kept as they are: an object is created for `watched` and `unwatched` alone (see
+ * `stateOptions`). Do not give the getter properties of its own, nor copy the options.
  *
  * @param value - The initial value of the signal.
  * @param options - Optional configuration including an equality function,
@@ -77,7 +77,7 @@ export const INPUT_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.pro
  * @returns A new `InputSignal` instance.
  */
 export function input<ActualValue = unknown, IncomingValue = ActualValue>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue>): InputSignal<ActualValue, IncomingValue> {
-  const node = new Signal.State<ActualValue>(value as ActualValue, options);
+  const node = new Signal.State<ActualValue>(value as ActualValue, stateOptions(options));
   return Object.setPrototypeOf((key?: unknown) => key === undefined ? node.get() : readKey(key, node, value, options), INPUT_PROTOTYPE);
 }
 

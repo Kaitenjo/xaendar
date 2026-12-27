@@ -171,6 +171,9 @@ export const SIGNALS_API: ApiPackage = {
       kind: 'global',
       signature: [
         'namespace Signal.subtle {',
+        '  const watched: unique symbol;',
+        '  const unwatched: unique symbol;',
+        '',
         '  function untrack<T>(fn: () => T): T;',
         '  function currentComputed(): Signal.Computed | null;',
         '  function introspectSources(node: Signal.Computed | Watcher): Array<Signal.State | Signal.Computed>;',
@@ -191,6 +194,16 @@ export const SIGNALS_API: ApiPackage = {
           name: 'Watcher',
           group: 'properties',
           signature: 'class Watcher {\n  constructor(notify: (this: Watcher) => void);\n}'
+        },
+        {
+          name: 'watched',
+          group: 'properties',
+          signature: 'const watched: unique symbol'
+        },
+        {
+          name: 'unwatched',
+          group: 'properties',
+          signature: 'const unwatched: unique symbol'
         },
         {
           name: 'untrack',
