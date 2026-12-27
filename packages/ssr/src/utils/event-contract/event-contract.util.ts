@@ -1,5 +1,6 @@
 import { _EVENT_CONTRACT_KEY, _RECORDED_EVENTS, _SUBMIT_ATTRIBUTE } from '@xaendar/core';
 import { writeNonceAttribute } from '../escape/escape.util';
+import { EVENT_CONTRACT_SCRIPT } from '../inline-scripts/inline-scripts.util';
 
 /**
  * The most events the contract keeps. A page made only of static components never loads the runtime that empties the
@@ -9,9 +10,10 @@ import { writeNonceAttribute } from '../escape/escape.util';
 const EVENTS_LIMIT = 256;
 
 /**
- * The script of the page recording what the user does before the runtime is there. It is written into the HTML as the
- * text of this function, so it reads nothing outside of it: what it needs comes from its parameters, and it needs no
- * runtime, which it runs before.
+ * The script of the page recording what the user does before the runtime is there. The HTML holds its minified text,
+ * `EVENT_CONTRACT_SCRIPT`, which a spec writes from this function (see `utils/inline-scripts`) and which nothing else
+ * calls: it reads nothing outside of it, what it needs comes from its parameters, and it needs no runtime, which it runs
+ * before.
  *
  * - The listeners are in the capture phase, on the root of the page and on every shadow root under it. The root alone
  *   would not do: `change` and `submit` are not `composed`, so inside a shadow root they stop there and never reach it.
@@ -112,19 +114,19 @@ export function _writeEventContract(names: ReadonlySet<string>, nonce?: string):
   // A symbol has no JSON form: the script gets the key from the registry, by its description
   const key = `Symbol.for(${JSON.stringify(_EVENT_CONTRACT_KEY.description)})`;
   const args = JSON.stringify([Array.from(events), _SUBMIT_ATTRIBUTE, EVENTS_LIMIT]).slice(1, -1).replaceAll('<', '\\u003c');
-  return `<script${writeNonceAttribute(nonce)}>(${eventContract.toString()})(document.currentScript.previousElementSibling,${key},${args})</script>`;
+  return `<script${writeNonceAttribute(nonce)}>(${EVENT_CONTRACT_SCRIPT})(document.currentScript.previousElementSibling,${key},${args})</script>`;
 }
 
 /**
  * Finds the event contract in the HTML of a page, the script {@link _writeEventContract} wrote, by its exact text: the
- * start tag, its nonce if any, then the call of {@link eventContract}, whose arguments end at the first `</script>`,
+ * start tag, its nonce if any, then the call of `EVENT_CONTRACT_SCRIPT`, whose arguments end at the first `</script>`,
  * since `<` is escaped in them. What the tests of `@xaendar/ssr/testing` remove from the HTML they read.
  *
  * @param html - The HTML of the page.
  * @returns The script, as written, `undefined` when the HTML holds none.
  */
 export function _eventContractOf(html: string): string | undefined {
-  const call = html.indexOf(`>(${eventContract.toString()})(document.currentScript.previousElementSibling,`);
+  const call = html.indexOf(`>(${EVENT_CONTRACT_SCRIPT})(document.currentScript.previousElementSibling,`);
   if (call < 0) {
     return undefined;
   }

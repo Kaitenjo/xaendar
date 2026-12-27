@@ -1,5 +1,6 @@
 import { _EVENT_CONTRACT_KEY, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS, _STREAM_EVENT, type _StreamSwap } from '@xaendar/core';
 import { writeNonceAttribute } from '../escape/escape.util';
+import { CREATE_SWAP_SCRIPT } from '../inline-scripts/inline-scripts.util';
 
 /**
  * The key of the property of `window` holding the function the script of each part of a streamed page calls (see
@@ -8,9 +9,9 @@ import { writeNonceAttribute } from '../escape/escape.util';
 const SWAP_KEY = 'xaendar.swapPart';
 
 /**
- * Creates the function the script of each part of a streamed page calls, once the parser read the part. It is written
- * into the HTML, with the first part, as the text of this function, so it reads nothing outside of it, and it needs no
- * runtime, which may not be there yet.
+ * Creates the function the script of each part of a streamed page calls, once the parser read the part. The HTML holds,
+ * with the first part, its minified text, `CREATE_SWAP_SCRIPT`, which a spec writes from this function (see
+ * `utils/inline-scripts`): it reads nothing outside of it, and it needs no runtime, which may not be there yet.
  *
  * It looks for the marker of the `@await` the part belongs to in every shadow root of the page. Found, the component
  * holding it is not hydrated: the nodes of the `@loading` give their place to the ones of the part, the marker tells the
@@ -105,7 +106,7 @@ export function createSwap(kind: string, eventName: string, styleAttribute: stri
 export function writeSwapScript(id: string, selected: string, events: readonly string[], first: boolean, nonce: string | undefined): string {
   const key = `window[Symbol.for(${JSON.stringify(SWAP_KEY)})]`;
   const swap = first
-    ? `(${key}=(${createSwap.toString()})(${JSON.stringify([_SSR_MARKERS.await, _STREAM_EVENT, _SERVER_STYLE_ATTRIBUTE]).slice(1, -1)},Symbol.for(${JSON.stringify(_EVENT_CONTRACT_KEY.description)})))`
+    ? `(${key}=(${CREATE_SWAP_SCRIPT})(${JSON.stringify([_SSR_MARKERS.await, _STREAM_EVENT, _SERVER_STYLE_ATTRIBUTE]).slice(1, -1)},Symbol.for(${JSON.stringify(_EVENT_CONTRACT_KEY.description)})))`
     : key;
   const args = JSON.stringify([id, selected, events]).slice(1, -1).replaceAll('<', '\\u003c');
   return `<script${writeNonceAttribute(nonce)}>${swap}(document.currentScript,${args})</script>`;

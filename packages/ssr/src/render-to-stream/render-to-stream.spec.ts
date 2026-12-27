@@ -14,6 +14,7 @@ const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const { resource } = await import('@xaendar/reactivity');
 const { compileServer } = await import('@xaendar/ssr-compiler');
+const { _eventContractOf } = await import('../utils/event-contract/event-contract.util');
 const { CustomElement } = core;
 const { _defineServerRender, renderPage, renderToStream } = ssr;
 
@@ -32,7 +33,7 @@ async function compile(source: string, signals: string[], components: string[] =
 /**
  * Leaves out of a text the scripts holding functions: the event contract and the one the first part brings.
  */
-const strip = (text: string) => text.replace(/<script[^>]*>\(function eventContract.*?<\/script>/s, '').replace(/\(window\[Symbol\.for\("xaendar\.swapPart"\)\]=\(function createSwap.*\)\)\)(?=\(document\.currentScript,)/s, 'FIRST');
+const strip = (text: string) => text.replace(_eventContractOf(text) ?? '', '').replace(/\(window\[Symbol\.for\("xaendar\.swapPart"\)\]=\(function\(.*\)\)\)(?=\(document\.currentScript,)/s, 'FIRST');
 
 /**
  * The script of the values of the resources.
@@ -93,7 +94,7 @@ describe('renderToStream()', () => {
     const reader = page.stream!.getReader();
     fast.resolve('Fast');
     const first = (await reader.read()).value!;
-    expect(first).toContain('<script nonce="n">(window[Symbol.for("xaendar.swapPart")]=(function createSwap(');
+    expect(first).toContain('<script nonce="n">(window[Symbol.for("xaendar.swapPart")]=(function(');
     expect(strip(first)).toBe(`${state({ 'fast:1': ['Fast'] })}<template data-xd-part="2:0"><b><!---->Fast</b></template>${call('"2","0",[]', true).replace('<script>', '<script nonce="n">')}`);
     slow.resolve('Slow');
     expect((await reader.read()).value).toBe(`${state({ slow: ['Slow'] })}<template data-xd-part="1:0"><style data-xd-style="1" nonce="n">:is([data-xd-style="1.0"],#a#b#c#d#e){color: red;}</style><b data-xd-style="1.0"><!---->Slow</b></template>${call('"1","0",[]').replace('<script>', '<script nonce="n">')}`);

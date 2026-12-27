@@ -53,7 +53,7 @@ describe('loadServerHtml', () => {
 
     expect(Array.from(target.children).map(element => element.localName)).toEqual(['script', 'style', 'x-page']);
     expect(root.previousElementSibling!.localName).toBe('style');
-    expect(target.innerHTML).not.toContain('eventContract');
+    expect(target.innerHTML).not.toContain('xaendar.eventContract');
   });
 
   it('refuses HTML holding no element to hydrate', () => {

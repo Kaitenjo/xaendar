@@ -119,7 +119,7 @@ describe('hydrateFixture', () => {
     expect(fixture.element).toBeInstanceOf(Class);
     expect(fixture.element.localName).toBe(tag);
     expect(fixture.report).toEqual({ mismatches: [], errors: [] });
-    expect(fixture.serverHtml).not.toContain('eventContract');
+    expect(fixture.serverHtml).not.toContain('xaendar.eventContract');
     expect(fixture.serverHtml).toContain('data-xd-state');
     expect(fixture.query('p')!.outerHTML).toBe('<p class="dark">Hello Ada!</p>');
     expect(fixture.element.hasAttribute('data-xd-inputs')).toBe(false);

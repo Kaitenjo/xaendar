@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "The pages rendered on the server work when the bundler of the server rewrites its functions, as wrangler does by default for Cloudflare Workers: their inline script no longer fails with `__name is not defined`, losing the clicks and the submissions made before the hydration. The script is minified too: every page is lighter by about 680 bytes.",
+  "it": "Le pagine renderizzate sul server funzionano anche quando il bundler del server ne riscrive le funzioni, come fa wrangler con le impostazioni predefinite per Cloudflare Workers: il loro script inline non fallisce più con `__name is not defined`, perdendo i clic e gli invii fatti prima dell'idratazione. Lo script è anche minificato: ogni pagina pesa circa 680 byte in meno."
+}

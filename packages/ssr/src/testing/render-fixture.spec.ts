@@ -14,6 +14,7 @@ const ssr = await import('@xaendar/ssr');
 const { resource, signal } = await import('@xaendar/reactivity');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { renderFixture, stripMarkers } = await import('@xaendar/ssr/testing');
+const { EVENT_CONTRACT_SCRIPT } = await import('../utils/inline-scripts/inline-scripts.util');
 const { CustomElement } = core;
 
 /**
@@ -60,7 +61,7 @@ describe('renderFixture', () => {
 
     const tag = `x-fixture-${run}`;
     expect(html).toBe(`<${tag}><template shadowrootmode="open"><!--xd-if:0--><p>Hello <!---->Ada<!---->!</p><!--/xd-if--><button>Greet</button></template></${tag}><script type="application/json" data-xd-state>{"theme":"dark"}</script>`);
-    expect(page.html).toContain('function eventContract(');
+    expect(page.html).toContain(EVENT_CONTRACT_SCRIPT);
     expect(page.status).toBe(200);
     expect(markup()).toBe(`<${tag}><template shadowrootmode="open"><p>Hello Ada!</p><button>Greet</button></template></${tag}><script type="application/json" data-xd-state>{"theme":"dark"}</script>`);
     expect(warnings).toEqual([]);
@@ -72,7 +73,7 @@ describe('renderFixture', () => {
     const { html, page } = await renderFixture(Component, undefined, { contract: true, nonce: 'n' });
 
     expect(html).toBe(page.html);
-    expect(html).toContain('<script nonce="n">(function eventContract(');
+    expect(html).toContain(`<script nonce="n">(${EVENT_CONTRACT_SCRIPT})(`);
   });
 
   it('collects the warnings written while it renders, still writing them', async () => {
