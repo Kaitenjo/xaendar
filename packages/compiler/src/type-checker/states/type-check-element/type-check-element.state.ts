@@ -353,7 +353,7 @@ function typeCheckComponentBindings(node: ElementNode, declaredMetadata: Compone
   const suffix = node.ref || declaredMetadata.typeParameters && node.children.some(child => child.type === ASTNodeType.Template) ? getInstantiationSuffix(node) : undefined;
   const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, node, node.nameSpan, context, suffix);
   assertUniqueComponentAttributes(node, metadata);
-  const requiredProperties = new Set(metadata.properties.entries().filter(([_, value]) => value.required).map(([key]) => key));
+  const requiredProperties = getRequiredProperties(metadata);
   const alwaysBoundAttributes = getAlwaysBoundAttributes(node.conditionalBindings);
   const lines = typeCheckComponentAttributes(node.attributes, metadata, context, node);
 
@@ -515,7 +515,7 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
       ];
     });
 
-    const requiredProperties = new Set(metadata.properties.entries().filter(([_, value]) => value.required).map(([key]) => key));
+    const requiredProperties = getRequiredProperties(metadata);
     for (let j = 0; j < attributes.length; j++) {
       requiredProperties.delete(attributes[j].name);
     }
@@ -906,6 +906,23 @@ function assertRequiredPropertiesAlwaysBound(attributes: AttributeNode[], metada
       throw new Error(`Required property "${name}" of ${owner} must always be bound: bind it in every branch of its conditional binding, which an @else, a @default or @default never; closes, or outside of it.`, { cause: span });
     }
   }
+}
+
+/**
+ * Lists the properties of a component or a directive an element using it must bind.
+ *
+ * @param metadata - Its metadata.
+ * @returns The names of the attributes binding them, in a new set.
+ */
+function getRequiredProperties(metadata: ComponentOrDirectiveMetadata): Set<string> {
+  const required = new Set<string>();
+  for (const [name, property] of metadata.properties) {
+    if (property.required) {
+      required.add(name);
+    }
+  }
+
+  return required;
 }
 
 /**

@@ -118,7 +118,7 @@ export function buildStaticNodes({ message: { id, text }, source, nodes }: Messa
   // The message as the catalogs write it, which the translations are compared with, then the translations
   const languages = [parseMessage(text, id), ...translations].map(splitMessageTexts);
   const places = tags.join();
-  if (!tags.length || languages.some(language => language.tags.join() !== places) || nodes.values().some(node => node.type === ASTNodeType.Element && node.ref)) {
+  if (!tags.length || languages.some(language => language.tags.join() !== places) || Array.from(nodes.values()).some(node => node.type === ASTNodeType.Element && node.ref)) {
     return undefined;
   }
 

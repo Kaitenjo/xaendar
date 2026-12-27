@@ -69,7 +69,7 @@ export const noReadAfterAwait = createRule({
      *
      * @returns `true` after one.
      */
-    const isAwaited = (): boolean => frame!.late || frame!.current.values().some(segment => frame!.awaited.has(segment));
+    const isAwaited = (): boolean => frame!.late || Array.from(frame!.current).some(segment => frame!.awaited.has(segment));
 
     return {
       onCodePathStart(_path: TSESLint.CodePath, node: TSESTree.Node) {

@@ -970,7 +970,7 @@ function collectOwnBindingsMetadata({ sourceFile, declaration }: ResolvedClass, 
       if (nameNode && isIdentifier(nameNode)) {
         const propName = nameNode.text;
         // An accessor declared again overrides the inherited one, whatever their aliases
-        const overridden = properties.entries().find(([, property]) => property.name === propName);
+        const overridden = Array.from(properties).find(([, property]) => property.name === propName);
         if (overridden) {
           properties.delete(overridden[0]);
           // The event of change of an overridden model goes with it

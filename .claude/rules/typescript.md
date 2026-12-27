@@ -9,6 +9,7 @@ paths:
 
 - The public functions that need explicit parameter and return types are the ones `public-api.ts` exports.
 - `exactOptionalPropertyTypes` and `noUncheckedIndexedAccess` are off.
+- The `lib` of the root `tsconfig.json` ends at `ES2024`, what Node 22 and the browsers of the Installation page (Chrome and Edge 125, Firefox 126, Safari 17.4) have: never widen it to call a newer method (`Map.prototype.getOrInsert`, the helpers of the iterators, the operations of `Set`, `Promise.try`, `RegExp.escape`). The one exception is `Symbol.dispose`, `undefined` in Firefox before 141 and Safari before 27.3: declaring and calling `[Symbol.dispose]()` works there all the same, `using` in the code of the browser does not (`Object is not disposable`). `dom` holds newer members too, which nothing refuses: check on MDN the ones you add (`URL.parse` needs Chrome 126 and Safari 18: `URL.canParse`, then `new URL`), and replace the ones those browsers lack (`typeof parentNode.moveBefore === 'function'`).
 - `readonly` on properties/arrays never reassigned matters most in `packages/common/src/models`.
 
 ## Imports

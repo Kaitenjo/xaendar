@@ -2497,6 +2497,13 @@
         "subtitle3": "bootstrap.ts",
         "p5": "A component exists in the browser only after its class has been evaluated: <code>@WebComponent</code> then registers it with <code>customElements.define()</code>. Every component and directive your pages use must be imported, directly or indirectly, by <code>bootstrap.ts</code>."
       },
+      "browsers": {
+        "title": "Supported browsers",
+        "p1": "Xaendar runs in Chrome and Edge from 125, Firefox from 126 and Safari from 17.4, on iOS too.",
+        "li1": "<a href=\"/en/patterns/router\"><code>@xaendar/router</code></a> needs the Navigation API: Firefox from 147 and Safari from 26.2.",
+        "li2": "<a href=\"/en/reference/api/core/createScope\"><code>createScope</code></a> and, in Safari, the customized built-in elements need a polyfill, which their pages name.",
+        "p2": "Vite compiles the syntax of your code for older browsers too, but adds no method they lack: check the ones you call on <a href=\"https://developer.mozilla.org\">MDN</a>. <code>using</code> needs <code>Symbol.dispose</code>, which Firefox has from 141 and Safari from 27.3: in an older one call <code>[Symbol.dispose]()</code> yourself."
+      },
       "addXaendarToA": {
         "title": "Add Xaendar to a project by hand",
         "li1": "Install the runtime packages and the build tooling.",

@@ -2497,6 +2497,13 @@
         "subtitle3": "bootstrap.ts",
         "p5": "Un componente esiste nel browser solo dopo che la sua classe è stata valutata: a quel punto <code>@WebComponent</code> lo registra con <code>customElements.define()</code>. Ogni componente e direttiva usati dalle pagine deve essere importato, direttamente o indirettamente, da <code>bootstrap.ts</code>."
       },
+      "browsers": {
+        "title": "Browser supportati",
+        "p1": "Xaendar funziona in Chrome ed Edge dalla versione 125, in Firefox dalla 126 e in Safari dalla 17.4, anche su iOS.",
+        "li1": "<a href=\"/it/patterns/router\"><code>@xaendar/router</code></a> ha bisogno della Navigation API: Firefox dalla 147 e Safari dalla 26.2.",
+        "li2": "<a href=\"/it/reference/api/core/createScope\"><code>createScope</code></a> e, in Safari, i customized built-in element hanno bisogno di un polyfill, indicato nelle loro pagine.",
+        "p2": "Vite compila la sintassi del tuo codice anche per i browser meno recenti, ma non aggiunge i metodi che non hanno: controlla quelli che chiami su <a href=\"https://developer.mozilla.org\">MDN</a>. <code>using</code> ha bisogno di <code>Symbol.dispose</code>, che Firefox ha dalla 141 e Safari dalla 27.3: per i meno recenti chiama tu <code>[Symbol.dispose]()</code>."
+      },
       "addXaendarToA": {
         "title": "Aggiungere Xaendar a mano",
         "li1": "Installa i pacchetti di runtime e gli strumenti di build.",
