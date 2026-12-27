@@ -2,15 +2,19 @@ import { type Dirent, readdirSync } from 'node:fs';
 import { resolvePosixPath } from '../path/path.utils';
 
 /**
- * The files holding custom properties: the stylesheets, the templates and the scripts, but the tests and the declarations.
+ * The extensions of the stylesheets, the ones Vite takes for such, as the alternatives of a regular expression.
  */
-const FILE = /(?<!\.d|\.spec|\.test)\.(?:css|scss|sass|less|html|vue|svelte|astro|[cm]?[jt]sx?)$/;
+export const STYLESHEET_EXTENSIONS = 'css|scss|sass|less|pcss|postcss|sss|styl|stylus';
 
 /**
- * The stylesheets whose custom properties are read, of the languages Vite compiles and this package knows, with the query a
- * module of Vite can have or without.
+ * The files holding custom properties: the stylesheets, the templates and the scripts, but the tests and the declarations.
  */
-export const STYLESHEET = /\.(?:css|scss|sass|less)(?:$|\?)/;
+const FILE = new RegExp(`(?<!\\.d|\\.spec|\\.test)\\.(?:${STYLESHEET_EXTENSIONS}|html|vue|svelte|astro|[cm]?[jt]sx?)$`);
+
+/**
+ * The stylesheets whose custom properties are read, with the query a module of Vite can have or without.
+ */
+export const STYLESHEET = new RegExp(`\\.(?:${STYLESHEET_EXTENSIONS})(?:$|\\?)`);
 
 /**
  * The folders never read: what is installed, built, or hidden.

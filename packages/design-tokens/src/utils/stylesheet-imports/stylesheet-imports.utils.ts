@@ -7,7 +7,7 @@ import { isStylesheet } from '../project-files/project-files.utils';
 /**
  * How a preprocessor lets the end of the path of a stylesheet be left out.
  */
-const ENDINGS = ['', '.css', '.scss', '.sass', '.less', '/_index.scss', '/index.scss'];
+const ENDINGS = ['', '.css', '.scss', '.sass', '.less', '.styl', '/_index.scss', '/index.scss', '/index.styl'];
 
 /**
  * The name of a package at the start of a path, and the rest of it: anything, lines too, as in an import being written whose
@@ -27,8 +27,8 @@ const STYLE_NAMES = ['style', 'sass', 'less'];
 const CONDITIONS = ['import', 'module', 'browser', 'development', 'production', 'require', 'node', 'default'];
 
 /**
- * Finds a stylesheet a file imports, as Vite, Sass and Less do: a file beside it, else one of a package, its extension and the
- * underscore of a Sass partial left out or not.
+ * Finds a stylesheet a file imports, as Vite, Sass, Less and Stylus do: a file beside it, else one of a package, its
+ * extension and the underscore of a Sass partial left out or not.
  *
  * @param path - The path, as written.
  * @param from - The path of the file importing it.

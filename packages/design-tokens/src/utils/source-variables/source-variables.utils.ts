@@ -1,4 +1,5 @@
 import type { FileVariables } from '../../types/file-variables.type';
+import { STYLESHEET_EXTENSIONS } from '../project-files/project-files.utils';
 
 /**
  * The custom properties a script or a template names where a value is given to one: the property of a style
@@ -27,7 +28,7 @@ const DOCUMENTED = /@css(?:prop|property)\s+(?:\{[^}]*\}\s*)?\[?(--[\w\-\u0080-\
  * A stylesheet a script imports, a component names, or a page links; or what a script imports from a package only to load it,
  * which may be one (`import 'swiper/css'`).
  */
-const IMPORT = /(?:\bimport\s+(?:[^'"`;]*?\sfrom\s+)?|\bimport\(\s*|\bstyleUrls?\s*:\s*\[?\s*|\bhref=)["'`]([^"'`]+\.(?:css|scss|sass|less)(?:\?[^"'`]*)?)["'`]|\bimport(?:\s+|\(\s*)["'`]((?:@[\w.-]+\/)?[\w-][^"'`:${]*)["'`]/g;
+const IMPORT = new RegExp(`(?:\\bimport\\s+(?:[^'"\`;]*?\\sfrom\\s+)?|\\bimport\\(\\s*|\\bstyleUrls?\\s*:\\s*\\[?\\s*|\\bhref=)["'\`]([^"'\`]+\\.(?:${STYLESHEET_EXTENSIONS})(?:\\?[^"'\`]*)?)["'\`]|\\bimport(?:\\s+|\\(\\s*)["'\`]((?:@[\\w.-]+\\/)?[\\w-][^"'\`:\${]*)["'\`]`, 'g');
 
 /**
  * Reads the custom properties a script or a template gives a value to and asks for, whichever framework it is written for.

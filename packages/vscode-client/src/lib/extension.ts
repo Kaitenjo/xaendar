@@ -39,7 +39,7 @@ export function activate(context: ExtensionContext): void {
       { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
       { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' },
       // The design tokens they read, beside what VS Code itself gives a stylesheet
-      { scheme: 'file', pattern: '**/*.{css,scss,sass,less}' }
+      { scheme: 'file', pattern: '**/*.{css,scss,sass,less,pcss,postcss,sss,styl,stylus}' }
     ]
   };
 

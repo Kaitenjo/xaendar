@@ -7,7 +7,12 @@
       ".css": "css",
       ".scss": "scss",
       ".sass": "sass",
-      ".less": "less"
+      ".less": "less",
+      ".pcss": "postcss",
+      ".postcss": "postcss",
+      ".sss": "sugarss",
+      ".styl": "stylus",
+      ".stylus": "stylus"
     },
     "env": {
       "XAENDAR_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"

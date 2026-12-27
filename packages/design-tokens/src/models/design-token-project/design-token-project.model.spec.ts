@@ -117,6 +117,15 @@ describe('DesignTokenProject', () => {
     expect(Array.from(new DesignTokenProject({ dir, tokens: [] }).variables.declarations.keys())).toEqual(['--css', '--sass']);
   });
 
+  it.each([['pcss', ':root { --ink: red }'], ['postcss', ':root { --ink: red }'], ['sss', ':root\n  --ink: red'], ['styl', ':root\n  --ink red'], ['stylus', ':root\n  --ink red']])('reads the stylesheets of the other languages of Vite: .%s', (extension, text) => {
+    const file = `theme.${extension}`;
+    const dir = createTemporaryProject({ [file]: text, 'main.ts': `import './${file}';`, 'a.css': 'a { color: var(--ink); fill: var(--inkk, blue) }' });
+    const project = new DesignTokenProject({ dir, tokens: [file] });
+
+    expect(project.getWarnings(`${dir}/a.css`).map(({ suggestion }) => suggestion)).toEqual(['--ink']);
+    expect(new DesignTokenProject({ dir, tokens: [] }).loads(`${dir}/${file}`)).toBe(true);
+  });
+
   it('reads each file once, until it is told that it changed', () => {
     const dir = createTemporaryProject({ 'a.css': 'a { --a: 1 }' });
     const project = new DesignTokenProject({ dir, tokens: [] });

@@ -4,7 +4,8 @@ import type { CssVariableUse } from '../../types/css-variable-use.type';
 import type { StylesheetVariables } from '../../types/stylesheet-variables.type';
 
 /**
- * What an interpolation of Sass (`#{$name}`) or Less (`@{name}`) is read as: a character no stylesheet holds.
+ * What an interpolation of Sass (`#{$name}`), Less (`@{name}`) or PostCSS (`$(name)`) is read as: a character no stylesheet
+ * holds.
  */
 const INTERPOLATION = '\0';
 
@@ -19,6 +20,16 @@ const USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)\s*([,)])/gi;
 const DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|\s*:)/;
 
 /**
+ * The same in Stylus, where the colon can be left out and an interpolation is a name in braces (`--space-{name}`).
+ */
+const STYLUS_DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\{|\s*:|\s)/;
+
+/**
+ * The end of a line of an indented syntax going on in the next one: a comma, and no custom property declared after it.
+ */
+const OPEN_LINE = /,[^\S\n]*\n\s*(?!--|\s)/g;
+
+/**
  * An `@property` rule, its name.
  */
 const PROPERTY_RULE = /^@property\s+(--[\w\-\u0080-\uffff\\]+)$/i;
@@ -31,7 +42,7 @@ const PATH = /(?:url\(\s*)?["']([^"']+)["']|url\(\s*([^"'()\s]+)/;
 /**
  * An at-rule loading a stylesheet, or a list of them, as the `@import` of Sass can.
  */
-const IMPORT = new RegExp(`@(?:import|use|forward)\\s+(?:\\([^()]*\\)\\s*)?(?:${PATH.source})(?:(?:\\s*\\))?\\s*,\\s*(?:${PATH.source}))*`, 'g');
+const IMPORT = new RegExp(`@(?:import|require|use|forward)\\s+(?:\\([^()]*\\)\\s*)?(?:${PATH.source})(?:(?:\\s*\\))?\\s*,\\s*(?:${PATH.source}))*`, 'g');
 
 /**
  * Every path of an at-rule loading stylesheets.
@@ -56,7 +67,8 @@ type Statement = { readonly start: number, readonly end: number, readonly rules:
 
 /**
  * Reads the custom properties of a stylesheet, as it is written: nothing is compiled, so the names keep their place, and a
- * name Sass or Less makes with an interpolation is known by its beginning.
+ * name made with an interpolation is known by its beginning. The declarations of Stylus are given without their rules: a
+ * selector can go on in the next line without a comma, and a mixin is called as one is written.
  *
  * @param text - The stylesheet.
  * @param path - Its path, whose extension tells its language.
@@ -68,10 +80,10 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
   const declarations = new Array<CssVariableDeclaration>();
   const registered = new Map<string, { syntax: string, inherits: boolean }>();
   const prefixes = new Array<string>();
-  const statements = extension === '.sass' ? splitLines(code, text) : splitStatements(code, text);
+  const stylus = extension.startsWith('.styl');
+  const statements = stylus ? splitLines(code, text, /[\n;{}]/) : ['.sass', '.sss'].includes(extension) ? splitLines(code, text, '\n') : splitStatements(code, text);
   for (let i = 0; i < statements.length; i++) {
     const { start, end, rules } = statements[i];
-    const source = code.slice(start, end);
     const property = PROPERTY_RULE.exec(rules.at(-1) ?? '')?.[1];
     if (property) {
       const [, descriptor, value] = /^\s*([\w-]+)\s*:\s*([^]*?)\s*$/.exec(text.slice(start, end)) ?? [];
@@ -86,13 +98,13 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
       continue;
     }
 
-    const match = DECLARATION.exec(source);
+    const match = (stylus ? STYLUS_DECLARATION : DECLARATION).exec(code.slice(start, end + 1));
     if (!match) {
       continue;
     }
 
     const [written, name, separator] = match;
-    if (separator === INTERPOLATION) {
+    if (separator === INTERPOLATION || separator === '{') {
       prefixes.push(name);
       continue;
     }
@@ -103,7 +115,7 @@ export function readStylesheetVariables(text: string, path: string): StylesheetV
       name,
       span: { start: nameStart, end: nameStart + name.length },
       value: text.slice(start + written.length, end).trim(),
-      rules,
+      rules: stylus ? [] : rules,
       ...(description && { description })
     });
   }
@@ -133,10 +145,11 @@ export function readUses(code: string, offset: number): CssVariableUse[] {
 
 /**
  * Blanks what a stylesheet holds that is no code, keeping the offsets of the rest: the comments, the texts of the strings,
- * the unquoted URLs, and the interpolations of Sass and Less, each character of which becomes {@link INTERPOLATION}.
+ * the unquoted URLs, and the interpolations, each character of which becomes {@link INTERPOLATION}.
  *
  * @param text - The stylesheet.
- * @param preprocessed - Whether it is written in Sass or Less, which have interpolations and comments of a line.
+ * @param preprocessed - Whether it is written in another language than CSS, or for the plugins of PostCSS: it may have
+ *   interpolations and comments of a line.
  * @returns The code, as long as the stylesheet, and its comments.
  */
 function maskStylesheet(text: string, preprocessed: boolean): { readonly code: string, readonly comments: readonly Comment[] } {
@@ -155,8 +168,8 @@ function maskStylesheet(text: string, preprocessed: boolean): { readonly code: s
       const end = close > (pair === '/*' ? 1 : 0) ? close : text.length;
       comments.push({ start: i, end });
       blank(end);
-    } else if (preprocessed && (pair === '#{' || pair === '@{')) {
-      const end = text.indexOf('}', i) + 1;
+    } else if (preprocessed && /[#@]\{|\$\(/.test(pair)) {
+      const end = text.indexOf(pair === '$(' ? ')' : '}', i) + 1;
       blank(end || text.length, INTERPOLATION);
     } else if (pair[0] === '"' || pair[0] === '\'') {
       code += pair[0];
@@ -244,20 +257,26 @@ function splitStatements(code: string, text: string): Statement[] {
 }
 
 /**
- * Splits a stylesheet of the indented syntax of Sass into its lines, each with the lines holding it.
+ * Splits a stylesheet of an indented syntax, as the ones of Sass, SugarSS and Stylus, into its lines, each with the lines
+ * holding it. A line ending with a comma goes on in the next one, unless that declares a custom property.
  *
  * @param code - The stylesheet, masked.
  * @param text - The stylesheet.
+ * @param separator - What ends a statement, one character: a line break, and in Stylus the braces and the semicolon too,
+ *   which it accepts.
  * @returns The statements, in order.
  */
-function splitLines(code: string, text: string): Statement[] {
+function splitLines(code: string, text: string, separator: string | RegExp): Statement[] {
   const statements = new Array<Statement>();
   const parents = new Array<{ readonly indent: number, readonly rule: string }>();
+  const lines = code.replace(OPEN_LINE, gap => gap.replaceAll('\n', ' '));
+  let line = 0;
   let start = 0;
-  for (const line of code.split('\n')) {
-    const end = start + line.length;
-    if (line.trim()) {
-      const indent = line.length - line.trimStart().length;
+  for (const part of lines.split(separator)) {
+    const end = start + part.length;
+    const statement = part.trimStart();
+    if (statement) {
+      const indent = end - statement.length - line;
       while (parents.length && parents.at(-1)!.indent >= indent) {
         parents.pop();
       }
@@ -269,6 +288,9 @@ function splitLines(code: string, text: string): Statement[] {
     }
 
     start = end + 1;
+    if (lines[end] === '\n') {
+      line = start;
+    }
   }
 
   return statements;

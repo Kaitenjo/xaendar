@@ -10,7 +10,7 @@ Language support for [Xaendar](https://github.com/Kaitenjo/xaendar) templates, t
 - Template formatting.
 - Design tokens (`tokens` in `xaendar.json`): completion, values on hover, definition and warnings, in the templates and in the stylesheets.
 
-The extension activates on HTML, TypeScript and CSS (Sass and Less too) files.
+The extension activates on HTML, TypeScript and CSS (Sass, Less, Stylus and PostCSS too) files.
 
 ## Settings
 

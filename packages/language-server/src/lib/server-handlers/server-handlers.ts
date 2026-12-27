@@ -40,12 +40,12 @@ const PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
 /**
  * The files a `@WebComponent` decorator leads to: the templates and the stylesheets.
  */
-const DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
+const DECORATOR_FILE = /\.(html|css|scss|sass|less|pcss|postcss|sss|styl|stylus)$/;
 
 /**
  * The stylesheets, whose custom properties are the only thing the server knows of them.
  */
-const STYLESHEET_FILE = /\.(css|scss|sass|less)$/;
+const STYLESHEET_FILE = /\.(css|scss|sass|less|pcss|postcss|sss|styl|stylus)$/;
 
 /**
  * The files and the folders the server asks the client to watch.
@@ -54,7 +54,7 @@ const WATCHERS: FileSystemWatcher[] = [
   // The client reports a folder created, moved or deleted alone, not the files it holds
   { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete },
   { globPattern: '**/*.ts', kind: WatchKind.Change },
-  { globPattern: '**/*.{html,css,scss,sass,less}', kind: WatchKind.Change },
+  { globPattern: '**/*.{html,css,scss,sass,less,pcss,postcss,sss,styl,stylus}', kind: WatchKind.Change },
   { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: WatchKind.Change },
   // The extensions of the compiler a project depends on
   { globPattern: '**/package.json', kind: WatchKind.Change },

@@ -261,7 +261,7 @@ describe('XaendarLanguageServer', () => {
         watchers: [
           { globPattern: '**/*', kind: 5 },
           { globPattern: '**/*.ts', kind: 2 },
-          { globPattern: '**/*.{html,css,scss,sass,less}', kind: 2 },
+          { globPattern: '**/*.{html,css,scss,sass,less,pcss,postcss,sss,styl,stylus}', kind: 2 },
           { globPattern: '**/xaendar.json', kind: 2 },
           { globPattern: '**/package.json', kind: 2 },
           { globPattern: '**/package-lock.json', kind: 2 },
@@ -650,7 +650,7 @@ describe('XaendarLanguageServer', () => {
       expect(connection.sendDiagnostics).toHaveBeenCalledExactlyOnceWith({ uri: COMPONENT_URI, diagnostics: [] });
     });
 
-    it.each(['file:///src/app.xd.component.html', 'file:///src/app.css', 'file:///src/app.scss'])('checks them again when %s changes on disk, leaving the TypeScript state alone', async uri => {
+    it.each(['file:///src/app.xd.component.html', 'file:///src/app.css', 'file:///src/app.scss', 'file:///src/app.pcss'])('checks them again when %s changes on disk, leaving the TypeScript state alone', async uri => {
       const { server } = setup(template(), component());
 
       await server.onDidChangeWatchedFiles({ changes: [{ uri, type: FileChangeType.Created }] });

@@ -18,7 +18,7 @@ export type StylesheetVariables = {
    */
   readonly uses: readonly CssVariableUse[];
   /**
-   * The beginnings of the names it declares with the interpolation of Sass or Less (`--app-` of `--app-#{$name}`).
+   * The beginnings of the names it declares with an interpolation (`--app-` of `--app-#{$name}`).
    */
   readonly prefixes: readonly string[];
   /**

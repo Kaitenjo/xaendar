@@ -80,6 +80,39 @@ describe('readStylesheetVariables()', () => {
     expect(declared(':root\n  --a: 1\n\n  .dark &\n    --a: 2\n.b\n  --c: 3', 'a.sass')).toEqual([':root | --a: 1', ':root > .dark & | --a: 2', '.b | --c: 3']);
   });
 
+  it('reads the files of PostCSS as CSS, with the interpolations and the comments of a line its plugins add', () => {
+    const { prefixes, imports } = readStylesheetVariables('@import "a.css"; .a { --b-$(c): 1; --$(d', 'a.postcss');
+
+    expect([prefixes, imports]).toEqual([['--b-', '--'], ['a.css']]);
+    expect(declared(':root { // it\'s\n  --a: 1;\n  & .b { --c: $d; }\n}', 'a.pcss')).toEqual([':root | --a: 1', ':root > & .b | --c: $d']);
+  });
+
+  it('reads SugarSS by its lines, a selector or a value going on after a comma', () => {
+    expect(declared(':root, // all\n[data-theme="light"]\n  --a: 1,\n    2\n.b\n  --c: 3,', 'a.sss')).toEqual([':root, // all [data-theme="light"] | --a: 1,\n    2', '.b | --c: 3,']);
+    expect(readStylesheetVariables('@property --a\n  syntax: "<color>"', 'a.sss').registered).toEqual(new Map([['--a', { syntax: '<color>', inherits: true }]]));
+  });
+
+  it('joins in the indented syntaxes the selectors of a rule past the blank lines and the comments, and no declaration', () => {
+    for (const path of ['a.sass', 'a.sss']) {
+      expect(declared(':root,\n\n// dark\n.dark\n  --a: 1,\n  --b: 2', path).map(line => line.replace(/^.*\| /, ''))).toEqual(['--a: 1,', '--b: 2']);
+      expect(readStylesheetVariables(':root,\n\n.dark\n  --a: 1', path).declarations[0].rules).toEqual([':root, .dark']);
+    }
+  });
+
+  it.each([
+    [':root\n  --a 1px 2px\n  --b: 2 // x\n.c\n  --d "e"', ['--a: 1px 2px', '--b: 2 // x', '--d: "e"']],
+    [':root { --a: 1; --b 2 }\n.c{--d:3}', ['--a: 1', '--b: 2', '--d: 3']],
+    [':root {\n  --a: 1\n  --b: 2\n}', ['--a: 1', '--b: 2']]
+  ])('reads the names of Stylus however it is written, without the rules: %j', (text, names) => {
+    expect(declared(text, 'a.styl')).toEqual(names.map(name => ` | ${name}`));
+  });
+
+  it('reads the interpolations, the registered properties and the imports of Stylus', () => {
+    const { declarations, prefixes, registered, imports } = readStylesheetVariables('@require "a"\n@property --b { syntax: "<color>" }\n:root\n  --c-{d}: 1\n  --e-{f}-g 2', 'a.stylus');
+
+    expect([declarations, prefixes, Array.from(registered.keys()), imports]).toEqual([[], ['--c-', '--e-'], ['--b'], ['a']]);
+  });
+
   it('reads thousands of descriptions, and of imports left open, in a time growing with their number', () => {
     const start = performance.now();
     const { declarations } = readStylesheetVariables(`:root {\n${'/* x */\n--a: 1; /* y */\n'.repeat(20_000)}`, 'a.css');

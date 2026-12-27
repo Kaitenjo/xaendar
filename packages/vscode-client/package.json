@@ -34,8 +34,11 @@
     "onLanguage:css",
     "onLanguage:html",
     "onLanguage:less",
+    "onLanguage:postcss",
     "onLanguage:sass",
     "onLanguage:scss",
+    "onLanguage:stylus",
+    "onLanguage:sugarss",
     "onLanguage:typescript"
   ],
   "capabilities": {
