@@ -39,7 +39,8 @@ export type QueryParam<Value> = {
   (): Value;
   /**
    * Writes the value into the URL, in one navigation with the other parameters set in the same task, and with the ones
-   * a navigation in progress still carries, which then answers `cancelled`.
+   * a navigation in progress still carries, which then answers `cancelled`. The writes replacing the entry navigate at
+   * most once every 60 ms, with the last values.
    *
    * @param value - The value; the default, `null` or `undefined` removes the parameter.
    * @returns The outcome of that navigation, as `router.navigate` gives it.

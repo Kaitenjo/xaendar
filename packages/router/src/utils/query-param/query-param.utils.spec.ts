@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { Router } from '../../models/router/router.model';
 import { FakeNavigation } from '../../testing';
@@ -209,6 +209,133 @@ describe('queryParam()', () => {
     expect(await Promise.all([first, second, third])).toEqual(['cancelled', 'cancelled', 'done']);
     expect(entries()).toEqual(['/list#top', '/list?page=3&q=tea#top']);
     expect([page(), search()]).toEqual([3, 'tea']);
+  });
+
+  describe('written many times a second', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /**
+     * Counts the navigations asked of the browser.
+     *
+     * @returns Their URLs, filled as they are asked for.
+     */
+    const asked = (): string[] => {
+      const urls: string[] = [];
+      navigation.addEventListener('navigate', event => urls.push((event as NavigateEvent).destination.url.slice(ORIGIN.length)));
+      return urls;
+    };
+
+    it('navigates at once, then once every 60 ms with the last values', async () => {
+      const router = await start('/list');
+      const price = queryParam(router, 'price', { parse: Number, default: 0 });
+      const search = queryParam(router, 'q');
+      const urls = asked();
+
+      expect(await price.set(1)).toBe('done');
+      const waiting = [price.set(2)];
+      await vi.advanceTimersByTimeAsync(30);
+      waiting.push(search.set('tea'), price.update(value => value + 1));
+      expect(new Set(waiting).size).toBe(1);
+      await vi.advanceTimersByTimeAsync(29);
+      expect(urls).toEqual(['/list?price=1']);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await waiting[0]).toBe('done');
+      expect(urls).toEqual(['/list?price=1', '/list?price=3&q=tea']);
+      expect(price()).toBe(3);
+      await vi.advanceTimersByTimeAsync(60);
+      expect(await price.set(4)).toBe('done');
+    });
+
+    it('asks half as often for one the router holds, which the browser is asked for twice', async () => {
+      const router = await start('/list', [{ path: 'list', component: ListPage, preload: { list: () => Promise.resolve(1) }, preloadOn: true }]);
+      const price = queryParam(router, 'price', { parse: Number });
+      const urls = asked();
+
+      expect(await price.set(1)).toBe('done');
+      expect(urls).toHaveLength(2);
+      const waiting = price.set(2);
+      await vi.advanceTimersByTimeAsync(119);
+      expect(urls).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await waiting).toBe('done');
+    });
+
+    it('adds an entry at once, with the writes waiting', async () => {
+      const router = await start('/list');
+      const price = queryParam(router, 'price', { parse: Number });
+      const page = queryParam(router, 'page', { parse: Number, default: 1, history: 'push' });
+
+      await price.set(1);
+      const waiting = price.set(2);
+      await Promise.resolve();
+      expect(await page.set(2)).toBe('done');
+      expect(await waiting).toBe('done');
+      expect(entries()).toEqual(['/list?price=1', '/list?price=2&page=2']);
+      expect(await page.set(3)).toBe('done');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('drops a write waiting when the page changes, or with the router', async () => {
+      let allowed: boolean | Promise<boolean> = true;
+      const router = await start('/list', [{ path: 'list', component: ListPage, canActivate: [() => allowed] }, { path: 'other', component: ListPage }]);
+      const price = queryParam(router, 'price', { parse: Number });
+
+      await price.set(1);
+      const left = price.set(2);
+      await router.navigate('/other');
+      await vi.advanceTimersByTimeAsync(60);
+      expect(await left).toBe('cancelled');
+      expect(router.url()).toBe('/other');
+
+      // the page they were written on is asked for again, another one still shown
+      await router.navigate('/list');
+      await vi.advanceTimersByTimeAsync(60);
+      await price.set(5);
+      const waiting = price.set(6);
+      await Promise.resolve();
+      await router.navigate('/other');
+      const guard = Promise.withResolvers<boolean>();
+      allowed = guard.promise;
+      const returning = router.navigate('/list');
+      await vi.advanceTimersByTimeAsync(60);
+      expect(await waiting).toBe('cancelled');
+      guard.resolve(true);
+      expect(await returning).toBe('done');
+      expect(router.url()).toBe('/list');
+
+      await price.set(3);
+      const orphan = price.set(4);
+      await Promise.resolve();
+      router[Symbol.dispose]();
+      await vi.advanceTimersByTimeAsync(60);
+      expect(await orphan).toBe('cancelled');
+    });
+
+    it('never mixes the writes waiting of the page left with the ones of the page shown', async () => {
+      const router = await start('/list', [{ path: 'list', component: ListPage }, { path: 'other', component: ListPage }]);
+      const price = queryParam(router, 'price', { parse: Number, default: 0 });
+      const search = queryParam(router, 'q');
+
+      await price.set(1);
+      const left = price.set(2);
+      await Promise.resolve();
+      await router.navigate('/other');
+      const written = price.update(value => value + 10);
+      void search.set('tea');
+      await vi.advanceTimersByTimeAsync(60);
+
+      expect(await left).toBe('cancelled');
+      expect(await written).toBe('done');
+      expect(router.url()).toBe('/other?price=10&q=tea');
+      expect(vi.getTimerCount()).toBe(0);
+    });
   });
 
   it('writes in an effect without making it depend on the query', async () => {

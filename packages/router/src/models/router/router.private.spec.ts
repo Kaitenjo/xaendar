@@ -11,6 +11,7 @@ import type { Route } from '../../types/route.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { back, canGoBack } from '../../utils/history/history.utils';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { queryParam } from '../../utils/query-param/query-param.utils';
 import { Router } from './router.model';
 
 const ORIGIN = location.origin;
@@ -251,6 +252,21 @@ describe('Router in a private window of Safari 26', () => {
     await expect(router.navigate('/broken', { replace: true })).rejects.toThrow('no such file');
     await flush();
     expect(entries()).toEqual(['/', '> /a']);
+  });
+
+  it('writes a parameter of the query as often as elsewhere', async () => {
+    const router = await start(ROUTES, '/a');
+    const price = queryParam(router, 'price');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      expect(await price.set('1')).toBe('done');
+      const waiting = price.set('2');
+      await vi.advanceTimersByTimeAsync(60);
+      expect(entries()).toEqual(['> /a?price=2']);
+      expect(await waiting).toBe('done');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps no value preloaded: a page never shows the ones of another', async () => {
