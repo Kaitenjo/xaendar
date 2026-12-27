@@ -86,6 +86,17 @@ describe('pwa', () => {
     expect(printed[0]).toBe('[pwa] Every visitor downloads big.png in advance (2.1 MB): add it to "exclude" if the application can do without it offline.');
   });
 
+  it('gives the module of the project the constants and the variables of the environment the pages have', async () => {
+    const root = project({ '.env': 'APP_KEY=key-of-env', 'service-worker.ts': 'console.log(__API__, __CLIENT__, import.meta.env.APP_KEY);' });
+    const { read } = await run(root, undefined, { envPrefix: 'APP_', define: { __API__: '"https://api.test"' }, environments: { client: { define: { __CLIENT__: '"client"' } } } });
+    const code = read('service-worker.js');
+    for (const value of ['https://api.test', 'client', 'key-of-env']) {
+      expect(code).toMatch(new RegExp(`["'\`]${value}["'\`]`));
+    }
+
+    expect(code).not.toMatch(/__API__|__CLIENT__/);
+  });
+
   it('registers the worker below the base as Vite resolves it', async () => {
     const root = project();
     for (const [base, url] of [['/app', '/app/'], ['app', '/app/'], ['', './'], ['./', './'], ['../app', '/'], ['https://cdn.test/app', 'https://cdn.test/app/']]) {

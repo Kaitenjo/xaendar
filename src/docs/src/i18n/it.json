@@ -6417,7 +6417,7 @@
         },
         "worker": {
           "title": "Aggiungere codice al service worker",
-          "p1": "Per quello che il service worker non fa, come le notifiche push, scrivi <code>src/service-worker.ts</code>: la build lo mette nello stesso file, insieme a quello che importa.",
+          "p1": "Per quello che il service worker non fa, come le notifiche push, scrivi <code>src/service-worker.ts</code>: la build lo mette nello stesso file, insieme a quello che importa. Legge le variabili d’ambiente e le costanti di <code>define</code> come le pagine.",
           "p2": "I suoi listener di <code>fetch</code> girano per primi: una richiesta a cui rispondono con <code>respondWith()</code> è loro. Non ascoltare <code>install</code> per chiamare <code>skipWaiting()</code>, e non cancellare le cache il cui nome inizia con <code>pwa|</code>: a entrambe le cose si pensa già."
         },
         "removing": {

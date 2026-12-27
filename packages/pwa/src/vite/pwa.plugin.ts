@@ -99,9 +99,10 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
    * Bundles the service worker, with the module of the project first: a request its listeners answer is theirs.
    *
    * @param projectWorker - The module of the project.
+   * @param define - The constants of the build, which the module may read as the pages do.
    * @returns Its code, which reads `__PWA_CONFIG__`.
    */
-  const bundleWorker = async (projectWorker: string | undefined): Promise<string> => {
+  const bundleWorker = async (projectWorker: string | undefined, define?: ResolvedConfig['define']): Promise<string> => {
     const code = remove
       ? `import { removeServiceWorker } from ${JSON.stringify(findWorkerModule())};\nremoveServiceWorker(self);`
       : `${projectWorker ? `import ${JSON.stringify(projectWorker)};\n` : ''}import { runServiceWorker } from ${JSON.stringify(findWorkerModule())};\nrunServiceWorker(self, __PWA_CONFIG__);`;
@@ -109,6 +110,8 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
       root: config.root,
       configFile: false,
       envDir: config.envDir,
+      envPrefix: config.envPrefix,
+      define,
       mode: config.mode,
       base: config.base,
       publicDir: false,
@@ -153,7 +156,7 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
       order: 'post',
       sequential: true,
       async handler(_, bundle) {
-        const { consumer, build: { outDir, lib } } = this.environment.config;
+        const { consumer, define, build: { outDir, lib } } = this.environment.config;
         if (consumer !== 'client' || lib) {
           return;
         }
@@ -186,7 +189,7 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
           }
         }
 
-        const code = await bundleWorker(findProjectWorker());
+        const code = await bundleWorker(findProjectWorker(), define);
         const content: Omit<WorkerConfig, 'version'> = {
           files: Object.fromEntries(files.map(({ url, hash }) => [url, hash])),
           assets: listFolders(files.filter(({ path }) => path in bundle && !path.endsWith('.html'))),
