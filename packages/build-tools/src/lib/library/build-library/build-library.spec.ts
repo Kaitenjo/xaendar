@@ -63,7 +63,7 @@ vi.mock('../library-element-types/library-element-types.utils', () => ({
 }));
 
 vi.mock('../library-form-fields/library-form-fields.utils', () => ({
-  collectFormFields: vi.fn(() => new Set(['ui-field'])),
+  collectFormFields: vi.fn(() => new Map([['ui-field', { attributes: ['name'], members: [] }]])),
   collectNullInputs: vi.fn(() => new Set(['ui-field.value']))
 }));
 
@@ -325,7 +325,7 @@ describe('buildLibrary()', () => {
     vi.mocked(collectElementWrappers).mockReturnValueOnce([]);
 
     await buildLibrary({ ...options, wrappers: ['vue'] });
-    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest, new Set(['ui-field']), new Set(['ui-field.value']));
+    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest, new Map([['ui-field', { attributes: ['name'], members: [] }]]), new Set(['ui-field.value']));
     expect(collectFormFields).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
     expect(collectNullInputs).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
     expect(writeLibraryWrappers).toHaveBeenCalledExactlyOnceWith(OUT_DIR, [], ['vue']);
@@ -349,7 +349,8 @@ describe('buildLibrary()', () => {
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(collectLibraryElements).toHaveBeenCalledWith(ANALYSIS);
-    expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements);
+    expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements, new Map([['ui-field', { attributes: ['name'], members: [] }]]));
+    expect(collectFormFields).toHaveBeenLastCalledWith(ANALYSIS, elements, PROGRAM);
     expect(writeElementsModule).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, false);
   });
 

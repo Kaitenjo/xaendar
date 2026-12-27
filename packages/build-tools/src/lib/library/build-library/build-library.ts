@@ -107,8 +107,9 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
 
   emitLibraryDeclarations(program, analysis.base, xaendarPackages);
   const elements = collectLibraryElements(analysis);
+  const formFields = collectFormFields(analysis, elements ?? [], program);
   if (elements?.length) {
-    await writeLibraryElementTypes(outDir, analysis, elements);
+    await writeLibraryElementTypes(outDir, analysis, elements, formFields);
     await writeElementsModule(outDir, analysis, library.ssr);
   }
 
@@ -122,7 +123,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
 
   await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(tokens ? { ...manifest, tokens: tokens.tokens } : manifest, null, 2)}\n`, 'utf-8');
   const wrappers = library.wrappers?.length && elements && customElements
-    ? collectElementWrappers(analysis, elements, customElements, collectFormFields(analysis, elements, program), collectNullInputs(analysis, elements, program))
+    ? collectElementWrappers(analysis, elements, customElements, formFields, collectNullInputs(analysis, elements, program))
     : undefined;
   if (wrappers) {
     await writeLibraryWrappers(outDir, wrappers, library.wrappers!);

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CustomElementsManifestDeclaration } from '../../types/custom-elements-manifest/custom-elements-manifest-declaration.type';
 import type { ElementWrapper } from '../../types/element-wrapper.type';
+import type { FormAttribute } from '../../types/form-attribute.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
@@ -12,14 +13,15 @@ import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers 
 
 /**
  * What a case declares of an element: its inputs, `required` or not, its models and its events by the name of the
- * metadata, its description in the Custom Elements Manifest and the inputs taking `null`.
+ * metadata, its description in the Custom Elements Manifest, the attributes it takes as a field of a form and the inputs
+ * taking `null`.
  */
 type Fixture = {
   readonly selector: string;
   readonly inputs?: Readonly<Record<string, boolean>>;
   readonly events?: readonly string[];
   readonly declaration?: Partial<CustomElementsManifestDeclaration>;
-  readonly formField?: boolean;
+  readonly formField?: readonly FormAttribute[];
   readonly nullInputs?: readonly string[];
 };
 
@@ -43,7 +45,7 @@ function collect(...fixtures: readonly Fixture[]): ElementWrapper[] {
     declarations: [{ kind: 'class' as const, customElement: true as const, tagName: selector, name: 'Card', ...declaration }],
     exports: []
   }));
-  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules }, new Set(fixtures.filter(({ formField }) => formField).map(({ selector }) => selector)), new Set(fixtures.flatMap(({ selector, nullInputs = [] }) => nullInputs.map(name => `${selector}.${name}`))));
+  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules }, new Map(fixtures.flatMap(({ selector, formField }) => formField ? [[selector, { attributes: formField, members: formField }]] : [])), new Set(fixtures.flatMap(({ selector, nullInputs = [] }) => nullInputs.map(name => `${selector}.${name}`))));
 }
 
 describe('collectElementWrappers()', () => {
@@ -82,7 +84,7 @@ describe('collectElementWrappers()', () => {
 
   it('gives a field of a form the attributes the browser reads on it, unless they are its inputs', () => {
     const members = [{ kind: 'field' as const, name: 'name' }];
-    const [rating, field, card] = collect({ selector: 'ui-rating', formField: true }, { selector: 'ui-field', formField: true, inputs: { name: false }, declaration: { members } }, { selector: 'ui-card' });
+    const [rating, field, card] = collect({ selector: 'ui-rating', formField: ['disabled', 'name', 'form'] }, { selector: 'ui-field', formField: ['disabled', 'form'], inputs: { name: false }, declaration: { members } }, { selector: 'ui-card' });
 
     expect(rating.formAttributes).toEqual(['disabled', 'name', 'form']);
     expect(field.formAttributes).toEqual(['disabled', 'form']);

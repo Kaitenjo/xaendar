@@ -83,7 +83,24 @@ describe('collectFormFields()', () => {
       'ui-mixin': '@WebComponent({ selector: \'ui-mixin\', templateUrl: \'./element.html\' }) export class Element extends mixin(CustomElement) {}',
       'ui-plain': 'const sealed = (klass: unknown, context: unknown) => undefined;\nconst named = () => sealed;\n@sealed @named() @WebComponent({ selector: \'ui-plain\', templateUrl: \'./element.html\' }) export class Element extends CustomElement {}'
     });
-    expect(Array.from(collectFormFields(...library)).sort()).toEqual(['ui-class', 'ui-decorated-parent', 'ui-getter', 'ui-object', 'ui-static', 'ui-static-parent']);
+    expect(Array.from(collectFormFields(...library).keys()).sort()).toEqual(['ui-class', 'ui-decorated-parent', 'ui-getter', 'ui-object', 'ui-static', 'ui-static-parent']);
+  });
+
+  it('gives the attributes no input has the name of, and the ones the class has a member named like, a private or an inherited one too, but no setter', async () => {
+    const library = await readLibrary({
+      'ui-plain': '@WebComponent({ selector: \'ui-plain\', templateUrl: \'./element.html\' }) export class Element extends StaticBase { readonly #form = 1; }',
+      'ui-members': 'class Named extends StaticBase { public name = \'\'; }\n@WebComponent({ selector: \'ui-members\', templateUrl: \'./element.html\' }) export class Element extends Named { private readonly form = 1; }',
+      'ui-reflected': '@WebComponent({ selector: \'ui-reflected\', templateUrl: \'./element.html\' }) export class Element extends StaticBase { get name(): string { return this.getAttribute(\'name\') ?? \'\'; } set name(value: string) { this.setAttribute(\'name\', value); } get form(): null { return null; } }',
+      'ui-input': '@WebComponent({ selector: \'ui-input\', templateUrl: \'./element.html\' }) export class Element extends StaticBase { @Property() accessor disabled!: InputSignal<boolean>; }',
+      'ui-exposed': '@Directive({ selector: \'named\' }) class Named extends CustomDirective { @Property() accessor label!: InputSignal<string>; }\n@WebComponent({ selector: \'ui-exposed\', templateUrl: \'./element.html\', hostDirectives: [{ directive: Named, properties: [{ name: \'label\', alias: \'name\' }] }] }) export class Element extends StaticBase {}'
+    });
+    expect(Object.fromEntries(collectFormFields(...library))).toEqual({
+      'ui-plain': { attributes: ['disabled', 'name', 'form'], members: [] },
+      'ui-members': { attributes: ['disabled', 'name', 'form'], members: ['name', 'form'] },
+      'ui-reflected': { attributes: ['disabled', 'name', 'form'], members: ['form'] },
+      'ui-input': { attributes: ['name', 'form'], members: [] },
+      'ui-exposed': { attributes: ['disabled', 'form'], members: [] }
+    });
   });
 });
 

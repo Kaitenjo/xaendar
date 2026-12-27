@@ -1,5 +1,7 @@
 import { getWebComponentDeclarations, readHostDirectives } from '@xaendar/compiler';
-import { type ClassLikeDeclaration, type Expression, isClassLike, isPropertyDeclaration, type Program, type Symbol, SyntaxKind, type TypeChecker, TypeFlags } from 'typescript';
+import { type ClassLikeDeclaration, type Expression, isClassLike, isPropertyDeclaration, isSetAccessorDeclaration, type Program, type Symbol, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
+import type { FormAttribute } from '../../types/form-attribute.type';
+import type { FormField } from '../../types/form-field.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 import { findAccessor, findValueType, toElementSource } from '../library-custom-elements/library-custom-elements.utils';
@@ -9,6 +11,11 @@ import { findAccessor, findValueType, toElementSource } from '../library-custom-
  * such an element, as `@WebComponent` does when it defines the class.
  */
 const FORM_CALLBACKS: readonly string[] = ['formAssociatedCallback', 'formDisabledCallback', 'formResetCallback', 'formStateRestoreCallback'];
+
+/**
+ * The attributes a field of a form is disabled, named and given to a form by.
+ */
+const FORM_ATTRIBUTES: readonly FormAttribute[] = ['disabled', 'name', 'form'];
 
 /**
  * The inputs holding the value of an element for a form of a framework, when they are models: the first one it has.
@@ -28,16 +35,19 @@ const NULL_TYPES = TypeFlags.Null | TypeFlags.Any | TypeFlags.Unknown;
  * @param analysis - What the build reads of the sources of the library.
  * @param elements - The elements of the library.
  * @param program - The program of the library.
- * @returns Their tags.
+ * @returns What their types and wrappers are written from, by tag.
  */
-export function collectFormFields(analysis: LibraryAnalysis, elements: readonly LibraryElement[], program: Program): ReadonlySet<string> {
+export function collectFormFields(analysis: LibraryAnalysis, elements: readonly LibraryElement[], program: Program): ReadonlyMap<string, FormField> {
   const checker = program.getTypeChecker();
-  const fields = new Set<string>();
+  const fields = new Map<string, FormField>();
   for (let i = 0; i < elements.length; i++) {
     const { selector, module, className } = elements[i];
-    const { klass, symbol } = toElementSource(analysis.entries[module], className, analysis.base, program);
+    const { klass, symbol, type } = toElementSource(analysis.entries[module], className, analysis.base, program);
     if (isFormAssociated(symbol, klass, checker) || hasFormDirective(klass, checker)) {
-      fields.add(selector);
+      // The element holds an input of a host directive under the name it is exposed with
+      const inputs = new Set(Array.from(analysis.declarations.get(`${module}#${className}`)!.properties, ([key, { name, exposed }]) => exposed ? key : name));
+      const attributes = FORM_ATTRIBUTES.filter(attribute => !inputs.has(attribute));
+      fields.set(selector, { attributes, members: attributes.filter(attribute => hasMember(type, attribute)) });
     }
   }
 
@@ -71,6 +81,20 @@ export function collectNullInputs(analysis: LibraryAnalysis, elements: readonly 
   }
 
   return inputs;
+}
+
+/**
+ * Tells whether a class has a member named like an attribute, a private or an inherited one too, that a framework
+ * assigning the attribute to the element would write over. A setter is none: it is written to take the value, as the one
+ * of a native field, which writes the attribute.
+ *
+ * @param type - The type of the class.
+ * @param attribute - The attribute.
+ * @returns `true` when it has one.
+ */
+function hasMember(type: Type, attribute: FormAttribute): boolean {
+  const declarations = type.getProperty(attribute)?.declarations;
+  return !!declarations && !declarations.some(isSetAccessorDeclaration);
 }
 
 /**

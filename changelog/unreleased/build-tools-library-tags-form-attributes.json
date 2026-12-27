@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The types of the tags of a library in React and in Vue (`<library>/jsx`, `<library>/vue`) take `name`, `form` and `disabled` on a component with `FormAssociatedDirective` or a static `formAssociated`: the type-check refused them. In React the ones that would overwrite a member of the class stay refused: a field meant for React keeps its directive in a member not called `form`.",
+  "it": "I tipi dei tag di una libreria in React e in Vue (`<libreria>/jsx`, `<libreria>/vue`) accettano `name`, `form` e `disabled` su un componente con `FormAssociatedDirective` o uno statico `formAssociated`: il controllo dei tipi li rifiutava. In React quelli che sovrascriverebbero un membro della classe restano rifiutati: un campo pensato per React tiene la sua direttiva in un membro che non si chiami `form`."
+}

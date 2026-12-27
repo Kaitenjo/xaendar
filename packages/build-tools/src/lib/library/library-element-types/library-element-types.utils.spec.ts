@@ -2,6 +2,7 @@ import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { FormField } from '../../types/form-field.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { collectLibraryElements, createElementsDeclarations, createElementsModule, createJsxDeclarations, createVueDeclarations, writeElementsModule, writeLibraryElementTypes } from './library-element-types.utils';
@@ -37,6 +38,11 @@ const GENERIC_ELEMENTS = collectLibraryElements(analysisOf([
   ['list/list#List', metadata('component', 'ui-list', undefined, [{ name: 'Item', hasDefault: false }])],
   ['grid/grid#Grid', metadata('component', 'ui-grid', undefined, [{ name: 'Item', hasDefault: true }])]
 ]))!;
+
+/**
+ * The fields of a form among the elements: a card with an input `name` and a member `form`.
+ */
+const FORM_FIELDS: ReadonlyMap<string, FormField> = new Map([['ui-card', { attributes: ['disabled', 'form'], members: ['form'] }]]);
 
 let outDir: string | undefined;
 
@@ -96,24 +102,24 @@ describe('createElementsDeclarations', () => {
 });
 
 describe('createJsxDeclarations', () => {
-  it('types the elements in the intrinsic elements of React, with their inputs and an on prop per event', () => {
-    const declarations = createJsxDeclarations(ELEMENTS);
+  it('types the elements in the intrinsic elements of React, with their inputs, an on prop per event and the attributes of a field, except the ones its class has a member named like', () => {
+    const declarations = createJsxDeclarations(ELEMENTS, FORM_FIELDS);
 
     expect(declarations).toContain('import type { DetailedHTMLProps, HTMLAttributes } from \'react\';');
     expect(declarations).toContain('as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void }');
-    expect(declarations).toContain('declare module \'react\' {\n  namespace JSX {\n    interface IntrinsicElements {\n      \'ui-card\': XaendarJsxProps<Card2>;');
-    expect(createJsxDeclarations(GENERIC_ELEMENTS)).toContain('      \'ui-table\': XaendarJsxProps<Table<any, any>>;');
+    expect(declarations).toContain('declare module \'react\' {\n  namespace JSX {\n    interface IntrinsicElements {\n      \'ui-card\': XaendarJsxProps<Card2, \'disabled\'>;\n      \'ui-tile\': XaendarJsxProps<Card>;');
+    expect(createJsxDeclarations(GENERIC_ELEMENTS, new Map())).toContain('      \'ui-table\': XaendarJsxProps<Table<any, any>>;');
   });
 });
 
 describe('createVueDeclarations', () => {
-  it('types the elements in the global components of Vue, with their events', () => {
-    const declarations = createVueDeclarations(ELEMENTS);
+  it('types the elements in the global components of Vue, with their events and the attributes of a field, form even with a member named like it', () => {
+    const declarations = createVueDeclarations(ELEMENTS, FORM_FIELDS);
 
     expect(declarations).toContain('import type { HTMLAttributes, PublicProps } from \'vue\';');
     expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void }');
-    expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2>;');
-    expect(createVueDeclarations(GENERIC_ELEMENTS)).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
+    expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2, \'disabled\' | \'form\'>;\n    \'ui-tile\': XaendarVueElement<Card>;');
+    expect(createVueDeclarations(GENERIC_ELEMENTS, new Map())).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
   });
 });
 
@@ -125,7 +131,7 @@ describe('the declarations of a component its module exports by another name', (
     ]))!;
 
     expect(elements).toMatchObject([{ local: 'Badge', className: 'Badge', exportName: 'default' }, { local: 'Card', className: 'Card', exportName: 'UiCard' }]);
-    for (const declarations of [createElementsDeclarations(elements), createJsxDeclarations(elements), createVueDeclarations(elements)]) {
+    for (const declarations of [createElementsDeclarations(elements), createJsxDeclarations(elements, new Map()), createVueDeclarations(elements, new Map())]) {
       expect(declarations).toContain('import type { default as Badge } from \'./badge/badge.js\';\nimport type { UiCard as Card } from \'./card/card.js\';\n');
     }
   });
@@ -165,12 +171,12 @@ describe('writeLibraryElementTypes', () => {
     outDir = toPosixPath(mkdtempSync(`${tmpdir()}/xaendar-element-types-`));
     writeFileSync(`${outDir}/public-api.d.ts`, 'export * from \'./card/card.js\';\n');
 
-    await writeLibraryElementTypes(outDir, analysisOf([]), ELEMENTS);
+    await writeLibraryElementTypes(outDir, analysisOf([]), ELEMENTS, FORM_FIELDS);
 
     expect(readFileSync(`${outDir}/public-api.d.ts`, 'utf-8')).toBe('/// <reference path="./xaendar-elements.d.ts" />\nexport * from \'./card/card.js\';\n');
     expect(readFileSync(`${outDir}/xaendar-elements.d.ts`, 'utf-8')).toBe(createElementsDeclarations(ELEMENTS));
-    expect(readFileSync(`${outDir}/xaendar-jsx.d.ts`, 'utf-8')).toBe(createJsxDeclarations(ELEMENTS));
-    expect(readFileSync(`${outDir}/xaendar-vue.d.ts`, 'utf-8')).toBe(createVueDeclarations(ELEMENTS));
+    expect(readFileSync(`${outDir}/xaendar-jsx.d.ts`, 'utf-8')).toBe(createJsxDeclarations(ELEMENTS, FORM_FIELDS));
+    expect(readFileSync(`${outDir}/xaendar-vue.d.ts`, 'utf-8')).toBe(createVueDeclarations(ELEMENTS, FORM_FIELDS));
   });
 
   it('references the file of the DOM by a relative path from an entry in a folder', async () => {
@@ -178,7 +184,7 @@ describe('writeLibraryElementTypes', () => {
     mkdirSync(`${outDir}/lib`);
     writeFileSync(`${outDir}/lib/index.d.ts`, '');
 
-    await writeLibraryElementTypes(outDir, analysisOf([], 'lib/index'), ELEMENTS);
+    await writeLibraryElementTypes(outDir, analysisOf([], 'lib/index'), ELEMENTS, FORM_FIELDS);
 
     expect(readFileSync(`${outDir}/lib/index.d.ts`, 'utf-8')).toBe('/// <reference path="../xaendar-elements.d.ts" />\n');
   });

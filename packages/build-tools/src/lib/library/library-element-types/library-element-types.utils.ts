@@ -1,5 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { posix } from 'node:path';
+import type { FormAttribute } from '../../types/form-attribute.type';
+import type { FormField } from '../../types/form-field.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 
@@ -70,12 +72,13 @@ export function collectLibraryElements(analysis: LibraryAnalysis): LibraryElemen
  * @param outDir - The folder of the package.
  * @param analysis - The analysis of the library.
  * @param elements - The elements of the library.
+ * @param formFields - The ones the browser takes for fields of a form, by tag (see `collectFormFields`).
  * @returns A promise resolving once the files are written.
  */
-export async function writeLibraryElementTypes(outDir: string, analysis: LibraryAnalysis, elements: LibraryElement[]): Promise<void> {
+export async function writeLibraryElementTypes(outDir: string, analysis: LibraryAnalysis, elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>): Promise<void> {
   await writeFile(`${outDir}/${ELEMENTS_DECLARATIONS}`, createElementsDeclarations(elements), 'utf-8');
-  await writeFile(`${outDir}/${JSX_DECLARATIONS}`, createJsxDeclarations(elements), 'utf-8');
-  await writeFile(`${outDir}/${VUE_DECLARATIONS}`, createVueDeclarations(elements), 'utf-8');
+  await writeFile(`${outDir}/${JSX_DECLARATIONS}`, createJsxDeclarations(elements, formFields), 'utf-8');
+  await writeFile(`${outDir}/${VUE_DECLARATIONS}`, createVueDeclarations(elements, formFields), 'utf-8');
   const entry = `${outDir}/${analysis.entry}.d.ts`;
   const path = posix.relative(posix.dirname(entry), `${outDir}/${ELEMENTS_DECLARATIONS}`);
   await writeFile(entry, `/// <reference path="${path.startsWith('.') ? path : `./${path}`}" />\n${await readFile(entry, 'utf-8')}`, 'utf-8');
@@ -139,28 +142,37 @@ export function createElementsDeclarations(elements: LibraryElement[]): string {
 /**
  * Writes the declarations typing the elements in JSX, as React 19 renders a custom element: a prop the element has is
  * assigned to its property, the inputs included, and `on` followed by the exact name of an event (`onclosed`,
- * `onvalueChange`) listens to it.
+ * `onvalueChange`) listens to it. A field of a form takes the attributes the browser reads on it, except the ones its
+ * class has a member named like, which React would write over.
  *
  * @param elements - The elements of the library.
+ * @param formFields - The ones the browser takes for fields of a form, by tag.
  * @returns The content of `xaendar-jsx.d.ts`.
  */
-export function createJsxDeclarations(elements: LibraryElement[]): string {
+export function createJsxDeclarations(elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>): string {
   return [
     'import type { DetailedHTMLProps, HTMLAttributes } from \'react\';',
     'import type { ElementEventMap, ElementProperties } from \'@xaendar/core\';',
     toImports(elements),
     '',
     '/**',
-    ' * The props of an element in JSX: the attributes of React, its inputs, and a listener of each of its events.',
+    ' * The attributes of a field of a form.',
     ' */',
-    'type XaendarJsxProps<Element> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element>>',
+    'type XaendarFieldAttributes = { disabled?: boolean; name?: string; form?: string };',
+    '',
+    '/**',
+    ' * The props of an element in JSX: the attributes of React, its inputs, the attributes it takes as a field of a form, and',
+    ' * a listener of each of its events.',
+    ' */',
+    'type XaendarJsxProps<Element, Attribute extends keyof XaendarFieldAttributes = never> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element>>',
     '  & ElementProperties<Element>',
+    '  & Pick<XaendarFieldAttributes, Attribute>',
     '  & { [Name in Exclude<keyof ElementEventMap<Element>, keyof HTMLElementEventMap> & string as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void };',
     '',
     'declare module \'react\' {',
     '  namespace JSX {',
     '    interface IntrinsicElements {',
-    toEntries(elements, '      ', element => `XaendarJsxProps<${element.type}>`),
+    toEntries(elements, '      ', element => `XaendarJsxProps<${element.type}${toAttributes(formFields.get(element.selector), [])}>`),
     '    }',
     '  }',
     '}',
@@ -171,35 +183,57 @@ export function createJsxDeclarations(elements: LibraryElement[]): string {
 /**
  * Writes the declarations typing the elements in the templates of Vue: their inputs as props, and their events, which
  * `@name` listens to. The compiler of Vue keeps the letters of the name on a tag it takes for a custom element, so
- * `@valueChange` listens to the event of a model.
+ * `@valueChange` listens to the event of a model. A field of a form takes the attributes the browser reads on it,
+ * except the ones its class has a member named like, which Vue would write over (never `form`, always an attribute);
+ * `disabled` is no boolean, since Vue writes `disabled="false"` for `false`, which disables the field.
  *
  * @param elements - The elements of the library.
+ * @param formFields - The ones the browser takes for fields of a form, by tag.
  * @returns The content of `xaendar-vue.d.ts`.
  */
-export function createVueDeclarations(elements: LibraryElement[]): string {
+export function createVueDeclarations(elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>): string {
   return [
     'import type { HTMLAttributes, PublicProps } from \'vue\';',
     'import type { ElementEventMap, ElementProperties } from \'@xaendar/core\';',
     toImports(elements),
     '',
     '/**',
-    ' * An element as Vue reads a component of its templates: the attributes of Vue, its inputs, and a listener of each of',
-    ' * its events.',
+    ' * The attributes of a field of a form: `disabled` is `true` or left out (`undefined`), since Vue writes `false` as text,',
+    ' * which disables the field.',
     ' */',
-    'type XaendarVueElement<Element> = new () => Element & {',
+    'type XaendarFieldAttributes = { disabled?: true | undefined; name?: string; form?: string };',
+    '',
+    '/**',
+    ' * An element as Vue reads a component of its templates: the attributes of Vue, its inputs, the attributes it takes as a',
+    ' * field of a form, and a listener of each of its events.',
+    ' */',
+    'type XaendarVueElement<Element, Attribute extends keyof XaendarFieldAttributes = never> = new () => Element & {',
     '  $props: Omit<HTMLAttributes, keyof ElementProperties<Element>>',
     '    & ElementProperties<Element>',
+    '    & Pick<XaendarFieldAttributes, Attribute>',
     '    & PublicProps',
     '    & { [Name in Exclude<keyof ElementEventMap<Element>, keyof HTMLElementEventMap> & string as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void };',
     '};',
     '',
     'declare module \'vue\' {',
     '  interface GlobalComponents {',
-    toEntries(elements, '    ', element => `XaendarVueElement<${element.type}>`),
+    toEntries(elements, '    ', element => `XaendarVueElement<${element.type}${toAttributes(formFields.get(element.selector), ['form'])}>`),
     '  }',
     '}',
     ''
   ].join('\n');
+}
+
+/**
+ * Writes the type argument naming the attributes an element takes as a field of a form.
+ *
+ * @param field - What is known of the field, `undefined` when the element is none.
+ * @param written - The ones the framework writes as attributes even when the element has a member named like them.
+ * @returns The argument after a comma, empty without attributes.
+ */
+function toAttributes(field: FormField | undefined, written: readonly FormAttribute[]): string {
+  const attributes = field?.attributes.filter(attribute => written.includes(attribute) || !field.members.includes(attribute));
+  return attributes?.length ? `, ${attributes.map(attribute => `'${attribute}'`).join(' | ')}` : '';
 }
 
 /**
