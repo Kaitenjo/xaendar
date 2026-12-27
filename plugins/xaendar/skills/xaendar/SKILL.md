@@ -13,7 +13,7 @@ Xaendar builds Web Components from a template language extending HTML5. No virtu
 my-app/                 xd new my-app --style css   (css | scss | sass | less; runs npm i)
 ├── package.json        scripts: start (xd start), build (xd build), test (xd test)
 ├── xaendar.json        { "name", "generate": { "components": { "style": "css" } }, "customElements": ["sl-*"], "compilerExtensions": ["./tools/audit.js"], "tokens": ["src/tokens.css"], "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }
-├── tsconfig.json       also type-checks the templates: run xd from this folder
+├── tsconfig.json       also type-checks the templates: run xd from this folder; xd follows its paths (`@/*` is src/*)
 ├── vite.config.ts      plain Vite config (root: 'src', port 4200): xd adds Babel (decorators) + xaendarPlugin()
 ├── .gitignore          node_modules, dist, coverage, .vitest, .env
 └── src/

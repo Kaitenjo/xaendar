@@ -7,13 +7,15 @@ import { createCachePlugin } from './cache-plugin/cache-plugin.utils';
 import { createTokenPlugins } from './design-tokens/design-tokens.utils';
 import { readLocaleOptions } from './i18n-build/i18n-build.utils';
 import { createPwaPlugins } from './pwa/pwa.utils';
+import { createTsconfigPathsPlugin } from './tsconfig-paths-plugin/tsconfig-paths-plugin.utils';
 import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xaendar-config/xaendar-config.utils';
 
 /**
  * Creates the bundler plugins used by the CLI: Babel (to transpile decorators) followed by the Xaendar compiler
  * plugin, configured from the `xaendar.json` of the project in the working directory, the ones of the
- * design tokens (see `createTokenPlugins`) and of the service worker (see `createPwaPlugins`), and the plugin putting the cache of Vite into
- * the `node_modules` of the project (see `createCachePlugin`).
+ * design tokens (see `createTokenPlugins`) and of the service worker (see `createPwaPlugins`), the plugin following the `paths` of
+ * `tsconfig.json` (see `createTsconfigPathsPlugin`), and the one putting the cache of Vite into the `node_modules` of the project (see
+ * `createCachePlugin`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
  * @param i18n - The locale to compile in, with its catalog (the `i18n` option of the plugin), for a project with `i18n` in its
@@ -28,6 +30,7 @@ export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOption
     xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
     ...createTokenPlugins(config),
     ...createPwaPlugins(config),
+    createTsconfigPathsPlugin(),
     createCachePlugin()
   ];
 }
@@ -35,8 +38,8 @@ export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOption
 /**
  * Creates the plugins another tool built on Vite needs to show the components of the project in the working directory
  * (`@xaendar/storybook`): its decorators, its compiler and its design tokens, as `xaendar.json` configures them, in its
- * source language. What belongs to the pages of the application is left out: the rendering on the server, the service worker, the
- * devtools and the cache of Vite, which the tool keeps where it wants.
+ * source language, and the `paths` of its `tsconfig.json`. What belongs to the pages of the application is left out: the
+ * rendering on the server, the service worker, the devtools and the cache of Vite, which the tool keeps where it wants.
  *
  * @returns The plugins, in the order they must run.
  */
@@ -44,7 +47,8 @@ export function createProjectPlugins(): PluginOption[] {
   return [
     createBabelPlugin(),
     xaendarPlugin({ ...readPluginOptions(), ssr: undefined, i18n: readLocaleOptions() }),
-    ...createTokenPlugins(readXaendarConfig())
+    ...createTokenPlugins(readXaendarConfig()),
+    createTsconfigPathsPlugin()
   ];
 }
 

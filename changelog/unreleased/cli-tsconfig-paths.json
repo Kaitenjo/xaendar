@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd start` and `xd test` now follow the `paths` of `tsconfig.json`, as `xd build` did: a module imported through the `@/*` alias `xd new` writes, which the editor uses in the imports it adds, was not found, leaving the page empty and the specs not running. The specs can import through it too.",
+  "it": "`xd start` e `xd test` ora seguono i `paths` di `tsconfig.json`, come faceva già `xd build`: un modulo importato con l'alias `@/*` che `xd new` scrive, e che l'editor usa negli import che aggiunge, non veniva trovato, lasciando la pagina vuota e i test fermi. Anche i test possono usarlo nei propri import."
+}
