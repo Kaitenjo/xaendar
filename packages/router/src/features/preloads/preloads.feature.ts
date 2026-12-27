@@ -1,5 +1,5 @@
 import type { RouteRecord } from '../../models/route-record/route-record.model';
-import { ABORTED, attempt, blame, Blamed, ignore, INITIAL_STATE, PREFETCH, type ContextOf, type Preloaded, type Router, type Run } from '../../models/router/router.model';
+import { ABORTED, attempt, blame, Blamed, ignore, INITIAL_STATE, PREFETCH, type ContextOf, type Loading, type Preloaded, type Router, type Run } from '../../models/router/router.model';
 import type { MaybeAsync } from '../../types/guard.type';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { RouteMatch } from '../../types/route-match.type';
@@ -177,7 +177,7 @@ function preloading(Base: typeof Router): typeof Router {
               return;
             }
 
-            this._apply(url, from.path, from.data, from.match, undefined, false, { match: from.match, preloads });
+            this._apply(url, from.path, from.data, { match: from.match, preloads }, false);
             resolve('done');
           },
           (error: unknown) => reject(error instanceof Blamed ? error.error : error)
@@ -224,7 +224,8 @@ function preloading(Base: typeof Router): typeof Router {
     /**
      * Loads the values the routes of a match preload, all at once: the routes entered, and the routes kept whose
      * parameters (of their segments and of their parents') changed or whose `preloadOn` names what changed of the query, or
-     * all with `force` and reloads; the other routes keep the values they preloaded.
+     * all with `force` and reloads; the other routes keep the values they preloaded. The ones this guarding called already
+     * are waited for, not called again.
      *
      * @param run - The guarding.
      * @param match - The match.
@@ -235,11 +236,16 @@ function preloading(Base: typeof Router): typeof Router {
      */
     protected _preload(run: Run, match: RouteMatch, first: number, search: string, context: ContextOf): MaybeAsync<Preloaded> {
       const { records, params } = match;
-      const { from } = run;
+      const { from, loads } = run;
       const preloads = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
       const pending: Promise<unknown>[] = [];
       // what each route preloading gives the ones below it: its values, and what they still wait for
-      const above: { readonly values: Readonly<Record<string, unknown>>, readonly waited: Promise<unknown>[] }[] = [];
+      const above: Loading[] = [];
+      const keep = (record: RouteRecord, loading: Loading): void => {
+        loads.set(record, loading);
+        preloads.set(record, loading.values);
+        above.push(loading);
+      };
       // a route preloading again makes the ones below it preload again: their values may derive from its own
       let fresh = false;
       try {
@@ -248,17 +254,22 @@ function preloading(Base: typeof Router): typeof Router {
             return;
           }
 
+          const called = loads.get(record);
+          if (called) {
+            keep(record, called);
+            pending.push(...called.waited);
+            return;
+          }
+
           const previous = from.preloads.get(record);
           if (previous && index < first && !queryChanged(record, from.search, search)) {
-            preloads.set(record, previous);
-            above.push({ values: previous, waited: [] });
+            keep(record, { values: previous, waited: [] });
             return;
           }
 
           const reused = fresh ? undefined : this._reused(run, record);
           if (reused) {
-            preloads.set(record, reused);
-            above.push({ values: reused, waited: [] });
+            keep(record, { values: reused, waited: [] });
             return;
           }
 
@@ -281,7 +292,7 @@ function preloading(Base: typeof Router): typeof Router {
             return merged;
           };
 
-          above.push({ values, waited });
+          keep(record, { values, waited });
           for (const [key, preload] of record.preload) {
             const value = blame(record, params, () => this._call('preload', record, given.url, () => preload(given, parent), key));
             if (isThenable(value)) {
@@ -294,8 +305,6 @@ function preloading(Base: typeof Router): typeof Router {
               values[key] = value;
             }
           }
-
-          preloads.set(record, values);
         });
       } catch (error) {
         // a preload throwing at once leaves the ones already called pending: handled here, their rejection is no

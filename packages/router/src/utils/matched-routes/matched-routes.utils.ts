@@ -26,8 +26,8 @@ export type MatchedRoute = {
   readonly preloaded: Readonly<Record<string, unknown>>;
   /**
    * The title the route declares, the one a function gives from the parameters and the values down to it:
-   * `undefined` for a route without `title` and, while an error page is shown, for a title that is a function (the
-   * values it reads were not preloaded), as `router.title()`.
+   * `undefined` for a route without `title` and, for a title that is a function, when the route shows its error page
+   * (the values it reads were not preloaded).
    */
   readonly title: string | undefined;
 };
@@ -92,7 +92,7 @@ export function matchedRoutes(router: Router): readonly MatchedRoute[] {
       path: `/${segments.slice(0, taken).join('/')}`,
       params,
       preloaded,
-      title: typeof title !== 'function' ? title : failure ? undefined : title({ params, query: router.query(), preloaded: merged })
+      title: typeof title !== 'function' ? title : failure?.record === record ? undefined : title({ params, query: router.query(), preloaded: merged })
     };
   });
 }

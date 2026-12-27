@@ -1,4 +1,4 @@
-import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, type Allowed, type ContextOf, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
+import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, shownIn, type Allowed, type ContextOf, type Decided, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import type { GuardContext, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
@@ -92,6 +92,7 @@ export function startRun(from: RouterState, type: Run['type'], force: boolean, s
     from,
     deactivated: new Set(),
     hops: [],
+    loads: new Map(),
     entry,
     replace: type === 'replace' || type === 'reload' || type === 'initial'
   };
@@ -414,6 +415,9 @@ export function guarded(Base: typeof Router): typeof Router {
      * with other parameters, and of the ones below (the outermost first), following the redirects. None for a change of
      * the query or the fragment alone. Once they let it go, `withPreloads()` gives the values of its routes.
      *
+     * An error page shown in the place of a route leaves the routes above it in the page: their values are given all the
+     * same, and one of them failing meanwhile shows its own error page.
+     *
      * @param run - The guarding.
      * @param url - The URL.
      * @param data - The data of its entry.
@@ -423,17 +427,40 @@ export function guarded(Base: typeof Router): typeof Router {
      *   an `errorComponent`.
      */
     protected override _decide(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
-      return rescue(() => this._guard(run, url, data), (error): Allowed => {
+      const recover = (error: unknown): MaybeAsync<Allowed> => {
         if (!(error instanceof Blamed)) {
           throw error;
         }
 
-        const { match, failure } = this._failure(error);
-        // a redirect failing (a target out of the application, a loop) leaves the URL asked for, where the error page
-        // is shown: no redirect to itself, which a server would answer in a loop
-        const redirected = run.hops.length > 0 && this._pathOf(url)! + url.search !== run.hops[0];
-        return { url, data, match, preloads: NO_PRELOADS, failure, force: run.force, redirected, replace: run.replace };
-      });
+        // ends at the outermost route: only a route above the error page can fail again
+        return rescue(() => this._allow(run, url, data, this._failure(error)), recover);
+      };
+      return rescue(() => this._guard(run, url, data), recover);
+    }
+
+    /**
+     * Lets a navigation go, with the values of the routes whose elements it shows.
+     *
+     * @param run - The guarding.
+     * @param url - The URL.
+     * @param data - The data of its entry.
+     * @param decided - The match, and the error page shown in the place of its last route.
+     * @param context - Makes the context of the preloads: the one of the guards, when they answered.
+     * @returns What the guards answer: at once when the values are there at once, else a promise.
+     * @throws What a preload throws, with its route.
+     */
+    protected _allow(run: Run, url: URL, data: unknown, decided: Decided, context = this._context(run, url, this._pathOf(url)!, data)): MaybeAsync<Allowed> {
+      const { match, failure } = decided;
+      const { from } = run;
+      const shown = shownIn(decided);
+      const kept = run.force ? 0 : keptRecords(shown, from, sharedRecords(shown, from));
+      // a redirect failing (a target out of the application, a loop) leaves the URL asked for, where the error page is
+      // shown: no redirect to itself, which a server would answer in a loop
+      const redirected = run.hops.length > 0 && !(failure && this._pathOf(url)! + url.search === run.hops[0]);
+      return andThen(
+        this._values?.(run, url, data, shown, kept, context) ?? NO_PRELOADS,
+        (preloads): Allowed => ({ url, data, match, preloads, failure, force: run.force, redirected, replace: run.replace })
+      );
     }
 
 
@@ -513,23 +540,35 @@ export function guarded(Base: typeof Router): typeof Router {
       const path = this._pathOf(url)!;
       const { from } = run;
       const context = this._context(run, url, path, data);
-      const allow = (match: RouteMatch, kept: number): MaybeAsync<Allowed> => andThen(
-        this._values?.(run, url, data, match, kept, context) ?? NO_PRELOADS,
-        (preloads): Allowed => ({ url, data, match, preloads, force: run.force, redirected: run.hops.length > 0, replace: run.replace })
-      );
       // nothing is shown before the first navigation, whatever the path of the initial state, nor for a first URL out of
       // the base, whose path `/` is no path of the application; an error page shown is tried again, whatever changed
       if (!run.force && from !== INITIAL_STATE && !from.failure && path === from.path && this._pathOf(new URL(from.href)) !== undefined) {
         // the same path is the same match, whose guards answered already
-        return allow(from.match, from.match.records.length);
+        return this._allow(run, url, data, { match: from.match, preloads: NO_PRELOADS }, context);
       }
 
       const shown = path + url.search + url.hash;
-      const matched = matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, params)))), run.signal)));
-      return andThen(matched, match => {
-        if (match instanceof Redirection) {
-          return this._redirect(run, url, data, match.target, match.static, match.status);
+      const matched = rescue(
+        (): MaybeAsync<Decided | Redirection> => andThen(
+          matchGuarded(this._records, path, (record, params) => blame(record, params, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, params)))), run.signal))),
+          (match): Decided | Redirection => match instanceof Redirection ? match : { match, preloads: NO_PRELOADS }
+        ),
+        error => {
+          if (!(error instanceof Blamed)) {
+            throw error;
+          }
+
+          // the guards of the page left and of the routes above the error page are still to call: none of these is shown,
+          // nor preloads, before they let it go
+          return this._failure(error);
         }
+      );
+      return andThen(matched, decided => {
+        if (decided instanceof Redirection) {
+          return this._redirect(run, url, data, decided.target, decided.static, decided.status);
+        }
+
+        const match = shownIn(decided);
 
         if (DEV && match === NO_MATCH && !this._server) {
           warnUnmatched(path);
@@ -572,7 +611,7 @@ export function guarded(Base: typeof Router): typeof Router {
 
         return andThen(this._sequence(checks, run.signal), answer => {
           if (answer === true) {
-            return allow(match, kept);
+            return this._allow(run, url, data, decided, context);
           }
 
           return answer === false ? BLOCKED : this._redirect(run, url, data, answer, false);

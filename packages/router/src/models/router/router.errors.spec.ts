@@ -226,6 +226,100 @@ describe('Router errors', () => {
     expect(load).not.toHaveBeenCalled();
   });
 
+  it('keeps the values of the routes above the error page, whatever fails below them', async () => {
+    const fail = (): never => {
+      throw new Error('down');
+    };
+    const account = vi.fn(() => ({ name: 'Ada' }));
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'account', component: LayoutPage, preload: { account }, children: [
+        { path: '', component: UserPage },
+        { path: 'now', component: UserPage, errorComponent: ErrorPage, preload: { own: () => 1, orders: fail } },
+        { path: 'later', component: UserPage, errorComponent: ErrorPage, preload: { orders: () => Promise.reject(new Error('down')) } },
+        { path: 'lazy', load: () => Promise.reject(new Error('chunk')), errorComponent: ErrorPage, preload: { own: () => 1 } },
+        { path: 'guarded', component: UserPage, errorComponent: ErrorPage, canActivate: [fail] },
+        { path: 'unmatched', component: UserPage, errorComponent: ErrorPage, canMatch: [fail] }
+      ] }
+    ];
+    const router = await start(routes, '/account');
+    const shown = router.preloaded();
+    expect(shown).toEqual({ account: { name: 'Ada' } });
+
+    for (const path of ['now', 'later', 'lazy', 'guarded', 'unmatched']) {
+      expect(await router.navigate('/account')).toMatch(/done|same-url/);
+      account.mockClear();
+      expect(await router.navigate(`/account/${path}`)).toBe('error');
+      // the layout stays in the page, with the values it had
+      expect(router.preloaded()).toEqual({ account: { name: 'Ada' } });
+      expect(account).not.toHaveBeenCalled();
+      // entered with the page failing below it, it gets them too
+      await router.navigate('/');
+      expect(await router.navigate(`/account/${path}`)).toBe('error');
+      expect(router.preloaded()).toEqual({ account: { name: 'Ada' } });
+      expect(account).toHaveBeenCalledOnce();
+    }
+  });
+
+  it('waits for the values the routes above the error page still load, called once', async () => {
+    const { promise, resolve } = Promise.withResolvers<string>();
+    const account = vi.fn(() => promise);
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'account', component: LayoutPage, preload: { account }, children: [
+        { path: 'orders', component: UserPage, errorComponent: ErrorPage, preload: { orders: () => Promise.reject(notFound()) } }
+      ] }
+    ];
+    const router = await start(routes);
+    const outcome = router.navigate('/account/orders');
+    await flush();
+    expect(router.path()).toBe('/');
+
+    resolve('Ada');
+    expect(await outcome).toBe('error');
+    expect(router.preloaded()).toEqual({ account: 'Ada' });
+    expect(account).toHaveBeenCalledOnce();
+  });
+
+  it('shows the error page of a route above when its values fail too', async () => {
+    const error = new Error('no account');
+    const routes: Route[] = [
+      { path: '', component: HomePage },
+      { path: 'account', component: LayoutPage, errorComponent: AppErrorPage, preload: { account: () => flush().then(() => Promise.reject(error)) }, children: [
+        { path: 'orders', component: UserPage, errorComponent: ErrorPage, preload: { orders: () => Promise.reject(notFound()) } }
+      ] }
+    ];
+    const router = await start(routes);
+    expect(await router.navigate('/account/orders')).toBe('error');
+    expect(router[VIEWS]()).toEqual([expect.objectContaining({ component: AppErrorPage, error })]);
+    expect(router.preloaded()).toEqual({});
+  });
+
+  it('calls the guards of the page left and of the routes above when a canMatch guard throws, before their preloads', async () => {
+    const account = vi.fn(() => 'Ada');
+    const canDeactivate = vi.fn(() => false);
+    const canActivate = vi.fn(() => false);
+    const routes: Route[] = [
+      { path: '', component: HomePage, canDeactivate: [canDeactivate] },
+      { path: 'account', component: LayoutPage, canActivate: [canActivate], preload: { account }, children: [
+        { path: 'orders', component: UserPage, errorComponent: ErrorPage, canMatch: [() => Promise.reject(new Error('down'))] }
+      ] }
+    ];
+    const router = await start(routes);
+    expect(await router.navigate('/account/orders')).toBe('blocked');
+    expect(canActivate).not.toHaveBeenCalled();
+
+    canDeactivate.mockReturnValue(true);
+    expect(await router.navigate('/account/orders')).toBe('blocked');
+    expect(canActivate).toHaveBeenCalledOnce();
+    expect(account).not.toHaveBeenCalled();
+    expect(router.path()).toBe('/');
+
+    canActivate.mockReturnValue(true);
+    expect(await router.navigate('/account/orders')).toBe('error');
+    expect(router.preloaded()).toEqual({ account: 'Ada' });
+  });
+
   it('rejects the navigation with the error of a canDeactivate guard, an error page shown or not', async () => {
     const error = new Error('leave');
     const routes: Route[] = [

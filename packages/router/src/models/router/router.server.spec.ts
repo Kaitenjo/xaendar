@@ -119,6 +119,19 @@ describe('Router on the server', () => {
     expect(router.navigating()).toBeNull();
   });
 
+  it('gives the layout around an error page its values', async () => {
+    const routes: Route[] = [
+      { path: 'account', component: User, preload: { account: () => Promise.resolve('Ada') }, children: [
+        { path: 'orders', component: User, errorComponent: Missing, preload: { orders: () => Promise.reject(notFound()) } }
+      ] }
+    ];
+    const { page: served, router } = await render('/account/orders', { routes });
+
+    expect(router[VIEWS]().map(view => view.component)).toEqual([User, Missing]);
+    expect(router.preloaded()).toEqual({ account: 'Ada' });
+    expect(served.status).toBe(404);
+  });
+
   it('writes the head of the page, leaving what it does not give', async () => {
     const { page: served } = await render('/users/7', { features: [withHead(({ path, params }) => ({
       lang: 'it',

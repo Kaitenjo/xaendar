@@ -99,6 +99,17 @@ export const NO_PRELOADS: Preloaded = /* @__PURE__ */ new Map();
 export const NOTHING: Decided = /* @__PURE__ */ Object.freeze({ match: NO_MATCH, preloads: NO_PRELOADS });
 
 /**
+ * Gives the routes whose elements a navigation shows: the ones matched, but the one whose error page takes the place of
+ * its element.
+ *
+ * @param decided - What the navigation shows.
+ * @returns Their match.
+ */
+export function shownIn({ match, failure }: Decided): RouteMatch {
+  return failure?.record ? { records: match.records.slice(0, -1), params: match.params } : match;
+}
+
+/**
  * The most redirects a navigation follows: past it, the routes redirect in a loop.
  */
 export const MAX_REDIRECTS = 10;
@@ -391,6 +402,25 @@ export type Run = {
    * The status of the response redirecting, on the server: the one its redirects all give, `undefined` for 302.
    */
   status?: number;
+  /**
+   * What the routes it shows preload, by record, once their preloads are called: an error page shown inside a route
+   * waits for the values of that route instead of preloading them twice.
+   */
+  readonly loads: Map<RouteRecord, Loading>;
+};
+
+/**
+ * The values a route preloads.
+ */
+export type Loading = {
+  /**
+   * The values, by key: the ones there already.
+   */
+  readonly values: Readonly<Record<string, unknown>>;
+  /**
+   * What the other ones wait for.
+   */
+  readonly waited: readonly Promise<unknown>[];
 };
 
 /**
@@ -1888,11 +1918,13 @@ export class Router {
    * that declares one, else the one of the options.
    *
    * @param blamed - What was thrown, with the route.
+   * @param preloads - The values the routes preloaded, none by default: the ones of the routes above the error page,
+   *   which stay in the page, are kept.
    * @returns The match, ending with the route declaring the error page (empty for the options'), and the error page.
    * @throws What was thrown, when no route nor the options give an `errorComponent`.
    * @internal
    */
-  protected _failure(blamed: Blamed): Decided & { readonly failure: ErrorView } {
+  protected _failure(blamed: Blamed, preloads = NO_PRELOADS): Decided & { readonly failure: ErrorView } {
     let boundary = blamed.record;
     while (boundary && !boundary.route.errorComponent) {
       boundary = boundary.parent;
@@ -1904,11 +1936,16 @@ export class Router {
     }
 
     const records: RouteRecord[] = [];
+    const kept = new Map<RouteRecord, Readonly<Record<string, unknown>>>();
     for (let record = boundary; record; record = record.parent) {
       records.unshift(record);
+      const values = record === boundary ? undefined : preloads.get(record);
+      if (values) {
+        kept.set(record, values);
+      }
     }
 
-    return { match: { records, params: blamed.params }, preloads: NO_PRELOADS, failure: new ErrorView(boundary, component, blamed.error) };
+    return { match: { records, params: blamed.params }, preloads: kept, failure: new ErrorView(boundary, component, blamed.error) };
   }
 
   /**
@@ -1928,15 +1965,15 @@ export class Router {
    */
   protected async _commit(url: URL, data: unknown, force: boolean, signal?: AbortSignal, guarded?: Decided, transition?: readonly string[]): Promise<void> {
     const path = this._pathOf(url) ?? '/';
-    let match = guarded?.match ?? matchRoutes(this._records, path);
-    let failure = guarded?.failure;
+    let decided: Decided = guarded ?? { match: matchRoutes(this._records, path), preloads: NO_PRELOADS };
+    const { match } = decided;
     // a table without guards: the one with guards tells it when it matches
     if (DEV && !guarded && !match.records.length && !this._server && this._pathOf(url) !== undefined) {
       warnUnmatched(path);
     }
 
     // the route declaring the error page shows it, not its element
-    const loaded = failure?.record ? match.records.slice(0, -1) : match.records;
+    const loaded = shownIn(decided).records;
     const previous = this._state.get();
     const loadings = await Promise.allSettled(loaded.map(record => record.load()));
     // the first URL has no signal: it is superseded once another navigation set the state or is in progress (its own
@@ -1951,7 +1988,7 @@ export class Router {
         return;
       }
 
-      ({ match, failure } = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params)));
+      decided = this._failure(new Blamed(loaded[failed], (loadings[failed] as PromiseRejectedResult).reason, match.params), decided.preloads);
     }
 
     const show = (): void => {
@@ -1962,7 +1999,7 @@ export class Router {
           this._entry = this._navigation?.currentEntry?.key;
         }
 
-        this._apply(url, path, data, match, failure, force, guarded);
+        this._apply(url, path, data, decided, force);
       }
     };
     await this._reveal(show, previous === INITIAL_STATE ? undefined : transition);
@@ -1986,13 +2023,11 @@ export class Router {
    * @param url - The URL.
    * @param path - Its path.
    * @param data - The data of its history entry.
-   * @param match - What it shows.
-   * @param failure - The error page shown.
+   * @param decided - What it shows: the match, the values its routes preloaded, the error page.
    * @param force - Whether the elements of the routes are created again.
-   * @param guarded - The values its routes preloaded.
    * @internal
    */
-  protected _apply(url: URL, path: string, data: unknown, match: RouteMatch, failure: ErrorView | undefined, force: boolean, guarded: Decided | undefined): void {
+  protected _apply(url: URL, path: string, data: unknown, { match, preloads, failure }: Decided, force: boolean): void {
     const { reloads } = this._state.get();
     this._state.set({
       href: url.href,
@@ -2001,7 +2036,7 @@ export class Router {
       hash: url.hash,
       data,
       match,
-      preloads: failure ? NO_PRELOADS : guarded?.preloads ?? NO_PRELOADS,
+      preloads,
       reloads: force ? reloads + 1 : reloads,
       failure
     });

@@ -67,18 +67,18 @@ describe('matchedRoutes', () => {
     ]);
   });
 
-  it('calls no title function while an error page is shown: the values it reads were not preloaded', async () => {
+  it('calls no title function of the route showing its error page: the values it reads were not preloaded', async () => {
     const title = vi.fn(({ preloaded }: { preloaded: Readonly<Record<string, unknown>> }) => (preloaded['user'] as { name: string }).name);
     const table: Route[] = [
       { path: '', component: Page },
       { path: 'users/:id', component: Page, title, preload: { user: () => ({ name: 'Ada' }) }, children: [
-        { path: 'edit', component: Page, title: 'Edit', errorComponent: ErrorPage, preload: { form: () => { throw new Error('down'); } } }
+        { path: 'edit', component: Page, title, errorComponent: ErrorPage, preload: { form: () => { throw new Error('down'); } } }
       ] }
     ];
     using app = await startRouter(table, { features: [withPreloads()] });
 
     expect(await app.navigate('/users/1/edit')).toBe('error');
-    expect(matchedRoutes(app.router).map(level => level.title)).toEqual([undefined, 'Edit']);
-    expect(title).not.toHaveBeenCalled();
+    expect(matchedRoutes(app.router).map(level => level.title)).toEqual(['Ada', undefined]);
+    expect(title).toHaveBeenCalledOnce();
   });
 });
