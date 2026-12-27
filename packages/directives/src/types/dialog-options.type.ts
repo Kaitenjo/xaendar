@@ -10,8 +10,9 @@ import type { CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomE
 export type DialogOptions<Component extends CustomElement, Directives extends readonly CustomDirective[] = CustomDirective[]> =
   Omit<CreateComponentOptionsWithOptionalTarget<Component, Directives>, 'target'> & {
     /**
-     * The component or the directive opening the dialog, which closes it, without an answer, once it is destroyed. Without
-     * one the dialog stays until it is closed.
+     * The component or the directive opening the dialog, which closes it, without an answer, once it is destroyed or
+     * leaves the page, kept by a `keepAlive`. Out of the page already, after an `await`, it shows no dialog. Without one
+     * the dialog stays until it is closed.
      */
     owner?: CustomElement | CustomDirective;
     /**
@@ -24,8 +25,7 @@ export type DialogOptions<Component extends CustomElement, Directives extends re
     dialogClass?: string;
     /**
      * What closes the dialog besides the component (`closedby`): Escape and the gesture of the system by default
-     * (`closerequest`), a click outside it too (`any`), or nothing (`none`), in
-     * the browsers without the attribute too.
+     * (`closerequest`), a click outside it too (`any`), or nothing (`none`), in the browsers without the attribute too.
      */
     closedBy?: 'any' | 'closerequest' | 'none';
   };

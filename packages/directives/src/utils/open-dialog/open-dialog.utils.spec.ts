@@ -41,8 +41,14 @@ class OwnerComponent extends CustomElement { }
  */
 @Directive({ selector: 'testMark' })
 class MarkDirective extends CustomDirective<HTMLElement> {
+  /**
+   * The last directive applied.
+   */
+  public static last: MarkDirective;
+
   public onInit(): void {
     this.element.id = 'marked';
+    MarkDirective.last = this;
   }
 }
 
@@ -166,6 +172,29 @@ describe('openDialog', () => {
     destroy();
     await expect(answer).resolves.toBeUndefined();
     expect(document.querySelector('dialog')).toBeNull();
+  });
+
+  it('closes the dialog without an answer once its owner leaves the page kept alive, not when it is moved', async () => {
+    const { element } = createComponent(OwnerComponent, { target: document.body });
+    const answer = openDialog(ConfirmComponent, { owner: element });
+    document.body.prepend(element);
+    await Promise.resolve();
+    expect(dialogOf().open).toBe(true);
+
+    element.remove();
+    await expect(answer).resolves.toBeUndefined();
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(destroyed).toEqual(['confirm']);
+  });
+
+  it('shows no dialog for an owner, a component or a directive, already out of the page', async () => {
+    const { element } = createComponent(OwnerComponent, { target: document.body, directives: [MarkDirective] });
+    element.remove();
+
+    await expect(openDialog(ConfirmComponent, { owner: element })).resolves.toBeUndefined();
+    await expect(openDialog(ConfirmComponent, { owner: MarkDirective.last })).resolves.toBeUndefined();
+    expect(document.querySelector('dialog')).toBeNull();
+    expect(destroyed).toEqual([]);
   });
 
   it('keeps the dialog closed, inert, until its exit ends, having answered already', async () => {

@@ -35,10 +35,17 @@ import { findInitialFocus } from '../initial-focus/initial-focus.utils';
  * @param options - The owner of the dialog, the bindings of the component as `createComponent` takes them, and how the
  *   dialog is.
  * @returns A promise of the answer, as soon as the dialog is closed: `undefined` when the user, or the owner, closed it
- *   without one. It rejects when the component cannot be created (see `createComponent`).
+ *   without one, or when the owner is out of the page already, which shows no dialog. It rejects when the component cannot
+ *   be created (see `createComponent`).
  */
 export async function openDialog<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: DialogOptions<Component, Directives> = {}): Promise<DialogValue<Component> | undefined> {
   const { label, dialogClass, closedBy, directives, ...creation } = options;
+  const { owner } = creation;
+  // Left during an `await` before the call, the page of the owner shows nothing over the one in its place
+  if (owner && !(owner instanceof HTMLElement ? owner : owner.element).isConnected) {
+    return undefined;
+  }
+
   const dialog = document.createElement('dialog');
   if (label) {
     dialog.ariaLabel = label;
