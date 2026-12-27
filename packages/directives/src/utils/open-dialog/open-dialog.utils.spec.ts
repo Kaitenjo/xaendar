@@ -94,6 +94,49 @@ describe('openDialog', () => {
     await expect(answer).resolves.toBeUndefined();
   });
 
+  it('closes the dialog on a click outside where the browser has no closedby, not on a selection ending there', async () => {
+    const answer = openDialog(ConfirmComponent, { closedBy: 'any' });
+    const dialog = dialogOf();
+    vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue({ left: 10, right: 90, top: 10, bottom: 90 } as DOMRect);
+    const press = (clientX: number, clientY: number, target: Element = dialog) => target.dispatchEvent(new MouseEvent('pointerdown', { clientX, clientY, bubbles: true }));
+    const click = (clientX: number, clientY: number, target: Element = dialog) => target.dispatchEvent(new MouseEvent('click', { clientX, clientY, bubbles: true }));
+
+    press(50, 50);
+    click(5, 50);
+    press(5, 50);
+    click(50, 50);
+    press(0, 0, confirmOf());
+    click(0, 0, confirmOf());
+    expect(dialog.open).toBe(true);
+    for (const [x, y] of [[95, 50], [50, 5], [50, 95]]) {
+      press(x, y);
+      dialog.dispatchEvent(new MouseEvent('click', { clientX: 50, clientY: 50 }));
+      expect(dialog.open).toBe(true);
+    }
+
+    click(50, 95);
+    await expect(answer).resolves.toBeUndefined();
+  });
+
+  it('keeps the dialog on Escape with closedBy none where the browser has no closedby, and only then', async () => {
+    const cancel = (dialog: HTMLDialogElement) => dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+    openDialog(ConfirmComponent, { closedBy: 'none' });
+    expect(cancel(dialogOf())).toBe(false);
+    dialogOf().remove();
+    openDialog(ConfirmComponent, { closedBy: 'closerequest' });
+    expect(cancel(dialogOf())).toBe(true);
+    dialogOf().remove();
+
+    // A browser knowing the attribute applies it by itself
+    Object.defineProperty(HTMLDialogElement.prototype, 'closedBy', { value: 'none', configurable: true });
+    try {
+      openDialog(ConfirmComponent, { closedBy: 'none' });
+      expect(cancel(dialogOf())).toBe(true);
+    } finally {
+      delete (HTMLDialogElement.prototype as { closedBy?: string }).closedBy;
+    }
+  });
+
   it('closes the dialog without an answer once its owner is destroyed', async () => {
     const { element, destroy } = createComponent(OwnerComponent, { target: document.body });
     const answer = openDialog(OwnerComponent, { owner: element });

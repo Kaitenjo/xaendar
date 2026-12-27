@@ -48,6 +48,9 @@ export async function openDialog<Component extends CustomElement, const Directiv
 
   if (closedBy) {
     dialog.setAttribute('closedby', closedBy);
+    if (!('closedBy' in dialog)) {
+      closeWithoutClosedBy(dialog, closedBy);
+    }
   }
 
   document.body.append(dialog);
@@ -73,6 +76,38 @@ export async function openDialog<Component extends CustomElement, const Directiv
   }
 
   return answer;
+}
+
+/**
+ * Closes a dialog as its `closedby` asks in a browser which does not know the attribute (Safari before 27.3), where
+ * Escape closes it and a click outside does not.
+ *
+ * @param dialog - The dialog, not open yet.
+ * @param closedBy - What closes it.
+ */
+function closeWithoutClosedBy(dialog: HTMLDialogElement, closedBy: DialogOptions<CustomElement>['closedBy']): void {
+  if (closedBy === 'none') {
+    dialog.addEventListener('cancel', event => event.preventDefault());
+  } else if (closedBy === 'any') {
+    // Pressed outside too: a text selected from the dialog to its outside ends with a click there
+    let pressedOutside = false;
+    dialog.addEventListener('pointerdown', event => pressedOutside = isOutside(dialog, event));
+    // The click, not the press, whose click would reach the page behind the dialog closed
+    dialog.addEventListener('click', event => pressedOutside && isOutside(dialog, event) && dialog.close());
+  }
+}
+
+/**
+ * Tells whether an event of the pointer happened outside a modal dialog: on its `::backdrop`, whose events have the
+ * dialog as their target, as the ones of its own box do.
+ *
+ * @param dialog - The dialog.
+ * @param event - The event.
+ * @returns `true` when it did.
+ */
+function isOutside(dialog: HTMLDialogElement, event: MouseEvent): boolean {
+  const { left, right, top, bottom } = dialog.getBoundingClientRect();
+  return event.target === dialog && (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom);
 }
 
 /**

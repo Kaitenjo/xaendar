@@ -24,7 +24,8 @@ export type DialogOptions<Component extends CustomElement, Directives extends re
     dialogClass?: string;
     /**
      * What closes the dialog besides the component (`closedby`): Escape and the gesture of the system by default
-     * (`closerequest`), a click outside it too (`any`), or nothing (`none`).
+     * (`closerequest`), a click outside it too (`any`), or nothing (`none`), in
+     * the browsers without the attribute too.
      */
     closedBy?: 'any' | 'closerequest' | 'none';
   };
