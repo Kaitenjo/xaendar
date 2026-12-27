@@ -2,7 +2,7 @@ import type { _ResourceEntry } from '@xaendar/reactivity';
 import { _RESOURCE_STATE_KEY } from '../../costants';
 import { isHydrating } from '../hydrating-components/hydrating-components.util';
 import { waitForEntry } from '../stream-parts/stream-parts.util';
-import { _readPageTransferEntry, _readPageTransferState } from '../transfer-state/transfer-state.util';
+import { _readPageTransferEntries } from '../transfer-state/transfer-state.util';
 
 /**
  * Gives a resource the value the server rendered it with, if its owner is a component hydrating what the server rendered
@@ -18,12 +18,13 @@ import { _readPageTransferEntry, _readPageTransferState } from '../transfer-stat
  */
 export function adoptResource(owner: object, readKey: () => string | undefined, settle: (entry: _ResourceEntry | undefined) => void): _ResourceEntry | 'pending' | undefined {
   // The key is computed only for a page holding values: neither on the server nor in a page it did not render
-  if (!isHydrating(owner) || _readPageTransferState(_RESOURCE_STATE_KEY) === undefined) {
+  const entries = isHydrating(owner) ? _readPageTransferEntries(_RESOURCE_STATE_KEY) : undefined;
+  if (!entries?.size) {
     return undefined;
   }
 
   const key = readKey();
-  const entry = key === undefined ? undefined : _readPageTransferEntry(_RESOURCE_STATE_KEY, key) as _ResourceEntry | null | undefined;
+  const entry = key === undefined ? undefined : entries.get(key) as _ResourceEntry | null | undefined;
   if (!entry) {
     return undefined;
   }

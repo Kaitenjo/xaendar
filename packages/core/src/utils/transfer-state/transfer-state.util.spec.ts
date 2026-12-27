@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { _getComponentRuntime, _setComponentRuntime } from '../component-runtime/component-runtime.util';
 import { _stringifyState } from '../state-serialization/state-serialization.util';
-import { _readPageTransferEntry, _readPageTransferState, getTransferState } from './transfer-state.util';
+import { _readPageTransferEntries, _readPageTransferState, getTransferState } from './transfer-state.util';
 
 /**
  * Writes a transfer state into the page, as the server writes it.
@@ -82,33 +82,46 @@ describe('_readPageTransferState()', () => {
   });
 });
 
-describe('_readPageTransferEntry()', () => {
+describe('_readPageTransferEntries()', () => {
   it('reads an entry from the first transfer state whose value holds it, every root writing the same key, leaving it there', () => {
     writeState({ 'xaendar.resource': { header: ['menu'] } });
     writeState({ 'xaendar.resource': { 'product:42': ['chair'] } });
 
-    expect(_readPageTransferEntry('xaendar.resource', 'product:42')).toEqual(['chair']);
-    expect(_readPageTransferEntry('xaendar.resource', 'product:42')).toEqual(['chair']);
-    expect(_readPageTransferEntry('xaendar.resource', 'header')).toEqual(['menu']);
-    expect(_readPageTransferEntry('xaendar.resource', 'footer')).toBeUndefined();
-    expect(_readPageTransferEntry('other', 'header')).toBeUndefined();
+    expect(_readPageTransferEntries('xaendar.resource').get('product:42')).toEqual(['chair']);
+    expect(_readPageTransferEntries('xaendar.resource').get('product:42')).toEqual(['chair']);
+    expect(_readPageTransferEntries('xaendar.resource').get('header')).toEqual(['menu']);
+    expect(_readPageTransferEntries('xaendar.resource').get('footer')).toBeUndefined();
+    expect(_readPageTransferEntries('other').get('header')).toBeUndefined();
   });
 
   it('reads from the scripts of a streamed page the value coming after its empty entry, and null for one which never comes', () => {
     writeState({ 'xaendar.resource': { user: [], posts: [], tags: [] } });
-    expect(_readPageTransferEntry('xaendar.resource', 'user')).toEqual([]);
+    expect(_readPageTransferEntries('xaendar.resource').get('user')).toEqual([]);
 
     writeState({ 'xaendar.resource': { user: ['Ada'], posts: [] } });
     writeState({ 'xaendar.resource': { user: ['Bob'], tags: null } });
-    expect(_readPageTransferEntry('xaendar.resource', 'user')).toEqual(['Ada']);
-    expect(_readPageTransferEntry('xaendar.resource', 'posts')).toEqual([]);
-    expect(_readPageTransferEntry('xaendar.resource', 'tags')).toBeNull();
+    expect(_readPageTransferEntries('xaendar.resource').get('user')).toEqual(['Ada']);
+    expect(_readPageTransferEntries('xaendar.resource').get('posts')).toEqual([]);
+    expect(_readPageTransferEntries('xaendar.resource').get('tags')).toBeNull();
+  });
+
+  it('reads each script once while a page streams its parts, and another page from its start', () => {
+    const page = [writeState({ 'xaendar.resource': { user: [] } }), writeState({ theme: 'dark' })];
+    const entries = _readPageTransferEntries('xaendar.resource');
+    page.push(writeState({ 'xaendar.resource': { user: ['Ada'] } }));
+
+    expect(_readPageTransferEntries('xaendar.resource')).toBe(entries);
+    expect(Array.from(entries)).toEqual([['user', ['Ada']]]);
+
+    page.forEach(script => script.remove());
+    writeState({ 'xaendar.resource': { posts: ['one'] } });
+    expect(Array.from(_readPageTransferEntries('xaendar.resource'))).toEqual([['posts', ['one']]]);
   });
 
   it('reads nothing outside a browser', () => {
     writeState({ 'xaendar.resource': { header: ['menu'] } });
     vi.stubGlobal('document', undefined);
 
-    expect(_readPageTransferEntry('xaendar.resource', 'header')).toBeUndefined();
+    expect(_readPageTransferEntries('xaendar.resource').get('header')).toBeUndefined();
   });
 });

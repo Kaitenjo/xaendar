@@ -5,7 +5,7 @@ import type { StreamPart } from '../../types/stream-part.type';
 import type { _StreamSwap } from '../../types/stream-swap.type';
 import { blockAnchor, blockParent } from '../context/context.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
-import { _readPageTransferEntry } from '../transfer-state/transfer-state.util';
+import { _readPageTransferEntries } from '../transfer-state/transfer-state.util';
 
 /**
  * The part each `@await` hydrated while the server still loads it waits for, by the node telling where the block renders
@@ -49,9 +49,10 @@ function deliver(): void {
   const ended = document.readyState !== 'loading';
   const waiting = waits;
   waits = [];
+  const entries = _readPageTransferEntries(_RESOURCE_STATE_KEY);
   for (let i = 0; i < waiting.length; i++) {
     const wait = waiting[i];
-    const entry = _readPageTransferEntry(_RESOURCE_STATE_KEY, wait.key) as _ResourceEntry | null | undefined;
+    const entry = entries.get(wait.key) as _ResourceEntry | null | undefined;
     if (entry?.length) {
       wait.settle(entry);
     } else if (ended || entry === null) {
