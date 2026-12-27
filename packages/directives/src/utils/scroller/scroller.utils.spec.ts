@@ -25,6 +25,7 @@ describe('findScroller', () => {
     vi.unstubAllGlobals();
     document.body.replaceChildren();
     document.body.removeAttribute('style');
+    document.documentElement.removeAttribute('style');
   });
 
   it('finds the element itself, or the nearest one around it that scrolls', () => {
@@ -78,6 +79,19 @@ describe('findScroller', () => {
 
   it('finds none when only the page scrolls, the one taking the overflow of the body included', () => {
     document.body.style.overflowY = 'auto';
+    // The initial value, which happy-dom does not give
+    document.documentElement.style.overflow = 'visible';
     expect(findScroller(create(document.body))).toBeNull();
+  });
+
+  it('finds the body scrolling by itself, as the root has an overflow of its own', () => {
+    const inner = create(document.body);
+    document.documentElement.style.overflowY = 'hidden';
+    expect(findScroller(inner)).toBeNull();
+
+    document.body.style.overflowY = 'auto';
+    expect(findScroller(inner)).toBe(document.body);
+    document.documentElement.style.overflow = 'clip visible';
+    expect(findScroller(inner)).toBe(document.body);
   });
 });

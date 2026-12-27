@@ -11,7 +11,12 @@ const SCROLLS = /^(auto|scroll|overlay)$/;
  * @returns What scrolls, `null` when only the page does.
  */
 export function findScroller(element: Element): Element | null {
-  for (let current: Element | null = element; current && current !== document.body && current !== document.documentElement; current = parentOf(current)) {
+  for (let current: Element | null = element; current && current !== document.documentElement; current = parentOf(current)) {
+    // The page takes the overflow of the body, unless the root has its own, on either axis
+    if (current === document.body && getComputedStyle(document.documentElement).overflow === 'visible') {
+      break;
+    }
+
     if (SCROLLS.test(getComputedStyle(current).overflowY) && !growsWith(current, element)) {
       return current;
     }
