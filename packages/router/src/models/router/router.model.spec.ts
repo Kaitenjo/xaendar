@@ -337,6 +337,20 @@ describe('Router', () => {
       expect(navigation.history[navigation.index].state).toBeUndefined();
     });
 
+    it('gives the data of the entry a move in the history goes to where its event does not, as in WebKit', async () => {
+      const router = await start('/');
+      await router.navigate('/users/1', { data: { from: 'list' } });
+      await router.navigate('/');
+      const dispatch = navigation.dispatchEvent.bind(navigation);
+      vi.spyOn(navigation, 'dispatchEvent').mockImplementationOnce(event => {
+        (event as NavigateEvent).destination.getState = () => undefined;
+        return dispatch(event);
+      });
+      await navigation.traverse(1).finished;
+      expect(router.path()).toBe('/users/1');
+      expect(router.data()).toEqual({ from: 'list' });
+    });
+
     it('takes the URL back to the entry a script made for the page shown', async () => {
       const router = await start('/users/1', [{ path: 'users/:id', component: UserPage }, { path: 'broken', load: () => Promise.reject(new Error('offline')) }]);
       await makeEntry('push').finished;

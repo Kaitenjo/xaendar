@@ -1593,7 +1593,7 @@ export class Router {
       return;
     }
 
-    const data = event.destination.getState();
+    const data = this._dataOf(event);
     const ticket = info instanceof Ticket ? info : undefined;
     const force = !!ticket?.force || navigationType === 'reload';
     if (!force && navigationType !== 'traverse' && url.href === this._state.get().href) {
@@ -1630,6 +1630,18 @@ export class Router {
     const asked = info === REVERT || (this._returning && navigationType === 'traverse');
     this._returning = false;
     return asked && (navigationType !== 'traverse' || (this._untracked ? destination.url === this._state.get().href : destination.key === this._entry));
+  }
+
+  /**
+   * Gives the data of the entry a navigation goes to.
+   *
+   * @param event - The event of the navigation.
+   * @returns The data: for a move in the history, the ones of its entry, which WebKit leaves out of `event.destination`.
+   * @internal
+   */
+  protected _dataOf({ destination, navigationType }: NavigateEvent): unknown {
+    return destination.getState()
+      ?? (navigationType === 'traverse' ? this._navigation!.entries().find(({ key }) => key === destination.key)?.getState() : undefined);
   }
 
   /**
