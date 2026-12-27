@@ -180,8 +180,23 @@ describe('runServiceWorker', () => {
     publish('/it/', 'pagina', 'text/html');
     const worker = await release('1', { files: ['./', 'it/'] });
     expect(await read(worker.ask('/it/ordini/3', { mode: 'navigate' }))).toBe('pagina');
-    expect(await read(worker.ask('/it', { mode: 'navigate' }))).toBe('pagina');
     expect(await read(worker.ask('/item', { mode: 'navigate' }))).toBe('page');
+  });
+
+  it('leads to the folder of a page asked for without its last slash, from which its relative URLs start', async () => {
+    publish('/contact/', 'contact', 'text/html');
+    publish('/v1.2/', 'notes', 'text/html');
+    const worker = await release('1', { files: ['./', 'contact/', 'v1.2/'] });
+    const location = async (url: string) => (await worker.ask(url, { mode: 'navigate' }))!.headers.get('location');
+    expect(await location('/contact')).toBe(`${ORIGIN}/contact/`);
+    expect(await location('/contact?from=home')).toBe(`${ORIGIN}/contact/?from=home`);
+    server = {};
+    expect(await location('/v1.2')).toBe(`${ORIGIN}/v1.2/`);
+    expect(await read(worker.ask('/contact/', { mode: 'navigate' }))).toBe('contact');
+    // The browser removed the page: the server tells where it is
+    caches.stores.get('pwa|/|1')!.clear();
+    server['/contact'] = text('the server', 'text/html');
+    expect(await read(worker.ask('/contact', { mode: 'navigate' }))).toBe('the server');
   });
 
   it('opens a page of its own without the .html of its file, as servers do', async () => {

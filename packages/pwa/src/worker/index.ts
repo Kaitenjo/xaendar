@@ -191,7 +191,9 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
           }
         }
 
-        return await read(file) ?? scope.fetch(request);
+        const page = await read(file);
+        // As a server does: the relative URLs of the page start from its folder
+        return page && file === `${url}/` ? Response.redirect(`${file}${search}`) : page ?? scope.fetch(request);
       })());
       return;
     }
