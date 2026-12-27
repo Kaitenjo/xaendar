@@ -205,6 +205,13 @@ describe('designTokens()', () => {
     expect(end(start(dir, { tokens: ['tokens.css'], folders: ['ui', '../none'] }))).toEqual([`Cannot find the folder ../none, whose design tokens are to be checked: write its path from ${dir}.`]);
   });
 
+  it('says nothing of a file deleted while the project is checked', () => {
+    const dir = createTemporaryProject({ 'tokens.css': '', 'a.css': 'a { x: var(--none) }', 'b.css': 'a { x: var(--none) }' });
+    vi.spyOn(DesignTokenProject.prototype, 'readText').mockReturnValueOnce(undefined);
+
+    expect(end(start(dir, { tokens: ['tokens.css'] }))).toEqual([expect.stringMatching(/^[ab]\.css:1:12$/)]);
+  });
+
   it('warns, and does not fail, when the check does', () => {
     const dir = createTemporaryProject({ 'tokens.css': '' });
     vi.spyOn(DesignTokenProject.prototype, 'variables', 'get').mockImplementationOnce(() => {

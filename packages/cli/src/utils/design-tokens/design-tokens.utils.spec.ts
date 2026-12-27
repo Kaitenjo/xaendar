@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { DesignTokenProject } from '@xaendar/design-tokens';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { ConfigEnv, Plugin } from 'vite';
@@ -72,6 +73,14 @@ describe('findUnloadedLibraryTokens()', () => {
     write({ 'src/app.xd.component.html': '@import { Kit } from \'@acme/kit\';' });
     expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, [], dir)).toEqual(['@acme/kit']);
     expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, ['libraries/kit/src/tokens.css'], dir)).toEqual([]);
+
+    // Each file is read once, however many the libraries are, and one that cannot be read imports none
+    symlinkSync('none.css', join(dir, 'src/broken.css'));
+    write({ 'libraries/two/src/tokens.css': ':root { --two: red }', 'src/two.ts': 'import "@acme/two/button";' });
+    const readText = vi.spyOn(DesignTokenProject.prototype, 'readText');
+    const libs = { ...LIBS, '@acme/two': { root: 'libraries/two', tokens: ['src/tokens.css'] }, '@acme/unused': { root: 'libraries/unused', tokens: ['../two/src/tokens.css'] } };
+    expect(findUnloadedLibraryTokens({ libs } as XaendarConfig, [], dir)).toEqual(['@acme/kit', '@acme/two']);
+    expect(readText.mock.calls.length).toBe(new Set(readText.mock.calls.map(([path]) => path)).size);
 
     // The missing stylesheet of a library declares nothing: its build reports it
     expect(findUnloadedLibraryTokens({ libs: { '@acme/kit': { root: 'libraries/kit', tokens: ['src/none.css'] } } } as XaendarConfig, [], dir)).toEqual([]);

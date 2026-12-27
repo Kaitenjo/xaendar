@@ -5,6 +5,7 @@ import type { DesignTokenWarning } from '../../types/design-token-warning.type';
 import type { FileVariables } from '../../types/file-variables.type';
 import type { LocatedDeclaration } from '../../types/located-declaration.type';
 import type { ProjectVariables } from '../../types/project-variables.type';
+import { copyValues } from '../../utils/copy-values/copy-values.utils';
 import { readFileVariables } from '../../utils/file-variables/file-variables.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { isVariablesFile, listProjectFiles, readTextFile } from '../../utils/project-files/project-files.utils';
@@ -16,8 +17,9 @@ import { getFileWarnings } from '../../utils/warnings/warnings.utils';
  * The custom properties of a project with design tokens: it reads its stylesheets, templates and scripts, and the
  * stylesheets of the packages they import, and tells which names have no value.
  *
- * Every file is read once: {@link invalidate} tells the ones that changed. The files of the whole project are read, not
- * the ones a page loaded so far, so that what a component not loaded yet declares is known.
+ * The custom properties of a file are read once, and its text is not kept: {@link invalidate} tells the ones that changed.
+ * The files of the whole project are read, not the ones a page loaded so far, so that what a component not loaded yet
+ * declares is known.
  */
 export class DesignTokenProject {
   /**
@@ -37,13 +39,9 @@ export class DesignTokenProject {
    */
   private _paths: ReadonlySet<string> | undefined;
   /**
-   * The texts read from the disk.
+   * The custom properties of the files, with the unsaved text they were read from, `undefined` when it was the disk.
    */
-  private readonly _texts = new Map<string, string>();
-  /**
-   * The custom properties of the files, with the text they were read from.
-   */
-  private readonly _files = new Map<string, { readonly text: string, readonly variables: FileVariables }>();
+  private readonly _files = new Map<string, { readonly unsaved: string | undefined, readonly variables: FileVariables }>();
   /**
    * The stylesheets found so far, by the folder importing them and the path it writes.
    */
@@ -118,14 +116,14 @@ export class DesignTokenProject {
    */
   public invalidate(path?: string): void {
     if (path === undefined) {
-      this._texts.clear();
+      this._files.clear();
       this._imports.clear();
       this._paths = undefined;
       return;
     }
 
     const file = resolvePosixPath(path);
-    this._texts.delete(file);
+    this._files.delete(file);
     if (isVariablesFile(file) && this._paths?.has(file) !== existsSync(file)) {
       this._imports.clear();
       this._paths = undefined;
@@ -146,51 +144,37 @@ export class DesignTokenProject {
   }
 
   /**
-   * Reads the text of a file, the unsaved one when it is open in an editor.
+   * Reads the text of a file, the unsaved one when it is open in an editor, else the one on the disk at each call.
    *
    * @param path - The path of the file.
    * @returns The text, `undefined` when it cannot be read.
    */
   public readText(path: string): string | undefined {
     const file = resolvePosixPath(path);
-    const unsaved = this._options.readUnsaved?.(file);
-    if (unsaved !== undefined) {
-      return unsaved;
-    }
-
-    let text = this._texts.get(file);
-    if (text === undefined) {
-      text = readTextFile(file);
-      if (text === undefined) {
-        return undefined;
-      }
-
-      this._texts.set(file, text);
-    }
-
-    return text;
+    return this._options.readUnsaved?.(file) ?? readTextFile(file);
   }
 
   /**
    * Reads the custom properties of a file.
    *
    * @param path - The path of the file.
-   * @returns The custom properties, the same object while the text is the same, `undefined` when it cannot be read.
+   * @returns The custom properties, the same object until the file changes, `undefined` when it cannot be read.
    */
   public readFile(path: string): FileVariables | undefined {
     const file = resolvePosixPath(path);
-    const text = this.readText(file);
+    const unsaved = this._options.readUnsaved?.(file);
+    const cached = this._files.get(file);
+    if (cached && cached.unsaved === unsaved) {
+      return cached.variables;
+    }
+
+    const text = unsaved ?? readTextFile(file);
     if (text === undefined) {
       return undefined;
     }
 
-    const cached = this._files.get(file);
-    if (cached?.text === text) {
-      return cached.variables;
-    }
-
-    const variables = readFileVariables(text, file);
-    this._files.set(file, { text, variables });
+    const variables = copyValues(readFileVariables(text, file));
+    this._files.set(file, { unsaved, variables });
     return variables;
   }
 

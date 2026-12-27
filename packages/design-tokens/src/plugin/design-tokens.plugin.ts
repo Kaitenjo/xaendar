@@ -94,10 +94,16 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
     const { variables } = project;
     const missing = folders.filter((_folder, i) => !existsSync(checked[i + 1]));
     const warnings = missing.map(folder => `Cannot find the folder ${folder}, whose design tokens are to be checked: write its path from ${projectDir}.`);
-    warnings.push(...paths.flatMap(path => project.getWarnings(path, variables).map(({ span, message }) => {
-      const before = project.readText(path)!.slice(0, span.start).split('\n');
-      return `${relative(projectDir, path)}:${before.length}:${before.at(-1)!.length + 1}\n${message}`;
-    })));
+    warnings.push(...paths.flatMap(path => {
+      const found = project.getWarnings(path, variables);
+      // The project keeps no text: only the ones to be corrected are read again, for the place of the warnings
+      const text = found.length ? project.readText(path) : undefined;
+      // One deleted meanwhile has nothing to correct
+      return text === undefined ? [] : found.map(({ span, message }) => {
+        const before = text.slice(0, span.start).split('\n');
+        return `${relative(projectDir, path)}:${before.length}:${before.at(-1)!.length + 1}\n${message}`;
+      });
+    }));
     return areLoaded() ? warnings : [`No page loads the design tokens: Vite links them only to a page it reads from an index.html. Write import '${TOKENS_MODULE}'; in the layout of the pages.`, ...warnings];
   };
 

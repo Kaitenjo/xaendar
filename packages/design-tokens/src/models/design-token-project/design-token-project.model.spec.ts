@@ -1,4 +1,6 @@
 import { rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { createTemporaryProject } from '../../testing/temporary-project.testing';
 import { DesignTokenProject } from './design-token-project.model';
@@ -133,6 +135,7 @@ describe('DesignTokenProject', () => {
     writeFileSync(`${dir}/a.css`, 'a { --b: 1 }');
 
     expect(project.variables).toBe(variables);
+    expect(project.readText(`${dir}/a.css`)).toBe('a { --b: 1 }');
     project.invalidate(`${dir}/a.css`);
     expect(Array.from(project.variables.declarations.keys())).toEqual(['--b']);
 
@@ -149,6 +152,32 @@ describe('DesignTokenProject', () => {
     expect(Array.from(project.variables.declarations.keys())).toEqual(['--c']);
     project.invalidate();
     expect(Array.from(project.variables.declarations.keys())).toEqual(['--d']);
+  });
+
+  it('keeps neither the texts it read, whole or by a value taken out of them, nor what it knows of a file deleted', () => {
+    setFlagsFromString('--expose-gc');
+    const collect: () => void = runInNewContext('gc');
+    const measure = (): number => {
+      collect();
+      return process.memoryUsage().heapUsed / 1024 / 1024;
+    };
+    const filler = `/* ${'x'.repeat(100 * 1024)} */`;
+    const dir = createTemporaryProject({});
+    for (let i = 0; i < 200; i++) {
+      writeFileSync(`${dir}/${i}.css`, `.a { --a-${i}: rgb(100 100 100 / 50%) }\n${filler}`);
+    }
+
+    const project = new DesignTokenProject({ dir, tokens: [] });
+    const before = measure();
+
+    expect(project.variables.declarations.size).toBe(200);
+    expect(measure() - before).toBeLessThan(5);
+
+    const read = project.readFile(`${dir}/0.css`);
+    rmSync(`${dir}/0.css`);
+    expect(project.readFile(`${dir}/0.css`)).toBe(read);
+    project.invalidate(`${dir}/0.css`);
+    expect(project.readFile(`${dir}/0.css`)).toBeUndefined();
   });
 
   it('leaves out a file removed since the files were listed, and gives no warning for one that cannot be read', () => {
@@ -175,11 +204,18 @@ describe('DesignTokenProject', () => {
     expect(project.readText(`${dir}/large.css`)).toBeUndefined();
   });
 
-  it('reads the unsaved text of a file open in an editor', () => {
+  it('reads the unsaved text of a file open in an editor, and the one on the disk once it is closed', () => {
     const dir = createTemporaryProject({ 'a.css': 'a { --a: 1 }', 'b.css': 'a { --b: 1 }' });
-    const project = new DesignTokenProject({ dir, tokens: [], readUnsaved: path => path.endsWith('/a.css') ? 'a { --c: 1 }' : undefined });
+    let unsaved: string | undefined = 'a { --c: 1 }';
+    const project = new DesignTokenProject({ dir, tokens: [], readUnsaved: path => path.endsWith('/a.css') ? unsaved : undefined });
+    const read = (): string[] => Array.from(project.variables.declarations.keys());
 
-    expect(Array.from(project.variables.declarations.keys())).toEqual(['--c', '--b']);
+    expect(read()).toEqual(['--c', '--b']);
+    expect(project.variables).toBe(project.variables);
+    unsaved = '';
+    expect(read()).toEqual(['--b']);
+    unsaved = undefined;
+    expect(read()).toEqual(['--a', '--b']);
   });
 
   it('tells whether the pages load a stylesheet: listed, or imported by another file', () => {

@@ -75,31 +75,47 @@ export function findUnloadedLibraryTokens(config: XaendarConfig | undefined, lin
 
   const project = new DesignTokenProject({ dir, tokens: linked });
   const { declarations } = project.variables;
-  return libraries.filter(({ name, files, root, names }) => {
-    const unloaded = files.filter(file => !project.loads(file));
+  const unloadedLibraries = libraries
+    .map(library => ({ ...library, files: library.files.filter(file => !project.loads(file)) }))
+    .filter(({ files }) => files.length);
+  const imported = findImported(unloadedLibraries, project);
+  return unloadedLibraries.filter(({ name, files, root, names }) => {
     // A workspace may hold libraries its application does not use
-    if (!unloaded.length || (root && !isImported(name, root, project))) {
+    if (root && !imported.has(name)) {
       return false;
     }
 
-    const own = new Set(unloaded.map(file => file.replaceAll(sep, '/')));
+    const own = new Set(files.map(file => file.replaceAll(sep, '/')));
     const missing = (token: string): boolean => (declarations.get(token) ?? []).every(({ path }) => own.has(path));
-    return (names ?? unloaded.flatMap(file => project.readFile(file)?.declarations.map(declaration => declaration.name) ?? [])).some(missing);
+    return (names ?? files.flatMap(file => project.readFile(file)?.declarations.map(declaration => declaration.name) ?? [])).some(missing);
   }).map(({ name }) => name);
 }
 
 /**
- * Tells whether a project imports a library of its workspace, from a file out of the folder of the library.
+ * Finds the libraries of its workspace a project imports, each from a file out of its own folder. A file is read from the
+ * disk at each call of `readText`: once here, however many the libraries are.
  *
- * @param name - The name of the package of the library.
- * @param root - Its folder.
+ * @param libraries - The libraries, the ones installed left aside.
  * @param project - The files of the project.
- * @returns `true` when it does.
+ * @returns The names of the packages of the ones imported.
  */
-function isImported(name: string, root: string, project: DesignTokenProject): boolean {
-  const folder = `${root.replaceAll(sep, '/')}/`;
-  const specifier = new RegExp(`['"]${RegExp.escape(name)}['"/]`);
-  return Array.from(project.paths).some(path => !path.startsWith(folder) && specifier.test(project.readText(path)!));
+function findImported(libraries: readonly TokenLibrary[], project: DesignTokenProject): Set<string> {
+  const imported = new Set<string>();
+  const searched = libraries.flatMap(({ name, root }) => root ? { name, folder: `${root.replaceAll(sep, '/')}/`, specifiers: [`'${name}'`, `"${name}"`, `'${name}/`, `"${name}/`] } : []);
+  for (const path of project.paths) {
+    if (imported.size === searched.length) {
+      break;
+    }
+
+    const text = project.readText(path) ?? '';
+    for (const { name, folder, specifiers } of searched) {
+      if (!path.startsWith(folder) && specifiers.some(specifier => text.includes(specifier))) {
+        imported.add(name);
+      }
+    }
+  }
+
+  return imported;
 }
 
 /**
