@@ -200,37 +200,55 @@ function renderItems(context: _Context, config: ForConfig, container: number, it
   openedBlock = null;
   const parentNode = blockParent(context[container + POSITION] as Node) as HTMLElement;
   const nodeStrategy = getNodeStrategy(context);
-  const itemNodeStrategy = nodeStrategy.adoptItems(parentNode, block, newKeys);
+  renderContent(context, config, container, parentNode, items, newKeys, block.anchor, nodeStrategy.adoptItems(parentNode, block, newKeys));
+  nodeStrategy.close(parentNode, block);
+}
+
+/**
+ * Renders everything a `@for` holding nothing shows, and fills its container: a row per item, in order, as the nodes of
+ * the template come (a `<select>` chooses the first `<option>` it receives), or the content of the `@empty`, if any,
+ * when there are no items.
+ *
+ * @param context - The context holding the `@for`.
+ * @param config - The `@for`.
+ * @param container - The first slot of the container of the `@for`.
+ * @param parentNode - The node the `@for` is rendered into.
+ * @param items - The items.
+ * @param newKeys - The key of each item.
+ * @param anchor - The anchor of the `@for`, `null` for the last block of its parent.
+ * @param nodeStrategy - The strategy the content gets its nodes with.
+ * @throws The error of the render of a row, the ones before it cleared, or of the `@empty`.
+ */
+function renderContent(context: _Context, config: ForConfig, container: number, parentNode: HTMLElement, items: unknown[], newKeys: Array<string | number>, anchor: Comment | null, nodeStrategy: NodeStrategy): void {
   if (!items.length && config.empty) {
+    context[container + CONTENT] = config.empty(parentNode, context, anchor, nodeStrategy);
     context[container + KEYS] = null;
-    context[container + CONTENT] = config.empty(parentNode, context, block.anchor, itemNodeStrategy);
-  } else {
-    const rows = new Array<_Context>(items.length);
-    // In development, the directives at the top of a row check it as it renders, before the container holds it
-    const outer = DEV_MODE ? _creatingRow(parentNode) : null;
-    let rendered = 0;
-    try {
-      for (; rendered < items.length; rendered++) {
-        rows[rendered] = renderRow(config, parentNode, context, items, rendered, block.anchor, itemNodeStrategy);
-      }
-    } catch (error) {
-      // The rows rendered before the one throwing, which the container does not hold, are cleared as it is
-      for (let i = 0; i < rendered; i++) {
-        clearAbandoned(rows[i]);
-      }
-
-      throw error;
-    } finally {
-      if (DEV_MODE) {
-        _creatingRow(outer);
-      }
-    }
-
-    context[container + CONTENT] = rows;
-    context[container + KEYS] = newKeys;
+    return;
   }
 
-  nodeStrategy.close(parentNode, block);
+  const rows = new Array<_Context>(items.length);
+  // In development, the directives at the top of a row check it as it renders, before the container holds it
+  const outer = DEV_MODE ? _creatingRow(parentNode) : null;
+  let rendered = 0;
+  try {
+    for (; rendered < items.length; rendered++) {
+      rows[rendered] = renderRow(config, parentNode, context, items, rendered, anchor, nodeStrategy);
+    }
+  } catch (error) {
+    // The rows rendered before the one throwing, which the container does not hold, are cleared as it is
+    for (let i = 0; i < rendered; i++) {
+      clearAbandoned(rows[i]);
+    }
+
+    throw error;
+  } finally {
+    if (DEV_MODE) {
+      _creatingRow(outer);
+    }
+  }
+
+  context[container + CONTENT] = rows;
+  context[container + KEYS] = newKeys;
 }
 
 /**
@@ -249,8 +267,9 @@ function renderItems(context: _Context, config: ForConfig, container: number, it
  * A key repeated in the items has a row per occurrence: the n-th occurrence of a key reuses the row of its n-th
  * occurrence in the previous run, and the occurrences beyond its new count are destroyed.
  *
- * The content of the `@empty`, while it is shown, is destroyed once there are items, and rendered again, before the
- * anchor, once there are none: it stays as it is while there are none.
+ * When no row is kept, the ones of the new items are rendered in order, as in the first run (see
+ * {@link replaceContent}). The content of the `@empty`, while it is shown, is destroyed once there are items, and
+ * rendered again, before the anchor, once there are none: it stays as it is while there are none.
  *
  * N.B. Deliberate, to save memory: the rows to reuse are found through a `Map` of this run, by key, holding the index of
  * the first occurrence of each key, and a second one, created only when a key repeats, holding the others: both are dropped once
@@ -306,11 +325,6 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
     }
   }
 
-  if (!items.length && config.empty) {
-    renderEmpty(parentContext, config.empty, container, parentNode, blockAnchor(position));
-    return;
-  }
-
   // The index of the previous row of each item, -1 for a new one: still increasing, the rows kept are in order
   const sources = new Int32Array(items.length);
   let previous = -1;
@@ -324,6 +338,11 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
       ordered &&= source > previous;
       previous = source;
     }
+  }
+
+  if (previous === -1) {
+    replaceContent(parentContext, config, container, parentNode, items, newKeys, blockAnchor(position));
+    return;
   }
 
   const staying = ordered ? null : stayingRows(sources, focusedRow(parentNode, sources, oldRows));
@@ -427,10 +446,7 @@ function renderRow(config: ForConfig, parentNode: HTMLElement, parentContext: _C
 function abandonUpdate(parentContext: _Context, container: number, parentNode: HTMLElement, before: ChildNode | null, reference: Node | null, rows: readonly _Context[], index: number, sources: Int32Array, oldRows: readonly _Context[]): void {
   firstNode = null;
   lastNode = null;
-  for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== reference; node = before ? before.nextSibling : parentNode.firstChild) {
-    _removeNode(parentNode, node);
-  }
-
+  removeBetween(parentNode, before, reference);
   for (let i = 0; i < sources.length; i++) {
     const row = i > index ? rows[i] : sources[i] !== -1 ? oldRows[sources[i]] : undefined;
     if (row) {
@@ -443,34 +459,45 @@ function abandonUpdate(parentContext: _Context, container: number, parentNode: H
 }
 
 /**
- * Renders the content of the `@empty` of a later run, once the rows are destroyed. Until it is rendered, the `@for`
- * shows no row: when its render throws, the `@for` stays so, its nodes rendered meanwhile removed, and its next run
- * renders the items as rows, instead of reading the rows in place of the scope of the `@empty` (or the reverse) at
- * every later run.
+ * Renders everything a `@for` shows in a later run keeping no row, once the ones there were are destroyed: the rows of
+ * the items, or the `@empty` (see {@link renderContent}). Until they are rendered, the `@for` shows no row: when the
+ * render throws, the `@for` stays so, the nodes rendered meanwhile removed, and its next run renders its items again,
+ * instead of reading rows destroyed, or the rows in place of the scope of the `@empty` (or the reverse), at every later run.
  *
  * @param parentContext - The context holding the `@for`.
- * @param empty - The function rendering the content of the `@empty`.
+ * @param config - The `@for`.
  * @param container - The first slot of the container of the `@for`.
  * @param parentNode - The node the `@for` is rendered into.
+ * @param items - The items.
+ * @param newKeys - The key of each item.
  * @param anchor - The anchor of the `@for`, `null` for the last block of its parent.
- * @throws The error of the render of the content.
+ * @throws The error of the render.
  */
-function renderEmpty(parentContext: _Context, empty: NonNullable<ForConfig['empty']>, container: number, parentNode: HTMLElement, anchor: Comment | null): void {
+function replaceContent(parentContext: _Context, config: ForConfig, container: number, parentNode: HTMLElement, items: unknown[], newKeys: Array<string | number>, anchor: Comment | null): void {
   parentContext[container + CONTENT] = NO_ROWS;
   parentContext[container + KEYS] = NO_KEYS;
   // The content is inserted before the anchor, after what is there now: the rows still leaving, if any
   const before = anchor ? anchor.previousSibling : parentNode.lastChild;
   try {
-    parentContext[container + CONTENT] = empty(parentNode, parentContext, anchor, getNodeStrategy(parentContext));
+    renderContent(parentContext, config, container, parentNode, items, newKeys, anchor, getNodeStrategy(parentContext));
   } catch (error) {
-    for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== anchor; node = before ? before.nextSibling : parentNode.firstChild) {
-      _removeNode(parentNode, node);
-    }
-
+    removeBetween(parentNode, before, anchor);
     throw error;
   }
+}
 
-  parentContext[container + KEYS] = null;
+/**
+ * Removes the nodes a render throwing left between the node it started after and the one it renders before, the ones no
+ * scope tracks yet included.
+ *
+ * @param parentNode - The node they are children of.
+ * @param before - The node before them, `null` when they come first in their parent.
+ * @param reference - The node after them, `null` for the end of their parent.
+ */
+function removeBetween(parentNode: HTMLElement, before: ChildNode | null, reference: Node | null): void {
+  for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== reference; node = before ? before.nextSibling : parentNode.firstChild) {
+    _removeNode(parentNode, node);
+  }
 }
 
 /**

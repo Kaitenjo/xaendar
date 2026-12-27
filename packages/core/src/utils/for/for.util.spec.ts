@@ -640,7 +640,8 @@ describe('_for', () => {
       ['the last one, brought to the top', 'c', ['c', 'a', 'b']],
       ['the first one, brought to the end', 'a', ['b', 'c', 'a']],
       ['the one in the middle, the others exchanged around it', 'b', ['c', 'b', 'a']],
-      ['the one in the middle, with rows added and removed', 'b', ['b', 'x', 'a', 'y']]
+      ['the one in the middle, with rows added and removed', 'b', ['b', 'x', 'a', 'y']],
+      ['the one in the middle, with a row added before it', 'b', ['x', 'b', 'a', 'c']]
     ])('leaves the row where it is and moves the others around it: %s', async (_case, focused, next) => {
       const { parent, field, names, moved, change } = setupFocused(['a', 'b', 'c'], focused, renderField);
       const row = field.parentElement!;
@@ -1169,6 +1170,63 @@ describe('_for with @empty', () => {
 
     clear(context);
     expect(nodeTexts(parent)).toEqual([]);
+  });
+
+  it('renders in order the rows of an update keeping none, as the ones of the first run: a <select> chooses the first option it receives', async () => {
+    const created = new Array<Array<string | null>>();
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      created.push(nodeTexts(parentNode));
+    };
+    const { parent, change } = setup([], { body, empty: renderEmpty });
+
+    await change(['a', 'b', 'c']);
+    expect(created).toEqual([['a', 'for'], ['a', 'b', 'for'], ['a', 'b', 'c', 'for']]);
+
+    created.length = 0;
+    await change(['d', 'e']);
+    expect(created).toEqual([['d', 'for'], ['d', 'e', 'for']]);
+    expect(nodeTexts(parent)).toEqual(['d', 'e', 'for']);
+  });
+
+  it('shows no row when one of an update keeping none throws, the ones before it cleared, and renders the next items', async () => {
+    const source = signal(0);
+    const read = vi.fn();
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      _bindEffect(itemContext, () => read(text, source()), undefined);
+      if (text === 'x') {
+        // A node no scope tracks yet, as the one of a block of the row
+        parentNode.insertBefore(document.createElement('em'), reference);
+        throw new Error('x failed');
+      }
+    };
+    const { parent, change } = setup(['a'], { body, last: true });
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      await change(['b', 'x', 'c']);
+    } finally {
+      queue.mockRestore();
+    }
+
+    expect(errors).toEqual([new Error('x failed')]);
+    expect(nodeTexts(parent)).toEqual(['i']);
+
+    await change(['b', 'c']);
+    expect(nodeTexts(parent)).toEqual(['i', 'b', 'c']);
+    read.mockClear();
+    source.set(1);
+    await flush();
+    expect(read.mock.calls).toEqual([['b', 1], ['c', 1]]);
   });
 
   it('renders nothing without @empty while there are no items', async () => {

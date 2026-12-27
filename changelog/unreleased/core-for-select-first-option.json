@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `<select>` whose options a `@for` renders once they are loaded, or replaces with others, shows and sends the first one, as when they are in the page from the start, instead of the last one.",
+  "it": "Una `<select>` le cui opzioni un `@for` renderizza una volta caricate, o sostituisce con altre, mostra e invia la prima, come quando sono nella pagina dall'inizio, invece dell'ultima."
+}
