@@ -126,6 +126,24 @@ describe('FormAssociatedDirective', () => {
     expect(element.value()).toBe('a');
   });
 
+  it('writes back on reset the initial value given after the start, also once connected again, leaving the current value as it is', () => {
+    const { element } = createField(field => field.form.setValue(field.value));
+    const { formResetCallback } = element as unknown as { formResetCallback(): void };
+    document.body.appendChild(element);
+
+    element.value.set('typed');
+    element.form.setInitialValue('loaded');
+    expect(element.value()).toBe('typed');
+    formResetCallback.call(element);
+    expect(element.value()).toBe('loaded');
+
+    element.remove();
+    document.body.appendChild(element);
+    element.value.set('typed');
+    formResetCallback.call(element);
+    expect(element.value()).toBe('loaded');
+  });
+
   it('takes the first value of another signal given at a later connection', () => {
     const other = signal('other');
     let given = 0;

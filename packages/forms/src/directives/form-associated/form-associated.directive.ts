@@ -86,7 +86,8 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private readonly _source = signal<FormValueSource<unknown> | null>(null);
   /**
-   * The value of the signal when `setValue` was first given it, which the reset of the form writes back.
+   * The value the reset of the form writes back: the one of the signal when `setValue` was first given it, until
+   * `setInitialValue` gives another.
    */
   private _initial: unknown = undefined;
   /**
@@ -173,8 +174,9 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   /**
    * Gives the form the value of a signal, a `signal` or a model, followed by the effect `afterRender` starts
    * (`ElementInternals.setFormValue`): the form sends it under the `name` of the element, and `FormData` holds it. The
-   * value the signal has now is the initial one, which the reset of the form writes back, kept when the same signal is
-   * given again at a later connection; the restoration of the browser writes the value it gives back.
+   * value the signal has now is the initial one, which the reset of the form writes back (see {@link setInitialValue}),
+   * kept when the same signal is given again at a later connection; the restoration of the browser writes the value it
+   * gives back.
    *
    * A field has one value: call it once, in `onInit` of the component, before the effect starts, as a two-way binding
    * names its field once. Connected again, the component calls it again, the directive having forgotten it.
@@ -199,6 +201,20 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
     this._converts = !!transform;
     this._transform = transform as ((value: never) => FormValue) | undefined;
+  }
+
+  /**
+   * Sets the value the reset of the form writes back, as the `defaultValue` of a native field: the data arrived once the
+   * form was rendered, or the ones just saved. Called after {@link setValue}, by the component or by the code using it;
+   * the value the field has now, and whether the user changed it, stay as they are.
+   *
+   * N.B. Deliberate: never taken from the changes of the signal, which do not tell the data loaded from what the user
+   * chose in a component dispatching no `input`: the reset of such a component would undo nothing.
+   *
+   * @param value - The value, as the signal given to {@link setValue} holds it, before its conversion for the form.
+   */
+  public setInitialValue(value: unknown): void {
+    this._initial = value;
   }
 
   /**
@@ -254,7 +270,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Called when the form is reset, forwarded by the component: writes back into the signal given to {@link setValue} the
-   * value it had then. A component declaring its own `formResetCallback` calls this one.
+   * value it had then, or the one of {@link setInitialValue}. A component declaring its own `formResetCallback` calls this one.
    */
   public formResetCallback(): void {
     untracked(this._source)?.set(this._initial);

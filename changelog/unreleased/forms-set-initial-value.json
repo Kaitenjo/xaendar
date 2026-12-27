@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "forms"
+  ],
+  "en": "`setInitialValue(value)` of `FormAssociatedDirective` sets the value the reset of the form gives back to a component field, as the `defaultValue` of a native one: call it with the data that arrive after the form is rendered, or with the ones just saved, and the reset goes back to them instead of to the value the component started with.",
+  "it": "`setInitialValue(value)` di `FormAssociatedDirective` imposta il valore che il reset del form ridà a un campo componente, come il `defaultValue` di uno nativo: chiamalo con i dati che arrivano dopo il render del form, o con quelli appena salvati, e il reset torna a quelli invece che al valore con cui il componente è partito."
+}
