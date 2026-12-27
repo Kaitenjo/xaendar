@@ -87,16 +87,20 @@ export async function installPackages(manager: PackageManager, dir: string): Pro
  *
  * It is asked through npm, which comes with Node.js, so that the registry and the credentials the user configured apply.
  *
- * @param wanted - The tag (`latest`) or the version, holding letters, digits, dots, dashes and underscores alone, since it
- *   is written in a command.
+ * @param wanted - The tag (`latest`), the version or a part of it (`1.5`, `1`: the highest version beginning with it), holding
+ *   letters, digits, dots, dashes and underscores alone, since it is written in a command.
  * @param dir - The folder of the project, whose `.npmrc` applies.
  * @returns The version, or the message of the failure.
  */
 export function findPublishedVersion(wanted: string, dir: string): { readonly version: string } | { readonly error: string } {
-  const { status, stdout, stderr } = spawnSync(`npm view @xaendar/cli@${wanted} version`, { cwd: dir, shell: true, encoding: 'utf-8' });
-  const version = stdout.trim();
-  if (status === 0 && version) {
-    return { version };
+  const { status, stdout, stderr } = spawnSync(`npm view @xaendar/cli@${wanted} version --json`, { cwd: dir, shell: true, encoding: 'utf-8' });
+  if (status === 0 && stdout.trim()) {
+    // One version, or the list of the ones matching, the highest last: a part of a version matches no pre-release
+    const found: string | readonly string[] = JSON.parse(stdout);
+    const version = [found].flat().at(-1);
+    if (version) {
+      return { version };
+    }
   }
 
   // A version never published gives nothing with some versions of npm, an error with others

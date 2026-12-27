@@ -153,7 +153,7 @@ describe('xd update', () => {
     expect(printed.at(-1)).toBe('✖  Cannot find the version 9.9.9 of Xaendar: E404');
     expect(process.exitCode).toBe(1);
 
-    await expect(run(['1.6.0; rm'])).rejects.toThrow('Give a version, as 1.6.0, or a tag, as latest.');
+    await expect(run(['1.6.0; rm'])).rejects.toThrow('Give a version, as 1.6.0 or 1.6, or a tag, as latest.');
     await expect(run(['^1.6.0'])).rejects.toThrow('Give a version');
   });
 });

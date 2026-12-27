@@ -9,13 +9,13 @@ import { readProject } from '../../utils/xaendar-config/xaendar-config.utils';
  * Reads the version given to `xd update`.
  *
  * @param value - The argument.
- * @returns The version or the tag.
+ * @returns The version, whole or in part, or the tag.
  * @throws {InvalidArgumentError} When it is neither.
  */
 function toVersion(value: string): string {
   // Written in a command of the shell: nothing it reads otherwise
   if (!/^\w[\w.-]*$/.test(value)) {
-    throw new InvalidArgumentError('Give a version, as 1.6.0, or a tag, as latest.');
+    throw new InvalidArgumentError('Give a version, as 1.6.0 or 1.6, or a tag, as latest.');
   }
 
   return value;
@@ -34,7 +34,7 @@ function toVersion(value: string): string {
 export function updateCommand(): Command {
   return new Command('update')
     .description('Update the packages of Xaendar of the project, all together')
-    .argument('[version]', 'The version, or the tag, to update to', toVersion, 'latest')
+    .argument('[version]', 'The version, or the tag, to update to: 1.6 is the last 1.6.x', toVersion, 'latest')
     .option('--dry-run', 'Print what would change, writing and installing nothing')
     .action(async (wanted: string, { dryRun }: { readonly dryRun?: boolean }) => {
       const project = readProject(process.cwd());

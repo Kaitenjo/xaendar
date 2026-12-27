@@ -115,15 +115,24 @@ describe('installPackages()', () => {
 
 describe('findPublishedVersion()', () => {
   it('gives the version a tag stands for', () => {
-    ends({ status: 0, stdout: '1.6.0\n', stderr: '' });
+    ends({ status: 0, stdout: '"1.6.0"\n', stderr: '' });
     expect(findPublishedVersion('latest', root)).toEqual({ version: '1.6.0' });
-    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('npm view @xaendar/cli@latest version', { cwd: root, shell: true, encoding: 'utf-8' });
+    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('npm view @xaendar/cli@latest version --json', { cwd: root, shell: true, encoding: 'utf-8' });
+  });
+
+  it('gives the highest version a part of one stands for', () => {
+    ends({ status: 0, stdout: '["1.6.0", "1.9.1", "1.10.0", "1.10.2"]', stderr: '' });
+    expect(findPublishedVersion('1', root)).toEqual({ version: '1.10.2' });
+    ends({ status: 0, stdout: '["1.6.0"]', stderr: '' });
+    expect(findPublishedVersion('1.6', root)).toEqual({ version: '1.6.0' });
   });
 
   it('tells why it is not found', () => {
     ends({ status: 1, stdout: '', stderr: 'npm error code E404\n' });
     expect(findPublishedVersion('9.9.9', root)).toEqual({ error: 'npm error code E404' });
-    ends({ status: 0, stdout: '', stderr: '' });
-    expect(findPublishedVersion('9.9.9', root)).toEqual({ error: 'No version 9.9.9 of the packages is published' });
+    for (const stdout of ['', '[]']) {
+      ends({ status: 0, stdout, stderr: '' });
+      expect(findPublishedVersion('9.9.9', root)).toEqual({ error: 'No version 9.9.9 of the packages is published' });
+    }
   });
 });
