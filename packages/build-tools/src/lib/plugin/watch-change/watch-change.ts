@@ -15,8 +15,9 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
  * that they read the disk again (see `cacheRealFiles` and `cacheDeclarationFiles` in the `buildStart` hook), forgets the
  * metadata of the components and directives the file declares, so that the templates importing them, compiled again
  * before the file is (they are loaded first), read its new inputs, outputs and selectors instead of the cached ones, the
- * metadata of the files depending on it (see the dependency registry) too, whose classes inherit from its classes, and
- * dispatches deleted files to the handler tearing down the
+ * metadata of the files depending on it (see the dependency registry) too, whose classes inherit from its classes, checks
+ * again what has type errors (see `TypeCheckQueue`), forgetting the ones of the file and of the components of a template,
+ * compiled again, and dispatches deleted files to the handler tearing down the
  * registries for their kind (component TS file, template HTML file, or stylesheet).
  *
  * @param state - The shared plugin state, forwarded to the component TS file handler.
@@ -32,6 +33,18 @@ export function createWatchChangeHook(state: XaendarPluginState): NonNullable<Ho
     if (dependents) {
       for (const dependent of dependents) {
         clearMetadataForFile(dependent);
+      }
+    }
+
+    const { typeCheckQueue } = state;
+    if (typeCheckQueue) {
+      typeCheckQueue.recheck();
+      typeCheckQueue.forget(path);
+      const componentPaths = findComponentPathsForTemplate(path);
+      if (componentPaths) {
+        for (const componentPath of componentPaths) {
+          typeCheckQueue.forget(componentPath);
+        }
       }
     }
 

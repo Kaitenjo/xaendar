@@ -217,6 +217,19 @@ describe('createWatchChangeHook()', () => {
     expect(findComponentPathsForTemplate).toHaveBeenCalledWith('/src/foo.xd.component.html');
   });
 
+  it('checks again what has type errors, forgetting the ones of the file and of the components of a template', () => {
+    const calls = new Array<string>();
+    const typeCheckQueue = { recheck: () => calls.push('recheck'), forget: (path: string) => calls.push(path) } as unknown as XaendarPluginState['typeCheckQueue'];
+    const hook = createWatchChangeHook({ ...createState(), typeCheckQueue });
+
+    vi.mocked(findComponentPathsForTemplate).mockReturnValue(new Set(['/src/foo.xd.component.ts']));
+    hook.call({} as PluginContext, '/src/foo.xd.component.html', { event: 'update' });
+    vi.mocked(findComponentPathsForTemplate).mockReturnValue(undefined);
+    hook.call({} as PluginContext, '/src/util.ts', { event: 'update' });
+
+    expect(calls).toEqual(['recheck', '/src/foo.xd.component.html', '/src/foo.xd.component.ts', 'recheck', '/src/util.ts']);
+  });
+
   it('dispatches to the style-delete handler for any other deleted file', () => {
     const state = createState();
     const hook = createWatchChangeHook(state);

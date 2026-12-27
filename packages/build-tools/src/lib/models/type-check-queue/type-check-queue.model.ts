@@ -1,5 +1,6 @@
 import { getLanguageService } from '@xaendar/language-core';
 import type { LanguageService, Program } from 'typescript';
+import type { ErrorPayload } from 'vite';
 import { registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -37,6 +38,9 @@ const SLICE_DURATION = 25;
  * The checks run in slices of {@link SLICE_DURATION}, between which the server answers: once it serves another module, a
  * page is loading, and the checks left wait for the next pause.
  *
+ * The errors are kept until a check finds them gone: every page is shown them, as it connects (a page loaded again, a
+ * second tab) and after each run, and a file changing checks again the ones having some, which it may correct.
+ *
  * N.B. Deliberate, for speed: a component is served before its template is checked, and a file with type errors is
  * served too, its errors reported a moment later. Checking each one as it was served made TypeScript rebuild the
  * program at every component, before answering the browser. Do not check them in the `transform` hook of the dev server.
@@ -52,10 +56,18 @@ export class TypeCheckQueue {
    */
   private readonly _files = new Set<string>();
   /**
-   * The errors found since the queue was last empty, by the path of the file or of the shim they are in: the overlay of
-   * Vite shows its last message only, so they are sent together, once every check is done.
+   * The errors of the TypeScript files, by path. With the ones of the templates they are what is wrong in the project
+   * now: the overlay of Vite shows its last message only, so they are sent together, once every check is done.
    */
-  private readonly _errors = new Map<string, readonly string[]>();
+  private readonly _fileErrors = new Map<string, readonly string[]>();
+  /**
+   * The errors of the templates, by the path of their shim, with the check that found them, run again as a file changes.
+   */
+  private readonly _templateErrors = new Map<string, { readonly check: TemplateTypeCheck, readonly errors: readonly string[] }>();
+  /**
+   * Whether the pages were shown errors, to remove once there are none.
+   */
+  private _shown = false;
   /**
    * The timer of the next run, `undefined` while nothing is queued or the checks are running.
    */
@@ -76,7 +88,16 @@ export class TypeCheckQueue {
   /**
    * @param _state - The plugin state: the compiler options and files of the project, the logger and the dev server.
    */
-  constructor(private readonly _state: XaendarPluginState) { }
+  constructor(private readonly _state: XaendarPluginState) {
+    // Its page alone: the others were shown the errors already
+    _state.server?.ws.on('connection', socket => {
+      const payload = this._createPayload();
+      if (payload) {
+        this._shown = true;
+        socket.send(JSON.stringify(payload));
+      }
+    });
+  }
 
   /**
    * Queues the type-check of a template, replacing the one of the same component still queued.
@@ -99,11 +120,52 @@ export class TypeCheckQueue {
   }
 
   /**
-   * Tells the queue that the server is serving a module, whatever it is: the checks queued wait for the next pause.
+   * Tells the queue that the server is serving a module, whatever it is: the checks queued wait for the next pause. The
+   * errors left are shown again then, since the update of a page removes the overlay.
    */
   public postpone(): void {
-    if (this._hasChecks()) {
+    if (this._hasChecks() || this._hasErrors()) {
       this._schedule();
+    }
+  }
+
+  /**
+   * Tells the queue that a file was created, changed or deleted: whatever has errors is checked again, since the file may
+   * correct the ones of others, which are not served again.
+   */
+  public recheck(): void {
+    if (!this._hasErrors()) {
+      return;
+    }
+
+    for (const fileName of this._fileErrors.keys()) {
+      this._files.add(fileName);
+    }
+
+    for (const [shimPath, { check }] of this._templateErrors) {
+      // The one of a component served meanwhile is newer
+      if (!this._templates.has(shimPath)) {
+        this._templates.set(shimPath, check);
+      }
+    }
+
+    this._schedule();
+  }
+
+  /**
+   * Forgets the errors of a file and of the templates of its components, once it is served again or changed: the page
+   * loaded again for it is not shown errors it may have corrected, and the checks the file queues as it is served find
+   * the ones left.
+   *
+   * @param path - The path of the file.
+   */
+  public forget(path: string): void {
+    this._fileErrors.delete(path);
+    for (const [shimPath, { check }] of this._templateErrors) {
+      if (check.componentPath === path) {
+        this._templateErrors.delete(shimPath);
+        this._templates.delete(shimPath);
+      }
     }
   }
 
@@ -117,7 +179,50 @@ export class TypeCheckQueue {
     this._queuedSince = undefined;
     this._templates.clear();
     this._files.clear();
-    this._errors.clear();
+    this._fileErrors.clear();
+    this._templateErrors.clear();
+  }
+
+  /**
+   * Tells whether errors are left.
+   *
+   * @returns Whether a file or a template has errors.
+   */
+  private _hasErrors(): boolean {
+    return this._fileErrors.size > 0 || this._templateErrors.size > 0;
+  }
+
+  /**
+   * Writes the message showing every error left in the overlay of Vite.
+   *
+   * @returns The message, `undefined` without errors.
+   */
+  private _createPayload(): ErrorPayload | undefined {
+    if (!this._hasErrors()) {
+      return undefined;
+    }
+
+    const errors = [...this._fileErrors.values()].flat();
+    for (const template of this._templateErrors.values()) {
+      errors.push(...template.errors);
+    }
+
+    return { type: 'error', err: { message: errors.join('\n\n'), stack: '', plugin: 'xaendar' } };
+  }
+
+  /**
+   * Shows the errors left in every page, or removes the ones shown before once there are none: Vite removes its overlay
+   * as an update comes, even an empty one. With no page open nothing is sent, since Vite would keep an error for the next
+   * one, corrected meanwhile maybe: a page is shown the errors as it connects.
+   */
+  private _show(): void {
+    const { server } = this._state;
+    const payload = this._createPayload();
+    if (server?.ws.clients.size && (payload || this._shown)) {
+      server.environments.client.hot.send(payload ?? { type: 'update', updates: [] });
+    }
+
+    this._shown = !!payload;
   }
 
   /**
@@ -174,10 +279,7 @@ export class TypeCheckQueue {
     }
 
     this._queuedSince = undefined;
-    if (this._errors.size) {
-      this._state.server?.environments.client.hot.send({ type: 'error', err: { message: Array.from(this._errors.values()).flat().join('\n\n'), stack: '', plugin: 'xaendar' } });
-      this._errors.clear();
-    }
+    this._show();
   }
 
   /**
@@ -203,7 +305,7 @@ export class TypeCheckQueue {
       if (program.getSourceFile(shimPath)) {
         this._checkTemplate(languageService, program, check);
       } else {
-        this._errors.delete(shimPath);
+        this._templateErrors.delete(shimPath);
       }
 
       if (performance.now() >= end) {
@@ -221,13 +323,13 @@ export class TypeCheckQueue {
   private _checkFile(languageService: LanguageService, fileName: string): void {
     const diagnostics = collectFileDiagnostics(languageService, fileName);
     if (!diagnostics.length) {
-      this._errors.delete(fileName);
+      this._fileErrors.delete(fileName);
       return;
     }
 
     const error = `[TypeChecker] Type check failed\n${formatTypeDiagnostics(diagnostics)}`;
     this._state.logError('', error);
-    this._errors.set(fileName, [error]);
+    this._fileErrors.set(fileName, [error]);
   }
 
   /**
@@ -243,9 +345,9 @@ export class TypeCheckQueue {
     const logger = server?.config.logger ?? console;
     const errors = reportTemplateDiagnostics(message => logger.warn(`[plugin xaendar] ${message}`), this._state, languageService, check);
     if (errors) {
-      this._errors.set(shimPath, errors);
+      this._templateErrors.set(shimPath, { check, errors });
     } else {
-      this._errors.delete(shimPath);
+      this._templateErrors.delete(shimPath);
     }
 
     const dependencies = collectProjectDependencies(program, shimPath, compilerOptions);

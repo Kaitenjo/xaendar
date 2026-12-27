@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "In `xd start`, the type errors stay over every page, loaded again or opened in another tab, and come back in the terminal when a file changes, until they are corrected: they showed once, and the build failed later.",
+  "it": "In `xd start`, gli errori di tipo restano sopra ogni pagina, ricaricata o aperta in un'altra scheda, e tornano nel terminale quando un file cambia, finché non sono corretti: si vedevano una volta sola e la build falliva più tardi."
+}

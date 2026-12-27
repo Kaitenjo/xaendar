@@ -44,9 +44,10 @@ const LANGUAGE_SERVICE = { getProgram: () => PROGRAM } as unknown as ReturnType<
  * Builds the plugin state of a dev server, whose logger, watcher and channel to the browser are mocked.
  *
  * @param server - Whether the state holds a dev server.
+ * @param pages - How many pages are open.
  * @returns The state.
  */
-function createState(server = true): XaendarPluginState {
+function createState(server = true, pages = 1): XaendarPluginState {
   return {
     compilerOptions: { strict: true },
     projectFileNames: ['/src/main.ts'],
@@ -54,7 +55,8 @@ function createState(server = true): XaendarPluginState {
     server: server ? {
       config: { logger: { warn: vi.fn() } },
       watcher: { add: vi.fn() },
-      environments: { client: { hot: { send: vi.fn() } } }
+      environments: { client: { hot: { send: vi.fn() } } },
+      ws: { on: vi.fn(), clients: new Set(Array.from({ length: pages }, () => ({}))) }
     } : undefined
   } as unknown as XaendarPluginState;
 }
@@ -67,6 +69,33 @@ function createState(server = true): XaendarPluginState {
  * @returns The type-check.
  */
 const check = (componentPath: string, shimPath = `${componentPath}.__typecheck__.ts`) => ({ componentPath, shimPath }) as TemplateTypeCheck;
+
+/**
+ * Connects a page to the dev server.
+ *
+ * @param state - The state of the dev server.
+ * @returns The messages the page is sent as it connects.
+ */
+function connect(state: XaendarPluginState): unknown[] {
+  const socket = { send: vi.fn<(message: string) => void>() };
+  const [event, listener] = vi.mocked(state.server!.ws.on).mock.calls[0] as unknown as [string, (page: typeof socket) => void];
+  expect(event).toBe('connection');
+  listener(socket);
+  return socket.send.mock.calls.map(([message]) => JSON.parse(message));
+}
+
+/**
+ * Builds the message showing errors in the overlay of Vite.
+ *
+ * @param errors - The errors.
+ * @returns The message.
+ */
+const overlayOf = (...errors: string[]) => ({ type: 'error', err: { message: errors.join('\n\n'), stack: '', plugin: 'xaendar' } });
+
+/**
+ * The message removing the overlay of Vite.
+ */
+const NO_OVERLAY = { type: 'update', updates: [] };
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -251,11 +280,11 @@ describe('TypeCheckQueue', () => {
         err: { message: '[TypeChecker] Type check failed\na\n\n[TypeChecker] Type check failed\nb again\n\nerror of c', stack: '', plugin: 'xaendar' }
       });
 
-      // Shown once: the errors of the next checks are theirs alone
+      // The others are left once a file is corrected
       vi.mocked(collectFileDiagnostics).mockReturnValue([]);
       queue.queueFile('/src/a.ts');
       await vi.runAllTimersAsync();
-      expect(send).toHaveBeenCalledOnce();
+      expect(send).toHaveBeenLastCalledWith(overlayOf('[TypeChecker] Type check failed\nb again', 'error of c'));
     });
 
     it('forgets the errors of a file corrected before the end, and of a template whose shim is gone', async () => {
@@ -301,6 +330,122 @@ describe('TypeCheckQueue', () => {
     expect(state.server!.environments.client.hot.send).toHaveBeenCalledWith({
       type: 'error',
       err: { message: '[TypeChecker] Type check failed\nformatted\n\ntemplate error', stack: '', plugin: 'xaendar' }
+    });
+  });
+
+  describe('with errors left', () => {
+    /**
+     * The errors of the file and of the template {@link start} checks.
+     */
+    const ERRORS = ['[TypeChecker] Type check failed\nformatted', 'template error'];
+
+    /**
+     * Checks a file and a template with errors.
+     *
+     * @param pages - How many pages are open.
+     * @returns The state, the queue and the function sending a message to every page, its calls cleared.
+     */
+    async function start(pages = 1) {
+      const state = createState(true, pages);
+      const queue = new TypeCheckQueue(state);
+      const send = vi.mocked(state.server!.environments.client.hot.send);
+      vi.mocked(collectFileDiagnostics).mockReturnValue(['diagnostic'] as never);
+      vi.mocked(reportTemplateDiagnostics).mockReturnValue(['template error']);
+      queue.queueFile('/src/util.ts');
+      queue.queueTemplate(check('/src/a.ts'));
+      await vi.runAllTimersAsync();
+      expect(send.mock.calls).toEqual(pages ? [[overlayOf(...ERRORS)]] : []);
+      send.mockClear();
+      return { state, queue, send };
+    }
+
+    /**
+     * Corrects the errors.
+     */
+    const correct = () => {
+      vi.mocked(collectFileDiagnostics).mockReturnValue([]);
+      vi.mocked(reportTemplateDiagnostics).mockReset();
+    };
+
+    afterEach(correct);
+
+    it('shows them to every page connecting, and none to a page of a project without', async () => {
+      const { state } = await start();
+
+      expect(connect(state)).toEqual([overlayOf(...ERRORS)]);
+      expect(connect(state)).toEqual([overlayOf(...ERRORS)]);
+
+      const clean = createState();
+      void new TypeCheckQueue(clean);
+      expect(connect(clean)).toEqual([]);
+    });
+
+    it('sends them to no page when none is open, Vite keeping the message for the next one, whom it shows them as it connects', async () => {
+      const { state, queue, send } = await start(0);
+
+      expect(connect(state)).toEqual([overlayOf(...ERRORS)]);
+      correct();
+      queue.recheck();
+      await vi.runAllTimersAsync();
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('shows them again once other modules are served, whose update removed the overlay, checking nothing', async () => {
+      const { queue, send } = await start();
+      vi.mocked(collectFileDiagnostics).mockClear();
+
+      queue.postpone();
+      await vi.runAllTimersAsync();
+
+      expect(send).toHaveBeenCalledExactlyOnceWith(overlayOf(...ERRORS));
+      expect(collectFileDiagnostics).not.toHaveBeenCalled();
+    });
+
+    it('checks them again when a file changes, removing the overlay once, when none is left', async () => {
+      const { state, queue, send } = await start();
+      correct();
+
+      queue.recheck();
+      await vi.runAllTimersAsync();
+      expect(collectFileDiagnostics).toHaveBeenLastCalledWith(LANGUAGE_SERVICE, '/src/util.ts');
+      expect(send).toHaveBeenCalledExactlyOnceWith(NO_OVERLAY);
+      expect(connect(state)).toEqual([]);
+
+      queue.recheck();
+      expect(vi.getTimerCount()).toBe(0);
+      queue.queueFile('/src/util.ts');
+      await vi.runAllTimersAsync();
+      expect(send).toHaveBeenCalledOnce();
+    });
+
+    it('checks again the template of a component served meanwhile as it is now', async () => {
+      const { queue } = await start();
+      vi.mocked(reportTemplateDiagnostics).mockClear();
+
+      queue.queueTemplate({ ...check('/src/a.ts'), templateSource: 'new' });
+      queue.recheck();
+      await vi.runAllTimersAsync();
+
+      expect(reportTemplateDiagnostics).toHaveBeenCalledOnce();
+      expect(vi.mocked(reportTemplateDiagnostics).mock.calls[0][3].templateSource).toBe('new');
+    });
+
+    it('forgets the ones of a file and of the components it declares, with their checks', async () => {
+      const { state, queue, send } = await start();
+      vi.mocked(reportTemplateDiagnostics).mockClear();
+
+      queue.recheck();
+      queue.forget('/src/a.html');
+      expect(connect(state)).toEqual([overlayOf(...ERRORS)]);
+      queue.forget('/src/a.ts');
+      expect(connect(state)).toEqual([overlayOf(ERRORS[0])]);
+      queue.forget('/src/util.ts');
+      expect(connect(state)).toEqual([]);
+
+      // The file is still checked, whoever serves it
+      await vi.runAllTimersAsync();
+      expect(reportTemplateDiagnostics).not.toHaveBeenCalled();
+      expect(send).toHaveBeenLastCalledWith(overlayOf(ERRORS[0]));
     });
   });
 
