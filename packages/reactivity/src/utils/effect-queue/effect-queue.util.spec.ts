@@ -1,12 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { queueUpdate, queueWatcher } from './effect-queue.util';
+
+await vi.hoisted(async () => {
+  const { loadSignals } = await import('@xaendar/signals');
+  loadSignals();
+});
+
+const { createEffectWatcher, nextEffectOrder, queueUpdate, queueWatcher } = await import('./effect-queue.util');
 
 /**
- * A watcher recording its calls, whose pending computed signal runs `run`.
+ * The watcher of an effect created now, recording its calls, whose pending computed signal runs `run`.
  */
 function fakeWatcher(run: () => void = () => undefined) {
   const pending = { get: vi.fn(run) };
-  return { pending, watcher: { getPending: vi.fn(() => [pending]), watch: vi.fn() } as unknown as Signal.subtle.Watcher & { watch: ReturnType<typeof vi.fn> } };
+  const watcher = createEffectWatcher(nextEffectOrder()) as ThisParameterType<typeof queueWatcher>;
+  return { pending, watcher: Object.assign(watcher, { getPending: vi.fn(() => [pending]), watch: vi.fn() }) };
 }
 
 /**
@@ -84,6 +91,58 @@ describe('queueWatcher', () => {
     queueWatcher.call(fakeWatcher().watcher);
     expect(tasks).toHaveLength(1);
     tasks.shift()!();
+  });
+});
+
+describe('queueWatcher, notified out of the order the effects were created in', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('runs the effects in the order they were created, never before an update queued before them', () => {
+    const tasks = captureMicrotasks();
+    const order = new Array<number>();
+    const watchers = Array.from({ length: 9 }, (_, i) => fakeWatcher(() => order.push(i)).watcher);
+    [8, 1, 4].forEach(i => queueWatcher.call(watchers[i]));
+    queueUpdate(() => order.push(-1), undefined);
+    [5, 7, 3, 0, 6, 2].forEach(i => queueWatcher.call(watchers[i]));
+    tasks.shift()!();
+
+    expect(order).toEqual([1, 4, 8, -1, 0, 2, 3, 5, 6, 7]);
+  });
+
+  it('puts an effect notified while the queue runs before the newer ones not run yet', () => {
+    const tasks = captureMicrotasks();
+    const order = new Array<number>();
+    const watchers = Array.from({ length: 5 }, (_, i) => fakeWatcher(() => {
+      order.push(i);
+      if (i === 2 && order.length === 1) {
+        [3, 0].forEach(index => queueWatcher.call(watchers[index]));
+      }
+    }).watcher);
+    queueWatcher.call(watchers[2]);
+    queueWatcher.call(watchers[4]);
+    tasks.shift()!();
+
+    expect(order).toEqual([2, 0, 3, 4]);
+  });
+
+  it('looks at a few of the effects queued to put each one in its place, however many they are', () => {
+    const tasks = captureMicrotasks();
+    const reads = vi.fn();
+    const watchers = Array.from({ length: 1024 }, (_, i) => {
+      const { watcher } = fakeWatcher();
+      return Object.defineProperty(watcher, Object.getOwnPropertySymbols(watcher)[0], {
+        get: () => {
+          reads();
+          return i;
+        }
+      });
+    });
+    watchers.reverse().forEach(watcher => queueWatcher.call(watcher));
+    tasks.shift()!();
+
+    expect(reads.mock.calls.length).toBeLessThan(watchers.length * 13);
   });
 });
 

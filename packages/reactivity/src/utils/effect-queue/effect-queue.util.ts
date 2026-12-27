@@ -1,7 +1,7 @@
 import type { QueuedUpdate } from '../../types/queued-update.type';
 
 /**
- * The watchers of the effects to run, in the order they were notified: shared by every effect, so that a round of
+ * The watchers of the effects to run, in the order {@link queueWatcher} tells: shared by every effect, so that a round of
  * changes schedules a single microtask however many effects it reaches. Among them, the updates queued (see
  * {@link queueUpdate}), each one a function followed by its argument.
  */
@@ -11,6 +11,11 @@ const queue = /* @__PURE__ */ new Array<unknown>();
  * The index of the next entry of {@link queue} to run.
  */
 let position = 0;
+
+/**
+ * The index after the last update of {@link queue}: the entries from there on are watchers, sorted by creation number.
+ */
+let sorted = 0;
 
 /**
  * Whether a microtask running the queue is scheduled.
@@ -25,7 +30,7 @@ const ORDER = Symbol('order');
 /**
  * The watcher of an effect, holding the number telling when the effect was created.
  */
-type OrderedWatcher = Signal.subtle.Watcher & { [ORDER]?: number };
+type OrderedWatcher = Signal.subtle.Watcher & { [ORDER]: number };
 
 /**
  * The number of the last effect created (see {@link nextEffectOrder}).
@@ -49,7 +54,7 @@ export function nextEffectOrder(): number {
  * @returns The watcher.
  */
 export function createEffectWatcher(order: number): Signal.subtle.Watcher {
-  const watcher: OrderedWatcher = new Signal.subtle.Watcher(queueWatcher);
+  const watcher = new Signal.subtle.Watcher(queueWatcher as (this: Signal.subtle.Watcher) => void) as OrderedWatcher;
   watcher[ORDER] = order;
   return watcher;
 }
@@ -65,17 +70,27 @@ export function createEffectWatcher(order: number): Signal.subtle.Watcher {
  * the bindings of its content, which it may remove, and which would run with a state it rules out. An update queued
  * (see {@link queueUpdate}) stays in place: the effects queued before it run before it.
  *
+ * Its place is found by halving: a `@for` creates its rows from the last to the first, so a list updated in the order
+ * it shows notifies them all from the newest, and a step back for each one queued after would cost the square of the rows.
+ *
  * @param this - The watcher of the effect.
  */
 export function queueWatcher(this: OrderedWatcher): void {
   const order = this[ORDER];
-  let index = queue.length;
-  // Notified mostly in creation order: most watchers are appended without a step back
-  while (index > position && order !== undefined && orderOf(queue[index - 1]) > order) {
-    index--;
+  let low = Math.max(position, sorted);
+  let high = queue.length;
+  // Notified mostly in creation order: most watchers are appended after one comparison
+  if (low === high || orderOf(queue[high - 1]) <= order) {
+    queue.push(this);
+  } else {
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      orderOf(queue[middle]) > order ? high = middle : low = middle + 1;
+    }
+
+    queue.splice(low, 0, this);
   }
 
-  index === queue.length ? queue.push(this) : queue.splice(index, 0, this);
   if (!scheduled) {
     scheduled = true;
     queueMicrotask(runQueue);
@@ -97,7 +112,7 @@ export function queueWatcher(this: OrderedWatcher): void {
  * @param argument - Its argument.
  */
 export function queueUpdate<Argument>(update: QueuedUpdate<Argument>, argument: Argument): void {
-  queue.push(update, argument);
+  sorted = queue.push(update, argument);
   if (!scheduled) {
     scheduled = true;
     queueMicrotask(runQueue);
@@ -131,14 +146,13 @@ function runQueue(): void {
 }
 
 /**
- * Returns the creation number of the effect of an entry of the queue: 0 for an update and its argument, which no watcher
- * passes before.
+ * Returns the creation number of the effect of an entry of the queue.
  *
- * @param entry - The entry.
+ * @param entry - The entry, a watcher.
  * @returns The number.
  */
 function orderOf(entry: unknown): number {
-  return (entry as OrderedWatcher | null | undefined)?.[ORDER] ?? 0;
+  return (entry as OrderedWatcher)[ORDER];
 }
 
 /**
@@ -164,6 +178,6 @@ function runWatcher(watcher: Signal.subtle.Watcher): void {
  */
 function resetQueue(): void {
   queue.length = 0;
-  position = 0;
+  position = sorted = 0;
   scheduled = false;
 }
