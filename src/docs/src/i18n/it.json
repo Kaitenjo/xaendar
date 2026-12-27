@@ -1974,7 +1974,7 @@
         },
         "table": {
           "title": "Tabelle",
-          "p1": "In una tabella l’elemento che contiene le righe è il <code>&lt;tbody&gt;</code>. Le colonne prendono la larghezza dalle righe in vista: <code>table-layout: fixed</code> le tiene ferme mentre si scorre.",
+          "p1": "In una tabella l’elemento che contiene le righe è il <code>&lt;tbody&gt;</code>. Le colonne prendono la larghezza dalle righe in vista: <code>table-layout: fixed</code> le tiene ferme mentre si scorre. Il riquadro con <code>overflow-x: auto</code> attorno a una tabella larga cresce con lei: le righe seguono la pagina, o ciò che scorre intorno al riquadro.",
           "p2": "<code>aria-rowcount</code> e <code>aria-rowindex</code> contano ogni riga della tabella, compresa quella dell’intestazione."
         },
         "css": {

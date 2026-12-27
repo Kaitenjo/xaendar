@@ -1974,7 +1974,7 @@
         },
         "table": {
           "title": "Tables",
-          "p1": "In a table the element holding the rows is the <code>&lt;tbody&gt;</code>. The columns take the width of the rows in view: <code>table-layout: fixed</code> keeps them still while scrolling.",
+          "p1": "In a table the element holding the rows is the <code>&lt;tbody&gt;</code>. The columns take the width of the rows in view: <code>table-layout: fixed</code> keeps them still while scrolling. The box with <code>overflow-x: auto</code> around a wide table grows with it: the rows follow the page, or what scrolls around the box.",
           "p2": "<code>aria-rowcount</code> and <code>aria-rowindex</code> count every row of the table, the one of the header included."
         },
         "css": {

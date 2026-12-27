@@ -161,6 +161,10 @@ export class RowsViewport implements RowScroller {
       this._target = undefined;
     }
 
+    if (type === 'resize') {
+      this._listen(this._window!);
+    }
+
     this._update();
   }
 
@@ -176,19 +180,23 @@ export class RowsViewport implements RowScroller {
   }
 
   /**
-   * Listens to what scrolls, once the list is in the document.
+   * Listens to what scrolls, once the list is in the document. It is looked for again each time the items or the view
+   * change: an element around the list may have grown with it, leaving the scroll to the one above.
    *
    * @param window - The part of the list rendered.
    */
   private _listen(window: VirtualWindow): void {
-    if (this._scroller) {
+    // Before: the room of the rows not rendered tells what grew with the list
+    adoptSpacerSheet(this._element);
+    const found = findScroller(this._element);
+    const scroller = found ?? document.documentElement;
+    if (scroller === this._scroller) {
       return;
     }
 
-    adoptSpacerSheet(this._element);
-    const scroller = findScroller(this._element);
-    this._page = !scroller;
-    this._scroller = scroller ?? document.documentElement;
+    this.release();
+    this._page = !found;
+    this._scroller = scroller;
     (this._page ? document : this._scroller).addEventListener('scroll', this, { passive: true });
     addEventListener('resize', this);
     this._observer ??= new ResizeObserver(() => this._resize());
@@ -327,6 +335,7 @@ export class RowsViewport implements RowScroller {
     this._frame = 0;
     if (this._stale) {
       this._stale = false;
+      this._listen(this._window!);
       this._update();
     }
 

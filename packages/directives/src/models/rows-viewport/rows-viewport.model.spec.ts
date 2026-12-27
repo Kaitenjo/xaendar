@@ -101,10 +101,12 @@ async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'pag
   const heightOf = (item: number) => (heights.get(item) ?? 10);
   Object.defineProperty(scroller, 'scrollTop', { configurable: true, get: () => state.scrollTop, set: (top: number) => state.scrollTop = top });
   Object.defineProperty(scroller, 'clientHeight', { configurable: true, get: () => state.shown ? state.height : 0 });
-  const scrollBy = vi.fn(({ top }: ScrollToOptions) => {
+  const contentHeight = () => {
     const { before, after } = window.room();
-    const rows = Array.from(list.children, row => heightOf(Number(row.textContent)) + gap).reduce((sum, height) => sum + height, 0);
-    state.scrollTop = Math.max(0, Math.min(state.scrollTop + top!, before + rows + after + 10 - state.height));
+    return before + Array.from(list.children, row => heightOf(Number(row.textContent)) + gap).reduce((sum, height) => sum + height, 0) + after + 10;
+  };
+  const scrollBy = vi.fn(({ top }: ScrollToOptions) => {
+    state.scrollTop = Math.max(0, Math.min(state.scrollTop + top!, contentHeight() - state.height));
   });
   Object.assign(scroller, { scrollBy });
   vi.stubGlobal('innerHeight', state.height);
@@ -112,7 +114,7 @@ async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'pag
   const top = by === 'page' ? 0 : 100;
   view.getBoundingClientRect = () => box(top, 100);
   const edge = () => by === 'itself' ? top : top - state.scrollTop;
-  list.getBoundingClientRect = () => box(edge(), 1);
+  list.getBoundingClientRect = () => box(edge(), by === 'itself' ? 100 : contentHeight());
   list.getClientRects = () => (state.shown ? [box(0, 1)] : []) as unknown as DOMRectList;
   const render = effect(() => {
     const rows = window.rows();
@@ -146,7 +148,7 @@ async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'pag
     const row = [...list.children].find(({ textContent }) => textContent === String(item));
     return row && row.getBoundingClientRect().top - top;
   };
-  return { heights, items, list, placeOf, scroll, scrollBy, scroller, state, view, viewport, window, shown: () => Array.from(list.children, row => Number(row.textContent)) };
+  return { contentHeight, heights, items, list, placeOf, scroll, scrollBy, scroller, state, view, viewport, window, shown: () => Array.from(list.children, row => Number(row.textContent)) };
 }
 
 /**
@@ -197,6 +199,37 @@ describe('RowsViewport', () => {
     expect(shown()).toEqual(range(0, 5));
     await resize();
     expect(frames).toEqual([]);
+  });
+
+  it.each(['items', 'window', 'view'])('follows the page once an element around the list grew with it, told by the change of its %s', async told => {
+    const { contentHeight, items, list, scroll, shown, view, viewport, window } = await setup({ by: 'page', count: 5 });
+    view.style.overflowY = 'auto';
+    let grown = told === 'items';
+    Object.defineProperty(view, 'clientHeight', { get: () => grown ? contentHeight() : 60 });
+    const change = async (next: number[]) => {
+      items.set(next);
+      viewport.follow(window as unknown as VirtualWindowType);
+      await settle();
+    };
+    await change(range(0, 5));
+    expect(observers[0].targets).toEqual(new Set([list, view]));
+
+    await change(range(0, 999));
+    if (!grown) {
+      expect(observers[0].targets).toEqual(new Set([list, view]));
+      grown = true;
+      if (told === 'window') {
+        dispatchEvent(new Event('resize'));
+        await settle();
+      } else {
+        await resize();
+        await frame();
+      }
+    }
+
+    expect(observers[0].targets).toEqual(new Set([list, document.documentElement]));
+    await scroll(505);
+    expect(shown()).toEqual(range(50, 60));
   });
 
   it('keeps the rows it has while the list is not laid out', async () => {

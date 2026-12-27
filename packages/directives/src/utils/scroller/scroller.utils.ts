@@ -12,12 +12,32 @@ const SCROLLS = /^(auto|scroll|overlay)$/;
  */
 export function findScroller(element: Element): Element | null {
   for (let current: Element | null = element; current && current !== document.body && current !== document.documentElement; current = parentOf(current)) {
-    if (SCROLLS.test(getComputedStyle(current).overflowY)) {
+    if (SCROLLS.test(getComputedStyle(current).overflowY) && !growsWith(current, element)) {
       return current;
     }
   }
 
   return null;
+}
+
+/**
+ * Tells what is higher than the window and shows an element whole without scrolling: it grew with it, as the box of a wide
+ * table does, whose `overflow-y` is `auto` only because CSS wants it so with its `overflow-x`, and something around it
+ * scrolls. The end of the element is read, and not `scrollHeight`, which a menu opened in the last row makes higher.
+ *
+ * @param scroller - What may scroll the element: the element itself, or one around it.
+ * @param element - The element.
+ * @returns `true` when it does.
+ */
+function growsWith(scroller: Element, element: Element): boolean {
+  const { clientHeight, clientTop, scrollHeight, scrollTop } = scroller;
+  if (clientHeight <= innerHeight) {
+    return false;
+  }
+
+  const end = scroller === element ? scrollHeight : element.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top - clientTop + scrollTop;
+  // `clientHeight` is rounded, the place of the end is not
+  return end < clientHeight + 1;
 }
 
 /**

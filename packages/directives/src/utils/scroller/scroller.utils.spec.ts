@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findScroller } from './scroller.utils';
 
 /**
@@ -11,8 +11,21 @@ function create(parent: Node, overflow = 'visible'): HTMLElement {
   return parent.appendChild(element);
 }
 
+/**
+ * Lays out an element, from the top of a window 500 px high.
+ */
+function layOut(element: Element, clientHeight: number, scrollHeight = clientHeight): void {
+  vi.stubGlobal('innerHeight', 500);
+  element.getBoundingClientRect = () => ({ top: 0, bottom: clientHeight }) as DOMRect;
+  Object.defineProperties(element, { clientHeight: { configurable: true, value: clientHeight }, scrollHeight: { configurable: true, value: scrollHeight } });
+}
+
 describe('findScroller', () => {
-  afterEach(() => document.body.replaceChildren());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.body.replaceChildren();
+    document.body.removeAttribute('style');
+  });
 
   it('finds the element itself, or the nearest one around it that scrolls', () => {
     const outer = create(document.body, 'scroll');
@@ -38,9 +51,33 @@ describe('findScroller', () => {
     expect(findScroller(slotted)).toBe(view);
   });
 
-  it('finds none when only the page scrolls, whatever the overflow of the body', () => {
+  it('leaves out an element grown with its content past the window, whose overflow is the one of its overflow-x', () => {
+    const outer = create(document.body, 'auto');
+    const wrapper = create(outer, 'auto');
+    const inner = create(wrapper);
+    layOut(inner, 20000);
+    // Something of the last row goes past it, as an open menu
+    layOut(wrapper, 20000, 20200);
+    expect(findScroller(inner)).toBe(outer);
+
+    // Higher than the window by its own height, or lower with everything in view
+    layOut(wrapper, 600, 20000);
+    expect(findScroller(inner)).toBe(wrapper);
+    layOut(inner, 500);
+    layOut(wrapper, 500);
+    expect(findScroller(inner)).toBe(wrapper);
+  });
+
+  it('leaves out the element itself when it grows with its rows', () => {
+    const list = create(document.body, 'auto');
+    layOut(list, 20000);
+    expect(findScroller(list)).toBeNull();
+    layOut(list, 600, 20000);
+    expect(findScroller(list)).toBe(list);
+  });
+
+  it('finds none when only the page scrolls, the one taking the overflow of the body included', () => {
     document.body.style.overflowY = 'auto';
     expect(findScroller(create(document.body))).toBeNull();
-    document.body.removeAttribute('style');
   });
 });
