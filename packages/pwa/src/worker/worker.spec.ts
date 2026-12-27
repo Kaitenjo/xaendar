@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkerConfig } from '../types/worker-config.type';
-import type { WorkerScope } from '../types/worker-scope.type';
+import type { WorkerClient, WorkerScope } from '../types/worker-scope.type';
 import { hash } from '../utils/build-files/build-files.utils';
 import { patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
 import { removeServiceWorker, runServiceWorker } from './index';
@@ -42,8 +42,8 @@ class FakeCaches {
 type Started = {
   scope: WorkerScope;
   send: (type: 'install' | 'activate') => Promise<unknown>;
-  ask: (url: string, init?: { method?: string, mode?: string, destination?: string, headers?: Record<string, string>, preload?: Response }) => Promise<Response> | undefined;
-  message: (data: unknown) => Promise<unknown[]>;
+  ask: (url: string, init?: { method?: string, mode?: string, destination?: string, headers?: Record<string, string>, preload?: Response, client?: string }) => Promise<Response> | undefined;
+  message: (data: unknown, client?: string) => Promise<unknown[]>;
 };
 
 /** The config of a worker, its files told by their URLs alone: the hashes are the ones of the build. */
@@ -57,6 +57,8 @@ let server: Record<string, () => Response>;
 let fetched: string[];
 let preload: string[];
 let languages: string[];
+/** The pages open with a worker, and the workers they started. */
+let clients: WorkerClient[];
 
 const text = (body: string, type = 'text/javascript', status = 200) => () => new Response(body, { status, headers: { 'content-type': type } });
 
@@ -68,15 +70,18 @@ function publish(path: string, body: string, type?: string): void {
 
 function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = true): Started {
   const listeners = new Map<string, (event: never) => void>();
+  // Of a worker the browser starts again
+  const active = { state: 'activated' };
   const scope = {
     location: { href: `${ORIGIN}${folder}service-worker.js` },
     navigator: { languages },
     caches: caches as unknown as CacheStorage,
     registration: {
+      active,
       navigationPreload: hasPreload ? { enable: async () => void preload.push('enable'), disable: async () => void preload.push('disable') } : undefined,
       unregister: vi.fn(async () => true)
     },
-    clients: { claim: vi.fn(async () => undefined) },
+    clients: { claim: vi.fn(async () => undefined), matchAll: async () => clients },
     skipWaiting: vi.fn(async () => undefined),
     fetch: async (request: Request | string) => {
       const { pathname } = new URL(typeof request === 'string' ? request : request.url);
@@ -95,23 +100,28 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
     scope,
     async send(type) {
       let done: Promise<unknown> | undefined;
+      // It takes over the pages once installed, before the browser sends `activate`
+      active.state = 'activating';
       listeners.get(type)!({ waitUntil: (promise: Promise<unknown>) => done = promise } as never);
-      return done;
+      await done;
+      active.state = type === 'activate' ? 'activated' : 'activating';
     },
-    ask(url, { method = 'GET', mode = 'cors', destination = '', headers = {}, preload: preloaded } = {}) {
+    ask(url, { method = 'GET', mode = 'cors', destination = '', headers = {}, preload: preloaded, client = 'new' } = {}) {
       let answer: Promise<Response> | undefined;
       listeners.get('fetch')!({
         request: { url: `${ORIGIN}${url}`, method, mode, destination, headers: new Headers(headers) },
+        clientId: client,
         preloadResponse: preloaded && Promise.resolve(preloaded),
         respondWith: (response: Promise<Response>) => answer = response
       } as never);
       return answer;
     },
-    async message(data) {
+    async message(data, client = 'new') {
       const replies = new Array<unknown>();
       let done: Promise<unknown> | undefined;
       listeners.get('message')!({
         data,
+        source: { id: client },
         ports: [{ postMessage: (reply: unknown) => replies.push(reply) }],
         waitUntil: (promise: Promise<unknown>) => done = promise
       } as never);
@@ -140,6 +150,7 @@ beforeEach(() => {
   fetched = [];
   preload = [];
   languages = ['fr', 'it-IT'];
+  clients = [];
   built = {};
   server = {};
   publish('/', 'page', 'text/html');
@@ -440,10 +451,116 @@ describe('runServiceWorker', () => {
     expect(await ask(first, 'main')).toEqual(['unknown']);
     const second = await release('2');
     expect(await ask(second, 'main')).toEqual(['same']);
-    expect(await ask(second, 'old')).toEqual(['older']);
     expect(await ask(second, 'old', 'gone')).toEqual(['unknown']);
+    expect(await ask(second, 'old')).toEqual(['older']);
     expect(await second.message({ type: 'mine' })).toEqual([]);
     expect(await second.message(undefined)).toEqual([]);
+  });
+});
+
+describe('the pages of the version before', () => {
+  const path = '/i18n/en.json';
+  const files = ['./', 'assets/main.js', 'i18n/en.json'];
+  const open = (id: string, url = '/', type = 'window') => void clients.push({ id, type, url: `${ORIGIN}${url}` });
+  const compare = async (worker: Started, id: string, ...scripts: string[]) => (await worker.message({ type: 'pwa:version', scripts: scripts.map(script => `${ORIGIN}${script}`) }, id))[0];
+  const restart = (version: string, options: Options = { files }) => start(scope => runServiceWorker(scope, config(version, options)));
+
+  /** Releases a version whose translations are its own. */
+  const releaseWith = (version: string, options: Options = {}): Promise<Started> => {
+    publish(path, version, 'application/json');
+    return release(version, { files, ...options });
+  };
+
+  it('keep the files of the public folder, whose names do not change', async () => {
+    await releaseWith('1');
+    open('page', '/orders/3?all');
+    open('worker', '/assets/worker.js', 'worker');
+    let worker = await releaseWith('2');
+    for (let started = 0; started < 2; started++) {
+      expect(await read(worker.ask(path, { client: 'page' }))).toBe('1');
+      expect(await read(worker.ask(path, { client: 'worker' }))).toBe('1');
+      expect(await read(worker.ask(path))).toBe('2');
+      // With the browser stopping it meanwhile
+      worker = restart('2');
+    }
+
+    // One the browser removed
+    caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}${path}`);
+    expect(await read(worker.ask(path, { client: 'page' }))).toBe('2');
+  });
+
+  it('are told of the new version when their scripts did not change', async () => {
+    await releaseWith('1');
+    open('page');
+    const worker = await releaseWith('2');
+    expect(await compare(worker, 'page', '/assets/main.js')).toBe('older');
+    expect(await compare(worker, 'new', '/assets/main.js')).toBe('same');
+  });
+
+  it.each([
+    ['ask for a file', async (worker: Started) => expect(await read(worker.ask(path, { client: 'page' }))).toBe('1')],
+    ['ask which version they are of', async (worker: Started) => expect(await compare(worker, 'page', '/assets/main.js')).toBe('older')]
+  ])('are known when they %s before the browser sends `activate`', async (_, ask) => {
+    await releaseWith('1');
+    open('page');
+    publish(path, '2', 'application/json');
+    const worker = start(scope => runServiceWorker(scope, config('2', { files })));
+    await worker.send('install');
+    await ask(worker);
+    await worker.send('activate');
+    await ask(worker);
+    await ask(restart('2'));
+  });
+
+  it('are not the ones loaded without a worker, taken over by this one', async () => {
+    await releaseWith('1');
+    publish(path, '2', 'application/json');
+    const worker = start(scope => runServiceWorker(scope, config('2', { files })));
+    vi.mocked(worker.scope.clients.claim).mockImplementation(async () => open('hard'));
+    await worker.send('install');
+    await worker.send('activate');
+    expect(await compare(worker, 'hard', '/assets/main.js')).toBe('same');
+    expect(await read(worker.ask(path, { client: 'hard' }))).toBe('2');
+  });
+
+  it('are not the ones the server answered, which may be of this version', async () => {
+    const options: Options = { serverPaths: [patternToRegExp('admin/**')], excludedPages: ['help/'] };
+    await releaseWith('1', options);
+    for (const url of ['/admin/users', '/help/', '/users/john.doe']) {
+      open(url, url);
+    }
+
+    clients.push({ id: 'frame', type: 'window', url: 'about:srcdoc' });
+    const worker = await releaseWith('2', options);
+    for (const { id } of clients) {
+      expect(await read(worker.ask(path, { client: id }))).toBe('2');
+    }
+  });
+
+  it('are, among the ones of a server, the ones with its scripts, once they ask', async () => {
+    const options: Options = { files: files.slice(1), pages: 'network' };
+    await releaseWith('1', options);
+    open('old');
+    open('new');
+    publish('/assets/next.js', 'next');
+    const next: Options = { files: ['assets/next.js', 'i18n/en.json'], pages: 'network' };
+    const worker = await releaseWith('2', next);
+    expect(await compare(worker, 'new', '/assets/next.js')).toBe('same');
+    expect(await compare(worker, 'old', '/assets/main.js')).toBe('older');
+    for (const started of [worker, restart('2', next)]) {
+      expect(await read(started.ask(path, { client: 'new' }))).toBe('2');
+      expect(await read(started.ask(path, { client: 'old' }))).toBe('1');
+    }
+  });
+
+  it('are the ones of this version again when a release goes back to it', async () => {
+    await releaseWith('1');
+    open('first');
+    await releaseWith('2');
+    open('second');
+    const worker = await releaseWith('1');
+    expect(await read(worker.ask(path, { client: 'first' }))).toBe('1');
+    expect(await read(worker.ask(path, { client: 'second' }))).toBe('2');
   });
 });
 

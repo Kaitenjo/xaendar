@@ -1,6 +1,6 @@
 import type { PageVersion } from '../types/page-version.type';
 import type { WorkerConfig } from '../types/worker-config.type';
-import type { WorkerScope } from '../types/worker-scope.type';
+import type { WorkerClient, WorkerScope } from '../types/worker-scope.type';
 
 /**
  * What the names of the caches start with, followed by the path of the application and the version: several applications, or
@@ -12,6 +12,12 @@ const PREFIX = 'pwa';
  * The entry of a cache listing the hash of each file it holds, by URL.
  */
 const LIST = 'pwa-files';
+
+/**
+ * The entry of a cache listing the pages opened with the version before, by the id of their client: the browser stops the worker, and
+ * starts it again, while they are open.
+ */
+const OLDER_PAGES = 'pwa-older-pages';
 
 /**
  * How the files are looked up: a server answering with `Vary` tells how it negotiates, not another content.
@@ -28,9 +34,9 @@ type StoredVersion = {
   readonly key: string;
   readonly cache: Cache;
   /**
-   * The hash of each of its files, by URL.
+   * Its entry {@link LIST}, read only by who needs it: long in a large application, and a request needs the cache alone.
    */
-  readonly files: Readonly<Record<string, string>>;
+  readonly list: Response;
 };
 
 /**
@@ -49,11 +55,13 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   const prefix = cachePrefix(base);
   const name = `${prefix}${version}`;
   const listUrl = new URL(LIST, base).href;
+  const olderPagesUrl = new URL(OLDER_PAGES, base).href;
   const files = new Map(Object.entries(hashes).map(([url, hash]) => [new URL(url, base).href, hash]));
   const folders = assets.map(folder => new URL(folder, base).href);
   const offlineUrl = offline && new URL(offline, base).href;
   const excluded = new Set(excludedPages.map(url => new URL(url, base).href));
   const patterns = serverPaths.map(pattern => new RegExp(pattern));
+  let olderPages: Promise<Set<string>> | undefined;
 
   /**
    * Lists the caches made before the one of this version, from the oldest: a later one is of a version being installed.
@@ -76,7 +84,7 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       const cache = await caches.open(key);
       const list = await cache.match(listUrl);
       if (list) {
-        return { key, cache, files: await list.json() };
+        return { key, cache, list };
       }
     }
 
@@ -114,6 +122,64 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
   };
 
   /**
+   * Finds what answers the navigation to a URL.
+   *
+   * @param url - The URL, without its query.
+   * @returns The page of the application, and whether the server is asked first; `undefined` when only the server answers.
+   */
+  const findAnswer = (url: string): { readonly file: string, readonly asksServer: boolean } | undefined => {
+    const path = url.slice(base.length).replace(/\/$/, '');
+    if (pages === 'network' || !url.startsWith(base) || patterns.some(pattern => pattern.test(path))) {
+      return undefined;
+    }
+
+    const file = findPage(url);
+    // A path like the one of a file (`report.pdf`) may be one the build does not know
+    return excluded.has(file) ? undefined : { file, asksServer: !files.has(file) || (file !== url && /\.[^/]*$/.test(path)) };
+  };
+
+  /**
+   * Reads the pages opened with the version before the one of a cache.
+   *
+   * @param cache - The cache.
+   * @returns The ids of their clients.
+   */
+  const readOlderPages = async (cache: Cache): Promise<Set<string>> => new Set<string>(await (await cache.match(olderPagesUrl))?.json());
+
+  /**
+   * Finds the pages opened with the version before, once this one took them over: the ones its worker answered. A page of the server
+   * may be of this version already, and tells by its scripts (see `compare`).
+   *
+   * @returns The ids of their clients.
+   */
+  const findOlderPages = async (): Promise<Set<string>> => {
+    const previous = await findPrevious();
+    // Of a version before that one, maybe this very one when a release goes back to it
+    const others = previous && await readOlderPages(previous.cache);
+    const isOlder = ({ id, type, url }: WorkerClient): boolean => !others?.has(id)
+      && (type === 'window' ? findAnswer(toBuildUrl(new URL(url)))?.asksServer === false : pages === 'shell');
+    // Only the clients with a worker: one loaded without it, past the caches, is of the version of the server
+    return new Set((await scope.clients.matchAll({ type: 'all' })).filter(isOlder).map(({ id }) => id));
+  };
+
+  /**
+   * Gives the pages opened with the version before this one: found by the first event after this one took them over, then read by a
+   * worker started again. N.B. The first may be a request or a message: Chromium sends `activate` a second later.
+   *
+   * @returns The ids of their clients.
+   */
+  const getOlderPages = (): Promise<Set<string>> =>
+    olderPages ??= scope.registration.active?.state === 'activated' ? caches.open(name).then(readOlderPages) : findOlderPages();
+
+  /**
+   * Stores the pages opened with the version before.
+   *
+   * @param ids - The ids of their clients.
+   */
+  const saveOlderPages = async (ids: ReadonlySet<string>): Promise<void> =>
+    (await caches.open(name)).put(olderPagesUrl, new Response(JSON.stringify(Array.from(ids))));
+
+  /**
    * Finds the page an application with none at its root opens at, when the server, which would tell, cannot be reached: the one of
    * a language of the user, else the first.
    *
@@ -146,10 +212,11 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     // What an installation interrupted left, or this very version before the one a release took back
     await caches.delete(name);
     const previous = await findPrevious();
+    const known: Partial<Record<string, string>> = await previous?.list.json() ?? {};
     const cache = await caches.open(name);
     try {
       await Promise.all(Array.from(files, async ([url, hash]) => {
-        const copy = previous?.files[url] === hash ? await previous.cache.match(url, MATCH) : undefined;
+        const copy = known[url] === hash ? await previous?.cache.match(url, MATCH) : undefined;
         await cache.put(url, copy ?? await download(scope, url, hash));
       }));
       // Response.json() is missing in Safari 16
@@ -166,40 +233,55 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
    * Removes the versions before the previous one, and the ones never stored whole, then takes over the pages.
    */
   const activate = async (): Promise<void> => {
+    // Before taking over the pages loaded without a worker, which are none of them
+    const older = await getOlderPages();
     const previous = await findPrevious();
     await Promise.all((await listEarlier()).filter(key => key !== previous?.key).map(key => caches.delete(key)));
     const { navigationPreload } = scope.registration;
     // The page is asked for while the worker starts, when it only passes it on
     await (offlineUrl ? navigationPreload?.enable() : navigationPreload?.disable());
     await scope.clients.claim();
+    await saveOlderPages(older);
   };
 
   /**
-   * Compares the version of a page with this one.
+   * Compares the version of a page with this one. A page of the server found older gets the files of its version from now on.
    *
+   * @param id - The id of the client of the page.
    * @param scripts - The URLs of the modules of the page.
    * @returns Which one the page is of.
    */
-  const compare = async (scripts: readonly string[]): Promise<PageVersion> => {
+  const compare = async (id: string, scripts: readonly string[]): Promise<PageVersion> => {
+    const older = await getOlderPages();
+    if (older.has(id)) {
+      return 'older';
+    }
+
     const urls = scripts.map(url => toBuildUrl(new URL(url)));
     if (urls.every(url => files.has(url))) {
       return 'same';
     }
 
-    const previous = await findPrevious();
-    return previous && urls.every(url => url in previous.files) ? 'older' : 'unknown';
+    const previous: object | undefined = await (await findPrevious())?.list.json();
+    if (!previous || !urls.every(url => url in previous)) {
+      return 'unknown';
+    }
+
+    older.add(id);
+    await saveOlderPages(older);
+    return 'older';
   };
 
   scope.addEventListener('install', event => event.waitUntil(install()));
   scope.addEventListener('activate', event => event.waitUntil(activate()));
   scope.addEventListener('message', event => {
-    const { data, ports } = event;
+    const { data, ports, source } = event;
     if (data?.type === 'pwa:version') {
-      event.waitUntil(compare(data.scripts).then(answer => ports[0].postMessage(answer)));
+      event.waitUntil(compare(source.id, data.scripts).then(answer => ports[0].postMessage(answer)));
     }
   });
   scope.addEventListener('fetch', event => {
-    const { request } = event;
+    const { clientId, request } = event;
     if (request.method !== 'GET') {
       return;
     }
@@ -222,19 +304,14 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
         return;
       }
 
-      const path = url.slice(base.length).replace(/\/$/, '');
-      if (patterns.some(pattern => pattern.test(path))) {
+      const answer = findAnswer(url);
+      if (!answer) {
         return;
       }
 
-      const file = findPage(url);
-      if (excluded.has(file)) {
-        return;
-      }
-
+      const { file, asksServer } = answer;
       event.respondWith((async () => {
-        // A path like the one of a file (`report.pdf`) may be one the build does not know
-        if (!files.has(file) || (file !== url && /\.[^/]*$/.test(path))) {
+        if (asksServer) {
           try {
             return await scope.fetch(request);
           } catch {
@@ -257,12 +334,12 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       return;
     }
 
-    if (files.has(url)) {
-      event.respondWith((async () => await read(url) ?? scope.fetch(request))());
-    } else if (isBuilt(url, request.destination)) {
+    const isStored = files.has(url);
+    if (isStored || isBuilt(url, request.destination)) {
       event.respondWith((async () => {
-        const previous = await findPrevious();
-        return await previous?.cache.match(url, MATCH) ?? scope.fetch(request);
+        // The files of the public folder keep their names from a version to the next
+        const previous = !isStored || (await getOlderPages()).has(clientId) ? await findPrevious() : undefined;
+        return await previous?.cache.match(url, MATCH) ?? (isStored ? await read(url) : undefined) ?? scope.fetch(request);
       })());
     }
   });
