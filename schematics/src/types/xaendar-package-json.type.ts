@@ -40,6 +40,11 @@ export type XaendarPackageJson = PackageJson & {
      */
     install?: string | false;
     /**
+     * The lines of the example in TypeScript the `README.md` of the published package shows under the command, for a
+     * package that needs more than an import to start with: none by default.
+     */
+    usage?: string[];
+    /**
      * The module the command of the package runs (`xd`), relative to the package root: built beside the entry, which it
      * imports once it has checked the version of Node, and named by the `bin` of the published package, not its `exports`.
      */

@@ -21,7 +21,23 @@
   "author": "Kaitenjo",
   "type": "module",
   "xaendar": {
-    "target": "browser"
+    "target": "browser",
+    "install": "npm install @xaendar/reactivity @xaendar/signals",
+    "usage": [
+      "import { computed, effect, signal } from '@xaendar/reactivity';",
+      "import { loadSignals } from '@xaendar/signals';",
+      "",
+      "// Once, before the first signal is created",
+      "loadSignals();",
+      "",
+      "const count = signal(0);",
+      "const double = computed(() => count() * 2);",
+      "",
+      "// Runs at once, then again whenever a signal it read changes",
+      "effect(() => console.log(`${count()} × 2 = ${double()}`));",
+      "",
+      "count.update(value => value + 1);"
+    ]
   },
   "dependencies": {
     "@xaendar/signals": "1.5.2",

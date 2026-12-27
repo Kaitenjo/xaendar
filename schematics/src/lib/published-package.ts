@@ -130,17 +130,23 @@ function readNodeRange(pkg: XaendarPackageJson): string | undefined {
 }
 
 /**
- * Creates the `README.md` npm shows as the page of a package: what it does, how to install it, where it is documented.
+ * Creates the `README.md` npm shows as the page of a package: what it does, how to install it, how to start with it for
+ * a package that says it (`xaendar.usage`), where it is documented.
  *
  * @param projectName - The folder name of the project (e.g. `"compiler"`).
  * @param pkg - The `package.json` of the project.
  * @returns The content of the file.
  */
-function createReadme(projectName: string, pkg: XaendarPackageJson): string {
-  const declared = pkg.xaendar?.install;
+export function createReadme(projectName: string, pkg: XaendarPackageJson): string {
+  const { install: declared, usage } = pkg.xaendar ?? {};
   const install = declared ?? `npm install ${pkg.name}`;
   // The ones a project adds to the ones it has: npm refuses the last version next to older ones, whose exact peers it is not
   const version = declared === undefined ? `The packages of Xaendar work together only at the same version. In a project that has some already, install this one at theirs, \`${install}@<version>\` (\`npx --no xd add\` does it in a project of the \`xd\` CLI), or update them all first with \`npx @xaendar/cli@latest update\`.
+
+` : '';
+  const example = usage ? `\`\`\`ts
+${usage.join('\n')}
+\`\`\`
 
 ` : '';
   return `# ${pkg.name}
@@ -149,7 +155,7 @@ ${pkg.description}.
 
 ${install ? `\`\`\`bash\n${install}\n\`\`\`` : 'The packages of Xaendar that need it install it: there is no need to add it to a project.'}
 
-${version}- [Documentation](${pkg.homepage})
+${example}${version}- [Documentation](${pkg.homepage})
 - [Source](https://github.com/Kaitenjo/xaendar/tree/main/packages/${projectName})
 - [Changelog](${DOCS_ORIGIN}reference/changelog)
 - [Issues](https://github.com/Kaitenjo/xaendar/issues)
