@@ -1509,6 +1509,43 @@ describe('CustomElement', () => {
     });
   });
 
+  describe('adoptedCallback', () => {
+    // happy-dom keeps the stylesheets of a shadow root whose document changes: emptied here, as the browser does
+    const adopt = (element: TestElement) => {
+      element.shadowRoot!.adoptedStyleSheets = [];
+      (element as unknown as { adoptedCallback(): void }).adoptedCallback();
+    };
+
+    it('adopts again the stylesheets of an element going into another document, suspended or moved by the framework, once it has rendered', () => {
+      const own = new CSSStyleSheet();
+      const element = create(createContext(), own);
+      adopt(element);
+      expect(element.shadowRoot!.adoptedStyleSheets).toEqual([]);
+
+      document.body.appendChild(element);
+      adopt(element);
+      expect(element.shadowRoot!.adoptedStyleSheets).toEqual([own]);
+      element.remove();
+      adopt(element);
+      expect(element.shadowRoot!.adoptedStyleSheets).toEqual([own]);
+
+      document.body.appendChild(element);
+      destroy(element);
+      adopt(element);
+      expect(element.shadowRoot!.adoptedStyleSheets).toEqual([]);
+    });
+
+    it('adopts nothing for an element without stylesheets', () => {
+      const element = create(createContext());
+      document.body.appendChild(element);
+
+      adopt(element);
+
+      expect(element.shadowRoot!.adoptedStyleSheets).toEqual([]);
+      destroy(element);
+    });
+  });
+
   describe('connectedMoveCallback', () => {
     it('keeps the render and the effects of an element moved with moveBefore, running no hook', async () => {
       const onInit = vi.fn();

@@ -731,6 +731,21 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
+   * Called by the browser engine when the element, or one holding it, goes into another document, before its connection
+   * there: the browser empties the stylesheets its shadow root adopted, which are the ones of a document. A component
+   * keeping its render, suspended by the move or moved by the framework, adopts its own again, in the new document (see
+   * `adoptStyleSheets`), as it does when it goes back; one still to render adopts them as it renders.
+   */
+  private adoptedCallback(): void {
+    if (this._root && (this._state === 'suspended' || this._state === 'rendered')) {
+      const styleSheets = _getRender(this.constructor)?.styleSheets;
+      if (styleSheets) {
+        adoptStyleSheets(this._root, styleSheets);
+      }
+    }
+  }
+
+  /**
    * Connects the element, see {@link connectedCallback}.
    *
    * @throws When no render function is registered for this component class, when a field of the component has the name

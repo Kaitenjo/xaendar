@@ -11,9 +11,9 @@ const copies = new WeakMap<Document, WeakMap<CSSStyleSheet, CSSStyleSheet>>();
  *
  * A stylesheet is adopted only in the document it was constructed in, the one the module of the component was loaded
  * in, or the browser throws: a component moved into another document (a same-origin `<iframe>`, a popup, a
- * Picture-in-Picture window), rendered again there, adopts copies of its stylesheets constructed in that document, once
- * per document, holding the rules the stylesheets held then. A document without window, which constructs no
- * stylesheet, adopts none.
+ * Picture-in-Picture window), whose shadow root the browser empties of them, adopts copies of its stylesheets
+ * constructed in that document, once per document, holding the rules the stylesheets held then. A document without
+ * window, which constructs no stylesheet, adopts none.
  *
  * @param root - The shadow root of the component.
  * @param own - The stylesheets of the component.
