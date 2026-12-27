@@ -1,5 +1,6 @@
 import { CSS_UNITS, toCssPropertyName } from '@xaendar/internals';
 import type { NoArgsFunction } from '@xaendar/types';
+import { CLASS_PREFIX, findClassNameEnd } from '../../../lexer/utils/class-name/class-name.utils';
 import type { AttributeToken } from '../../../lexer/types/tokens/attribute-token.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import type { ASTNode } from '../../types/ast.type';
@@ -10,11 +11,6 @@ import type { ConditionalBindingNode } from '../../types/nodes/conditional-bindi
 import type { PartBindingNode } from '../../types/nodes/part-binding-node.type';
 import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type';
 import { parseAttribute } from '../parse-attribute/parse-attribute.state';
-
-/**
- * The prefix of a class binding, `class.active`.
- */
-const CLASS_PREFIX = 'class.';
 
 /**
  * The prefix of a style binding, `style.color`, `style.width.px`, `style.--accent`.
@@ -30,11 +26,6 @@ const PART_PREFIX = 'part.';
  * Matches the name of a part `exportparts` can forward: no whitespace, `,` nor `:`, nor brackets.
  */
 const PART_NAME_RE = /^[^\s[\],:]+$/;
-
-/**
- * Matches the name of a class: no whitespace, which `classList` rejects, nor brackets.
- */
-const CLASS_NAME_RE = /^[^\s[\]]+$/;
 
 /**
  * Matches the name of a style property and its unit, if any: `width` and `px` in `width.px`, `width` and `%` in
@@ -98,7 +89,7 @@ export function parseStylingBinding(cursor: ParserCursor, parseNode: NoArgsFunct
 
   const isClass = name.startsWith(CLASS_PREFIX);
   const key = name.slice(isClass ? CLASS_PREFIX.length : STYLE_PREFIX.length);
-  if (isClass && !CLASS_NAME_RE.test(key)) {
+  if (isClass && (!key || findClassNameEnd(key, 0) < key.length)) {
     throw new Error(`${name} names no class: write class. followed by the name of the class, e.g. class.active="{ expression }"`, { cause: nameSpan });
   }
 

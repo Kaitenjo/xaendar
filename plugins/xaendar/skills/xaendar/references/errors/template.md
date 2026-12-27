@@ -283,7 +283,7 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 ### `[Parser] class. names no class: write class. followed by the name of the class, e.g. class.active="{ expression }"`
 
-- **Cause:** A class binding without the name of the class after class., or with whitespace or brackets in it.
+- **Cause:** A class binding without the name of the class after class., or with a bracket the name does not close, or closes without opening it (class.w-[12px).
 - **Fix:** Write the name of the class after the dot, class.active="{ … }", or bind the whole string with class="{ … }".
 
 ### `[Parser] attr.class cannot be written: class is merged with the directives and the component writing it, bound with class="…" and class.name="{ expression }"`

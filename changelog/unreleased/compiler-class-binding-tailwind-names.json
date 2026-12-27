@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler", "vscode-client"],
+  "en": "A class binding takes the names of Tailwind and UnoCSS holding `/`, brackets and what they contain, such as `class.w-1/2`, `class.text-[12px]`, `class.[&>p]:mt-4` or `class.bg-(--accent)`: they were errors about a tag to close, an event or a missing name.",
+  "it": "Un binding di classe accetta i nomi di Tailwind e UnoCSS con `/`, parentesi e quello che contengono, come `class.w-1/2`, `class.text-[12px]`, `class.[&>p]:mt-4` o `class.bg-(--accent)`: erano errori su un tag da chiudere, un evento o un nome mancante."
+}

@@ -29,6 +29,10 @@ describe('highlight', () => {
     expect(highlight(code, lang).replace(/<\/?span[^>]*>/g, '')).not.toMatch(/<|>/);
   });
 
+  it('highlights the whole name of a class binding, with what the name of a class holds', () => {
+    expect(tokens(highlight('<p class.[&>p]:w-1/2="{ on() }" class.w-[calc(1px+2%)]="{ on() }"/>', 'html')).filter(token => token.startsWith('attr:'))).toEqual(['attr:class.[&>p]:w-1/2', 'attr:class.w-[calc(1px+2%)]']);
+  });
+
   it('highlights TypeScript', () => {
     expect(tokens(highlight(`@Property() public accessor n = signal<number>(1); // x\nconst s = 'a';\nthis.items.update(x => x);`, 'ts'))).toEqual([
       'dec:@Property', 'br1:(', 'br1:)', 'kw:public', 'kw:accessor', 'var:n', 'op:=', 'fn:signal', 'br1:<', 'prim:number', 'br1:>', 'br1:(',

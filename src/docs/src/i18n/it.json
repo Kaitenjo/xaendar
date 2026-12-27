@@ -3979,7 +3979,7 @@
         },
         "togglingAClass": {
           "title": "Attivare una classe",
-          "p1": "<code>class.nome=\"{ espressione }\"</code> dà all’elemento la classe <code>nome</code> finché il valore dell’espressione è truthy, e gliela toglie altrimenti. Il valore può essere di qualsiasi tipo. Funziona sugli elementi nativi, sui tag dei componenti, dove la classe va sull’elemento stesso, e dentro i <a href=\"/it/templates/conditional-bindings\">binding condizionali</a>, dove la classe viene tolta quando il suo ramo non è più selezionato. Dopo il punto va qualsiasi nome di classe senza spazi, <code>class.is-active</code> compreso.",
+          "p1": "<code>class.nome=\"{ espressione }\"</code> dà all’elemento la classe <code>nome</code> finché il valore dell’espressione è truthy, e gliela toglie altrimenti. Il valore può essere di qualsiasi tipo. Funziona sugli elementi nativi, sui tag dei componenti, dove la classe va sull’elemento stesso, e dentro i <a href=\"/it/templates/conditional-bindings\">binding condizionali</a>, dove la classe viene tolta quando il suo ramo non è più selezionato. Dopo il punto va qualsiasi nome di classe senza spazi, compresi quelli di Tailwind: <code>class.is-active</code>, <code>class.w-1/2</code>, <code>class.[&amp;&gt;p]:mt-4</code>. Fa eccezione un nome che contiene virgolette doppie, un <code>&lt;</code> o, fuori dalle sue parentesi, un altro carattere che ha un significato nei tag, come <code>=</code> o <code>&gt;</code>: passalo con <a href=\"/it/directives/class\"><code>@@class</code></a>.",
           "example1": "Un attributo class legato e due binding di classe",
           "p2": "I binding di classe e l’attributo <code>class</code> funzionano insieme, anche quando è legato: vengono fusi classe per classe, i binding di classe vincono sulla stringa, e vengono scritte solo le classi il cui valore cambia. Un binding con valore falsy toglie la sua classe anche quando <code>class</code> la elenca; uno che vale <code>null</code> o <code>undefined</code> non ha opinione, e lascia la classe alla stringa. Un binding di classe segue i signal che legge, come un attributo.",
           "p3": "<code>part.nome=\"{ espressione }\"</code> funziona allo stesso modo sulle parti dell’elemento, i nomi con cui <code>::part()</code> lo stilizza da fuori della sua shadow root: l’elemento ha la parte <code>nome</code> finché il valore è vero, fusa parte per parte con il suo attributo <code>part</code>, statico o legato. Il nome non contiene spazi, virgole né due punti, che <code>exportparts</code> non potrebbe inoltrare. Vedi <a href=\"/it/components/styling\">Stili</a>."
@@ -7692,7 +7692,7 @@
       "fix": "Togli le parentesi quadre: class.on=\"{ active() }\", style.width.px=\"{ width() }\", title=\"{ hint() }\"."
     },
     "[Parser] class. names no class: write class. followed by the name of the class, e.g. class.active=\"{ expression }\"": {
-      "cause": "Un binding di classe senza il nome della classe dopo class., o con spazi o parentesi quadre nel nome.",
+      "cause": "Un binding di classe senza il nome della classe dopo class., o con una parentesi che il nome non chiude, o che chiude senza averla aperta (class.w-[12px).",
       "fix": "Scrivi il nome della classe dopo il punto, class.active=\"{ … }\", oppure lega l’intera stringa con class=\"{ … }\"."
     },
     "[Parser] style.color sets the style property by the value of an expression: style.color=\"{expression}\"": {

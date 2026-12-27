@@ -276,6 +276,17 @@ describe('xaendar-template grammar', () => {
     expect(scopesOf(template, 'Item)/')).toContain('entity.name.type.ts');
   });
 
+  it.each(['active', 'w-1/2', 'text-[12px]', '[&>p]:mt-4', 'data-[state=open]:flex', 'w-[calc(100%-1rem)]', 'bg-(--accent)/50'])('colors the whole name of the class binding class.%s, and its value as an expression', name => {
+    const template = `<p class.${name}="{ on() }" title="x"></p>`;
+
+    for (const text of ['class.', name, name.slice(-1)]) {
+      expect(scopesOf(template, text)).toContain('entity.other.attribute-name.html');
+    }
+    expect(scopesOf(template, 'on()')).toContain('entity.name.function.ts');
+    expect(scopesOf(template, 'title')).toContain('entity.other.attribute-name.html');
+    expect(scopesOf(template, 'title')).toContain('meta.tag.html');
+  });
+
   it('colors the element refs, leaving the # of the values alone, and the declaration of a template with its parameters', () => {
     const template = '<input #field type="text" /><p data-color="#fde68a" href="#top">Issue #42, see fn(1)</p><template row(item: Item, index: number)></template>';
 

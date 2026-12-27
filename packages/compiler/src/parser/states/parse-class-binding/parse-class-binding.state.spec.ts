@@ -30,9 +30,18 @@ describe('parseStylingBinding', () => {
     expect(elseBranch.attributes.map(({ name }) => name)).toEqual(['title']);
   });
 
+  it.each(['w-1/2', 'bg-black/50', 'text-[12px]', '[&>p]:mt-4', 'md:w-[calc(100%-1rem)]', 'data-[state=open]:flex', "before:content-['x']", 'bg-(--accent)/50', '@md:flex', 'a[b]'])('parses the class %s of Tailwind', className => {
+    const template = `<div class.${className}="{on()}" @if (a()) { class.${className}-x="{on()}" } />`;
+    const [node] = parse(template);
+
+    expect(node.classBindings).toEqual([expect.objectContaining({ className, nameSpan: { start: 5, end: 11 + className.length } })]);
+    expect(node.conditionalBindings[0].branches[0].classBindings[0].className).toBe(`${className}-x`);
+  });
+
   it.each([
     ['an empty class name', '<div class.="{c}"></div>'],
-    ['a class name with brackets', '<div class.a[b]="{c}"></div>']
+    ['a class name with a bracket it does not close', '<div class.w-[12px="{c}"></div>'],
+    ['a class name closing a bracket it does not open', '<div class.a]b="{c}"></div>']
   ])('rejects %s', (_name, template) => {
     expect(() => parse(template)).toThrow('names no class: write class. followed by the name of the class, e.g. class.active="{ expression }"');
   });

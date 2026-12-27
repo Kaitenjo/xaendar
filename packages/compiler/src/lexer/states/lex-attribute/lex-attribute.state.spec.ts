@@ -180,4 +180,21 @@ describe('lexAttribute', () => {
   ])('throws on a character no attribute name can hold once the name has started, %j', (input, char) => {
     expect(() => lexAttribute(new LexerCursor(input), context)).toThrow(`${char} cannot be part of an attribute name`);
   });
+
+  it('reads the name of a class binding with what the name of a class holds', () => {
+    expect(lexAttribute(new LexerCursor('class.[&>p]:w-1/2="{on()}">'), context)).toEqual({
+      state: LexerState.INTERPOLATION,
+      pushState: true,
+      tokens: [{ type: TokenType.ATTRIBUTE, parts: ['class.[&>p]:w-1/2'] }]
+    });
+  });
+
+  it('ends the name of a class binding without value where the tag, the directive or the block closes', () => {
+    expect(lexAttribute(new LexerCursor('class.on/>'), context).tokens).toEqual([{ type: TokenType.ATTRIBUTE, parts: ['class.on'] }]);
+    expect(lexAttribute(new LexerCursor('class.on)'), directiveContext).state).toBe(LexerState.DIRECTIVE_BODY);
+  });
+
+  it('throws on an event written right after the name of a class binding', () => {
+    expect(() => lexAttribute(new LexerCursor('class.on(click)="a()">'), context)).toThrow('Unexpected \'(\' in attribute name');
+  });
 });

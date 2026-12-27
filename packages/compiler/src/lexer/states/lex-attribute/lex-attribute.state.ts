@@ -5,12 +5,15 @@ import { TokenType } from '../../types/token-type.enum';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type';
 import { describeNameChar, isForbiddenNameChar } from '../../utils/chars/chars.utils';
+import { CLASS_PREFIX, findClassNameEnd } from '../../utils/class-name/class-name.utils';
 import { resolveTagBodyState } from '../../utils/tag-body-state/tag-body-state.utils';
 
 /**
  * Consumes an attribute name and optional value from the current position,
  * transitioning back to TAG_BODY when a whitespace, `/`, or `>` is encountered.
  * If the attribute value is an interpolation, pushes the INTERPOLATION state.
+ * The name of a class binding holds what the name of a class does (`class.w-1/2`, `class.[&>p]:mt-4`): see
+ * `findClassNameEnd`.
  *
  * @param cursor - The lexer cursor positioned at the start of the attribute.
  * @param context - Unused lexer context.
@@ -23,7 +26,14 @@ export function lexAttribute(cursor: LexerCursor, context: LexerTransitionFuncti
   let read = true;
   let attribute = '';
   let retVal!: LexerTransitionFunctionReturnType;
-  
+
+  if (cursor.peekMatch(CLASS_PREFIX)) {
+    const start = cursor.currentChar.index + 1;
+    const end = findClassNameEnd(cursor.source, start + CLASS_PREFIX.length);
+    cursor.advance(end - start);
+    attribute = cursor.source.slice(start, end);
+  }
+
   while (read) {
     switch (cursor.peek()) {
       /*

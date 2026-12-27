@@ -205,6 +205,11 @@ const JSDOC_TAG_RE = /(?<=(?:^\/\*\*|\n[ \t]*\*?)[ \t]*)@[A-Za-z]+/g;
 const JSDOC_NAME_RE = /([ \t]+(?:\{[^}\n]*\}[ \t]+)?)([A-Za-z_$][\w$.]*)/y;
 
 /**
+ * The name of a class binding, with what the name of a class holds: `class.w-1/2`, `class.[&>p]:mt-4`.
+ */
+const CLASS_BINDING_RE = /^class\.(?:[^\s"'<>=(){}[\]/\\]|\/(?![\s>])|\[(?:[^\s"<[\]]|\[[^\s"<[\]]*\])*\]|(?<=-)\([^\s"<()]*\))+/;
+
+/**
  * Control-flow keywords of the template language, longest first.
  */
 const CONTROL_FLOW_RE = /^@(else if|if|else|for|empty|switch|case|default|hydrate|client|placeholder|try|catch|defer|await|loading|error|import|let|render)\b/;
@@ -1123,7 +1128,7 @@ function highlightTemplate(code: string): string {
           out = `${out}${token('str', match[0])}`;
         }
         handler = false;
-      } else if ((match = /^[^\s=>/()"{}]+/.exec(rest))) {
+      } else if ((match = CLASS_BINDING_RE.exec(rest)) || (match = /^[^\s=>/()"{}]+/.exec(rest))) {
         out = `${out}${token('attr', match[0])}`;
         handler = false;
       } else {

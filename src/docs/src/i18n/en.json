@@ -3979,7 +3979,7 @@
         },
         "togglingAClass": {
           "title": "Toggling a class",
-          "p1": "<code>class.name=\"{ expression }\"</code> gives the element the class <code>name</code> while the value of the expression is truthy, and takes it away otherwise. The value can be of any type. It works on native elements, on the tags of components, where the class goes on the element itself, and inside <a href=\"/en/templates/conditional-bindings\">conditional bindings</a>, where the class is taken away when its branch is no longer selected. Any class name without spaces follows the dot, <code>class.is-active</code> included.",
+          "p1": "<code>class.name=\"{ expression }\"</code> gives the element the class <code>name</code> while the value of the expression is truthy, and takes it away otherwise. The value can be of any type. It works on native elements, on the tags of components, where the class goes on the element itself, and inside <a href=\"/en/templates/conditional-bindings\">conditional bindings</a>, where the class is taken away when its branch is no longer selected. Any class name without spaces follows the dot, the ones of Tailwind included: <code>class.is-active</code>, <code>class.w-1/2</code>, <code>class.[&amp;&gt;p]:mt-4</code>. The exception is a name holding a double quote, a <code>&lt;</code> or, outside of its brackets, another character with a meaning in a tag, such as <code>=</code> or <code>&gt;</code>: give it with <a href=\"/en/directives/class\"><code>@@class</code></a>.",
           "example1": "A bound class attribute and two class bindings",
           "p2": "The class bindings and the <code>class</code> attribute work together, also when it is bound: they are merged class by class, the class bindings winning over the string, and only the classes whose value changes are written. A binding whose value is falsy takes its class away even when <code>class</code> lists it; one holding <code>null</code> or <code>undefined</code> has no opinion, and leaves the class to the string. A class binding follows the signals it reads, as an attribute does.",
           "p3": "<code>part.name=\"{ expression }\"</code> works the same way on the parts of the element, the names <code>::part()</code> styles it by from outside its shadow root: the element has the part <code>name</code> while the value is truthy, merged part by part with its <code>part</code> attribute, static or bound. The name holds no space, comma nor colon, which <code>exportparts</code> could not forward. See <a href=\"/en/components/styling\">Styling</a>."
@@ -7692,7 +7692,7 @@
       "fix": "Remove the brackets: class.on=\"{ active() }\", style.width.px=\"{ width() }\", title=\"{ hint() }\"."
     },
     "[Parser] class. names no class: write class. followed by the name of the class, e.g. class.active=\"{ expression }\"": {
-      "cause": "A class binding without the name of the class after class., or with whitespace or brackets in it.",
+      "cause": "A class binding without the name of the class after class., or with a bracket the name does not close, or closes without opening it (class.w-[12px).",
       "fix": "Write the name of the class after the dot, class.active=\"{ … }\", or bind the whole string with class=\"{ … }\"."
     },
     "[Parser] style.color sets the style property by the value of an expression: style.color=\"{expression}\"": {

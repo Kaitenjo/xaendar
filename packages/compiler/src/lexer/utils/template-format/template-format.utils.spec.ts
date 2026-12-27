@@ -325,6 +325,10 @@ describe('formatTemplate', () => {
   });
 
   describe('opening tags', () => {
+    it.each(['w-1/2', '[&>p]:mt-4', 'data-[state=open]:flex', 'w-[calc(100%-1rem)]', 'bg-(--accent)/50', 'a]b'])('keeps the name of the class binding class.%s whole', name => {
+      expect(format(`<p   class.${name}="{ on() }"   title="x">a</p>`)).toBe(lines(`<p class.${name}="{on()}" title="x">a</p>`));
+    });
+
     it('fills the lines with the items when the tag does not fit the width, the next lines indented, the closing character at the end', () => {
       expect(format('<button class="primary large" type="button" (click)="save()">Save</button>')).toBe(lines(
         '<button class="primary large" type="button"',

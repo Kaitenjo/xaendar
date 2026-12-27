@@ -19,6 +19,7 @@ import type { LayoutTemplateDeclaration } from '../../types/template-layout/layo
 import type { Reader } from '../../types/template-layout/reader.type';
 import { findClosing, findEnd } from '../balanced-text/balanced-text.utils';
 import { isAsciiWhitespace } from '../chars/chars.utils';
+import { CLASS_PREFIX, findClassNameEnd } from '../class-name/class-name.utils';
 import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 
 /**
@@ -59,6 +60,11 @@ const FOLLOWING_BRANCHES: ReadonlyMap<string, readonly string[]> = new Map([
  * written apart from what follows it: a directive the template did not apply.
  */
 const NAME = /[^ \t\n\f\r=<>/(){}"'@*][^ \t\n\f\r=<>/(){}"']*/y;
+
+/**
+ * What may follow the name of a class in the one of a class binding, a bracket it does not close included.
+ */
+const NAME_REST = /[^ \t\n\f\r=<>/(){}"']*/y;
 
 /**
  * A character a name goes on over (see {@link NAME}).
@@ -585,7 +591,7 @@ function readValue(reader: Reader): string {
  */
 function readAttributeOrDeclaration(reader: Reader): LayoutAttribute | LayoutTemplateDeclaration {
   const { source } = reader;
-  const name = source.startsWith('[(', reader.position) ? readTwoWayName(reader) : readName(reader, NAME);
+  const name = readAttributeName(reader);
   // Only a template declares a name followed by parentheses
   if (source[reader.position] === '(') {
     const end = findClosing(source, reader.position);
@@ -604,6 +610,29 @@ function readAttributeOrDeclaration(reader: Reader): LayoutAttribute | LayoutTem
 
   reader.position++;
   return { kind: 'attribute', name, value: readValue(reader) };
+}
+
+/**
+ * Reads the name of an attribute: the one of a two-way binding with its parentheses, the one of a class binding with
+ * what the name of a class holds (`class.w-1/2`, see `findClassNameEnd`), as the lexer does.
+ *
+ * @param reader - The reader, at the start of the name.
+ * @returns The name.
+ * @throws If there is no name, or the one of a two-way binding is not closed.
+ */
+function readAttributeName(reader: Reader): string {
+  const { source, position } = reader;
+  if (source.startsWith('[(', position)) {
+    return readTwoWayName(reader);
+  }
+
+  if (!source.startsWith(CLASS_PREFIX, position)) {
+    return readName(reader, NAME);
+  }
+
+  reader.position = findClassNameEnd(source, position + CLASS_PREFIX.length);
+  readName(reader, NAME_REST);
+  return source.slice(position, reader.position);
 }
 
 /**
