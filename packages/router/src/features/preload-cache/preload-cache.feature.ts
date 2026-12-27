@@ -52,7 +52,8 @@ function caching(Base: typeof Router): typeof Router {
       // the first page may show the values of the server, of a page prerendered at any time: never kept
       const first = this._state.get() === INITIAL_STATE;
       super._apply(...shown);
-      const entry = this._navigation?.currentEntry;
+      // the one of the page shown: `refresh()` may end while the browser is on the entry of a page still loading
+      const entry = this._navigation?.entries().find(({ key }) => key === this._entry);
       if (first) {
         for (const values of this._state.get().preloads.values()) {
           this._unkept.add(values);

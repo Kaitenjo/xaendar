@@ -59,10 +59,6 @@ export type RouterState = {
    */
   readonly reloads: number;
   /**
-   * The key of its history entry, `undefined` before the router starts.
-   */
-  readonly key: string | undefined;
-  /**
    * The error page shown in place of the routes failing, `undefined` when none failed.
    */
   readonly failure: ErrorView | undefined;
@@ -293,8 +289,8 @@ export class Blamed {
 }
 
 /**
- * The `info` of the navigations taking the URL back to the one shown, after guards refused a move in the history they
- * could not prevent: the router shows nothing new.
+ * The `info` of the navigations taking the URL back to the one of the page shown (see `_revert`): the router shows
+ * nothing new.
  */
 export const REVERT = /* @__PURE__ */ Object.freeze({ revert: true });
 
@@ -588,7 +584,6 @@ export const INITIAL_STATE: RouterState = /* @__PURE__ */ Object.freeze({
   match: NO_MATCH,
   preloads: NO_PRELOADS,
   reloads: 0,
-  key: undefined,
   failure: undefined
 });
 
@@ -816,11 +811,23 @@ export class Router {
    */
   protected _loading = false;
   /**
-   * Aborts the guarding of a move in the history the router could not prevent, which the address bar shows meanwhile.
+   * The key of the history entry of the page shown, `undefined` before the router starts.
    *
    * @internal
    */
-  protected _inPlace: AbortController | undefined;
+  protected _entry: string | undefined;
+  /**
+   * The key of the last entry `traverseTo` did not go back to (see `_revert`).
+   *
+   * @internal
+   */
+  protected _lost: string | undefined;
+  /**
+   * Whether the last navigation is one the browser loads another document for: a move in the history would stop it.
+   *
+   * @internal
+   */
+  protected _leaving = false;
   /**
    * Injects into the guards the values the root of the document gives.
    *
@@ -1032,10 +1039,17 @@ export class Router {
     navigation.addEventListener('navigate', this._listener);
     // only the initial `about:blank` of a frame and a document no longer active have no current entry, nor an URL
     const entry = navigation.currentEntry!;
+    this._entry = entry.key;
     const url = new URL(entry.url!);
     const data = entry.getState();
     const pending = this._begin(url, 'initial');
-    const end = (): void => this._end(pending);
+    const end = (): void => {
+      this._end(pending);
+      if (this._isAstray()) {
+        // a navigation begun meanwhile, which showed nothing
+        this._realign();
+      }
+    };
     // the browser looked for the element of the fragment before the outlets showed its page; a reload and a move in
     // the history restore their scroll position instead
     const activation = navigation.activation?.navigationType;
@@ -1389,16 +1403,25 @@ export class Router {
   /**
    * Intercepts a navigation of the document into the application. It refuses the current URL unless the navigation is
    * forced, a reload or a move in the history. With guards, it shows the URL at once when they all let it go at once;
-   * else it prevents the navigation and issues it again once they let it (a move in the history it cannot prevent is
-   * guarded while the address bar shows it, then taken back when refused).
+   * else it prevents the navigation and issues it again once they let it (a move in the history is guarded while the
+   * address bar shows it, then taken back when refused).
    *
    * @param event - The event of the navigation.
    * @internal
    */
   protected _onNavigate(event: NavigateEvent): void {
+    // a move back asked for a page left since is a navigation as any
+    if (event.info === REVERT && (event.navigationType !== 'traverse' || event.destination.key === this._entry)) {
+      // the page stays, with what was asked of the router since
+      event.intercept({ focusReset: 'manual', scroll: 'manual' });
+      return;
+    }
+
     // a navigation supersedes the guarding running
     this._pending?.abort();
     this._pending = undefined;
+    // a download and a link to another application (`mailto:`) leave the document where it is
+    this._leaving = event.downloadRequest === null && event.destination.url.startsWith('http');
     if (this._loading || !event.canIntercept || event.downloadRequest !== null || event.formData) {
       return;
     }
@@ -1409,6 +1432,7 @@ export class Router {
       return;
     }
 
+    this._leaving = false;
     const { info, navigationType } = event;
     if (this._resume(event, url)) {
       return;
@@ -1417,9 +1441,9 @@ export class Router {
     const data = event.destination.getState();
     const ticket = info instanceof Ticket ? info : undefined;
     const force = !!ticket?.force || navigationType === 'reload';
-    // while a move in the history is guarded, the address bar shows it, not the URL of the state
-    if (!force && navigationType !== 'traverse' && !this._inPlace && url.href === this._state.get().href) {
+    if (!force && navigationType !== 'traverse' && url.href === this._state.get().href) {
       event.preventDefault();
+      this._stay();
       return;
     }
 
@@ -1427,6 +1451,77 @@ export class Router {
     this._take(event, url, data, force, ticket, pending, this._transition(event, ticket?.viewTransition));
   }
 
+
+  /**
+   * Ends the navigation in progress, which the browser or its guarding aborted: the page shown stays, with its URL.
+   *
+   * @internal
+   */
+  protected _stay(): void {
+    const pending = this._navigating.get();
+    if (pending) {
+      this._end(pending);
+    }
+
+    this._realign();
+  }
+
+  /**
+   * Takes the URL back to the one of the page shown when the address bar shows another: the browser changes it when a
+   * navigation is intercepted, before its lazy routes load and, for a move in the history, before its guards answer. In
+   * the next task, once the navigation showing nothing is over, unless another one began meanwhile or the browser is
+   * leaving the application.
+   *
+   * @param pending - The navigation in progress that keeps the page shown, as `refresh()` does, `null` for none.
+   * @internal
+   */
+  protected _realign(pending: PendingNavigation | null = null): void {
+    void nextTask().then(() => {
+      if ((this._navigating.get() ?? pending) === pending && !this._leaving && this._isAstray()) {
+        void this._revert();
+      }
+    });
+  }
+
+  /**
+   * Tells whether the address bar shows another URL than the one of the page shown.
+   *
+   * @returns Whether it does: never before the first page, nor once the router is disposed.
+   * @internal
+   */
+  protected _isAstray(): boolean {
+    const entry = this._navigation?.currentEntry;
+    const state = this._state.get();
+    return !!entry && state !== INITIAL_STATE && (entry.key !== this._entry || entry.url !== state.href);
+  }
+
+  /**
+   * Takes the URL back to the one of the page shown: to its entry, else (replaced, or no longer in the history) by
+   * replacing the current one.
+   *
+   * N.B. WebKit drops the move for another one asked at the same moment, and from then on refuses `traverseTo` to that
+   * entry for good: the next time, `history.go` goes back to it.
+   *
+   * @returns A promise fulfilled once over, superseded included.
+   * @internal
+   */
+  protected async _revert(): Promise<void> {
+    const navigation = this._navigation!;
+    const { index, key } = navigation.currentEntry!;
+    const entry = this._entry;
+    const shown = key === entry ? undefined : navigation.entries().find(one => one.key === entry);
+    if (!shown) {
+      const { href, data } = this._state.get();
+      this._entry = key;
+      await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT })).catch(ignore);
+    } else if (entry === this._lost) {
+      history.go(shown.index - index);
+    } else {
+      await finishedOf(navigation.traverseTo(shown.key, { info: REVERT })).catch(() => {
+        this._lost = entry;
+      });
+    }
+  }
 
   /**
    * Takes a navigation `withGuards()` issued itself, as the one it guarded and issues again: none without it.
@@ -1486,7 +1581,8 @@ export class Router {
    * once the outlets updated and announces the page (with `withAnnouncer()`). A move in the history and a reload get the scroll the browser
    * restores; a fragment, the element of its `id`, found in the open shadow roots too; anything else, the top of the
    * page (or the fragment the browser finds, a named anchor); nothing with `scroll: 'preserve'`. The page is announced when the path changed, or an error
-   * page was shown or left: by its title when the routes give one or the page changed it, else by its path.
+   * page was shown or left: by its title when the routes give one or the page changed it, else by its path. When it
+   * showed nothing, the URL goes back to the one of the page shown.
    *
    * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws. For a move in the history,
    * in the next task: WebKit makes its entry the current one only once the handlers ran, and until then the document is
@@ -1504,11 +1600,18 @@ export class Router {
       await nextTask();
     }
 
-    const from = this._state.get();
-    const announce = this._announcement(from);
-    await commit();
-    const state = this._state.get();
-    if (event.signal.aborted || state === from) {
+    const announce = this._announcement(this._state.get());
+    const isShown = (): boolean => !event.signal.aborted && !this._isAstray();
+    try {
+      await commit();
+    } finally {
+      if (!isShown()) {
+        // failed rather than superseded, only `refresh()` may have begun since, which shows no other URL
+        this._realign(event.signal.aborted ? null : this._navigating.get());
+      }
+    }
+
+    if (!isShown()) {
       return;
     }
 
@@ -1525,7 +1628,7 @@ export class Router {
       }
     }
 
-    announce?.(state);
+    announce?.(this._state.get());
   }
 
 
@@ -1766,6 +1869,11 @@ export class Router {
     const show = (): void => {
       // a view transition calls it later: a navigation superseded meanwhile shows nothing
       if (!signal?.aborted) {
+        if (signal) {
+          // before what the page shown asks as it connects; the first URL keeps its own, whatever was navigated meanwhile
+          this._entry = this._navigation?.currentEntry?.key;
+        }
+
         this._apply(url, path, data, match, failure, force, guarded);
       }
     };
@@ -1807,7 +1915,6 @@ export class Router {
       match,
       preloads: failure ? NO_PRELOADS : guarded?.preloads ?? NO_PRELOADS,
       reloads: force ? reloads + 1 : reloads,
-      key: this._navigation?.currentEntry?.key,
       failure
     });
     const title = this.title();

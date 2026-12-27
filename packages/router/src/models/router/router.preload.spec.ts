@@ -464,6 +464,63 @@ describe('Router preload', () => {
       expect(router.preloaded()).toEqual({});
     });
 
+    it('takes back the move in the history whose guarding it ends, whether its values come at once or later', async () => {
+      const values: unknown[] = [1, 2, new Promise(resolve => setTimeout(resolve, 5, 3))];
+      const routes: Route[] = [{ path: '', component: HomePage, canActivate: [() => new Promise(() => undefined)] }, { path: 'other', component: UserPage, preload: { value: () => values.shift() } }];
+      const router = await start(routes, '/other');
+      navigation.history.unshift({ url: `${ORIGIN}/`, state: undefined, key: 'home' });
+      navigation.index = 1;
+      for (const value of [2, 3]) {
+        navigation.traverse(0);
+        await flush();
+        expect(navigation.index).toBe(0);
+        const refreshed = router.refresh();
+        await flush();
+        expect(navigation.index).toBe(1);
+        expect(await refreshed).toBe('done');
+        expect(router.preloaded()).toEqual({ value });
+        expect(router.path()).toBe('/other');
+        expect(router.navigating()).toBeNull();
+      }
+    });
+
+    it('is cancelled by the page of a navigation whose routes were loading, which it leaves alone', async () => {
+      const value = deferred<number>();
+      const values: unknown[] = [1, value.promise];
+      const page = deferred<typeof UserPage>();
+      const router = await start([{ path: '', component: HomePage, preload: { value: () => values.shift() } }, { path: 'lazy', load: () => page.promise }]);
+      const outcome = router.navigate('/lazy');
+      const refreshed = router.refresh();
+      await flush();
+      expect(entries()).toEqual(['/', '/lazy']);
+      expect(navigation.index).toBe(1);
+      page.resolve(UserPage);
+      expect(await outcome).toBe('done');
+      value.resolve(2);
+      expect(await refreshed).toBe('cancelled');
+      expect(router.path()).toBe('/lazy');
+      expect(router.preloaded()).toEqual({});
+    });
+
+    it.each([['ended', 0], ['in progress', 50]])('leaves the URL to a page loading, taken back when it cannot be loaded, the refresh %s', async (_when, time) => {
+      const values: unknown[] = [1, time ? new Promise(resolve => setTimeout(resolve, time, 2)) : 2];
+      const page = deferred<typeof UserPage>();
+      const router = await start([{ path: '', component: HomePage, preload: { value: () => values.shift() } }, { path: 'lazy', load: () => page.promise }]);
+      const outcome = router.navigate('/lazy').catch((error: unknown) => error);
+      const refreshed = router.refresh();
+      await flush();
+      await flush();
+      expect(navigation.index).toBe(1);
+      const error = new Error('no such file');
+      page.reject(error);
+      expect(await outcome).toBe(error);
+      await flush();
+      expect(navigation.index).toBe(0);
+      expect(await refreshed).toBe('done');
+      expect(router.preloaded()).toEqual({ value: 2 });
+      expect(router.path()).toBe('/');
+    });
+
     it('rejects with what a preload throws at once, and loads nothing before the router starts or on an error page', async () => {
       const error = new Error('now');
       let fail = false;

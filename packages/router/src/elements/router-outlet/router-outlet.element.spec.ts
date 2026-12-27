@@ -38,6 +38,17 @@ class LayoutPage extends Page {
 }
 class LogsPage extends Page {}
 /**
+ * A page navigating as it connects.
+ */
+class HurriedPage extends Page {
+  public static target: string;
+  public static outcome: Promise<unknown>;
+
+  public connectedCallback(): void {
+    HurriedPage.outcome = inject(document, Router).navigate(HurriedPage.target).catch((error: unknown) => error);
+  }
+}
+/**
  * A page holding an element with an `id` in its shadow root, where the browser never looks for a fragment.
  */
 class AnchoredPage extends Page {
@@ -57,6 +68,7 @@ customElements.define('home-page', HomePage);
 customElements.define('user-page', UserPage);
 customElements.define('layout-page', LayoutPage);
 customElements.define('logs-page', LogsPage);
+customElements.define('hurried-page', HurriedPage);
 customElements.define('anchored-page', AnchoredPage);
 customElements.define('server-user-page', ServerUserPage);
 
@@ -67,6 +79,9 @@ const ROUTES: readonly Route[] = [
   { path: 'admin', component: LayoutPage, children: [{ path: 'logs', component: LogsPage }, { path: 'about', component: AnchoredPage }] },
   { path: 'about', component: AnchoredPage },
   { path: 'empty' },
+  { path: 'hurried', component: HurriedPage },
+  { path: 'refused', component: UserPage, canActivate: [() => false] },
+  { path: 'missing', load: () => Promise.reject(new Error('no such file')) },
   { path: 'broken', component: UserPage, errorComponent: HomePage, preload: { user: () => Promise.reject(new Error('down')) } }
 ];
 
@@ -205,6 +220,19 @@ describe('RouterOutlet', () => {
     expect(outlet.children.length).toBe(1);
     expect(removals).toEqual([true]);
     expect((globalThis as { [REMOVALS]?: number })[REMOVALS]).toBe(0);
+  });
+
+  it.each<[string, unknown]>([['/refused', 'blocked'], ['/missing', new Error('no such file')]])('keeps the URL of a page navigating as it connects to %s, never shown', async (target, outcome) => {
+    HurriedPage.target = target;
+    const { router, outlet } = await start('/');
+    await router.navigate('/hurried').catch(() => undefined);
+    expect(await HurriedPage.outcome).toEqual(outcome);
+    await flush();
+    await flush();
+    expect(navigation.history.slice(0, 2).map(({ url }) => url)).toEqual([`${ORIGIN}/`, `${ORIGIN}/hurried`]);
+    expect(navigation.index).toBe(1);
+    expect(router.path()).toBe('/hurried');
+    expect(outlet.firstElementChild).toBeInstanceOf(HurriedPage);
   });
 
   it('tells the router the element it shows, for the canDeactivate guards', async () => {

@@ -1,4 +1,4 @@
-import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, REVERT, type Allowed, type ContextOf, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
+import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, INITIAL_STATE, ignore, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, type Allowed, type ContextOf, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import type { GuardContext, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
@@ -199,8 +199,7 @@ export function guarded(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Takes a navigation the router issued itself: the one taking back a move in the history a guard refused, left as
-     * it is, and the one it guarded and issues again, shown at once with what its guards decided.
+     * Takes the navigation the router guarded and issues again, shown at once with what its guards decided.
      *
      * @param event - The event of the navigation.
      * @param url - Its destination.
@@ -208,11 +207,6 @@ export function guarded(Base: typeof Router): typeof Router {
      */
     protected override _resume(event: NavigateEvent, url: URL): boolean {
       const { info, signal } = event;
-      if (info === REVERT) {
-        event.intercept({ focusReset: 'manual', scroll: 'manual' });
-        return true;
-      }
-
       const data = event.destination.getState();
       if (info instanceof Passed && info.href === url.href) {
         // the navigation guarded, issued again: still the one in progress
@@ -297,7 +291,7 @@ export function guarded(Base: typeof Router): typeof Router {
           this._pending = undefined;
           if (result === BLOCKED) {
             ticket?.settle('blocked');
-            end();
+            this._stay();
             return;
           }
 
@@ -340,7 +334,7 @@ export function guarded(Base: typeof Router): typeof Router {
           }
 
           this._pending = undefined;
-          end();
+          this._stay();
           if (ticket) {
             ticket.fail(error);
           } else {
@@ -349,7 +343,6 @@ export function guarded(Base: typeof Router): typeof Router {
         }
       );
     }
-
 
     /**
      * Moves to an entry of the history again, for a move the router prevented to guard it: once more in the next task
@@ -385,9 +378,10 @@ export function guarded(Base: typeof Router): typeof Router {
 
 
     /**
-     * Guards a move in the history the router could not prevent, the address bar showing it meanwhile: shows it once
-     * the guards let it, else takes the URL back to the one shown, or replaces the entry with the URL it was redirected
-     * to.
+     * Guards a move in the history, the address bar showing it meanwhile: shows it once the guards let it, else takes
+     * the URL back to the one shown, or replaces the entry with the URL it was redirected to.
+     *
+     * N.B. It ends once the URL is back, not before: the browser would reset the focus of the page staying.
      *
      * @param guarded - What the guards answer.
      * @param url - The URL moved to.
@@ -399,7 +393,6 @@ export function guarded(Base: typeof Router): typeof Router {
      * @returns A promise fulfilled once over.
      */
     protected async _guardInPlace(guarded: MaybeAsync<Allowed | typeof BLOCKED>, url: URL, data: unknown, force: boolean, signal: AbortSignal, controller: AbortController, transition: readonly string[] | undefined): Promise<void> {
-      this._inPlace = controller;
       try {
         const result = await guarded;
         if (controller.signal.aborted) {
@@ -408,7 +401,7 @@ export function guarded(Base: typeof Router): typeof Router {
 
         this._pending = undefined;
         if (result === BLOCKED) {
-          this._revert();
+          await this._revert();
         } else if (result.external) {
           this._load(result.url.href, true);
         } else if (result.redirected) {
@@ -420,28 +413,9 @@ export function guarded(Base: typeof Router): typeof Router {
         if (!controller.signal.aborted) {
           this._pending = undefined;
           reportError(error);
-          this._revert();
-        }
-      } finally {
-        if (this._inPlace === controller) {
-          this._inPlace = undefined;
+          await this._revert();
         }
       }
-    }
-
-
-    /**
-     * Takes the URL back to the one shown, after its guards refused a move in the history: to its entry, else (no longer
-     * in the history) by replacing the current one.
-     */
-    protected _revert(): void {
-      const navigation = this._navigation!;
-      const { key, href, data } = this._state.get();
-      finishedOf(navigation.traverseTo(key!, { info: REVERT })).catch((error: unknown) => {
-        if ((error as { name?: unknown } | null)?.name === 'InvalidStateError') {
-          finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT })).catch(ignore);
-        }
-      });
     }
 
 
@@ -519,8 +493,8 @@ export function guarded(Base: typeof Router): typeof Router {
 
 
     /**
-     * Stops the navigation whose guards or preloads are running: it ends `cancelled`, and a move in the history the
-     * browser already made is taken back.
+     * Stops the navigation whose guards or preloads are running: it ends `cancelled`, and a move in the history, which
+     * the browser already made, is taken back.
      *
      * @returns Whether one was running: never the first URL, which the application starts on.
      */
@@ -530,13 +504,9 @@ export function guarded(Base: typeof Router): typeof Router {
         return false;
       }
 
-      const inPlace = this._inPlace === pending;
       pending.abort();
       this._pending = undefined;
-      if (inPlace) {
-        this._revert();
-      }
-
+      this._stay();
       return true;
     }
 

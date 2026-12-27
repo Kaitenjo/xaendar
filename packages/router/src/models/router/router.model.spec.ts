@@ -353,6 +353,133 @@ describe('Router', () => {
       expect(router.path()).toBe('/');
     });
 
+    describe('whose page is never shown', () => {
+      const error = new Error('no such file');
+      let loaded: () => void;
+      const LAZY: readonly Route[] = [
+        ...ROUTES,
+        { path: 'slow', load: () => new Promise(resolve => loaded = () => resolve(UserPage)) },
+        { path: 'broken', load: () => Promise.reject(error) }
+      ];
+
+      /**
+       * Waits for the promises and the tasks queued to run.
+       */
+      const flush = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
+
+      /**
+       * The URLs of the history, the current one marked.
+       */
+      const entries = (): string[] => navigation.history.map(({ url }, index) => (index === navigation.index ? '> ' : '') + url.slice(ORIGIN.length));
+
+      it('takes the URL back when a link to the page shown stops it, that link adding no entry', async () => {
+        const router = await start('/users/1', LAZY);
+        const outcome = router.navigate('/slow');
+        expect(entries()).toEqual(['/users/1', '> /slow']);
+        navigation.dispatch(`${ORIGIN}/users/1`, { navigationType: 'push' });
+        expect(router.navigating()).toBeNull();
+        await flush();
+        expect(entries()).toEqual(['> /users/1', '/slow']);
+        loaded();
+        expect(await outcome).toBe('cancelled');
+        expect(router.path()).toBe('/users/1');
+      });
+
+      it('takes the URL back when its routes cannot be loaded, once its promise is rejected', async () => {
+        const router = await start('/users/1', LAZY);
+        await expect(router.navigate('/broken')).rejects.toBe(error);
+        await flush();
+        expect(entries()).toEqual(['> /users/1', '/broken']);
+        expect(navigation.intercepted).toEqual({ focusReset: 'manual', scroll: 'manual' });
+        // forward, then taken back again
+        await navigation.traverse(1).finished!.catch(() => undefined);
+        await flush();
+        expect(entries()).toEqual(['> /users/1', '/broken']);
+        expect(router.path()).toBe('/users/1');
+        expect(router.navigating()).toBeNull();
+      });
+
+      it('replaces the entry it replaced with the URL and the data of the page shown', async () => {
+        const router = await start('/users/1', LAZY, { from: 'mail' });
+        await expect(router.navigate('/broken', { replace: true })).rejects.toBe(error);
+        await flush();
+        expect(entries()).toEqual(['> /users/1']);
+        expect(navigation.currentEntry.getState()).toEqual({ from: 'mail' });
+      });
+
+      it('leaves the URL to a navigation begun meanwhile', async () => {
+        const router = await start('/users/1', LAZY);
+        await router.navigate('/broken').catch(() => undefined);
+        const outcome = router.navigate('/slow');
+        await flush();
+        expect(entries()).toEqual(['/users/1', '/broken', '> /slow']);
+        loaded();
+        expect(await outcome).toBe('done');
+        expect(router.path()).toBe('/slow');
+      });
+
+      it('takes the URL back when the browser aborts it with no other navigation', async () => {
+        const router = await start('/users/1', LAZY);
+        const outcome = router.navigate('/slow');
+        (navigation as unknown as { _running: AbortController })._running.abort(new DOMException('Aborted', 'AbortError'));
+        loaded();
+        expect(await outcome).toBe('cancelled');
+        await flush();
+        expect(entries()).toEqual(['> /users/1', '/slow']);
+      });
+
+      it('leaves the URL as it is while the browser loads another document', async () => {
+        const router = await start('/users/1', LAZY);
+        const outcome = router.navigate('/slow');
+        const leaving = navigation.navigate('https://elsewhere.example/');
+        const traversals = vi.spyOn(navigation, 'traverseTo');
+        loaded();
+        expect(await outcome).toBe('cancelled');
+        await leaving.finished;
+        await flush();
+        expect(traversals).not.toHaveBeenCalled();
+        expect(router.path()).toBe('/users/1');
+      });
+
+      it.each([
+        ['a download', `${ORIGIN}/report.pdf`, ''],
+        ['a link to another application', 'mailto:help@example.com', null]
+      ])('takes the URL back when %s stops it, the document staying', async (_what, url, downloadRequest) => {
+        const router = await start('/users/1', LAZY);
+        const outcome = router.navigate('/slow');
+        navigation.dispatch(url, { navigationType: 'push', downloadRequest, canIntercept: false });
+        // the entry of a document, which neither loads
+        navigation.history.pop();
+        navigation.index--;
+        loaded();
+        expect(await outcome).toBe('cancelled');
+        await flush();
+        expect(entries()).toEqual(['> /users/1', '/slow']);
+      });
+
+      it('leaves the URL as it is once disposed', async () => {
+        const router = await start('/users/1', LAZY);
+        await router.navigate('/broken').catch(() => undefined);
+        disposeProviders(document);
+        await flush();
+        expect(entries()).toEqual(['/users/1', '> /broken']);
+      });
+
+      it('takes the URL back to the first one once its page is shown', async () => {
+        navigation = new FakeNavigation(`${ORIGIN}/slow`);
+        (globalThis as { navigation?: unknown }).navigation = navigation;
+        const started = provideRoot(provideRouter(LAZY));
+        const first = loaded;
+        await inject(document, Router).navigate('/broken').catch(() => undefined);
+        await flush();
+        expect(entries()).toEqual(['/slow', '> /broken']);
+        first();
+        await started;
+        await flush();
+        expect(entries()).toEqual(['> /slow', '/broken']);
+      });
+    });
+
     it('lets the browser run the navigations it cannot intercept, downloads, forms and those out of the application', async () => {
       const router = await start('/');
       const base = document.createElement('base');

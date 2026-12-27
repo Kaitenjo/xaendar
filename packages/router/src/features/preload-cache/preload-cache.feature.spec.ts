@@ -273,6 +273,25 @@ describe('withPreloadCache', () => {
     harness.router[Symbol.dispose]();
   });
 
+  it('keeps the values refresh() loads while another page loads for the entry of the page shown', async () => {
+    const user = counted();
+    let load!: () => void;
+    const harness = await start([
+      { path: '', component: ListPage },
+      { path: 'users/:id', component: UserPage, preload: { user }, preloadKeep: true },
+      { path: 'lazy', load: () => new Promise(resolve => load = () => resolve(ListPage)) }
+    ]);
+    await harness.navigate('/users/1');
+    const outcome = harness.router.navigate('/lazy');
+    await harness.router.refresh();
+    const refreshed = harness.router.preloaded().user;
+    load();
+    expect(await outcome).toBe('done');
+    await harness.back();
+    expect(harness.router.preloaded().user).toBe(refreshed);
+    expect(user).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps nothing without a current entry', async () => {
     const user = counted();
     const harness = await start([
