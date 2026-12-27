@@ -380,6 +380,23 @@ describe('FormFieldDirective', () => {
     expect(internals.setValidity).toHaveBeenLastCalledWith({ tooLong: true }, 'Too long.', undefined);
   });
 
+  it('validates every radio of a group before the listeners of the form, also when the code chooses one', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    form.innerHTML = '<input type="radio" name="size" value="s"><input type="radio" name="size" value="m">';
+    const [small, medium] = form.querySelectorAll('input');
+    const controls = [small, medium].map(radio => apply(radio, [required('Choose.')]));
+    await flush();
+    expect(controls.map(control => control.valid())).toEqual([false, false]);
+    const heard = new Array<unknown>();
+    form.addEventListener('input', () => heard.push([form.checkValidity(), controls[0].valid(), controls[0].pristine()]));
+
+    medium.checked = true;
+    dispatch(controls[1], 'input');
+
+    expect(heard).toEqual([[true, true, false]]);
+    controls.forEach(control => control.onDestroy());
+  });
+
   it('makes a component dirty for an event inside it only once its value changes, at once for an event of its own', async () => {
     const internals = { states: new Set<string>(), setFormValue: vi.fn(), setValidity: vi.fn() };
     Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });

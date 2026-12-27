@@ -27,9 +27,9 @@ export type FormFieldHarness = {
   readonly directive: FormFieldDirective;
   /**
    * Gives the value the validators receive: the one of a native field as Angular's value accessors read it (`checked`
-   * for a checkbox or a radio, a number or `null` for a number or a range, the `FileList` of a file field, the values
-   * chosen for a multiple select, the text otherwise), or the value a component gives `FormAssociatedDirective`
-   * (`undefined` before it gives one).
+   * for a checkbox, the `value` of the radio chosen in the group or `null`, a number or `null` for a number or a range,
+   * the `FileList` of a file field, the values chosen for a multiple select, the text otherwise), or the value a
+   * component gives `FormAssociatedDirective` (`undefined` before it gives one).
    *
    * @returns The value.
    */

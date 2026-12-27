@@ -2,17 +2,18 @@ import { signal } from '@xaendar/reactivity';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
 import type { NativeFormField } from '../../types/native-form-field.type';
-import { readNativeErrors, readNativeValue, validityMessage } from '../../utils/form-field/form-field.utils';
+import { isSameRadioGroup, readNativeErrors, readNativeValue, validityMessage } from '../../utils/form-field/form-field.utils';
 
 /**
  * What is observed on a native field, changing its value or its validity without an event. The attributes: the value, the
  * checked state and the option selected a template binds (written as attributes, which a field the user did not edit
- * follows), the constraints, and the ones leaving it out of the validation. The content: the options of a `<select>`
- * with their attributes and their text, and the text of a `<textarea>`, which may come later; an `<input>` has none.
+ * follows), the name, which makes the group of a radio, the constraints, and the ones leaving it out of the validation.
+ * The content: the options of a `<select>` with their attributes and their text, and the text of a `<textarea>`, which may
+ * come later; an `<input>` has none.
  */
 const FIELD_OPTIONS: MutationObserverInit = {
   attributes: true,
-  attributeFilter: ['value', 'checked', 'selected', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'type', 'multiple', 'disabled', 'readonly'],
+  attributeFilter: ['value', 'checked', 'selected', 'name', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'type', 'multiple', 'disabled', 'readonly'],
   childList: true,
   characterData: true,
   subtree: true
@@ -30,27 +31,29 @@ const FIELDSET_OPTIONS: MutationObserverInit = { attributes: true, attributeFilt
 const VALUE_PROPERTIES = ['value', 'valueAsNumber', 'valueAsDate', 'checked', 'files', 'selectedIndex'];
 
 /**
+ * The radios followed, by the document or the shadow root holding them: what changes one of them changes the value of its
+ * whole group, while the browser tells nobody of the one it unchecks.
+ */
+const RADIOS = new WeakMap<Node, Set<NativeFieldTarget>>();
+
+/**
  * A native field as `FormFieldDirective` works on it: an `<input>`, a `<select>` or a `<textarea>`. It has no signal of
- * its own, so its value is kept in one, read when it starts, on the `input` and `change` events of the user, after the
- * reset of its form and whenever the code writes it; its own errors are the ones of its constraints (`required`,
- * `minlength`, `type="email"`…), and the errors of the validators become its custom error, the only one a native field
- * takes. It has no custom states: CSS has `:user-invalid` for it.
+ * its own, so one counts what may have changed it, and the value is read at each validation that follows: when it starts,
+ * on the `input` and `change` events of the user, after the reset of its form and whenever the code writes it; its own
+ * errors are the ones of its constraints (`required`, `minlength`, `type="email"`…), and the errors of the validators
+ * become its custom error, the only one a native field takes. It has no custom states: CSS has `:user-invalid` for it.
  *
  * Its validity has no signal either: it is read again, with the value, at each event of the user, after the reset, when
  * an attribute changing them changes (a binding writing the value, a constraint, `disabled` on the field or on a
  * `<fieldset>` holding it when the directive started), when the options of a `<select>` or the text of a `<textarea>`
- * change, when code writes one of its `VALUE_PROPERTIES`, and, for a radio, when another radio of its group changes,
- * which unchecks it with no event of its own. What code changes in another way, by a method (`stepUp()`,
+ * change, and when code writes one of its `VALUE_PROPERTIES`. A radio has the value of its group (see `readNativeValue`):
+ * it is read again when the user chooses another radio of the group, and when any of this changes another one the
+ * directive is applied to, or that one is rendered or removed. What code changes in another way, by a method (`stepUp()`,
  * `setRangeText()`) or on an option (`option.selected`), is read at the next of them: the code dispatches an `input`.
  */
 export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   /**
-   * The value of the field, as `readNativeValue` gives it.
-   */
-  private readonly _value = signal<unknown>(undefined);
-  /**
-   * Counts the reads of the field, read with its validity, so that the validation follows what changes it with the value
-   * unchanged.
+   * Counts what may have changed the field, read with its value and its validity, so that the validation follows it.
    */
   private readonly _reads = signal(0);
   /**
@@ -58,8 +61,8 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    */
   private readonly _observer: MutationObserver;
   /**
-   * The document or the shadow root listened to for the changes of the other radios of the group, `null` for another
-   * field.
+   * The document or the shadow root listened to for the events of the other radios of the group, `null` for another
+   * field, or while the radio is not followed.
    */
   private _group: Node | null = null;
   /**
@@ -70,16 +73,22 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    * The field.
    */
   private readonly _field: NativeFormField;
+  /**
+   * Validates the field at once.
+   */
+  private readonly _validate: () => void;
 
   /**
-   * Takes a native field, reading its value and following it: a directive starts before its element renders its content,
-   * the options of a `<select>` and the text of a `<textarea>` included.
+   * Takes a native field and follows it: a directive starts before its element renders its content, the options of a
+   * `<select>` and the text of a `<textarea>` included.
    *
    * @param field - The field.
+   * @param validate - Validates the field at once, called when the user chooses another radio of its group: the
+   *   listeners of the form find the validity of each one.
    */
-  constructor(field: NativeFormField) {
+  constructor(field: NativeFormField, validate: () => void) {
     this._field = field;
-    this._value.set(readNativeValue(field));
+    this._validate = validate;
     this._observer = new MutationObserver(() => this._read());
     this._follow();
   }
@@ -94,12 +103,13 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   }
 
   /**
-   * Gives the value of the field, read from its signal.
+   * Gives the value of the field now, as `readNativeValue` reads it.
    *
    * @returns The value.
    */
   public value(): unknown {
-    return this._value();
+    this._reads();
+    return readNativeValue(this._field);
   }
 
   /**
@@ -138,7 +148,7 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    */
   public edited(): void {
     this._changed = true;
-    this._read();
+    this._readField();
   }
 
   /**
@@ -155,19 +165,21 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    */
   public reset(): void {
     this._changed = false;
-    this._read();
+    this._readField();
   }
 
   /**
-   * Reads the field again when another radio of its group changes.
+   * Takes the choice of another radio of the group, whose value the field has, and validates it, before the listeners
+   * inside the root.
    *
-   * @param event - A `change` of the document or the shadow root holding the field.
+   * @param event - An `input` or a `change` of the document or the shadow root holding the field.
    */
   public handleEvent(event: Event): void {
     const radio = event.target as HTMLInputElement;
     const field = this._field as HTMLInputElement;
-    if (radio !== field && radio.type === 'radio' && radio.name === field.name && radio.form === field.form) {
-      this._read();
+    if (radio !== field && isSameRadioGroup(field, radio)) {
+      this.edited();
+      this._validate();
     }
   }
 
@@ -180,7 +192,15 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
       Reflect.deleteProperty(this._field, name);
     }
 
-    this._group?.removeEventListener('change', this, true);
+    const root = this._group;
+    if (root) {
+      root.removeEventListener('input', this, true);
+      root.removeEventListener('change', this, true);
+      RADIOS.get(root)!.delete(this);
+      this._group = null;
+      // Read once the element is removed, which follows
+      queueMicrotask(() => this._readGroup(root));
+    }
   }
 
   /**
@@ -218,8 +238,25 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
       this._observer.observe(fieldset, FIELDSET_OPTIONS);
     }
 
-    this._group = field.type === 'radio' ? field.getRootNode() : null;
-    this._group?.addEventListener('change', this, true);
+    if (field.type === 'radio') {
+      this._followGroup(field.getRootNode());
+    }
+  }
+
+  /**
+   * Follows the other radios of a root, and reads the field again once the template rendered the ones after it, with the
+   * others of its group when it changes them: one chosen gives them its value, one `required` makes them so.
+   *
+   * @param root - The document or the shadow root holding the field.
+   */
+  private _followGroup(root: Node): void {
+    this._group = root;
+    root.addEventListener('input', this, true);
+    root.addEventListener('change', this, true);
+    const radios = RADIOS.get(root);
+    radios ? radios.add(this) : RADIOS.set(root, new Set([this]));
+    const field = this._field as HTMLInputElement;
+    queueMicrotask(() => field.checked || field.required ? this._read() : this._readField());
   }
 
   /**
@@ -257,10 +294,31 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   }
 
   /**
-   * Reads the value of the field, and tells that its validity may have changed with it.
+   * Tells that the value or the validity of the field may have changed, with the ones of its group for a radio.
    */
   private _read(): void {
-    this._value.set(readNativeValue(this._field));
+    this._group ? this._readGroup(this._group) : this._readField();
+  }
+
+  /**
+   * Tells that the value or the validity of the field alone may have changed.
+   */
+  private _readField(): void {
     this._reads.update(reads => reads + 1);
+  }
+
+  /**
+   * Tells that the group of the radio may have changed: to each radio followed with its name, of any form, since one
+   * removed no longer has its own.
+   *
+   * @param root - The document or the shadow root holding the group.
+   */
+  private _readGroup(root: Node): void {
+    const name = this._field.name;
+    for (const radio of RADIOS.get(root)!) {
+      if (radio._field.name === name) {
+        radio._readField();
+      }
+    }
   }
 }

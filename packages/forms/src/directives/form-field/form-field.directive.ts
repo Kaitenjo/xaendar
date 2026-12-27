@@ -76,7 +76,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
    * Whether the user has not changed the value since the form was reset: Angular's `pristine`. The user changes it with
    * an `input` or a `change` event on the field; a value written by the code of the application does not count, and a
    * value changed back is dirty all the same. An event of an element inside a component, as the search box of a menu,
-   * counts only once the value of the component changes after it.
+   * counts only once the value of the component changes with it or after it. The radios of a group, which have one value,
+   * are all dirty once the user chooses one.
    */
   public readonly pristine: ReadonlySignal<boolean>;
   /**
@@ -164,7 +165,7 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
       return;
     }
 
-    this._target = bridge ? new ComponentFieldTarget(bridge) : new NativeFieldTarget(element as NativeFormField);
+    this._target = bridge ? new ComponentFieldTarget(bridge) : new NativeFieldTarget(element as NativeFormField, () => untracked(() => this._validate()));
 
     // Listened to before the validation runs, so that onDestroy finds the root even when a validator throws
     this._root = element.getRootNode();
@@ -221,7 +222,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
 
     const validated = target.willValidate();
     const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
-    const found = validated ? findFormErrors(this.validators(), target.value()) : NO_FORM_ERRORS;
+    const validators = this.validators();
+    const found = validated && validators.length ? findFormErrors(validators, target.value()) : NO_FORM_ERRORS;
     target.setCustomErrors(found);
     const errors = joinFormErrors(own, found);
     this._errors.set(errors);

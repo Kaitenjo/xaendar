@@ -73,6 +73,8 @@ _defineRender(Profile, function (this: InstanceType<typeof CustomElement>, nodeS
   field('select', ['name', 'colors', 'multiple', '']);
   form.lastElementChild!.innerHTML = '<option value="red">Red</option><option value="blue">Blue</option>';
   field('input', ['name', 'terms', 'type', 'checkbox']);
+  field('input', ['name', 'size', 'type', 'radio', 'value', 's']);
+  field('input', ['name', 'size', 'type', 'radio', 'value', 'm']);
   field('x-form-field-harness-text', ['name', 'nick']);
   field('x-form-field-harness-stars', ['name', 'stars']);
   form.appendChild(document.createElement('p'));
@@ -146,6 +148,15 @@ describe('formFieldHarness', () => {
     }
 
     expect((fixture.element as InstanceType<typeof Profile>).seen).toEqual([true, false]);
+  });
+
+  it('gives each radio of a group the value of the one chosen, dirty together', async () => {
+    const small = mount('input[value=s]').harness;
+    const medium = formFieldHarness(small.element.nextElementSibling!);
+    expect([small.value(), medium.value()]).toEqual([null, null]);
+
+    await medium.check();
+    expect([small.value(), medium.value(), small.dirty(), medium.dirty()]).toEqual(['m', 'm', true, true]);
   });
 
   it('selects the options of a select, and checks a checkbox', async () => {

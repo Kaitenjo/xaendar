@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "forms"
+  ],
+  "en": "On a radio, `@@formField` now gives the validators the `value` of the one chosen in its group, `null` when none is, instead of `true` or `false`: `required()` finds a group with no choice, and a validator knows which one is chosen. A validator reading `checked` compares the value instead. The radios of a group are dirty together, once the user chooses one, and follow the one the code checks when it has `@@formField` too.",
+  "it": "Su un radio, `@@formField` ora dà ai validatori il `value` di quello scelto nel suo gruppo, `null` quando non ne è scelto nessuno, invece di `true` o `false`: `required()` trova un gruppo senza scelta, e un validatore sa quale è scelto. Un validatore che leggeva `checked` confronta invece il valore. I radio di un gruppo diventano dirty insieme, quando l'utente ne sceglie uno, e seguono quello che il codice seleziona quando ha anche lui `@@formField`."
+}

@@ -195,9 +195,10 @@ export function isNativeFormField(element: Element): element is NativeFormField 
 }
 
 /**
- * Reads the value of a native field, as Angular's value accessors give it: `checked` for a checkbox or a radio, a number
- * or `null` when empty for a number or a range, the `FileList` of a file field, whose `value` is a made-up path, the values
- * chosen for a multiple select, the text otherwise.
+ * Reads the value of a native field, as Angular's value accessors give it: `checked` for a checkbox, for a radio the
+ * `value` of the one chosen in its group or `null` when none is, a number or `null` when empty for a number or a range,
+ * the `FileList` of a file field, whose `value` is a made-up path, the values chosen for a multiple select, the text
+ * otherwise.
  *
  * @param field - The field.
  * @returns Its value.
@@ -237,6 +238,39 @@ export function readNativeErrors(field: NativeFormField): readonly FormError[] {
 }
 
 /**
+ * Tells whether two radios of the same document or shadow root are of the same group, one of which only is chosen: they
+ * have the same name, not empty, and the same form.
+ *
+ * @param first - A radio.
+ * @param second - Any element, maybe not a radio.
+ * @returns `true` when both are radios of the same group.
+ */
+export function isSameRadioGroup(first: HTMLInputElement, second: HTMLInputElement): boolean {
+  return second.type === 'radio' && first.name !== '' && second.name === first.name && second.form === first.form;
+}
+
+/**
+ * Reads the value of a group of radios.
+ *
+ * @param radio - A radio of the group.
+ * @returns The `value` of the radio chosen, `null` when none is.
+ */
+function readRadioValue(radio: HTMLInputElement): string | null {
+  if (radio.checked) {
+    return radio.value;
+  }
+
+  const chosen = (radio.getRootNode() as ParentNode & Node).querySelectorAll<HTMLInputElement>('input[type="radio"]:checked');
+  for (let i = 0; i < chosen.length; i++) {
+    if (isSameRadioGroup(radio, chosen[i])) {
+      return chosen[i].value;
+    }
+  }
+
+  return null;
+}
+
+/**
  * Reads the value of an `<input>` by its type (see {@link readNativeValue}).
  *
  * @param input - The input.
@@ -245,8 +279,9 @@ export function readNativeErrors(field: NativeFormField): readonly FormError[] {
 function readInputValue(input: HTMLInputElement): unknown {
   switch (input.type) {
     case 'checkbox':
-    case 'radio':
       return input.checked;
+    case 'radio':
+      return readRadioValue(input);
     case 'number':
     case 'range':
       return input.value === '' ? null : Number(input.value);

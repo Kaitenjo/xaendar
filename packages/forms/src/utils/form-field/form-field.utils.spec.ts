@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { findFocusable, findFormErrors, holdsElement, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
+import { findFocusable, findFormErrors, holdsElement, isNativeFormField, isSameRadioGroup, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
 import { maxLength, required } from '../validators/validators.utils';
 
 /**
@@ -99,7 +99,6 @@ describe('form control', () => {
     textarea.value = 'text';
 
     expect(readNativeValue(checkbox)).toBe(true);
-    expect(readNativeValue(input('radio'))).toBe(false);
     expect(readNativeValue(input('number', '4.5'))).toBe(4.5);
     expect(readNativeValue(input('number', ''))).toBeNull();
     expect(readNativeValue(input('range', '7'))).toBe(7);
@@ -107,6 +106,26 @@ describe('form control', () => {
     expect(readNativeValue(select)).toEqual(['a', 'c']);
     expect(readNativeValue(document.createElement('select'))).toBe('');
     expect(readNativeValue(textarea)).toBe('text');
+  });
+
+  it('reads the value of the radio chosen in the group of a radio, null when none is', () => {
+    const root = document.createElement('div');
+    root.innerHTML = `<input type="radio" name="size" value="s"><input type="radio" name="size" value="m">
+      <form><input type="radio" name="size" value="other form" checked></form>
+      <input type="radio" name="color" value="other name" checked><input type="radio" value="no name"><input type="radio" value="no name" checked>`;
+    const [small, medium, , , unnamed] = root.querySelectorAll('input');
+    expect([small, medium, unnamed].map(readNativeValue)).toEqual([null, null, null]);
+
+    medium.checked = true;
+    expect([small, medium].map(readNativeValue)).toEqual(['m', 'm']);
+    expect(readNativeValue(input('radio', 'alone'))).toBeNull();
+  });
+
+  it('tells the radios of a group from another field of the same name', () => {
+    const [first, second, checkbox] = [input('radio'), input('radio'), input('checkbox')];
+    first.name = second.name = checkbox.name = 'size';
+
+    expect([isSameRadioGroup(first, second), isSameRadioGroup(first, checkbox)]).toEqual([true, false]);
   });
 
   it('tells the elements a component holds, in its shadow root and in the ones inside, from the ones outside', () => {
