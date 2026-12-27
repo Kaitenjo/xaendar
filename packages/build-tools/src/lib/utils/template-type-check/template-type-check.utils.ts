@@ -1,5 +1,5 @@
 import { checkDirectiveArguments, createExtensionProject, replacesTypeError } from '@xaendar/compiler';
-import { getBindingDiagnostics, getImportConflictDiagnostics } from '@xaendar/language-core';
+import { getBindingDiagnostics, getImportConflictDiagnostics, getShimDiagnostics } from '@xaendar/language-core';
 import type { VoidFunction } from '@xaendar/types';
 import * as typescript from 'typescript';
 import type { LanguageService } from 'typescript';
@@ -8,7 +8,7 @@ import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 /**
- * Reports the diagnostics of the type-check of a template: the events the elements do not declare are warnings, which
+ * Reports the diagnostics of the type-check of a template (see `getShimDiagnostics`): the events the elements do not declare are warnings, which
  * the binding hears when they bubble up to the element, and so is a listener doing nothing (see `getBindingDiagnostics`);
  * every other diagnostic is an error, logged, a signal left uncalled among them, and so is a symbol
  * the template imports under the name of a member of the component, which makes the expressions reading it ambiguous.
@@ -25,7 +25,7 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
  */
 export function reportTemplateDiagnostics(warn: VoidFunction<[message: string]>, state: Pick<XaendarPluginState, 'logError' | 'extensions'>, languageService: LanguageService, check: TemplateTypeCheck): string[] | undefined {
   const { templatePath, templateSource, shimPath, bodyLineOffset, typeCheck } = check;
-  const diagnostics = languageService.getSemanticDiagnostics(shimPath).slice();
+  const diagnostics = getShimDiagnostics(languageService, shimPath);
   const conflicts = getImportConflictDiagnostics(languageService, shimPath, bodyLineOffset);
   if (conflicts?.length) {
     diagnostics.push(...conflicts);

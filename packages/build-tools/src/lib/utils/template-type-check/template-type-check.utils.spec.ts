@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@xaendar/language-core', () => ({
   getImportConflictDiagnostics: vi.fn(),
-  getBindingDiagnostics: vi.fn()
+  getBindingDiagnostics: vi.fn(),
+  getShimDiagnostics: vi.fn((languageService: LanguageService, shimPath: string) => languageService.getSemanticDiagnostics(shimPath))
 }));
 
 vi.mock('../../plugin/plugin-utils/plugin.utils', () => ({

@@ -11,12 +11,13 @@ import type { TemplateDiagnostic } from '../types/template-diagnostic.type';
 import { checkDirectives, getExtensionDiagnostics } from '../utils/extension-editor/extension-editor.utils';
 import { getImportConflictDiagnostics } from '../utils/import-conflicts/import-conflicts.utils';
 import { getBindingDiagnostics } from '../utils/binding-diagnostics/binding-diagnostics.utils';
+import { getShimDiagnostics } from '../utils/shim-diagnostics/shim-diagnostics.utils';
 import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
 
 /**
  * Collects the problems of a template: the error preventing it from being analyzed, reported on its span, or
  * the errors found while analyzing it (every node failing type-checking, every import that cannot be resolved),
- * reported on their spans, followed by the TypeScript diagnostics of its shim, mapped back onto the template, by the
+ * reported on their spans, followed by the TypeScript diagnostics of its shim (see `getShimDiagnostics`), mapped back onto the template, by the
  * names of `exportparts` its components do not expose (see `getExportPartsWarnings`), and, in a project rendering on
  * the server, by the warnings about what the server cannot read.
  *
@@ -40,7 +41,7 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
   }
 
   const { languageService, shimPath, errors, bodyLineOffset } = analysis!;
-  const shimDiagnostics = [...languageService.getSyntacticDiagnostics(shimPath), ...languageService.getSemanticDiagnostics(shimPath)];
+  const shimDiagnostics = [...languageService.getSyntacticDiagnostics(shimPath), ...getShimDiagnostics(languageService, shimPath)];
   const conflicts = getImportConflictDiagnostics(languageService, shimPath, bodyLineOffset);
   if (conflicts?.length) {
     shimDiagnostics.push(...conflicts);

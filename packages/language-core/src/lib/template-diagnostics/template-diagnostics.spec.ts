@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { i18nExtension } from '@xaendar/i18n/compiler';
@@ -656,6 +657,22 @@ describe('getTemplateDiagnostics', () => {
       { span: { start: 0, end: 0 }, message: 'chain\n  next', category: DiagnosticCategory.Warning, code: 1 },
       { span: { start: 0, end: 0 }, message: 'chain\n  next', category: DiagnosticCategory.Warning, code: 1 }
     ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics with the options on the unused code and on the imports of types', () => {
+  it('reports nothing of the code of the shim, and the errors and the unused imports of the template', async () => {
+    const strict = createFixtureProject();
+    const config = JSON.parse(readFileSync(strict.path('tsconfig.json'), 'utf8'));
+    Object.assign(config.compilerOptions, { noUnusedLocals: true, noUnusedParameters: true, allowUnreachableCode: false, noFallthroughCasesInSwitch: true, verbatimModuleSyntax: true });
+    strict.write('src/item.ts', 'export type Item = { name: string };\n');
+    strict.write('src/items.ts', 'export type { Item as Entry } from \'./item\';\n');
+    strict.write('tsconfig.json', JSON.stringify(config));
+    const source = '@import { Child } from \'./child\';\n@import { Item } from \'./item\';\n@import { Entry } from \'./items\';\n@let unread = title;\n@for (item of items; track item.id) { <li (click)="select(1)">{ item.name }</li> }\n@if (false) { <b>{ title }</b> }\n{ missing }\n<template row(first: Item, second: Entry)>{ first.name }{ second.name }</template>\n@render row(items[0], items[0])';
+    const diagnostics = getTemplateDiagnostics(await strict.analyze(source)).map(({ span, category }) => [source.slice(span.start, span.end), category]);
+    strict.dispose();
+
+    expect(diagnostics).toEqual([['missing', DiagnosticCategory.Error], ['Child', DiagnosticCategory.Suggestion]]);
   }, TIMEOUT);
 });
 

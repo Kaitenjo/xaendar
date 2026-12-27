@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "language-core"
+  ],
+  "en": "With `noUnusedLocals`, `noUnusedParameters` or `allowUnreachableCode: false` in `tsconfig.json`, the build and the editor no longer report errors such as `'typeCheck' is declared but its value is never read.` in every template. With `verbatimModuleSyntax`, a template can `@import` a type.",
+  "it": "Con `noUnusedLocals`, `noUnusedParameters` o `allowUnreachableCode: false` nel `tsconfig.json`, la build e l'editor non segnalano più in ogni template errori come `'typeCheck' is declared but its value is never read.`. Con `verbatimModuleSyntax`, un template può importare un tipo con `@import`."
+}
