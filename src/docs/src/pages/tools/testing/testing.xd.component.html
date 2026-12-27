@@ -2,12 +2,12 @@
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { FOCUS_TRAP_SPEC } from '../../directives/focus/focus.snippets.ts'
 @import { RESOURCE_SPEC } from '../../patterns/async-data/async-data.snippets.ts'
+@import { FORM_HARNESS_SPEC } from '../../patterns/forms/forms.snippets.ts'
 @import { DIRECTIVE_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from '../../reference/api/packages/core-testing.snippets.ts'
 @import { CHECKED_ROUTES_SPEC, GUARD_SPEC, HARNESS_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { HYDRATION_SPEC, SERVER_SPEC } from '../../reference/api/packages/ssr-testing.snippets.ts'
-@import { FOCUS_TRAP_SPEC } from '../../directives/focus/focus.snippets.ts'
-@import { FORM_HARNESS_SPEC } from '../../patterns/forms/forms.snippets.ts'
 @import { DEFER_TESTING } from '../../templates/defer/defer.snippets.ts'
 @import { BROWSER_SPEC, BROWSER_VITE_CONFIG, E2E_SPEC, GENERATED_SPEC, HTTP_FAKE_SPEC, PLAYWRIGHT_CONFIG } from './testing.snippets.ts'
 
@@ -26,6 +26,8 @@
 <p @@htmlTranslation(key="pages.tools.testing.running.p1") />
 <p @@htmlTranslation(key="pages.tools.testing.running.p2") />
 <p @@htmlTranslation(key="pages.tools.testing.running.p3") />
+<p @@htmlTranslation(key="pages.tools.testing.running.p4") />
+<docs-code snippet="tools/test-setup-config.ts" />
 <docs-code snippet="tools/test-template-error.txt" />
 
 <h2>

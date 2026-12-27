@@ -104,6 +104,19 @@ afterEach(() => {
   }
 });
 
+/**
+ * Runs the `config` hook of the test plugin on a configuration, which it changes in place.
+ *
+ * @param plugin - The plugin.
+ * @param test - The `test` options of the project, if any.
+ * @returns The `test` options the specs run with.
+ */
+function configureTest(plugin: TestPlugin, test?: ViteUserConfig['test']): ViteUserConfig['test'] {
+  const config: ViteUserConfig = { test };
+  plugin.config(config);
+  return config.test;
+}
+
 describe('testCommand()', () => {
   it('registers the "test" command with its "t" alias', () => {
     const command = testCommand();
@@ -112,14 +125,14 @@ describe('testCommand()', () => {
     expect(command.aliases()).toContain('t');
   });
 
-  it('runs Vitest with the shared plugins, in a DOM environment installing the signals first, caching the modules in the node_modules of the project, and exits after a single run', async () => {
+  it('runs Vitest with the shared plugins, caching the modules in the node_modules of the project, and exits after a single run', async () => {
     const { runVitest, exit } = createVitest(false);
 
     await testCommand(runVitest).parseAsync([], { from: 'user' });
 
     expect(runVitest).toHaveBeenCalledWith(
       [],
-      { environment: 'happy-dom', setupFiles: ['virtual:xaendar-signals-setup'], fsModuleCachePath: FS_MODULE_CACHE_PATH },
+      { fsModuleCachePath: FS_MODULE_CACHE_PATH },
       { plugins: [expect.objectContaining({ name: 'xaendar:test' }), ...PLUGINS] }
     );
     expect(exit).toHaveBeenCalledOnce();
@@ -156,22 +169,33 @@ describe('testCommand()', () => {
     });
   });
 
-  it('looks for the specs in the whole workspace, its libraries included', async () => {
-    const { runVitest } = createVitest(false);
+  it('looks for the specs in the whole workspace, its libraries included, unless the project names their folder', async () => {
     readXaendarConfig.mockReturnValueOnce({ libs: { '@acme/ui': { root: 'libraries/ui' } } });
+    const plugin = await runTestPlugin();
 
-    await testCommand(runVitest).parseAsync([], { from: 'user' });
-
-    expect(runVitest).toHaveBeenCalledWith([], { environment: 'happy-dom', setupFiles: ['virtual:xaendar-signals-setup'], fsModuleCachePath: FS_MODULE_CACHE_PATH, dir: process.cwd() }, expect.anything());
+    expect(configureTest(plugin)?.dir).toBe(process.cwd());
+    expect(configureTest(plugin, { dir: 'specs' })?.dir).toBe('specs');
   });
 
   it('looks for the specs under the root of Vite when the libs of the project declare no library', async () => {
-    const { runVitest } = createVitest(false);
     readXaendarConfig.mockReturnValueOnce({ libs: {} });
 
-    await testCommand(runVitest).parseAsync([], { from: 'user' });
+    expect(configureTest(await runTestPlugin())).not.toHaveProperty('dir');
+  });
 
-    expect(runVitest).toHaveBeenCalledWith([], { environment: 'happy-dom', setupFiles: ['virtual:xaendar-signals-setup'], fsModuleCachePath: FS_MODULE_CACHE_PATH }, expect.anything());
+  it('runs the specs in happy-dom, unless the project names another environment', async () => {
+    const plugin = await runTestPlugin();
+
+    expect(configureTest(plugin)?.environment).toBe('happy-dom');
+    expect(configureTest(plugin, { environment: 'jsdom' })?.environment).toBe('jsdom');
+  });
+
+  it('installs the signals before the setup files of the project run', async () => {
+    const plugin = await runTestPlugin();
+
+    expect(configureTest(plugin)?.setupFiles).toEqual(['virtual:xaendar-signals-setup']);
+    expect(configureTest(plugin, { setupFiles: './test-setup.ts' })?.setupFiles).toEqual(['virtual:xaendar-signals-setup', './test-setup.ts']);
+    expect(configureTest(plugin, { setupFiles: ['./dom.ts', './mocks.ts'] })?.setupFiles).toEqual(['virtual:xaendar-signals-setup', './dom.ts', './mocks.ts']);
   });
 
   it('provides the setup module calling loadSignals() as a virtual module', async () => {
@@ -274,8 +298,8 @@ describe('testCommand()', () => {
     const plugin = await runTestPlugin();
     vi.spyOn(process, 'cwd').mockReturnValue(projectDir);
 
-    expect(plugin.config({}).test).toEqual({ attachmentsDir: join(projectDir, '.vitest', 'attachments') });
-    expect(plugin.config({ test: { attachmentsDir: 'screenshots' } }).test).toBeUndefined();
+    expect(configureTest(plugin)?.attachmentsDir).toBe(join(projectDir, '.vitest', 'attachments'));
+    expect(configureTest(plugin, { attachmentsDir: 'screenshots' })?.attachmentsDir).toBe('screenshots');
   });
 
   it('keeps the errors sent to the browser, which the overlay of Vite would show over the specs, and sends the other messages', async () => {

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import type { ViteUserConfig } from 'vitest/config';
-import type { CacheKeyIdGeneratorContext, CliOptions, VitestPluginContext } from 'vitest/node';
+import type { CacheKeyIdGeneratorContext, VitestPluginContext } from 'vitest/node';
 import { startVitest } from 'vitest/node';
 import { findModulesDir } from '../../utils/cache-plugin/cache-plugin.utils';
 import { runI18nBuild, toRuntimeOptions } from '../../utils/i18n-build/i18n-build.utils';
@@ -88,8 +88,11 @@ function createOptimizeDeps(ssr: boolean): { include: string[] } | undefined {
 /**
  * Creates the plugin running the specs as the browser runs the application:
  * - it provides the virtual module that installs the global `Signal`, which the project does not carry as a file:
- *   its `main.ts` does it, and the specs do not run it; for a project rendering on the server, the module installs the
- *   server DOM too in the spec files of the `node` environment, which render on the server (see `createSetupCode`);
+ *   its `main.ts` does it, and the specs do not run it. The module runs before the setup files of the project; for a
+ *   project rendering on the server, it installs the server DOM too in the spec files of the `node` environment, which
+ *   render on the server (see `createSetupCode`);
+ * - it sets what the project leaves out of its `test` options: happy-dom as the environment, the whole workspace as the
+ *   folder of the specs;
  * - it keeps the modules compiled by the Xaendar plugin out of the file system cache of Vitest, which keys a
  *   module by its own content only: a changed template would leave its component compiled with the old one;
  * - in browser mode, it has Vite optimize `@xaendar/signals` (and `@xaendar/ssr` for a project rendering on the
@@ -97,19 +100,30 @@ function createOptimizeDeps(ssr: boolean): { include: string[] } | undefined {
  *   (see `config`), and keeps the overlay of Vite off the page of the specs (see `configureServer`).
  *
  * @param ssr - Whether the project renders on the server.
+ * @param workspace - Whether the project is a workspace, whose libraries have specs out of the root of Vite.
  * @returns The plugin.
  */
-function createTestPlugin(ssr: boolean): Plugin & { configureVitest(context: VitestPluginContext): void } {
+function createTestPlugin(ssr: boolean, workspace: boolean): Plugin & { configureVitest(context: VitestPluginContext): void } {
   const resolvedId = `\0${SIGNALS_SETUP_ID}`;
   const setupCode = createSetupCode(ssr);
 
   return {
     name: 'xaendar:test',
     config(config: ViteUserConfig): ViteUserConfig {
-      return {
-        optimizeDeps: createOptimizeDeps(ssr),
-        test: config.test?.attachmentsDir ? undefined : { attachmentsDir: resolve(ATTACHMENTS_DIR) }
-      };
+      /*
+        Written in the configuration of the project: the options of the command line win over it, so they would replace its own
+        setup files and environment, and Vite adds the arrays a hook returns after the ones of the project, whose setup
+        files need the signals
+      */
+      const test = config.test ??= {};
+      test.setupFiles = [SIGNALS_SETUP_ID, ...[test.setupFiles ?? []].flat()];
+      test.environment ??= 'happy-dom';
+      test.attachmentsDir ??= resolve(ATTACHMENTS_DIR);
+      if (workspace) {
+        test.dir ??= process.cwd();
+      }
+
+      return { optimizeDeps: createOptimizeDeps(ssr) };
     },
     resolveId(id) {
       // Vitest resolves the setup files against the root of the project before asking the plugins
@@ -152,9 +166,10 @@ function readTestOptions(): XaendarPluginOptions['i18n'] {
  * Creates and returns the `test` command (alias `t`).
  *
  * Runs Vitest with the plugins of the project, the ones `start` and `build` use, so that the specs
- * import components as the browser does: in a DOM environment, with the global `Signal` installed
- * by `loadSignals()` before any spec. In a workspace (a library in the `libs` of `xaendar.json`), the specs of its
- * libraries run too: Vitest looks for the specs in the whole workspace, not only under the root of Vite (`src`).
+ * import components as the browser does: in a DOM environment, happy-dom unless `vite.config.ts` names another, with the
+ * global `Signal` installed by `loadSignals()` before any spec and any setup file of the project. In a workspace (a
+ * library in the `libs` of `xaendar.json`), the specs of its libraries run too: Vitest looks for the specs in the whole
+ * workspace, not only under the root of Vite (`src`).
  * A `test.browser` block at the root of the `test` options of `vite.config.ts` runs every spec in a real browser
  * instead (Vitest browser mode), with the same plugins.
  *
@@ -175,12 +190,9 @@ export function testCommand(runVitest: typeof startVitest = startVitest): Comman
     .action(async () => {
       enterProject();
       const config = readXaendarConfig();
-      const plugins = [createTestPlugin(!!config?.ssr), ...createPlugins(undefined, readTestOptions())];
+      const plugins = [createTestPlugin(!!config?.ssr, isWorkspace(config)), ...createPlugins(undefined, readTestOptions())];
       // The transformed modules are cached in the node_modules of the project, as the cache of Vite is (see createCachePlugin)
-      const options: CliOptions = { environment: 'happy-dom', setupFiles: [SIGNALS_SETUP_ID], fsModuleCachePath: resolve(findModulesDir(process.cwd()), '.vitest-cache') };
-      if (isWorkspace(config)) {
-        options.dir = process.cwd();
-      }
+      const options = { fsModuleCachePath: resolve(findModulesDir(process.cwd()), '.vitest-cache') };
 
       await runI18nBuild(async () => {
         const vitest = await runVitest([], options, { plugins });

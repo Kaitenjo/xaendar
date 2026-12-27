@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd test` now runs the `setupFiles` of the `test` options of `vite.config.ts`, once the signals are installed, and runs the specs in the `environment` they name (`jsdom`): both were ignored without a warning. In a project with libraries, `test.dir` is followed too.",
+  "it": "`xd test` ora esegue i `setupFiles` delle opzioni `test` di `vite.config.ts`, dopo aver installato i signal, ed esegue le spec nell'`environment` che indicano (`jsdom`): entrambi venivano ignorati senza un avviso. In un progetto con librerie viene seguito anche `test.dir`."
+}

@@ -9,7 +9,7 @@ allowed-tools: Bash(npx --no xd test*), Bash(npx --no xd build*), Read, Grep, Gl
 
 Arguments: `$ARGUMENTS` (what to test or which spec to fix; every spec when empty).
 
-`xd test` runs every `*.spec.ts` of the project once (it watches only in an interactive terminal) with the plugins of `xd build`, in happy-dom (or Chromium, see Browser mode), after `loadSignals()`. It takes no file filter. Plain `vitest` cannot compile the components.
+`xd test` runs every `*.spec.ts` of the project once (it watches only in an interactive terminal) with the plugins of `xd build`, in happy-dom (or Chromium, see Browser mode), after `loadSignals()`. It takes no file filter. The `test` options of `vite.config.ts` apply: `setupFiles` (paths from `src`) run after `loadSignals()`, `environment` replaces happy-dom (`jsdom`, once installed). Plain `vitest` cannot compile the components.
 
 ## Writing a spec
 
