@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "The Tab key now enters a `@@rovingFocus` group on the selected or checked item, else on the current one, also when the choice changed after the group rendered or the arrows left the focus on another item; before, it entered on the last item focused.",
+  "it": "Il tasto Tab ora entra in un gruppo `@@rovingFocus` sulla voce selezionata o spuntata, altrimenti su quella corrente, anche quando la scelta è cambiata dopo il render del gruppo o le frecce avevano lasciato il focus su un'altra voce; prima entrava sull'ultima voce che aveva avuto il focus."
+}

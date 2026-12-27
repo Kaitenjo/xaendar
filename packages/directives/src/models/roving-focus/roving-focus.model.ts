@@ -8,9 +8,10 @@ import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 export const ROVING_FOCUS_ITEMS = '[role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [role="radio"], [role="treeitem"], [role="gridcell"]';
 
 /**
- * The attributes making an item enter or leave the ones the focus moves among, a class or a style hiding it included.
+ * The attributes making an item enter or leave the ones the focus moves among, a class or a style hiding it included, and
+ * the ones telling the item chosen.
  */
-const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert', 'class', 'style'];
+const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert', 'class', 'style', 'aria-selected', 'aria-checked', 'aria-current'];
 
 /**
  * The groups started, by their container: a group leaves out the items of the groups it holds (a toolbar holding a
@@ -32,9 +33,10 @@ const HOLDERS = new WeakMap<HTMLElement, RovingFocus>();
  * `Home` and `End` move the focus among the items.
  *
  * The items are read from the container whenever they are needed, never kept: a `MutationObserver` makes another item
- * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled or hidden, and so does a
- * `ResizeObserver` for what no attribute of the container tells. An element gets back the `tabindex` it had once it is
- * no longer one of the group: with another selector, in a group started inside, or when the group stops.
+ * active when the active one leaves, as a `@for` or an `@if` removing it, or is disabled or hidden, or when another one
+ * is chosen, and so does a `ResizeObserver` for what no attribute of the container tells. An element gets back the
+ * `tabindex` it had once it is no longer one of the group: with another selector, in a group started inside, or when the
+ * group stops.
  */
 export class RovingFocus implements EventListenerObject {
   /**
@@ -121,32 +123,34 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Keeps one item active, the current one while it is among the items, else the selected, checked or current one,
-   * else the first one, giving it `tabindex="0"` and the others `-1`. While none is shown (a menu in a closed popover, tabs
-   * in a hidden panel) it is one of the enabled ones, for the Tab key to find it as soon as the group is shown.
+   * Keeps one item active, giving it `tabindex="0"` and the others `-1`: the one holding the focus; with the focus
+   * outside the group the selected or checked one, on which the Tab key has to enter, or the current one when none is
+   * (a calendar has today beside the day chosen); else the one active before, or the first one. While none is shown (a
+   * menu in a closed popover, tabs in a hidden panel) it is one of the enabled ones, for the Tab key to find it as soon
+   * as the group is shown.
    */
   public sync(): void {
-    const found = this._found();
-    const active = this._active;
-    // Whether the other items are available is read only once the active one is not: any class changing in the container
-    // gets here
-    if (active === null || !found.includes(active) || !isAvailable(active, this._container)) {
-      const shown = found.filter(item => isAvailable(item, this._container));
-      const items = shown.length ? shown : found.filter(isEnabled);
-      this._active = active && items.includes(active) ? active : items.find(isCurrent) ?? items[0] ?? null;
-    }
-
-    this._writeTabIndexes(found);
+    this._sync((this._container.getRootNode() as Partial<DocumentOrShadowRoot>).activeElement ?? null);
   }
 
   /**
-   * Moves the focus for the keys of the pattern pressed on an item, `preventDefault` for them only, and makes active an
-   * item focused by the mouse or by code. An item disabled while it holds the focus keeps it (an `aria-disabled` one
+   * Moves the focus for the keys of the pattern pressed on an item, `preventDefault` for them only, makes active an item
+   * focused by the mouse or by code, and the selected one again once the focus leaves the group. An item disabled while it holds the focus keeps it (an `aria-disabled` one
    * stays focusable): the keys move from its place.
    *
-   * @param event - A `keydown` or a `focusin` heard on the container.
+   * @param event - A `keydown`, a `focusin` or a `focusout` heard on the container.
    */
   public handleEvent(event: Event): void {
+    if (event.type === 'focusout') {
+      // What takes the focus is read from the event: the element losing it may still be the active one of the document
+      const focused = (event as FocusEvent).relatedTarget as Element | null;
+      if (!this._container.contains(focused)) {
+        this._sync(focused);
+      }
+
+      return;
+    }
+
     const target = event.target as HTMLElement;
     const found = this._found();
     if (!found.includes(target)) {
@@ -179,6 +183,28 @@ export class RovingFocus implements EventListenerObject {
     this._release(new Set());
     GROUPS.delete(this._container);
     syncOuterGroups(this._container);
+  }
+
+  /**
+   * Chooses the active item, as {@link sync} tells.
+   *
+   * @param focused - The element holding the focus, `null` for none.
+   */
+  private _sync(focused: Element | null): void {
+    const found = this._found();
+    const hasFocus = this._container.contains(focused);
+    const active = hasFocus && found.find(item => item === focused && isAvailable(item, this._container)) || this._active;
+    const isChosen = found.some(isSelected) ? isSelected : isCurrent;
+    this._active = active;
+    // Whether the other items are available is read only when the active one may change: any class changing in the
+    // container gets here
+    if (!active || !found.includes(active) || !isAvailable(active, this._container) || (!hasFocus && !isChosen(active) && found.some(isChosen))) {
+      const shown = found.filter(item => isAvailable(item, this._container));
+      const items = shown.length ? shown : found.filter(isEnabled);
+      this._active = items.find(isChosen) ?? items.find(item => item === active) ?? items[0] ?? null;
+    }
+
+    this._writeTabIndexes(found);
   }
 
   /**
@@ -425,12 +451,23 @@ function isEnabled(item: HTMLElement): boolean {
 }
 
 /**
- * Tells whether an item is the selected, checked or current one, which is active at first.
+ * Tells whether an item is selected or checked.
+ *
+ * @param item - The item.
+ * @returns `true` when it is.
+ */
+function isSelected(item: HTMLElement): boolean {
+  return item.getAttribute('aria-selected') === 'true' || item.getAttribute('aria-checked') === 'true';
+}
+
+/**
+ * Tells whether an item is the current one of its group, as the link to the page shown: an empty `aria-current` is
+ * `false`, as for the browser.
  *
  * @param item - The item.
  * @returns `true` when it is.
  */
 function isCurrent(item: HTMLElement): boolean {
   const current = item.getAttribute('aria-current');
-  return item.getAttribute('aria-selected') === 'true' || item.getAttribute('aria-checked') === 'true' || (current !== null && current !== 'false');
+  return !!current && current !== 'false';
 }

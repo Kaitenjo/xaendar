@@ -149,7 +149,7 @@ describe('RovingFocus', () => {
   it('makes the selected, checked or current item active at first', () => {
     expect(create('<i role="option"></i><i role="option" aria-selected="true" id="s"></i>').roving.active?.id).toBe('s');
     expect(create('<i role="radio" aria-checked="false"></i><i role="radio" aria-checked="true" id="c"></i>').roving.active?.id).toBe('c');
-    expect(create('<i role="tab" aria-current="false"></i><i role="tab" aria-current="page" id="p"></i>').roving.active?.id).toBe('p');
+    expect(create('<i role="tab" aria-current="false"></i><i role="tab" aria-current=""></i><i role="tab" aria-current="page" id="p"></i>').roving.active?.id).toBe('p');
   });
 
   it('leaves out the disabled, hidden and inert items', () => {
@@ -367,6 +367,113 @@ describe('RovingFocus', () => {
 
     item('c').setAttribute('aria-disabled', 'true');
     expect(press(roving, item('c'), 'ArrowDown').defaultPrevented).toBe(false);
+  });
+
+  describe('with an item chosen', () => {
+    const CHOICES = '<i role="radio" id="a" aria-checked="true"></i><i role="radio" id="b" aria-checked="false"></i><i role="radio" id="c" aria-checked="false"></i>';
+    const byId = (id: string) => document.getElementById(id)!;
+
+    /**
+     * Checks an item only, as a component does when its value changes, and lets the observers run.
+     */
+    async function check(id: string): Promise<void> {
+      ['a', 'b', 'c'].forEach(item => byId(item).setAttribute('aria-checked', String(item === id)));
+      await flush();
+    }
+
+    /**
+     * Gives the group the event of the focus leaving an item.
+     */
+    function leave(roving: RovingFocus, id: string, relatedTarget: Element | null): void {
+      const event = new FocusEvent('focusout', { bubbles: true, relatedTarget });
+      byId(id).dispatchEvent(event);
+      roving.handleEvent(event);
+    }
+
+    it.each(['aria-selected', 'aria-checked', 'aria-current'])('makes active the item chosen later with %s, the focus being elsewhere', async attribute => {
+      const { container, roving } = create(THREE);
+      byId('c').setAttribute(attribute, 'true');
+      await flush();
+
+      expect(roving.active?.id).toBe('c');
+      expect(tabIndexes(container)).toEqual([-1, -1, 0]);
+
+      byId('c').setAttribute(attribute, 'false');
+      await flush();
+      expect(roving.active?.id).toBe('c');
+    });
+
+    it('keeps active the item holding the focus while another one is chosen, then the chosen one once the focus leaves the group', async () => {
+      const { container, roving } = create(CHOICES + '<input id="field" />');
+      byId('a').focus();
+      press(roving, byId('a'), 'ArrowDown');
+      await check('c');
+      expect(roving.active?.id).toBe('b');
+
+      leave(roving, 'b', byId('field'));
+      expect(roving.active?.id).toBe('b');
+
+      leave(roving, 'b', null);
+      expect(roving.active?.id).toBe('c');
+      expect(tabIndexes(container)).toEqual([-1, -1, 0]);
+    });
+
+    it('keeps the last item focused when the focus leaves a group with none chosen, or with one that is not available', () => {
+      const { roving } = create(THREE);
+      press(roving, byId('a'), 'ArrowDown');
+      leave(roving, 'b', document.body);
+      expect(roving.active?.id).toBe('b');
+
+      byId('c').setAttribute('aria-selected', 'true');
+      byId('c').toggleAttribute('disabled', true);
+      leave(roving, 'b', null);
+      expect(roving.active?.id).toBe('b');
+    });
+
+    it('keeps the active item among several chosen ones', async () => {
+      const { roving } = create(CHOICES);
+      byId('c').setAttribute('aria-checked', 'true');
+      press(roving, byId('a'), 'End');
+      leave(roving, 'c', null);
+      expect(roving.active?.id).toBe('c');
+    });
+
+    it('makes active the selected item rather than the current one, as the day chosen beside today in a calendar', async () => {
+      const { roving } = create('<i role="gridcell" id="a" aria-current="date"></i><i role="gridcell" id="b"></i><i role="gridcell" id="c" aria-selected="true"></i>');
+      expect(roving.active?.id).toBe('c');
+
+      byId('c').setAttribute('aria-selected', 'false');
+      await flush();
+      expect(roving.active?.id).toBe('a');
+
+      byId('b').setAttribute('aria-selected', 'true');
+      await flush();
+      expect(roving.active?.id).toBe('b');
+    });
+
+    it('follows the choice of a group not shown, whose items are all hidden', async () => {
+      const { container, roving } = create(CHOICES);
+      container.hidden = true;
+      await check('b');
+      expect(roving.active?.id).toBe('b');
+    });
+
+    it('follows the choice in a container out of the document', async () => {
+      const { container, roving } = create(CHOICES);
+      container.remove();
+      container.children[1].setAttribute('aria-checked', 'true');
+      container.children[0].removeAttribute('aria-checked');
+      await flush();
+      expect(roving.active?.id).toBe('b');
+    });
+
+    it('starts from the item holding the focus already, as when the element hydrates under the user, in a shadow root too', () => {
+      const root = document.body.appendChild(document.createElement('div')).attachShadow({ mode: 'open' });
+      root.innerHTML = `<div>${CHOICES.replace('id="b"', 'id="b" tabindex="0"')}</div>`;
+      root.querySelector<HTMLElement>('#b')!.focus();
+
+      expect(new RovingFocus(root.querySelector('div')!, OPTIONS).active?.id).toBe('b');
+    });
   });
 
   describe('among items in rows', () => {

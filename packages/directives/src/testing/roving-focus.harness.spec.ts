@@ -107,6 +107,15 @@ describe('rovingFocusHarness', () => {
     expect(nested.active()).toBe(byId('inner'));
   });
 
+  it('gives the selected item as the active one again once the focus leaves the group', async () => {
+    const { harness } = await mount(TABS);
+    await harness.focusItem(0);
+    expect(harness.active()).toBe(byId('one'));
+
+    focusOutside();
+    expect(harness.active()).toBe(byId('two'));
+  });
+
   it('presses keys on the active item, focusing it first when the focus is outside the group', async () => {
     const { harness } = await mount(TABS);
     focusOutside();

@@ -6,8 +6,9 @@ import type { RovingFocusOrientation } from '../../types/roving-focus-orientatio
  * Makes a composite widget (tabs, a menu, a list of options, a toolbar, a radio group) a single stop of the Tab key, as
  * the patterns of WAI-ARIA ask: its active item has `tabindex="0"` and the others `-1`, the arrow keys move the focus
  * among the items, `Home` and `End` to the first and the last one, and the Tab key leaves the group. The active item is
- * at first the selected, checked or current one (`aria-selected`, `aria-checked`, `aria-current`), else the first one;
- * an item focused by the mouse or by code becomes active.
+ * the one holding the focus, given by the keys, the mouse or code; while the focus is elsewhere, the selected or checked
+ * one (`aria-selected`, `aria-checked`), else the current one (`aria-current`), else the last one focused, at first the
+ * first one.
  *
  * The items are the descendants matching `items`, disabled, hidden and inert ones left out, read whenever they are
  * needed: the ones a `@for` or an `@if` adds or removes follow. Nothing runs on the server: the browser writes the
@@ -64,12 +65,14 @@ export class RovingFocusDirective extends CustomDirective<HTMLElement> {
 
 
   /**
-   * Moves the focus for the keys of the pattern, and makes active an item focused by the mouse or by code.
+   * Moves the focus for the keys of the pattern, makes active an item focused by the mouse or by code, and the selected
+   * one again once the focus leaves the group.
    *
-   * @param event - The `keydown` or the `focusin`.
+   * @param event - The `keydown`, the `focusin` or the `focusout`.
    */
   @HostListener('keydown')
   @HostListener('focusin')
+  @HostListener('focusout')
   private _handle(event: Event): void {
     this._roving?.handleEvent(event);
   }
