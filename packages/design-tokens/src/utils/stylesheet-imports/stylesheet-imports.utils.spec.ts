@@ -17,7 +17,7 @@ describe('resolveStylesheet()', () => {
     expect(['./a.css', 'a.css?inline', './partial', 'folder', '@acme/ui/tokens.css', '~@acme/ui/scss/theme'].map(find)).toEqual([
       'src/a.css', 'src/a.css', 'src/_partial.scss', 'src/folder/_index.scss', 'node_modules/@acme/ui/dist/t.css', 'node_modules/@acme/ui/scss/theme.scss'
     ]);
-    expect(['./none.css', '/none.css', '?inline', 'sass:math', 'https://a.it/b.css', '@none/none.css', 'util', 'a/b;\nc { content: '].map(find)).toEqual(new Array(8).fill(undefined));
+    expect(['./none.css', '/none.css', '?inline', 'sass:math', 'https://a.it/b.css', '@none/none.css', 'util', `${'a'.repeat(300)}.css`, 'a/b;\nc { content: '].map(find)).toEqual(new Array(9).fill(undefined));
   });
 
   /**

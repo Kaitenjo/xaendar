@@ -8013,6 +8013,10 @@
       "cause": "An entry of <code>folders</code> of <code>designTokens()</code>, or the <code>root</code> of a library in <code>libs</code>, leads to no folder: its files are not checked, and the names they declare are not known.",
       "fix": "Correct the path, which starts from <code>dir</code>, the root of Vite when it is left out, or from the folder of <code>xaendar.json</code>."
     },
+    "The custom properties cannot be checked: <message>": {
+      "cause": "The check of the design tokens failed, not the project: the build and the dev server go on without its warnings.",
+      "fix": "It is a defect of the check: open an issue with the message."
+    },
     "@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add \"@acme/ui/tokens.css\" to the tokens of xaendar.json, before your own.": {
       "cause": "The project uses a library publishing design tokens, but neither <code>tokens</code> nor an import names its stylesheet, and the project does not declare all of them itself.",
       "fix": "Add the stylesheet to <code>tokens</code>, or give every token of the library a value of yours."

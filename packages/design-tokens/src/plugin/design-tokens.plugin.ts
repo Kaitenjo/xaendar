@@ -49,11 +49,11 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
   const reported = new Set<string>();
 
   /**
-   * Checks the files of the root of Vite, and the ones of the folders the plugin is given.
+   * Finds what is to be corrected in the files of the root of Vite, and in the ones of the folders the plugin is given.
    *
    * @returns The warnings, each with the place it is about.
    */
-  const check = (): string[] => {
+  const findWarnings = (): string[] => {
     // Files copied as they are, often of others
     const publicDir = config.publicDir && resolvePosixPath(config.publicDir);
     const paths = Array.from(project.paths).filter(path => checked.some(folder => isInFolder(path, folder)) && !(publicDir && isInFolder(path, publicDir)));
@@ -65,6 +65,19 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
       return `${relative(projectDir, path)}:${before.length}:${before.at(-1)!.length + 1}\n${message}`;
     })));
     return warnings;
+  };
+
+  /**
+   * Checks the project. A check that fails is a warning too: it stops neither the dev server nor a build.
+   *
+   * @returns The warnings.
+   */
+  const check = (): string[] => {
+    try {
+      return findWarnings();
+    } catch (error) {
+      return [`The custom properties cannot be checked: ${error}`];
+    }
   };
 
   /**

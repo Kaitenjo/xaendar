@@ -706,6 +706,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** An entry of `folders` of `designTokens()`, or the `root` of a library in `libs`, leads to no folder: its files are not checked, and the names they declare are not known.
 - **Fix:** Correct the path, which starts from `dir`, the root of Vite when it is left out, or from the folder of `xaendar.json`.
 
+### `The custom properties cannot be checked: <message>`
+
+- **Cause:** The check of the design tokens failed, not the project: the build and the dev server go on without its warnings.
+- **Fix:** It is a defect of the check: open an issue with the message.
+
 ### `@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.`
 
 - **Cause:** The project uses a library publishing design tokens, but neither `tokens` nor an import names its stylesheet, and the project does not declare all of them itself.

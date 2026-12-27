@@ -1,4 +1,4 @@
-import { readdirSync } from 'node:fs';
+import { type Dirent, readdirSync } from 'node:fs';
 import { resolvePosixPath } from '../path/path.utils';
 
 /**
@@ -37,14 +37,22 @@ export function isStylesheet(path: string): boolean {
 }
 
 /**
- * Lists the files of a project which can hold custom properties.
+ * Lists the files of a project which can hold custom properties. A folder that cannot be read, as the data of a database owned
+ * by another user, holds none.
  *
  * @param dir - The folder of the project, absolute.
  * @param exclude - The folders left out, absolute.
  * @returns The paths of the files.
  */
 export function listProjectFiles(dir: string, exclude: ReadonlySet<string>): string[] {
-  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+
+  return entries.flatMap(entry => {
     const path = resolvePosixPath(dir, entry.name);
     if (entry.isDirectory()) {
       return SKIPPED.test(entry.name) || exclude.has(path) ? [] : listProjectFiles(path, exclude);

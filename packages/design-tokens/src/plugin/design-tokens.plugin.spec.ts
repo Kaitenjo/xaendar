@@ -2,6 +2,7 @@ import { Features } from 'lightningcss';
 import { writeFileSync } from 'node:fs';
 import type { UserConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DesignTokenProject } from '../models/design-token-project/design-token-project.model';
 import { createTemporaryProject } from '../testing/temporary-project.testing';
 import type { DesignTokensOptions } from '../types/design-tokens-options.type';
 import { designTokens } from './design-tokens.plugin';
@@ -106,6 +107,15 @@ describe('designTokens()', () => {
     const dir = createTemporaryProject({ 'tokens.css': '', 'ui/a.css': '' });
 
     expect(end(start(dir, { tokens: ['tokens.css'], folders: ['ui', '../none'] }))).toEqual([`Cannot find the folder ../none, whose design tokens are to be checked: write its path from ${dir}.`]);
+  });
+
+  it('warns, and does not fail, when the check does', () => {
+    const dir = createTemporaryProject({ 'tokens.css': '' });
+    vi.spyOn(DesignTokenProject.prototype, 'variables', 'get').mockImplementationOnce(() => {
+      throw new Error('broken');
+    });
+
+    expect(end(start(dir, { tokens: ['tokens.css'] }))).toEqual(['The custom properties cannot be checked: Error: broken']);
   });
 
   it('warns in the dev server once a page is served and at each change, about what is new', () => {

@@ -102,6 +102,12 @@ describe('DesignTokenProject', () => {
     expect(Array.from(new DesignTokenProject({ dir, tokens: [], exclude: ['out'] }).paths, path => path.slice(dir.length + 1)).sort()).toEqual(['a.css', 'a.ts', 'src/out/a.css']);
   });
 
+  it('reads the folders it is given besides its own, a file once, and takes one that cannot be read for empty', () => {
+    const dir = createTemporaryProject({ 'app/a.css': '', 'app/lib/b.css': '', 'ui/c.css': '', 'ui/dist/d.css': '' });
+
+    expect(Array.from(new DesignTokenProject({ dir: `${dir}/app`, tokens: [], folders: ['../ui', 'lib', '../none', 'a.css'] }).paths, path => path.slice(dir.length + 1)).sort()).toEqual(['app/a.css', 'app/lib/b.css', 'ui/c.css']);
+  });
+
   it('follows the stylesheet a package gives to the language of each file', () => {
     const dir = createTemporaryProject({
       'a.css': '@import "ui";', 'b.scss': '@use "ui";',

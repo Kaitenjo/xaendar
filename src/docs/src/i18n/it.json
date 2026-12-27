@@ -8013,6 +8013,10 @@
       "cause": "Una voce di <code>folders</code> di <code>designTokens()</code>, o la <code>root</code> di una libreria in <code>libs</code>, non porta a nessuna cartella: i suoi file non sono controllati, e i nomi che dichiarano non sono noti.",
       "fix": "Correggi il percorso, che parte da <code>dir</code>, o dalla root di Vite se manca, oppure dalla cartella di <code>xaendar.json</code>."
     },
+    "The custom properties cannot be checked: <message>": {
+      "cause": "È fallito il controllo dei design token, non il progetto: la build e il server di sviluppo vanno avanti senza i suoi avvisi.",
+      "fix": "È un difetto del controllo: apri una issue con il messaggio."
+    },
     "@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add \"@acme/ui/tokens.css\" to the tokens of xaendar.json, before your own.": {
       "cause": "Il progetto usa una libreria che pubblica dei design token, ma né <code>tokens</code> né un import nominano il suo foglio di stile, e il progetto non li dichiara tutti da sé.",
       "fix": "Aggiungi il foglio di stile a <code>tokens</code>, oppure dai un tuo valore a ogni token della libreria."

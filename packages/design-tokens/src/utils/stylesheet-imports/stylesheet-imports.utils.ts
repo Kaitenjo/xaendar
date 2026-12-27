@@ -168,6 +168,20 @@ function listTargets(target: unknown, conditions: ReadonlySet<string>): string[]
  */
 function findStylesheet(path: string): string | undefined {
   const candidates = [path, join(dirname(path), `_${basename(path)}`)].flatMap(start => ENDINGS.map(ending => start + ending));
-  const found = candidates.find(candidate => isStylesheet(candidate) && statSync(candidate, { throwIfNoEntry: false })?.isFile());
+  const found = candidates.find(candidate => isStylesheet(candidate) && isFile(candidate));
   return found && resolvePosixPath(found);
+}
+
+/**
+ * Tells whether a path leads to a file.
+ *
+ * @param path - The path.
+ * @returns `true` when it does, `false` also when the system refuses it: too long, in a folder of another user.
+ */
+function isFile(path: string): boolean {
+  try {
+    return !!statSync(path, { throwIfNoEntry: false })?.isFile();
+  } catch {
+    return false;
+  }
 }
