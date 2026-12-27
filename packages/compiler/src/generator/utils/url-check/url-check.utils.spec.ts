@@ -12,10 +12,12 @@ describe('getUrlCheck()', () => {
     expect(getUrlCheck('IFRAME', 'SRC')).toBe('resource');
     expect(getUrlCheck('link', 'href')).toBe('resource');
     expect(getUrlCheck('object', 'data')).toBe('resource');
+    expect(getUrlCheck('embed', 'code')).toBe('resource');
   });
 
   it('checks nothing in the attributes holding no URL', () => {
     expect(getUrlCheck('a', 'title')).toBeUndefined();
+    expect(getUrlCheck('docs-code', 'code')).toBeUndefined();
   });
 });
 

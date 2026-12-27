@@ -13,6 +13,7 @@ describe('isUrlAttribute()', () => {
     expect(isUrlAttribute('formaction')).toBe(true);
     expect(isUrlAttribute('srcset')).toBe(false);
     expect(isUrlAttribute('title')).toBe(false);
+    expect(isUrlAttribute('code')).toBe(false);
   });
 });
 
@@ -171,6 +172,12 @@ describe('isResourceUrlAttribute()', () => {
     expect(isResourceUrlAttribute('base', 'href')).toBe(true);
     expect(isResourceUrlAttribute('img', 'src')).toBe(false);
     expect(isResourceUrlAttribute('iframe', 'name')).toBe(false);
+  });
+
+  it('tells the code of an <embed>, which the browser loads as its src, not the one of another element', () => {
+    expect(isResourceUrlAttribute('embed', 'src')).toBe(true);
+    expect(isResourceUrlAttribute('embed', 'code')).toBe(true);
+    expect(isResourceUrlAttribute('docs-code', 'code')).toBe(false);
   });
 });
 

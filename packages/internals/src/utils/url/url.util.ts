@@ -21,10 +21,13 @@ const MEDIA_ATTRIBUTES: ReadonlySet<string> = new Set(['background', 'imagesrcse
  * The attributes of each element loading a resource into the page, as a document, a plugin, a stylesheet or the base of
  * the other URLs: what it loads runs with the page, so it must come from the application or from an origin it trusts,
  * as Angular checks its resource URLs.
+ *
+ * N.B. Deliberate: `code` is here only, not in {@link URL_ATTRIBUTES}: the browser loads it for an `<embed>` alone, as
+ * its `src`, and many custom elements name `code` an attribute holding source code.
  */
 const RESOURCE_URL_ATTRIBUTES: ReadonlyMap<string, readonly string[]> = new Map([
   ['base', ['href']],
-  ['embed', ['src']],
+  ['embed', ['code', 'src']],
   ['frame', ['src']],
   ['iframe', ['src']],
   ['link', ['href']],
@@ -66,7 +69,9 @@ const SHOWN_DATA_URL = /^data:(?:(?:audio|image|video)[/]|text[/]vtt[;,])/i;
 const SCHEME = /^([a-z][a-z0-9+.-]*):/i;
 
 /**
- * Tells whether an attribute holds a single URL the browser loads or opens (`href`, `src`, `action`…).
+ * Tells whether an attribute holds a single URL the browser loads or opens (`href`, `src`, `action`…) whatever its
+ * element: the ones holding a URL for one element alone (`code` of an `<embed>`) are among the resources (see
+ * {@link isResourceUrlAttribute}).
  *
  * @param name - The name of the attribute, lowercase.
  * @returns `true` for an attribute holding a URL.
@@ -144,7 +149,8 @@ export function isUnsafeUrl(url: string, shown = false): boolean {
 
 /**
  * Tells whether an attribute holds URLs the browser loads or opens: a single one (see {@link isUrlAttribute}), a list
- * of images (`srcset`, `imagesrcset`) or a list of URLs separated by white spaces (`ping`).
+ * of images (`srcset`, `imagesrcset`) or a list of URLs separated by white spaces (`ping`). Whoever knows the element asks
+ * {@link isResourceUrlAttribute} first, which tells the ones holding a URL for one element alone too.
  *
  * @param name - The name of the attribute, lowercase.
  * @returns `true` for an attribute holding one or more URLs.
@@ -219,9 +225,9 @@ export function everySrcsetUrl(srcset: string, test: (url: string) => boolean): 
 
 /**
  * Tells whether an attribute of an element loads a resource into the page (`src` of an `<iframe>`, `<embed>` or
- * `<frame>`, `data` and `codebase` of an `<object>`, `href` of a `<link>` or of the `<base>`): a document, a plugin or a
- * stylesheet running with the page, which must come from the application or from an origin it trusts (see
- * {@link isUntrustedResourceUrl}).
+ * `<frame>`, `code` of an `<embed>`, `data` and `codebase` of an `<object>`, `href` of a `<link>` or of the `<base>`): a
+ * document, a plugin or a stylesheet running with the page, which must come from the application or from an origin it
+ * trusts (see {@link isUntrustedResourceUrl}).
  *
  * @param tagName - The tag name of the element, lowercase.
  * @param name - The name of the attribute, lowercase.

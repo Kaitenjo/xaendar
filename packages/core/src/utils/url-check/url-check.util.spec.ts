@@ -179,6 +179,13 @@ describe('checkHostUrl', () => {
     expect(console.warn).toHaveBeenCalledTimes(1);
   });
 
+  it('checks the code of an <embed>, which loads a document, not the one of another element', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    expect(checkHostUrl({ localName: 'embed' } as Element, 'code', 'https://evil.com/page.html')).toBeNull();
+    expect(checkHostUrl({ localName: 'docs-code' } as Element, 'code', 'https://evil.com/page.html')).toBe('https://evil.com/page.html');
+  });
+
   it('follows the security the plugin defines', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const frame = { localName: 'iframe' } as Element;

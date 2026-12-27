@@ -100,7 +100,8 @@ describe('the transform of the i18n extension', () => {
       ['<a i18n.href="@@u" href="/en">x</a>', ' JavaScript:alert(1)'],
       ['<img i18n.srcset="@@u" srcset="/en.png 1x" />', 'javascript:x 1x'],
       ['<iframe i18n.src="@@u" src="/en.html"></iframe>', 'https://evil.example/'],
-      ['<iframe i18n.src="@@u" src="https://video.example/en"></iframe>', '//evil.example/']
+      ['<iframe i18n.src="@@u" src="https://video.example/en"></iframe>', '//evil.example/'],
+      ['<embed i18n.code="@@u" code="/en.html" />', 'https://evil.example/']
     ])('does not give %s the URL %j, whichever the build', (template, u) => {
       const message = 'a URL running code, or loading a resource from an origin the message does not';
       expect(() => transformed(template, { locale: 'it', catalog: { u } })).toThrow(message);

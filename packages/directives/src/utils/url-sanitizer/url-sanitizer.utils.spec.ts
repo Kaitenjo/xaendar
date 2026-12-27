@@ -87,6 +87,7 @@ describe('isTrustedResource', () => {
     expect(isTrustedResource('iframe', 'src', 'https://cdn.example.com/frame.html', trusted)).toBe(true);
     expect(isTrustedResource('iframe', 'src', 'https://evil.com/frame.html', trusted)).toBe(false);
     expect(isTrustedResource('embed', 'src', '//evil.com/x', trusted)).toBe(false);
+    expect(isTrustedResource('embed', 'code', '//evil.com/x', trusted)).toBe(false);
     expect(isTrustedResource('iframe', 'src', '/&bsol;evil.com/x', trusted)).toBe(false);
     expect(isTrustedResource('link', 'href', '&bsol;&sol;evil.com/x.css', trusted)).toBe(false);
     expect(isTrustedResource('object', 'data', 'https&#x3a;//evil.com/x', trusted)).toBe(false);
@@ -101,24 +102,29 @@ describe('isTrustedResource', () => {
 
 describe('isSafeUrlAttribute', () => {
   it('checks the attributes holding a URL, decoding their references', () => {
-    expect(isSafeUrlAttribute('href', '&#106;avascript:x', schemes)).toBe(false);
-    expect(isSafeUrlAttribute('href', 'javascript&colon;x', schemes)).toBe(false);
-    expect(isSafeUrlAttribute('xlink:href', 'javascript:x', schemes)).toBe(false);
-    expect(isSafeUrlAttribute('src', '/a.png', schemes)).toBe(true);
+    expect(isSafeUrlAttribute('a', 'href', '&#106;avascript:x', schemes)).toBe(false);
+    expect(isSafeUrlAttribute('a', 'href', 'javascript&colon;x', schemes)).toBe(false);
+    expect(isSafeUrlAttribute('a', 'xlink:href', 'javascript:x', schemes)).toBe(false);
+    expect(isSafeUrlAttribute('img', 'src', '/a.png', schemes)).toBe(true);
   });
 
   it('checks every URL of a srcset and of a ping', () => {
-    expect(isSafeUrlAttribute('srcset', 'a.png, &#106;avascript:x 2x', schemes)).toBe(false);
-    expect(isSafeUrlAttribute('ping', '/a https://b', schemes)).toBe(true);
-    expect(isSafeUrlAttribute('ping', '/a javascript:x', schemes)).toBe(false);
+    expect(isSafeUrlAttribute('img', 'srcset', 'a.png, &#106;avascript:x 2x', schemes)).toBe(false);
+    expect(isSafeUrlAttribute('a', 'ping', '/a https://b', schemes)).toBe(true);
+    expect(isSafeUrlAttribute('a', 'ping', '/a javascript:x', schemes)).toBe(false);
   });
 
   it('allows the other attributes whatever their value', () => {
-    expect(isSafeUrlAttribute('title', 'javascript:x', schemes)).toBe(true);
+    expect(isSafeUrlAttribute('a', 'title', 'javascript:x', schemes)).toBe(true);
+  });
+
+  it('checks the code of an <embed>, not the one of another element', () => {
+    expect(isSafeUrlAttribute('embed', 'code', 'javascript:x', schemes)).toBe(false);
+    expect(isSafeUrlAttribute('docs-code', 'code', 'javascript:x', schemes)).toBe(true);
   });
 
   it('checks the images of an imagesrcset', () => {
-    expect(isSafeUrlAttribute('imagesrcset', 'a.png 1x, javascript:x 2x', schemes)).toBe(false);
+    expect(isSafeUrlAttribute('link', 'imagesrcset', 'a.png 1x, javascript:x 2x', schemes)).toBe(false);
   });
 });
 

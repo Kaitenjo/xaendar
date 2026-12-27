@@ -281,7 +281,7 @@ export class HtmlSanitization {
         value = tokens.join(' ').trim();
       }
 
-      if (isAllowedAttribute(this._policy.attributes, element, name) && isSafeUrlAttribute(name, value, this._policy.urlSchemes) && isTrustedResource(element, name, value, this._policy.trustedOrigins) && isSafeAnimationTarget(element, name, value)) {
+      if (isAllowedAttribute(this._policy.attributes, element, name) && isSafeUrlAttribute(element, name, value, this._policy.urlSchemes) && isTrustedResource(element, name, value, this._policy.trustedOrigins) && isSafeAnimationTarget(element, name, value)) {
         opened &&= name !== 'rel';
         written = `${written} ${name}="${value.replace(/["<>]/g, encodeAttributeCharacter)}"`;
       } else {

@@ -1,0 +1,11 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "core",
+    "directives",
+    "ssr"
+  ],
+  "en": "Security: the `code` of an `<embed>`, which some browsers load as its `src`, is checked as `resourceUrls` and `trustedOrigins` ask, in the templates, in a `@HostAttribute` and in `@@innerHtml` and `sanitizeHtml`: before, a URL bound to it loaded a document of any origin into the page.",
+  "it": "Sicurezza: il `code` di un `<embed>`, che alcuni browser caricano come il suo `src`, viene controllato come chiedono `resourceUrls` e `trustedOrigins`, nei template, in un `@HostAttribute` e in `@@innerHtml` e `sanitizeHtml`: prima un URL associato all'attributo caricava nella pagina un documento di qualsiasi origine."
+}

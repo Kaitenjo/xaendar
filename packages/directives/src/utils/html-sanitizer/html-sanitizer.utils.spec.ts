@@ -211,6 +211,13 @@ describe('sanitizeHtml', () => {
     });
   });
 
+  it('checks the code of an <embed>, which some browsers load as its src, not the one of another element', () => {
+    const options: HtmlSanitizerOptions = { allowElements: ['docs-code', 'embed'], allowAttributes: ['code'] };
+
+    expect(sanitizeHtml('<embed code="/a.html"><embed code="https://evil.com/a.html"><embed code="java&#115;cript:alert(1)">', options)).toBe('<embed code="/a.html"><embed><embed>');
+    expect(sanitizeHtml('<docs-code code="javascript:alert(1)"></docs-code>', options)).toBe('<docs-code code="javascript:alert(1)"></docs-code>');
+  });
+
   it('keeps the resources of the trusted origins of the project, and every resource when it does not check them', async () => {
     const options: HtmlSanitizerOptions = { allowElements: ['iframe'], allowAttributes: ['src'] };
     const html = '<iframe src="https://cdn.example.com/a.html"></iframe><iframe src="https://evil.com/b.html"></iframe>';

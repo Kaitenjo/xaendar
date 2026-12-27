@@ -57,7 +57,8 @@ export function _checkUrl(name: string, value: unknown, resource?: boolean): unk
  */
 export function checkHostUrl(element: Element, name: string, value: unknown): unknown {
   const lowerCase = name.toLowerCase();
-  return holdsUrls(lowerCase) ? _checkUrl(name, value, isResourceUrlAttribute(element.localName, lowerCase)) : value;
+  const resource = isResourceUrlAttribute(element.localName, lowerCase);
+  return resource || holdsUrls(lowerCase) ? _checkUrl(name, value, resource) : value;
 }
 
 /**

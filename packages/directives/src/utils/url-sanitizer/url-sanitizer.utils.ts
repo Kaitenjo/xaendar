@@ -32,14 +32,16 @@ const REPLACEMENT_CHARACTER = String.fromCharCode(0xfffd);
 
 /**
  * Tells whether an attribute holds only URLs allowed: the attributes holding a URL (`href`, `src`, …), a list of
- * images (`srcset`, `imagesrcset`) or a list of URLs (`ping`); the other attributes always are.
+ * images (`srcset`, `imagesrcset`), a list of URLs (`ping`) or the URL of a resource (`isResourceUrlAttribute`); the
+ * other attributes always are.
  *
+ * @param element - The name of the element, lowercase.
  * @param name - The name of the attribute, lowercase.
  * @param value - The value of the attribute as it is written, its character references not decoded.
  * @param schemes - The schemes allowed, lowercase.
  * @returns Whether the value can be kept.
  */
-export function isSafeUrlAttribute(name: string, value: string, schemes: ReadonlySet<string>): boolean {
+export function isSafeUrlAttribute(element: string, name: string, value: string, schemes: ReadonlySet<string>): boolean {
   switch (name) {
     case 'imagesrcset':
     case 'srcset':
@@ -47,15 +49,15 @@ export function isSafeUrlAttribute(name: string, value: string, schemes: Readonl
     case 'ping':
       return decodeCharacterReferences(value).split(/[ \t\n\f\r]+/).every(url => isSafeUrl(url, schemes));
     default:
-      return !isUrlAttribute(name) || isSafeUrl(decodeCharacterReferences(value), schemes);
+      return !(isUrlAttribute(name) || isResourceUrlAttribute(element, name)) || isSafeUrl(decodeCharacterReferences(value), schemes);
   }
 }
 
 /**
  * Tells whether a URL loading a resource into the page can be kept: the `src` of an `<iframe>`, an `<embed>` or a
- * `<frame>`, the `data` and `codebase` of an `<object>`, the `href` of a `<link>` or of the `<base>`, as the templates
- * check them (`isResourceUrlAttribute`). Kept when it loads from the application (a relative URL) or from one of the
- * trusted origins of the project; any other attribute always is.
+ * `<frame>`, the `code` of an `<embed>`, the `data` and `codebase` of an `<object>`, the `href` of a `<link>` or of the
+ * `<base>`, as the templates check them (`isResourceUrlAttribute`). Kept when it loads from the application (a relative
+ * URL) or from one of the trusted origins of the project; any other attribute always is.
  *
  * @param element - The name of the element, lowercase.
  * @param name - The name of the attribute, lowercase.

@@ -17,9 +17,10 @@ export interface SecurityOptions {
   readonly urls?: UrlSanitization;
   /**
    * How a URL bound to an attribute loading a resource into the page (the `src` of an `<iframe>`, an `<embed>` or a
-   * `<frame>`, the `data` and `codebase` of an `<object>`, the `href` of a `<link>` or of the `<base>`) is checked (see
-   * `UrlSanitization`): an absolute URL whose origin is not one of `trustedOrigins` is written with a warning, or left
-   * out, with a warning in development; a relative URL loads from the application, and passes. Defaults to `'remove'`.
+   * `<frame>`, the `code` of an `<embed>`, the `data` and `codebase` of an `<object>`, the `href` of a `<link>` or of the
+   * `<base>`) is checked (see `UrlSanitization`): an absolute URL whose origin is not one of `trustedOrigins` is written
+   * with a warning, or left out, with a warning in development; a relative URL loads from the application, and passes.
+   * Defaults to `'remove'`.
    */
   readonly resourceUrls?: UrlSanitization;
   /**
