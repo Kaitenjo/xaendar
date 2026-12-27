@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler"],
+  "en": "An element with thousands of conditional bindings, or of cases in one of them, now compiles in a time growing with their number, instead of with its square.",
+  "it": "Un elemento con migliaia di binding condizionali, o di casi in uno di essi, ora viene compilato in un tempo che cresce con il loro numero, invece che con il suo quadrato."
+}

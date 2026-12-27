@@ -9,6 +9,7 @@ import type { ElseIfToken } from '../../../lexer/types/tokens/else-if-token.type
 import type { ElseToken } from '../../../lexer/types/tokens/else-token.type';
 import type { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-token.type';
 import { TagOpenNameToken } from '../../../lexer/types/tokens/tag-open-name-token.type';
+import { DeclaredNames } from '../../models/declared-names/declared-names.model';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import { ASTNode } from '../../types/ast.type';
 import type { MaybeASTNodeWithSpan } from '../../types/maybe-ast-node-with-span.type';
@@ -709,7 +710,7 @@ function writtenAttributeKey({ name }: AttributeNode): string {
  * @param bound - Names of the classes already toggled on the element.
  * @throws If a class is toggled more than once.
  */
-function assertUniqueClassBindings(classBindings: ClassBindingNode[], conditionalBindings: ConditionalBindingNode[], tagName: string, bound = new Set<string>()): void {
+function assertUniqueClassBindings(classBindings: ClassBindingNode[], conditionalBindings: ConditionalBindingNode[], tagName: string, bound = new DeclaredNames()): void {
   for (let i = 0; i < classBindings.length; i++) {
     const { className, span } = classBindings[i];
     if (bound.has(className)) {
@@ -719,7 +720,7 @@ function assertUniqueClassBindings(classBindings: ClassBindingNode[], conditiona
     bound.add(className);
   }
 
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueClassBindings(branch.classBindings, branch.conditionalBindings, tagName, boundInBranch));
+  assertUniqueInBranches(conditionalBindings, bound, branch => assertUniqueClassBindings(branch.classBindings, branch.conditionalBindings, tagName, bound));
 }
 
 /**
@@ -732,7 +733,7 @@ function assertUniqueClassBindings(classBindings: ClassBindingNode[], conditiona
  * @param bound - Names of the parts already toggled on the element.
  * @throws If a part is toggled more than once.
  */
-function assertUniquePartBindings(partBindings: PartBindingNode[], conditionalBindings: ConditionalBindingNode[], tagName: string, bound = new Set<string>()): void {
+function assertUniquePartBindings(partBindings: PartBindingNode[], conditionalBindings: ConditionalBindingNode[], tagName: string, bound = new DeclaredNames()): void {
   for (let i = 0; i < partBindings.length; i++) {
     const { partName, span } = partBindings[i];
     if (bound.has(partName)) {
@@ -742,7 +743,7 @@ function assertUniquePartBindings(partBindings: PartBindingNode[], conditionalBi
     bound.add(partName);
   }
 
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniquePartBindings(branch.partBindings, branch.conditionalBindings, tagName, boundInBranch));
+  assertUniqueInBranches(conditionalBindings, bound, branch => assertUniquePartBindings(branch.partBindings, branch.conditionalBindings, tagName, bound));
 }
 
 /**
@@ -757,7 +758,7 @@ function assertUniquePartBindings(partBindings: PartBindingNode[], conditionalBi
  * @param bound - Names of the properties already set on the element.
  * @throws If a property is set more than once.
  */
-function assertUniqueStyleBindings(styleBindings: StyleBindingNode[], conditionalBindings: ConditionalBindingNode[], tagName: string, bound = new Set<string>()): void {
+function assertUniqueStyleBindings(styleBindings: StyleBindingNode[], conditionalBindings: ConditionalBindingNode[], tagName: string, bound = new DeclaredNames()): void {
   for (let i = 0; i < styleBindings.length; i++) {
     const { property, span } = styleBindings[i];
     if (bound.has(property)) {
@@ -767,7 +768,7 @@ function assertUniqueStyleBindings(styleBindings: StyleBindingNode[], conditiona
     bound.add(property);
   }
 
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueStyleBindings(branch.styleBindings, branch.conditionalBindings, tagName, boundInBranch));
+  assertUniqueInBranches(conditionalBindings, bound, branch => assertUniqueStyleBindings(branch.styleBindings, branch.conditionalBindings, tagName, bound));
 }
 
 /**
@@ -786,7 +787,7 @@ function assertUniqueStyleBindings(styleBindings: StyleBindingNode[], conditiona
  * @param applied - Selectors of the directives already applied on the element.
  * @throws If a directive is applied more than once, or one of its properties is bound more than once.
  */
-function assertUniqueDirectives(tagName: string, directives: (DirectiveNode | StructuralDirectiveNode)[], conditionalBindings: ConditionalBindingNode[], getDirectives: Function<[branch: ConditionalBindingBranchNode], (DirectiveNode | StructuralDirectiveNode)[]>, applied = new Set<string>()): void {
+function assertUniqueDirectives(tagName: string, directives: (DirectiveNode | StructuralDirectiveNode)[], conditionalBindings: ConditionalBindingNode[], getDirectives: Function<[branch: ConditionalBindingBranchNode], (DirectiveNode | StructuralDirectiveNode)[]>, applied = new DeclaredNames()): void {
   for (let i = 0; i < directives.length; i++) {
     const directive = directives[i];
     const { selector, attributes, span, type } = directive;
@@ -803,7 +804,7 @@ function assertUniqueDirectives(tagName: string, directives: (DirectiveNode | St
     assertUniqueAttributes(attributes, type === ASTNodeType.Directive ? directive.conditionalBindings : [], writtenAttributeKey, name =>`Property "${name}" of ${property} "${selector}" is bound more than once on <${tagName}>`);
   }
 
-  assertUniqueInBranches(conditionalBindings, applied, (branch, appliedInBranch) => assertUniqueDirectives(tagName, getDirectives(branch), branch.conditionalBindings, getDirectives, appliedInBranch));
+  assertUniqueInBranches(conditionalBindings, applied, branch => assertUniqueDirectives(tagName, getDirectives(branch), branch.conditionalBindings, getDirectives, applied));
 }
 
 /**

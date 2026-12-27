@@ -1,4 +1,5 @@
 import type { Function, VoidFunction } from '@xaendar/types';
+import { DeclaredNames } from '../../models/declared-names/declared-names.model';
 import type { AttributeNode } from '../../types/nodes/attribute-node.type';
 import type { ConditionalBindingBranchNode } from '../../types/nodes/conditional-binding-branch-node.type';
 import type { ConditionalBindingNode } from '../../types/nodes/conditional-binding-node.type';
@@ -30,7 +31,7 @@ import type { ConditionalBindingNode } from '../../types/nodes/conditional-bindi
  *   itself, which throws first, or applies with it too.
  * @throws If an attribute is bound more than once.
  */
-export function assertUniqueAttributes(attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[], keyOf: Function<[attribute: AttributeNode], string>, describeDuplicate: Function<[key: string, attribute: AttributeNode, previous: AttributeNode], string>, bound = new Set<string>(), visited = new Map<string, AttributeNode>()): void {
+export function assertUniqueAttributes(attributes: AttributeNode[], conditionalBindings: ConditionalBindingNode[], keyOf: Function<[attribute: AttributeNode], string>, describeDuplicate: Function<[key: string, attribute: AttributeNode, previous: AttributeNode], string>, bound = new DeclaredNames(), visited = new Map<string, AttributeNode>()): void {
   for (let i = 0; i < attributes.length; i++) {
     const attribute = attributes[i];
     const key = keyOf(attribute);
@@ -42,7 +43,7 @@ export function assertUniqueAttributes(attributes: AttributeNode[], conditionalB
     visited.set(key, attribute);
   }
 
-  assertUniqueInBranches(conditionalBindings, bound, (branch, boundInBranch) => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate, boundInBranch, visited));
+  assertUniqueInBranches(conditionalBindings, bound, branch => assertUniqueAttributes(branch.attributes, branch.conditionalBindings, keyOf, describeDuplicate, bound, visited));
 }
 
 /**
@@ -60,30 +61,29 @@ export function readAttributeName(name: string): string {
 /**
  * Runs a uniqueness check on every branch of a list of conditional bindings.
  *
- * The branches of a conditional binding are mutually exclusive, so they can declare the same names.
- * Each branch is therefore checked against its own copy of the names declared so far: only once all the
- * branches of a conditional binding have been checked the names they declare are added to the given ones,
- * so that the following conditional bindings cannot declare them again.
+ * The branches of a conditional binding are mutually exclusive, so they can declare the same names: the ones a branch
+ * declares are taken back once it is checked. Only once all the branches of a conditional binding have been checked the
+ * names they declare are declared again, so that the following conditional bindings cannot declare them.
  *
  * @param conditionalBindings - The conditional bindings whose branches are checked.
  * @param declared - The names declared so far, updated with the ones declared by the branches.
- * @param assertUnique - Checks a branch against the given names, adding to them the ones the branch declares.
+ * @param assertUnique - Checks a branch against the names declared, declaring the ones of the branch.
  */
-export function assertUniqueInBranches(conditionalBindings: ConditionalBindingNode[], declared: Set<string>, assertUnique: VoidFunction<[branch: ConditionalBindingBranchNode, declared: Set<string>]>): void {
+export function assertUniqueInBranches(conditionalBindings: ConditionalBindingNode[], declared: DeclaredNames, assertUnique: VoidFunction<[branch: ConditionalBindingBranchNode]>): void {
   for (let i = 0; i < conditionalBindings.length; i++) {
     const { branches } = conditionalBindings[i];
-    const declaredInBranches = new Set<string>();
-
+    const { size } = declared;
+    const declaredInBranches = new Array<string[]>();
     for (let j = 0; j < branches.length; j++) {
-      const declaredInBranch = new Set(declared);
-      assertUnique(branches[j], declaredInBranch);
-      for (const name of declaredInBranch) {
-        declaredInBranches.add(name);
-      }
+      assertUnique(branches[j]);
+      declaredInBranches.push(declared.takeBack(size));
     }
 
-    for (const name of declaredInBranches) {
-      declared.add(name);
+    for (let j = 0; j < declaredInBranches.length; j++) {
+      const names = declaredInBranches[j];
+      for (let k = 0; k < names.length; k++) {
+        declared.add(names[k]);
+      }
     }
   }
 }

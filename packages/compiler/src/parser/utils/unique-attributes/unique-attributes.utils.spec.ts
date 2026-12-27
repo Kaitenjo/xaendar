@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Lexer } from '../../../lexer/lexer/lexer';
 import { Parser } from '../../parser/parser';
+import { DeclaredNames } from '../../models/declared-names/declared-names.model';
 import type { AttributeNode } from '../../types/nodes/attribute-node.type';
 import type { ElementNode } from '../../types/nodes/element-node.type';
 import { assertUniqueAttributes, assertUniqueInBranches, readAttributeName } from './unique-attributes.utils';
@@ -47,8 +48,30 @@ describe('readAttributeName', () => {
 describe('assertUniqueInBranches', () => {
   it('adds the names of the branches to the ones declared, once every branch is checked', () => {
     const { conditionalBindings } = elementOf('<div @if (cond()) { id="a" } @else { title="b" }></div>');
-    const declared = new Set(['lang']);
-    assertUniqueInBranches(conditionalBindings, declared, (branch, names) => names.add(branch.attributes[0].name));
-    expect([...declared]).toEqual(['lang', 'id', 'title']);
+    const declared = new DeclaredNames();
+    declared.add('lang');
+    const before = new Array<string[]>();
+    assertUniqueInBranches(conditionalBindings, declared, branch => {
+      before.push(['lang', 'id', 'title'].filter(name => declared.has(name)));
+      declared.add(branch.attributes[0].name);
+    });
+    expect(before).toEqual([['lang'], ['lang']]);
+    expect(declared.takeBack(0)).toEqual(['lang', 'id', 'title']);
+  });
+
+  it.each([
+    ['conditional bindings', (count: number) => Array.from({ length: count }, (_, i) => `@if (a) { b${i}="c" }`).join(' ')],
+    ['attributes, then cases', (count: number) => `${Array.from({ length: count }, (_, i) => `b${i}="c"`).join(' ')} @switch (a) {${Array.from({ length: count }, (_, i) => `@case (${i}) { }`).join(' ')}}`]
+  ])('looks at each name a fixed number of times on an element with many %s', (_description, write) => {
+    const lookups = (count: number) => {
+      const { attributes, conditionalBindings } = elementOf(`<p ${write(count)} />`);
+      const spies = [vi.spyOn(Set.prototype, 'has'), vi.spyOn(Set.prototype, 'add')];
+      assertUniqueAttributes(attributes, conditionalBindings, attributeKey, key => key);
+      const calls = spies.reduce((sum, spy) => sum + spy.mock.calls.length, 0);
+      spies.forEach(spy => spy.mockRestore());
+      return calls;
+    };
+
+    expect(lookups(400)).toBeLessThanOrEqual(lookups(100) * 4 + 10);
   });
 });
