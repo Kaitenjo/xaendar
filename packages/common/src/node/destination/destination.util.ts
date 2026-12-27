@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { matchLocale, negotiateLocale } from '../../utils/locale/locale.util';
 import { type RenderedPage, toPageRequest } from '../../utils/rendered-page/rendered-page.util';
+import { getBasePath } from '../base-path/base-path.util';
 import { toFileKey } from '../build-file/build-file.util';
 import type { Destination, PageRenderer, PageTarget, RenderLocale, Site } from '../types/destination.type';
 import type { LocaleManifest } from '../types/locale-manifest.type';
@@ -39,15 +40,19 @@ export async function createDestinationFinder(dist: string): Promise<Destination
 }
 
 /**
- * Leads every request into the build of a project in one language.
+ * Leads the requests into the build of a project in one language: the paths below its `<base href>` to its files and its pages, the
+ * others to its files alone, which the pages load from the root of the origin when the `base` of Vite is not that path.
  *
  * @param dist - The folder of the build.
  * @returns The function finding where a request leads.
  */
 async function createSingleFinder(dist: string): Promise<DestinationFinder> {
-  const site = await createSite(dist, '/', [''], await importRenderer(dist, 'render(url)'));
-  const destination: Destination = { site, page: { template: site.templates[0].toString('utf-8'), prerendered: true } };
-  return () => destination;
+  const files = await createSite(dist, '/', [''], await importRenderer(dist, 'render(url)'));
+  const template = files.templates[0].toString('utf-8');
+  const base = getBasePath(template);
+  const outside: Destination = { site: files };
+  const inside: Destination = { site: { ...files, prefix: base }, page: { template, prerendered: true } };
+  return (pathname, search) => redirectToBase(pathname, search, base) ?? (pathname.startsWith(base) ? inside : outside);
 }
 
 /**
@@ -63,6 +68,8 @@ async function createRuntimeFinder(dist: string, manifest: LocaleManifest): Prom
   const { base, locales, sourceLocale } = manifest;
   const prefixed = manifest.url === 'prefix';
   const site = await createSite(dist, base, prefixed ? locales : [''], await importRenderer(dist, 'render(url, request, options)'));
+  // With a prefix each language is below its own base
+  const root = prefixed ? base : getBasePath(site.templates[0].toString('utf-8'));
   const pages = new Map(locales.map((locale, index): [string, PageTarget] => [locale, prefixed
     ? { template: site.templates[index].toString('utf-8'), prerendered: true, locale: { locale, base: `${base}${locale}/` } }
     // The file of a page has one language, the source one
@@ -71,6 +78,11 @@ async function createRuntimeFinder(dist: string, manifest: LocaleManifest): Prom
     if (prefixed) {
       const locale = findLocale(pathname, manifest);
       return redirectToLocale(pathname, search, headers, manifest) ?? { site, page: locale === undefined ? undefined : pages.get(locale) };
+    }
+
+    const redirect = redirectToBase(pathname, search, root);
+    if (redirect || !pathname.startsWith(root)) {
+      return redirect ?? { site };
     }
 
     const chosen = LOCALE_COOKIE.exec(headers.cookie ?? '')?.[1];
@@ -113,8 +125,20 @@ function createLocaleFinder(dist: string, manifest: LocaleManifest): Destination
 }
 
 /**
- * Redirects the root of an application whose URLs tell the language to the one the visitor prefers, which the answer depends on,
- * and the path of a language without its slash to the one with it.
+ * Redirects the folder an application is served below, asked for without its slash, to the one with it, the page of `/`.
+ *
+ * @param pathname - The path of the request.
+ * @param search - Its query string, kept.
+ * @param base - The path the application is served below, with its slashes.
+ * @returns The redirect, `undefined` for any other path.
+ */
+function redirectToBase(pathname: string, search: string, base: string): Destination | undefined {
+  return `${pathname}/` === base ? { status: 308, headers: { Location: `${base}${search}` } } : undefined;
+}
+
+/**
+ * Redirects the root of an application whose URLs tell the language, with its slash or without, to the one the visitor prefers,
+ * which the answer depends on, and the path of a language without its slash to the one with it.
  *
  * @param pathname - The path of the request.
  * @param search - Its query string, kept.
@@ -123,7 +147,7 @@ function createLocaleFinder(dist: string, manifest: LocaleManifest): Destination
  * @returns The redirect, `undefined` for any other path.
  */
 function redirectToLocale(pathname: string, search: string, headers: IncomingHttpHeaders, { base, locales, sourceLocale }: LocaleManifest): Destination | undefined {
-  if (pathname === base) {
+  if (pathname === base || `${pathname}/` === base) {
     const locale = negotiateLocale(headers['accept-language'], locales, sourceLocale);
     return { status: 302, headers: { Location: `${base}${locale}/${search}`, Vary: 'Accept-Language' } };
   }

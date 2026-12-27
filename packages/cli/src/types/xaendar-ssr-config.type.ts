@@ -14,9 +14,9 @@ export type XaendarSsrConfig = {
    */
   prerender?: string[] | true;
   /**
-   * The URL of the site (`https://example.com`, or the folder it is served from): `xd prerender` then writes
-   * `sitemap.xml` into the build of the browser, listing the pages it wrote but the redirects and the ones answering
-   * an error. No sitemap is written without it.
+   * The origin of the site (`https://example.com`, no path: the folder it is served below is the one of its
+   * `<base href>`): `xd prerender` then writes `sitemap.xml` into the build of the browser, listing the pages it wrote
+   * but the redirects and the ones answering an error. No sitemap is written without it.
    */
   sitemap?: string;
   /**

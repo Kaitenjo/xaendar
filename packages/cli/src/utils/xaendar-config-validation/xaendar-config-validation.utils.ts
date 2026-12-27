@@ -2,7 +2,7 @@ import { dirname, extname, join, relative, resolve } from 'node:path';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 import { canonicalizeLocale, findI18nConfigProblem, isCatalogPath } from '../i18n-config/i18n-config.utils';
 import { DEFAULT_LIBRARY_ENTRY } from '../library/library.utils';
-import { isRedirectFormat, isSiteUrl, REDIRECT_FILES } from '../prerender-manifests/prerender-manifests.utils';
+import { isRedirectFormat, REDIRECT_FILES } from '../prerender-manifests/prerender-manifests.utils';
 import { isStyle, STYLES } from '../style/style';
 
 /**
@@ -75,9 +75,7 @@ const PRERENDER: ConfigRule = {
   expected: 'an array of strings, or true for every route of the table the entry exports',
   test: value => value === true || isStrings(value)
 };
-// The URL of the site the sitemap of the prerendered pages is written for
-const SITEMAP: ConfigRule = { kind: 'value', expected: 'the URL of the site, as "https://example.com"', test: isSiteUrl };
-// The public origin of the site, given to the head of its pages
+// The public origin of the site, given to the head of its pages and to the sitemap of the prerendered ones
 const ORIGIN: ConfigRule = { kind: 'value', expected: 'the origin of the site, without path, as "https://example.com"', test: isOrigin };
 // The format of the redirects of the prerendered routes, written for the host
 const REDIRECTS: ConfigRule = {
@@ -170,7 +168,7 @@ const XAENDAR_CONFIG: ConfigRule = {
     pwa: PWA,
     ssr: {
       kind: 'object',
-      fields: { entry: SSR_ENTRY, prerender: PRERENDER, origin: ORIGIN, sitemap: SITEMAP, redirects: REDIRECTS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
+      fields: { entry: SSR_ENTRY, prerender: PRERENDER, origin: ORIGIN, sitemap: ORIGIN, redirects: REDIRECTS, csp: STRING, outDir: STRING, staticComponents: BOOLEAN }
     },
     libs: {
       kind: 'record',

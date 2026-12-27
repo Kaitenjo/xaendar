@@ -53,8 +53,8 @@ describe('validateXaendarConfig()', () => {
   it.each([
     [{ ssr: { entry: 'src/entry-server', prerender: '/about' } }, 'Invalid ssr.prerender', 'an array of strings, or true for every route of the table the entry exports'],
     [{ ssr: { entry: 'src/entry-server', prerender: false } }, 'Invalid ssr.prerender', 'an array of strings, or true for every route of the table the entry exports'],
-    [{ ssr: { entry: 'src/entry-server', sitemap: 'example.com' } }, 'Invalid ssr.sitemap', 'the URL of the site, as "https://example.com"'],
-    [{ ssr: { entry: 'src/entry-server', sitemap: true } }, 'Invalid ssr.sitemap', 'the URL of the site, as "https://example.com"'],
+    [{ ssr: { entry: 'src/entry-server', sitemap: 'https://example.com/shop/' } }, 'Invalid ssr.sitemap', 'the origin of the site, without path, as "https://example.com"'],
+    [{ ssr: { entry: 'src/entry-server', sitemap: true } }, 'Invalid ssr.sitemap', 'the origin of the site, without path, as "https://example.com"'],
     [{ ssr: { entry: 'src/entry-server', origin: 'example.com' } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],
     [{ ssr: { entry: 'src/entry-server', origin: 'https://example.com/' } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],
     [{ ssr: { entry: 'src/entry-server', origin: 'https://example.com/shop' } }, 'Invalid ssr.origin', 'the origin of the site, without path, as "https://example.com"'],

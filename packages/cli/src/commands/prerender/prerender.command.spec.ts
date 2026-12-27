@@ -305,6 +305,29 @@ describe('prerenderCommand()', () => {
       delete (globalThis as { notFoundStatus?: number }).notFoundStatus;
     });
 
+    it('renders the routes below the <base href> of index.html, naming them with it and writing their files without it', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true, sitemap: 'https://example.com', redirects: '_redirects' } }));
+      writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><base href="/shop/"></head><body><!--xd-ssr--></body>');
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `
+        export const routes = [{ path: '' }, { path: 'about' }, { path: 'old', redirectTo: '/about' }, { path: '**' }];
+        export function render(url) {
+          if (url === '/shop/old') return { html: '', status: 302, location: '/shop/about' };
+          return { html: '<p>' + url + '</p>', status: ['/shop/', '/shop/about'].includes(url) ? 200 : 404 };
+        }`);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      const read = (...path: string[]): string => readFileSync(join(projectDir, 'dist', 'client', ...path), 'utf-8');
+      expect(read('index.html')).toContain('<p>/shop/</p>');
+      expect(read('about', 'index.html')).toContain('<p>/shop/about</p>');
+      expect(read('404.html')).toContain('<p>/shop/__xd-not-found__</p>');
+      expect(read('_redirects')).toBe('/shop/old /shop/about 302\n');
+      expect(read('sitemap.xml').match(/<loc>.*?<\/loc>/g)).toEqual(['<loc>https://example.com/shop/</loc>', '<loc>https://example.com/shop/about</loc>']);
+      expect(readManifest()).toEqual({ pages: { '/shop/': { file: 'index.html' }, '/shop/about': { file: 'about/index.html' } }, hidden: ['_redirects', '404.html'] });
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
     it('renders every route of the table, its patterns filled by prerenderParams, a redirect as a page sending there, and 404.html', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
       writeEntry(`
@@ -449,7 +472,7 @@ describe('prerenderCommand()', () => {
     });
 
     it('writes sitemap.xml with the pages written, but the redirects and the ones answering an error', async () => {
-      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/about', '/old', '/gone'], sitemap: 'https://example.com/' } }));
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/about', '/old', '/gone'], sitemap: 'https://example.com' } }));
 
       await prerenderCommand().parseAsync([], { from: 'user' });
 
@@ -750,8 +773,9 @@ describe('prerenderCommand() of a project with i18n in the mode runtime', () => 
    *
    * @param ssr - What its `ssr` section adds.
    * @param url - Whether the paths tell the language.
+   * @param head - What the `index.html` of the build starts with.
    */
-  function configure(ssr: object, url: 'prefix' | 'none' = 'prefix'): void {
+  function configure(ssr: object, url: 'prefix' | 'none' = 'prefix', head = ''): void {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({
       ssr: { entry: 'src/entry-server', ...ssr },
       i18n: { mode: 'runtime', url, sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } }
@@ -760,7 +784,7 @@ describe('prerenderCommand() of a project with i18n in the mode runtime', () => 
       const { clientDir, serverDir, locales } = build as RuntimeBuildPlan;
       for (const locale of url === 'prefix' ? locales : ['']) {
         mkdirSync(join(clientDir, locale), { recursive: true });
-        writeFileSync(join(clientDir, locale, 'index.html'), `<body class="${locale}"><!--xd-ssr--></body>`);
+        writeFileSync(join(clientDir, locale, 'index.html'), `${head}<body class="${locale}"><!--xd-ssr--></body>`);
       }
 
       writeFileSync(join(serverDir!, 'entry-server.js'), `
@@ -768,7 +792,7 @@ describe('prerenderCommand() of a project with i18n in the mode runtime', () => 
         export async function render(url, request, { locale, base }) {
           const path = base ? url.slice(base.length) : url.slice(1);
           if (path === 'old') return { html: '', status: 302, location: (base ?? '/') + 'about' };
-          return { html: '<p>' + [url, request, locale, base].join(' ') + '</p>', status: ['', 'about'].includes(path) ? 200 : 404 };
+          return { html: '<p>' + [url, request, locale, base].join(' ') + '</p>', status: ['', 'about', 'app/about'].includes(path) ? 200 : 404 };
         }`);
       return join(serverDir!, 'entry-server.js');
     });
@@ -831,6 +855,15 @@ describe('prerenderCommand() of a project with i18n in the mode runtime', () => 
     expect(readPage('index.html')).toBe('<body class=""><p>/  en </p></body>');
     expect(readManifest()).toEqual({ pages: { '/': { file: 'index.html' }, '/about': { file: 'about/index.html' } }, hidden: [] });
     expect(console.log).toHaveBeenCalledWith('●  en: prerendering this language only, the source one: every language has the same URLs ("url": "none"), the server or the browser renders the others');
+  });
+
+  it('renders the pages of languages sharing their URLs below the <base href> of index.html', async () => {
+    configure({ prerender: ['/about'] }, 'none', '<base href="/app/">');
+
+    await prerenderCommand().parseAsync([], { from: 'user' });
+
+    expect(readPage('about', 'index.html')).toContain('<p>/app/about  en </p>');
+    expect(readManifest()).toMatchObject({ pages: { '/app/about': { file: 'about/index.html' } } });
   });
 
   it('refuses a language asked for, building nothing', async () => {

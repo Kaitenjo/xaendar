@@ -1,7 +1,7 @@
 {
   "createRequestHandler": {
     "summary": "Crea la funzione che risponde alle richieste di un’applicazione renderizzata sul server, in produzione, dalla cartella scritta da <code>xd build</code>.",
-    "description": "<p>Il <code>server.ts</code> di <code>xd new --ssr</code> la passa a <code>createServer()</code> di <code>node:http</code>. Risponde con una pagina scritta da <code>xd prerender</code> per il path e la query string esatti della sua route, serve gli altri file della build, e renderizza ogni altro path con il <code>render(url, request)</code> esportato dall’entry del server, al posto di <code>&lt;!--xd-ssr--&gt;</code>. In un progetto con <code>i18n</code> legge le lingue dall’<code>i18n.json</code> della build: ogni richiesta riceve la risposta nella lingua del suo path, del suo cookie o del suo <code>Accept-Language</code>.</p><p>La promise viene rifiutata, quindi il server non parte, quando nella build manca il template delle pagine o la sua entry non esporta <code>render</code>. La promise della funzione, invece, non viene mai rifiutata: ciò che fallisce viene scritto in console e la risposta è un <code>500</code>. Tutto ciò che risponde è in <a href=\"/it/tools/ssr/deployment\">Produzione e deploy</a>.</p>",
+    "description": "<p>Il <code>server.ts</code> di <code>xd new --ssr</code> la passa a <code>createServer()</code> di <code>node:http</code>. Risponde con una pagina scritta da <code>xd prerender</code> per il path e la query string esatti della sua route, serve gli altri file della build, e renderizza ogni altro path sotto il <code>&lt;base href&gt;</code> del template con il <code>render(url, request)</code> esportato dall’entry del server, al posto di <code>&lt;!--xd-ssr--&gt;</code>. In un progetto con <code>i18n</code> legge le lingue dall’<code>i18n.json</code> della build: ogni richiesta riceve la risposta nella lingua del suo path, del suo cookie o del suo <code>Accept-Language</code>.</p><p>La promise viene rifiutata, quindi il server non parte, quando nella build manca il template delle pagine o la sua entry non esporta <code>render</code>. La promise della funzione, invece, non viene mai rifiutata: ciò che fallisce viene scritto in console e la risposta è un <code>500</code>. Tutto ciò che risponde è in <a href=\"/it/tools/ssr/deployment\">Produzione e deploy</a>.</p>",
     "usage": {
       "server": {
         "title": "Aggiungere una risposta tua",
@@ -12,6 +12,10 @@
   "startServer": {
     "summary": "Avvia il server di un’applicazione renderizzata sul server e lo tiene in funzione.",
     "description": "<p>La pagina di un visitatore non ferma mai il server per gli altri: un errore lanciato in un timer o nel listener di un evento, o un rifiuto che nessuno gestisce, come quello di una promise dimenticata da un componente, viene scritto in console, mentre Node terminerebbe il processo. Un server che non può partire, perché la porta è occupata, termina il processo con il codice <code>1</code>.</p>"
+  },
+  "getBasePath": {
+    "summary": "Legge dal template il path sotto cui sono servite le pagine di un’applicazione.",
+    "description": "<p>È la cartella del <code>&lt;base href&gt;</code> del template, <code>/shop/</code>, o <code>/</code> se non c’è: da lì <code>@xaendar/router</code> legge i path nel browser, ed è il <code>base</code> che serve a <code>renderPage()</code> sul server. <a href=\"/it/reference/api/common/node/createRequestHandler\"><code>createRequestHandler()</code></a> risponde sotto quel path. Vedi <a href=\"/it/tools/ssr/deployment\">Produzione e deploy</a>.</p>"
   },
   "RequestHandlerOptions": {
     "summary": "Le opzioni di <code>createRequestHandler</code>: la cartella della build e la pagina di un errore.",

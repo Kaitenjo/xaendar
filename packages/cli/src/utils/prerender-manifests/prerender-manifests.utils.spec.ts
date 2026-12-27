@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findUnwritableRedirect, isRedirectFormat, isSiteUrl, writeRedirects, writeSitemap } from './prerender-manifests.utils';
+import { findUnwritableRedirect, isRedirectFormat, writeRedirects, writeSitemap } from './prerender-manifests.utils';
 
 describe('isRedirectFormat()', () => {
   it.each([['_redirects', true], ['json', true], ['toString', false], ['', false], [true, false], [undefined, false]])('reads %j as %s', (value, expected) => {
@@ -7,26 +7,8 @@ describe('isRedirectFormat()', () => {
   });
 });
 
-describe('isSiteUrl()', () => {
-  it.each([
-    ['https://example.com', true],
-    ['http://localhost:4200/docs/', true],
-    ['example.com', false],
-    ['/docs', false],
-    ['ftp://example.com', false],
-    ['https://example.com?page=1', false],
-    ['https://example.com#top', false],
-    ['https://user:secret@example.com', false],
-    ['https://user@example.com', false],
-    ['', false],
-    [true, false]
-  ])('reads %j as %s', (value, expected) => {
-    expect(isSiteUrl(value)).toBe(expected);
-  });
-});
-
 describe('writeSitemap()', () => {
-  it('lists the URL of each page under the site, escaped for XML', () => {
+  it('lists the URL of each page on the origin of the site, escaped for XML', () => {
     expect(writeSitemap('https://example.com', ['/', '/about', '/search?q=tea&lang=<it>\'"'])).toBe(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://example.com/</loc></url>
@@ -34,10 +16,6 @@ describe('writeSitemap()', () => {
   <url><loc>https://example.com/search?q=tea&#38;lang=&#60;it&#62;&#39;&#34;</loc></url>
 </urlset>
 `);
-  });
-
-  it('writes the pages under the folder the site is served from', () => {
-    expect(writeSitemap('https://example.com/docs/', ['/about'])).toContain('<loc>https://example.com/docs/about</loc>');
   });
 
   it('writes an empty set without pages', () => {

@@ -10,12 +10,12 @@ let root: string;
 /**
  * Asks the middleware for a path, telling what it did: the URL it left to the preview, or what it answered.
  */
-function ask(url: string | undefined, method = 'GET'): { readonly left?: string, readonly status?: number, readonly body?: string } {
+function ask(url: string | undefined, method = 'GET', base = '/'): { readonly left?: string, readonly status?: number, readonly body?: string } {
   const request = { url, method } as IncomingMessage;
   const writeHead = vi.fn();
   const end = vi.fn();
   const next = vi.fn();
-  previewPages(root)(request, { writeHead, end } as unknown as ServerResponse, next);
+  previewPages(root, base)(request, { writeHead, end } as unknown as ServerResponse, next);
   if (next.mock.calls.length) {
     return { left: request.url };
   }
@@ -67,6 +67,13 @@ describe('previewPages()', () => {
     expect(ask('/nowhere', 'HEAD')).toEqual({ status: 404, body: undefined });
   });
 
+  it('reads the paths below the base the build is served from, leaving any other one to the preview', () => {
+    expect(ask('/shop/about', 'GET', '/shop/')).toEqual({ left: '/shop/about/' });
+    expect(ask('/shop/assets/app.js', 'GET', '/shop/')).toEqual({ left: '/shop/assets/app.js' });
+    expect(ask('/shop/it/niente', 'GET', '/shop/')).toEqual({ status: 404, body: 'mancante' });
+    expect(ask('/about', 'GET', '/shop/')).toEqual({ left: '/about' });
+  });
+
   it('leaves what is no page asked: another method, a path it cannot read or out of the build', () => {
     expect(ask('/nowhere', 'POST')).toEqual({ left: '/nowhere' });
     expect(ask('/%E0%A4%A')).toEqual({ left: '/%E0%A4%A' });
@@ -76,7 +83,7 @@ describe('previewPages()', () => {
   it('leaves a path without page to the preview where the build has no 404.html', () => {
     const empty = mkdtempSync(join(tmpdir(), 'xd-preview-empty-'));
     const next = vi.fn();
-    previewPages(empty)({ url: '/nowhere', method: 'GET' } as IncomingMessage, {} as ServerResponse, next);
+    previewPages(empty, '/')({ url: '/nowhere', method: 'GET' } as IncomingMessage, {} as ServerResponse, next);
     expect(next).toHaveBeenCalledTimes(1);
     rmSync(empty, { recursive: true, force: true });
   });

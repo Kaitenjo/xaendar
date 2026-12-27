@@ -23,8 +23,10 @@ import type { RequestHandler } from '../types/request-handler.type';
  * A page is rendered by the `render(url, request)` the entry built for the server exports, which gives its HTML or a
  * {@link RenderedPage}, in place of `<!--xd-ssr-->` in the template, the copy of `index.html` `xd build` writes into the build of the
  * server (the `index.html` of the build of the browser without one, as in a build of Vite alone). `url` is the path of the
- * request with its query string, on the origin of any base it is resolved against. A page failing to render gets `fallback` with
- * a 500. A visitor leaving aborts the signal of their request. The requests of a connection are answered one at a time.
+ * request with its query string, on the origin of any base it is resolved against. The pages are below the `<base href>` of the
+ * template ({@link getBasePath}): with `/shop/`, `/shop` answers a redirect to `/shop/` (308) and the page of any other path is a
+ * 404. A page failing to render gets `fallback` with a 500. A visitor leaving aborts the signal of their request. The requests of
+ * a connection are answered one at a time.
  *
  * In a project with `i18n`, `i18n.json` tells where the pages of each language are. With a build for each, the entry of a language
  * runs in a worker thread of its own, started by its first request. With the mode `runtime`, `render(url, request, { locale, base })`

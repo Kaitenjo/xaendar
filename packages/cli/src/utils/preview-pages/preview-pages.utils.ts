@@ -9,13 +9,14 @@ import { dirname, join, resolve, sep } from 'node:path';
  * with the status 404. Anything else, a file as a page asked with its slash, is left to the preview.
  *
  * @param root - The folder of the build.
+ * @param base - The path the build is served below (`/shop/`), the `base` of the preview, which a path out of it is left to.
  * @returns The middleware.
  */
-export function previewPages(root: string): (request: IncomingMessage, response: ServerResponse, next: () => void) => void {
+export function previewPages(root: string, base: string): (request: IncomingMessage, response: ServerResponse, next: () => void) => void {
   root = resolve(root);
   return (request, response, next) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
-    const file = fileOf(root, url.pathname);
+    const file = url.pathname.startsWith(base) ? fileOf(root, url.pathname.slice(base.length)) : undefined;
     if ((request.method !== 'GET' && request.method !== 'HEAD') || file === undefined || isFile(file) || isFile(`${file}.html`)) {
       next();
       return;

@@ -33,8 +33,8 @@ const RENDER_TIMEOUT = 10_000;
 
 /**
  * Renders the page of a URL on the server: the HTML replacing \`<!--xd-ssr-->\` in \`index.html\`, with the status, the
- * redirect and the title of the response. With a \`<base href>\` other than \`/\` in \`index.html\`, give its path as
- * the \`base\` option, which the router reads the paths from.
+ * redirect and the title of the response. Served below a folder, the application has its path (\`/shop/\`) as the \`base\`
+ * of vite.config.ts, as the \`<base href>\` of \`index.html\` and as the \`base\` option here, which the router reads the paths from.
  *
  * @param url - The path of the page, with its query string (\`/products/42?ref=mail\`), which the router renders.
  * @param request - The request answered, which the guards and the preloads of the routes read (cookies, headers):

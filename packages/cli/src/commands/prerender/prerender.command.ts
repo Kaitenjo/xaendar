@@ -1,4 +1,5 @@
 import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath, writeRedirectPage } from '@xaendar/common';
+import { getBasePath } from '@xaendar/common/node';
 import { Command } from 'commander';
 import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
@@ -111,10 +112,10 @@ type PrerenderSite = {
    */
   readonly folder: string;
   /**
-   * What the router reads the paths of its routes from, without its last slash (`/it`): the files are written without it, the
-   * routes rendered with it.
+   * What the router reads the paths of its routes from, without its last slash (`/it`), the path of the `<base href>` of its
+   * page when not given: the files are written without it, the routes rendered with it.
    */
-  readonly prefix: string;
+  readonly prefix?: string;
   /**
    * What `render` is given, in a build holding every language.
    */
@@ -131,6 +132,10 @@ type PrerenderSite = {
  * (`/caf%C3%A9?x=1` is written into `café/`). With `csp` in the `ssr` of `xaendar.json`, each page gets that policy
  * with the hashes of its inline `<script>` and `<style>` (`writeContentSecurityPolicy`), so that it needs no
  * `'unsafe-inline'`.
+ *
+ * An application served below a folder has it as the `<base href>` of its `index.html` (`/shop/`): the routes are listed
+ * without it, and rendered with it (`/shop/about`), as the server and the router of the browser read them, `prerendered.json`,
+ * `sitemap.xml` and the redirects name them with it, and the files are written without it (`about/index.html`).
  *
  * With `"prerender": true`, the routes are the paths of the route table the entry exports as `routes`
  * (`findPrerenderPaths`), the `:name` segments filled by the functions it exports as `prerenderParams`, a pattern without
@@ -245,7 +250,8 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   const sites = listSites(clientDir, i18n);
   // Read before any page is written: the one of the root takes the place of the template of its language
   const templates = new Array<string>();
-  for (const { folder } of sites) {
+  const bases = new Array<string>();
+  for (const { folder, prefix } of sites) {
     const templatePath = resolve(folder, 'index.html');
     const template = await readFile(templatePath, 'utf-8');
     if (!template.includes(SSR_OUTLET)) {
@@ -254,6 +260,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     }
 
     templates.push(template);
+    bases.push(prefix ?? getBasePath(template).slice(0, -1));
   }
 
   const entry = await import(pathToFileURL(builtEntry).href) as ServerEntry;
@@ -299,7 +306,7 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   const redirects = new Array<PrerenderedRedirect>();
   const manifest: PrerenderManifest = { pages: {}, hidden: [] };
   for (let i = 0; i < sites.length; i++) {
-    const { folder, prefix, options } = sites[i];
+    const { folder, options } = sites[i];
     if (options) {
       console.log(`●  ${options.locale}: prerendering${options.base === undefined ? ' this language only, the source one: every language has the same URLs ("url": "none"), the server or the browser renders the others' : ''}`);
     }
@@ -307,8 +314,8 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     for (let j = 0; j < routes.length; j++) {
       const route = routes[j];
       const file = siteFiles[i][j];
-      // What the server of the application is asked for: below the base of the language
-      const url = `${prefix}${route}`;
+      // What the server of the application is asked for: below its base, the one of the language too
+      const url = `${bases[i]}${route}`;
       const page = await renderUrl(url, options);
       const status = page.status ?? 200;
       if (status >= 500) {
@@ -366,11 +373,11 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its
   // files. Each prefix names a folder of its own: the table gives each once, and none holds a dot segment.
   for (let i = 0; i < sites.length; i++) {
-    const { folder, prefix, options } = sites[i];
+    const { folder, options } = sites[i];
     for (const pattern of notFound) {
       const path = toSameOriginPath(pattern || '/').replace(/\/$/, '');
       const file = resolve(folder, `.${toFilePath(path || '/')}`, '404.html');
-      const page = await renderUrl(`${prefix}${path}${NOT_FOUND_PATH}`, options);
+      const page = await renderUrl(`${bases[i]}${path}${NOT_FOUND_PATH}`, options);
       if (page.status === 404) {
         await writePage(file, templates[i], page, ssr.csp);
         manifest.hidden.push(toManifestPath(clientDir, file));
@@ -397,12 +404,12 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
  */
 function listSites(clientDir: string, i18n: LocaleBuild | RuntimeBuildPlan | undefined): PrerenderSite[] {
   if (!i18n?.mode) {
-    return [{ folder: clientDir, prefix: i18n ? toBasePathname(i18n.base).slice(0, -1) : '' }];
+    return [{ folder: clientDir, prefix: i18n && toBasePathname(i18n.base).slice(0, -1) }];
   }
 
   const { url, sourceLocale, locales } = i18n;
   if (url === 'none') {
-    return [{ folder: clientDir, prefix: '', options: { locale: sourceLocale } }];
+    return [{ folder: clientDir, options: { locale: sourceLocale } }];
   }
 
   return locales.map(locale => {

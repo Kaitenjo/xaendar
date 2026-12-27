@@ -1,7 +1,7 @@
 {
   "createRequestHandler": {
     "summary": "Creates the function answering the requests of an application rendered on the server, in production, from the folder <code>xd build</code> wrote.",
-    "description": "<p>The <code>server.ts</code> of <code>xd new --ssr</code> gives it to <code>createServer()</code> of <code>node:http</code>. It answers a page <code>xd prerender</code> wrote for the exact path and query string of its route, serves the other files of the build, and renders any other path with the <code>render(url, request)</code> the entry of the server exports, in place of <code>&lt;!--xd-ssr--&gt;</code>. In a project with <code>i18n</code> it reads the languages from the <code>i18n.json</code> of the build: each request is answered in the language of its path, its cookie or its <code>Accept-Language</code>.</p><p>The promise rejects, so that the server does not start, when the build lacks the template of the pages or its entry exports no <code>render</code>. The function never rejects: what fails is written on the console and answered with a <code>500</code>. See <a href=\"/en/tools/ssr/deployment\">Production and deployment</a> for everything it answers.</p>",
+    "description": "<p>The <code>server.ts</code> of <code>xd new --ssr</code> gives it to <code>createServer()</code> of <code>node:http</code>. It answers a page <code>xd prerender</code> wrote for the exact path and query string of its route, serves the other files of the build, and renders any other path below the <code>&lt;base href&gt;</code> of the template with the <code>render(url, request)</code> the entry of the server exports, in place of <code>&lt;!--xd-ssr--&gt;</code>. In a project with <code>i18n</code> it reads the languages from the <code>i18n.json</code> of the build: each request is answered in the language of its path, its cookie or its <code>Accept-Language</code>.</p><p>The promise rejects, so that the server does not start, when the build lacks the template of the pages or its entry exports no <code>render</code>. The function never rejects: what fails is written on the console and answered with a <code>500</code>. See <a href=\"/en/tools/ssr/deployment\">Production and deployment</a> for everything it answers.</p>",
     "usage": {
       "server": {
         "title": "Adding an answer of your own",
@@ -12,6 +12,10 @@
   "startServer": {
     "summary": "Starts the server of an application rendered on the server and keeps it running.",
     "description": "<p>The page of one visitor never stops the server for the others: an error thrown in a timer or in the listener of an event, or a rejection nothing handles, such as the one of a promise a component forgets, is written on the console, where Node would end the process. A server that cannot start, its port taken, ends the process with the code <code>1</code>.</p>"
+  },
+  "getBasePath": {
+    "summary": "Reads the path the pages of an application are served below from its template.",
+    "description": "<p>It is the folder of the <code>&lt;base href&gt;</code> of the template, <code>/shop/</code>, or <code>/</code> without one: what <code>@xaendar/router</code> reads the paths from in the browser, and the <code>base</code> <code>renderPage()</code> needs on the server. <a href=\"/en/reference/api/common/node/createRequestHandler\"><code>createRequestHandler()</code></a> answers below it. See <a href=\"/en/tools/ssr/deployment\">Production and deployment</a>.</p>"
   },
   "RequestHandlerOptions": {
     "summary": "The options of <code>createRequestHandler</code>: the folder of the build and the page of a failure.",

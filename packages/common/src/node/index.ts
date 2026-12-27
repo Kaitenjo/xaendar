@@ -1,3 +1,4 @@
+export { getBasePath } from './base-path/base-path.util';
 export { createRequestHandler } from './request-handler/request-handler.util';
 export { startServer } from './start-server/start-server.util';
 export type { RequestHandler } from './types/request-handler.type';

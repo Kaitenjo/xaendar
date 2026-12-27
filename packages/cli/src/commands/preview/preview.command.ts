@@ -68,7 +68,7 @@ export function previewCommand(): Command {
               }
 
               if (appType === 'mpa') {
-                middlewares.use(previewPages(resolve(config.root, config.build.outDir)));
+                middlewares.use(previewPages(resolve(config.root, config.build.outDir), config.base));
               }
             }
           }],

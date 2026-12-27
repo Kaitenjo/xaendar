@@ -30,6 +30,26 @@ startServer(server, Number(process.env.PORT ?? 3000));`
 };
 
 /**
+ * The snippet of what an application served below a folder declares, shown by the page tools/ssr/deployment.
+ */
+export const BASE_FOLDER: SourceFile = {
+  name: 'src/entry-server.ts',
+  lang: 'ts',
+  code: `// vite.config.ts:  base: '/shop/'
+// src/index.html:  <base href="/shop/">, first in the <head>
+
+export function render(url: string, request?: Request): Promise<RenderedPage> {
+  return (request ? renderToStream : renderPage)(MyAppRootComponent, undefined, {
+    url,
+    // The path of the <base href>
+    base: '/shop/',
+    request,
+    signal: AbortSignal.timeout(RENDER_TIMEOUT)
+  });
+}`
+};
+
+/**
  * The snippet of a `server.ts` sending early hints, shown by the page tools/ssr/deployment and the API reference of
  * common.
  */

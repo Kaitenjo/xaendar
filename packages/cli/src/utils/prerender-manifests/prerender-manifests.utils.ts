@@ -34,27 +34,14 @@ export function isRedirectFormat(value: unknown): value is keyof typeof REDIRECT
 }
 
 /**
- * Tells whether a value is the URL a sitemap is written for: an absolute `http:` or `https:` URL, without query,
- * fragment nor credentials, which every URL of the sitemap would publish.
- *
- * @param value - The value of `ssr.sitemap`.
- * @returns `true` for the URL of a site.
- */
-export function isSiteUrl(value: unknown): value is string {
-  const url = typeof value === 'string' ? URL.parse(value) : null;
-  return !!url && (url.protocol === 'http:' || url.protocol === 'https:') && !url.search && !url.hash && !url.username && !url.password;
-}
-
-/**
  * Writes the sitemap of the prerendered pages, as the protocol of sitemaps.org.
  *
- * @param site - The URL of the site (`https://example.com`, or the folder it is served from), see {@link isSiteUrl}.
- * @param routes - The paths of the pages, each starting with a slash, encoded as a URL writes them.
+ * @param origin - The origin of the site (`https://example.com`).
+ * @param paths - The paths of the pages, the folder the application is served below included, encoded as a URL writes them.
  * @returns The XML of `sitemap.xml`.
  */
-export function writeSitemap(site: string, routes: readonly string[]): string {
-  const base = new URL(site).href.replace(/\/$/, '');
-  const urls = routes.map(route => `  <url><loc>${escapeXml(base + route)}</loc></url>\n`).join('');
+export function writeSitemap(origin: string, paths: readonly string[]): string {
+  const urls = paths.map(path => `  <url><loc>${escapeXml(origin + path)}</loc></url>\n`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}</urlset>\n`;
 }
 

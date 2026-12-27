@@ -70,7 +70,7 @@ describe('previewCommand()', () => {
     const configure = (call: number): unknown[] => {
       const plugin = (vi.mocked(preview).mock.calls[call][0]!.plugins as { configurePreviewServer?: (server: unknown) => void }[]).at(-1)!;
       const use = vi.fn();
-      plugin.configurePreviewServer!({ config: { root: '/project', build: { outDir: 'dist/client' } }, middlewares: { use } });
+      plugin.configurePreviewServer!({ config: { root: '/project', base: '/', build: { outDir: 'dist/client' } }, middlewares: { use } });
       return use.mock.calls.map(([middleware]) => middleware as unknown);
     };
 
@@ -113,7 +113,7 @@ describe('previewCommand()', () => {
     function configure(): { middlewares: unknown[], config: unknown } {
       const plugin = (vi.mocked(preview).mock.calls[0][0]!.plugins as unknown as { config: () => unknown, configurePreviewServer: (server: unknown) => void }[]).at(-1)!;
       const use = vi.fn();
-      plugin.configurePreviewServer({ config: { root: '/project/src', build: { outDir: '/project/dist' } }, middlewares: { use } });
+      plugin.configurePreviewServer({ config: { root: '/project/src', base: '/app/', build: { outDir: '/project/dist' } }, middlewares: { use } });
       return { middlewares: use.mock.calls.map(([middleware]) => middleware as unknown), config: plugin.config() };
     }
 

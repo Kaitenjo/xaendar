@@ -21,6 +21,12 @@ export const COMMON_NODE_API: ApiPackage = {
       guides: ['tools/ssr/deployment']
     },
     {
+      name: 'getBasePath',
+      kind: 'function',
+      signature: 'function getBasePath(template: string): string',
+      guides: ['tools/ssr/deployment']
+    },
+    {
       name: 'RequestHandlerOptions',
       kind: 'type',
       signature: 'type RequestHandlerOptions = {\n  readonly dist: string;\n  readonly fallback: string;\n};',

@@ -382,6 +382,29 @@ describe('createRequestHandler()', () => {
       expect((await ask('/about')).body).toBe('<main><p>/about</p></main>');
     });
 
+    it('answers below the folder of the <base href> of the template, giving the entry the whole path', async () => {
+      const ask = await start({
+        ...SINGLE_BUILD,
+        'server/index.html': '<base href="/shop/"><!--xd-ssr-->',
+        'server/prerendered.json': JSON.stringify({ pages: { '/shop/about': { file: 'about/index.html' } } }),
+        'client/about/index.html': 'about'
+      });
+
+      expect(await ask('/shop/')).toMatchObject({ status: 200, body: '<base href="/shop/"><p>/shop/</p>' });
+      expect((await ask('/shop/data/1?a=1')).body).toContain('<p>/shop/data/1?a=1</p>');
+      expect(await ask('/shop/about')).toMatchObject({ status: 200, body: 'about' });
+      expect(await ask('/shop/app.js')).toMatchObject({ status: 200, headers: { 'content-type': 'text/javascript' } });
+      expect(await ask('/shop?a=1')).toMatchObject({ status: 308, headers: { location: '/shop/?a=1' }, body: '' });
+      render.mockClear();
+      for (const path of ['/', '/data/1', '/shopping', '/index.html', '/shop/index.html']) {
+        expect((await ask(path)).status, path).toBe(path === '/shop/index.html' ? 200 : 404);
+      }
+
+      // The files a `base` of Vite other than the folder has the pages load
+      expect((await ask('/app.js')).status).toBe(200);
+      expect(render).toHaveBeenCalledOnce();
+    });
+
     it('does not start without a template, a render, or with a file it cannot read or parse', async () => {
       await expect(start({ 'server/entry-server.js': ENTRY })).rejects.toThrow('ENOENT');
       await expect(start({ ...SINGLE_BUILD, 'server/entry-server.js': 'export const other = 1;' })).rejects.toThrow('dist/server/entry-server.js does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
@@ -548,9 +571,10 @@ describe('createRequestHandler()', () => {
       const ask = await start(createFiles({}, '/app'));
 
       expect((await ask('/app/', { 'accept-language': 'it' })).headers.location).toBe('/app/it/');
+      expect((await ask('/app?a=1', { 'accept-language': 'it' })).headers.location).toBe('/app/it/?a=1');
       expect(await ask('/app/it?a=1')).toMatchObject({ status: 308, headers: { location: '/app/it/?a=1' } });
       expect((await ask('/app/it/')).body).toContain('<p>it /app/it/ none</p>');
-      for (const url of ['/app', '/', '/it/', '/app/de/', '/app/italian/', '/app/assets/app.js']) {
+      for (const url of ['/', '/apps', '/it/', '/app/de/', '/app/italian/', '/app/assets/app.js']) {
         expect((await ask(url)).status, url).toBe(404);
       }
     });
@@ -712,6 +736,15 @@ describe('createRequestHandler()', () => {
       const page = await ask('/', headers as Record<string, string>);
       expect(page).toMatchObject({ status: 200, headers: { vary: 'Cookie, Accept-Language' } });
       expect(page.body).toBe(`<html lang="${locale}"><body><p>/ ${locale} undefined</p></body></html>`);
+    });
+
+    it('answers the pages of languages sharing their URLs below the folder of the <base href>, and its files alone out of it', async () => {
+      const ask = await start({ ...SHARED_BUILD, 'server/index.html': '<base href="/shop/"><!--xd-ssr-->' });
+
+      expect((await ask('/shop/a')).body).toContain('<p>/shop/a en undefined</p>');
+      expect(await ask('/shop')).toMatchObject({ status: 308, headers: { location: '/shop/' } });
+      expect((await ask('/a')).status).toBe(404);
+      expect((await ask('/app.js')).status).toBe(200);
     });
 
     it('answers the prerendered pages in the source language alone, and varies a redirect too', async () => {
