@@ -1,7 +1,7 @@
 import { extname } from 'node:path';
 import { type RenderedPage, toRenderedPage } from '../../utils/rendered-page/rendered-page.util';
 import { toSameOriginPath } from '../../utils/url/url.util';
-import { CONTENT_TYPES, openBuildFile, readPrerendered, sendBuildFile } from '../build-file/build-file.util';
+import { CONTENT_TYPES, decodePath, openBuildFile, readPrerendered, sendBuildFile } from '../build-file/build-file.util';
 import { createDestinationFinder } from '../destination/destination.util';
 import { answerPage, createFailedPage } from '../page-answer/page-answer.util';
 import { createRequestQueue } from '../request-queue/request-queue.util';
@@ -83,7 +83,7 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
     }
 
     // A file system may hold a name in any case: logo.SVG
-    const extension = extname(pathname).toLowerCase();
+    const extension = extname(decodePath(pathname)).toLowerCase();
     const file = await openBuildFile(site, pathname);
     if (file) {
       await sendBuildFile(request, response, file, CONTENT_TYPES[extension] ?? 'application/octet-stream');

@@ -315,6 +315,15 @@ describe('createRequestHandler()', () => {
       }
     });
 
+    it('reads the name of a file from its path decoded, and as it is when it cannot be', async () => {
+      const ask = await start({ ...SINGLE_BUILD, 'client/logo.svg': 'logo', 'client/100%.txt': 'all' });
+
+      expect(await ask('/logo%2Esvg')).toMatchObject({ body: 'logo', headers: { 'content-type': 'image/svg+xml' } });
+      expect(await ask('/100%.txt')).toMatchObject({ body: 'all', headers: { 'content-type': 'text/plain; charset=utf-8' } });
+      expect((await ask('/other%2Esvg')).status).toBe(404);
+      expect(render).not.toHaveBeenCalled();
+    });
+
     it.each([
       ['robots.txt', 'text/plain; charset=utf-8'],
       ['sitemap.xml', 'application/xml'],

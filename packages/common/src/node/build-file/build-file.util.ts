@@ -51,6 +51,20 @@ export type BuildFile = {
 };
 
 /**
+ * Decodes the path of a request, which may hold any character of a name encoded (`/logo%2Esvg`).
+ *
+ * @param pathname - The path, encoded.
+ * @returns The path decoded, or as it is when it cannot be (`/100%.txt`).
+ */
+export function decodePath(pathname: string): string {
+  try {
+    return decodeURIComponent(pathname);
+  } catch {
+    return pathname;
+  }
+}
+
+/**
  * Opens the file of the build of the browser a path names, never one outside of the build: one its path reaches going up (an
  * encoded `..%2F`), or on another root.
  *
@@ -65,7 +79,7 @@ export async function openBuildFile(site: Site, pathname: string): Promise<Build
 
   let handle: FileHandle | undefined;
   try {
-    const path = normalize(join(site.clientDir, decodeURIComponent(pathname.slice(site.prefix.length))));
+    const path = normalize(join(site.clientDir, decodePath(pathname.slice(site.prefix.length))));
     if (site.hiddenFiles.has(toFileKey(path)) || !isInBuild(site, path)) {
       return undefined;
     }
@@ -76,7 +90,7 @@ export async function openBuildFile(site: Site, pathname: string): Promise<Build
       return { handle, size: stats.size, modified: Math.trunc(stats.mtimeMs) };
     }
   } catch {
-    // A path that cannot be decoded, a missing file or, on Windows, a folder
+    // A path holding a NUL, a missing file or, on Windows, a folder
   }
 
   await handle?.close();
