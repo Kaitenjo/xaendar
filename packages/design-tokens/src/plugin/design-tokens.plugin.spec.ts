@@ -34,8 +34,7 @@ describe('designTokens()', () => {
   function start(dir: string, options: DesignTokensOptions, command: 'build' | 'serve' = 'build', config: UserConfig & { publicDir?: string } = {}): { readonly hooks: Hooks, readonly warn: ReturnType<typeof vi.fn> } {
     const hooks = designTokens(options) as unknown as Hooks;
     const warn = vi.fn();
-    hooks.config({ root: dir, ...config });
-    hooks.configResolved({ root: config.root ?? dir, publicDir: config.publicDir ?? '', command, logger: { warn } });
+    hooks.configResolved({ root: dir, publicDir: '', command, logger: { warn }, ...config, build: { outDir: 'dist', ...config.build } });
     return { hooks, warn };
   }
 
@@ -53,15 +52,14 @@ describe('designTokens()', () => {
   }
 
   it('leaves light-dark() as it is written, with what the project leaves', () => {
-    const dir = createTemporaryProject({ 'tokens.css': '' });
-    const { config } = designTokens({ tokens: ['tokens.css'], dir }) as unknown as Hooks;
+    const { config } = designTokens({ tokens: ['tokens.css'] }) as unknown as Hooks;
 
-    expect(config({ build: { outDir: 'out' } })).toEqual({ css: { lightningcss: { exclude: Features.LightDark } } });
+    expect(config({})).toEqual({ css: { lightningcss: { exclude: Features.LightDark } } });
     expect(config({ css: { lightningcss: { exclude: Features.Nesting } } })).toEqual({ css: { lightningcss: { exclude: Features.LightDark | Features.Nesting } } });
   });
 
   it('fails when a stylesheet of the tokens is missing', () => {
-    expect(() => (designTokens({ tokens: ['none.css'] }) as unknown as Hooks).config({})).toThrow('Cannot find none.css, which the design tokens list');
+    expect(() => start(createTemporaryProject({}), { tokens: ['none.css'] })).toThrow('Cannot find none.css, which the design tokens list');
   });
 
   it('links the stylesheets first in the page, by the URLs Vite reads', () => {
@@ -86,6 +84,28 @@ describe('designTokens()', () => {
     expect(end(start(dir, options, 'build', config), 'server')).toEqual([]);
     expect(end(start(dir, options, 'build', config), 'client', new Error('failed'))).toEqual([]);
     expect(end(start(dir, options, 'serve', config))).toEqual([]);
+  });
+
+  it('checks and watches a folder out of the one of the project, whose names the project reads', () => {
+    const dir = createTemporaryProject({ 'app/tokens.css': ':root { --app-accent: red }', 'app/a.css': 'a { color: var(--ui-ink) }', 'app/lib/a.css': '', 'ui/a.css': ':root { --ui-ink: navy } a { color: var(--app-acent) }' });
+    const plugin = start(`${dir}/app`, { tokens: ['tokens.css'], folders: ['../ui', 'lib'] });
+    const add = vi.fn();
+    plugin.hooks.configureServer({ watcher: { add } });
+
+    expect(end(plugin)).toEqual(['../ui/a.css:1:41']);
+    expect(add).toHaveBeenCalledExactlyOnceWith([`${dir}/app/tokens.css`, `${dir}/ui`]);
+  });
+
+  it('checks the root of Vite when the folder of the project does not hold it', () => {
+    const dir = createTemporaryProject({ 'design/tokens.css': '', 'app/a.css': 'a { color: var(--none) }' });
+
+    expect(end(start(`${dir}/app`, { tokens: ['tokens.css'], dir: `${dir}/design` }))).toEqual(['../app/a.css:1:16']);
+  });
+
+  it('warns about a folder it cannot find', () => {
+    const dir = createTemporaryProject({ 'tokens.css': '', 'ui/a.css': '' });
+
+    expect(end(start(dir, { tokens: ['tokens.css'], folders: ['ui', '../none'] }))).toEqual([`Cannot find the folder ../none, whose design tokens are to be checked: write its path from ${dir}.`]);
   });
 
   it('warns in the dev server once a page is served and at each change, about what is new', () => {

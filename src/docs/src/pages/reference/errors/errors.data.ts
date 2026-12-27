@@ -1880,6 +1880,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: 'Cannot find the folder ../ui, whose design tokens are to be checked: write its path from <path>.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
     message: '@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.',
     page: 'tools/design-tokens'
   },

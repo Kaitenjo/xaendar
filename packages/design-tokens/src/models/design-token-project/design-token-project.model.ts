@@ -25,6 +25,10 @@ export class DesignTokenProject {
    */
   private readonly _dir: string;
   /**
+   * The folders which are read, the one of the project first.
+   */
+  private readonly _folders: ReadonlySet<string>;
+  /**
    * The folders which are not read.
    */
   private readonly _exclude: ReadonlySet<string>;
@@ -52,10 +56,11 @@ export class DesignTokenProject {
   /**
    * Creates the project. Nothing is read until it is asked for.
    *
-   * @param _options - The folder of the project, its tokens, and how the files open in an editor are read.
+   * @param _options - The folders of the project, its tokens, and how the files open in an editor are read.
    */
   constructor(private readonly _options: DesignTokenProjectOptions) {
     this._dir = resolvePosixPath(_options.dir);
+    this._folders = new Set([this._dir, ...(_options.folders ?? []).map(folder => resolvePosixPath(this._dir, folder))]);
     this._exclude = new Set(_options.exclude?.map(folder => resolvePosixPath(this._dir, folder)));
   }
 
@@ -77,7 +82,7 @@ export class DesignTokenProject {
    * The files of the project which can hold custom properties.
    */
   public get paths(): ReadonlySet<string> {
-    return this._paths ??= new Set(listProjectFiles(this._dir, this._exclude));
+    return this._paths ??= new Set(Array.from(this._folders, folder => listProjectFiles(folder, this._exclude)).flat());
   }
 
   /**

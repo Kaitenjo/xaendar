@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { relative } from 'node:path';
 import type { HtmlTagDescriptor, Plugin, ResolvedConfig, UserConfig } from 'vite';
 import { DesignTokenProject } from '../models/design-token-project/design-token-project.model';
@@ -40,26 +41,30 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
   let project: DesignTokenProject;
   let config: ResolvedConfig;
   let projectDir: string;
+  // The root of Vite first
+  let checked: string[];
   let timer: ReturnType<typeof setTimeout> | undefined;
   // The dev server checks once a page is asked for: the one of Vitest serves none
   let served = false;
   const reported = new Set<string>();
 
   /**
-   * Checks the files of the project, and the ones of the folders it is given.
+   * Checks the files of the root of Vite, and the ones of the folders the plugin is given.
    *
    * @returns The warnings, each with the place it is about.
    */
   const check = (): string[] => {
-    const checked = [config.root, ...folders.map(folder => resolvePosixPath(projectDir, folder))].map(folder => resolvePosixPath(folder));
     // Files copied as they are, often of others
     const publicDir = config.publicDir && resolvePosixPath(config.publicDir);
     const paths = Array.from(project.paths).filter(path => checked.some(folder => isInFolder(path, folder)) && !(publicDir && isInFolder(path, publicDir)));
     const { variables } = project;
-    return paths.flatMap(path => project.getWarnings(path, variables).map(({ span, message }) => {
+    const missing = folders.filter((_folder, i) => !existsSync(checked[i + 1]));
+    const warnings = missing.map(folder => `Cannot find the folder ${folder}, whose design tokens are to be checked: write its path from ${projectDir}.`);
+    warnings.push(...paths.flatMap(path => project.getWarnings(path, variables).map(({ span, message }) => {
       const before = project.readText(path)!.slice(0, span.start).split('\n');
       return `${relative(projectDir, path)}:${before.length}:${before.at(-1)!.length + 1}\n${message}`;
-    }));
+    })));
+    return warnings;
   };
 
   /**
@@ -84,22 +89,23 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
   return {
     name: 'xaendar-design-tokens',
     config(userConfig): UserConfig {
-      projectDir = resolvePosixPath(dir ?? userConfig.root ?? '.');
-      const outDir = userConfig.build?.outDir;
-      project = new DesignTokenProject({ dir: projectDir, tokens, exclude: outDir ? [resolvePosixPath(userConfig.root ?? '.', outDir)] : [] });
-      const [missing] = project.missingTokens;
-      if (missing) {
-        throw new Error(`Cannot find ${missing}, which the design tokens list: write the path of a stylesheet from ${projectDir}, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.`);
-      }
-
       return { css: { lightningcss: { exclude: (userConfig.css?.lightningcss?.exclude ?? 0) | LIGHT_DARK } } };
     },
     configResolved(resolved) {
       config = resolved;
+      const root = resolvePosixPath(config.root);
+      projectDir = resolvePosixPath(dir ?? root);
+      checked = [root, ...folders.map(folder => resolvePosixPath(projectDir, folder))];
+      project = new DesignTokenProject({ dir: projectDir, tokens, folders: checked, exclude: [resolvePosixPath(root, config.build.outDir)] });
+      const [missing] = project.missingTokens;
+      if (missing) {
+        throw new Error(`Cannot find ${missing}, which the design tokens list: write the path of a stylesheet from ${projectDir}, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.`);
+      }
     },
     configureServer(server) {
-      // The ones of a package are out of the folder the server watches
-      server.watcher.add(project.tokenFiles);
+      // The server watches its root alone: a stylesheet of a package and a library of the workspace are out of it
+      const [root, ...others] = checked;
+      server.watcher.add([...project.tokenFiles, ...others.filter(folder => !isInFolder(folder, root))]);
     },
     transformIndexHtml: {
       // Before Vite reads the page: it bundles the stylesheets, or serves them, and writes the base before their URLs
@@ -110,7 +116,7 @@ export function designTokens({ tokens, dir, folders = [] }: DesignTokensOptions)
           schedule();
         }
 
-        const root = resolvePosixPath(config.root);
+        const [root] = checked;
         return project.tokenFiles.map(file => ({
           tag: 'link',
           attrs: { rel: 'stylesheet', href: isInFolder(file, root) ? file.slice(root.replace(/\/$/, '').length) : server ? `/@fs/${file.replace(/^\//, '')}` : file },

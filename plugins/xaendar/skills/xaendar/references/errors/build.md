@@ -701,6 +701,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** An entry of `tokens` is neither a file of the project nor one an installed package exports.
 - **Fix:** Correct the path, which starts from the folder of `xaendar.json`, or install the package.
 
+### `Cannot find the folder ../ui, whose design tokens are to be checked: write its path from <path>.`
+
+- **Cause:** An entry of `folders` of `designTokens()`, or the `root` of a library in `libs`, leads to no folder: its files are not checked, and the names they declare are not known.
+- **Fix:** Correct the path, which starts from `dir`, the root of Vite when it is left out, or from the folder of `xaendar.json`.
+
 ### `@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.`
 
 - **Cause:** The project uses a library publishing design tokens, but neither `tokens` nor an import names its stylesheet, and the project does not declare all of them itself.

@@ -6360,7 +6360,7 @@
         "frameworks": {
           "title": "Without Xaendar",
           "p1": "The plugin is a package of its own, <code>@xaendar/design-tokens</code>, and works in any project built by Vite, whatever its framework: it reads the <code>.vue</code>, <code>.svelte</code> and <code>.astro</code> files too, and scripts in JavaScript, TypeScript and JSX. It installs no other package.",
-          "p2": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check. With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
+          "p2": "<code>designTokens()</code> takes <code>tokens</code>, <code>dir</code>, the folder the paths start from (the root of Vite by default), and <code>folders</code>, other folders to check, in it or out of it (<code>../../packages/ui</code>). With the CLI of Xaendar there is nothing to add: <code>xaendar.json</code> is enough. The editor features read <code>xaendar.json</code>, so they need a project of Xaendar."
         }
       },
       "pwa": {
@@ -8008,6 +8008,10 @@
     "Cannot find src/token.css, which the design tokens list: write the path of a stylesheet from <path>, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.": {
       "cause": "An entry of <code>tokens</code> is neither a file of the project nor one an installed package exports.",
       "fix": "Correct the path, which starts from the folder of <code>xaendar.json</code>, or install the package."
+    },
+    "Cannot find the folder ../ui, whose design tokens are to be checked: write its path from <path>.": {
+      "cause": "An entry of <code>folders</code> of <code>designTokens()</code>, or the <code>root</code> of a library in <code>libs</code>, leads to no folder: its files are not checked, and the names they declare are not known.",
+      "fix": "Correct the path, which starts from <code>dir</code>, the root of Vite when it is left out, or from the folder of <code>xaendar.json</code>."
     },
     "@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add \"@acme/ui/tokens.css\" to the tokens of xaendar.json, before your own.": {
       "cause": "The project uses a library publishing design tokens, but neither <code>tokens</code> nor an import names its stylesheet, and the project does not declare all of them itself.",

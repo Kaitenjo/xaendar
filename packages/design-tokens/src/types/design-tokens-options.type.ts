@@ -12,8 +12,8 @@ export type DesignTokensOptions = {
    */
   readonly dir?: string;
   /**
-   * The folders whose files are checked besides the root of Vite, relative to `dir`: the ones of the libraries of a
-   * workspace.
+   * The folders whose files are checked besides the root of Vite, relative to `dir`, in it or out of it: the ones of the
+   * libraries of a workspace.
    */
   readonly folders?: readonly string[];
 };

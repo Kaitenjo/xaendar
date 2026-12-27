@@ -12,6 +12,10 @@ export type DesignTokenProjectOptions = {
    */
   readonly tokens: readonly string[];
   /**
+   * Other folders whose files are read, relative to `dir`, in it or out of it: the ones of the libraries of a workspace.
+   */
+  readonly folders?: readonly string[];
+  /**
    * The folders of the project which are not read, as the one the build writes. `node_modules`, `dist`, `coverage` and the
    * hidden folders never are.
    */
