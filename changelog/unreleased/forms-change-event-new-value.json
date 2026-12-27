@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "In the `(input)` and `(change)` listeners of a form or of its fields, `FormData`, `checkValidity()`, `errors()` and `valid()` now have the value the user has just given: before, a component with `FormAssociatedDirective` dispatching the event right after setting its signal still gave the form the previous value and validity, and a native field with `@@formField` the previous validity. `update()` of `FormAssociatedDirective` gives them at once before any other event.",
+  "it": "Nei listener `(input)` e `(change)` di un form o dei suoi campi, `FormData`, `checkValidity()`, `errors()` e `valid()` hanno ora il valore che l'utente ha appena dato: prima un componente con `FormAssociatedDirective` che mandava l'evento subito dopo aver impostato il suo signal dava ancora al form il valore e la validità precedenti, e un campo nativo con `@@formField` la validità precedente. `update()` di `FormAssociatedDirective` li dà subito prima di qualunque altro evento."
+}

@@ -58,7 +58,12 @@ _defineRender(Stars, function (this: InstanceType<typeof CustomElement>) {
  * components above, and a paragraph applying none.
  */
 @WebComponent({ selector: 'x-form-field-harness-profile', templateUrl: './x.html' })
-class Profile extends CustomElement { }
+class Profile extends CustomElement {
+  /**
+   * Whether the field `city` was valid at each `input` its listener in the template heard.
+   */
+  public readonly seen = new Array<boolean>();
+}
 _defineRender(Profile, function (this: InstanceType<typeof CustomElement>, nodeStrategy?: unknown) {
   const context = _scope(null, LAYOUT, nodeStrategy as never, this);
   const form = this.shadowRoot!.appendChild(document.createElement('form'));
@@ -71,6 +76,12 @@ _defineRender(Profile, function (this: InstanceType<typeof CustomElement>, nodeS
   field('x-form-field-harness-text', ['name', 'nick']);
   field('x-form-field-harness-stars', ['name', 'stars']);
   form.appendChild(document.createElement('p'));
+  _renderDirectiveElement(form, context, null, {
+    tagName: 'input',
+    statics: ['name', 'city', 'required', ''],
+    events: [{ name: 'input', handler: () => (this as Profile).seen.push(formFieldHarness(form.querySelector('[name=city]')!).valid()) }],
+    directives: [{ selector: FormFieldDirective }]
+  } as never);
   return context;
 });
 
@@ -124,6 +135,17 @@ describe('formFieldHarness', () => {
     expect(harness.value()).toBe('Grace');
     await harness.clear();
     expect([harness.value(), harness.errorNames()]).toEqual(['', ['valueMissing']]);
+  });
+
+  it('gives the validity of the new value to the listeners the template adds on the field, before the directive starts', () => {
+    const { fixture, harness } = mount('input[name=city]');
+    const input = harness.element as HTMLInputElement;
+    for (const value of ['Rome', '']) {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    expect((fixture.element as InstanceType<typeof Profile>).seen).toEqual([true, false]);
   });
 
   it('selects the options of a select, and checks a checkbox', async () => {

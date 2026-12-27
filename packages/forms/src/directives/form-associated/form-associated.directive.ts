@@ -102,6 +102,15 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * Converts the value for the form, the one given to `setValue`, if any.
    */
   private _transform: ((value: never) => FormValue) | undefined = undefined;
+  /**
+   * Hears the `input` and `change` of the element (see `update`), in the capture phase, which comes first on the element
+   * itself and before the form, where the event bubbles later.
+   *
+   * N.B. Deliberate: added to the element by `afterRender` instead of `@HostListener`, whose code (the key events, the
+   * listeners shared by the window and the document) would come with every component being a field. It is never removed,
+   * the element holding the directive anyway, and the one added again at a later connection is the same.
+   */
+  private readonly _onEdit = (): void => this.update();
 
   /**
    * The `ElementInternals` of the element, attached once by the directive: the object of the browser itself, for what
@@ -148,6 +157,8 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * cannot do. Do not split it, nor read `_errors` in it.
    */
   public afterRender(): void {
+    this.element.addEventListener('input', this._onEdit, true);
+    this.element.addEventListener('change', this._onEdit, true);
     this.effect(() => this._update());
   }
 
@@ -221,6 +232,17 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
+   * Gives the form the value and the validity the component has now, instead of in the microtask the effect runs in:
+   * called at each `input` and `change` the component dispatches, before any other listener, so that the ones of the
+   * form find the value the user chose in `FormData` and `checkValidity()`. A component telling the change with another
+   * event calls it before dispatching it.
+   */
+  public update(): void {
+    // The event may be dispatched inside an effect, which must not follow what is read here
+    untracked(() => this._update());
+  }
+
+  /**
    * Called when the browser disables or enables the element (the form, a `<fieldset disabled>`, its own `disabled`
    * attribute), forwarded by the component: sets the value {@link disabled} reads.
    *
@@ -256,7 +278,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Gives the form the value of the signal, then the errors of the validators for it and the validity, none while the
-   * component is disabled: the run of the effect `afterRender` starts.
+   * component is disabled: the run of the effect `afterRender` starts, and of {@link update}.
    */
   private _update(): void {
     const source = this._source();

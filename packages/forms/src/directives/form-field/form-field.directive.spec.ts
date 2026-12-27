@@ -336,6 +336,46 @@ describe('FormFieldDirective', () => {
     expect(internals.setValidity).toHaveBeenLastCalledWith({});
   });
 
+  it('has the errors and the validity of the new value at once when the user edits a native field or a component', () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const control = apply(input, [maxLength(2, 'Too long.')]);
+    const setCustomValidity = vi.spyOn(input, 'setCustomValidity');
+    input.value = 'abc';
+    dispatch(control, 'input');
+    expect([control.valid(), control.errors()]).toEqual([false, [{ name: 'tooLong', message: 'Too long.' }]]);
+    expect(setCustomValidity).toHaveBeenLastCalledWith('Too long.');
+    input.value = 'ab';
+    dispatch(control, 'input');
+    expect([control.valid(), control.errors()]).toEqual([true, []]);
+    expect(setCustomValidity).toHaveBeenLastCalledWith('');
+
+    const internals = { setFormValue: vi.fn(), setValidity: vi.fn(), states: new Set<string>(), form: null } as unknown as ElementInternals;
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });
+    const selector = `x-edited-field-${counter++}`;
+
+    @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
+    class Component extends CustomElement {
+      public readonly value = signal('a');
+
+      public onInit(): void {
+        const form = this.hostDirectives.get(FormAssociatedDirective)!;
+        form.setValue(this.value);
+        form.setValidators([required('Choose.')]);
+      }
+    }
+    _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.body.appendChild(document.createElement(selector) as Component);
+    const component = apply(element, [maxLength(2, 'Too long.')]);
+    element.value.set('');
+    dispatch(component, 'change');
+    expect(component.errors()).toEqual([{ name: 'valueMissing', message: 'Choose.' }]);
+    expect(internals.setFormValue).toHaveBeenLastCalledWith('');
+    element.value.set('abc');
+    dispatch(component, 'change');
+    expect(component.errors()).toEqual([{ name: 'tooLong', message: 'Too long.' }]);
+    expect(internals.setValidity).toHaveBeenLastCalledWith({ tooLong: true }, 'Too long.', undefined);
+  });
+
   it('removes the custom states of a component when it is destroyed, so that a directive applied again starts untouched and pristine', () => {
     const internals = { setFormValue: vi.fn(), setValidity: vi.fn(), states: new Set<string>(), form: null } as unknown as ElementInternals;
     Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });

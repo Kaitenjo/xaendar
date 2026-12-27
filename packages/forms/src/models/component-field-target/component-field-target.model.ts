@@ -6,8 +6,8 @@ import { writeState } from '../../utils/form-field/form-field.utils';
 /**
  * A component as `FormFieldDirective` works on it, through its `FormAssociatedDirective`: its value is the signal it
  * gives the form, its own errors the ones of its validators, the errors of the validators of the directive join them in
- * its validity, and its states go to CSS as custom states (`:state(touched)`). It reads its value itself, so the events
- * of the user and the reset of the form leave nothing to read.
+ * its validity, and its states go to CSS as custom states (`:state(touched)`). Its value is followed by itself, so the
+ * reset of the form leaves nothing to read.
  */
 export class ComponentFieldTarget implements FormFieldTarget {
   /**
@@ -72,10 +72,11 @@ export class ComponentFieldTarget implements FormFieldTarget {
   }
 
   /**
-   * Does nothing: the component gives its value through its signal.
+   * Lets the bridge take the value and find the errors of the component now, whichever of the bridge and the directive
+   * hears the event first.
    */
   public edited(): void {
-    // The value is the signal of the component, which follows the user by itself
+    this._bridge.update();
   }
 
   /**

@@ -16,7 +16,7 @@ type Bridge = ConstructorParameters<typeof ComponentFieldTarget>[0];
  */
 function bridgeOf(internals: Partial<ElementInternals> | null, source: (() => unknown) | null): Bridge {
   const errors = signal([{ name: 'valueMissing', message: 'Required' }]);
-  return { internals, source, errors: errors.asReadonly(), disabled: signal(false), setCustomErrors: vi.fn() } as unknown as Bridge;
+  return { internals, source, errors: errors.asReadonly(), disabled: signal(false), setCustomErrors: vi.fn(), update: vi.fn() } as unknown as Bridge;
 }
 
 describe('ComponentFieldTarget', () => {
@@ -37,7 +37,10 @@ describe('ComponentFieldTarget', () => {
     expect([...states]).toEqual(['touched']);
     target.writeState('touched', false);
     expect([...states]).toEqual([]);
-    expect(() => { target.edited(); target.reset(); }).not.toThrow();
+    expect(() => target.reset()).not.toThrow();
+    expect(bridge.update).not.toHaveBeenCalled();
+    target.edited();
+    expect(bridge.update).toHaveBeenCalledOnce();
   });
 
   it('gives the form owning the component now, as its ElementInternals tell it', () => {

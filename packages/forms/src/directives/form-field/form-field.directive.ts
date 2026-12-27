@@ -1,6 +1,6 @@
 import { CustomDirective, CustomElement, Directive, HostListener, Property, type InputSignal } from '@xaendar/core';
 import type { ReadonlySignal } from '@xaendar/reactivity';
-import { signal } from '@xaendar/reactivity';
+import { signal, untracked } from '@xaendar/reactivity';
 import { ComponentFieldTarget } from '../../models/component-field-target/component-field-target.model';
 import { NativeFieldTarget } from '../../models/native-field-target/native-field-target.model';
 import type { FormError } from '../../types/form-error.type';
@@ -180,15 +180,18 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Marks the field dirty when the user changes the value, and lets the field take it: a native field dispatches `input`
-   * and `change` for it, also when the user writes what the field already holds, as pasting the same text does; a
-   * component dispatches them itself.
+   * Marks the field dirty when the user changes the value, lets the field take it and validates it: a native field
+   * dispatches `input` and `change` for it, also when the user writes what the field already holds, as pasting the same
+   * text does; a component dispatches them itself. In the capture phase and at once, rather than in the microtask of
+   * the effect, so that the listeners of the field and of the form find the errors and the validity of the new value.
    */
-  @HostListener('change')
-  @HostListener('input')
+  @HostListener('change', { capture: true })
+  @HostListener('input', { capture: true })
   private _edit(): void {
     this._setDirty(true);
     this._target.edited();
+    // The event may be dispatched inside an effect, which must not follow what is read here
+    untracked(() => this._validate());
   }
 
   /**

@@ -8,7 +8,7 @@ await vi.hoisted(async () => {
 });
 
 const core = await import('@xaendar/core');
-const { signal } = await import('@xaendar/reactivity');
+const { effect, signal } = await import('@xaendar/reactivity');
 const { CustomElement, WebComponent, _defineRender, _scope } = core;
 const { FormAssociatedDirective } = await import('./form-associated.directive');
 
@@ -193,6 +193,42 @@ describe('FormAssociatedDirective', () => {
     await flush();
     expect(element.form.errors()).toEqual([]);
     expect(internals.setValidity).toHaveBeenLastCalledWith({ customError: true }, 'Sunday', undefined);
+  });
+
+  it('gives the form the value and the validity before the listeners of the input and change the component dispatches', () => {
+    const { element, internals } = createField(field => {
+      field.form.setValue(field.value);
+      field.form.setValidators([value => value ? undefined : { valueMissing: 'Required' }]);
+    });
+    const form = document.body.appendChild(document.createElement('form'));
+    form.appendChild(element);
+    const seen = new Array<unknown>();
+    const listener = () => seen.push([vi.mocked(internals.setFormValue).mock.lastCall, vi.mocked(internals.setValidity).mock.lastCall, element.form.errors().length]);
+    form.addEventListener('input', listener);
+    form.addEventListener('change', listener);
+
+    element.value.set('');
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.value.set('b');
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(seen).toEqual([[[''], [{ valueMissing: true }, 'Required', undefined], 1], [['b'], [{}], 0]]);
+  });
+
+  it('is not followed by the effect dispatching the event', async () => {
+    const { element } = createField(field => field.form.setValue(field.value));
+    document.body.appendChild(element);
+    const run = vi.fn(() => {
+      element.dispatchEvent(new Event('change'));
+    });
+    const stop = effect(run);
+
+    element.value.set('b');
+    await flush();
+    await flush();
+
+    expect(run).toHaveBeenCalledOnce();
+    stop();
   });
 
   it('has no errors while it is disabled, which the browser leaves out of the validation, and validates again once enabled', async () => {
