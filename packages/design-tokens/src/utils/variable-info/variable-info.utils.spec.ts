@@ -49,6 +49,7 @@ describe('findPageDeclaration()', () => {
   it.each([
     [':root { --a: old } :root { --a: new }', 'new'],
     [':root { --a: new } .dark { --a: dark } @media print { :root { --a: print } } @keyframes x { to { --a: end } } @include x { :root { --a: mixin } }', 'new'],
+    ['.dark { --a: dark } :where(:root) { --a: new }', 'new'],
     ['@media screen { :root { --a: new } }', 'new'],
     [':root { --a: new } @layer base { :root { --a: base } }', 'new'],
     ['@theme { --a: old } @layer base { :root { --a: new } }', 'new'],

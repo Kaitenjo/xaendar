@@ -103,6 +103,10 @@ describe('DesignTokenProject', () => {
       expect(checkTokens('@property --a { syntax: "*"; initial-value: 1 } .dark { --a: 2; --b: 3 }')).toEqual([expect.stringMatching(/^--b has a value only under \.dark/)]);
     });
 
+    it.each([':where(html)', ':where(:root)', ':is(:root, :host)', 'html:root'])('takes %s for no theme', selector => {
+      expect(checkTokens(`${selector} { --a: 1; --b: 2 } .dark { --a: 3 }`)).toEqual([]);
+    });
+
     it('reads no theme in a comment', () => {
       expect(checkTokens(':root /* light */ { --a: 1; --b: 2 } .dark { --a: 3 }', 'a { x: var(--b) }')).toEqual([]);
     });
