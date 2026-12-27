@@ -678,7 +678,7 @@ export function getDirectiveDeclarations(sourceFile: SourceFile): DirectiveDecla
  * @param owner - The class already using the selector, and the file declaring it.
  * @returns The message.
  */
-export function describeSelectorConflict({ className, selector, type, modulePath }: ComponentOrDirectiveMetadata, owner: { className: string, ownerFile: string }): string {
+export function describeSelectorConflict({ className, selector, type, modulePath }: Pick<ComponentOrDirectiveMetadata, 'className' | 'selector' | 'type' | 'modulePath'>, owner: { className: string, ownerFile: string }): string {
   return type === 'directive'
     ? `Selector "${selector}" of directive "${className}" - ${modulePath} is already used by directive "${owner.className}" - ${owner.ownerFile}. Directive selectors must be unique.`
     : `Selector "${selector}" of component "${className}" - ${modulePath} is already used by component "${owner.className}" - ${owner.ownerFile}. Custom element names must be unique.`;

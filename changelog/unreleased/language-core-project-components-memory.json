@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["language-core", "language-server"],
+  "en": "Opening a component file, or completing a tag in a template, no longer keeps the syntax tree of every component of the project in the memory of the editor: with 300 components of 7 KB it takes about 90 MB less.",
+  "it": "Aprire il file di un componente, o completare un tag in un template, non tiene più nella memoria dell'editor l'albero sintattico di tutti i componenti del progetto: con 300 componenti da 7 KB sono circa 90 MB in meno."
+}

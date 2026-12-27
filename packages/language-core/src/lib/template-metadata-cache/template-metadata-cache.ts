@@ -1,6 +1,8 @@
 import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, type ExtensionRegistry, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, isReactiveExport, readLibraryMetadata, readScopeExport, resolveExportedClass } from '@xaendar/compiler';
 import { type CompilerOptions, createSourceFile, ScriptTarget } from 'typescript';
 import { readDocument } from '../language-service/language-service';
+import type { DeclarationSummary } from '../types/declaration-summary.type';
+import type { DeclarationsEntry } from '../types/declarations-entry.type';
 import type { MetadataEntry } from '../types/metadata-entry.type';
 import { NOT_IMPORTABLE } from '../utils/module-entries/module-entries.utils';
 import { resolveModule, resolveModulePath } from '../utils/module-path/module-path.utils';
@@ -25,6 +27,11 @@ export class TemplateMetadataCache implements ContextCache {
    * The metadata extracted from each file, keyed by its normalized path.
    */
   private readonly _entries = new Map<string, MetadataEntry>();
+  /**
+   * What was read of the components and directives of each file of the project declaring some, imported or not (see
+   * `getDeclarations`), keyed by its normalized path.
+   */
+  private readonly _declarations = new Map<string, DeclarationsEntry>();
   /**
    * The metadata stored by selector (see `set`).
    */
@@ -133,15 +140,18 @@ export class TemplateMetadataCache implements ContextCache {
   }
 
   /**
-   * Returns the metadata of the components and directives declared in some files, extracting them from the ones
-   * that were not read yet: the files that are not modules to import (declarations, specs and tests), those that
+   * Returns the components and directives declared in some files, reading the ones that were not read yet or changed
+   * since: the files that are not modules to import (declarations, specs and tests), those that
    * cannot be read and those whose metadata cannot be extracted (e.g. properties that clash) are skipped.
    *
+   * N.B. Deliberate, for memory: only a summary of each one is kept, the metadata holding the syntax tree of their file.
+   * This reads every file of a project, of which the templates open import a few.
+   *
    * @param fileNames - The paths of the files.
-   * @returns The metadata of each file declaring some, keyed by class name, `undefined` if none does.
+   * @returns The components and directives of each file declaring some, keyed by class name, `undefined` if none does.
    */
-  public async getDeclarations(fileNames: readonly string[]): Promise<Map<string, ReadonlyMap<string, ComponentMetadata | DirectiveMetadata>> | undefined> {
-    let declarations: Map<string, ReadonlyMap<string, ComponentMetadata | DirectiveMetadata>> | undefined;
+  public async getDeclarations(fileNames: readonly string[]): Promise<Map<string, ReadonlyMap<string, DeclarationSummary>> | undefined> {
+    let declarations: Map<string, ReadonlyMap<string, DeclarationSummary>> | undefined;
     for (let i = 0; i < fileNames.length; i++) {
       const fileName = fileNames[i];
       const key = normalizeFileName(fileName);
@@ -156,10 +166,10 @@ export class TemplateMetadataCache implements ContextCache {
       }
 
       try {
-        const metadatas = await this._getFileMetadatas(fileName);
-        if (metadatas?.size) {
+        const summaries = await this._getSummaries(fileName, text);
+        if (summaries.size) {
           declarations ??= new Map();
-          declarations.set(fileName, metadatas);
+          declarations.set(fileName, summaries);
         }
       } catch {
         // The metadata of a file whose properties clash cannot be extracted: it has nothing to propose
@@ -187,13 +197,9 @@ export class TemplateMetadataCache implements ContextCache {
    */
   public invalidate(fileName: string): void {
     const key = normalizeFileName(fileName);
-    this._entries.delete(key);
     this._withoutDeclarations.delete(key);
-    for (const [entryKey, { dependencies }] of this._entries) {
-      if (dependencies.has(key)) {
-        this._entries.delete(entryKey);
-      }
-    }
+    dropEntries(this._entries, key);
+    dropEntries(this._declarations, key);
   }
 
   /**
@@ -212,6 +218,7 @@ export class TemplateMetadataCache implements ContextCache {
    */
   public clear(): void {
     this._entries.clear();
+    this._declarations.clear();
     this._selectors.clear();
     this._withoutDeclarations.clear();
   }
@@ -236,6 +243,33 @@ export class TemplateMetadataCache implements ContextCache {
   }
 
   /**
+   * Returns what the completions propose of the components and directives declared in a file, reading them again when its
+   * text changed. The metadata of a file no template imports are dropped once read.
+   *
+   * @param fileName - The path of the file.
+   * @param text - The text of the file.
+   * @returns The components and directives, keyed by class name.
+   */
+  private async _getSummaries(fileName: string, text: string): Promise<ReadonlyMap<string, DeclarationSummary>> {
+    const key = normalizeFileName(fileName);
+    const known = this._declarations.get(key);
+    if (known?.text === text) {
+      return known.summaries;
+    }
+
+    const imported = this._entries.get(key);
+    const { metadatas, dependencies } = imported?.text === text ? imported : await this._extractMetadatas(fileName, text);
+    const summaries = new Map<string, DeclarationSummary>();
+    for (const [className, metadata] of metadatas) {
+      const { type, selector, modulePath } = metadata;
+      summaries.set(className, type === 'component' ? { type, className, selector, modulePath, extends: metadata.extends, templateUrl: metadata.templateUrl } : { type, className, selector, modulePath });
+    }
+
+    this._declarations.set(key, { text, summaries, dependencies });
+    return summaries;
+  }
+
+  /**
    * Returns the metadata of the components and directives declared in a file, extracting them again when its text changed.
    *
    * @param fileName - The path of the file.
@@ -253,6 +287,19 @@ export class TemplateMetadataCache implements ContextCache {
       return cached.metadatas;
     }
 
+    const entry = await this._extractMetadatas(fileName, text);
+    this._entries.set(key, entry);
+    return entry.metadatas;
+  }
+
+  /**
+   * Extracts the metadata of the components and directives declared in a file.
+   *
+   * @param fileName - The path of the file.
+   * @param text - The text of the file.
+   * @returns The metadata, with the text and the files they were read from.
+   */
+  private async _extractMetadatas(fileName: string, text: string): Promise<MetadataEntry> {
     const sourceFile = createSourceFile(fileName, text, ScriptTarget.Latest, true);
     const components = await extractComponentsMetadataFromSourceFile(sourceFile, this._compilerOptions);
     const metadatas = new Map<string, ComponentMetadata | DirectiveMetadata>(components);
@@ -271,7 +318,22 @@ export class TemplateMetadataCache implements ContextCache {
       }
     }
 
-    this._entries.set(key, { text, metadatas, dependencies });
-    return metadatas;
+    return { text, metadatas, dependencies };
+  }
+}
+
+/**
+ * Drops the entry of a file that changed, and the ones of the files whose components and directives inherit from a class
+ * it declares.
+ *
+ * @param entries - The entries, keyed by the normalized path of their file.
+ * @param key - The normalized path of the file.
+ */
+function dropEntries(entries: Map<string, Pick<MetadataEntry, 'dependencies'>>, key: string): void {
+  entries.delete(key);
+  for (const [entryKey, { dependencies }] of entries) {
+    if (dependencies.has(key)) {
+      entries.delete(entryKey);
+    }
   }
 }

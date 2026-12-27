@@ -176,6 +176,40 @@ describe('TemplateMetadataCache', () => {
     expect(await cache.getDeclarations([project.path('src/child-base.ts'), project.path('src/missing.ts')])).toBeUndefined();
   });
 
+  it('keeps of the declarations only what tells and proposes them, no node of their files', async () => {
+    const cache = new TemplateMetadataCache();
+    const files = [project.path('src/child.ts'), project.path('src/directives.ts')];
+
+    const declarations = await cache.getDeclarations(files);
+
+    expect(declarations!.get(files[0])!.get('Child')).toEqual({ type: 'component', className: 'Child', selector: 'my-child', modulePath: files[0], extends: undefined, templateUrl: './child.html' });
+    expect(declarations!.get(files[1])!.get('Media')).toEqual({ type: 'directive', className: 'Media', selector: 'media', modulePath: files[1] });
+    // The metadata of the same file are the ones an import needs, whichever is asked first
+    const child = await cache.getOrInsert('Child', files[0]);
+    expect(child).toHaveProperty('typescriptNodes');
+    cache.invalidate(files[0]);
+    await cache.getOrInsert('Child', files[0]);
+    expect((await cache.getDeclarations(files))!.get(files[0])).toEqual(declarations!.get(files[0]));
+  });
+
+  it('reads the declarations of a file once while its text is unchanged, and again when it or a base class changes', async () => {
+    const cache = new TemplateMetadataCache();
+    const fileName = project.path('src/leaf.ts');
+    const base = project.path('src/leaf-base.ts');
+    project.write('src/leaf-base.ts', 'export class LeafBase {}\n');
+    project.write('src/leaf.ts', 'import { LeafBase } from \'./leaf-base\';\n@Directive({ selector: \'leaf\' })\nexport class Leaf extends LeafBase {\n  @Property(\'\', { alias: \'size\' }) accessor a!: InputSignal<string>;\n}\n');
+    const first = (await cache.getDeclarations([fileName]))!.get(fileName);
+    expect((await cache.getDeclarations([fileName]))!.get(fileName)).toBe(first);
+
+    // The input inherited has the name of the one of the class: nothing describes the directive any more
+    project.write('src/leaf-base.ts', 'export class LeafBase {\n  @Property(\'\') accessor size!: InputSignal<string>;\n}\n');
+    cache.invalidate(base);
+    expect(await cache.getDeclarations([fileName])).toBeUndefined();
+
+    project.write('src/leaf.ts', '@Directive({ selector: \'twig\' })\nexport class Leaf {}\n');
+    expect((await cache.getDeclarations([fileName]))!.get(fileName)!.get('Leaf')).toMatchObject({ selector: 'twig' });
+  });
+
   it('reads again a file that was found to declare nothing once it is invalidated or the cache cleared', async () => {
     const cache = new TemplateMetadataCache();
     const fileName = project.path('src/late.ts');

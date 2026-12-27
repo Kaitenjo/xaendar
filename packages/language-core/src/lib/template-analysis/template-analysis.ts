@@ -4,6 +4,7 @@ import * as typescript from 'typescript';
 import { type CompilerOptions, createSourceFile, isClassDeclaration, type Program, ScriptTarget } from 'typescript';
 import { getProjectLanguageService, type ProjectLanguageService, readDocument } from '../language-service/language-service';
 import { TemplateMetadataCache } from '../template-metadata-cache/template-metadata-cache';
+import type { DeclarationSummary } from '../types/declaration-summary.type';
 import type { ExportCandidate } from '../types/export-candidate.type';
 import type { ImportCandidate } from '../types/import-candidate.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
@@ -224,9 +225,9 @@ export async function resolveModuleMetadatas(templatePath: string, modulePath: s
  * Reads the components and directives declared in the files of the TypeScript project of a file.
  *
  * @param fileName - The path of a file of the project.
- * @returns The metadata of each file declaring some, keyed by class name, `undefined` if the project declares none.
+ * @returns The components and directives of each file declaring some, keyed by class name, `undefined` if the project declares none.
  */
-export async function resolveDeclarations(fileName: string): Promise<Map<string, ReadonlyMap<string, ComponentMetadata | DirectiveMetadata>> | undefined> {
+export async function resolveDeclarations(fileName: string): Promise<Map<string, ReadonlyMap<string, DeclarationSummary>> | undefined> {
   const { fileNames, cache } = getProjectContext(dirname(fileName));
   return await cache.getDeclarations(fileNames);
 }

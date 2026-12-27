@@ -1,10 +1,11 @@
-import { checkModuleWithExtensions, type ComponentMetadata, describeSelectorConflict, type ExtensionRegistry, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getWebComponentDeclarations, type WebComponentError } from '@xaendar/compiler';
+import { checkModuleWithExtensions, describeSelectorConflict, type ExtensionRegistry, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getWebComponentDeclarations, type WebComponentError } from '@xaendar/compiler';
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import * as typescript from 'typescript';
 import { createSourceFile, ScriptTarget, type SourceFile, type StringLiteral } from 'typescript';
 import { resolveDeclarations } from '../template-analysis/template-analysis';
 import type { ComponentDiagnostic } from '../types/component-diagnostic.type';
+import type { DeclarationSummary } from '../types/declaration-summary.type';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
 import { findStringOptions } from '../utils/component-options/component-options.utils';
@@ -52,7 +53,7 @@ export async function getComponentDiagnostics(fileName: string, text: string, re
   }
 
   // The project is read only for a file declaring a component
-  const conflicts = getWebComponentDeclarations(sourceFile).length ? await findSelectorConflicts(fileName) : undefined;
+  const conflicts = getWebComponentDeclarations(sourceFile).length ? await findSelectorConflicts(sourceFile) : undefined;
   if (conflicts?.length) {
     diagnostics.push(...conflicts);
   }
@@ -95,16 +96,16 @@ function findMissingFiles(sourceFile: SourceFile): WebComponentError[] {
 /**
  * Finds the selectors of the components of a file that another component of its TypeScript project declares too.
  *
- * @param fileName - The path of the component file.
+ * @param sourceFile - The component file.
  * @returns A problem on the selector of each component, `undefined` if the project declares no component.
  */
-async function findSelectorConflicts(fileName: string): Promise<WebComponentError[] | undefined> {
-  const declarations = await resolveDeclarations(fileName);
+async function findSelectorConflicts(sourceFile: SourceFile): Promise<WebComponentError[] | undefined> {
+  const declarations = await resolveDeclarations(sourceFile.fileName);
   if (!declarations?.size) {
     return undefined;
   }
 
-  const components = new Array<ComponentMetadata>();
+  const components = new Array<DeclarationSummary>();
   for (const metadatas of declarations.values()) {
     for (const metadata of metadatas.values()) {
       if (metadata.type === 'component') {
@@ -113,14 +114,18 @@ async function findSelectorConflicts(fileName: string): Promise<WebComponentErro
     }
   }
 
-  const key = normalizeFileName(fileName);
+  const key = normalizeFileName(sourceFile.fileName);
+  const own = components.filter(({ modulePath }) => normalizeFileName(modulePath) === key);
+  const classes = getWebComponentDeclarations(sourceFile);
   const conflicts = new Array<WebComponentError>();
-  for (let i = 0; i < components.length; i++) {
-    const component = components[i];
-    const other = normalizeFileName(component.modulePath) === key ? components.find(({ selector }, index) => selector === component.selector && index !== i) : undefined;
-    if (other) {
-      const [{ literal }] = findStringOptions(component.typescriptNodes.decorator, ['selector']);
-      conflicts.push({ message: describeSelectorConflict(component, { className: other.className, ownerFile: other.modulePath }), span: toSpan(literal) });
+  for (let i = 0; i < classes.length; i++) {
+    const { klass, decorator } = classes[i];
+    const component = own.find(({ className }) => className === klass.name.text);
+    const other = component && components.find(({ selector }, index) => selector === component.selector && components[index] !== component);
+    // The project may still hold another text of the file, where the selector is written differently
+    const selector = other && findStringOptions(decorator, ['selector'])[0];
+    if (other && selector) {
+      conflicts.push({ message: describeSelectorConflict(component, { className: other.className, ownerFile: other.modulePath }), span: toSpan(selector.literal) });
     }
   }
 

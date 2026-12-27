@@ -149,6 +149,18 @@ describe('getComponentDiagnostics', () => {
       expect(await conflictsOf('src/card.xd.component.ts')).toEqual([]);
     }, TIMEOUT);
 
+    it('reports the conflict where the given text writes the selector, nothing when it writes none', async () => {
+      save('src/moved.xd.component.ts', component('Moved', 'x-moved'));
+      save('src/still.xd.component.ts', component('Still', 'x-moved'));
+      const fileName = project.path('src/moved.xd.component.ts');
+      const text = `// A comment more than the project read\n${component('Moved', 'x-moved')}`;
+
+      const diagnostics = await getComponentDiagnostics(fileName, text);
+
+      expect(diagnostics.map(({ span }) => text.slice(span.start, span.end))).toEqual(['\'x-moved\'']);
+      expect((await getComponentDiagnostics(fileName, component('Moved', 'x-moved').replace('\'x-moved\'', 'SELECTOR'))).map(({ message }) => message)).toEqual(['The selector option of Moved must be a string literal']);
+    }, TIMEOUT);
+
     it('finds two components of the same file', async () => {
       save('src/both.xd.component.ts', `${component('First', 'x-both')}${component('Second', 'x-both')}`);
       const fileName = project.path('src/both.xd.component.ts');

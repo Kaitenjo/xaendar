@@ -1,4 +1,4 @@
-import type { ComponentMetadata, DirectiveMetadata } from '@xaendar/compiler';
+import type { DeclarationSummary } from './declaration-summary.type';
 
 /**
  * A component or directive a template could import.
@@ -9,7 +9,7 @@ export type ImportCandidate = {
    */
   readonly fileName: string;
   /**
-   * Its metadata.
+   * What was read of it.
    */
-  readonly metadata: ComponentMetadata | DirectiveMetadata;
+  readonly metadata: DeclarationSummary;
 };

@@ -3,6 +3,7 @@ import { CSS_UNITS, KEY_MODIFIERS, toModelChangeEvent } from '@xaendar/internals
 import { dirname } from 'node:path';
 import { type Declaration, type Expression, forEachChild, type Identifier, isClassDeclaration, isImportDeclaration, isNamespaceImport, isPropertyAccessExpression, isVariableDeclaration, isVariableStatement, type Node, ScriptElementKind, type SourceFile, type Symbol, SymbolFlags, type Type, type TypeChecker, TypeFlags } from 'typescript';
 import { analyzeCompletionTemplate, getTemplateProject, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports } from '../template-analysis/template-analysis';
+import type { DeclarationSummary } from '../types/declaration-summary.type';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { ShimPosition } from '../types/shim-position.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
@@ -721,7 +722,7 @@ export async function getTemplateExportPartsCompletions(templatePath: string, so
  * @param metadata - The metadata of the component or directive.
  * @returns The text of the completion.
  */
-function toSelectorCompletion(metadata: ComponentOrDirectiveMetadata): string {
+function toSelectorCompletion(metadata: DeclarationSummary): string {
   return metadata.type === 'component' && metadata.extends ? `${metadata.extends} is="${metadata.selector}"` : metadata.selector;
 }
 
