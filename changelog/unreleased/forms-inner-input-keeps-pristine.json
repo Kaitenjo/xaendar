@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "Typing in a field inside a component with `@@formField` that is not its value, as the search box of a menu, no longer makes it dirty: `pristine()` and `:state(dirty)` change for an `input` or `change` the component dispatches, or once its value changes with an event inside it, or after it.",
+  "it": "Scrivere in un campo dentro un componente con `@@formField` che non è il suo valore, come la casella di ricerca di un menu, non lo rende più dirty: `pristine()` e `:state(dirty)` cambiano per un `input` o un `change` che il componente manda, o quando il suo valore cambia con un evento al suo interno, o dopo."
+}

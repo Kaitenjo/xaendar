@@ -41,13 +41,14 @@ function findBridge(element: CustomElement): FormAssociatedDirective | undefined
  * is valid, as the browser leaves it out of the validation.
  *
  * The field is touched when the user leaves it (`focusout`), as Angular's on `blur`, and dirty as soon as the user
- * changes its value, an `input` or `change` event, even to the same value or back to the first one; both are reset with
+ * changes its value, an `input` or `change` event, even to the same value or back to the first one; an event of an
+ * element inside a component counts only once the value of the component changes with it or after it. Both are reset with
  * the form owning the field at the reset: the one holding it, the one its `form` attribute names, rendered after it or
  * not, or the one it was moved into. A field moved by code into another shadow root no longer hears the resets, unless
- * moved with the component holding it, removed then inserted with the DOM APIs. A
- * component also has them as custom states for CSS (`:state(touched)`, `:state(dirty)`), removed when the directive
- * stops; a native field has `:user-invalid` already. On the server there are no effects nor events: it does nothing
- * there, past refusing an element that is no field.
+ * moved with the component holding it, removed then inserted with the DOM APIs. A component also has them as custom
+ * states for CSS (`:state(touched)`, `:state(dirty)`), removed when the directive stops; a native field has
+ * `:user-invalid` already. On the server there are no effects nor events: it does nothing there, past refusing an
+ * element that is no field.
  *
  * @example
  * ```html
@@ -74,7 +75,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   /**
    * Whether the user has not changed the value since the form was reset: Angular's `pristine`. The user changes it with
    * an `input` or a `change` event on the field; a value written by the code of the application does not count, and a
-   * value changed back is dirty all the same.
+   * value changed back is dirty all the same. An event of an element inside a component, as the search box of a menu,
+   * counts only once the value of the component changes after it.
    */
   public readonly pristine: ReadonlySignal<boolean>;
   /**
@@ -180,18 +182,21 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Marks the field dirty when the user changes the value, lets the field take it and validates it: a native field
-   * dispatches `input` and `change` for it, also when the user writes what the field already holds, as pasting the same
-   * text does; a component dispatches them itself. In the capture phase and at once, rather than in the microtask of
-   * the effect, so that the listeners of the field and of the form find the errors and the validity of the new value.
+   * Lets the field take the value the user changed and validates it, which marks it dirty: a native field dispatches
+   * `input` and `change` for it, also when the user writes what the field already holds, as pasting the same text does;
+   * a component dispatches them itself. In the capture phase and at once, rather than in the microtask of the effect, so
+   * that the listeners of the field and of the form find the errors and the validity of the new value.
+   *
+   * @param event - The event.
    */
   @HostListener('change', { capture: true })
   @HostListener('input', { capture: true })
-  private _edit(): void {
-    this._setDirty(true);
-    this._target.edited();
+  private _edit(event: Event): void {
     // The event may be dispatched inside an effect, which must not follow what is read here
-    untracked(() => this._validate());
+    untracked(() => {
+      this._target.edited(event);
+      this._validate();
+    });
   }
 
   /**
@@ -204,12 +209,16 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Validates the field: its own errors, then the ones of the validators for its value, which it shows the browser
+   * Marks the field dirty once the user changed its value, then validates it: its own errors, then the ones of the validators for its value, which it shows the browser
    * with its own ones. A field the browser does not validate, disabled by its own attribute or by a `<fieldset>`, has
    * none, as its `validationMessage` and the errors of Angular's disabled control: it blocks no submission.
    */
   private _validate(): void {
     const target = this._target;
+    if (target.changed()) {
+      this._setDirty(true);
+    }
+
     const validated = target.willValidate();
     const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
     const found = validated ? findFormErrors(this.validators(), target.value()) : NO_FORM_ERRORS;

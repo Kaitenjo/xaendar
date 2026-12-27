@@ -63,6 +63,10 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    */
   private _group: Node | null = null;
   /**
+   * Whether the user changed the value since the last reset.
+   */
+  private _changed = false;
+  /**
    * The field.
    */
   private readonly _field: NativeFormField;
@@ -76,7 +80,7 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   constructor(field: NativeFormField) {
     this._field = field;
     this._value.set(readNativeValue(field));
-    this._observer = new MutationObserver(() => this.edited());
+    this._observer = new MutationObserver(() => this._read());
     this._follow();
   }
 
@@ -130,21 +134,32 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   }
 
   /**
-   * Reads the value the user wrote.
+   * Reads the value the user wrote: any event of the field counts as a change, even to the same value.
    */
   public edited(): void {
+    this._changed = true;
     this._read();
   }
 
   /**
-   * Reads the value the reset of the form left.
+   * Tells whether the user changed the value.
+   *
+   * @returns `true` once the user changed it.
+   */
+  public changed(): boolean {
+    return this._changed;
+  }
+
+  /**
+   * Reads the value the reset of the form left, no longer changed by the user.
    */
   public reset(): void {
+    this._changed = false;
     this._read();
   }
 
   /**
-   * Reads the field again when another radio of its group changes (see `edited`).
+   * Reads the field again when another radio of its group changes.
    *
    * @param event - A `change` of the document or the shadow root holding the field.
    */
@@ -182,7 +197,7 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    */
   public resume(): void {
     this._follow();
-    this.edited();
+    this._read();
   }
 
   /**

@@ -1,6 +1,7 @@
 import type { FormAssociatedDirective } from '../../directives/form-associated/form-associated.directive';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
+import type { FormValueSource } from '../../types/form-value-source.type';
 import { writeState } from '../../utils/form-field/form-field.utils';
 
 /**
@@ -8,12 +9,33 @@ import { writeState } from '../../utils/form-field/form-field.utils';
  * gives the form, its own errors the ones of its validators, the errors of the validators of the directive join them in
  * its validity, and its states go to CSS as custom states (`:state(touched)`). Its value is followed by itself, so the
  * reset of the form leaves nothing to read.
+ *
+ * The events the component dispatches tell that the user changed its value; the ones of the elements inside it, whose
+ * `input` crosses its shadow root, tell so only once its value changes: the search box of a menu is no part of it.
  */
 export class ComponentFieldTarget implements FormFieldTarget {
   /**
    * The bridge of the component with the form.
    */
   private readonly _bridge: FormAssociatedDirective;
+  /**
+   * Whether the user changed the value since the last reset.
+   */
+  private _changed = false;
+  /**
+   * Whether the user changed an element inside the component since the last reset, which may change the value later: in
+   * the listener of the component, which runs after the ones of the host in the capture phase, or once a delay is over.
+   */
+  private _changedInside = false;
+  /**
+   * The signal whose value `_settled` holds.
+   */
+  private _source: FormValueSource<unknown> | null = null;
+  /**
+   * The value the component had before the task running now, which the user may have changed just before the event telling
+   * so: a listener of the `click` of a checkbox writes it before the `input` that follows, in the same task.
+   */
+  private _settled: unknown = undefined;
 
   /**
    * Takes the bridge of a component.
@@ -73,17 +95,47 @@ export class ComponentFieldTarget implements FormFieldTarget {
 
   /**
    * Lets the bridge take the value and find the errors of the component now, whichever of the bridge and the directive
-   * hears the event first.
+   * hears the event first. The value of a component giving the bridge none is not known to change: any event tells so.
+   *
+   * @param event - An `input` or a `change` of the component, or of an element inside it.
    */
-  public edited(): void {
-    this._bridge.update();
+  public edited(event: Event): void {
+    const bridge = this._bridge;
+    if (event.composedPath()[0] === bridge.element || !bridge.source) {
+      this._changed = true;
+    } else {
+      this._changedInside = true;
+    }
+
+    bridge.update();
   }
 
   /**
-   * Does nothing: the reset of the form writes the value back through the bridge.
+   * Tells whether the user changed the value: the component said so, or its value is another one after a change inside it.
+   *
+   * @returns `true` once the user changed it.
+   */
+  public changed(): boolean {
+    const { source } = this._bridge;
+    const value = this.value();
+    if (source !== this._source) {
+      this._source = source;
+      this._settled = value;
+    } else if (!Object.is(value, this._settled)) {
+      this._changed ||= this._changedInside;
+      setTimeout(() => this._settled = this.value());
+    }
+
+    return this._changed;
+  }
+
+  /**
+   * Forgets what the user changed: the reset of the form writes the value back through the bridge
+   * (`FormAssociatedDirective.formResetCallback`).
    */
   public reset(): void {
-    // FormAssociatedDirective.formResetCallback writes the value back
+    this._changed = false;
+    this._changedInside = false;
   }
 
   /**

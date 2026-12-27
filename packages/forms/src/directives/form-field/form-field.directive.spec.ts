@@ -24,7 +24,7 @@ const task = () => new Promise<void>(resolve => setTimeout(resolve));
 
 /**
  * Applies the directive to an element with the validators given, as a template does, and starts it. Its host listeners
- * are bound by the runtime, which the spec does not run: the events are given to the handlers by {@link dispatch}.
+ * are bound by the runtime, which the spec does not run: {@link dispatch} gives the events to the handlers.
  */
 function apply(element: HTMLElement, validators: unknown[] = []): Control {
   const control = new FormFieldDirective();
@@ -35,11 +35,15 @@ function apply(element: HTMLElement, validators: unknown[] = []): Control {
 }
 
 /**
- * Gives an event to the handler the directive declares for it, as its host listener does.
+ * Dispatches an event on the field, or on an element inside it, giving it to the handler the directive declares for it as
+ * its host listener does.
  */
-function dispatch(control: Control, event: 'change' | 'focusout' | 'input'): void {
-  const handlers = control as unknown as { _edit(): void, _touch(): void };
-  event === 'focusout' ? handlers._touch() : handlers._edit();
+function dispatch(control: Control, type: 'change' | 'focusout' | 'input', target: Element = control.element): void {
+  const handlers = control as unknown as { _edit(event: Event): void, _touch(): void };
+  const listener = (event: Event) => type === 'focusout' ? handlers._touch() : handlers._edit(event);
+  control.element.addEventListener(type, listener, true);
+  target.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+  control.element.removeEventListener(type, listener, true);
 }
 
 let counter = 0;
@@ -374,6 +378,58 @@ describe('FormFieldDirective', () => {
     dispatch(component, 'change');
     expect(component.errors()).toEqual([{ name: 'tooLong', message: 'Too long.' }]);
     expect(internals.setValidity).toHaveBeenLastCalledWith({ tooLong: true }, 'Too long.', undefined);
+  });
+
+  it('makes a component dirty for an event inside it only once its value changes, at once for an event of its own', async () => {
+    const internals = { states: new Set<string>(), setFormValue: vi.fn(), setValidity: vi.fn() };
+    Object.defineProperty(HTMLElement.prototype, 'attachInternals', { configurable: true, value: () => internals });
+    const selector = `x-search-field-${counter++}`;
+    const value = signal('it');
+
+    @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
+    class Search extends CustomElement {
+      public onInit(): void {
+        this.hostDirectives.get(FormAssociatedDirective)!.setValue(value);
+      }
+    }
+    _defineRender(Search, () => _scope(null, { size: 5, nodes: 5 } as never));
+
+    const form = document.body.appendChild(document.createElement('form'));
+    Object.assign(internals, { form });
+    const element = form.appendChild(document.createElement(selector));
+    const search = element.shadowRoot!.appendChild(document.createElement('input'));
+    const control = apply(element);
+    value.set('fr');
+    await flush();
+    await task();
+    dispatch(control, 'input', search);
+    await flush();
+    expect([control.pristine(), [...internals.states]]).toEqual([true, []]);
+
+    value.set('en');
+    await flush();
+    expect([control.pristine(), [...internals.states]]).toEqual([false, ['dirty']]);
+
+    dispatch(control, 'input', search);
+    form.dispatchEvent(new Event('reset'));
+    await task();
+    value.set('de');
+    await flush();
+    await task();
+    expect(control.pristine()).toBe(true);
+
+    // The listener of a click writes the value, whose effect runs before the input of the checkbox
+    value.set('es');
+    await flush();
+    dispatch(control, 'input', search);
+    expect(control.pristine()).toBe(false);
+    form.dispatchEvent(new Event('reset'));
+    await task();
+    expect(control.pristine()).toBe(true);
+
+    dispatch(control, 'change');
+    expect(control.pristine()).toBe(false);
+    control.onDestroy();
   });
 
   it('removes the custom states of a component when it is destroyed, so that a directive applied again starts untouched and pristine', () => {

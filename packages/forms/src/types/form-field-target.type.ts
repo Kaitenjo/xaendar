@@ -37,11 +37,20 @@ export type FormFieldTarget = {
    */
   setCustomErrors(errors: readonly FormError[]): void;
   /**
-   * Takes what the user changed, on an `input` or a `change` event of the field.
+   * Takes what the user changed, on an `input` or a `change` event of the field, or of an element inside it.
+   *
+   * @param event - The event.
    */
-  edited(): void;
+  edited(event: Event): void;
   /**
-   * Takes the field as the reset of its form left it.
+   * Tells whether the user changed the value since the last reset, asked at each validation: the value of a component
+   * may change after the event of an element inside it.
+   *
+   * @returns `true` once the user changed it.
+   */
+  changed(): boolean;
+  /**
+   * Takes the field as the reset of its form left it, no longer changed by the user.
    */
   reset(): void;
   /**
