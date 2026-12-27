@@ -15,4 +15,8 @@ export type ServerPage = {
    * The request the page answers, when the entry of the server gives it.
    */
   readonly request?: Request;
+  /**
+   * The headers of the response, by name, as the entry of the server and the routes write them.
+   */
+  readonly headers?: Readonly<Record<string, string | readonly string[]>>;
 };

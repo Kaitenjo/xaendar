@@ -9,10 +9,10 @@ import { prepareRequest, sameRequest, type PreparedRequest } from '../request/re
 import { readJson } from '../response/response.utils';
 
 /**
- * The requests whose value the server writes into no page: the ones carrying credentials of the user, unless the
- * resource asks for it, and the ones that failed. Filled on the server only.
+ * Tells, for the requests loaded, whether the server may write their value into the page (see `Sent`): never for one that
+ * failed, always, without an entry, when the resource asks for it. Filled on the server only.
  */
-const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
+const TRANSFERABLE = /* @__PURE__ */ new WeakMap<PreparedRequest, () => boolean>();
 
 /**
  * Creates a resource loading a request (see `resource()` of `@xaendar/reactivity`): sent again whenever the signals
@@ -67,9 +67,9 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
   }, async ({ params, abortSignal }) => {
     try {
       client ??= inject(nodeOf(owner), HttpClient);
-      const { response, credentialed } = await client[SEND](params, abortSignal);
-      if (SERVER && credentialed && transfer !== true) {
-        UNTRANSFERABLE.add(params);
+      const { response, transferable } = await client[SEND](params, abortSignal);
+      if (SERVER && transferable && transfer !== true) {
+        TRANSFERABLE.set(params, transferable);
       }
 
       if (!response.ok) {
@@ -79,7 +79,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
       return await (parse ? parse(response) : readJson(response) as Promise<Value>);
     } catch (error) {
       if (SERVER) {
-        UNTRANSFERABLE.add(params);
+        TRANSFERABLE.set(params, () => false);
       }
 
       throw error;
@@ -91,7 +91,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
  * Names the value of a request in the transfer state of the page.
  *
  * N.B. Deliberate: a digest of the credentials and the headers in the key when the request gives some, as they change
- * the response. Keyed by its URL alone, a request the server wrote nothing for (one carrying the cookie of the user,
+ * the response. Keyed by its URL alone, a request the server wrote nothing for (one carrying credentials of the user,
  * one that failed) would take in the browser the value of another one for the same URL (`credentials: 'omit'`, other
  * headers), a guest's for the user's. A digest, never the values: the key is written into the page and the warnings of
  * the server, and a header may hold a secret (an API key the server alone gives).
@@ -101,7 +101,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
  *   gives some; `undefined` for any other method and for a request the server writes into no page.
  */
 function keyOf(request: PreparedRequest): string | undefined {
-  if (request.method !== 'GET' || UNTRANSFERABLE.has(request)) {
+  if (request.method !== 'GET' || SERVER && TRANSFERABLE.get(request)?.() === false) {
     return undefined;
   }
 

@@ -241,8 +241,8 @@ interceptors provided through DI.
   `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
   guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies of the request
   to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
-  aborts with the page, and transfers the GET responses keyed by method, URL, credentials and headers, never a response to a request
-  authenticated by cookies unless asked.
+  aborts with the page, and transfers the GET responses keyed by method, URL, credentials and headers, the ones to
+  a request carrying the cookies of the page only when no cache may give the page to others.
 
 **Steps.** One commit each, on `audit-fixes`.
 1. ☑ Design note (above).
@@ -256,8 +256,9 @@ interceptors provided through DI.
    development server the server resolves relative URLs against `ssr.origin` or `withServerOrigin()` only, never the
    origin of the request, which its `Host` header names (anyone writes it: the server would call that host with the
    cookies of the user); only the development server, told by its mark on `globalThis` and not by the mode of the build,
-   uses the request's. The transfer leaves out a request carrying a `Cookie` or an `Authorization`
-   header (an interceptor's too) and one that failed (core's `key` may give `undefined`), and with `parse` transfers
+   uses the request's. The transfer leaves out a request carrying the cookies of the page when the
+   `Cache-Control` of the page lets a cache share it, one with an `Authorization` or a `Cookie` of its own (an
+   interceptor's too) and one that failed (core's `key` may give `undefined`), and with `parse` transfers
    only with `transfer: true` (its value may be what JSON cannot carry).
 
 ## 3. Component testing utilities

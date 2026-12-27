@@ -215,9 +215,21 @@ describe('httpResource', () => {
     expect(keyOf(1)).toBe('http:GET a');
   });
 
-  it('transfers nothing on the server for a request carrying credentials of the user, unless asked, nor for one that failed', async () => {
+  it('transfers the value of a request carrying the cookies of the page, which its visitor alone receives', async () => {
+    const headers: Record<string, string> = {};
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'consent=all' } }), headers };
+    httpResource(() => 'api/me', { owner: ownerOf(documentOf(page)) });
+    await settle();
+    expect(fetched[0].headers.get('cookie')).toBe('consent=all');
+    expect(keyOf(0)).toBe('http:GET api/me');
+    // Read once the page is rendered: a route may give the header until then
+    headers['cache-control'] = 'public, max-age=60';
+    expect(keyOf(0)).toBeUndefined();
+  });
+
+  it('transfers nothing on the server for a request with credentials in a page others may receive, unless asked, nor for one that failed', async () => {
     answer = request => request.url.includes('broken') ? new Response('down', { status: 503 }) : Response.json({});
-    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }) };
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }), headers: { 'Cache-Control': 'max-age=60' } };
     const owner = ownerOf(documentOf(page));
     const resources = [
       httpResource(() => 'api/me', { owner }),
@@ -232,7 +244,7 @@ describe('httpResource', () => {
   });
 
   it('keys a request by a digest of its credentials and headers too, so that one the server left out never takes the value of another', async () => {
-    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }) };
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }), headers: { 'Cache-Control': 'max-age=60' } };
     const owner = ownerOf(documentOf(page));
     httpResource(() => 'api/me', { owner });
     httpResource(() => ({ url: 'api/me', credentials: 'omit' }), { owner });

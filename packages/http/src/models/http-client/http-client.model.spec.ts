@@ -5,6 +5,7 @@ import { withInterceptors } from '../../features/with-interceptors/with-intercep
 import { withServerOrigin } from '../../features/with-server-origin/with-server-origin.feature';
 import type { HttpFeature } from '../../types/http-feature.type';
 import type { HttpInterceptor } from '../../types/http-interceptor.type';
+import type { HttpRequest } from '../../types/http-request.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { provideHttp } from '../../utils/provide-http/provide-http.utils';
 import { prepareRequest } from '../../utils/request/request.utils';
@@ -56,6 +57,13 @@ async function clientOf(document: Omit<TestDocument, 'nodeType' | 'parentNode'>,
 function pageOf(options: { readonly base?: string, readonly cookie?: string, readonly signal?: AbortSignal, readonly url?: string } = {}): ServerPage {
   const headers = options.cookie ? { cookie: options.cookie } : undefined;
   return { base: options.base ?? '/', signal: options.signal, request: new Request(options.url ?? 'http://10.0.0.5:3000/shop/cart', { headers }) };
+}
+
+/**
+ * Sends a request, then tells whether its value may be written into the page.
+ */
+async function transferableOf(client: HttpClient, request: string | HttpRequest): Promise<boolean | undefined> {
+  return (await client[SEND](prepareRequest(request), undefined)).transferable?.();
 }
 
 beforeEach(() => {
@@ -140,12 +148,12 @@ describe('HttpClient in the browser', () => {
     expect(fetched[0].headers.get('authorization')).toBe('Bearer secret');
   });
 
-  it('tells no credentials and ignores a page, in the bundle of the browser', async () => {
+  it('tells nothing of the transfer and ignores a page, in the bundle of the browser', async () => {
     flags.server = false;
     const client = await clientOf({ baseURI: 'https://shop.example/', [PAGE]: pageOf({ cookie: 'session=1' }) }, withServerOrigin('http://internal:8080'));
-    const { response, credentialed } = await client[SEND](prepareRequest({ url: 'api', headers: { authorization: 'x' } }), undefined);
+    const { response, transferable } = await client[SEND](prepareRequest({ url: 'api', headers: { authorization: 'x' } }), undefined);
     expect(response.ok).toBe(true);
-    expect(credentialed).toBe(false);
+    expect(transferable).toBeUndefined();
     expect(fetched[0].url).toBe('https://shop.example/api');
     expect(await client.json('api')).toEqual({ ok: true });
     client[Symbol.dispose]();
@@ -258,39 +266,54 @@ describe('HttpClient on the server', () => {
     expect(fetched.map(request => request.headers.has('cookie'))).toEqual([false, false]);
   });
 
-  it('tells whether the request reaching fetch carries credentials of the user', async () => {
+  it('tells that the value of a request with credentials of its own is not transferable, the one with the cookies of the page is', async () => {
     const authorize: HttpInterceptor = (request, next) => request.url.endsWith('/token') ? next(new Request(request, { headers: { authorization: 'Bearer t' } })) : next(request);
     const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'), withInterceptors([authorize]));
-    expect((await client[SEND](prepareRequest('api'), undefined)).credentialed).toBe(true);
-    expect((await client[SEND](prepareRequest({ url: 'api', credentials: 'omit' }), undefined)).credentialed).toBe(false);
-    expect((await client[SEND](prepareRequest({ url: 'token', credentials: 'omit' }), undefined)).credentialed).toBe(true);
+    expect(await transferableOf(client, 'api')).toBe(true);
+    expect(fetched[0].headers.get('cookie')).toBe('session=abc');
+    expect(await transferableOf(client, { url: 'api', credentials: 'omit' })).toBe(true);
+    expect(await transferableOf(client, { url: 'token', credentials: 'omit' })).toBe(false);
+    expect(await transferableOf(client, { url: 'api/as', headers: { Cookie: 'session=other' } })).toBe(false);
   });
 
-  it('counts as carrying credentials a request the browser may send ones the server could not', async () => {
+  it('keeps out of a page a cache may give to others the value of a request carrying its cookies', async () => {
+    const transferable = async (headers: ServerPage['headers'], cookie = 'session=abc'): Promise<boolean | undefined> =>
+      transferableOf(await clientOf({ [PAGE]: { ...pageOf({ cookie }), headers } }, withServerOrigin('http://internal:8080')), 'api');
+    expect(await transferable({ 'Cache-Control': 'public, s-maxage=600' })).toBe(false);
+    expect(await transferable({ Vary: 'Cookie', 'cache-control': 'no-cache' })).toBe(false);
+    expect(await transferable({ 'cache-control': 'private="Set-Cookie", max-age=60' })).toBe(false);
+    expect(await transferable({ 'cache-control': ['max-age=0', 'Private'] })).toBe(true);
+    expect(await transferable({ 'cache-control': 'no-store' })).toBe(true);
+    expect(await transferable({ Vary: 'Cookie' })).toBe(true);
+    // No cookie forwarded: the value is the one of a guest
+    expect(await transferable({ 'cache-control': 'public' }, '')).toBe(true);
+  });
+
+  it('tells that the value of a request the browser may send cookies the server could not is not transferable', async () => {
     flags.origin = 'https://shop.example';
     const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'));
     // The cookies another origin holds in the browser
-    expect((await client[SEND](prepareRequest({ url: 'https://api.example/cart', credentials: 'include' }), undefined)).credentialed).toBe(true);
-    expect((await client[SEND](prepareRequest('https://api.example/cart'), undefined)).credentialed).toBe(false);
+    expect(await transferableOf(client, { url: 'https://api.example/cart', credentials: 'include' })).toBe(false);
+    expect(await transferableOf(client, 'https://api.example/cart')).toBe(true);
     // The public origin of the site, which withServerOrigin replaces: the browser sends it the cookie, the server too
-    expect((await client[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(true);
+    expect(await transferableOf(client, 'https://shop.example/api/me')).toBe(true);
     expect(fetched[2].headers.get('cookie')).toBe('session=abc');
     const guest = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
-    expect((await guest[SEND](prepareRequest({ url: 'https://api.example/cart', credentials: 'include' }), undefined)).credentialed).toBe(true);
-    expect((await guest[SEND](prepareRequest('api/me'), undefined)).credentialed).toBe(false);
+    expect(await transferableOf(guest, { url: 'https://api.example/cart', credentials: 'include' })).toBe(false);
+    expect(await transferableOf(guest, 'api/me')).toBe(true);
   });
 
-  it('counts as carrying credentials a request of a page with a cookie to an origin it cannot tell from the site', async () => {
+  it('counts among them a request of a page with a cookie to an origin it cannot tell from the site', async () => {
     const client = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) });
-    expect((await client[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(true);
-    expect((await client[SEND](prepareRequest({ url: 'https://shop.example/api/me', credentials: 'omit' }), undefined)).credentialed).toBe(false);
+    expect(await transferableOf(client, 'https://shop.example/api/me')).toBe(false);
+    expect(await transferableOf(client, { url: 'https://shop.example/api/me', credentials: 'omit' })).toBe(true);
     expect(fetched.map(request => request.headers.has('cookie'))).toEqual([false, false]);
     const guest = await clientOf({ [PAGE]: pageOf() });
-    expect((await guest[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(false);
+    expect(await transferableOf(guest, 'https://shop.example/api/me')).toBe(true);
     // withServerOrigin alone names where the server reaches its API, not the origin the browser loads the page from
     const internal = await clientOf({ [PAGE]: pageOf({ cookie: 'session=abc' }) }, withServerOrigin('http://internal:8080'));
-    expect((await internal[SEND](prepareRequest('https://shop.example/api/me'), undefined)).credentialed).toBe(true);
-    expect((await internal[SEND](prepareRequest('api/me'), undefined)).credentialed).toBe(true);
+    expect(await transferableOf(internal, 'https://shop.example/api/me')).toBe(false);
+    expect(await transferableOf(internal, 'api/me')).toBe(true);
   });
 
   it('aborts the requests with the page, the signal given, and once the root disposes of the client', async () => {
