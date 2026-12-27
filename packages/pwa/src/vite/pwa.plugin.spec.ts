@@ -118,10 +118,25 @@ describe('pwa', () => {
 
   it('registers the worker below the base as Vite resolves it', async () => {
     const root = project();
-    for (const [base, url] of [['/app', '/app/'], ['app', '/app/'], ['', './'], ['./', './'], ['../app', '/'], ['https://cdn.test/app', 'https://cdn.test/app/']]) {
+    for (const [base, url] of [['/app', '/app/'], ['app', '/app/'], ['', './'], ['./', './'], ['../app', '/']]) {
       const { worker, read } = await run(root, undefined, { base });
       expect(read(Object.keys(worker().files).find(path => path.startsWith('assets/index-'))!)).toMatch(new RegExp(`["'\`]${url.replaceAll('.', '\\.')}service-worker\\.js`));
     }
+  });
+
+  it('refuses the files on another origin, but to remove the worker', async () => {
+    const root = project();
+    for (const base of ['https://cdn.test/app/', '//cdn.test/']) {
+      await expect(run(root, undefined, { base })).rejects.toThrow(`on the origin of the pages, not on ${base}`);
+    }
+
+    const sendTo = (folder: string) => ({ experimental: { renderBuiltUrl: (path: string) => `${folder}${path}` } });
+    await expect(run(root, undefined, sendTo('https://cdn.test/'))).rejects.toThrow('not on https://cdn.test/assets/');
+    expect((await run(root, undefined, sendTo('/'))).worker().pages).toBe('shell');
+
+    const cdn = { base: 'https://cdn.test/' };
+    expect((await run(root, { remove: true }, cdn)).read('service-worker.js')).toContain('unregister');
+    expect((await run(root, undefined, { ...cdn, build: { ssr: 'main.js' } })).printed).toEqual([]);
   });
 
   it('tells the folders the files of the build are in, whatever their names', async () => {

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig, type Rolldown, type UserConfig } from 'vite';
+import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig, type ResolvedEnvironmentOptions, type Rolldown, type UserConfig } from 'vite';
 import type { AppManifest } from '../types/app-manifest.type';
 import type { PwaOptions } from '../types/pwa-options.type';
 import type { WorkerConfig } from '../types/worker-config.type';
@@ -151,13 +151,20 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
         return linked ? [] : [{ tag: 'link', attrs: { rel: 'manifest', href: `/${manifest}` }, injectTo: 'head' }];
       }
     },
+    buildStart() {
+      // The one removing the versions before asks for nothing, and is left where the site had them
+      const cdn = config.command === 'build' && !remove && isApplication(this.environment.config) ? findCdn(config) : undefined;
+      if (cdn) {
+        throw new Error(`The plugin pwa needs the files of the build on the origin of the pages, not on ${cdn}: browsers accept a service worker only from there, and it finds the files next to itself.`);
+      }
+    },
     writeBundle: {
       // Once the other plugins wrote their files
       order: 'post',
       sequential: true,
       async handler(_, bundle) {
-        const { consumer, define, build: { outDir, lib } } = this.environment.config;
-        if (consumer !== 'client' || lib) {
+        const { define, build: { outDir } } = this.environment.config;
+        if (!isApplication(this.environment.config)) {
           return;
         }
 
@@ -207,10 +214,32 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
 }
 
 /**
+ * Tells whether an environment of Vite builds the files a browser loads as an application: a server and a library have no service worker.
+ *
+ * @param environment - The configuration of the environment.
+ * @returns Whether it does.
+ */
+function isApplication({ consumer, build: { lib } }: ResolvedEnvironmentOptions): boolean {
+  return consumer === 'client' && !lib;
+}
+
+/**
+ * Finds the other origin the pages load the files of the build from: the `base` of the configuration, or where its `renderBuiltUrl` sends
+ * the script of a page.
+ *
+ * @param config - The configuration of the build.
+ * @returns A URL there, such as `https://cdn.example.com/` or `//cdn.example.com/`, `undefined` when the files are on the site.
+ */
+function findCdn({ base, experimental: { renderBuiltUrl } }: ResolvedConfig): string | undefined {
+  const script = renderBuiltUrl?.('assets/index.js', { type: 'asset', hostId: 'index.html', hostType: 'html', ssr: false });
+  return [base, script].find(url => typeof url === 'string' && /^(?:[a-z][a-z\d+.-]*:)?\/\//i.test(url)) as string | undefined;
+}
+
+/**
  * Gives the base of the build as Vite resolves it, which it does only after the plugins add their constants.
  *
- * @param base - The `base` of the configuration.
- * @returns The base, ending with `/`: a path from the root of the site, `./` for a relative one or the URL of another origin.
+ * @param base - The `base` of the configuration, a path: the build refuses a URL.
+ * @returns The base, ending with `/`: a path from the root of the site, `./` for a relative one.
  */
 function resolveBase(base = '/'): string {
   if (!base || base === './') {
@@ -218,6 +247,6 @@ function resolveBase(base = '/'): string {
   }
 
   // Any other relative one is the root for Vite, which warns about it
-  const path = base.startsWith('.') ? '/' : /^(?:[a-z][a-z\d+.-]*:\/)?\//i.test(base) ? base : `/${base}`;
+  const path = base.startsWith('.') ? '/' : base.startsWith('/') ? base : `/${base}`;
   return path.endsWith('/') ? path : `${path}/`;
 }

@@ -1974,6 +1974,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/pwa'
   },
   {
+    phase: 'Build',
+    message: 'The plugin pwa needs the files of the build on the origin of the pages, not on https://cdn.example.com/: browsers accept a service worker only from there, and it finds the files next to itself.',
+    page: 'tools/pwa'
+  },
+  {
     phase: 'Runtime',
     message: 'Cannot store <url>: the server answers with something else than the file of the build.',
     page: 'tools/pwa'

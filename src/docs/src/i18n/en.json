@@ -6452,7 +6452,8 @@
           "li1": "HTTPS, without which browsers have no service workers, <code>localhost</code> aside;",
           "li2": "with a <code>Content-Security-Policy</code>, <code>worker-src 'self'</code> and <code>manifest-src 'self'</code>, unless <code>default-src</code> allows them already;",
           "li3": "in a project with languages, one service worker for each language built on its own (<code>/it/service-worker.js</code>), and one for all with <code>\"mode\": \"runtime\"</code>: the build writes them.",
-          "li4": "the files as the build wrote them: the service worker checks each one, and is not installed when the server answers with something else, such as the page of a login. The version before goes on, and the browser tries again later. For a server that changes the pages on purpose there is <code>\"pages\": \"network\"</code>, for a file written again at each deploy (<code>config.json</code>) <code>exclude</code>."
+          "li4": "the files as the build wrote them: the service worker checks each one, and is not installed when the server answers with something else, such as the page of a login. The version before goes on, and the browser tries again later. For a server that changes the pages on purpose there is <code>\"pages\": \"network\"</code>, for a file written again at each deploy (<code>config.json</code>) <code>exclude</code>.",
+          "li5": "the files on the origin of the pages, the only one browsers accept a service worker from: the build stops when the <code>base</code> of Vite, or its <code>renderBuiltUrl</code>, leads to a CDN. A CDN in front of the whole site is fine."
         },
         "frameworks": {
           "title": "Without Xaendar",
@@ -8119,6 +8120,10 @@
     "The plugin pwa needs an index.html in the build for \"pages\": \"shell\", which <path> does not have: use \"network\" for pages the server answers.": {
       "cause": "The plugin used outside of the CLI with <code>pages: 'shell'</code>, in a build without pages.",
       "fix": "Write <code>pages: 'network'</code>, or leave the option out."
+    },
+    "The plugin pwa needs the files of the build on the origin of the pages, not on https://cdn.example.com/: browsers accept a service worker only from there, and it finds the files next to itself.": {
+      "cause": "The <code>base</code> of Vite is the URL of another origin, such as a CDN, or its <code>renderBuiltUrl</code> gives one. The service worker would be there too, or would store files the pages do not ask for.",
+      "fix": "Write the path of the application (<code>/</code>, <code>/app/</code>) as <code>base</code>, without <code>renderBuiltUrl</code>, and have the site serve the files, the CDN in front of it if there is one, or take <code>pwa</code> away. <code>\"remove\": true</code> works with the files anywhere."
     },
     "Cannot store <url>: the server answers with something else than the file of the build.": {
       "cause": "The server answered the service worker with another content than the file of the build: the page of a login, a file a CDN still has of the version before, or an <code>index.html</code> it changes, with a nonce, a script or the name of the user. The version is not installed, and the one before goes on.",

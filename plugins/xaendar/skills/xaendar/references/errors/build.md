@@ -791,6 +791,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The plugin used outside of the CLI with `pages: 'shell'`, in a build without pages.
 - **Fix:** Write `pages: 'network'`, or leave the option out.
 
+### `The plugin pwa needs the files of the build on the origin of the pages, not on https://cdn.example.com/: browsers accept a service worker only from there, and it finds the files next to itself.`
+
+- **Cause:** The `base` of Vite is the URL of another origin, such as a CDN, or its `renderBuiltUrl` gives one. The service worker would be there too, or would store files the pages do not ask for.
+- **Fix:** Write the path of the application (`/`, `/app/`) as `base`, without `renderBuiltUrl`, and have the site serve the files, the CDN in front of it if there is one, or take `pwa` away. `"remove": true` works with the files anywhere.
+
 ### `✖  No xaendar.json found: run xd add storybook inside a project.`
 
 - **Cause:** xd add storybook outside of any project: no folder from the current one up holds an xaendar.json.
