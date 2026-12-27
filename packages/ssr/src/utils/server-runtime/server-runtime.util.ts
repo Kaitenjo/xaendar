@@ -8,6 +8,7 @@ import type { ServerPage } from '../../types/server-page.type';
 import type { ServerRuntime, ServerTryBlock } from '../../types/server-runtime.type';
 import type { StreamedResource } from '../../types/server-stream.type';
 import type { ServerStyles } from '../../types/server-styles.type';
+import { _setCurrentLocale } from '../page-context/page-context.util';
 
 /**
  * Does nothing: the disposer of an effect that never ran, the `destroy` of a component never rendered, and `onLeave`,
@@ -277,7 +278,8 @@ export function _endResourceWaits(element: object): Array<PromiseLike<unknown>> 
  * Runs code of the components with the runtime of a page rendered on the server (see {@link _createServerRuntime}),
  * putting the previous one back afterwards: the rendering on the server runs the code of the components in synchronous
  * segments, so that the pages rendered at the same time never share a runtime, and a browser runtime in the same
- * process, such as the one of the tests, is never affected.
+ * process, such as the one of the tests, is never affected. The `computed`s of the modules, shared by the pages, follow the
+ * locale of the page from there on (see `_setCurrentLocale`).
  *
  * @param runtime - The runtime of the page.
  * @param fn - The code.
@@ -285,6 +287,7 @@ export function _endResourceWaits(element: object): Array<PromiseLike<unknown>> 
  */
 export function _runOnServer<Result>(runtime: _ComponentRuntime, fn: NoArgsFunction<Result>): Result {
   const previous = _setComponentRuntime(runtime);
+  _setCurrentLocale((runtime as Partial<ServerRuntime>).context?.locale);
   try {
     return fn();
   } finally {

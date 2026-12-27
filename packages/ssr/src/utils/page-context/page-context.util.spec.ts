@@ -62,6 +62,16 @@ describe('runInPage', () => {
     expect(read()).toBeUndefined();
   });
 
+  it('gives the locale from the evaluation of its module, which needs no Signal: loadSignals() may run after its import', async () => {
+    const { Signal } = globalThis as { Signal?: unknown };
+    vi.stubGlobal('Signal', undefined);
+    await load();
+    expect(KEY in globalThis).toBe(true);
+
+    vi.stubGlobal('Signal', Signal);
+    expect(read()).toBeUndefined();
+  });
+
   it.each(RUNTIMES_WITHOUT_STORAGE)('reads the locale of the runtime of the page rendering on %s', async (_case, process) => {
     const { runInPage, createPage, runOnServer } = await load();
     vi.stubGlobal('process', process);

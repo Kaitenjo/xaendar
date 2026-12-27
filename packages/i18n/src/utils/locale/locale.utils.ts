@@ -99,7 +99,7 @@ const current = /* @__PURE__ */ computed(() => chosen() ?? detectLocale());
  * the signal, never the locale.
  *
  * N.B. Deliberate: a function of its own around the signal, with its prototype and its node (whatever a call with an
- * argument gives), instead of a computed one, which would keep the locale of the first page reading it. Do not memoize it.
+ * argument gives), instead of a computed one: the function of the page is what a `computed` reading the locale follows.
  *
  * @param signal - The signal, read outside of a page.
  * @returns The signal to read.
@@ -123,8 +123,9 @@ function withPageLocale(signal: Computed<string>): Computed<string> {
  * Once `startI18n` registered the locales of the application, it is always one of them.
  *
  * On the server, the code run for a page given a locale (`RenderOptions.locale` of `@xaendar/ssr`) reads that one, also
- * after an `await`. A `computed` created when a module is loaded keeps its value from one page to the next, so one reading
- * it there holds the locale of the first page: create it in a component, or read `locale()` in a function.
+ * after an `await`. A `computed` created when a module is loaded, which the pages share, is computed again when the
+ * components of a page in another locale read it. The code of a guard, of a title or of a loader running after an `await`
+ * reads a function instead: nothing tells the `computed` whose page goes on there.
  *
  * @example
  * ```ts

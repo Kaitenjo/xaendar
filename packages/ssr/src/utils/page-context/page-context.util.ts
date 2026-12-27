@@ -1,4 +1,5 @@
 import { _getComponentRuntime } from '@xaendar/core';
+import { signal, type Signal } from '@xaendar/reactivity';
 import type { NoArgsFunction } from '@xaendar/types';
 import { setWaitingPageReader } from '../../dom/server-custom-element-registry/server-custom-element-registry';
 import type { PageContext } from '../../types/page-context.type';
@@ -23,10 +24,14 @@ let storage: PageStorage | undefined;
 let asked = false;
 
 /**
- * Whether the function of {@link PAGE_LOCALE} is there: installed by the first page given a locale, so that an application
- * giving none pays nothing.
+ * The locale of the page whose code runs, for the `computed`s of the modules, which the pages share: reading it with the
+ * locale, one keeps its value while the pages are in the same locale and is computed again for a page in another one.
+ * Created by the first page or `computed` needing it, not with the module: `loadSignals()` may run after its import.
  */
-let localeInstalled = false;
+let current: Signal<string | undefined> | undefined;
+
+// From the start, not from the first page given a locale: a `computed` read before it would never follow the pages
+Object.defineProperty(globalThis, PAGE_LOCALE, { configurable: true, writable: true, value: readPageLocale });
 
 /**
  * Renders a page: everything the rendering runs knows its page, also after an `await` once a page has a locale or waits
@@ -38,10 +43,8 @@ let localeInstalled = false;
  */
 export function runInPage<Result>(page: PageContext, render: NoArgsFunction<Result>): Result {
   setWaitingPageReader(readWaitingPage);
-  if (page.locale !== undefined && !localeInstalled) {
-    localeInstalled = true;
+  if (page.locale !== undefined) {
     keepPages();
-    Object.defineProperty(globalThis, PAGE_LOCALE, { configurable: true, writable: true, value: () => readPage()?.locale });
   }
 
   return storage ? storage.run(page, render) : render();
@@ -71,6 +74,28 @@ function keepPages(): void {
  */
 function readPage(): PageContext | undefined {
   return storage?.getStore() ?? (_getComponentRuntime() as Partial<ServerRuntime>).context;
+}
+
+/**
+ * Gives the locale of the page whose code is running (see {@link PAGE_LOCALE}), tracked.
+ *
+ * @returns The locale, `undefined` outside of a page and for one given none.
+ */
+function readPageLocale(): string | undefined {
+  // Set again: after an `await`, the code of another page may have run since
+  return _setCurrentLocale(readPage()?.locale)();
+}
+
+/**
+ * Tells the `computed`s of the modules which locale the code about to run reads (see {@link current}).
+ *
+ * @param locale - The locale of its page, if any.
+ * @returns The signal holding it.
+ */
+export function _setCurrentLocale(locale: string | undefined): Signal<string | undefined> {
+  current ??= signal<string | undefined>(undefined);
+  current.set(locale);
+  return current;
 }
 
 /**

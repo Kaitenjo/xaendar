@@ -18,6 +18,7 @@ await vi.hoisted(async () => {
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const { provideRoot, resetRoot } = await import('@xaendar/di');
+const { computed } = await import('@xaendar/reactivity');
 const { formatNumber, locale, startI18n, _translate } = await import('@xaendar/i18n');
 // the outlet extends the `HTMLElement` of the server DOM: imported once it is installed, as an entry of the server does
 const { defineRouterOutlet, provideRouter, withGuards, withTitle } = await import('@xaendar/router');
@@ -45,6 +46,23 @@ const turns = async (count: number): Promise<void> => {
 class AppElement extends core.CustomElement {
   public text = (): string => `${_translate('hello', 'Hello')} ${formatNumber(1234.5)}`;
 }
+
+/**
+ * How many times {@link sharedText} was computed.
+ */
+let computations = 0;
+const shared = computed(() => {
+  computations++;
+  return `${_translate('cart', 'Cart')} ${formatNumber(1234.5)}`;
+});
+/**
+ * A text of a module, which every page reads.
+ */
+const sharedText = computed(() => `${shared()}!`);
+class SharedElement extends core.CustomElement {
+  public text = (): string => sharedText();
+}
+customElements.define('shared-text', SharedElement);
 class CartElement extends core.CustomElement {
   public text = (): string => _translate('cart', 'Cart');
 }
@@ -58,6 +76,7 @@ const guarded = new Array<string>();
 
 beforeAll(async () => {
   ssr._defineServerRender(AppElement, await compile('<p>{ text() }</p><xd-router-outlet></xd-router-outlet>'));
+  ssr._defineServerRender(SharedElement, await compile('<p>{ text() }</p>'));
   ssr._defineServerRender(CartElement, await compile('<h1>{ text() }</h1>'));
   defineRouterOutlet();
   await startI18n({
@@ -90,12 +109,12 @@ afterEach(() => {
 });
 
 describe('renderPage in a locale', () => {
-  it('gives nothing to a page rendered without one: the locale is the one of the server, and nothing is installed', async () => {
+  it('gives nothing to a page rendered without one: the locale is the one of the server', async () => {
     const page = await ssr.renderPage(AppElement, undefined, { url: '/' });
 
     expect(page.html).toContain('Hello 1,234.5');
     expect([page.lang, page.dir]).toEqual([undefined, undefined]);
-    expect(KEY in globalThis).toBe(false);
+    expect((globalThis as { [KEY]?: () => string | undefined })[KEY]!()).toBeUndefined();
   });
 
   it('renders the pages of two locales at the same time without mixing them, also after an await', async () => {
@@ -115,6 +134,19 @@ describe('renderPage in a locale', () => {
     // The English page went on while the Italian ones waited
     expect(guarded).toEqual(['en', 'it', 'it']);
     expect(locale()).toBe('en');
+  });
+
+  it('computes again a computed of a module for a page in another locale, read before the first page included, and keeps it for the same one', async () => {
+    computations = 0;
+    expect(sharedText()).toBe('Cart 1,234.5!');
+    const render = async (tag?: string) => (await ssr.renderPage(SharedElement, undefined, { url: '/', locale: tag })).html.match(/<!---->(.*)<\/p>/)![1];
+
+    for (const [tag, text] of [['it', 'Carrello 1234,5!'], ['it', 'Carrello 1234,5!'], ['en', 'Cart 1,234.5!'], ['it', 'Carrello 1234,5!'], [undefined, 'Cart 1,234.5!']] as const) {
+      expect(await render(tag)).toBe(text);
+    }
+
+    expect(computations).toBe(5);
+    expect(await Promise.all([render('it'), render('en'), render('it')])).toEqual(['Carrello 1234,5!', 'Cart 1,234.5!', 'Carrello 1234,5!']);
   });
 
   it('writes the language and the direction of the locale, in its canonical form', async () => {
