@@ -1178,7 +1178,7 @@ function collectIn(node: InjectionNode, providers: readonly GivenProvider[], tok
  */
 function startOnConnection(target: CustomElementConstructor, wait: boolean): void {
   // A mistake of the declaration, which a first run in development shows
-  const name = DEV_MODE && globalThis.customElements?.getName(target);
+  const name = DEV_MODE ? globalThis.customElements?.getName(target) : undefined;
   if (name) {
     throw new TypeError(`${target.name} holds initializers or waits for them, and is already defined as <${name}>: its elements start their injector in their connectedCallback, which customElements.define reads, so apply @Provide before defining it`);
   }
@@ -1897,7 +1897,7 @@ function notFound(node: InjectionNode, token: Token<unknown>, flags: number): un
     return undefined;
   }
 
-  const pending = DEV_MODE && findUndefinedAncestor(node);
+  const pending = DEV_MODE ? findUndefinedAncestor(node) : undefined;
   const hint = pending ? `: <${pending}>, above it, is not defined yet, and once it is the value can be injected with inject(node, token)` : '';
   throw new Error(`No provider of ${nameOf(token)} for ${describe(node)}${hint}`);
 }

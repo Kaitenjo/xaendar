@@ -38,5 +38,8 @@ declare const __XAENDAR_DEV__: boolean | undefined;
  * N.B. Deliberate: the identifier the plugin replaces is read before {@link readDevMode}, so that the bundler folds the
  * constant into `false` in a build for production and drops the checks it guards, and the function with them; read
  * through the function alone, the checks stay in every bundle. Do not read it only through `readDevMode`.
+ *
+ * N.B. Deliberate: a value only development reads is given by a ternary, `DEV_MODE ? check() : undefined`. Given by
+ * `&&`, it stays, with the check, in a chunk several pages of an application share. Do not shorten it.
  */
 export const DEV_MODE = typeof __XAENDAR_DEV__ === 'boolean' ? __XAENDAR_DEV__ : /* @__PURE__ */ readDevMode();

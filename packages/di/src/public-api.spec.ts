@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 /**
  * The checks of the declarations and the explanations of the errors a build for development holds, which one for
@@ -20,23 +20,28 @@ const PRODUCTION_CODE = ['assertNoRootValue', 'createInjector(): initializers re
 const SERVER_CODE = ['xaendar.connected', 'function connected(', 'logRejection', 'xaendar.disposed', 'disposeProviders'];
 
 /**
- * Bundles a module importing the given exports of the package as the plugin of `@xaendar/build-tools` bundles an
- * application, with the flags of the development and of the server defined as given, without comments, which may name
- * what the code left out.
+ * The package as it is published: a module whose constants are written `var`, which the bundler of an application folds
+ * in fewer expressions than the `const` of the sources.
+ */
+let published: string;
+
+/**
+ * Bundles a module importing the given exports of the package published as the plugin of `@xaendar/build-tools` bundles an
+ * application, with the flags of the development and of the server defined as given: minified, the names kept, without
+ * comments, which may name what the code left out. The module exports them, as the chunk several pages loaded on demand
+ * share.
  */
 async function bundle(exports: string[], { dev = false, server = false } = {}): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
   const output = await build({
     configFile: false,
     logLevel: 'silent',
     define: { __XAENDAR_DEV__: String(dev), __XAENDAR_SERVER__: String(server) },
-    resolve: { tsconfigPaths: true },
     plugins: [{
       name: 'entry',
-      resolveId: id => id === 'entry' ? '\0entry' : null,
-      load: id => id === '\0entry' ? `export { ${exports.join(', ')} } from '${entry}';` : null
+      resolveId: id => id === 'entry' ? '\0entry' : id === '@xaendar/di' ? 'xaendar-di.js' : null,
+      load: id => id === '\0entry' ? `export { ${exports.join(', ')} } from '@xaendar/di';` : id === 'xaendar-di.js' ? published : null
     }],
-    build: { write: false, minify: false, rolldownOptions: { input: 'entry', preserveEntrySignatures: 'strict', output: { comments: false } } }
+    build: { write: false, minify: false, rolldownOptions: { input: 'entry', preserveEntrySignatures: 'strict', output: { comments: false, minify: { compress: true, mangle: false } } } }
   }) as Rolldown.RolldownOutput;
   return output.output.map(chunk => chunk.type === 'chunk' ? chunk.code : '').join('');
 }
@@ -49,10 +54,20 @@ function found(code: string, names: readonly string[]): string[] {
 }
 
 describe('the bundle of @xaendar/di', () => {
+  beforeAll(async () => {
+    const [{ output: [chunk] }] = await build({
+      configFile: false,
+      logLevel: 'silent',
+      resolve: { tsconfigPaths: true },
+      build: { write: false, minify: false, lib: { entry: resolve(import.meta.dirname, 'public-api.ts'), formats: ['es'] } }
+    }) as Rolldown.RolldownOutput[];
+    published = chunk.code;
+  });
+
   it('holds a token alone for a module declaring tokens only: the package runs nothing when imported', async () => {
     const code = await bundle(['DIToken'], { server: true });
     expect(found(code, ['disposeProviders', 'injectInto', 'WeakMap', 'globalThis', 'Symbol.for'])).toEqual([]);
-    expect(code).toContain('DIToken = class');
+    expect(code).toContain('DIToken=class');
   });
 
   it('leaves the checks of the declarations and the explanations of the errors out of a build for production', async () => {
