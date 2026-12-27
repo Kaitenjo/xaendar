@@ -272,7 +272,7 @@ describe('Router errors', () => {
     expect(router.error()).toBe(error);
   });
 
-  it('shows the error page of a move in the history it could not prevent', async () => {
+  it('shows the error page of a move in the history', async () => {
     const error = new Error('down');
     let fail = false;
     const routes: Route[] = [

@@ -448,8 +448,8 @@ export const unsavedChanges: CanDeactivate<EditorPageComponent> = async (editor,
   if (!editor?.dirty()) {
     return true;
   }
-  // While the dialog is open, the URL and the history stay as they are: confirmed, the router navigates again,
-  // refused, nothing happened (a back button the browser does not let prevent is taken back)
+  // While the dialog is open, the URL and the history stay as they are (a back button shows its URL meanwhile):
+  // confirmed, the navigation goes on, refused, nothing happened
   return inject(DialogService).confirm('Leave without saving your changes?');
 };`
 };

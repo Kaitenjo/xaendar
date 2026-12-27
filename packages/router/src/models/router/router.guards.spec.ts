@@ -9,7 +9,7 @@ import type { Route } from '../../types/route.type';
 import { withGuards } from '../../features/guards/guards.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
-import { ELEMENTS, RELOADS, Router, VIEWS } from './router.model';
+import { ELEMENTS, RELOADS, REVERT, Router, VIEWS } from './router.model';
 
 const ORIGIN = location.origin;
 
@@ -92,6 +92,7 @@ afterEach(() => {
   resetRoot();
   delete (globalThis as { navigation?: unknown }).navigation;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('Router guards', () => {
@@ -581,85 +582,80 @@ describe('Router guards', () => {
       return router;
     }
 
-    it('issues again a move it could prevent once its guards let it, after the task preventing it', async () => {
-      const router = await startEditing(async () => true);
+    it('guards a move while the address bar shows it, never preventing it nor asking for it again', async () => {
+      const answer = deferred<GuardResult>();
+      const router = await startEditing(() => answer.promise);
       const traversals = vi.spyOn(navigation, 'traverseTo');
+      const events: Event[] = [];
+      navigation.addEventListener('navigate', event => events.push(event));
       navigation.traverse(0, true);
       await flush();
-      // refused by the browser in the task preventing the move, issued again in the next one
-      expect(traversals).toHaveBeenCalledOnce();
-      expect(router.navigating()).not.toBeNull();
-      await flush();
-      expect(traversals).toHaveBeenCalledTimes(2);
-      expect(router.path()).toBe('/');
       expect(navigation.index).toBe(0);
-      expect(router.navigating()).toBeNull();
-    });
-
-    it('issues a move again at once when its guards answer in a later task', async () => {
-      const answer = deferred<GuardResult>();
-      const router = await startEditing(() => answer.promise);
-      const traversals = vi.spyOn(navigation, 'traverseTo');
-      navigation.traverse(0, true);
-      await flush();
+      expect(router.path()).toBe('/edit');
+      expect(router.navigating()).toMatchObject({ path: '/', navigationType: 'traverse' });
       answer.resolve(true);
       await flush();
-      expect(traversals).toHaveBeenCalledOnce();
       expect(router.path()).toBe('/');
-    });
-
-    it('does not issue a move again once another navigation superseded it', async () => {
-      const router = await startEditing(async () => true);
-      const traverseTo = navigation.traverseTo.bind(navigation);
-      let outcome: Promise<unknown> | undefined;
-      const traversals = vi.spyOn(navigation, 'traverseTo').mockImplementationOnce((key, options) => {
-        const result = traverseTo(key, options);
-        outcome = router.navigate('/other');
-        return result;
-      });
-      navigation.traverse(0, true);
-      await flush();
-      await flush();
-      expect(await outcome).toBe('done');
-      expect(traversals).toHaveBeenCalledOnce();
-      expect(router.path()).toBe('/other');
       expect(router.navigating()).toBeNull();
+      expect(events.map(event => event.defaultPrevented)).toEqual([false]);
+      expect(traversals).not.toHaveBeenCalled();
     });
 
-    it('does not issue a move again that the browser aborted', async () => {
-      const router = await startEditing(async () => true);
-      const aborted = Promise.reject(new DOMException('Aborted', 'AbortError'));
-      aborted.catch(() => undefined);
-      const traversals = vi.spyOn(navigation, 'traverseTo').mockReturnValueOnce({ committed: aborted, finished: aborted });
+    it.each<[string, GuardResult]>([['takes back', false], ['redirects', '/other']])('%s a move its guards answer at once in the next task, once the browser made it', async (_what, answer) => {
+      const router = await startEditing(() => answer);
+      const issued = [vi.spyOn(navigation, 'traverseTo'), vi.spyOn(navigation, 'navigate')];
+      navigation.traverse(0, true);
+      for (let i = 0; i < 20; i++) {
+        await Promise.resolve();
+      }
+
+      expect(issued.flatMap(spy => spy.mock.calls)).toHaveLength(0);
+      await flush();
+      expect(issued.flatMap(spy => spy.mock.calls)).toHaveLength(1);
+      expect(router.path()).toBe(answer || '/edit');
+    });
+
+    it('takes back a refused move before ending it, for the browser to leave the focus where it is', async () => {
+      await startEditing(async () => false);
+      let ended: unknown;
+      navigation.traverse(0).finished!.catch((error: unknown) => ended = error);
+      await flush();
+      expect(ended).toMatchObject({ name: 'AbortError', message: 'Superseded' });
+    });
+
+    it.each<[string, (router: Router) => unknown]>([
+      ['a link its guards refuse too', () => follow('/other')],
+      ['a link to the page shown', () => follow('/edit')],
+      ['cancel()', router => router.cancel()]
+    ])('takes back a move whose guarding is ended by %s', async (_what, interrupt) => {
+      const answers = [deferred<GuardResult>(), deferred<GuardResult>()];
+      let asked = 0;
+      const router = await startEditing(() => answers[asked++].promise);
       navigation.traverse(0, true);
       await flush();
+      expect(navigation.index).toBe(0);
+      interrupt(router);
+      answers[1].resolve(false);
       await flush();
-      expect(traversals).toHaveBeenCalledOnce();
+      await flush();
+      expect(navigation.index).toBe(1);
+      expect(entries()).toEqual(['/', '/edit']);
       expect(router.path()).toBe('/edit');
       expect(router.navigating()).toBeNull();
-    });
-
-    it('cancels a move to an entry no longer in the history', async () => {
-      const answer = deferred<GuardResult>();
-      const router = await startEditing(() => answer.promise);
-      navigation.traverse(0, true);
-      navigation.history[0].key = 'gone';
-      const traversals = vi.spyOn(navigation, 'traverseTo');
-      answer.resolve(true);
+      // what the guard of the move answers in the end changes nothing
+      answers[0].resolve(true);
       await flush();
-      await flush();
-      expect(traversals).toHaveBeenCalledTimes(2);
+      expect(navigation.index).toBe(1);
       expect(router.path()).toBe('/edit');
-      expect(router.navigating()).toBeNull();
     });
 
-    it('shows a move it could not prevent once its guards let it', async () => {
+    it('shows a move once its guards let it', async () => {
       const router = await startEditing(async () => true);
       await navigation.traverse(0).finished;
       expect(router.path()).toBe('/');
     });
 
-    it('takes back a move it could not prevent when its guards refuse it', async () => {
+    it('takes back a move its guards refuse', async () => {
       const router = await startEditing(async () => false);
       const intercepted: unknown[] = [];
       navigation.addEventListener('navigate', event => intercepted.push((event as NavigateEvent).info));
@@ -678,6 +674,19 @@ describe('Router guards', () => {
       await flush();
       expect(router.path()).toBe('/edit');
       expect(entries()).toEqual(['/edit', '/edit']);
+      // the entry replaced is the one of the page from now on
+      const issued = [vi.spyOn(navigation, 'traverseTo'), vi.spyOn(navigation, 'navigate')];
+      follow('/other');
+      await flush();
+      expect(issued.flatMap(spy => spy.mock.calls)).toHaveLength(0);
+    });
+
+    it('shows the page of an entry it was going back to, once another page is shown', async () => {
+      const router = await startEditing(async () => true);
+      // as Chromium, which makes the move after the navigation asked for meanwhile
+      await navigation.traverseTo(navigation.history[0].key, { info: REVERT }).finished;
+      expect(router.path()).toBe('/');
+      expect(entries()).toEqual(['/', '/edit']);
     });
 
     it('replaces the entry moved to with the URL a guard redirects to', async () => {
@@ -699,7 +708,7 @@ describe('Router guards', () => {
       expect(router.path()).toBe('/edit');
     });
 
-    it('follows a link to the URL shown while a move is guarded, superseding it', async () => {
+    it('ignores what a guard throws once a link superseded its move', async () => {
       const answer = deferred<GuardResult>();
       const reportError = vi.fn();
       vi.stubGlobal('reportError', reportError);
@@ -728,8 +737,9 @@ describe('Router guards', () => {
       expect(router.url()).toBe('/other?x=1');
     });
 
-    it('stops taking back a refused move when another navigation prevents it', async () => {
+    it('takes back a refused move once more, with history.go, when traverseTo does not', async () => {
       const router = await startEditing(async () => false);
+      const go = vi.spyOn(history, 'go').mockImplementation(() => {});
       const reverts: unknown[] = [];
       navigation.addEventListener('navigate', event => {
         if ((event as NavigateEvent).info && ((event as NavigateEvent).info as { revert?: boolean }).revert) {
@@ -739,7 +749,10 @@ describe('Router guards', () => {
       });
       navigation.traverse(0);
       await flush();
+      await flush();
+      await flush();
       expect(reverts).toHaveLength(1);
+      expect(go).toHaveBeenCalledExactlyOnceWith(1);
       expect(router.path()).toBe('/edit');
       expect(entries()).toEqual(['/', '/edit']);
     });

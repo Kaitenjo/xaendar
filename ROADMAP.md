@@ -94,8 +94,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    `@@routerLink` of `@xaendar/router-directives` (a library of its own, peer of core and router) writing them.
 5. ☑ Guards and redirects: `canMatch`, `canActivate`, `canDeactivate` (functions, sync or async, answering
    `true`, `false` or a redirect, the services of the root through `context.inject`), `redirectTo`, the outcomes
-   `blocked` and `redirected`. A navigation an async guard holds is prevented then issued again; a back the browser
-   does not let prevent is taken back. Resolvers ☑ as the blocking `preload` of a route (`router.preloaded()`, run
+   `blocked` and `redirected`. A navigation an async guard holds is prevented then issued again; a back or forward is
+   guarded while its URL shows, then taken back when refused. Resolvers ☑ as the blocking `preload` of a route (`router.preloaded()`, run
    again when the parameters of its path change, with `force` and reloads). Dropped: binding the values of the route
    to the inputs of the pages automatically (Angular's `withComponentInputBinding`): the router cannot tell the
    inputs of any custom element without reading core's metadata; if needed, an explicit mapping per route

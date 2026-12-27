@@ -205,7 +205,7 @@ describe('withPreloadCache', () => {
     expect(user).toHaveBeenCalledTimes(2);
   });
 
-  it('gives back the values of the entry a move in the history prevented then issued again goes to', async () => {
+  it('gives back the values of the entry a move in the history guarded meanwhile goes to', async () => {
     const user = counted();
     const harness = await start([
       { path: '', component: ListPage },
@@ -214,13 +214,7 @@ describe('withPreloadCache', () => {
     await harness.navigate('/users/1');
     const first = harness.router.preloaded().user;
     await harness.navigate('/');
-    void harness.navigation.traverse(1, true).finished!.catch(() => undefined);
-    // refused by the browser in the task preventing the move, issued again in the next one
-    for (let task = 0; task < 3; task++) {
-      await new Promise(resolve => setTimeout(resolve));
-    }
-
-    await harness.settled();
+    await traverse(harness, 1);
     expect(harness.router.path()).toBe('/users/1');
     expect(user).toHaveBeenCalledTimes(1);
     expect(harness.router.preloaded().user).toBe(first);

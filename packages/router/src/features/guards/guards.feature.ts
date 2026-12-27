@@ -221,7 +221,11 @@ export function guarded(Base: typeof Router): typeof Router {
 
     /**
      * Takes a navigation the router follows: allowed at once without redirect, it is intercepted and shown; else it is
-     * prevented until its guards answer (see `_settle`), or guarded in place when it cannot be (see `_guardInPlace`).
+     * prevented until its guards answer (see `_settle`), or guarded in place for a move in the history (see
+     * `_guardInPlace`).
+     *
+     * N.B. A move in the history is never prevented, even when the browser lets it: WebKit loses its place in the
+     * history, and Firefox joins the same move asked again to the one prevented, without its `info`.
      *
      * @param event - The event of the navigation.
      * @param url - Its destination.
@@ -249,13 +253,13 @@ export function guarded(Base: typeof Router): typeof Router {
         return;
       }
 
-      if (event.cancelable) {
+      if (navigationType !== 'traverse') {
         event.preventDefault();
         if (ticket) {
           ticket.deferred = true;
         }
 
-        this._settle(guarded, ticket, controller, navigationType, event.destination.key, pending);
+        this._settle(guarded, ticket, controller, navigationType, pending);
         return;
       }
 
@@ -272,10 +276,9 @@ export function guarded(Base: typeof Router): typeof Router {
      * @param ticket - The ticket of the navigation, for the ones `navigate` asked for.
      * @param controller - Aborted when another navigation supersedes it.
      * @param type - The type of the navigation.
-     * @param key - The key of the history entry a move in the history goes to.
      * @param pending - The navigation in progress, which it ends.
      */
-    protected _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, key: string, pending: PendingNavigation): void {
+    protected _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, pending: PendingNavigation): void {
       const { signal } = controller;
       const end = (): void => this._end(pending);
       signal.addEventListener('abort', () => {
@@ -310,8 +313,6 @@ export function guarded(Base: typeof Router): typeof Router {
             finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info }));
           } else if (type === 'reload') {
             finished = finishedOf(navigation.reload({ state: result.data, info }));
-          } else if (type === 'traverse') {
-            finished = this._traverseAgain(key, info, pending);
           } else {
             finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: type === 'replace' ? 'replace' : 'push', info }));
           }
@@ -343,39 +344,6 @@ export function guarded(Base: typeof Router): typeof Router {
         }
       );
     }
-
-    /**
-     * Moves to an entry of the history again, for a move the router prevented to guard it: once more in the next task
-     * when the key is refused, unless another navigation began meanwhile.
-     *
-     * N.B. Chromium refuses every key to `traverseTo` (`InvalidStateError`) in the task preventing a `traverse`, in which
-     * guards settling at once answer: the move would be lost.
-     *
-     * @param key - The key of the entry.
-     * @param info - The info of the move.
-     * @param pending - The navigation in progress, no longer `navigating()` once another one began.
-     * @returns The promise of its end, rejected with an `AbortError` once superseded.
-     */
-    protected _traverseAgain(key: string, info: Passed, pending: PendingNavigation): Promise<NavigationHistoryEntry> {
-      const navigation = this._navigation!;
-      return finishedOf(navigation.traverseTo(key, { info })).catch((error: unknown) => {
-        if ((error as { name?: unknown } | null)?.name !== 'InvalidStateError') {
-          throw error;
-        }
-
-        return new Promise<NavigationHistoryEntry>((resolve, reject) => {
-          setTimeout(() => {
-            if (this._navigating.get() !== pending) {
-              reject(new DOMException('Superseded', 'AbortError'));
-              return;
-            }
-
-            finishedOf(navigation.traverseTo(key, { info })).then(resolve, reject);
-          });
-        });
-      });
-    }
-
 
     /**
      * Guards a move in the history, the address bar showing it meanwhile: shows it once the guards let it, else takes
