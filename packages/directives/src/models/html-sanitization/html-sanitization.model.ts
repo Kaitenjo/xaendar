@@ -4,7 +4,7 @@ import type { HtmlSanitizeResult } from '../../types/html-sanitize-result.type';
 import type { HtmlSanitizerPolicy } from '../../types/html-sanitizer-policy.type';
 import type { ImpliedEnd } from '../../types/implied-end.type';
 import { isAllowedAttribute, isAllowedName } from '../../utils/html-name-policy/html-name-policy.utils';
-import { isSafeAnimationTarget, isSafeUrlAttribute, isTrustedResource } from '../../utils/url-sanitizer/url-sanitizer.utils';
+import { decodeCharacterReferences, isSafeAnimationTarget, isSafeUrlAttribute, isTrustedResource } from '../../utils/url-sanitizer/url-sanitizer.utils';
 import { HtmlTokenizer } from '../html-tokenizer/html-tokenizer.model';
 
 /**
@@ -256,7 +256,8 @@ export class HtmlSanitization {
    * write an `href` (see `isSafeAnimationTarget`).
    *
    * What a `target` opens gets no `window.opener`, with which its page would send the tab of the application elsewhere:
-   * `rel` loses `opener`, and gets `noopener` where the target is the name of a window, which `_blank` implies.
+   * `rel`, read as the browser does, its character references decoded, loses `opener`, and gets `noopener` where the
+   * target is the name of a window, which `_blank` implies.
    *
    * @param element - The name of the element.
    * @param attributes - The attributes of the tag, `null` without attributes.
@@ -273,12 +274,13 @@ export class HtmlSanitization {
       const { name } = attributes[i];
       let { value } = attributes[i];
       if (name === 'rel') {
-        const tokens = value.split(/\s+/).filter(token => token.toLowerCase() !== 'opener');
+        const tokens = decodeCharacterReferences(value).split(/\s+/).filter(token => token.toLowerCase() !== 'opener');
         if (opened && !tokens.some(token => token.toLowerCase() === 'noopener')) {
           tokens.push('noopener');
         }
 
-        value = tokens.join(' ').trim();
+        // Decoded once: a reference it spelled stays a text
+        value = tokens.join(' ').trim().replaceAll('&', '&amp;');
       }
 
       if (isAllowedAttribute(this._policy.attributes, element, name) && isSafeUrlAttribute(element, name, value, this._policy.urlSchemes) && isTrustedResource(element, name, value, this._policy.trustedOrigins) && isSafeAnimationTarget(element, name, value)) {

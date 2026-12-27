@@ -128,6 +128,9 @@ describe('sanitizeHtml', () => {
     expect(sanitizeHtml('<a rel="Opener nofollow" target="docs">a</a>')).toBe('<a rel="nofollow noopener" target="docs">a</a>');
     expect(sanitizeHtml('<a rel="NoOpener" target=" _blank">a</a>')).toBe('<a rel="NoOpener" target=" _blank">a</a>');
     expect(sanitizeHtml('<a target="_blank" rel="opener">a</a>')).toBe('<a target="_blank" rel="">a</a>');
+    expect(sanitizeHtml('<a target="_blank" rel="&#111;pener">a</a>')).toBe('<a target="_blank" rel="">a</a>');
+    expect(sanitizeHtml('<a target="_blank" rel="ugc&#32;opener&Tab;author">a</a>')).toBe('<a target="_blank" rel="ugc author">a</a>');
+    expect(sanitizeHtml('<a target="_blank" rel="&amp;#111;pener">a</a>')).toBe('<a target="_blank" rel="&amp;#111;pener">a</a>');
     for (const target of ['_blank', '_SELF', '_parent', '_top', '']) {
       expect(sanitizeHtml(`<a target="${target}">a</a>`)).toBe(`<a target="${target}">a</a>`);
     }
