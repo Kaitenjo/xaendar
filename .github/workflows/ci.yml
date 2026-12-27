@@ -1,6 +1,6 @@
 # Checks every push to main and every pull request: lint, type-checks, tests with the coverage enforced at 100%,
 # the specs of the documentation site, then the builds of the packages and of the site, whose output is discarded with
-# the runner. The release workflow runs the same checks again before publishing.
+# the runner. release.yml runs this workflow on the commit it releases, and publishes nothing when a check fails.
 name: CI
 
 on:
@@ -8,13 +8,20 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      stopped:
+        description: Whether to check the commit of the release stopped halfway, which may be older than main
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# A newer push to the same branch or pull request cancels the run still going
+# A newer push to the same branch or pull request cancels the run still going, never the checks of a release: called by
+# release.yml, github.workflow is the name of that one
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -23,7 +30,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # The whole history and the tags, for the commit of the release stopped halfway. No credential is left for the
+      # programs the checks run
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -33,9 +45,14 @@ jobs:
             package-lock.json
             src/docs/package-lock.json
 
-      # The engines of package.json ask for npm 12
+      # As the jobs of release.yml, on the same commit
+      - name: Go back to the commit of the release stopped halfway
+        if: inputs.stopped
+        run: npm run checkout-release --prefix schematics
+
+      # The engines of package.json ask for npm 12. The version of release.yml: the npm tried is the one that publishes
       - name: Update npm
-        run: npm install --global npm@latest
+        run: npm install --global npm@12.2.3
 
       - name: Install
         run: |
