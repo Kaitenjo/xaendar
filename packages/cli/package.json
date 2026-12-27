@@ -39,6 +39,7 @@
     "@xaendar/common": "1.5.2",
     "@xaendar/compiler": "1.5.2",
     "@xaendar/design-tokens": "1.5.2",
+    "@xaendar/internals": "1.5.2",
     "@xaendar/language-core": "1.5.2",
     "@xaendar/pwa": "1.5.2",
     "commander": "^15.1.0",
@@ -47,15 +48,7 @@
     "vitest": "^5.1.2"
   },
   "devDependencies": {
-    "type-fest": "^5.10.0"
-  },
-  "peerDependencies": {
     "@xaendar/i18n": "1.5.2",
-    "@xaendar/internals": "1.5.2"
-  },
-  "peerDependenciesMeta": {
-    "@xaendar/i18n": {
-      "optional": true
-    }
+    "type-fest": "^5.10.0"
   }
 }

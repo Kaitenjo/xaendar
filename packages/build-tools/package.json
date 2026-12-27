@@ -32,6 +32,7 @@
     "@xaendar/compiler": "1.5.2",
     "@xaendar/design-tokens": "1.5.2",
     "@xaendar/devtools": "1.5.2",
+    "@xaendar/internals": "1.5.2",
     "@xaendar/language-core": "1.5.2",
     "@xaendar/ssr-compiler": "1.5.2",
     "@xaendar/types": "1.5.2",
@@ -41,7 +42,6 @@
     "vite": "^8.4.2"
   },
   "peerDependencies": {
-    "@xaendar/internals": "1.5.2",
     "less": "^4.9.1",
     "sass": "^1.105.2"
   },

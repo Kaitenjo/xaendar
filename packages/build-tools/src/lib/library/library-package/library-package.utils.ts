@@ -73,8 +73,8 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
 /**
  * Gives the range of the peer dependency of the package of a library on `@xaendar/core` or `@xaendar/ssr`: the version
  * compiling the library, exact when the library declares that very version (a library pinning core, as the ones of
- * Xaendar do since core pins `@xaendar/internals` exactly), else from that version on, so that a library declaring an
- * older range still requires the runtime it was compiled for.
+ * Xaendar do, released with it), else from that version on, so that a library declaring an older range still requires
+ * the runtime it was compiled for.
  *
  * @param declared - The range the `package.json` of the library declares, if any.
  * @param xaendarVersion - The version of Xaendar compiling the library.

@@ -20,11 +20,11 @@ const MAX_DESCRIPTION_LENGTH = 160;
 /**
  * Checks that a package declares what its page on npm, or on the Marketplace, shows: a description short enough to be
  * read whole, the keywords it is found by, the page of the documentation about it, its author, its license and its
- * folder in the repository.
+ * folder in the repository; and that it asks its projects for no package they never heard of (see {@link findHiddenPeers}).
  *
  * @param projectName - The folder name of the project (e.g. `"compiler"`).
  * @param pkg - The `package.json` of the project.
- * @throws If a field is missing or not as expected, naming all of them.
+ * @throws If a field is missing or not as expected, naming all of them, or the `package.json` of a peer cannot be read.
  */
 export function assertPackageMetadata(projectName: string, pkg: XaendarPackageJson): void {
   const { author, description, homepage, keywords, license, repository } = pkg;
@@ -49,9 +49,32 @@ export function assertPackageMetadata(projectName: string, pkg: XaendarPackageJs
     problems.push(`repository.directory is not packages/${projectName}`);
   }
 
+  const hiddenPeers = findHiddenPeers(pkg);
+  if (hiddenPeers.length > 0) {
+    problems.push(`${hiddenPeers.join(', ')} must be among the dependencies, not the peers: no project names a package only the others install`);
+  }
+
   if (problems.length > 0) {
     throw new Error(`packages/${projectName}/package.json: ${problems.join('; ')}`);
   }
+}
+
+/**
+ * Finds the peers of a package that only the other packages install (`xaendar.install` is `false`), so that no project
+ * names them: yarn leaves out such a peer, as npm does with `--legacy-peer-deps`, and npm refuses its next version while a
+ * lockfile holds the previous one. An exact entry of the `dependencies` gives a project one copy all the same.
+ *
+ * @param pkg - The `package.json` of the project.
+ * @returns The names of the peers.
+ * @throws If the `package.json` of a peer cannot be read.
+ */
+function findHiddenPeers(pkg: XaendarPackageJson): string[] {
+  return Object.keys(pkg.peerDependencies ?? {})
+    .filter(name => name.startsWith('@xaendar/'))
+    .filter(name => {
+      const peer: XaendarPackageJson = JSON.parse(readFileSync(resolve(PACKAGES_PATH, name.slice('@xaendar/'.length), 'package.json'), 'utf-8'));
+      return peer.xaendar?.install === false;
+    });
 }
 
 /**

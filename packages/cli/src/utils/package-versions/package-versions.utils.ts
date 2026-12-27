@@ -46,9 +46,9 @@ export function updateVersions(text: string, version: string): { readonly text: 
 const INSTALLED_PACKAGE = /(?:^|\/)node_modules\/@xaendar\/[^/]+$/;
 
 /**
- * Removes the packages of Xaendar from the lockfile of npm, which then chooses their versions again, all together: it
- * would refuse the new ones otherwise (`ERESOLVE`), as some ask for the exact version of others that no `package.json`
- * names, which the lockfile keeps at the old one. The other packages stay locked.
+ * Removes the packages of Xaendar from the lockfile of npm, which then chooses their versions again, all together: it can
+ * refuse the new ones otherwise (`ERESOLVE`), when one asks for the exact version of a peer no `package.json` names, which
+ * the lockfile keeps at the old one. The other packages stay locked.
  *
  * @param text - The text of the `package-lock.json`.
  * @returns The new text: the same one when it holds none, or is no JSON, which npm reports by itself.

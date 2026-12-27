@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { PackageJson } from 'type-fest';
+import type { PackageJson } from 'type-fest';
 
 /**
  * Represents a semantic version following the SemVer specification (major.minor.patch).
@@ -112,20 +112,12 @@ function updateVersion(bump: 'major' | 'minor' | 'patch'): void {
     const packageJson: PackageJson = JSON.parse(readFileSync(packageJsonPath, { encoding: 'utf-8' }));
 
     const prevSub = packageJson.version ?? 'unknown';
-    // Every bump, a patch one too: a dependency left behind would install the previous version of the other package
-    if (packageJson.dependencies) {
-      for (const depName in packageJson.dependencies) {
+    // Every bump, a patch one too: a dependency left behind would install the previous version of the other package. A peer
+    // such as @xaendar/core of @xaendar/ssr is pinned too: the application must install the same version of it
+    for (const dependencies of [packageJson.dependencies, packageJson.devDependencies, packageJson.peerDependencies]) {
+      for (const depName in dependencies) {
         if (depName.startsWith('@xaendar')) {
-          packageJson.dependencies[depName] = nextVersion;
-        }
-      }
-    }
-
-    // A peer such as @xaendar/core of @xaendar/ssr is pinned too: the application must install the same version of it
-    if (packageJson.peerDependencies) {
-      for (const depName in packageJson.peerDependencies) {
-        if (depName.startsWith('@xaendar')) {
-          packageJson.peerDependencies[depName] = nextVersion;
+          dependencies[depName] = nextVersion;
         }
       }
     }

@@ -28,9 +28,7 @@
   },
   "dependencies": {
     "@xaendar/compiler": "1.5.2",
+    "@xaendar/internals": "1.5.2",
     "typescript": "^6.0.3"
-  },
-  "peerDependencies": {
-    "@xaendar/internals": "1.5.2"
   }
 }

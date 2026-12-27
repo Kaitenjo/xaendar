@@ -3,7 +3,7 @@
 The built-in directives, imported with `@import { X } from '@xaendar/directives'`.
 
 
-The built-in directives, imported by the templates (`@import { AnimationDirective } from '@xaendar/directives'`), and the sanitizer of HTML. `@xaendar/core` and `@xaendar/internals` are peers, installed with it.
+The built-in directives, imported by the templates (`@import { AnimationDirective } from '@xaendar/directives'`), and the sanitizer of HTML. `@xaendar/core` and `@xaendar/reactivity`, which every project has, are its peers.
 
 ### AnimationDirective (`@@animation`)
 

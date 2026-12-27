@@ -28,11 +28,11 @@
     }
   },
   "dependencies": {
+    "@xaendar/internals": "1.5.2",
     "@xaendar/types": "1.5.2"
   },
   "peerDependencies": {
     "@xaendar/core": "1.5.2",
-    "@xaendar/internals": "1.5.2",
     "@xaendar/reactivity": "1.5.2"
   }
 }

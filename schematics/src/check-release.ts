@@ -86,7 +86,8 @@ function readVersion(): string {
 
 /**
  * Lists the versions `update-version` writes that are not the version of the release: the ones of the packages, of
- * their `@xaendar/*` dependencies and peers, of the Claude plugin and of the tag its catalog installs it from.
+ * their `@xaendar/*` dependencies, the ones for development and the peers included, of the Claude plugin and of the tag
+ * its catalog installs it from.
  *
  * @param version - The version of the release.
  * @returns Where each one is written, with its value.
@@ -101,7 +102,7 @@ function readOtherVersions(version: string): string[] {
       others.push(`${path}: ${packageJson.version}`);
     }
 
-    for (const dependencies of [packageJson.dependencies, packageJson.peerDependencies]) {
+    for (const dependencies of [packageJson.dependencies, packageJson.devDependencies, packageJson.peerDependencies]) {
       for (const name in dependencies) {
         if (name.startsWith('@xaendar') && dependencies[name] !== version) {
           others.push(`${path}: ${name}@${dependencies[name]}`);

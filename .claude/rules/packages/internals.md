@@ -5,7 +5,7 @@ paths:
 
 # @xaendar/internals
 
-The logic several packages must apply alike, written once. A peerDependency of every package using it (pinned to the release, like the other peers), so an application has one copy and never declares it. Not a public API: no page on the site, no stability across versions; applications import `@xaendar/common`, never this package. No `@xaendar/*` dependency.
+The logic several packages must apply alike, written once. An exact entry of the `dependencies` of every package using it, never a peer: no application names it, and a peer nobody names is left out by yarn and by npm with `--legacy-peer-deps`, and holds back npm at the next release (`ERESOLVE`, in a project and in what `npx` keeps). An application has one copy all the same, since the packages of a release pin one version; two, of a project mixing releases, break nothing: no state in its modules but constant tables, a cache of regular expressions and `Symbol.for`. Keep it so. Not a public API: no page on the site, no stability across versions; applications import `@xaendar/common`, never this package. No `@xaendar/*` dependency.
 
 A check or a rule two packages apply (the compiler and the runtime, the client and the server) is written here once, each package keeping only the code reading its own sources; never a copy in each. So:
 

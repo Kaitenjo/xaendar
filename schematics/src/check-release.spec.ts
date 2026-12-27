@@ -12,7 +12,7 @@ afterEach(removeRepositories);
 function versionFiles(version: string): Record<string, string> {
   return {
     'package.json': JSON.stringify({ version }),
-    'packages/core/package.json': JSON.stringify({ version, dependencies: { '@xaendar/common': version } }),
+    'packages/core/package.json': JSON.stringify({ version, dependencies: { '@xaendar/common': version }, devDependencies: { '@xaendar/i18n': version } }),
     'plugins/xaendar/.claude-plugin/plugin.json': JSON.stringify({ version }),
     '.claude-plugin/marketplace.json': JSON.stringify({ plugins: [{ source: { ref: `xaendar--v${version}` } }] })
   };
@@ -129,7 +129,7 @@ describe('check-release', () => {
       const repository = createRelease();
       const files = versionFiles('1.6.0');
       repository.write('package.json', files['package.json']);
-      expect(repository.run('check-release.ts', ['--bump=none']).output).toContain('still packages/core/package.json: 1.5.2, packages/core/package.json: @xaendar/common@1.5.2, plugins/xaendar/.claude-plugin/plugin.json: 1.5.2, .claude-plugin/marketplace.json: xaendar--v1.5.2');
+      expect(repository.run('check-release.ts', ['--bump=none']).output).toContain('still packages/core/package.json: 1.5.2, packages/core/package.json: @xaendar/common@1.5.2, packages/core/package.json: @xaendar/i18n@1.5.2, plugins/xaendar/.claude-plugin/plugin.json: 1.5.2, .claude-plugin/marketplace.json: xaendar--v1.5.2');
 
       for (const path in files) {
         repository.write(path, files[path]);

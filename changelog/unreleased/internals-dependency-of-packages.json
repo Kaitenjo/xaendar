@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools", "cli", "compiler", "core", "directives", "language-core", "ssr", "ssr-compiler"],
+  "en": "`@xaendar/internals` is installed with the packages using it, whatever the package manager: a project installed with yarn, or with `npm install --legacy-peer-deps`, builds instead of stopping with `Cannot find package '@xaendar/internals'`, and npm no longer refuses (`ERESOLVE`) the packages of a project updated together to a new release, nor `npx @xaendar/cli@latest` once it has run the previous one.",
+  "it": "`@xaendar/internals` si installa insieme ai pacchetti che lo usano, con qualsiasi gestore di pacchetti: la build di un progetto installato con yarn, o con `npm install --legacy-peer-deps`, non si ferma più con `Cannot find package '@xaendar/internals'`, e npm non rifiuta più (`ERESOLVE`) i pacchetti di un progetto aggiornati insieme a una nuova release, né `npx @xaendar/cli@latest` quando ha già eseguito quella precedente."
+}

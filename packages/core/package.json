@@ -25,12 +25,12 @@
   },
   "dependencies": {
     "@xaendar/common": "1.5.2",
+    "@xaendar/internals": "1.5.2",
     "@xaendar/signals": "1.5.2",
     "@xaendar/types": "1.5.2",
     "type-fest": "^6.0.3"
   },
   "peerDependencies": {
-    "@xaendar/internals": "1.5.2",
     "@xaendar/reactivity": "1.5.2"
   }
 }
