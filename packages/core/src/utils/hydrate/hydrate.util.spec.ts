@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _EVENT_CONTRACT_KEY, CLEANUP, HEADER, WAITS_FOR_HYDRATION } from '../../costants';
+import { _EVENT_CONTRACT_KEY, _STREAM_EVENT, CLEANUP, HEADER, WAITS_FOR_HYDRATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { HydrateBlock } from '../../types/hydrate-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
@@ -616,6 +616,25 @@ describe('_hydrate', () => {
 
       expect(content).toHaveBeenCalledOnce();
       expect(clicks).toHaveBeenCalledOnce();
+    });
+
+    it.each([true, false])('follows the parts of a streamed page swapped among its nodes, its triggers and its events with them (track: %s)', async track => {
+      vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+      const parent = parse('<!--xd-h--><!--xd-a--><i>loading</i><!--/xd-a--><p></p><!--/xd-h-->');
+      const content = block('b');
+      const root = createRoot(new ClaimNodes('x-host'));
+      _hydrate(parent, root, null, { triggers: ['interaction'], container: 0, ...(track && { track }), content });
+      const [marker, loading] = Array.from(parent.childNodes);
+      const part = document.createElement('b');
+      loading.replaceWith(part);
+
+      // A part of another place changes nothing
+      document.dispatchEvent(new CustomEvent(_STREAM_EVENT, { detail: { marker: document.createComment(''), removed: [], added: [] } }));
+      document.dispatchEvent(new CustomEvent(_STREAM_EVENT, { detail: { marker, removed: [loading], added: [part] } }));
+      expect(content).not.toHaveBeenCalled();
+      part.click();
+
+      expect(content).toHaveBeenCalledOnce();
     });
 
     it('records nothing more once the context is destroyed while it waits to load the modules again', async () => {

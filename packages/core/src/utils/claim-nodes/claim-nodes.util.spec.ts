@@ -6,8 +6,11 @@ import { _scope, EMPTY_LAYOUT, getNodeStrategy } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { deferElementHydration } from '../hydration-triggers/hydration-triggers.util';
 import { endHydration, startHydration } from '../hydrating-components/hydrating-components.util';
+import { reportError } from '../report-error/report-error.util';
 import { writeAttribute } from '../write-attribute/write-attribute.util';
 import { ClaimNodes, claimShadowRoot, isClaimed, releaseClaim } from './claim-nodes.util';
+
+vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
 /**
  * The number of node slots of the contexts of the tests.
@@ -34,6 +37,7 @@ let nodeStrategy: ClaimNodes;
 let context: _Context;
 
 beforeEach(() => {
+  vi.mocked(reportError).mockClear();
   nodeStrategy = new ClaimNodes('x-host');
   context = createContext();
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
@@ -180,6 +184,16 @@ describe('ClaimNodes', () => {
       expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <p>, which it creates, as what follows it');
     });
 
+    it('reports the error of an element adopted whose hydration throws, and goes on', () => {
+      const parent = parse('<x-child></x-child>');
+      const error = new Error('broken');
+      Object.assign(parent.firstChild!, { [HYDRATE]: () => { throw error; } });
+
+      expect(() => nodeStrategy.mount(nodeStrategy.element(context, parent, 'x-child'), parent)).not.toThrow();
+
+      expect(reportError).toHaveBeenCalledExactlyOnceWith(error);
+    });
+
     it('starts the hydration of an element adopted, marking it as adopted', () => {
       const parent = parse('<x-child></x-child><x-other></x-other>');
       const [child, other] = Array.from(parent.children);
@@ -274,6 +288,27 @@ describe('ClaimNodes', () => {
       nodeStrategy.element(context, parent, 'p');
 
       expect(console.warn).toHaveBeenCalledWith('Xaendar: the server rendered in <x-host> nothing where the browser renders <p>, which it creates, as what follows it');
+    });
+  });
+
+  describe('@await', () => {
+    it.each([true, false])('keeps the @loading of a block whose content a later part of a streamed page holds (last: %s)', last => {
+      const parent = parse('<!--xd-a:0:7--><i></i><!--/xd-a-->');
+
+      expect(nodeStrategy.adopt(parent, nodeStrategy.block(context, parent, null, 'await', 'xd-a', last), '0')).toBe(nodeStrategy);
+      expect(parent.querySelector('i')).not.toBeNull();
+    });
+
+    it.each(['', '<p></p>'])('renders the branch selected in place of the part swapped once the block opened, without warnings (after "%s")', before => {
+      const parent = parse(`${before}<!--xd-a:0:7--><i></i><!--/xd-a-->`);
+      before && nodeStrategy.element(context, parent, 'p');
+      const block = nodeStrategy.block(context, parent, null, 'await', 'xd-a');
+      parent.querySelector('i')!.replaceWith(document.createElement('b'));
+
+      expect(nodeStrategy.adopt(parent, block, '1')).toBe(CREATE_NODES);
+
+      expect(parent.innerHTML).toBe(`${before}<!--/xd-a-->`);
+      expect(console.warn).not.toHaveBeenCalled();
     });
   });
 

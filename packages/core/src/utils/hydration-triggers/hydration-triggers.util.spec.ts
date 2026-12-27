@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { KEY_MODIFIERS } from '@xaendar/internals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { _EVENT_CONTRACT_KEY, _REPLAYED_KEY, WAITS_FOR_HYDRATION } from '../../costants';
+import { _EVENT_CONTRACT_KEY, _REPLAYED_KEY, _STREAM_EVENT, WAITS_FOR_HYDRATION } from '../../costants';
 import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
@@ -1152,6 +1152,29 @@ describe('deferElementHydration', () => {
     it('does nothing in a page without the contract', () => {
       expect(() => replayContractEvents()).not.toThrow();
     });
+  });
+
+  it('records the events of the shadow roots of a part of a streamed page swapped inside the content, until it stops', () => {
+    vi.spyOn(document, 'readyState', 'get').mockReturnValue('loading');
+    const content = document.body.appendChild(document.createElement('div'));
+    const swap = (parent: Element) => {
+      const marker = parent.appendChild(document.createComment(''));
+      const host = parent.appendChild(document.createElement('div'));
+      const input = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('input'));
+      document.dispatchEvent(new CustomEvent(_STREAM_EVENT, { detail: { marker, removed: [], added: [document.createTextNode(''), host] } }));
+      return input;
+    };
+    const recorded = recordEvents([content], () => undefined);
+
+    // Not composed, the event never leaves its shadow root
+    swap(content).dispatchEvent(new Event('change', { bubbles: true }));
+    swap(document.body).dispatchEvent(new Event('change', { bubbles: true }));
+    expect(recorded.events).toHaveLength(1);
+
+    recorded.stop();
+    swap(content).dispatchEvent(new Event('change', { bubbles: true }));
+    expect(recorded.events).toHaveLength(1);
+    document.body.replaceChildren();
   });
 
   it('replays nothing for an element that waited for no trigger', () => {
