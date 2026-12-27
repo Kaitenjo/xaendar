@@ -81,11 +81,11 @@ export function xd(args, cwd = TARGET) {
  * Starts a program that stays open, and waits until it writes that it listens, if it does.
  *
  * @param args - The arguments of Node.
- * @param options - Its folder, its environment and what it writes once ready.
+ * @param options - Its folder, its environment, what it writes once ready and its channels, when it needs others.
  * @returns The process, with what it wrote so far.
  */
-export async function start(args, { cwd = TARGET, env = {}, ready }) {
-  const child = spawn(process.execPath, args, { cwd, env: { ...process.env, PATH: `${BIN}${delimiter}${process.env.PATH}`, ...env } });
+export async function start(args, { cwd = TARGET, env = {}, ready, stdio }) {
+  const child = spawn(process.execPath, args, { cwd, stdio, env: { ...process.env, PATH: `${BIN}${delimiter}${process.env.PATH}`, ...env } });
   const program = { child, output: '', stop: () => child.kill('SIGKILL') };
   running.add(program);
   await new Promise((resolve, reject) => {

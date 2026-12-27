@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { readFile, writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { join } from 'node:path';
@@ -58,17 +57,16 @@ function readText(html) {
 }
 
 /**
- * Reads the memory of a process.
+ * Asks the server the memory it keeps (see `lib/memory.mjs`).
  *
- * @param pid - The process.
- * @returns The megabytes, `undefined` where the system has no `ps`.
+ * @param server - Its process.
+ * @returns The megabytes.
  */
-function readMemory(pid) {
-  try {
-    return Math.round(Number(execFileSync('ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf-8' })) / 1024);
-  } catch {
-    return undefined;
-  }
+function readMemory(server) {
+  return new Promise(resolve => {
+    server.once('message', resolve);
+    server.send('memory');
+  });
 }
 
 /**
@@ -232,7 +230,7 @@ export function serverAttacks({ api, port, program, rounds }) {
     'Exhausting the server': async () => {
       // The first pages load the modules and fill the caches of Node
       await askMany(2000, 40, index => request(port, `/api?q=first${index}`));
-      const before = readMemory(program.child.pid);
+      const before = await readMemory(program.child);
       const count = 6000 * rounds;
       await askMany(count, 40, index => request(port, `/doc/${index}?q=${index}`));
 
@@ -243,9 +241,15 @@ export function serverAttacks({ api, port, program, rounds }) {
         socket.on('close', resolve);
         setTimeout(() => socket.resetAndDestroy(), index % 90);
       }));
-      const growth = before && readMemory(program.child.pid) - before;
-      expect(!before || growth < 150, `The memory grew by ${growth} MB`);
       await checkAlive('the streams cut');
+      // What the last pages left goes with their timers, within seconds
+      let growth = Infinity;
+      for (let second = 0; second < 30 && growth >= 20; second++) {
+        await wait(second && 1000);
+        growth = await readMemory(program.child) - before;
+      }
+
+      expect(growth < 20, `The server keeps ${growth} MB more`);
 
       const waiting = Array.from({ length: 1000 }, () => request(port, '/waiting'));
       await wait(1500);
@@ -253,7 +257,7 @@ export function serverAttacks({ api, port, program, rounds }) {
       expect(meanwhile.status === 200 && meanwhile.ms < 3000, `A page took ${meanwhile.ms} ms while others waited`);
       const longest = Math.max(...(await Promise.all(waiting)).map(({ ms }) => ms));
       expect(longest < 25_000, `A page waited ${longest} ms`);
-      return `${count} different URLs, ${cut} streams cut${before ? ` (${growth} MB more)` : ''}, 1000 pages waiting at once`;
+      return `${count} different URLs, ${cut} streams cut (${growth} MB kept), 1000 pages waiting at once`;
     },
 
     'Slow patterns': async () => {

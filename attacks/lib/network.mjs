@@ -139,7 +139,11 @@ export async function startApi() {
  */
 export async function startServer(api, file = 'server.ts') {
   const port = await findPort();
-  const program = await start([file], { env: { PORT: String(port), API_ORIGIN: `http://localhost:${api.port}` }, ready: /Listening on/ });
+  const program = await start(['--expose-gc', '--import', import.meta.resolve('./memory.mjs'), file], {
+    env: { PORT: String(port), API_ORIGIN: `http://localhost:${api.port}` },
+    ready: /Listening on/,
+    stdio: ['pipe', 'pipe', 'pipe', 'ipc']
+  });
   return { port, program };
 }
 
