@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "An effect or a binding reading a `Computed` that was already out of date when it started, as one whose own source had thrown, is now told of every later change; before it could keep an old value for good.",
+  "it": "Un effect o un binding che legge un `Computed` già non aggiornato quando inizia, come uno la cui sorgente aveva lanciato un errore, ora viene avvisato di ogni cambiamento successivo; prima poteva mantenere per sempre un valore vecchio."
+}

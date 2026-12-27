@@ -345,7 +345,7 @@ export class Computed<T = any> {
     /*
       The state changes before the sinks are told: a Watcher whose notify throws does not keep this Signal, nor the next
       sinks, from the change, its exception thrown once every sink is told. A ~dirty~ Signal stays ~dirty~ when another
-      source changes, telling its sinks only when it told them nothing yet
+      source changes, telling its sinks only when one was not told yet
     */
     if (newState > state || this.#flags & ARMED) {
       this.#flags = this.#flags & ~(STATE_BITS | ARMED) | Math.max(state, newState);
@@ -365,8 +365,8 @@ export class Computed<T = any> {
    * would be had it been notified: a Signal leaving `~clean~` notifies its
    * sinks once, and a later change of its sources, finding it already stale,
    * notifies nobody. It leaves `~clean~` only when a source changed, or may
-   * have, while it had no sinks: `#callback` is not run here. A `Watcher` sink finds it in `getPending`, and is notified
-   * by the next change of a source, as if this Signal left `~clean~` then (see {@link ARMED}).
+   * have, while it had no sinks: `#callback` is not run here. A `Watcher` sink finds it in `getPending`. Whatever the
+   * sink, the next change of a source is told, as if this Signal left `~clean~` then (see {@link ARMED}).
    *
    * @param sink - The dependent node to register.
    * @param symbol - Private access symbol; rejects calls from outside the library.
@@ -380,7 +380,7 @@ export class Computed<T = any> {
       const state = this.#flags & STATE_BITS;
       const missed = state === CHECKED || state === CLEAN && this.#version !== GLOBAL_STATE.version;
       if (missed) {
-        this.#flags = this.#flags & ~STATE_BITS | DIRTY | ARMED;
+        this.#flags = this.#flags & ~STATE_BITS | DIRTY;
       }
 
       forEachInSmallSet(this.#sources, Computed.#linkSource, this);
@@ -397,6 +397,8 @@ export class Computed<T = any> {
       sink.setState(CHECKED, PRIVATE);
     }
 
+    // Stale, it told the sinks it had, if any: the next change reaching it must be told to this one
+    Computed.#armStale(this);
     this.#sinks = addToSmallSet(this.#sinks, sink);
   }
 

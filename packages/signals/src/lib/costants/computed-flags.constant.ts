@@ -35,7 +35,8 @@ export const EVALUATED = 1 << 2;
 export const FAILED = 1 << 3;
 
 /**
- * The flag of a stale `Computed` that told no sink it is: the first change reaching it does, as if it left `~clean~` then.
+ * The flag of a stale `Computed` with a sink it did not tell that it is: the next change reaching it tells them all, as if
+ * it left `~clean~` then.
  */
 export const ARMED = 1 << 4;
 

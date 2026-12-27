@@ -1007,6 +1007,75 @@ describe('Computed', () => {
       expect(outer.get()).toBe('b');
     });
 
+    it('tells its Watcher the next change when a stale source left it checked as it became live', () => {
+      const other = new State(0);
+      const price = new State(1);
+      const rate = new Computed<number>(() => {
+        throw new Error('offline');
+      });
+      const total = new Computed(() => price.get() * 10);
+      const label = new Computed(() => {
+        const value = total.get();
+        try {
+          return `${value * rate.get()} USD`;
+        } catch {
+          return `${value} EUR`;
+        }
+      });
+      const page = new Watcher(() => undefined);
+      page.watch(rate);
+      expect(() => rate.get()).toThrow('offline');
+      other.set(1);
+      label.get();
+      page.unwatch(rate);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(label);
+      expect(label.getState(PRIVATE)).toBe(CHECKED);
+
+      price.set(5);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(label.get()).toBe('50 EUR');
+    });
+
+    it('tells the next change, still stale since its last sink left', () => {
+      const state = new State(1);
+      const inner = new Computed(() => state.get());
+      const outer = new Computed(() => inner.get());
+      const first = new Watcher(() => undefined);
+      first.watch(outer);
+      outer.get();
+      state.set(2);
+      first.unwatch(outer);
+
+      const notify = vi.fn();
+      new Watcher(notify).watch(outer);
+      state.set(3);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(outer.get()).toBe(3);
+    });
+
+    it('tells the next change to a sink added once it told the others it is stale', () => {
+      const state = new State(1);
+      const inner = new Computed(() => state.get());
+      const middle = new Computed(() => inner.get());
+      const first = new Computed(() => middle.get());
+      const second = new Computed(() => middle.get());
+      new Watcher(() => undefined).watch(first);
+      first.get();
+      second.get();
+      state.set(2);
+
+      const notify = vi.fn();
+      const watcher = new Watcher(notify);
+      watcher.watch(second);
+      expect(watcher.getPending()).toEqual([second]);
+
+      state.set(3);
+      expect(notify).toHaveBeenCalledOnce();
+      expect(second.get()).toBe(3);
+    });
+
     it('leaves a sink that is not clean as it is when it is stale', () => {
       const state = new State(1);
       const inner = new Computed(() => state.get());
