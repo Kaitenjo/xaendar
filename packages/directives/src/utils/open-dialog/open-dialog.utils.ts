@@ -14,7 +14,8 @@ import { findInitialFocus } from '../initial-focus/initial-focus.utils';
  * page inert and gives the focus back.
  *
  * The component is destroyed once the dialog is closed, after the transition or the animation its exit runs, if any. The
- * stylesheet of the document styles the dialog and its `::backdrop`.
+ * dialog an owner leaving the page closes is removed at once. The stylesheet of the document styles the dialog and its
+ * `::backdrop`.
  *
  * It is called in the browser, by the code of an event: the server shows no dialog.
  *
@@ -83,7 +84,7 @@ export async function openDialog<Component extends CustomElement, const Directiv
     }
 
     await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
-    leave(dialog, destroy);
+    leave(dialog, element, destroy);
   } catch (error) {
     dialog.remove();
     throw error;
@@ -125,16 +126,23 @@ function isOutside(dialog: HTMLDialogElement, event: MouseEvent): boolean {
 }
 
 /**
- * Removes a dialog closed, once the transitions and the animations of its exit end.
+ * Removes a dialog closed, once the transitions and the animations of its exit end: at once when its component left it
+ * with the owner, not to show it empty.
  *
  * @param dialog - The dialog, inert meanwhile.
+ * @param element - Its component.
  * @param destroy - Destroys its component.
  */
-function leave(dialog: HTMLDialogElement, destroy: () => void): void {
+function leave(dialog: HTMLDialogElement, element: Element, destroy: () => void): void {
   const remove = (): void => {
     destroy();
     dialog.remove();
   };
+  if (!element.isConnected) {
+    remove();
+    return;
+  }
+
   dialog.inert = true;
   const times = readAnimationTimes(dialog);
   times.end === 0 ? remove() : AnimationEnd.wait(dialog, times, remove);

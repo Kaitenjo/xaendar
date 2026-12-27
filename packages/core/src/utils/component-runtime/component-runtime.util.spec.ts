@@ -94,7 +94,7 @@ describe('component runtime', () => {
     expect(fn).not.toHaveBeenCalled();
     expect(runtime.effect).toHaveBeenCalledWith(fn, undefined);
     expect(runtime.stop).toHaveBeenCalledTimes(1);
-    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { owner: element, target });
+    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { owner: element, target }, element);
     expect(created.element).toBeInstanceOf(ProbeElement);
   });
 
@@ -111,7 +111,7 @@ describe('component runtime', () => {
 
     expect(fn).not.toHaveBeenCalled();
     expect(runtime.effect).toHaveBeenCalledWith(fn, undefined);
-    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { owner: directive, target });
+    expect(runtime.createComponent).toHaveBeenCalledWith(expect.any(Function), ProbeElement, { owner: directive, target }, directive);
   });
 
   it('registers the handlers of onLeave through the runtime in use', () => {

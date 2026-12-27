@@ -174,12 +174,13 @@ describe('openDialog', () => {
     expect(document.querySelector('dialog')).toBeNull();
   });
 
-  it('closes the dialog without an answer once its owner leaves the page kept alive, not when it is moved', async () => {
+  it('closes the dialog without an answer, removed with no exit, once its owner leaves the page kept alive, not when it is moved', async () => {
     const { element } = createComponent(OwnerComponent, { target: document.body });
+    vi.spyOn(window, 'getComputedStyle').mockReturnValue({ transitionProperty: 'opacity', transitionDuration: '0.2s' } as CSSStyleDeclaration);
     const answer = openDialog(ConfirmComponent, { owner: element });
     document.body.prepend(element);
     await Promise.resolve();
-    expect(dialogOf().open).toBe(true);
+    expect([dialogOf().open, confirmOf().isConnected]).toEqual([true, true]);
 
     element.remove();
     await expect(answer).resolves.toBeUndefined();

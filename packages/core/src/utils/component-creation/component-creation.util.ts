@@ -29,12 +29,13 @@ import { _createComponent } from '../create-component/create-component.util';
  *
  * With `owner`, a component or a directive, the component is destroyed along with the owner (when the framework destroys
  * the component, see `onDestroy`, or disconnects the directive), right after the effects the owner created, or earlier by
- * `destroy`, and the bindings of its inputs and events are suspended while the owner is: one created into the shadow root
- * of the owner is suspended with it, one created into a target outside stays there until the owner resumes. Without
- * `target` it is appended to the host element of the owner: the element of the component, or the element the directive is
- * applied to. A component can create it at any time: in the constructor, in a field initializer, or in `onInit` before the
- * first render; one created before the first connection is not created again when the component is inserted again after
- * the framework destroyed it: create it in `onInit`, which runs at each render.
+ * `destroy`. It is suspended while the owner is, removed from the document with the DOM APIs, with the bindings of its
+ * inputs and events: one created into a target outside the owner, as a toast in the body, is taken out of it, and put back
+ * at its end once the owner resumes; one created while the owner is suspended (code resuming after an `await`) waits for
+ * it too. Without `target` it is appended to the host element of the owner: the element of the component, or the element
+ * the directive is applied to. A component can create it at any time: in the constructor, in a field initializer, or in
+ * `onInit` before the first render; one created before the first connection is not created again when the component is
+ * inserted again after the framework destroyed it: create it in `onInit`, which runs at each render.
  *
  * On the server it constructs the component without rendering it. The creation is not tracked by an effect it is called
  * in.
@@ -79,5 +80,5 @@ export function createComponent<Component extends CustomElement, const Directive
     }
   }
 
-  return (getActiveRuntime()?.createComponent ?? _createComponent)(context, component, actualOptions);
+  return (getActiveRuntime()?.createComponent ?? _createComponent)(context, component, actualOptions, owner);
 }

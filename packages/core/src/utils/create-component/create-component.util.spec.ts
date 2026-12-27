@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, INSTALL_HOST_DIRECTIVES } from '../../costants';
+import { CLEANUP, INSTALL_HOST_DIRECTIVES, IS_SUSPENDED } from '../../costants';
 import type { Aliased } from '../../signals/types/aliased.type';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { ModelSignal } from '../../signals/types/model-signal.type';
@@ -22,7 +22,7 @@ CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { Output } = await import('../../models/output/output');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
-const { _scope, forEachChild, EMPTY_LAYOUT, STRUCTURAL_LAYOUT, clear, moveTo } = await import('../context/context.util');
+const { _scope, forEachChild, EMPTY_LAYOUT, STRUCTURAL_LAYOUT, clear, moveTo, resumeScope, suspendScope } = await import('../context/context.util');
 const { _try } = await import('../try/try.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');
 const { _createComponent, _setCreatedInputs } = await import('./create-component.util');
@@ -665,6 +665,142 @@ describe('_createComponent', () => {
       clear(outside);
       expect(shown.isConnected).toBe(false);
       expect(shown.destroyed).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('an owner removed with the DOM APIs', () => {
+    /**
+     * Mounts an owner and a component it creates into the target, whose heading follows a signal.
+     */
+    function mount(target: Element, directives: Constructor<InstanceType<typeof CustomDirective>>[] = []) {
+      const heading = signal('first');
+      const parent = _createComponent(null, Card, { target: document.body });
+      const create = () => createComponent(Card, { owner: parent.element, target, properties: [{ heading: () => heading() }], directives });
+      return { heading, parent, create };
+    }
+
+    it('takes the component created outside it out of the document, and puts it back at the end of its target once it resumes', async () => {
+      const target = document.body.appendChild(document.createElement('div'));
+      const { heading, parent, create } = mount(target);
+      const { element } = create();
+
+      parent.element.remove();
+      expect(element.isConnected).toBe(false);
+      expect(target.childNodes).toHaveLength(0);
+      heading.set('second');
+      await flush();
+      expect(element.heading()).toBe('first');
+
+      target.append('other');
+      document.body.append(parent.element);
+      expect(target.lastChild).toBe(element);
+      expect(element.heading()).toBe('second');
+      expect(element.headingOnInit).toEqual(['first']);
+      expect(element.destroyed).not.toHaveBeenCalled();
+
+      parent.destroy();
+      expect(element.isConnected).toBe(false);
+      expect(element.destroyed).toHaveBeenCalledOnce();
+    });
+
+    it('takes out also what a directive applied to the component created outside', () => {
+      const created = new Array<Element>();
+      class Pointer extends CustomDirective {
+        public onInit(): void {
+          created.push(createComponent(Card, { owner: this, target: document.body }).element);
+        }
+      }
+      const { parent, create } = mount(document.body, [Pointer]);
+      const { element } = create();
+
+      parent.element.remove();
+      expect([element, ...created].map(({ isConnected }) => isConnected)).toEqual([false, false]);
+      document.body.append(parent.element);
+      expect([element, ...created].map(({ isConnected }) => isConnected)).toEqual([true, true]);
+      parent.destroy();
+    });
+
+    it('leaves where they are the component inside the owner, one other code took out, and one it inserted elsewhere meanwhile', () => {
+      const { parent, create } = mount(document.body);
+      const inside = createComponent(Card, { owner: parent.element }).element;
+      const out = create().element;
+      const elsewhere = create().element;
+      const other = document.createElement('div');
+      out.remove();
+
+      parent.element.remove();
+      other.append(elsewhere);
+      document.body.append(parent.element);
+
+      expect(inside.parentNode).toBe(parent.element);
+      expect(out.parentNode).toBeNull();
+      expect(elsewhere.parentNode).toBe(other);
+      parent.destroy();
+    });
+
+    it('destroys the component taken out of the document, by its reference or with the owner', () => {
+      const { parent, create } = mount(document.body);
+      const first = create();
+      const second = create();
+      parent.element.remove();
+
+      first.destroy();
+      expect(first.element.destroyed).toHaveBeenCalledOnce();
+      parent.destroy();
+      expect(second.element.destroyed).toHaveBeenCalledOnce();
+      expect([first.element.isConnected, second.element.isConnected]).toEqual([false, false]);
+    });
+
+    it('does not put back a component a binding destroys as the owner resumes', () => {
+      const { heading, parent } = mount(document.body);
+      const { element, destroy } = createComponent(Card, {
+        owner: parent.element,
+        target: document.body,
+        properties: [{
+          heading: () => {
+            if (heading() === 'second') {
+              destroy();
+            }
+            return heading();
+          }
+        }]
+      });
+      parent.element.remove();
+      heading.set('second');
+
+      document.body.append(parent.element);
+
+      expect(element.isConnected).toBe(false);
+      expect(element.destroyed).toHaveBeenCalledOnce();
+      parent.destroy();
+    });
+
+    it('leaves the component where it is when the owner is back in the document already, moved by one call', () => {
+      const context = _scope(null, EMPTY_LAYOUT);
+      const host = document.body.appendChild(document.createElement('div')) as unknown as InstanceType<typeof CustomElement>;
+      const { element } = _createComponent(() => context, Card, { target: document.body }, { element: host, [IS_SUSPENDED]: () => false } as unknown as InstanceType<typeof CustomDirective>);
+
+      suspendScope(context);
+      expect(element.isConnected).toBe(true);
+      resumeScope(context);
+      expect(element.isConnected).toBe(true);
+      clear(context);
+    });
+
+    it('waits for the owner to resume when it is created while the owner is suspended', async () => {
+      const { heading, parent, create } = mount(document.body);
+      parent.element.remove();
+
+      const { element } = create();
+      expect(element.isConnected).toBe(false);
+      heading.set('second');
+      await flush();
+      expect(element.heading()).toBe('first');
+
+      document.body.append(parent.element);
+      expect(element.isConnected).toBe(true);
+      expect(element.heading()).toBe('second');
+      parent.destroy();
     });
   });
 

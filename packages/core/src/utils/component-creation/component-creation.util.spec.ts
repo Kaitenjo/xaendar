@@ -72,7 +72,7 @@ describe('createComponent()', () => {
 
     try {
       expect(createComponent(Greeting, options).element).toBe(element);
-      expect(runtime.createComponent).toHaveBeenCalledExactlyOnceWith(null, Greeting, options);
+      expect(runtime.createComponent).toHaveBeenCalledExactlyOnceWith(null, Greeting, options, undefined);
     } finally {
       _setComponentRuntime(previous);
     }

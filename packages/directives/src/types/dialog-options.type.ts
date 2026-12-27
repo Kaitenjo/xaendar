@@ -11,8 +11,8 @@ export type DialogOptions<Component extends CustomElement, Directives extends re
   Omit<CreateComponentOptionsWithOptionalTarget<Component, Directives>, 'target'> & {
     /**
      * The component or the directive opening the dialog, which closes it, without an answer, once it is destroyed or
-     * leaves the page, kept by a `keepAlive`. Out of the page already, after an `await`, it shows no dialog. Without one
-     * the dialog stays until it is closed.
+     * leaves the page, kept by a `keepAlive` or removed with the DOM APIs. Out of the page already, after an `await`, it
+     * shows no dialog. Without one the dialog stays until it is closed.
      */
     owner?: CustomElement | CustomDirective;
     /**

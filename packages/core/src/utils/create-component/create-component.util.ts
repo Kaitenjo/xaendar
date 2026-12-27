@@ -1,10 +1,10 @@
 import { keys } from '@xaendar/common';
 import { untracked } from '@xaendar/reactivity';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
-import { CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS } from '../../costants';
+import { CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, IS_SUSPENDED } from '../../costants';
 import { CreatedComponent } from '../../models/created-component/created-component';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
-import type { CustomElement } from '../../models/custom-element/custom-element';
+import { CustomElement } from '../../models/custom-element/custom-element';
 import type { _Context } from '../../types/context.type';
 import { BindableEvents } from '../../types/create-component/bindable-events.type';
 import { BindableProperties } from '../../types/create-component/bindable-properties.type';
@@ -46,6 +46,7 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
  *   created outside of them, bound to no lifecycle.
  * @param component - The class of the component, decorated with `@WebComponent`.
  * @param options - The target the component is appended to, the groups of its inputs and of its events, the directives applied to it and its content.
+ * @param creator - The component or the directive `owner` is the context of: suspended already, the component created is suspended at once.
  * @returns The element of the component, along with the function destroying it.
  * @throws When the class is not decorated with `@WebComponent`, when an input is bound by more than one group, when a required input
  * of the component or of a directive is not bound by a group without condition, when a directive is not a custom
@@ -55,7 +56,7 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
 export function _createComponent<
   Component extends CustomElement, 
   Directives extends readonly CustomDirective[]
->(owner: NoArgsFunction<_Context> | null, component: Constructor<Component>, options: CreateComponentOptionsWithOptionalTarget<Component, Directives> & { target: Element }): ComponentRef<Component> {
+>(owner: NoArgsFunction<_Context> | null, component: Constructor<Component>, options: CreateComponentOptionsWithOptionalTarget<Component, Directives> & { target: Element }, creator?: CustomDirective | CustomElement): ComponentRef<Component> {
   const { scope } = options;
   // A component of a scope is created under the name the scope gives it, which may differ from its selector
   const scopedName = scope ? scope.registry.getName(component) : undefined;
@@ -106,7 +107,7 @@ export function _createComponent<
   // The root of the component's own bindings: it is never a scope of identifiers, only the owner of their cleanup
   const context = _scope(null, ELEMENT_LAYOUT);
   // Held by the owner, when there is one, before the render, so that what a render failing halfway leaves is cleared along with the owner
-  const created = new CreatedComponent(context, owner);
+  const created = new CreatedComponent(context, owner, creator instanceof CustomElement ? creator : creator?.element);
   if (ownerContext !== null) {
     addOwnCleanup(ownerContext, created);
   }
@@ -129,6 +130,9 @@ export function _createComponent<
   if (element[CREATION] !== created) {
     // Destroyed as it was created, alone or with its owner: the directives applied to it since go too
     clear(context, false);
+  } else if (creator?.[IS_SUSPENDED]()) {
+    // Created by code resuming after an `await`, once its owner is out of the document: it waits for it to resume
+    created.suspend();
   }
 
   return {
