@@ -115,6 +115,12 @@ const TYPE_KINDS: ReadonlySet<TemplateCompletion['kind']> = new Set([ScriptEleme
 const PRIMITIVE_TYPES = TypeFlags.StringLike | TypeFlags.NumberLike | TypeFlags.BigIntLike | TypeFlags.BooleanLike | TypeFlags.EnumLike | TypeFlags.ESSymbolLike | TypeFlags.VoidLike | TypeFlags.Null | TypeFlags.Never | TypeFlags.Unknown;
 
 /**
+ * Matches the names of the shim no template writes: the component, the function holding the type-check code, and the
+ * ones that code declares for itself.
+ */
+const SHIM_NAME_RE = /^(?:root$|typeCheck$|\$\$|__)/;
+
+/**
  * Asks TypeScript the completions at an offset of a template, through the position of the shim it is mapped onto:
  * the members of the component, of an object, the variables of the template in scope.
  *
@@ -129,18 +135,20 @@ export function getTemplateCompletions(analysis: TemplateAnalysis, offset: numbe
   }
 
   const completions = analysis.languageService.getCompletionsAtPosition(analysis.shimPath, shimPosition.position, {});
-  return completions?.entries.map(({ name, kind, sortText }) => ({ name, kind, sortText })) ?? [];
+  return completions?.entries
+    .filter(({ name }) => completions.isMemberCompletion || !SHIM_NAME_RE.test(name))
+    .map(({ name, kind, sortText }) => ({ name, kind, sortText })) ?? [];
 }
 
 /**
  * Proposes the completions of an expression being written at an offset of a template, asking TypeScript about the
  * template closed at the offset (see `getExpressionContext`), so that they are proposed while it doesn't compile:
  * - on an identifier read from the component, in an interpolation (in the text or as the value of an attribute), in
- *   the arguments of the method of an event or in the condition of `@if`, `@else if`, `@for` or `@switch`: the variables of the template in scope (`$event` in the arguments), in
- *   the order they are declared, then the symbols the template imports together with the fields and then the methods
- *   of the classes of the component, then the ones inherited from `CustomElement`, then the ones inherited from the
- *   DOM, then the exports of the files of the project the template doesn't import yet, which add their `@import` to
- *   the template when chosen;
+ *   the arguments of the method of an event, in the condition of `@if`, `@else if`, `@for` or `@switch` or in the values
+ *   of a `@case`: the variables of the template in scope (`$event` in the arguments), in the order they are declared,
+ *   then the symbols the template imports together with the fields and then the methods of the classes of the component,
+ *   then the ones inherited from `CustomElement`, then the ones inherited from the DOM, then the exports of the files of
+ *   the project the template doesn't import yet, which add their `@import` to the template when chosen;
  * - on a variable of the template, or the beginning of `$event`: the variables of the template in scope;
  * - after the dot of an object: its members;
  * - on the method an event calls: what it can call, or call a method of, as `busy.set()` does (see {@link isCallable}): of

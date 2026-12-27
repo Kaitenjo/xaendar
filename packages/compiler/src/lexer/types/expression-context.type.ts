@@ -3,13 +3,14 @@ import type { Span } from '../../types/span.type';
 /**
  * Where an expression is being written: in an interpolation (`{ expression }`, in the text or as the value of an
  * attribute), on the method an event calls (`(name)="method()"`, `(name)="object.method()"`), in its arguments, in the
- * condition of `@if`, `@else if`, `@for` or `@switch`, in the arguments of a `@render`, or in the value of a `@let`.
+ * condition of `@if`, `@else if`, `@for` or `@switch`, in the values of a `@case`, in the arguments of a `@render`, or in
+ * the value of a `@let`.
  */
 export type ExpressionContext = {
   /**
    * Whether the offset is in an interpolation, on the method an event calls or on what it is read from, in its
-   * arguments or in the key of a member it is read from (`handlers[key]()`), in a condition, in the arguments of a
-   * `@render` or in the value of a `@let`.
+   * arguments or in the key of a member it is read from (`handlers[key]()`), in a condition or in the values of a
+   * `@case`, in the arguments of a `@render` or in the value of a `@let`.
    */
   readonly kind: 'interpolation' | 'handler' | 'argument' | 'condition' | 'render' | 'let';
   /**

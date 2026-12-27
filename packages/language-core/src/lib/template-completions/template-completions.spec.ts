@@ -39,6 +39,16 @@ describe('getTemplateCompletions', () => {
     expect(completions.find(({ name }) => name === 'id')).toEqual({ name: 'id', kind: 'property', sortText: expect.any(String) });
   });
 
+  it('leaves out the names of the type-check code, but for a member named like one of them', async () => {
+    const template = '@let tree = { root: 1 };\n<b title="{ tree.root }">{ items as [string, ] }</b>';
+    const { analysis } = await project.analyze(template);
+    const inTuple = names(template.indexOf(', ]') + 2, analysis!);
+
+    expect(inTuple).toContain('tree');
+    expect(inTuple.filter(name => /^(root|typeCheck|\$\$|__)/.test(name))).toEqual([]);
+    expect(names(template.indexOf('root }'), analysis!)).toEqual(['root']);
+  }, TIMEOUT);
+
   it('proposes nothing outside of an expression, when the shim is not in the program or TypeScript has no completions', () => {
     expect(names(1)).toEqual([]);
     expect(names(source.indexOf('title }'), { ...analysis, shimPath: '/missing.ts' })).toEqual([]);
@@ -165,6 +175,8 @@ describe('getTemplateExpressionCompletions', () => {
     expect((await sortedCompletionsOf(`${FOR}@if (|) {\n} }`)).slice(0, 2)).toEqual(['item:let:0000', '$index:let:0001']);
     expect((await sortedCompletionsOf('@switch (|) {\n}')).slice(0, 3)).toEqual(['items:property:1', 'title:property:1', 'select:method:2']);
     expect(await completionsOf('@for (item of ite|')).toContain('items:property:1@14-17');
+    expect((await sortedCompletionsOf(`${FOR}@switch (item.id) { @case (|, 2) { a } } }`)).slice(0, 2)).toEqual(['item:let:0000', '$index:let:0001']);
+    expect(await completionsOf('@switch (title) { @case (1)\n@case (items[0].|) { a } }')).toEqual(['id:property:11@44-44', 'name:property:11@44-44']);
   }, TIMEOUT);
 
   it('proposes the variables of the template and the members of the component in the arguments of a @render, also after the ( opening them', async () => {

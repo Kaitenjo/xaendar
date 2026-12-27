@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "The values of a `@case` get the completions of any other expression: the members of the component, the variables of the template and the enums of the project, also before anything is written or after a dot.",
+  "it": "I valori di un `@case` ricevono i completamenti di ogni altra espressione: i membri del componente, le variabili del template e gli enum del progetto, anche prima di scrivere qualcosa o dopo un punto."
+}

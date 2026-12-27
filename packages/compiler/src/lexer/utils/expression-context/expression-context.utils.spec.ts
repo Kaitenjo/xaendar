@@ -94,7 +94,14 @@ describe('getExpressionContext', () => {
     ['the expression of the when following prefetch', '@hydrate (prefetch when |) {\n}', 'condition@24-24: @hydrate (prefetch when P) {\n}'],
     ['the element ref a trigger watches', '@defer (hover(|', 'condition@14-14: @defer (hover(P)) {}'],
     ['the options of visible', '@defer (visible(more, { rootMargin: |', 'condition@36-36: @defer (visible(more, { rootMargin: P})) {}'],
-    ['the first half of a conditional operator', '@if (busy() ? to| : ok) {\n}', 'condition@14-16: @if (busy() ? to : undefined) {\n}']
+    ['the first half of a conditional operator', '@if (busy() ? to| : ok) {\n}', 'condition@14-16: @if (busy() ? to : undefined) {\n}'],
+    ['nothing written in a @case', '@switch (a) { @case (|) { b } }', 'condition@21-21: @switch (a) { @case (P) { b } }'],
+    ['a value of a @case, the ones after it dropped', '@switch (a) { @case (1, ti|tle, 3) { b } }', 'condition@24-26: @switch (a) { @case (1, ti) { b } }'],
+    ['nothing written before the value of a @case', '@switch (a) { @case (|1) { b } }', 'condition@21-21: @switch (a) { @case (P) { b } }'],
+    ['a @case without block', '@switch (a) { @case (|', 'condition@21-21: @switch (a) { @case (P) {}'],
+    ['a @case sharing the block of the one after it', '@switch (a) { @case (|)\n@case (2) { b } }', 'condition@21-21: @switch (a) { @case (P)\n@case (2) { b } }'],
+    ['a @case after another one', '@switch (a) { @case (1) @case (user.|) { b } }', 'condition@36-36: @switch (a) { @case (1) @case (user.P) { b } }'],
+    ['a @case among the bindings of an element', '<b @switch (a) { @case (|) { title="b" } }></b>', 'condition@24-24: <b @switch (a) { @case (P) { title="b" } }></b>']
   ])('closes the condition of a block: %s', (_name, template, expected) => {
     expect(contextOf(template)).toBe(expected);
   });
@@ -146,6 +153,7 @@ describe('getExpressionContext', () => {
     ['the times of a @loading', '@defer { a } @loading (after |'],
     ['the item of a @for before its of', '@for (item |'],
     ['a string in a condition', '@if (\'a|'],
+    ['a string in a value of a @case', '@switch (a) { @case (\'b|\') { c } }'],
     ['the name of the template of a @render', '@render ro|'],
     ['a string in the arguments of a @render', '@render row(\'a|'],
     ['the name of a @let', '@let total|'],

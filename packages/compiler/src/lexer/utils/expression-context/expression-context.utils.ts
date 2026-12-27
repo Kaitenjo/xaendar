@@ -39,9 +39,9 @@ const WITHOUT_EXPRESSION: ReadonlySet<TokenType> = new Set([TokenType.CATCH, Tok
  * @param offset - The offset in the template.
  * @param registry - The extensions, whose keywords and lexer states the template may use.
  * @returns The expression being written, `undefined` if the offset is not in an interpolation, in the handler of an
- *   event, in the condition of `@if`, `@else if`, `@for` or `@switch`, in the resources of an `@await`, in the expression of the `when` of a `@defer` or
- *   of a `@hydrate` or in the arguments of one of their triggers, in the arguments of a `@render`, or in the value of a
- *   `@let`.
+ *   event, in the condition of `@if`, `@else if`, `@for` or `@switch`, in the values of a `@case`, in the resources of an
+ *   `@await`, in the expression of the `when` of a `@defer` or of a `@hydrate` or in the arguments of one of their
+ *   triggers, in the arguments of a `@render`, or in the value of a `@let`.
  */
 export function getExpressionContext(source: string, offset: number, registry?: ExtensionRegistry): ExpressionContext | undefined {
   const before = source.slice(0, offset);
@@ -65,8 +65,9 @@ export function getExpressionContext(source: string, offset: number, registry?: 
       return closed && { kind: 'interpolation', span, source: `${head}${closed.closers} }${closed.after}` };
     }
 
-    case LexerState.FLOW_CONTROL_CONDITION: {
-      // The keyword (`@if`, `@else if`, `@for`, `@switch`, `@await`) is the last token, the condition starts after its `(`
+    case LexerState.FLOW_CONTROL_CONDITION:
+    case LexerState.CASE_FLOW_CONTROL_CONDITION: {
+      // The keyword (`@if`, `@else if`, `@for`, `@switch`, `@case`, `@await`) is the last token, the condition starts after its `(`
       const open = before.indexOf('(', lastToken!.span.end);
       // The condition of a `@for` starts with the name of its item, written before ` of ` (or the `;` of an iterable without item)
       const isForItem = lastToken!.type === TokenType.FOR && !/\sof\s|;/.test(before.slice(open + 1, span.start));
@@ -81,9 +82,9 @@ export function getExpressionContext(source: string, offset: number, registry?: 
         return undefined;
       }
 
-      // The condition is followed by its block, empty when not written yet
+      // The condition is followed by its block, empty when not written yet: a `@case` shares the one of the `@case` after it
       const { closers, after } = closed;
-      return { kind: 'condition', span, source: `${head}${closers})${/^\s*\{/.test(after) ? '' : ' {}'}${after}` };
+      return { kind: 'condition', span, source: `${head}${closers})${/^\s*(?:\{|@case\b)/.test(after) ? '' : ' {}'}${after}` };
     }
 
     case LexerState.RENDER: {
