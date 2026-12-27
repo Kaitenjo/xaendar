@@ -49,6 +49,20 @@ async function run(root: string, options?: PwaOptions, config: InlineConfig = {}
   };
 }
 
+/** The names of the options each `build` was given, before Vite 8 adds its own to them. */
+const bundlerOptions = vi.hoisted(() => new Array<string[]>());
+
+vi.mock('vite', async importOriginal => {
+  const vite = await importOriginal<typeof import('vite')>();
+  return {
+    ...vite,
+    build: (config: InlineConfig) => {
+      bundlerOptions.push(Object.keys(config.build ?? {}).filter(name => name.endsWith('Options')));
+      return vite.build(config);
+    }
+  };
+});
+
 describe('pwa', () => {
   it('writes a worker with the files the application needs, which the page registers', async () => {
     const { worker, read, printed } = await run(project());
@@ -59,6 +73,11 @@ describe('pwa', () => {
     expect(read(Object.keys(files)[0])).toContain('/service-worker.js');
     expect(read('index.html')).toContain('<link rel="manifest" href="/manifest.webmanifest">');
     expect(printed).toEqual([expect.stringMatching(/^\[pwa\] service-worker\.js stores 6 files \(\d+ kB\)/)]);
+  });
+
+  it('bundles the worker with the options Vite 6 and 7 read too', async () => {
+    await run(project());
+    expect(bundlerOptions.at(-1)).toEqual(['rollupOptions']);
   });
 
   it('names a version after its files and its worker', async () => {

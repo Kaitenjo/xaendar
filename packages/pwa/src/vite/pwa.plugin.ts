@@ -126,8 +126,8 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
         write: false,
         target: config.build.target,
         minify: config.build.minify,
-        // A classic script, which every browser with service workers runs
-        rolldownOptions: { input: ENTRY, treeshake: { moduleSideEffects: true }, output: { format: 'iife', codeSplitting: false } }
+        // A classic script, which every browser with service workers runs. The name Vite 6 and 7 read too: without it they bundle the page
+        rollupOptions: { input: ENTRY, treeshake: { moduleSideEffects: true }, output: { format: 'iife' } }
       }
     }) as Rolldown.RolldownOutput;
     return result.output[0].code;
