@@ -44,6 +44,29 @@ describe('generateElement', () => {
     await expect(run('<div #g-h></div>')).rejects.toThrow('\'-\' cannot be part of an element ref');
   });
 
+  it('writes the value of an <input> after its limits, a static one among the bindings when a limit is bound', async () => {
+    expect((await run('<input value="0.25" type="range" max="1" />')).constants).toEqual(['const input0$element = { tagName: \'input\', statics: [\'type\', \'range\', \'max\', \'1\', \'value\', \'0.25\'] };']);
+
+    const constants = (await run('<input value="150" max="{ max() }" type="range" />')).constants.join('\n');
+    expect(constants).toContain('statics: [\'type\', \'range\']');
+    expect(constants).toContain('attributes: [input0$max$binding, { name: \'value\', value: \'150\', setter: _setProperty }]');
+  });
+
+  it('writes the value of an <input> after the limits of its conditional bindings, nested ones included', async () => {
+    const constants = (await run('<input value="150" @if (a()) { max="200" } />')).constants.join('\n');
+    expect(constants).not.toContain('statics');
+    expect(constants.indexOf('\'max\'')).toBeLessThan(constants.indexOf('\'value\''));
+
+    const nested = (await run('<input @if (a()) { value="150" @if (b()) { max="200" } } />')).constants.join('\n');
+    expect(nested.indexOf('\'max\'')).toBeLessThan(nested.indexOf('\'value\''));
+  });
+
+  it('leaves the inputs of a directive in their order', async () => {
+    const properties = { value: new ComponentPropertyMetadata('value', undefined!, undefined!), max: new ComponentPropertyMetadata('max', undefined!, undefined!) };
+    const constants = (await run('<input @@slider(value="150" max="{ max() }") />', new GeneratorContext(cacheWith(properties)))).constants.join('\n');
+    expect(constants).toContain('attributes: [{ name: \'value\', value: \'150\', setter: _setInput }, input0$slider_max$binding]');
+  });
+
   it('generates a bare element as a constant of the module holding only its tag, without a function rendering its children', async () => {
     const { code, constants, functions, functionsToProcess } = await run('<div></div>');
 

@@ -29,6 +29,7 @@ import type { TemplateListenerCode } from '../../types/template-listener-code.ty
 import { appendBlockPosition, appendContainer, rendersBlock } from '../../utils/block-position/block-position.utils';
 import { resolveCaseValues } from '../../utils/case-values/case-values.utils';
 import { getElementIdentifier, isConstantExpression, joinVariables, resolveExpression, toStringLiteral } from '../../utils/generator/generator.utils';
+import { deferLateAttributes, orderLateAttributes } from '../../utils/late-attributes/late-attributes.utils';
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
 import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
 import { readScopeReference } from '../../utils/scope-reference/scope-reference.utils';
@@ -98,9 +99,10 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   const statics = shared || node.is || selector.includes('-') ? undefined : new Array<string>();
   // Its static `class` and `part` join them when no other source of the template writes them (see `stylingFlags`)
   const liftable = statics && !structural ? ~branchStyling(node.conditionalBindings) & 5 : 0;
-  const [attributes, written] = await mapBindings(node, elementOwner, selector, isCustomElement, false, false, shared, statics, liftable);
+  const bindings = deferLateAttributes(tagName, node);
+  const [attributes, written] = await mapBindings(bindings, elementOwner, selector, isCustomElement, false, false, shared, statics, liftable);
   const events = mapEvents(node.events, elementOwner);
-  const conditionalBindings = await mapConditionalBindings(node.conditionalBindings, elementOwner, selector, isCustomElement, false, shared);
+  const conditionalBindings = await mapConditionalBindings(bindings.conditionalBindings, elementOwner, selector, isCustomElement, false, shared);
   const directives = await mapDirectives(node.directives, elementOwner);
   const structuralDirectives = await mapStructuralDirectives(node.structuralDirectives, owner);
   const structuralConditionalBindings = await mapStructuralConditionalBindings(node.conditionalBindings, owner);
@@ -327,7 +329,10 @@ function declareElementExpression(owner: DescriptorOwner, role: string, expressi
  * The attributes of an element whose component or directives may write them too are flagged `shared` and collected,
  * so that the runtime merges them with the host attributes writing them (see `_prepareAttributes`).
  *
- * @param attributes - The attribute nodes to map onto the element or the directive.
+ * The attributes the browser reads with others of the element are written after them (see `orderLateAttributes`), a static
+ * one among the bindings when it waits for a bound one.
+ *
+ * @param declared - The attribute nodes to map onto the element or the directive.
  * @param owner - The element, which the functions of the expressions are named after.
  * @param target - The tag name of the element, or the selector of the directive as applied in templates (`@@selector`), the attributes are bound to.
  * @param isCustomElement - Whether the owner is a custom element.
@@ -341,14 +346,15 @@ function declareElementExpression(owner: DescriptorOwner, role: string, expressi
  * @returns The code of the descriptors, one per attribute.
  * @throws If the metadata of a directive property can't be resolved, or a two-way binding binds no input.
  */
-async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner, target: string, isCustomElement: boolean, isDirective: boolean, conditional: boolean, shared?: string[], statics?: string[]): Promise<string[]> {
+async function mapAttributes(declared: AttributeNode[], owner: DescriptorOwner, target: string, isCustomElement: boolean, isDirective: boolean, conditional: boolean, shared?: string[], statics?: string[]): Promise<string[]> {
   const mappedAttributes = new Array<string>();
   const { generatorContext } = owner;
+  const [attributes, afterBindings] = isDirective ? [declared, undefined] : orderLateAttributes(owner.tagName, declared);
   // Native elements have no metadata
   const metadata = attributes.length && (isCustomElement || isDirective) ? await generatorContext.cache?.getOrInsert(target) : undefined;
   for (let i = 0; i < attributes.length; i++) {
     const { name, value, twoWay, attribute } = attributes[i];
-    if (statics && typeof value === 'string') {
+    if (statics && typeof value === 'string' && !afterBindings?.has(attributes[i])) {
       statics.push(toStringLiteral(attribute ?? name), toStringLiteral(value));
       continue;
     }
@@ -983,9 +989,10 @@ function mapCondition(conditionalBinding: ConditionalBindingNode, index: number,
  * @returns The code of the descriptor of the branch.
  */
 async function mapBranch(branch: ConditionalBindingBranchNode, condition: string | undefined, owner: DescriptorOwner, target: string, isCustomElement: boolean, isDirective: boolean, shared: string[] | undefined): Promise<string> {
-  const { events, conditionalBindings, directives } = branch;
+  const bindings = isDirective ? branch : deferLateAttributes(owner.tagName, branch);
+  const { events, conditionalBindings, directives } = bindings;
   const members = condition ? [condition] : new Array<string>();
-  const [attributes, styling] = await mapBindings(branch, owner, target, isCustomElement, isDirective, true, shared);
+  const [attributes, styling] = await mapBindings(bindings, owner, target, isCustomElement, isDirective, true, shared);
   appendList(members, 'attributes', attributes);
   // A branch writing `class` or `style` is a source that comes and goes, merged by the state of the element
   if (styling) {

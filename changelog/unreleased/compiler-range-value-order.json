@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "An `<input type=\"range\">` a template creates in the browser now takes the `value` written, wherever `min`, `max` and `step` are written in the tag, bound or not, in an `@if` too: the value was limited to the range the input had at that moment (0 to 100), so `max=\"{ max() }\" value=\"150\"` showed and sent 100, unlike the same page rendered on the server. A limit and a value changing together are applied in the right order too.",
+  "it": "Un `<input type=\"range\">` che un template crea nel browser ora prende il `value` scritto, ovunque siano scritti nel tag `min`, `max` e `step`, in un binding o no, anche in un `@if`: il valore veniva limitato all'intervallo che l'input aveva in quel momento (da 0 a 100), quindi `max=\"{ max() }\" value=\"150\"` mostrava e inviava 100, a differenza della stessa pagina renderizzata dal server. Anche un limite e un valore che cambiano insieme vengono applicati nell'ordine giusto."
+}
