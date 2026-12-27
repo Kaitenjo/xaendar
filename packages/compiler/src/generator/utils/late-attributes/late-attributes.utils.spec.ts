@@ -24,6 +24,19 @@ describe('orderLateAttributes', () => {
     expect(order('<input value="{ v() }" type="range" title="t" />')).toEqual([['type', 'title', 'value'], []]);
   });
 
+  it('puts the srcset of an <img>, then its src, after what tells how to ask for the image', () => {
+    expect(order('<img src="/a" srcset="/b 2x" loading="lazy" alt="{ b() }" />')).toEqual([['loading', 'alt', 'srcset', 'src'], []]);
+    expect(order('<img src="/a" srcset="/b 9w" sizes="{ s() }" />')).toEqual([['sizes', 'srcset', 'src'], ['srcset', 'src']]);
+    expect(order('<img src="/a" srcset="{ b() }" />')).toEqual([['srcset', 'src'], ['src']]);
+    expect(order('<img src="/a" alt="{ b() }" />')).toEqual([['src', 'alt'], []]);
+  });
+
+  it('puts the href of an <image> of an SVG after its crossorigin', () => {
+    const [image] = parse('<svg><image href="/a" crossorigin="anonymous" /></svg>').children as ElementNode[];
+
+    expect(orderLateAttributes(image.tagName, image.attributes).map(names)).toEqual([['crossorigin', 'href'], []]);
+  });
+
   it('tells the ones waiting for a bound attribute', () => {
     expect(order('<input value="150" max="{ max() }" />')).toEqual([['max', 'value'], ['value']]);
   });
@@ -61,6 +74,15 @@ describe('deferLateAttributes', () => {
     const { attributes, conditionalBindings: [a, b, c] } = parse('<input title="t" @if (a) { value="150" } @if (b) { max="200" } @if (c) { lang="en" } />');
 
     expect(deferLateAttributes('input', { attributes, conditionalBindings: [a, b, c] })).toEqual({ attributes, conditionalBindings: [b, c, a] });
+  });
+
+  it('moves the srcset of an <img>, then its src, each one after what it waits for', () => {
+    const node = parse('<img src="/a" @if (a) { srcset="/b 9w" } @if (b) { sizes="10px" } />');
+    const { attributes, conditionalBindings: [sizes, srcset, src] } = deferLateAttributes('img', node);
+
+    expect(attributes).toEqual([]);
+    expect([sizes, srcset]).toEqual([node.conditionalBindings[1], node.conditionalBindings[0]]);
+    expect(src.branches[0].attributes).toEqual(node.attributes);
   });
 
   it('leaves as it is what waits for no conditional binding', () => {

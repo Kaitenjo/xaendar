@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "In Safari, an `<img src=\"…\" loading=\"lazy\">` a template creates in the browser no longer downloads its image at once, far from the window: `loading`, `referrerpolicy`, `crossorigin`, `sizes` and `srcset` now count wherever they are written in the tag, before or after `src`. Written after it, the first request sent the address of the page or the cookies those attributes hold back, and a `srcset` downloaded two images.",
+  "it": "In Safari, un `<img src=\"…\" loading=\"lazy\">` che un template crea nel browser non scarica più subito la sua immagine, lontana dalla finestra: `loading`, `referrerpolicy`, `crossorigin`, `sizes` e `srcset` ora valgono ovunque siano scritti nel tag, prima o dopo `src`. Scritti dopo, la prima richiesta mandava l'indirizzo della pagina o i cookie che quegli attributi trattengono, e un `srcset` scaricava due immagini."
+}
