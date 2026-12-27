@@ -584,6 +584,55 @@ describe('HttpClient on the server', () => {
     expect(settled).not.toHaveBeenCalled();
   });
 
+  it('never settles the reading of a body the end of the page aborts, nor of a clone, and rejects any other', async () => {
+    // An answer whose body never ends, as the ones of fetch rejecting its reading once the request is aborted
+    answer = request => new Response(new ReadableStream({
+      start(controller) {
+        request.signal.addEventListener('abort', () => controller.error(request.signal.reason));
+      }
+    }));
+    const page = new AbortController();
+    const client = await clientOf({ [PAGE]: pageOf({ signal: page.signal }) }, withServerOrigin('http://internal:8080'));
+    const settled = vi.fn();
+    const given = new AbortController();
+    const own = (await client.fetch('own', given.signal)).text();
+    given.abort(new Error('left'));
+    await expect(own).rejects.toThrow('left');
+    for (const name of ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text'] as const) {
+      const response = await client.fetch(name);
+      if (name === 'formData') {
+        response.headers.set('content-type', 'application/x-www-form-urlencoded');
+      }
+
+      const clone = response.clone();
+      response[name]().then(settled, settled);
+      clone[name]().then(settled, settled);
+    }
+
+    page.abort();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it('leaves out of a response the reading method the version of Node has not', async () => {
+    answer = () => Object.defineProperty(new Response('a'), 'bytes', { value: undefined });
+    const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    const response = await client.fetch('a');
+    expect(response.bytes).toBeUndefined();
+    await expect(response.text()).resolves.toBe('a');
+  });
+
+  it('gives the body of a response of fetch, and its status', async () => {
+    answer = () => new Response('{"id":1}', { status: 201 });
+    const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    const response = await client.fetch('a');
+    expect(response).toBeInstanceOf(Response);
+    expect(response.status).toBe(201);
+    await expect(response.clone().text()).resolves.toBe('{"id":1}');
+    await expect(response.json()).resolves.toEqual({ id: 1 });
+    await expect(response.text()).rejects.toThrow(TypeError);
+  });
+
   it('rejects the request its own signal aborts, or the server refuses, while the page goes on', async () => {
     answer = request => new Promise((_, reject) => {
       request.signal.addEventListener('abort', () => reject(request.signal.reason));

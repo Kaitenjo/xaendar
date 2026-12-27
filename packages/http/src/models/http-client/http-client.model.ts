@@ -30,6 +30,11 @@ const DEV_SERVER = Symbol.for('xaendar.devServer');
 const PAGE_REQUEST = 'x-xaendar-page';
 
 /**
+ * The methods of a response reading its body.
+ */
+const BODY_READERS = ['arrayBuffer', 'blob', 'bytes', 'formData', 'json', 'text'] as const;
+
+/**
  * Sends a prepared request (see {@link HttpClient}), for `httpResource`.
  */
 export const SEND = Symbol('send');
@@ -67,8 +72,8 @@ export type Sent = {
  * received them, and go with the requests that follow. For a page a shared cache may keep neither are forwarded, its HTML
  * showing everyone what a guest gets, and no cookie is added; asked for what is of the visitor before its route gives it
  * such a `Cache-Control` (by a guard, an initializer), the page is sent with `no-store`. The requests are aborted with the
- * page, and once the page is over (the root of its document disposed): their promises then never settle, as nothing is
- * left to read them.
+ * page, and once the page is over (the root of its document disposed): their promises, and the ones of the methods reading
+ * the body of a response, then never settle, as nothing is left to read them.
  *
  * @example
  * ```ts
@@ -112,7 +117,8 @@ export class HttpClient {
    * @returns A promise of the response, whatever its status; rejected when no response comes (the network, an abort).
    */
   public fetch(request: string | HttpRequest, signal?: AbortSignal): Promise<Response> {
-    return this._whilePage(this[SEND](prepareRequest(request), signal).then(responseOf));
+    const sent = this[SEND](prepareRequest(request), signal);
+    return this._whilePage(sent.then(SERVER ? ({ response }) => holdBody(response, answer => this._whilePage(answer)) : responseOf));
   }
 
   /**
@@ -354,6 +360,29 @@ function credentialsOf(request: Request, page: ServerPage, own: string | undefin
     exchanged,
     due: !!cookie && !request.headers.has('cookie') && exchanged
   };
+}
+
+/**
+ * Makes the methods reading the body of a response, and of its clones, give what the client gives of an answer on the
+ * server (see {@link HttpClient}): the body may end after the page, which aborts it, once the promise of the response is
+ * already fulfilled.
+ *
+ * @param response - The response.
+ * @param hold - Gives the promise to answer in place of the one reading the body.
+ * @returns The response.
+ */
+function holdBody(response: Response, hold: <Value>(answer: Promise<Value>) => Promise<Value>): Response {
+  for (const name of BODY_READERS) {
+    const read = response[name] as (() => Promise<unknown>) | undefined;
+    // `bytes` is not in every version of Node
+    if (read) {
+      Object.defineProperty(response, name, { configurable: true, writable: true, value: () => hold(read.call(response)) });
+    }
+  }
+
+  const { clone } = response;
+  Object.defineProperty(response, 'clone', { configurable: true, writable: true, value: () => holdBody(clone.call(response), hold) });
+  return response;
 }
 
 /**
