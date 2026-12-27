@@ -207,20 +207,18 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
       const pkgPath = resolve(dirName, 'package.json');
       const pkg: PackageJson = JSON.parse(readFileSync(pkgPath, 'utf-8'));
 
+      // No `import` condition, which `require()` does not match: Node loads an ES module with it too, so a CommonJS project,
+      // as the one of `npm init`, and Jest find the packages
       const exports: PackageJson.ExportConditions = {
         '.': {
-          import: {
-            types: `./dist/${fileName}.d.ts`,
-            default: `./dist/${fileName}.js`
-          }
+          types: `./dist/${fileName}.d.ts`,
+          default: `./dist/${fileName}.js`
         }
       };
       for (const entryPoint of Object.keys(secondaryEntryPoints)) {
         exports[`./${entryPoint}`] = {
-          import: {
-            types: `./dist/${entryPoint}.d.ts`,
-            default: `./dist/${entryPoint}.js`
-          }
+          types: `./dist/${entryPoint}.d.ts`,
+          default: `./dist/${entryPoint}.js`
         };
       }
 

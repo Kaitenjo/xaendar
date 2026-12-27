@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["common", "core", "internals", "signals", "ssr", "types"],
+  "en": "A CommonJS project, as the one `npm init` makes, can load the packages for the browser with `require()` (`@xaendar/signals`, `@xaendar/common`…), as Node does with any ES module: they were refused with `ERR_PACKAGE_PATH_NOT_EXPORTED`. Jest finds them too, once it transforms them (`transformIgnorePatterns: ['/node_modules/(?!@xaendar/)']`).",
+  "it": "Un progetto CommonJS, come quello creato da `npm init`, può caricare con `require()` i pacchetti per il browser (`@xaendar/signals`, `@xaendar/common`…), come Node fa con ogni modulo ES: prima erano rifiutati con `ERR_PACKAGE_PATH_NOT_EXPORTED`. Li trova anche Jest, se li trasforma (`transformIgnorePatterns: ['/node_modules/(?!@xaendar/)']`)."
+}
