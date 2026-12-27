@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
-import { NoArgsVoidFunction } from '@xaendar/types';
-import { SignalEqual } from '../../types/signal-equal.type';
+import { DIRTY } from '../../costants/computed-flags.constant';
 import { SignalOptions } from '../../types/signal-options.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
@@ -16,45 +15,33 @@ export class State<T = any> {
    *
    * Initialised to `initialValue` in the constructor and updated by `set`
    * whenever the new value is not equal to the current one according to
-   * `#equals`.
+   * `equals`.
    *
    * @internalSlot
    * @see Signal algorithms — 'Signal.State internal slots'
    */
   #value: T;
   /**
-   * The equality function used to determine whether a new value is
-   * meaningfully different from the current one.
+   * What the Signal was given when created besides its value, `undefined` when it was given nothing:
    *
-   * Called as `equals.call(signal, oldValue, newValue)`. If it returns
-   * `true` the signal is considered unchanged and no propagation occurs.
-   * Defaults to `Object.is` when not provided via options.
+   * - `equals` — the equality function used to determine whether a new value is meaningfully different from the current
+   *   one, called as `equals.call(signal, oldValue, newValue)`. If it returns `true` the signal is considered unchanged
+   *   and no propagation occurs. `Object.is` is used when it is not given.
+   * - `watched` — invoked (with `frozen = true`) the first time this Signal gains a sink — i.e. when it transitions from
+   *   un-observed to observed by at least one `Watcher` (directly or transitively).
+   * - `unwatched` — invoked (with `frozen = true`) when this Signal loses its last sink — i.e. when it transitions from
+   *   observed back to un-observed.
+   *
+   * N.B. Deliberate, to save memory: one field instead of three, since almost no Signal is given any of them. Do not
+   * give them a field each.
    *
    * @internalSlot
    * @see Signal algorithms — 'Signal.State internal slots'
    * @see Algorithm — 'Set Signal value'
-   */
-  #equals: SignalEqual<T>
-  /**
-   * Optional callback invoked (with `frozen = true`) the first time this
-   * Signal gains a sink — i.e. when it transitions from un-observed to
-   * observed by at least one `Watcher` (directly or transitively).
-   *
-   * @internalSlot
-   * @see Signal algorithms — 'Signal.State internal slots'
    * @see Method — `Signal.subtle.Watcher.prototype.watch`
-   */
-  #watched?: NoArgsVoidFunction;
-  /**
-   * Optional callback invoked (with `frozen = true`) when this Signal loses
-   * its last sink — i.e. when it transitions from observed back to
-   * un-observed.
-   *
-   * @internalSlot
-   * @see Signal algorithms — 'Signal.State internal slots'
    * @see Method — `Signal.subtle.Watcher.prototype.unwatch`
    */
-  #unwatched?: NoArgsVoidFunction;
+  #options: SignalOptions<T> | undefined;
   /**
    * The set of watched signals that directly depend on this one.
    *
@@ -130,9 +117,10 @@ export class State<T = any> {
    */
   constructor(initialValue: T, options?: SignalOptions<T>) {
     this.#value = initialValue;
-    this.#equals = options?.equals ?? Object.is;
-    this.#watched = options?.watched;
-    this.#unwatched = options?.unwatched;
+    // Copied, as the proposal reads them once: the object given may change, or be shared by other Signals
+    this.#options = options && (options.equals || options.watched || options.unwatched)
+      ? { equals: options.equals, watched: options.watched, unwatched: options.unwatched }
+      : undefined;
     this.#sinks = emptySmallSet();
     this.#changedAt = 0;
   }
@@ -186,7 +174,8 @@ export class State<T = any> {
       throw new Error('Cannot set value while signals are frozen');
     }
 
-    if (!this.#equals.call(this, this.#value, newValue)) {
+    const equals = this.#options?.equals;
+    if (!(equals ? equals.call(this, this.#value, newValue) : Object.is(this.#value, newValue))) {
       this.#value = newValue;
       this.#changedAt = ++GLOBAL_STATE.version;
       // A Watcher whose notify throws does not keep the next sinks from being told: its exception is thrown afterwards
@@ -211,10 +200,11 @@ export class State<T = any> {
     const empty = smallSetSize(this.#sinks) === 0;
     this.#sinks = addToSmallSet(this.#sinks, sink);
 
-    if (empty && this.#watched) {
+    const watched = this.#options?.watched;
+    if (empty && watched) {
       GLOBAL_STATE.frozen = true;
       try {
-        this.#watched();
+        watched.call(this);
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
         if (DEV_CODE && isDevMode()) {
@@ -247,10 +237,11 @@ export class State<T = any> {
 
     this.#sinks = deleteFromSmallSet(this.#sinks, sink);
 
-    if (!smallSetSize(this.#sinks) && this.#unwatched) {
+    const unwatched = this.#options?.unwatched;
+    if (!smallSetSize(this.#sinks) && unwatched) {
       GLOBAL_STATE.frozen = true;
       try {
-        this.#unwatched();
+        unwatched.call(this);
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
         if (DEV_CODE && isDevMode()) {
@@ -270,5 +261,5 @@ export class State<T = any> {
  * @param sink - The sink.
  */
 function markSinkDirty(sink: Computed<unknown> | Watcher): void {
-  sink instanceof Computed ? sink.setState('dirty', PRIVATE) : sink.notify(PRIVATE);
+  sink instanceof Computed ? sink.setState(DIRTY, PRIVATE) : sink.notify(PRIVATE);
 }

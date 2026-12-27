@@ -1,5 +1,6 @@
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, forEachInSmallSet, SmallSet, smallSetHas, smallSetSize, smallSetToArray } from '@xaendar/common';
 import { NoArgsVoidFunction } from '@xaendar/types';
+import { CHECKED, DIRTY } from '../../costants/computed-flags.constant';
 import { WatcherState } from '../../types/watcher-state.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
@@ -266,7 +267,7 @@ export class Watcher {
 function collectPending(signal: State<unknown> | Computed<unknown>, pending: Computed<unknown>[]): void {
   if (signal instanceof Computed) {
     const state = signal.getState(PRIVATE);
-    if (state === 'dirty' || state === 'checked') {
+    if (state === DIRTY || state === CHECKED) {
       pending.push(signal);
     }
   }

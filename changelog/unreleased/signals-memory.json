@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "signals"
+  ],
+  "en": "Signals, computeds and effects, the bindings of the templates included, take less memory: a page showing long lists keeps a smaller JavaScript heap.",
+  "it": "I signal, i computed e gli effect, binding dei template compresi, occupano meno memoria: una pagina che mostra lunghe liste mantiene un heap JavaScript più piccolo."
+}

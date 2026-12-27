@@ -1,0 +1,45 @@
+/**
+ * The bits of the flags of a `Computed` holding its state, one of {@link CLEAN}, {@link CHECKED}, {@link DIRTY} and
+ * {@link COMPUTING}: the staler its value, the greater the number.
+ */
+export const STATE_BITS = 0b11;
+
+/**
+ * The state `~clean~` of a `Computed`: its cached value is up to date.
+ */
+export const CLEAN = 0;
+
+/**
+ * The state `~checked~` of a `Computed`: a source of one of its sources changed, so its cached value may be stale or not.
+ */
+export const CHECKED = 1;
+
+/**
+ * The state `~dirty~` of a `Computed`: a source it read changed, or it was never evaluated.
+ */
+export const DIRTY = 2;
+
+/**
+ * The state `~computing~` of a `Computed`: its callback is running, so that reading it is a cycle.
+ */
+export const COMPUTING = 3;
+
+/**
+ * The flag of a `Computed` evaluated at least once: it holds the outcome of its last evaluation.
+ */
+export const EVALUATED = 1 << 2;
+
+/**
+ * The flag of a `Computed` whose last evaluation threw, in its callback or in its `equals`: its outcome is the exception.
+ */
+export const FAILED = 1 << 3;
+
+/**
+ * The flag of a stale `Computed` that told no sink it is: the first change reaching it does, as if it left `~clean~` then.
+ */
+export const ARMED = 1 << 4;
+
+/**
+ * The flag of a `Computed` told of a change while it was computing, which it could not take.
+ */
+export const CHANGED_WHILE_COMPUTING = 1 << 5;

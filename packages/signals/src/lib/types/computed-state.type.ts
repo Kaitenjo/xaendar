@@ -1,9 +1,6 @@
+import type { CHECKED, CLEAN, COMPUTING, DIRTY } from '../costants/computed-flags.constant';
+
 /**
- * Represents the state of a computed signal. 
- * The state can be one of the following:
- * - `dirty`: the computed signal is dirty and needs to be recomputed.
- * - `checked`: the computed signal is checked and needs to be recomputed.
- * - `computing`: the computed signal is currently being computed.
- * - `clean`: the computed signal is clean and does not need to be recomputed.
+ * The state of a `Computed`, a number kept in its flags.
  */
-export type ComputedState = 'dirty' | 'checked' | 'computing' | 'clean';
+export type ComputedState = typeof CLEAN | typeof CHECKED | typeof DIRTY | typeof COMPUTING;

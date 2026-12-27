@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { DIRTY } from '../../costants/computed-flags.constant';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE } from '../../utils/private-symbol/private-symbol';
@@ -106,7 +107,7 @@ describe('State', () => {
 
       state.set(2);
       expect(setStateSpy).toHaveBeenCalledOnce();
-      expect(setStateSpy).toHaveBeenCalledWith('dirty', PRIVATE);
+      expect(setStateSpy).toHaveBeenCalledWith(DIRTY, PRIVATE);
     });
 
     it('notifies multiple sinks', () => {
@@ -138,6 +139,16 @@ describe('State', () => {
       state.set(2);
 
       expect(equals).toHaveBeenCalledWith(1, 2);
+    });
+
+    it('reads its options once, when it is created', () => {
+      const options: { equals?: () => boolean } = { equals: () => true };
+      const state = new State(1, options);
+      options.equals = () => false;
+
+      state.set(2);
+
+      expect(state.get()).toBe(1);
     });
 
     it('calls equals bound to the signal instance', () => {
@@ -418,7 +429,7 @@ describe('State', () => {
 
       state.set(1);
       expect(watcher.notify).toHaveBeenCalledOnce();
-      expect(setStateSpy).toHaveBeenCalledWith('dirty', PRIVATE);
+      expect(setStateSpy).toHaveBeenCalledWith(DIRTY, PRIVATE);
     });
   });
 });

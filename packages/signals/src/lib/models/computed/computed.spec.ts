@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHECKED, CLEAN, COMPUTING, DIRTY } from '../../costants/computed-flags.constant';
 import { setDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { PRIVATE } from '../../utils/private-symbol/private-symbol';
@@ -24,7 +25,7 @@ describe('Computed', () => {
   describe('constructor', () => {
     it('starts in the dirty state', () => {
       const computed = new Computed(() => 1);
-      expect(computed.getState(PRIVATE)).toBe('dirty');
+      expect(computed.getState(PRIVATE)).toBe(DIRTY);
     });
 
     it('starts with no sources', () => {
@@ -190,7 +191,7 @@ describe('Computed', () => {
     it('throws on cyclic dependency', () => {
       // Force the computing state externally to simulate a cycle
       const computed = new Computed(() => 0);
-      computed.setState('computing', PRIVATE);
+      computed.setState(COMPUTING, PRIVATE);
       expect(() => computed.get()).toThrow('Circular dependency');
     });
 
@@ -209,7 +210,7 @@ describe('Computed', () => {
         computed.get();
         computed.get();
         expect(warnSpy).not.toHaveBeenCalled();
-        expect(computed.getState(PRIVATE)).toBe('clean');
+        expect(computed.getState(PRIVATE)).toBe(CLEAN);
       } finally {
         warnSpy.mockRestore();
         setDevMode(false);
@@ -334,7 +335,7 @@ describe('Computed', () => {
       const computed = new Computed(() => 1);
       computed.addSink(watcher, PRIVATE);
       computed.get();
-      expect(computed.getState(PRIVATE)).toBe('clean');
+      expect(computed.getState(PRIVATE)).toBe(CLEAN);
     });
   });
 
@@ -426,11 +427,11 @@ describe('Computed', () => {
       computed.addSink(makeMockWatcher(), PRIVATE);
       computed.get();
 
-      computed.setState('checked', PRIVATE);
+      computed.setState(CHECKED, PRIVATE);
 
       expect(computed.get()).toBe(1);
       expect(callback).toHaveBeenCalledTimes(2);
-      expect(computed.getState(PRIVATE)).toBe('clean');
+      expect(computed.getState(PRIVATE)).toBe(CLEAN);
     });
 
     it('skips re-evaluation of checked nodes whose sources did not change', () => {
@@ -511,30 +512,30 @@ describe('Computed', () => {
     it('rejects calls with wrong symbol', () => {
       const computed = new Computed(() => 1);
       expect(() => computed.getState(Symbol('x'))).toThrow();
-      expect(() => computed.setState('clean', Symbol('x'))).toThrow();
+      expect(() => computed.setState(CLEAN, Symbol('x'))).toThrow();
     });
 
     it('allows valid transitions: dirty → computing', () => {
       const computed = new Computed(() => 1);
-      computed.setState('computing', PRIVATE);
-      expect(computed.getState(PRIVATE)).toBe('computing');
+      computed.setState(COMPUTING, PRIVATE);
+      expect(computed.getState(PRIVATE)).toBe(COMPUTING);
     });
 
     it('allows checked → clean', () => {
       const computed = new Computed(() => 1);
       // Force to checked state via addSink path (simulated)
-      computed.setState('computing', PRIVATE);
-      computed.setState('clean', PRIVATE);    // computing → clean
-      computed.setState('checked', PRIVATE);  // clean → checked
-      computed.setState('clean', PRIVATE);    // checked → clean
-      expect(computed.getState(PRIVATE)).toBe('clean');
+      computed.setState(COMPUTING, PRIVATE);
+      computed.setState(CLEAN, PRIVATE);    // computing → clean
+      computed.setState(CHECKED, PRIVATE);  // clean → checked
+      computed.setState(CLEAN, PRIVATE);    // checked → clean
+      expect(computed.getState(PRIVATE)).toBe(CLEAN);
     });
 
     it('should log extra info is state transition is invalid', () => {
       setDevMode(true);
       const spy = vi.spyOn(console, 'warn');
       const computed = new Computed(() => 1);
-      computed.setState('clean', PRIVATE)
+      computed.setState(CLEAN, PRIVATE)
       expect(spy).toHaveBeenCalledTimes(2);
       expect(spy).toHaveBeenNthCalledWith(1, 'Invalid state transition from dirty to clean in Computed Signal')
       setDevMode(false);
@@ -555,13 +556,13 @@ describe('Computed', () => {
       b.set(2);
       expect(outer.get()).toBe(4);
       const computing = new Computed(() => 1);
-      computing.setState('computing', PRIVATE);
-      computing.setState('dirty', PRIVATE);
-      computing.setState('checked', PRIVATE);
-      computing.setState('checked', PRIVATE);
+      computing.setState(COMPUTING, PRIVATE);
+      computing.setState(DIRTY, PRIVATE);
+      computing.setState(CHECKED, PRIVATE);
+      computing.setState(CHECKED, PRIVATE);
 
       expect(spy).not.toHaveBeenCalled();
-      expect(computing.getState(PRIVATE)).toBe('computing');
+      expect(computing.getState(PRIVATE)).toBe(COMPUTING);
       watcher.unwatch(outer);
       setDevMode(false);
     });
@@ -570,8 +571,8 @@ describe('Computed', () => {
       setDevMode(false);
       const spy = vi.spyOn(console, 'warn');
       const computed = new Computed(() => 1);
-      computed.setState('clean', PRIVATE);
-      expect(computed.getState(PRIVATE)).toBe('dirty');
+      computed.setState(CLEAN, PRIVATE);
+      expect(computed.getState(PRIVATE)).toBe(DIRTY);
       expect(spy).not.toHaveBeenCalled();
       spy.mockRestore();
     });
@@ -874,7 +875,7 @@ describe('Computed', () => {
       outer.get();
 
       watcher.watch(outer);
-      expect(outer.getState(PRIVATE)).toBe('checked');
+      expect(outer.getState(PRIVATE)).toBe(CHECKED);
       expect(watcher.getPending()).toEqual([outer]);
       expect(outer.get()).toBe('a');
       expect(outerCallback).toHaveBeenCalledOnce();
@@ -914,7 +915,7 @@ describe('Computed', () => {
       inner.get();
 
       watcher.watch(computed);
-      expect(computed.getState(PRIVATE)).toBe('dirty');
+      expect(computed.getState(PRIVATE)).toBe(DIRTY);
       expect(computed.get()).toBe(2);
     });
 
@@ -926,8 +927,8 @@ describe('Computed', () => {
       const outer = new Computed<unknown>(() => inner.get());
 
       inner.addSink(outer, PRIVATE);
-      expect(inner.getState(PRIVATE)).toBe('dirty');
-      expect(outer.getState(PRIVATE)).toBe('dirty');
+      expect(inner.getState(PRIVATE)).toBe(DIRTY);
+      expect(outer.getState(PRIVATE)).toBe(DIRTY);
     });
 
     it('keeps its value, once watched, when no State changed since it was evaluated without sinks', () => {
@@ -1116,7 +1117,7 @@ describe('Computed', () => {
       outer.get();
 
       state.set(2);
-      expect(inner.getState(PRIVATE)).toBe('dirty');
+      expect(inner.getState(PRIVATE)).toBe(DIRTY);
     });
   });
 
@@ -1150,10 +1151,10 @@ describe('Computed', () => {
       computed2.get();
 
       state.set(5); // b re-evaluates to 1 (same) → c should stay clean, w NOT notified
-      expect(computed2.getState(PRIVATE)).toBe('checked'); // lazy: non ancora rivalutato
+      expect(computed2.getState(PRIVATE)).toBe(CHECKED); // lazy: non ancora rivalutato
 
       computed2.get();
-      expect(computed2.getState(PRIVATE)).toBe('clean');
+      expect(computed2.getState(PRIVATE)).toBe(CLEAN);
       expect(computed2.get()).toBe(11);
     });
 
@@ -1187,10 +1188,10 @@ describe('Computed', () => {
       // propagateClean fires but top still has right as dirty → stays checked
       left.get();
 
-      expect(left.getState(PRIVATE)).toBe('clean');
-      expect(right.getState(PRIVATE)).toBe('dirty');
+      expect(left.getState(PRIVATE)).toBe(CLEAN);
+      expect(right.getState(PRIVATE)).toBe(DIRTY);
       // top is checked but NOT promoted to clean because right is still dirty
-      expect(top.getState(PRIVATE)).toBe('checked');
+      expect(top.getState(PRIVATE)).toBe(CHECKED);
     });
 
 
@@ -1225,7 +1226,7 @@ describe('Computed', () => {
 
       state.set(2);
 
-      expect(computed.getState(PRIVATE)).toBe('dirty');
+      expect(computed.getState(PRIVATE)).toBe(DIRTY);
     });
 
     it('indirect Computed sink (sink of sink) becomes ~checked~ after set(), not ~dirty~', () => {
@@ -1239,8 +1240,8 @@ describe('Computed', () => {
 
       state.set(2);
 
-      expect(direct.getState(PRIVATE)).toBe('dirty');
-      expect(indirect.getState(PRIVATE)).toBe('checked'); // NOT dirty
+      expect(direct.getState(PRIVATE)).toBe(DIRTY);
+      expect(indirect.getState(PRIVATE)).toBe(CHECKED); // NOT dirty
     });
 
 
@@ -1261,9 +1262,9 @@ describe('Computed', () => {
 
       state.set(2);
 
-      expect(left.getState(PRIVATE)).toBe('dirty');
-      expect(right.getState(PRIVATE)).toBe('dirty');
-      expect(top.getState(PRIVATE)).toBe('checked'); // indirect → checked, not dirty
+      expect(left.getState(PRIVATE)).toBe(DIRTY);
+      expect(right.getState(PRIVATE)).toBe(DIRTY);
+      expect(top.getState(PRIVATE)).toBe(CHECKED); // indirect → checked, not dirty
     });
 
     it('diamond graph: all nodes are ~clean~ after top.get()', () => {
@@ -1281,9 +1282,9 @@ describe('Computed', () => {
       state.set(2);
       top.get(); // triggers full re-evaluation
 
-      expect(left.getState(PRIVATE)).toBe('clean');
-      expect(right.getState(PRIVATE)).toBe('clean');
-      expect(top.getState(PRIVATE)).toBe('clean');
+      expect(left.getState(PRIVATE)).toBe(CLEAN);
+      expect(right.getState(PRIVATE)).toBe(CLEAN);
+      expect(top.getState(PRIVATE)).toBe(CLEAN);
     });
 
     it('diamond graph: each node is evaluated exactly once after a single set()', () => {
@@ -1331,7 +1332,7 @@ describe('Computed', () => {
       sink.get();
       // The write of its own run does not run it again
       expect(seen).toEqual([0, 5]);
-      expect(sink.getState(PRIVATE)).toBe('clean');
+      expect(sink.getState(PRIVATE)).toBe(CLEAN);
 
       vi.mocked(watcher.notify).mockClear();
       items.set([1, 2, 3, 4, 5, 6]);
@@ -1408,11 +1409,11 @@ describe('Computed', () => {
       top.addSink(watcher, PRIVATE);
 
       state.set(5); // middle still returns 1 → top should NOT be notified
-      expect(top.getState(PRIVATE)).toBe('checked');
+      expect(top.getState(PRIVATE)).toBe(CHECKED);
 
       top.get();
       expect(watcher.notify).toHaveBeenCalledTimes(1);
-      expect(top.getState(PRIVATE)).toBe('clean');
+      expect(top.getState(PRIVATE)).toBe(CLEAN);
     });
 
     it('three-level chain propagates dirty/checked correctly', () => {
@@ -1429,8 +1430,8 @@ describe('Computed', () => {
 
       a.set(2);
 
-      expect(b.getState(PRIVATE)).toBe('dirty');
-      expect(c.getState(PRIVATE)).toBe('checked');
+      expect(b.getState(PRIVATE)).toBe(DIRTY);
+      expect(c.getState(PRIVATE)).toBe(CHECKED);
       expect(watcher.notify).toHaveBeenCalledWith(PRIVATE);
     });
   });

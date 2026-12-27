@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { addToSmallSet, deleteFromSmallSet, emptySmallSet, findInSmallSet, forEachInSmallSet, smallSetHas, smallSetSize, smallSetToArray, type SmallSet } from '@xaendar/common';
+import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CLEAN, COMPUTING, DIRTY, EVALUATED, FAILED, STATE_BITS } from '../../costants/computed-flags.constant';
+import { ComparedCallback } from '../../types/compared-callback.type';
 import { ComputedState } from '../../types/computed-state.type';
-import { SignalEqual } from '../../types/signal-equal.type';
 import { SignalOptions } from '../../types/signal-options.type';
 import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { forEachSettled } from '../../utils/for-each-settled/for-each-settled';
@@ -11,11 +12,21 @@ import { State } from '../state/state';
 import { Watcher } from '../watcher/watcher';
 
 /**
+ * The names of the states of a Computed, in the order of their numbers, for what dev mode logs.
+ */
+const STATE_NAMES = ['clean', 'checked', 'dirty', 'computing'];
+
+/**
  * A read-only Signal whose value is derived lazily from other Signals.
  *
  * The value is recomputed only when explicitly read and only if one or more
  * of its (recursive) dependencies have changed since the last evaluation.
  * The result is cached and reused until the Signal becomes stale again.
+ *
+ * N.B. Deliberate, to save memory: every binding of a page is one of these. What an evaluation leaves is in the bits of one
+ * number, the exception it threw in the place of the value, and only a Signal given an `equals` keeps it. The private
+ * methods are static, since V8 gives every instance of a class with private instance methods a slot more. Do not add a
+ * field, nor a private instance method.
  *
  * @template T The type of the computed value.
  *
@@ -23,63 +34,16 @@ import { Watcher } from '../watcher/watcher';
  */
 export class Computed<T = any> {
   /**
-   * The Computed marked `~dirty~` when they became live, a source having changed while they were not: they told no sink
-   * yet, so that the first change reaching them while they are still stale does (see `addSink`), as it does for a
-   * Computed leaving `~clean~`.
-   *
-   * N.B. Deliberate, to save memory: a set of the few Computed in this case, which a Watcher starts watching after they
-   * went stale, instead of a flag in every Computed. Do not add a field for it.
-   */
-  static readonly #unnotified = new WeakSet<Computed>();
-  /**
-   * The number of Computed added to {@link #unnotified} and not taken out yet, so that an evaluation looks the set up
-   * only while it may hold one.
-   */
-  static #unnotifiedCount = 0;
-  /**
-   * The Computed told of a change while they were computing, which they could not take: a source left stale by it
-   * would tell no sink of its next changes (see `#computeValue`).
-   *
-   * N.B. Deliberate, to save memory, as {@link #unnotified}: a set of the few Computed in this case. Do not add a field.
-   */
-  static readonly #changedWhileComputing = new WeakSet<Computed>();
-  /**
-   * The number of Computed added to {@link #changedWhileComputing} and not taken out yet.
-   */
-  static #changedWhileComputingCount = 0;
-  /**
-   * The current value of the signal.
-   *
-   * Uninitialised (`!`) until the first evaluation. After that, holds the
-   * return value of the last evaluation of `#callback` that didn't throw.
+   * The outcome of the last evaluation: the value `#callback` returned, left as it is by one `equals` finds equal, or,
+   * while {@link FAILED}, the exception thrown, `undefined` included. Meaningful once {@link EVALUATED}.
    *
    * @internalSlot
    * @see Signal algorithms — "Signal.Computed internal slots"
    */
-  #value!: T;
+  #outcome: unknown;
   /**
-   * Flag to prevent an emit to the sinks of the signal
-   * during the first evaluation
-   *
-   * @internalSlot
-   */
-  #hasValue: boolean;
-  /**
-   * Whether the last evaluation threw, either in `#callback` or in `#equals`.
-   * Kept apart from `#error` because anything can be thrown, `undefined` included.
-   *
-   * @internalSlot
-   */
-  #hasError: boolean;
-  /**
-   * The exception thrown by the last evaluation, meaningful only while
-   * `#hasError` is `true`.
-   *
-   * @internalSlot
-   */
-  #error: unknown;
-  /**
-   * The current evaluation state of this Signal.
+   * The state of this Signal in the first two bits ({@link STATE_BITS}), then what its evaluations and the changes of its
+   * sources left ({@link EVALUATED}, {@link FAILED}, {@link ARMED}, {@link CHANGED_WHILE_COMPUTING}).
    *
    * - `~dirty~`     — value is known to be stale or has never been evaluated.
    * - `~checked~`   — an indirect source changed; may or may not be stale.
@@ -89,7 +53,7 @@ export class Computed<T = any> {
    * @internalSlot
    * @see Signal algorithms — "Signal.Computed State machine"
    */
-  #state: ComputedState;
+  #flags: number;
   /**
    * The ordered set of Signals read during the last evaluation of
    * `#callback`. Cleared and rebuilt on every re-evaluation so that
@@ -169,22 +133,6 @@ export class Computed<T = any> {
     return smallSetSize(this.#sinks) !== 0;
   }
   /**
-   * The equality function used to determine whether a newly computed value
-   * is meaningfully different from the previously cached one.
-   *
-   * Called as `equals.call(computed, oldValue, newValue)`. Returns `true` if
-   * the values are considered equal, in which case no downstream propagation
-   * occurs. Defaults to `Object.is` when not provided via options.
-   *
-   * If this function throws, the exception is cached as the Signal's value
-   * and the outcome is treated as `~dirty~`.
-   *
-   * @internalSlot
-   * @see Signal algorithms — "Signal.Computed internal slots"
-   * @see Algorithm — "Set Signal value"
-   */
-  #equals: SignalEqual<T>;
-  /**
    * The pure function that produces this Signal's value. Evaluated lazily
    * whenever the Signal is read while in a `~dirty~` or `~checked~` state.
    *
@@ -192,10 +140,17 @@ export class Computed<T = any> {
    * internal methods (e.g. `addSource`) are accessible if needed.
    * Any exception thrown by this function is caught, cached and rethrown by `get()`.
    *
+   * A Signal given an `equals` holds it together with the function: the equality function used to determine whether a
+   * newly computed value is meaningfully different from the previously cached one, called as
+   * `equals.call(computed, oldValue, newValue)`. It returns `true` if the values are considered equal, in which case no
+   * downstream propagation occurs; an exception it throws is cached as the Signal's outcome, treated as `~dirty~`. The
+   * others compare with `Object.is`.
+   *
    * @internalSlot
    * @see Signal algorithms — "Signal.Computed internal slots"
+   * @see Algorithm — "Set Signal value"
    */
-  #callback: (this: Computed<T>) => T;
+  #callback: ((this: Computed) => unknown) | ComparedCallback;
   /**
    * The value of `GLOBAL_STATE.version` at the end of the last evaluation.
    *
@@ -227,13 +182,10 @@ export class Computed<T = any> {
    * @see Signal algorithms — "Signal.Computed Constructor"
    */
   constructor(cb: (this: Computed<T>) => T, options?: Pick<SignalOptions<T>, 'equals'>) {
-    this.#callback = cb;
-    this.#equals = options?.equals ?? Object.is;
+    this.#callback = options?.equals ? { callback: cb, equals: options.equals } : cb;
     this.#sources = emptySmallSet();
     this.#sinks = emptySmallSet();
-    this.#state = 'dirty';
-    this.#hasValue = false;
-    this.#hasError = false;
+    this.#flags = DIRTY;
     this.#version = GLOBAL_STATE.version;
     this.#changedAt = this.#version;
   }
@@ -250,7 +202,7 @@ export class Computed<T = any> {
    * then re-checks upward until this Signal is `~clean~`.
    *
    * @returns The current computed value.
-   * @throws The exception thrown by the last evaluation, either by `#callback` or by `#equals`.
+   * @throws The exception thrown by the last evaluation, either by the callback or by `equals`.
    * @throws If `frozen` is `true`.
    * @throws If the Signal is in the `~computing~` state (cyclic dependency).
    *
@@ -261,11 +213,11 @@ export class Computed<T = any> {
       throw new Error('Cannot get value of a Computed signal while the global state is frozen');
     }
 
-    if (this.#state === 'computing') {
+    if ((this.#flags & STATE_BITS) === COMPUTING) {
       throw new Error('Circular dependency detected while computing a Computed signal');
     }
 
-    this.#refresh();
+    Computed.#refresh(this);
 
     /*
       Recorded once the value is up to date: when an outer live Computed reads this one for the first time, this one
@@ -273,18 +225,20 @@ export class Computed<T = any> {
     */
     GLOBAL_STATE.computing?.addSource(this, PRIVATE);
 
-    if (this.#hasError) {
-      throw this.#error;
+    if (this.#flags & FAILED) {
+      throw this.#outcome;
     }
 
-    return this.#value;
+    return this.#outcome as T;
   }
 
   /**
-   * Brings the cached value up to date, evaluating `#callback` when it is stale (see {@link get}).
+   * Brings the cached value of a Computed up to date, evaluating its `#callback` when it is stale (see {@link get}).
+   *
+   * @param computed - The Computed.
    */
-  #refresh(): void {
-    if (smallSetSize(this.#sinks) === 0) {
+  static #refresh(computed: Computed): void {
+    if (smallSetSize(computed.#sinks) === 0) {
       /*
         Without sinks it is not told about the changes of its sources, so it looks at them once a State changed since
         its last evaluation (the global version is another), in the order it read them, and is evaluated again when one
@@ -294,16 +248,16 @@ export class Computed<T = any> {
         exponentially, at the first read of a graph
       */
       const { version } = GLOBAL_STATE;
-      if (!this.#hasValue || this.#state !== 'clean' || this.#version !== version && (this.#hasError || findInSmallSet(this.#sources, Computed.#hasChanged, this))) {
-        this.setState('dirty', PRIVATE);
-        this.#computeValue();
+      if ((computed.#flags & (EVALUATED | STATE_BITS)) !== EVALUATED || computed.#version !== version && (computed.#flags & FAILED || findInSmallSet(computed.#sources, Computed.#hasChanged, computed))) {
+        computed.setState(DIRTY, PRIVATE);
+        Computed.#computeValue(computed);
       } else {
-        this.#version = version;
+        computed.#version = version;
       }
-    } else if (this.#state === 'dirty' || this.#state === 'checked') {
-      while (this.#state === 'dirty' || this.#state === 'checked') {
-        const deepest = this.#findDeepestStale();
-        deepest.#computeValue();
+    } else {
+      // ~computing~, it never gets here: reading it is a cycle
+      while ((computed.#flags & STATE_BITS) !== CLEAN) {
+        Computed.#computeValue(Computed.#findDeepestStale(computed));
       }
     }
   }
@@ -344,7 +298,7 @@ export class Computed<T = any> {
    */
   public getState(symbol: symbol): ComputedState {
     assertPrivateContext(symbol);
-    return this.#state;
+    return (this.#flags & STATE_BITS) as ComputedState;
   }
 
   /**
@@ -360,57 +314,41 @@ export class Computed<T = any> {
    */
   public setState(newState: ComputedState, symbol: symbol): void {
     assertPrivateContext(symbol);
+    const state = this.#flags & STATE_BITS;
 
-    // Marked stale when it became live, it told no sink yet: the first change reaching it does (see `addSink`)
-    const notifies = (newState === 'dirty' || newState === 'checked') && Computed.#takeUnnotified(this);
+    if (newState === CLEAN || newState === COMPUTING) {
+      if (DEV_CODE && !isValidTransition(state, newState)) {
+        if (isDevMode()) {
+          console.warn(`Invalid state transition from ${STATE_NAMES[state]} to ${STATE_NAMES[newState]} in Computed Signal`);
+          console.warn(new Error().stack)
+        }
+        return;
+      }
+
+      this.#flags = this.#flags & ~STATE_BITS | newState;
+      return;
+    }
+
+    /*
+      A source changed while this Signal computes: its run is not done again. A State tells the next change by itself, a
+      Computed left stale must be made to (see `#computeValue`)
+    */
+    if (state === COMPUTING) {
+      if (newState === CHECKED) {
+        this.#flags |= CHANGED_WHILE_COMPUTING;
+      }
+      return;
+    }
 
     /*
       The state changes before the sinks are told: a Watcher whose notify throws does not keep this Signal, nor the next
-      sinks, from the change, its exception thrown once every sink is told
+      sinks, from the change, its exception thrown once every sink is told. A ~dirty~ Signal stays ~dirty~ when another
+      source changes, telling its sinks only when it told them nothing yet
     */
-    // ~dirty~ and told now, it stays ~dirty~
-    const changed = !(notifies && this.#state === 'dirty') && this.#changeState(newState);
-    if (changed || notifies) {
+    if (newState > state || this.#flags & ARMED) {
+      this.#flags = this.#flags & ~(STATE_BITS | ARMED) | Math.max(state, newState);
       forEachSettled(this.#sinks, Computed.#markSinkChecked, undefined);
     }
-  }
-
-  /**
-   * Moves this Signal to a new evaluation state, when the transition is allowed (see {@link setState}).
-   *
-   * @param newState - The target state.
-   * @returns `true` when this Signal became `~dirty~` or `~checked~`, and its sinks are to be told.
-   */
-  #changeState(newState: ComputedState): boolean {
-    if (this.#state === newState) {
-      return false;
-    }
-
-    // A source changed while this Signal computes: its run is not done again, but the source must tell the next change
-    if (this.#state === 'computing' && newState === 'checked' && !Computed.#changedWhileComputing.has(this)) {
-      Computed.#changedWhileComputing.add(this);
-      Computed.#changedWhileComputingCount++;
-      return false;
-    }
-
-    /*
-      Ordinary, so passed over silently: a ~dirty~ Signal stays ~dirty~ when another source changes, and a ~computing~
-      one evaluates again only once its run is done, a source written by the run itself telling the next change
-    */
-    if (this.#state === 'dirty' && newState === 'checked' || this.#state === 'computing' && newState !== 'clean') {
-      return false;
-    }
-
-    if (DEV_CODE && !isValidTransition(this.#state, newState)) {
-      if (isDevMode()) {
-        console.warn(`Invalid state transition from ${this.#state} to ${newState} in Computed Signal`);
-        console.warn(new Error().stack)
-      }
-      return false;
-    }
-
-    this.#state = newState;
-    return newState === 'dirty' || newState === 'checked';
   }
 
   /**
@@ -426,8 +364,7 @@ export class Computed<T = any> {
    * sinks once, and a later change of its sources, finding it already stale,
    * notifies nobody. It leaves `~clean~` only when a source changed, or may
    * have, while it had no sinks: `#callback` is not run here. A `Watcher` sink finds it in `getPending`, and is notified
-   * by the next change of a source, as if this Signal left `~clean~` then (see
-   * {@link #unnotified}).
+   * by the next change of a source, as if this Signal left `~clean~` then (see {@link ARMED}).
    *
    * @param sink - The dependent node to register.
    * @param symbol - Private access symbol; rejects calls from outside the library.
@@ -438,16 +375,14 @@ export class Computed<T = any> {
     if (smallSetSize(this.#sinks) === 0) {
       // Without sinks it missed the changes of its sources: a State changed since its last evaluation may have made it
       // stale, which its sources tell once they are live too
-      const missed = this.#state === 'clean' && this.#version !== GLOBAL_STATE.version;
+      const missed = (this.#flags & STATE_BITS) === CLEAN && this.#version !== GLOBAL_STATE.version;
       if (missed) {
-        this.#state = 'dirty';
-        Computed.#unnotified.add(this);
-        Computed.#unnotifiedCount++;
+        this.#flags |= DIRTY | ARMED;
       }
 
       forEachInSmallSet(this.#sources, Computed.#linkSource, this);
       if (missed) {
-        this.#settleMissed();
+        Computed.#settleMissed(this);
       }
     }
 
@@ -455,30 +390,31 @@ export class Computed<T = any> {
       The sink read the value this Signal had: left ~clean~ on a stale Signal, it would keep that value, never told of the
       next changes, which stop here (a computed read, then written by the code its reader runs before being watched)
     */
-    if (this.#state !== 'clean' && sink instanceof Computed && sink.#state === 'clean') {
-      sink.setState('checked', PRIVATE);
+    if (Computed.#isNotClean(this) && sink instanceof Computed && !Computed.#isNotClean(sink)) {
+      sink.setState(CHECKED, PRIVATE);
     }
 
     this.#sinks = addToSmallSet(this.#sinks, sink);
   }
 
   /**
-   * Gives this Signal, marked `~dirty~` as it becomes live, the state its sources tell: `~dirty~` when one changed since
+   * Gives a Computed, marked `~dirty~` as it becomes live, the state its sources tell: `~dirty~` when one changed since
    * its last evaluation or when that one threw (see {@link #refresh}), `~checked~` when one is stale itself, else `~clean~` again.
+   *
+   * @param computed - The Computed.
    */
-  #settleMissed(): void {
-    if (this.#hasError || findInSmallSet(this.#sources, Computed.#changedMeanwhile, this)) {
+  static #settleMissed(computed: Computed): void {
+    if (computed.#flags & FAILED || findInSmallSet(computed.#sources, Computed.#changedMeanwhile, computed)) {
       return;
     }
 
-    if (findInSmallSet(this.#sources, Computed.#isNotClean, undefined)) {
-      this.#state = 'checked';
+    if (findInSmallSet(computed.#sources, Computed.#isNotClean, undefined)) {
+      computed.#flags = computed.#flags & ~STATE_BITS | CHECKED;
       return;
     }
 
-    Computed.#takeUnnotified(this);
-    this.#state = 'clean';
-    this.#version = GLOBAL_STATE.version;
+    computed.#flags &= ~(STATE_BITS | ARMED);
+    computed.#version = GLOBAL_STATE.version;
   }
 
   /**
@@ -518,25 +454,26 @@ export class Computed<T = any> {
    * its subtree is guaranteed to be up-to-date, and stops at a `~dirty~` one,
    * evaluated itself: it reads again only the sources it still needs.
    *
-   * @returns The deepest stale `Computed` found, or `node` itself if none of
-   *   its sources are stale.
+   * @param computed - The stale `Computed` the search starts from.
+   * @returns The deepest stale `Computed` found, or `computed` itself if none
+   *   of its sources are stale.
    */
-  #findDeepestStale(): Computed {
+  static #findDeepestStale(computed: Computed): Computed {
     /*
       ~dirty~, a source it read changed value: it is evaluated itself, as the reference polyfill does, reading again only
       the sources it still needs. Its other stale sources evaluated first ran even when the change made them unread (a
       guard excluding them), with a state their callback may not expect
     */
-    if (this.#state === 'dirty') {
-      return this;
+    if ((computed.#flags & STATE_BITS) === DIRTY) {
+      return computed;
     }
 
-    const unclearNode = findInSmallSet(this.#sources, Computed.#isStale, undefined) as Computed | undefined;
-    return unclearNode ? unclearNode.#findDeepestStale() : this;
+    const unclearNode = findInSmallSet(computed.#sources, Computed.#isStale, undefined) as Computed | undefined;
+    return unclearNode ? Computed.#findDeepestStale(unclearNode) : computed;
   }
 
   /**
-   * Executes `#callback` to recompute this Signal's value.
+   * Executes the `#callback` of a Computed to recompute its value.
    *
    * Implements the "recalculate dirty computed Signal" algorithm:
    * 1. Starts collecting the sources again, keeping the previous ones aside.
@@ -549,43 +486,44 @@ export class Computed<T = any> {
    * 7. Propagates `~dirty~` to sinks (or attempts `~clean~` if value unchanged),
    *    except after the first evaluation, as no sink observed a previous value.
    *
+   * @param computed - The Computed.
    * @see Signal algorithms — "Algorithm: recalculate dirty computed Signal"
    */
-  #computeValue(): void {
+  static #computeValue(computed: Computed): void {
+    // Evaluated, it is no longer stale: a change reaching it is told as usual
+    computed.#flags &= ~ARMED;
     /*
       The sources are collected again, without unlinking the previous ones first: a source read by both evaluations
       keeps this Signal as a sink, so it is not unwatched and watched again at every evaluation. The evaluation is
       expected to read as many sources as the previous one, so that a Signal reading many of them starts with a Set
     */
-    // Evaluated, it is no longer stale: a change reaching it is told as usual
-    Computed.#takeUnnotified(this);
-    const previousSources = this.#sources;
-    this.#sources = emptySmallSet(smallSetSize(previousSources));
+    const previousSources = computed.#sources;
+    computed.#sources = emptySmallSet(smallSetSize(previousSources));
     // Whether it is a sink of the previous sources, whatever the evaluation does to its own sinks
-    const live = smallSetSize(this.#sinks) !== 0;
+    const live = smallSetSize(computed.#sinks) !== 0;
 
-    this.setState('computing', PRIVATE);
+    computed.setState(COMPUTING, PRIVATE);
     /*
       N.B. Deliberate: the computation it interrupts is kept in a local and put back by an assignment, never by a call.
       A stack overflow in deeply nested computations would also overflow a call in the `finally`, leaving this Signal
       the active computation for good: every Signal read afterwards, in any later request, would become its source
     */
     const interrupted = GLOBAL_STATE.computing;
-    GLOBAL_STATE.computing = this;
+    GLOBAL_STATE.computing = computed;
 
-    let newValue!: T;
-    let error: unknown;
+    let outcome: unknown;
     let thrown = false;
 
     try {
-      newValue = this.#callback.call(this);
+      const callback = computed.#callback;
+      outcome = typeof callback === 'function' ? callback.call(computed) : callback.callback.call(computed);
     } catch (err) {
       // This log is not present in the TC39 spec, could be removed in next versions
       if (DEV_CODE && isDevMode()) {
         console.error('Error thrown while computing a Computed signal:', err);
       }
       thrown = true;
-      error = err;
+      outcome = err;
     } finally {
       GLOBAL_STATE.computing = interrupted;
     }
@@ -601,44 +539,44 @@ export class Computed<T = any> {
     if (live) {
       // An `unwatched` callback throwing leaves the evaluation to end: ~computing~ for good, every later read was a cycle
       try {
-        forEachSettled(previousSources, smallSetSize(this.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, this);
+        forEachSettled(previousSources, smallSetSize(computed.#sinks) ? Computed.#unlinkSourceNotRead : Computed.#unlinkSource, computed);
       } catch (err) {
         unlinkFailed = true;
         unlinkError = err;
       }
     }
-    this.#version = GLOBAL_STATE.version;
-    if (Computed.#changedWhileComputingCount && Computed.#changedWhileComputing.delete(this)) {
-      Computed.#changedWhileComputingCount--;
+    computed.#version = GLOBAL_STATE.version;
+    if (computed.#flags & CHANGED_WHILE_COMPUTING) {
+      computed.#flags &= ~CHANGED_WHILE_COMPUTING;
       /*
         A Computed source made stale by a write of the evaluation (an effect writing a State it reads through a Computed)
         told this Signal, which was computing and kept its outcome: stale, it would tell no sink of the next changes, and
         this Signal would never run again. It tells the next one, as when it became live stale
       */
-      forEachInSmallSet(this.#sources, Computed.#rearmStale, undefined);
+      forEachInSmallSet(computed.#sources, Computed.#armStale, undefined);
     }
 
-    const outcome = thrown ? this.#setError(error) : this.#setValue(newValue);
-    if (outcome === 'dirty') {
-      this.#changedAt = this.#version;
+    const changed = Computed.#setOutcome(computed, outcome, thrown);
+    if (changed) {
+      computed.#changedAt = computed.#version;
     }
 
-    this.setState('clean', PRIVATE);
+    computed.setState(CLEAN, PRIVATE);
 
     /*
       Nothing observed a value before the first evaluation: the only sinks are the Computed reading it
       or a Watcher that started watching before reading it, so the outcome is not propagated
     */
-    if (!this.#hasValue) {
-      this.#hasValue = true;
-    } else if (outcome === 'dirty') {
+    if (!(computed.#flags & EVALUATED)) {
+      computed.#flags |= EVALUATED;
+    } else if (changed) {
       /*
         Watchers are skipped: they were already notified when this Signal left ~clean~,
         notifying them again from a recalculation would schedule a run with nothing pending
       */
-      forEachSettled(this.#sinks, Computed.#markSinkDirty, undefined);
+      forEachSettled(computed.#sinks, Computed.#markSinkDirty, undefined);
     } else {
-      this.#propagateClean();
+      Computed.#propagateClean(computed);
     }
 
     // Thrown once the evaluation is over: the value is computed, and read without evaluating again
@@ -650,61 +588,50 @@ export class Computed<T = any> {
   /**
    * Implements the "set Signal value" algorithm.
    *
-   * Compares the new value against the cached one using `#equals`. If equal,
-   * returns `~clean~` and leaves `#value` untouched. Otherwise updates
-   * `#value` and returns `~dirty~`.
+   * Compares the value just produced with the one held, using `equals`. If equal, the one held is left untouched;
+   * otherwise it is replaced. An exception, thrown by the callback or by `equals` itself, is held in the place of the
+   * value, to be rethrown by `get()` until a later evaluation succeeds. `equals` is skipped when an exception is given or
+   * held, and when nothing is held yet.
    *
-   * `#equals` is skipped when no value is cached yet, or an exception is. If `#equals`
-   * itself throws, its exception is cached instead (see `#setError`).
-   *
-   * @param newValue - The value produced by `#callback`.
-   * @returns `~clean~` if the value is unchanged, `~dirty~` otherwise.
+   * @param computed - The Computed.
+   * @param outcome - The value the callback returned, or the exception it threw.
+   * @param thrown - Whether `outcome` is an exception.
+   * @returns `true` when the outcome held changed, which makes the sinks `~dirty~`.
    *
    * @see Signal algorithms — "Set Signal value algorithm"
    */
-  #setValue(newValue: T): 'clean' | 'dirty' {
-    try {
-      if (this.#hasValue && !this.#hasError && this.#equals.call(this, this.#value, newValue)) {
-        return 'clean';
+  static #setOutcome(computed: Computed, outcome: unknown, thrown: boolean): boolean {
+    if (!thrown && (computed.#flags & (EVALUATED | FAILED)) === EVALUATED) {
+      const callback = computed.#callback;
+      try {
+        if (typeof callback === 'function' ? Object.is(computed.#outcome, outcome) : callback.equals.call(computed, computed.#outcome, outcome)) {
+          return false;
+        }
+      } catch (err) {
+        thrown = true;
+        outcome = err;
       }
-    } catch (err) {
-      return this.#setError(err);
     }
 
-    this.#value = newValue;
-    this.#hasError = false;
-    this.#error = undefined;
-    return 'dirty';
-  }
-
-  /**
-   * Caches an exception thrown by `#callback` or by `#equals`, to be rethrown
-   * by `get()` until a later evaluation succeeds. The outcome is always
-   * `~dirty~`, without calling `#equals`.
-   *
-   * @param error - The exception to cache.
-   * @returns `~dirty~`.
-   */
-  #setError(error: unknown): 'dirty' {
-    this.#hasError = true;
-    this.#error = error;
-    return 'dirty';
+    computed.#outcome = outcome;
+    computed.#flags = thrown ? computed.#flags | FAILED : computed.#flags & ~FAILED;
+    return true;
   }
 
   /**
    * Recursively marks `~checked~` sinks as `~clean~` when all of their
    * immediate sources are already `~clean~`.
    *
-   * Called after a recalculation that produced an unchanged value (`~clean~`
-   * outcome from `#setValue`). Propagates the clean signal upward through
+   * Called after a recalculation that produced an unchanged value. Propagates the clean signal upward through
    * the graph so that Computed nodes that were only transitively dirty — and
    * whose dependencies have not actually changed — are not needlessly
    * re-evaluated on the next read.
    *
+   * @param computed - The Computed `~clean~` again.
    * @see Signal algorithms — "Algorithm: recalculate dirty computed Signal"
    */
-  #propagateClean(): void {
-    forEachInSmallSet(this.#sinks, Computed.#cleanSink, undefined);
+  static #propagateClean(computed: Computed): void {
+    forEachInSmallSet(computed.#sinks, Computed.#cleanSink, undefined);
   }
 
   /**
@@ -714,10 +641,9 @@ export class Computed<T = any> {
    * @param sink - The sink.
    */
   static #cleanSink(sink: Computed<unknown> | Watcher): void {
-    if (sink instanceof Computed && sink.#state === 'checked' && !findInSmallSet(sink.#sources, Computed.#isNotClean, undefined)) {
-      Computed.#takeUnnotified(sink);
-      sink.#state = 'clean';
-      sink.#propagateClean();
+    if (sink instanceof Computed && (sink.#flags & STATE_BITS) === CHECKED && !findInSmallSet(sink.#sources, Computed.#isNotClean, undefined)) {
+      sink.#flags &= ~(STATE_BITS | ARMED);
+      Computed.#propagateClean(sink);
     }
   }
 
@@ -728,7 +654,7 @@ export class Computed<T = any> {
    * @returns `true` when it is.
    */
   static #isNotClean(source: State<unknown> | Computed<unknown>): boolean {
-    return source instanceof Computed && source.#state !== 'clean';
+    return source instanceof Computed && (source.#flags & STATE_BITS) !== CLEAN;
   }
 
   /**
@@ -752,11 +678,11 @@ export class Computed<T = any> {
    */
   static #hasChanged(source: State<unknown> | Computed<unknown>, computed: Computed<any>): boolean {
     if (source instanceof Computed) {
-      if (source.#state === 'computing') {
+      if ((source.#flags & STATE_BITS) === COMPUTING) {
         return true;
       }
 
-      source.#refresh();
+      Computed.#refresh(source);
     }
 
     return Computed.#changedMeanwhile(source, computed);
@@ -769,7 +695,12 @@ export class Computed<T = any> {
    * @returns `true` when it is.
    */
   static #isStale(source: State<unknown> | Computed<unknown>): boolean {
-    return source instanceof Computed && (source.#state === 'dirty' || source.#state === 'checked');
+    if (!(source instanceof Computed)) {
+      return false;
+    }
+
+    const state = source.#flags & STATE_BITS;
+    return state === DIRTY || state === CHECKED;
   }
 
   /**
@@ -779,7 +710,7 @@ export class Computed<T = any> {
    * @param sink - The sink.
    */
   static #markSinkChecked(sink: Computed<unknown> | Watcher): void {
-    sink instanceof Computed ? sink.setState('checked', PRIVATE) : sink.notify(PRIVATE);
+    sink instanceof Computed ? sink.setState(CHECKED, PRIVATE) : sink.notify(PRIVATE);
   }
 
   /**
@@ -789,35 +720,19 @@ export class Computed<T = any> {
    */
   static #markSinkDirty(sink: Computed<unknown> | Watcher): void {
     if (sink instanceof Computed) {
-      sink.setState('dirty', PRIVATE);
+      sink.setState(DIRTY, PRIVATE);
     }
   }
 
   /**
-   * Puts a Computed source left stale in {@link #unnotified}, so that the next change reaching it tells its sinks.
+   * Makes a Computed source left stale tell its sinks of the next change reaching it (see {@link ARMED}).
    *
    * @param source - The source.
    */
-  static #rearmStale(source: State<unknown> | Computed<unknown>): void {
-    if (Computed.#isStale(source) && !Computed.#unnotified.has(source as Computed)) {
-      Computed.#unnotified.add(source as Computed);
-      Computed.#unnotifiedCount++;
+  static #armStale(source: State<unknown> | Computed<unknown>): void {
+    if (Computed.#isStale(source)) {
+      (source as Computed).#flags |= ARMED;
     }
-  }
-
-  /**
-   * Takes a Computed out of {@link #unnotified}.
-   *
-   * @param computed - The Computed.
-   * @returns `true` when it was there: it told no sink yet.
-   */
-  static #takeUnnotified(computed: Computed): boolean {
-    if (!Computed.#unnotifiedCount || !Computed.#unnotified.delete(computed)) {
-      return false;
-    }
-
-    Computed.#unnotifiedCount--;
-    return true;
   }
 
   /**
@@ -858,26 +773,18 @@ export class Computed<T = any> {
 }
 
 /**
- * Tells whether a Computed may go from a state to another one. A `~checked~` one computes too, which the proposal does not
- * have: the stale source it waits for is computing and reads it back, a cycle its callback finds, once.
+ * Tells whether a Computed may start computing, or become `~clean~`, from a state: it computes only when it is not
+ * `~clean~`, and a `~dirty~` one is not `~clean~` before it does. A `~checked~` one computes too, which the proposal does
+ * not have: the stale source it waits for is computing and reads it back, a cycle its callback finds, once.
  *
  * N.B. Deliberate: a function of the module, not a private method, which a bundler keeps with its class: a build for
  * production leaves it out with the check calling it.
  *
  * @param from - The state the Computed has.
- * @param to - Another state.
+ * @param to - The state asked for.
  * @returns `true` when it may.
  * @see Signal algorithms — "Signal.Computed State machine"
  */
-function isValidTransition(from: ComputedState, to: ComputedState): boolean {
-  switch (from) {
-    case 'checked':
-      return to !== 'checked';
-    case 'clean':
-      return to === 'checked' || to === 'dirty';
-    case 'dirty':
-      return to === 'computing';
-    case 'computing':
-      return to === 'clean';
-  }
+function isValidTransition(from: number, to: typeof CLEAN | typeof COMPUTING): boolean {
+  return to === COMPUTING ? from !== CLEAN : from !== DIRTY;
 }
