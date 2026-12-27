@@ -10,6 +10,7 @@ import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
+import { distanceTo, trailOf } from '../../utils/trail/trail.utils';
 import { firstValues } from '../../utils/query/query.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
@@ -147,7 +148,7 @@ export function guarded(Base: typeof Router): typeof Router {
             return undefined;
           }
 
-          const finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) }));
+          const finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) }), navigation);
           return finished.then(ignore, (error: unknown) => {
             if (!isCancellation(error)) {
               throw error;
@@ -217,6 +218,26 @@ export function guarded(Base: typeof Router): typeof Router {
       }
 
       return false;
+    }
+
+    /**
+     * Takes the URL back to the one of the page shown, by a move in the history in a private window of Safari 26 too,
+     * whose Navigation API knows no entry to go back to: to replace the entry of the page refused would leave that page
+     * out of the history, the next move back skipping it.
+     *
+     * @returns A promise fulfilled once over, superseded included.
+     */
+    protected override async _revert(): Promise<void> {
+      if (this._untracked) {
+        const { urls, index } = trailOf(this._navigation!, this._untracked);
+        const distance = distanceTo(urls, this._state.get().href, index, 1);
+        if (distance) {
+          await this._goBack(distance);
+          return;
+        }
+      }
+
+      await super._revert();
     }
 
     /**
@@ -308,13 +329,13 @@ export function guarded(Base: typeof Router): typeof Router {
 
           const navigation = this._navigation!;
           const info = new Passed(result, ticket?.viewTransition, ticket?.keepScroll);
-          let finished: Promise<NavigationHistoryEntry>;
+          let finished: Promise<unknown>;
           if (result.redirected) {
-            finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info }));
+            finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info }), navigation);
           } else if (type === 'reload') {
             finished = finishedOf(navigation.reload({ state: result.data, info }));
           } else {
-            finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: type === 'replace' ? 'replace' : 'push', info }));
+            finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: type === 'replace' ? 'replace' : 'push', info }), navigation);
           }
 
           finished.then(

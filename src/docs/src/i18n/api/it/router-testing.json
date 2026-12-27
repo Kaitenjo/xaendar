@@ -21,6 +21,7 @@
       "index": "<p>L’indice della voce corrente in <code>history</code>.</p>",
       "intercepted": "<p>Le opzioni dell’ultima intercettazione: <code>focusReset</code> e <code>scroll</code>, come le chiede il router.</p>",
       "scrolls": "<p>Gli URL delle navigazioni il cui <code>event.scroll()</code> è stato eseguito, in ordine: dove il router ha lasciato scorrere il browser.</p>",
+      "transition": "<p>La navigazione intercettata in corso, con il suo <code>navigationType</code> e la voce che lascia (<code>from</code>), <code>null</code> se non ce n’è: quando finisce parte l’evento <code>navigatesuccess</code>.</p>",
       "currentEntry": "<p>La voce corrente, con <code>url</code>, <code>key</code>, <code>index</code> e <code>getState()</code>.</p>",
       "canGoBack": "<p>Se una voce precede quella corrente, come lo dice la Navigation API.</p>",
       "entries": "<p>Le voci della cronologia come le dà la Navigation API, ognuna con <code>url</code>, <code>key</code>, <code>index</code> e <code>getState()</code>.</p>",

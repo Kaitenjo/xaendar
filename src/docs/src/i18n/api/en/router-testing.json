@@ -21,6 +21,7 @@
       "index": "<p>The index of the current entry in <code>history</code>.</p>",
       "intercepted": "<p>The options of the last interception: <code>focusReset</code> and <code>scroll</code>, as the router asks for them.</p>",
       "scrolls": "<p>The URLs of the navigations whose <code>event.scroll()</code> ran, in order: where the router let the browser scroll.</p>",
+      "transition": "<p>The navigation intercepted in progress, with its <code>navigationType</code> and the entry it leaves (<code>from</code>), <code>null</code> for none: once it ends, <code>navigatesuccess</code> is dispatched.</p>",
       "currentEntry": "<p>The current entry, with its <code>url</code>, <code>key</code>, <code>index</code> and <code>getState()</code>.</p>",
       "canGoBack": "<p>Whether an entry precedes the current one, as the Navigation API tells it.</p>",
       "entries": "<p>The entries of the history as the Navigation API gives them, each with its <code>url</code>, <code>key</code>, <code>index</code> and <code>getState()</code>.</p>",

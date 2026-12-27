@@ -1,5 +1,6 @@
-import type { Router } from '../../models/router/router.model';
+import { finishedOf, ignore, type Router } from '../../models/router/router.model';
 import type { RouteTarget } from '../../types/route-path.type';
+import { trailOf } from '../trail/trail.utils';
 
 /**
  * Finds the history entry before the current one when it is a page of the application.
@@ -10,8 +11,12 @@ import type { RouteTarget } from '../../types/route-path.type';
  */
 function previous(router: Router): Navigation | undefined {
   const navigation = (globalThis as { navigation?: Navigation }).navigation;
-  const index = navigation?.currentEntry?.index ?? 0;
-  const url = index > 0 ? navigation!.entries()[index - 1].url : null;
+  if (!navigation?.currentEntry) {
+    return undefined;
+  }
+
+  const { urls, index } = trailOf(navigation, router['_untracked']);
+  const url = urls[index - 1];
   if (!url) {
     return undefined;
   }
@@ -59,9 +64,13 @@ export function back<const Target extends string = '/'>(router: Router, fallback
     return false;
   }
 
-  const { committed, finished } = navigation.back();
-  // a guard keeping the page, or a newer navigation, rejects them: the browser reports a rejection nobody handles
-  committed!.catch(() => undefined);
-  finished!.catch(() => undefined);
+  if (router['_untracked']) {
+    // the Navigation API does not know the page before
+    history.back();
+    return true;
+  }
+
+  // a guard keeping the page, or a newer navigation, rejects it: the browser reports a rejection nobody handles
+  finishedOf(navigation.back()).catch(ignore);
   return true;
 }

@@ -738,8 +738,9 @@ describe('Router guards', () => {
     });
 
     it('takes back a refused move once more, with history.go, when traverseTo does not', async () => {
-      const router = await startEditing(async () => false);
-      const go = vi.spyOn(history, 'go').mockImplementation(() => {});
+      let answer: GuardResult | Promise<GuardResult> = false;
+      const router = await startEditing(async () => answer);
+      const go = vi.spyOn(history, 'go').mockImplementation(delta => void setTimeout(() => navigation.traverse(navigation.index + delta!)));
       const reverts: unknown[] = [];
       navigation.addEventListener('navigate', event => {
         if ((event as NavigateEvent).info && ((event as NavigateEvent).info as { revert?: boolean }).revert) {
@@ -753,8 +754,36 @@ describe('Router guards', () => {
       await flush();
       expect(reverts).toHaveLength(1);
       expect(go).toHaveBeenCalledExactlyOnceWith(1);
+      expect(navigation.index).toBe(1);
       expect(router.path()).toBe('/edit');
       expect(entries()).toEqual(['/', '/edit']);
+      // the page stays as it is, its focus included
+      expect(navigation.intercepted).toEqual({ focusReset: 'manual', scroll: 'manual' });
+      expect(router.navigating()).toBeNull();
+
+      // the next one too, over only once the URL is back: the browser would reset the focus
+      const ends = vi.fn();
+      navigation.addEventListener('navigatesuccess', ends);
+      navigation.traverse(0);
+      await flush();
+      await flush();
+      expect(reverts).toHaveLength(1);
+      expect(go).toHaveBeenCalledTimes(2);
+      expect(navigation.index).toBe(1);
+      expect(navigation.intercepted).toEqual({ focusReset: 'manual', scroll: 'manual' });
+      expect(ends).toHaveBeenCalledOnce();
+
+      // the reader going forward again stops the guarding, as any navigation
+      const leaving = deferred<GuardResult>();
+      answer = leaving.promise;
+      navigation.traverse(0);
+      await flush();
+      navigation.traverse(1);
+      leaving.resolve('/other');
+      await flush();
+      await flush();
+      expect(router.path()).toBe('/edit');
+      expect(navigation.index).toBe(1);
     });
 
     it('ignores the answer of a move guarded another navigation supersedes', async () => {

@@ -19,6 +19,7 @@ import type { Route } from '../../types/route.type';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { PageResponse } from '../../types/page-response.type';
 import type { ServerPage } from '../../types/server-page.type';
+import type { Untracked } from '../../types/untracked.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 
@@ -436,12 +437,27 @@ export function ignore(): void {
  *
  * N.B. The lib of TypeScript types the promises as optional, which the Navigation API always gives.
  *
+ * N.B. In a private window of Safari 26 they never fulfil for a `navigate` inside the document (see {@link Untracked}):
+ * its end is then the `navigatesuccess` event, which the browser fires right before `finished` everywhere else. Only for
+ * a navigation the router intercepted, which `transition` tells: the event is never the one of a navigation prevented,
+ * or of a document loading (a file downloaded, which leaves the page where it is).
+ *
  * @param result - The promises of the navigation.
+ * @param navigation - The Navigation API of the document, for a `navigate`.
  * @returns The promise of its end.
  */
-export function finishedOf(result: NavigationResult): Promise<NavigationHistoryEntry> {
+export function finishedOf(result: NavigationResult, navigation?: Navigation): Promise<unknown> {
   result.committed!.catch(ignore);
-  return result.finished!;
+  if (!navigation?.transition) {
+    return result.finished!;
+  }
+
+  const finished = new Promise((resolve, reject) => {
+    navigation.addEventListener('navigatesuccess', resolve, { once: true });
+    result.finished!.then(resolve, reject);
+  });
+  finished.catch(ignore);
+  return finished;
 }
 
 /**
@@ -822,6 +838,18 @@ export class Router {
    * @internal
    */
   protected _lost: string | undefined;
+  /**
+   * Whether `history.go` was asked for the page shown (see `_goBack`), its event still to come.
+   *
+   * @internal
+   */
+  protected _returning = false;
+  /**
+   * The navigations the Navigation API did not follow, `undefined` while it follows them.
+   *
+   * @internal
+   */
+  protected _untracked: Untracked | undefined;
   /**
    * Whether the last navigation is one the browser loads another document for: a move in the history would stop it.
    *
@@ -1212,7 +1240,7 @@ export class Router {
       state: options.data,
       info: ticket,
       history: options.replace ? 'replace' : 'auto'
-    }));
+    }), navigation);
     if (ticket.deferred) {
       return ticket.promise;
     }
@@ -1425,9 +1453,9 @@ export class Router {
    * @internal
    */
   protected _onNavigate(event: NavigateEvent): void {
-    // a move back asked for a page left since is a navigation as any
-    if (event.info === REVERT && (event.navigationType !== 'traverse' || event.destination.key === this._entry)) {
+    if (this._isReturn(event)) {
       // the page stays, with what was asked of the router since
+      this._untracked?.moves.push([event.navigationType, event.destination.url]);
       event.intercept({ focusReset: 'manual', scroll: 'manual' });
       return;
     }
@@ -1470,6 +1498,36 @@ export class Router {
 
 
   /**
+   * Tells whether a navigation is the one `_revert` asked for, taking the URL back to the one of the page shown: a move
+   * back to a page left since is a navigation as any. The one of `history.go` carries no `info`.
+   *
+   * @param event - The event of the navigation.
+   * @returns Whether it is.
+   * @internal
+   */
+  protected _isReturn(event: NavigateEvent): boolean {
+    const { destination, info, navigationType } = event;
+    const asked = info === REVERT || (this._returning && navigationType === 'traverse');
+    this._returning = false;
+    return asked && (navigationType !== 'traverse' || (this._untracked ? destination.url === this._state.get().href : destination.key === this._entry));
+  }
+
+  /**
+   * Notes a navigation the Navigation API does not follow, and every one after it: it leaves the entry of a `push` or
+   * of a `replace` out, and gives a move in the history no key.
+   *
+   * @param event - The event of the navigation, which the browser made.
+   * @param href - Its destination.
+   * @internal
+   */
+  protected _track({ navigationType, destination, signal }: NavigateEvent, href: string): void {
+    const from = this._navigation?.currentEntry;
+    if (from && (this._untracked || (!signal.aborted && (navigationType === 'traverse' ? !destination.key : from.url !== href)))) {
+      (this._untracked ??= { from, moves: [] }).moves.push([navigationType, href]);
+    }
+  }
+
+  /**
    * Ends the navigation in progress, which the browser or its guarding aborted: the page shown stays, with its URL.
    *
    * @internal
@@ -1509,7 +1567,7 @@ export class Router {
   protected _isAstray(): boolean {
     const entry = this._navigation?.currentEntry;
     const state = this._state.get();
-    return !!entry && state !== INITIAL_STATE && (entry.key !== this._entry || entry.url !== state.href);
+    return !!entry && state !== INITIAL_STATE && (entry.key !== this._entry || (this._untracked ? location.href : entry.url) !== state.href);
   }
 
   /**
@@ -1530,14 +1588,27 @@ export class Router {
     if (!shown) {
       const { href, data } = this._state.get();
       this._entry = key;
-      await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT })).catch(ignore);
+      await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT }), navigation).catch(ignore);
     } else if (entry === this._lost) {
-      history.go(shown.index - index);
+      await this._goBack(shown.index - index);
     } else {
       await finishedOf(navigation.traverseTo(shown.key, { info: REVERT })).catch(() => {
         this._lost = entry;
       });
     }
+  }
+
+  /**
+   * Takes the URL back to the one of the page shown with `history.go`.
+   *
+   * @param distance - How far its entry is from the current one.
+   * @returns A promise fulfilled once over: with the navigation superseding it, if one does.
+   * @internal
+   */
+  protected _goBack(distance: number): Promise<unknown> {
+    this._returning = true;
+    history.go(distance);
+    return new Promise(resolve => this._navigation!.addEventListener('navigatesuccess', resolve, { once: true }));
   }
 
   /**
@@ -1613,6 +1684,7 @@ export class Router {
    * @internal
    */
   protected async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<void> {
+    this._track(event, url.href);
     if (event.navigationType === 'traverse') {
       await nextTask();
     }

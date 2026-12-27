@@ -437,6 +437,7 @@ describe('Router', () => {
         loaded();
         expect(await outcome).toBe('cancelled');
         await flush();
+        await flush();
         expect(entries()).toEqual(['> /users/1', '/slow']);
       });
 
@@ -465,6 +466,7 @@ describe('Router', () => {
         navigation.index--;
         loaded();
         expect(await outcome).toBe('cancelled');
+        await flush();
         await flush();
         expect(entries()).toEqual(['> /users/1', '/slow']);
       });

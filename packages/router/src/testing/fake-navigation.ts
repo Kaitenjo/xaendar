@@ -69,6 +69,10 @@ export class FakeNavigation extends EventTarget {
    */
   public scrolls: string[] = [];
   /**
+   * The navigation intercepted in progress, `null` for none. Once it ends, `navigatesuccess` is dispatched.
+   */
+  public transition: Pick<NavigationTransition, 'navigationType' | 'from'> | null = null;
+  /**
    * The count of the keys given.
    */
   private _keys = 0;
@@ -200,6 +204,8 @@ export class FakeNavigation extends EventTarget {
   public dispatch(url: string, init: FakeNavigateInit): NavigationResult {
     this._running?.abort(new DOMException('Superseded', 'AbortError'));
     const controller = this._running = new AbortController();
+    this.transition = null;
+    let intercepted = false;
     const handlers: (() => Promise<void>)[] = [];
     let over = false;
     const traverse = init.navigationType === 'traverse';
@@ -223,6 +229,7 @@ export class FakeNavigation extends EventTarget {
       },
       intercept: (options: FakeInterceptOptions = {}) => {
         this.intercepted = options;
+        intercepted = true;
         if (options.handler) {
           handlers.push(options.handler);
         }
@@ -242,6 +249,10 @@ export class FakeNavigation extends EventTarget {
       return { committed: aborted, finished: aborted };
     }
 
+    if (intercepted) {
+      this.transition = { navigationType: init.navigationType, from: this.currentEntry };
+    }
+
     if (init.navigationType === 'push') {
       this.history.splice(++this.index, Infinity, { url, state: init.state, key: this._key() });
     } else if (traverse) {
@@ -252,12 +263,15 @@ export class FakeNavigation extends EventTarget {
       this.history[this.index] = { url, state: init.state, key, id: init.navigationType === 'replace' ? `id-${this._ids++}` : id };
     }
 
-    const finished = Promise.all(handlers.map(handler => handler())).then(() => {
+    // superseded, it is rejected at once, whatever its handlers wait for
+    const superseded = new Promise<never>((_, reject) => controller.signal.addEventListener('abort', () => reject(controller.signal.reason)));
+    const finished = Promise.race([superseded, Promise.all(handlers.map(handler => handler())).then(() => {
       over = true;
-      if (controller.signal.aborted) {
-        throw controller.signal.reason;
+      if (intercepted && !controller.signal.aborted) {
+        this.transition = null;
+        this.dispatchEvent(new Event('navigatesuccess'));
       }
-    });
+    })]);
     finished.catch(() => undefined);
     return { committed: Promise.resolve(this.currentEntry), finished: finished as unknown as Promise<NavigationHistoryEntry> };
   }

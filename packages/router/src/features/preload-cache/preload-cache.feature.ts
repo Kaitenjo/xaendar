@@ -60,7 +60,8 @@ function caching(Base: typeof Router): typeof Router {
         }
       }
 
-      if (first || !entry) {
+      // without entries of its own (see `Untracked`), a page would give its values to another one
+      if (first || !entry || this._untracked) {
         return;
       }
 
@@ -140,7 +141,8 @@ const PRELOAD_CACHE: RouterFeature = { order: 10, extend: caching };
  * `refresh()` preload again, `refresh()` also forgetting the values of the other entries: call it after a login or a
  * logout, so that no page shows the values of the previous user going back. A route below one that preloads again
  * preloads again too. The first page of the document, whose values may come from the server, is never kept. Values
- * stay in the memory of the tab, for the entries the history holds.
+ * stay in the memory of the tab, for the entries the history holds. In a private window of Safari 26, which does not
+ * tell the entries apart, every move preloads again.
  *
  * @returns The feature, for `provideRouter`.
  * @example
