@@ -1,3 +1,4 @@
+import { _setReactivityHost, type _ReactivityHost } from '@xaendar/reactivity';
 import { ServerCustomElementRegistry } from '../server-custom-element-registry/server-custom-element-registry';
 import { ServerHTMLElement } from '../server-html-element/server-html-element';
 
@@ -58,6 +59,12 @@ function removePreviousDom(): void {
 }
 
 /**
+ * The host of the signals outside of the render of a page: nothing reacts on a server, so no effect ever runs, nor a
+ * resource, which is one.
+ */
+const IDLE_HOST: _ReactivityHost = { effect: () => () => undefined };
+
+/**
  * Installs the server DOM: the globals `HTMLElement` and `customElements` the modules of the components need when they
  * are evaluated, since a component extends `HTMLElement` and `@WebComponent` defines it in `customElements`,
  * `CustomElementRegistry`, which the scopes construct (see `createScope`), and the
@@ -70,6 +77,11 @@ function removePreviousDom(): void {
  * installed the server DOM: they would share the elements and what the packages keep on `globalThis`, and the pages of
  * the second would get the services and the routes of the first. The dev server and the tests evaluate the packages of
  * the same application again, and go on.
+ *
+ * Without a `document`, neither of a browser nor of the tests, it also keeps `effect()`, `watch()` and `resource()` from
+ * running, the ones of a module as it is imported included: a value loaded once would be the one of every visitor, and
+ * an effect would run where the page it is written for does not exist. The render of a page puts its own runtime in
+ * place while it runs the code of the components (see `_runOnServer`).
  *
  * It must run before the modules of `@xaendar/core` and of the components are evaluated: the entry of the server calls
  * it first, and imports them afterwards, as it does with `loadSignals()`.
@@ -89,6 +101,10 @@ function removePreviousDom(): void {
  * @throws An `Error` when the process already renders another application.
  */
 export function loadServerDom(): void {
+  if (typeof document === 'undefined') {
+    _setReactivityHost(IDLE_HOST);
+  }
+
   if (hasPreviousDom()) {
     if (Reflect.get(globalThis, DEV_SERVER) === true) {
       removePreviousDom();

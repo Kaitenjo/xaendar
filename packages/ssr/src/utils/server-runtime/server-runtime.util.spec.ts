@@ -10,6 +10,7 @@ await vi.hoisted(async () => {
 import type { ServerShadowRoot } from '../../dom/types/server-shadow-root.type';
 
 const { _getComponentRuntime, CustomElement, createScope } = await import('@xaendar/core');
+const { effect, resource } = await import('@xaendar/reactivity');
 const { _createServerRuntime, _renderInTree, _runOnServer } = await import('./server-runtime.util');
 
 class ProbeElement extends CustomElement { }
@@ -106,13 +107,40 @@ describe('_runOnServer', () => {
   });
 
   it('returns what the code returns and puts the previous runtime back, also when the code throws', () => {
-    const browser = _getComponentRuntime();
+    const idle = _getComponentRuntime();
     const runtime = _createServerRuntime(undefined);
 
     expect(_runOnServer(runtime, () => 'html')).toBe('html');
     expect(() => _runOnServer(runtime, () => {
       throw new Error('render failed');
     })).toThrow('render failed');
-    expect(_getComponentRuntime()).toBe(browser);
+    expect(_getComponentRuntime()).toBe(idle);
+  });
+
+  it('runs neither the effects nor the resources a component creates after an await, once its page left the runtime', async () => {
+    const fn = vi.fn();
+    class LateElement extends CustomElement {
+      public created?: Promise<void>;
+
+      public onInit(): void {
+        this.created = this.createLater();
+      }
+
+      private async createLater(): Promise<void> {
+        await Promise.resolve();
+        this.effect(fn);
+        effect(fn);
+        resource(() => 1, fn, { owner: this });
+        resource(() => 1, fn);
+      }
+    }
+    customElements.define('runtime-late', LateElement);
+    const element = new LateElement();
+
+    _runOnServer(_createServerRuntime({ product: 42 }), () => element.onInit());
+    await element.created;
+
+    expect(fn).not.toHaveBeenCalled();
+    expect(_getComponentRuntime().getTransferState('product')).toBeUndefined();
   });
 });

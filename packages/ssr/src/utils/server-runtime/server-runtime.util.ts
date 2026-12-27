@@ -33,6 +33,22 @@ const createComponent: NonNullable<_ComponentRuntime['createComponent']> = (_own
 };
 
 /**
+ * The runtime of a server between the renders of its pages, where the code of a component goes on after an `await`: no
+ * effect runs, which nothing would ever dispose of, no resource loads, and there is no page to read a state from.
+ */
+const IDLE_RUNTIME: _ComponentRuntime = {
+  effect: () => noop,
+  createComponent,
+  getTransferState: () => undefined,
+  onLeave: noop
+};
+
+// Not where a DOM is, a browser or the one a test emulates: the components rendered there run in it as well
+if (typeof document === 'undefined') {
+  _setComponentRuntime(IDLE_RUNTIME);
+}
+
+/**
  * Creates the runtime the components and the custom directives use while a page is rendered on the server: an effect
  * does not run, a component created by `createComponent` is constructed without being rendered, its inputs set once (see
  * {@link createComponent}), since the server writes HTML once and has no document to append it to, `onLeave` registers nothing, and `getTransferState` reads the transfer state of that page. The

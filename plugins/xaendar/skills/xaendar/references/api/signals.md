@@ -34,7 +34,7 @@ A computed signal that can also be set (Angular's `linkedSignal`): the value set
 effect(fn: () => void, { onBeforeRun?, onAfterRun?, onCleanup? }?): () => void
 ```
 
-Runs a function now, and again in a microtask after the signals it read change. Returns the function disposing it. On the server, while `renderToString` runs the code of the components, it creates nothing (`fn` does not run, the disposer does nothing).
+Runs a function now, and again in a microtask after the signals it read change. Returns the function disposing it. On the server it creates nothing, in a component or in a module (`fn` does not run, the disposer does nothing).
 
 ### untracked (function)
 

@@ -1,3 +1,5 @@
+import { _setReactivityHost, effect, resource, signal, watch } from '@xaendar/reactivity';
+import { loadSignals } from '@xaendar/signals';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ServerCustomElementRegistry } from '../server-custom-element-registry/server-custom-element-registry';
 import { ServerHTMLElement } from '../server-html-element/server-html-element';
@@ -9,6 +11,7 @@ describe('loadServerDom', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    _setReactivityHost(undefined);
     const added = Reflect.ownKeys(globalThis).filter(key => !nodeGlobals.has(key));
     for (let i = 0; i < added.length; i++) {
       Reflect.deleteProperty(globalThis, added[i]);
@@ -124,5 +127,41 @@ describe('loadServerDom', () => {
       loadServerDom();
       expect(globalThis.customElements).toBe(emulated);
     });
+  });
+
+  /**
+   * Creates what a module may create as it is imported, with no component around.
+   *
+   * @returns What was called.
+   */
+  function createInModule(): string[] {
+    const called: string[] = [];
+    const source = signal(1);
+    const stops = [
+      effect(() => void called.push('effect')),
+      watch(source, () => void called.push('watch'), { immediate: true })
+    ];
+    const rates = resource(() => 1, () => void called.push('resource'));
+    called.push(rates.status());
+    stops.forEach(stop => stop());
+    rates[Symbol.dispose]();
+    return called;
+  }
+
+  it('keeps the effects, the watches and the resources of a module from running', () => {
+    loadSignals();
+
+    loadServerDom();
+
+    expect(createInModule()).toEqual(['idle']);
+  });
+
+  it('lets them run where a DOM is, as in a test emulating it', () => {
+    loadSignals();
+    vi.stubGlobal('document', {});
+
+    loadServerDom();
+
+    expect(createInModule()).toEqual(['effect', 'watch', 'resource', 'resolved']);
   });
 });

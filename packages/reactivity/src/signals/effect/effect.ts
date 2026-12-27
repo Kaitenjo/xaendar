@@ -42,8 +42,8 @@ import type { EffectOptions } from '../types/effect-options.type';
  * dependencies change.
  *
  * While a host creates the effects (see `_ReactivityHost`), as the runtime of the components of `@xaendar/core` does, the
- * effect is the one it creates: on the server, while the code of a component runs, none, so that `fn` never runs, the
- * disposer does nothing, and nothing watches the signals of a request once its page is written.
+ * effect is the one it creates: on the server none, in a component or in a module, so that `fn` never runs, the disposer
+ * does nothing, and nothing watches the signals of a request once its page is written.
  *
  * @param fn - The side-effectful function to run. Any Signal read inside it
  *   is tracked as a dependency.
