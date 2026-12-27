@@ -3,6 +3,6 @@
   "packages": [
     "router"
   ],
-  "en": "A page rendered on the server whose guards were called is sent with `Cache-Control: no-store`, unless its routes, its guards or the entry give another one: the browser kept it, and going back after a logout showed it again without asking the guards.",
-  "it": "Una pagina renderizzata sul server le cui guard sono state chiamate è inviata con `Cache-Control: no-store`, a meno che le sue route, le sue guard o l'entry ne diano un altro: il browser la conservava, e tornare indietro dopo un logout la mostrava di nuovo senza chiedere alle guard."
+  "en": "A page rendered on the server whose guards were called is sent with `Cache-Control: no-store`, unless the route of the guard, a route below it, a guard or the entry give another one (the `Cache-Control: public` of a section does not reach a page guarded inside it): kept by a cache or by the browser, it was shown to another visitor, or to who went back after a logout.",
+  "it": "Una pagina renderizzata sul server le cui guard sono state chiamate è inviata con `Cache-Control: no-store`, a meno che la route della guard, una route sotto di essa, una guard o l'entry ne diano un altro (il `Cache-Control: public` di una sezione non vale per una pagina che una guard protegge al suo interno): conservata da una cache o dal browser, veniva mostrata a un altro visitatore, o a chi tornava indietro dopo un logout."
 }

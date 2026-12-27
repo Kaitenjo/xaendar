@@ -163,6 +163,9 @@ export type ViewRoute = RouteBase & {
    * every route matched and of the guards. The browser never reads them; `xd prerender` records them, without
    * `Set-Cookie`, for the server. Never `Content-Type` nor `Location`, which the server writes itself (see
    * {@link RouteHeaders}).
+   *
+   * The ones for the caches (`Cache-Control`, `CDN-Cache-Control`) never reach a page whose guards were called to answer
+   * a request when they are given above the route of its guard: a cache would give what one visitor sees to another.
    */
   readonly headers?: RouteHeaders;
   /**

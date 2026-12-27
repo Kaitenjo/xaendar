@@ -26,16 +26,34 @@ export function served(Base: typeof Router): typeof Router {
      */
     private _asked = false;
     /**
+     * How deep the innermost route whose guard was called for the visitor asking the page is, 0 for a route of the table
+     * and for none: a header letting a cache keep the page counts from there down (see `_headersOf`).
+     */
+    private _guardedDepth = 0;
+    /**
      * The headers {@link _announceCache} wrote into the page before the preloads, which are not the ones of its response
      * yet.
      */
     private readonly _announced: Record<string, string> = {};
 
     /**
-     * Calls a guard or a preload, remembering that the page is the one a guard let this visitor see.
+     * Calls a guard or a preload, remembering that the page is the one a guard let this visitor see, and which route the
+     * guard is of.
      */
     protected override _call<Value>(kind: GuardTrace['kind'], record: RouteRecord, url: string, call: () => MaybeAsync<Value>, name?: string): MaybeAsync<Value> {
-      this._asked ||= kind !== 'preload';
+      if (kind !== 'preload') {
+        this._asked = true;
+        // written by `xd prerender`, for no visitor, the page is the same for everyone
+        if (this._server?.request) {
+          let depth = 0;
+          for (let above = record.parent; above; above = above.parent) {
+            depth++;
+          }
+
+          this._guardedDepth = Math.max(this._guardedDepth, depth);
+        }
+      }
+
       return super._call(kind, record, url, call, name);
     }
 
@@ -101,8 +119,8 @@ export function served(Base: typeof Router): typeof Router {
         } finally {
           // whatever the URL answers, a redirect included (a start rejected leaves them on the page, which nothing sends)
           writeHeaders(page, response.headers, own);
-          // decided by a guard for the cookies of a request, a browser keeping it would show it again on a move back after
-          // a logout, its guards not called, which the server already called
+          // decided by a guard for the cookies of a request, a cache keeping it would give what this visitor sees to
+          // another one, a browser to who moves back after a logout
           if (this._asked && page.request && !namesOf(page).has('cache-control')) {
             page.headers = { ...page.headers, 'cache-control': 'no-store' };
           }
@@ -128,16 +146,29 @@ export function served(Base: typeof Router): typeof Router {
           this._announced[name] = value;
         }
       };
-      for (const { route } of records) {
-        for (const name in route.headers) {
-          announce(name.toLowerCase(), (route.headers as Readonly<Record<string, string>>)[name]);
-        }
+      for (const [name, value] of this._headersOf(records)) {
+        announce(name, value);
       }
 
       this._response!.headers.forEach((value, name) => announce(name, value));
       if (Object.keys(this._announced).length) {
         page.headers = { ...page.headers, ...this._announced };
       }
+    }
+
+    /**
+     * Gives the headers of the routes a page shows, outermost first. The ones for the caches (see `CACHE_HEADER`) are
+     * left out for a route above one whose guard was called for the visitor: `public`, given to a section whose pages are
+     * the same for everyone, would have a shared cache give the page the guard let one visitor see to whoever asks next.
+     * The route guarded, or one below it, gives its own.
+     *
+     * @param records - The routes.
+     * @returns The name of each header, lowercased, and its value.
+     */
+    private _headersOf(records: readonly RouteRecord[]): (readonly [name: string, value: string])[] {
+      return records.flatMap(({ route }, depth) => Object.entries(route.headers ?? {})
+        .map(([name, value]) => [name.toLowerCase(), value as string] as const)
+        .filter(([name]) => depth >= this._guardedDepth || !CACHE_HEADER.test(name)));
     }
 
     /**
@@ -158,12 +189,9 @@ export function served(Base: typeof Router): typeof Router {
         // one. What the entry set for a name stays, as it wrote it
         const own = namesOf(page);
         let headers: Record<string, string | string[]> | undefined;
-        for (const { route } of match.records) {
-          for (const name in route.headers) {
-            const lowered = name.toLowerCase();
-            if (sendable(lowered, own)) {
-              addHeader(headers ??= { ...page.headers }, lowered, (route.headers as Readonly<Record<string, string>>)[name], own);
-            }
+        for (const [name, value] of this._headersOf(match.records)) {
+          if (sendable(name, own)) {
+            addHeader(headers ??= { ...page.headers }, name, value, own);
           }
         }
 

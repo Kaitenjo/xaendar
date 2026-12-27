@@ -370,6 +370,33 @@ describe('Router on the server', () => {
     expect(await headers('/guarded', { request: undefined })).toBeUndefined();
   });
 
+  it('keeps from the caches a page a guard let the visitor see, whatever a route above the guard gives, the headers of the guarded route kept', async () => {
+    const seen: unknown[] = [];
+    const guard = ({ request }: { readonly request: Request | undefined }): boolean => !request || request.headers.has('cookie');
+    const routes: Route[] = [{ path: 'products', headers: { 'Cache-Control': 'public, max-age=300', 'CDN-Cache-Control': 'max-age=600', 'X-Section': 'products' }, children: [
+      { path: ':id', component: User },
+      { path: ':id/edit', component: User, canActivate: [guard], preload: { draft: () => {
+        seen.push({ ...documents.at(-1)![PAGE]!.headers });
+        return 1;
+      } } },
+      { path: ':id/stock', canActivate: [guard], headers: { 'Cache-Control': 'private' }, children: [{ path: '', component: User }, { path: 'all', component: User, headers: { 'Cache-Control': 'public' } }] },
+      { path: ':id/price', component: User, canMatch: [() => false] },
+      { path: ':id/price', component: Home }
+    ] }];
+    const headers = async (url: string, request: Request | undefined = new Request(`http://localhost${url}`, { headers: { cookie: 'session=Ada' } })) => (await render(url, { routes, request })).page.headers;
+
+    expect(await headers('/products/7')).toEqual({ 'cache-control': 'public, max-age=300', 'cdn-cache-control': 'max-age=600', 'x-section': 'products' });
+    expect(await headers('/products/7/edit')).toEqual({ 'cache-control': 'no-store', 'x-section': 'products' });
+    // the preloads ask what they need for the visitor
+    expect(seen).toEqual([{}]);
+    expect(await headers('/products/7/stock')).toEqual({ 'cache-control': 'private', 'x-section': 'products' });
+    expect(await headers('/products/7/stock/all')).toEqual({ 'cache-control': 'public', 'x-section': 'products' });
+    // chosen by a guard as well
+    expect(await headers('/products/7/price')).toEqual({ 'cache-control': 'no-store', 'x-section': 'products' });
+    // written by `xd prerender`, for nobody
+    expect((await render('/products/7/edit', { routes })).page.headers).toEqual({ 'cache-control': 'public, max-age=300', 'cdn-cache-control': 'max-age=600', 'x-section': 'products' });
+  });
+
   it('never sends the headers the server writes itself, from a route nor from a guard', async () => {
     // @ts-expect-error: the type of the headers of a route refuses them as usually written
     const refused: Route = { path: 'typed', component: User, headers: { 'Content-Type': 'text/plain' } };
