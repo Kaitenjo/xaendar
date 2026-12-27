@@ -121,12 +121,12 @@ describe('readStylesheetVariables()', () => {
   });
 
   it('reads thousands of descriptions, and of imports left open, in a time growing with their number', () => {
-    const start = performance.now();
+    const start = process.cpuUsage();
     const { declarations } = readStylesheetVariables(`:root {\n${'/* x */\n--a: 1; /* y */\n'.repeat(20_000)}`, 'a.css');
     readStylesheetVariables('@import ('.repeat(40_000), 'a.css');
     expect(declarations).toHaveLength(20_000);
     expect(new Set(declarations.map(({ description }) => description))).toEqual(new Set(['x']));
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
   });
 
   it('keeps the outer rules of a statement nested deeper than any stylesheet, whose memory they would exhaust', () => {

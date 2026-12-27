@@ -132,7 +132,7 @@ describe('ServerElement', () => {
   it('sets the properties of a style of many declarations in a time linear in their number', () => {
     const element = new ServerElement();
     element.setAttribute('style', Array.from({ length: 4_000 }, (_, i) => `--v${i}: ${i}px`).join('; '));
-    const started = performance.now();
+    const started = process.cpuUsage();
     for (let i = 0; i < 4_000; i++) {
       const { style } = element;
       if (style.getPropertyValue(`--v${i}`) !== `${i + 1}px` || style.getPropertyPriority(`--v${i}`)) {
@@ -140,7 +140,7 @@ describe('ServerElement', () => {
       }
     }
 
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
     expect(element.getAttribute('style')!.startsWith('--v0: 1px; --v1: 2px;')).toBe(true);
   });
 

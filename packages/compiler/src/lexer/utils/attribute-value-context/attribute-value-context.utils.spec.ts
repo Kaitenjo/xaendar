@@ -64,9 +64,9 @@ describe('getAttributeValueContext', () => {
   });
 
   it('finds the start of the name in linear time, after a long run of name characters', () => {
-    const start = performance.now();
+    const start = process.cpuUsage();
 
     expect(contextOf(`<div ${'a'.repeat(200_000)}="`)?.attribute).toHaveLength(200_000);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(500);
   });
 });

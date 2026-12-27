@@ -43,10 +43,10 @@ describe('HtmlTokenizer', () => {
   it('keeps the first attribute of each name of a tag of many attributes, in a time linear in their number', () => {
     const names = Array.from({ length: 40_000 }, (_, i) => `a${i}`);
     const tokenizer = new HtmlTokenizer(`<p ${names.map(name => `${name}=1`).join(' ')} a0=2 a39999=2 b=3>`);
-    const started = performance.now();
+    const started = process.cpuUsage();
     tokenizer.next();
 
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(1000);
     expect(tokenizer.attributes!.length).toBe(40_001);
     expect(tokenizer.attributes![0]).toEqual({ name: 'a0', value: '1' });
     expect(tokenizer.attributes![40_000]).toEqual({ name: 'b', value: '3' });
@@ -74,10 +74,10 @@ describe('HtmlTokenizer', () => {
 
   it('finds the end of each comment in a time linear in the HTML, -- not ending it included', () => {
     const html = `${'<!---->a'.repeat(40_000)}<!-- -- --! --->b<!-- --x`;
-    const started = performance.now();
+    const started = process.cpuUsage();
     const tokens = tokenize(html);
 
-    expect(performance.now() - started).toBeLessThan(1000);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(1000);
     expect(tokens.length).toBe(40_001);
     expect(tokens[40_000]).toBe('text:b');
   });

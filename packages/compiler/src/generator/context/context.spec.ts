@@ -159,13 +159,13 @@ describe('GeneratorContext', () => {
 
     it('takes thousands of names alike in linear time', () => {
       const context = new GeneratorContext(cache);
-      const start = performance.now();
+      const start = process.cpuUsage();
       for (let i = 0; i < 20000; i++) {
         context.declareConstant('td0$element', '1');
       }
 
       expect(context.constantDeclarations.at(-1)).toBe('const td0$element19999 = 1;');
-      expect(performance.now() - start).toBeLessThan(1000);
+      expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
     });
 
     it('holds the constants of every scope in the root one, in the order they are declared', () => {

@@ -3,9 +3,9 @@ import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
-import type { RouteRecord } from '../route-record/route-record.model';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import type { RouteRecord } from '../route-record/route-record.model';
 import { ELEMENTS, PENDING, RELOADS, Router, VIEWS } from './router.model';
 
 const ORIGIN = location.origin;
@@ -586,9 +586,9 @@ describe('Router', () => {
 
     it('takes a time growing with the length of a target full of slashes, not with its square', async () => {
       const router = await start('/admin/users/5');
-      const started = performance.now();
+      const started = process.cpuUsage();
       expect(router.isActive(`a${'/'.repeat(200_000)}b`)).toBe(false);
-      expect(performance.now() - started).toBeLessThan(1000);
+      expect(process.cpuUsage(started).user / 1000).toBeLessThan(1000);
     });
 
     it('runs again the computations reading it when the path changes', async () => {

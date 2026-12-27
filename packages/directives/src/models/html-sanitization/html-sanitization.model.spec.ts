@@ -40,10 +40,10 @@ describe('HtmlSanitization', () => {
   });
 
   it('closes the innermost element before opening one past the deepest nesting, in a time linear in the HTML', () => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     const deep = sanitize(`${'<div>'.repeat(80_000)}${'</i>'.repeat(80_000)}<p><button>${'<div>'.repeat(20_000)}`, ['button', 'div', 'p']);
 
-    expect(performance.now() - started).toBeLessThan(2000);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(2000);
     expect(deep.startsWith(`${'<div>'.repeat(512)}</div><div></div>`)).toBe(true);
     expect(sanitize(`${'<b>'.repeat(513)}x`, ['b'])).toBe(`${'<b>'.repeat(511)}<b></b><b>x${'</b>'.repeat(512)}`);
   });

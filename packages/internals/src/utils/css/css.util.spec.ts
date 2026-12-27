@@ -36,10 +36,10 @@ describe('splitClasses()', () => {
 
   it('keeps each class once past the classes it searches one after the other, in a time linear in their number', () => {
     const classes = Array.from({ length: 40_000 }, (_, i) => `c${i % 20_000}`);
-    const started = performance.now();
+    const started = process.cpuUsage();
 
     expect(splitClasses(classes.join(' '))).toEqual(classes.slice(0, 20_000));
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
   });
 
   it('returns undefined when there is no class', () => {
@@ -89,12 +89,12 @@ describe('parseStyleDeclarations()', () => {
 
   it('keeps the last value of each property of many declarations, in a time linear in their number', () => {
     const declarations = Array.from({ length: 40_000 }, (_, i) => `--v${i % 20_000}: ${i}`);
-    const started = performance.now();
+    const started = process.cpuUsage();
     const parsed = parseStyleDeclarations(declarations.join('; '))!;
 
     expect(parsed.length).toBe(40_000);
     expect(parsed.slice(0, 4)).toEqual(['--v0', '20000', '--v1', '20001']);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
     expect(parseStyleDeclarations(Array.from({ length: 40 }, (_, i) => `--v${i}: ${i}`).join(';'))!.length).toBe(80);
   });
 
@@ -163,7 +163,7 @@ describe('parseStyleDeclarations()', () => {
   });
 
   it('reads long runs of comments and blocks left open in a time linear in their length', () => {
-    const started = performance.now();
+    const started = process.cpuUsage();
 
     expect(parseStyleDeclarations(`a: x${'/**/'.repeat(40_000)}y`)).toEqual(['a', `x${' '.repeat(40_000)}y`]);
     expect(parseStyleDeclarations(`a: ${'('.repeat(40_000)}`)).toEqual(['a', '('.repeat(40_000)]);
@@ -171,7 +171,7 @@ describe('parseStyleDeclarations()', () => {
     // A ) closes no [: the blocks stay open
     expect(parseStyleDeclarations(`a: ${'['.repeat(20_000)}${')'.repeat(20_000)}; b: c`)).toBeUndefined();
     expect(parseStyleDeclarations(`a: ${'url(x) '.repeat(10_000)}`)![1].length).toBe(69_999);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
   });
 });
 
@@ -278,11 +278,11 @@ describe('stylePriority() and styleValue()', () => {
 
   it('read a long run of whitespace in linear time', () => {
     const value = `red${' '.repeat(200_000)}x`;
-    const start = performance.now();
+    const start = process.cpuUsage();
 
     expect(stylePriority(value)).toBe('');
     expect(styleValue(value)).toBe(value);
     expect(parseStyleDeclarations(`color: ${value}`)).toEqual(['color', value]);
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(500);
   });
 });

@@ -11,10 +11,10 @@ const contextOf = (template: string) => {
 
 describe('getBindingContext', () => {
   it('finds the start of the name in linear time, after a long run of name characters', () => {
-    const start = performance.now();
+    const start = process.cpuUsage();
 
     expect(contextOf(`<div ${'a'.repeat(200_000)}=`)).toBeUndefined();
-    expect(performance.now() - start).toBeLessThan(500);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(500);
   });
 
   it('reads the static is written before the binding, the selector of a customized built-in element', () => {

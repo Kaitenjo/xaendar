@@ -24,10 +24,10 @@ describe('cleanUrl()', () => {
 
   it('reads an image of some megabytes, as a data: URL, in a time short enough not to stop the page', () => {
     const image = `data:image/png;base64,${'iVBORw0K'.repeat(1_000_000)}`;
-    const started = performance.now();
+    const started = process.cpuUsage();
 
     expect(cleanUrl(` ${image}${LINE_FEED}`)).toBe(image);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
   });
 });
 
@@ -152,10 +152,10 @@ describe('everySrcsetUrl()', () => {
 
   it('drops the commas ending a URL in a time linear in their number', () => {
     const urls = new Array<string>();
-    const started = performance.now();
+    const started = process.cpuUsage();
 
     expect(everySrcsetUrl(`a${','.repeat(80_000)}b,,, c,`, url => urls.push(url) > 0)).toBe(true);
-    expect(performance.now() - started).toBeLessThan(500);
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
     expect(urls).toEqual([`a${','.repeat(80_000)}b`, 'c']);
   });
 

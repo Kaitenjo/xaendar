@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
 import { TemplateError } from '../../models/template-error/template-error.model';
+import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
 import type { Span } from '../../types/span.type';
 import { LexerState } from '../types/lexer-state.enum';
 import { TokenType } from '../types/token-type.enum';
 import { Lexer } from './lexer';
-import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
-import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
 
 /**
  * A token as the tests read it: the fields some tokens don't carry are optional.
@@ -163,11 +163,11 @@ describe('Lexer', () => {
   it('tokenizes a large template in linear time, the states reading the tokens without copying them', () => {
     // A copy of the tokens per transition took more than ten seconds for these 360 KB, now a few tens of milliseconds
     const row = '<tr class="row" (click)="select(item)"><td>{ item.id }</td>@if (item.done) { <b>done</b> } @else { <i>todo</i> }</tr>\n';
-    const start = performance.now();
+    const start = process.cpuUsage();
     const tokens = new Lexer(`<table>${row.repeat(3000)}</table>`).tokenize();
 
     expect(tokens).toHaveLength(3000 * 27 + 3);
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
   });
 
   it('tokenizes an element ref, and the declaration of a template with its parameters', () => {

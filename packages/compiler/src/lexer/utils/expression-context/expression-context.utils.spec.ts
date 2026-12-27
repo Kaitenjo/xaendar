@@ -14,11 +14,11 @@ const contextOf = (template: string) => {
 describe('getExpressionContext', () => {
   it('finds the start of the identifier in linear time, after a long run of identifier characters', () => {
     const name = 'a'.repeat(50_000);
-    const start = performance.now();
+    const start = process.cpuUsage();
 
     expect(contextOf(`<b>{ ${name} + $b_1|</b>`)).toBe(`interpolation@${name.length + 8}-${name.length + 12}: <b>{ ${name} + $b_1 }</b>`);
     expect(contextOf(`<b>{ ${name}|</b>`)).toBe(`interpolation@5-${name.length + 5}: <b>{ ${name} }</b>`);
-    expect(performance.now() - start).toBeLessThan(1000);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
   });
 
   it.each([
