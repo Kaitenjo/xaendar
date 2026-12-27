@@ -18,7 +18,7 @@ Check at least the following:
 - Warnings of the build left in place: static text and `{ }` in one attribute value (written literally), a listener only reading a signal (`(click)="open()"`), `track $index` on rows holding a field.
 - An attribute that must keep the text `"false"` bound to a boolean: `false` removes every attribute but `aria-*` and the enumerated ones (`draggable`, `spellcheck`, `contenteditable`, `writingsuggestions`), so `data-open="{open()}"` disappears when closed: bind `String(x())`. A static `disabled="false"` still disables.
 - `value`/`checked` bindings on inputs that the user edits. Only the initial state is applied.
-- Whitespace between elements on separate lines that is expected to render. It is dropped.
+- Whitespace between elements on separate lines that is expected to render. It is dropped, except inside `<pre>` and `<textarea>`.
 - `track $index` on rows holding components with a state, `track ($index)` (which silences the warning) on a list whose items move, or keys that repeat or can be edited, on lists whose rows hold state (fields, focus) and get inserted, sorted or prepended items.
 - Signal values mutated in place (`items().push(x)`, `user().name = …`). Nobody is notified.
 - Content templates: parameter types repeated in a `<template row(user: User)>` given to a component whose query already types them (write `row(user)`, which follows the component); one query per column (`@Query.contentTemplate('nameColumn')`, `…('totalColumn')`) where the columns vary (`@Query.contentTemplateAll('column')` with static attributes such as `header`); data a column needs passed through attributes that must change at run time (they are static: pass it through an input of the component or read it in the template's content).

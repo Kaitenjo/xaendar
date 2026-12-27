@@ -95,6 +95,13 @@ describe('parseExtensionBlock', () => {
       ]);
     });
 
+    it('passes over the whitespace laying out the branches inside a <pre>, where whitespace is content', () => {
+      const [element] = parse('<pre>@choose (a) {\n  @rest { x }\n}</pre>') as unknown as Array<{ children: ExtensionNode[] }>;
+
+      expect(element.children).toHaveLength(1);
+      expect(element.children[0].branches.map(({ kind }) => kind)).toEqual(['rest']);
+    });
+
     it('parses a block of other branches inside another block', () => {
       const [node] = parse('<p>@choose (a) { @rest { x } }</p>') as unknown as Array<{ children: ExtensionNode[] }>;
 

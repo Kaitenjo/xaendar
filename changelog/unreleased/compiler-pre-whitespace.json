@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "ssr-compiler"
+  ],
+  "en": "The whitespace inside a `<pre>`, a `<listing>`, an `<xmp>` or a `<textarea>` is now rendered as it is written, as in HTML, in the browser and on the server: a block of code with each line in its own `<span>` no longer shows all of them on one line without indentation, and the line break right after `<pre>` or `<textarea>` no longer adds an empty first line. A block laid out on several lines there, such as a `@for`, renders its line breaks and its indentation too: write on one line what must not have them.",
+  "it": "Gli spazi dentro un `<pre>`, un `<listing>`, un `<xmp>` o un `<textarea>` ora vengono renderizzati come sono scritti, come in HTML, nel browser e sul server: un blocco di codice con ogni riga nel suo `<span>` non le mostra più tutte su una riga sola e senza rientri, e l'a capo subito dopo `<pre>` o `<textarea>` non aggiunge più una prima riga vuota. Anche un blocco scritto su più righe lì dentro, come un `@for`, renderizza i suoi a capo e i suoi rientri: scrivi su una riga sola ciò che non deve averli."
+}

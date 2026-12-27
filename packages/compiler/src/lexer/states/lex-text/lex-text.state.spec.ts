@@ -212,6 +212,77 @@ describe('lexText', () => {
     });
   });
 
+  describe('the content of an element whose whitespace is content', () => {
+    const inside = (type: TokenType, history: LexerTransitionFunctionContext['history'] = []): LexerTransitionFunctionContext => ({
+      history,
+      tokens: [{ type: TokenType.TAG_OPEN_NAME, parts: ['pre'], span: { start: 0, end: 4 } }, { type, parts: [], span: { start: 4, end: 5 } } as never],
+      preformatted: true
+    });
+
+    it.each([
+      ['before an element', TokenType.TAG_CLOSE_NAME, '\n  <b>', '\n  '],
+      ['before an interpolation', TokenType.INTERPOLATION_EXPRESSION, '\r\n\t{b}', '\n\t'],
+      ['before a block', TokenType.TAG_CLOSE_NAME, '\n@if (a) {', '\n'],
+      ['before a @let', TokenType.TAG_CLOSE_NAME, '\n@let a = 1;', '\n'],
+      ['before the closing tag', TokenType.TAG_CLOSE_NAME, '\n</pre>', '\n'],
+      ['after the start of a block', TokenType.BLOCK_OPEN, '\n  <b>', '\n  ']
+    ])('keeps the whitespace written %s', (_name, previous, input, text) => {
+      expect(lexInput(input, inside(previous)).tokens).toEqual([{ type: TokenType.TEXT, parts: [text] }]);
+    });
+
+    it('keeps the whitespace before the } closing a block, which has its own span', () => {
+      expect(lexInput(' \n}', inside(TokenType.TAG_CLOSE_NAME, [LexerState.FLOW_CONTROL_BLOCK])).tokens).toEqual([
+        { type: TokenType.TEXT, parts: [' \n'], span: { start: 0, end: 2 } },
+        { type: TokenType.BLOCK_CLOSE, span: { start: 2, end: 3 } }
+      ]);
+      expect(lexInput('}', inside(TokenType.TAG_CLOSE_NAME, [LexerState.FLOW_CONTROL_BLOCK])).tokens).toEqual([{ type: TokenType.BLOCK_CLOSE, span: { start: 0, end: 1 } }]);
+    });
+
+    it('drops the whitespace before the keyword of a branch, and the one ending the input', () => {
+      expect(lexInput(' @else {', inside(TokenType.BLOCK_CLOSE)).tokens).toBeUndefined();
+      expect(lexInput('\n@case (1) {', inside(TokenType.BLOCK_OPEN)).tokens).toBeUndefined();
+      expect(lexInput(' \n', inside(TokenType.BLOCK_CLOSE)).tokens).toBeUndefined();
+    });
+  });
+
+  describe('the line break after an opening tag', () => {
+    const opened = (name: string): Token[] => [
+      { type: TokenType.TAG_OPEN_NAME, parts: [name], span: { start: 0, end: name.length + 1 } },
+      { type: TokenType.TAG_OPEN_END, parts: [], span: { start: name.length + 1, end: name.length + 2 } }
+    ];
+    const read = (name: string, content: string, tokens = opened(name), start = 1) => {
+      const cursor = new LexerCursor(`>${content}<b>`);
+      cursor.advance(start);
+      return lexText(cursor, { history: [], tokens }).tokens?.map(token => 'parts' in token && token.parts[0]);
+    };
+
+    it.each(['pre', 'PRE', 'listing', 'textarea'])('is no content of a <%s>, as in HTML', name => {
+      expect(read(name, '\na')).toEqual(['a']);
+      expect(read(name, '\r\na')).toEqual(['a']);
+      expect(read(name, '\ra')).toEqual(['a']);
+      expect(read(name, '\n\na')).toEqual(['\na']);
+      expect(read(name, '\n')).toBeUndefined();
+    });
+
+    it('is content of the other elements', () => {
+      expect(read('p', '\na')).toEqual(['\na']);
+      expect(read('xmp', '\na')).toEqual(['\na']);
+    });
+
+    it('is content after a space, a comment, or the empty interpolation that emits no token', () => {
+      expect(read('pre', ' \na')).toEqual([' \na']);
+      expect(read('pre', '<!-- b -->\na')).toEqual(['\na']);
+      expect(read('pre', '{}\na', opened('pre'), 3)).toEqual(['\na']);
+    });
+
+    it('is not in the span of the text written before the } of a block', () => {
+      const cursor = new LexerCursor('>\na}');
+      cursor.advance();
+
+      expect(lexText(cursor, { history: [LexerState.FLOW_CONTROL_BLOCK], tokens: opened('pre') }).tokens?.[0]).toEqual({ type: TokenType.TEXT, parts: ['a'], span: { start: 2, end: 3 } });
+    });
+  });
+
   describe('whitespace between nodes', () => {
     // The > of an opening tag always follows the name of its tag
     const after = (type: TokenType, registry?: ExtensionRegistry): LexerTransitionFunctionContext => ({

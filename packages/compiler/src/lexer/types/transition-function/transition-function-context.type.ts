@@ -36,6 +36,11 @@ export type LexerTransitionFunctionContext = {
    */
   tokens: readonly Token[],
   /**
+   * Whether the lexer is in an element whose whitespace is content, such as a `<pre>`: a text there is kept as it is
+   * written.
+   */
+  preformatted?: boolean,
+  /**
    * The extensions of the compilation, whose keywords and states the lexer reads besides its own: absent without any.
    */
   registry?: ExtensionRegistry

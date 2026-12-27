@@ -715,6 +715,28 @@ describe('Lexer', () => {
   });
 });
 
+describe('Lexer: the elements whose whitespace is content', () => {
+  const texts = (template: string): string[] => new Lexer(template).tokenize().filter(token => token.type === TokenType.TEXT).map(({ parts }) => parts[0]);
+
+  it.each([
+    ['of a <pre>, whatever holds it', '<pre>\n<b></b>\n  <i></i>{ a }\n@if (b) {\n  <u></u>\n} @else {\n}\n</pre>', ['\n  ', '\n', '\n  ', '\n', '\n', '\n']],
+    ['of a <PRE>', '<PRE><b></b>\n</PRE>', ['\n']],
+    ['of a <listing>, an <xmp> and a <textarea>', '<listing>{ a }\n</listing>\n<xmp>\n</xmp>\n<textarea>\n </textarea>', ['\n', '\n', ' ']],
+    ['of the elements inside it', '<pre><code>\n<b></b>\n</code></pre>', ['\n', '\n']],
+    ['after an element of its kind closed or self-closed inside it', '<pre><textarea></textarea>\n<textarea />\n</pre>', ['\n', '\n']]
+  ])('keeps the whitespace %s', (_name, template, expected) => {
+    expect(texts(template)).toEqual(expected);
+  });
+
+  it.each([
+    ['its closing tag', '<pre></pre>\n<b></b>\n'],
+    ['a self-closed one', '<textarea />\n<b></b>\n'],
+    ['a closing tag that closes none, which the parser rejects', '</pre>\n<pre></pre>\n<b></b>']
+  ])('drops the whitespace laying out the template after %s', (_name, template) => {
+    expect(texts(template)).toEqual([]);
+  });
+});
+
 describe('Lexer: the content of an element the parser of HTML does not parse', () => {
   const read = (template: string) => (new Lexer(template).tokenize() as ReadToken[]).map(({ type, parts, span }) => [type, parts?.join('|') ?? '', span!.start, span!.end]);
 

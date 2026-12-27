@@ -270,6 +270,12 @@ describe('compile', () => {
     expect(javascript.match(/_renderLiteralText\([^)]*' '/g)).toHaveLength(1);
   });
 
+  it('keeps the whitespace inside a <pre> as it is written, but the line break after its tag', async () => {
+    const javascript = await compile('<pre>\n<b>a</b>\n  <i>b</i>\n</pre>\n<p>\n<b>c</b>\n</p>', { signals: [], cache: createCache() });
+
+    expect(Array.from(javascript.matchAll(/_renderLiteralText\(\w+, \w+, '([^']*)'/g), ([, text]) => text)).toEqual(['\\n  ', '\\n']);
+  });
+
   it('keeps the line breaks of a text and decodes the character references of texts and static attribute values', async () => {
     const javascript = await compile('<p title="a &amp; b">one\r\n  two &lt;&#64;&lbrace;</p>', { signals: [], cache: createCache() });
 

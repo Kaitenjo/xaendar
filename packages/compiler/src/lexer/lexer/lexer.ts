@@ -2,6 +2,7 @@ import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import { BYTE_ORDER_MARK, CR, LF, SPACE } from '../../costants/chars.constant';
+import { PREFORMATTED_ELEMENTS } from '../../costants/preformatted-elements.constant';
 import { TemplateError } from '../../models/template-error/template-error.model';
 import { Span } from '../../types/span.type';
 import { lexAttributeValue } from '../states/lex-attribute-value/lex-attribute-value.state';
@@ -33,6 +34,7 @@ import { endOfFile, LexerCursor } from '../types/lexer-cursor/lexer-cursor.model
 import { LexerState } from '../types/lexer-state.enum';
 import type { LexerStateName } from '../types/lexer-state-name.type';
 import type { LexerTolerantResult } from '../types/lexer-tolerant-result.type';
+import { TokenType } from '../types/token-type.enum';
 import type { TokenWithOptionalSpan } from '../types/token-with-optional-span.type';
 import { Token } from '../types/token.type';
 import type { LexerTransitionFunctionContext } from '../types/transition-function/transition-function-context.type';
@@ -82,6 +84,15 @@ export class Lexer {
    * Accumulated list of tokens emitted during tokenization.
    */
   private readonly _tokens = new Array<Token>;
+  /**
+   * How many elements whose whitespace is content (see `PREFORMATTED_ELEMENTS`) are open, one inside the other, the tag
+   * being read included.
+   */
+  private _preformatted = 0;
+  /**
+   * Whether the tag being read opens one of them, which its `/>` would close.
+   */
+  private _opensPreformatted = false;
   /**
    * The offset the state reading a construct the input ends inside of started at, `undefined` when the input ends in
    * the text: {@link tokenize} reports it, {@link tokenizeTolerant} keeps the tokens read before it.
@@ -238,6 +249,7 @@ export class Lexer {
         if (tokens?.length) {
           const stateEndIndex = cursor.currentChar.index + 1;
           this._appendTokens(tokens, { start: stateStartIndex, end: stateEndIndex });
+          context.preformatted = this._preformatted > 0;
         }
 
         if (pushState) {
@@ -354,6 +366,33 @@ export class Lexer {
       const token = tokens[i];
       token.span ??= fallbackSpan;
       this._tokens.push(token as unknown as Token);
+      this._countPreformatted(token as unknown as Token);
+    }
+  }
+
+  /**
+   * Counts the elements whose whitespace is content the lexer is in, as their tags are read.
+   *
+   * N.B. Deliberate, for speed: counted once per token. Looked for among the tokens at each text, the open elements would
+   * make the tokenization quadratic.
+   *
+   * @param token - The token emitted.
+   */
+  private _countPreformatted(token: Token): void {
+    switch (token.type) {
+      case TokenType.TAG_OPEN_NAME:
+        this._opensPreformatted = PREFORMATTED_ELEMENTS.has(token.parts[0].toLowerCase());
+        this._preformatted += Number(this._opensPreformatted);
+        break;
+
+      case TokenType.TAG_SELF_CLOSE:
+        this._preformatted -= Number(this._opensPreformatted);
+        break;
+
+      // A closing tag with no opening one, which the parser rejects, closes nothing
+      case TokenType.TAG_CLOSE_NAME:
+        this._preformatted -= Number(this._preformatted > 0 && PREFORMATTED_ELEMENTS.has(token.parts[0].toLowerCase()));
+        break;
     }
   }
 }

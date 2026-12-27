@@ -25,6 +25,12 @@ describe('parseI18nBlock', () => {
       expect(node.branches.map(({ children }) => values(children))).toEqual([['One  ', 'Element'], ['{n}', ' items'], [], []]);
     });
 
+    it('leaves no empty text around the elements of a branch inside a <pre>, where whitespace is content', () => {
+      const [element] = parse('<pre>@plural (n) {\n  @one {\n <b>x</b>\n }\n  @other { }\n}</pre>') as unknown as Array<{ children: ExtensionNode[] }>;
+
+      expect(element.children[0].branches.map(({ children }) => values(children))).toEqual([['Element'], []]);
+    });
+
     it('keeps what is not ASCII whitespace at the ends of a branch', () => {
       const node = parseBlock('@plural (n) { @other { \u00A0a\u00A0 } }');
 

@@ -1,4 +1,5 @@
 import { isVoidElement } from '@xaendar/internals';
+import { PREFORMATTED_ELEMENTS } from '../../../costants/preformatted-elements.constant';
 import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ExtensionLayoutRule } from '../../../extension/types/extension-layout-rule.type';
 import type { LayoutAtom } from '../../types/template-layout/layout-atom.type';
@@ -21,10 +22,10 @@ import { isAsciiWhitespace } from '../chars/chars.utils';
 import { getChildrenNamespace, getElementNamespace, readTagName } from '../../../utils/element-namespace/element-namespace.utils';
 
 /**
- * The elements whose content is kept as written, named in lower case: its spaces and line breaks are part of what is
- * rendered (the browser shows `<pre>`, `<listing>` and `<xmp>` with `white-space: pre`).
+ * The elements whose content is kept as written, named in lower case: the ones its spaces and line breaks are content of,
+ * and the ones holding no markup.
  */
-const RAW_ELEMENTS: ReadonlySet<string> = new Set(['pre', 'listing', 'xmp', 'textarea', 'script', 'style']);
+const RAW_ELEMENTS: ReadonlySet<string> = new Set([...PREFORMATTED_ELEMENTS, 'script', 'style']);
 
 /**
  * The branches of a block that need no condition: the ones without one, and the ones whose parentheses are optional,

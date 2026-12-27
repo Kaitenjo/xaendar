@@ -4413,7 +4413,8 @@
           "li2": "the line break between two tags is dropped, with the indentation around it;",
           "li3": "<code>{' '}</code> writes a space that stays;",
           "li4": "the space between two interpolations on the same line stays;",
-          "li5": "building the text in one expression keeps it."
+          "li5": "building the text in one expression keeps it.",
+          "p2": "Inside a <code>&lt;pre&gt;</code> or a <code>&lt;textarea&gt;</code> whitespace is content, as in HTML: the spaces and line breaks between its tags, interpolations and blocks are rendered as they are written, the ones laying out a <code>@for</code> included. Only the line break right after the opening tag is dropped."
         },
         "specialCharacters": {
           "title": "Special characters",

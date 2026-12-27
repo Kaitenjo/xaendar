@@ -4413,7 +4413,8 @@
           "li2": "l’a capo tra due tag viene eliminato, insieme all’indentazione intorno;",
           "li3": "<code>{' '}</code> scrive uno spazio che resta;",
           "li4": "lo spazio tra due interpolazioni sulla stessa riga resta;",
-          "li5": "costruire il testo in un’unica espressione lo mantiene."
+          "li5": "costruire il testo in un’unica espressione lo mantiene.",
+          "p2": "Dentro un <code>&lt;pre&gt;</code> o un <code>&lt;textarea&gt;</code> gli spazi sono contenuto, come in HTML: spazi e a capo tra tag, interpolazioni e blocchi vengono renderizzati come sono scritti, compresi quelli che impaginano un <code>@for</code>. Solo l’a capo subito dopo il tag di apertura viene eliminato."
         },
         "specialCharacters": {
           "title": "Caratteri speciali",

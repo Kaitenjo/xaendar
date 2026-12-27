@@ -1,5 +1,7 @@
-import { AT_SIGN, CR, LEFT_BRACE, LESS_THAN, LF, RIGHT_BRACE } from '../../../costants/chars.constant.js';
+import { dropsLeadingNewline } from '@xaendar/internals';
+import { AT_SIGN, CR, GREATER_THEN, LEFT_BRACE, LESS_THAN, LF, RIGHT_BRACE } from '../../../costants/chars.constant.js';
 import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model.js';
+import type { KeywordRole } from '../../types/keyword-role.type.js';
 import type { LexerStateName } from '../../types/lexer-state-name.type';
 import { endOfFile, LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model.js';
 import { LexerState } from '../../types/lexer-state.enum.js';
@@ -30,8 +32,8 @@ const UNPARSED_END_TAGS: ReadonlyMap<string, RegExp> = new Map([
 /**
  * Consumes plain text content, accumulating characters until a structural boundary
  * is reached: `<` (tag open/close), `{` (interpolation), `@` (flow-control),
- * or `}` (block close). Emits a TEXT token if non-blank text was accumulated, or whitespace separating
- * two nodes on the same line (see {@link separatesNodes}).
+ * or `}` (block close). Emits a TEXT token if non-blank text was accumulated, or whitespace that is content
+ * (see {@link isRenderedWhitespace}).
  *
  * @param cursor - The lexer cursor positioned at the start of text content.
  * @param context - The lexer context used to detect flow-control block boundaries.
@@ -42,12 +44,17 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
   let text = '';
   let lineBreak = false;
   let retVal!: LexerTransitionFunctionReturnType
-  const start = cursor.currentChar.index + 1;
-  const endTag = findUnparsedEndTag(context.tokens);
+  const openedElement = findOpenedElement(context.tokens);
+  const endTag = openedElement && UNPARSED_END_TAGS.get(openedElement.toLowerCase());
   if (endTag) {
     return lexUnparsedText(cursor, endTag);
   }
 
+  if (openedElement && dropsLeadingNewline(openedElement)) {
+    skipLeadingLineBreak(cursor);
+  }
+
+  const start = cursor.currentChar.index + 1;
   try {
     while (read) {
       switch (cursor.peek()) {
@@ -86,7 +93,7 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
             */
             const brace = cursor.currentChar.index;
             const tokens = new Array<TokenWithOptionalSpan>;
-            if (isNotBlank(text)) {
+            if (isNotBlank(text) || (text && context.preformatted)) {
               tokens.push({ type: TokenType.TEXT, parts: [text], span: { start, end: brace } });
             }
             tokens.push({ type: TokenType.BLOCK_CLOSE, span: { start: brace, end: brace + 1 } });
@@ -160,7 +167,7 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
     Or an interpolation:
       `{ myVariable }`
   */
-  retVal.tokens ??= (isNotBlank(text) || separatesNodes(text, lineBreak, retVal.state, cursor, context)
+  retVal.tokens ??= (isNotBlank(text) || isRenderedWhitespace(text, lineBreak, retVal.state, cursor, context)
     ? [{ type: TokenType.TEXT, parts: [text] }]
     : undefined);
 
@@ -168,20 +175,34 @@ export function lexText(cursor: LexerCursor, context: LexerTransitionFunctionCon
 }
 
 /**
- * Finds the end tag of the element whose content starts after the tokens, when the parser of HTML does not parse it.
+ * Finds the element whose content starts after the tokens.
  *
  * @param tokens - The tokens emitted so far.
- * @returns The pattern of the end tag when the last token closes the opening tag of a `<script>`, a `<style>` or a
- *   `<plaintext>`, in any case; `undefined` otherwise.
+ * @returns The tag name, as written, when the last token closes an opening tag, `undefined` otherwise.
  */
-function findUnparsedEndTag(tokens: readonly Token[]): RegExp | undefined {
-  if (tokens.at(-1)?.type !== TokenType.TAG_OPEN_END) {
-    return undefined;
+function findOpenedElement(tokens: readonly Token[]): string | undefined {
+  // No tag is written among the bindings of another one: the last name is the one of the tag just closed
+  return tokens.at(-1)?.type === TokenType.TAG_OPEN_END
+    ? tokens.findLast((token): token is TagOpenNameToken => token.type === TokenType.TAG_OPEN_NAME)!.parts[0]
+    : undefined;
+}
+
+/**
+ * Passes over the line break right after the `>` of an opening tag, as the HTML parser does for the elements whose first
+ * line can be written under their tag, such as `<pre>`: one after a comment, or after an empty interpolation, is content.
+ *
+ * @param cursor - The lexer cursor, where a text starts.
+ */
+function skipLeadingLineBreak(cursor: LexerCursor): void {
+  const { source, currentChar: { index } } = cursor;
+  if (source.charCodeAt(index) !== GREATER_THEN) {
+    return;
   }
 
-  // No tag is written among the bindings of another one: the last name is the one of the tag just closed
-  const name = tokens.findLast((token): token is TagOpenNameToken => token.type === TokenType.TAG_OPEN_NAME)!;
-  return UNPARSED_END_TAGS.get(name.parts[0].toLowerCase());
+  const next = source.charCodeAt(index + 1);
+  if (next === LF || next === CR) {
+    cursor.advance(next === CR && source.charCodeAt(index + 2) === LF ? 2 : 1);
+  }
 }
 
 /**
@@ -216,20 +237,41 @@ function lexUnparsedText(cursor: LexerCursor, endTag: RegExp): LexerTransitionFu
 }
 
 /**
- * Tells whether a whitespace-only text separates two nodes on the same line: an interpolation, an element, a block or a
- * `@render` before it, and one of them after it. That space is part of the content, as in `{ first } { second }` or
- * `{ price } @if (old) { … }`, while the whitespace laying out the template, which holds a line break, is dropped.
+ * Tells whether a whitespace-only text is content, not the layout of the template: the one separating two nodes on the
+ * same line (see {@link separatesNodes}) and, inside a `<pre>` or another element whose whitespace is content, every one
+ * but the one before the keyword of a branch (`@else`, `@case`), which has nowhere to be rendered, and the one ending the
+ * input.
  *
  * @param text - The whitespace-only text.
  * @param lineBreak - Whether the text holds a line break.
  * @param nextState - The state following the text.
  * @param cursor - The lexer cursor, before what follows the text.
- * @param context - The lexer context: its last token tells what precedes the text.
+ * @param context - The lexer context.
  * @returns `true` if the text has to be kept, `false` otherwise.
  */
-function separatesNodes(text: string, lineBreak: boolean, nextState: LexerStateName, cursor: LexerCursor, context: LexerTransitionFunctionContext): boolean {
+function isRenderedWhitespace(text: string, lineBreak: boolean, nextState: LexerStateName, cursor: LexerCursor, context: LexerTransitionFunctionContext): boolean {
+  if (!text) {
+    return false;
+  }
+
+  return context.preformatted
+    ? nextState !== LexerState.TEXT && !(nextState === LexerState.FLOW_CONTROL && getNextKeywordRole(cursor, context.registry) === 'branch')
+    : !lineBreak && separatesNodes(nextState, cursor, context);
+}
+
+/**
+ * Tells whether a text separates two nodes: an interpolation, an element, a block or a `@render` before it, and one of
+ * them after it. A space between them is content, as in `{ first } { second }` or `{ price } @if (old) { … }`, unlike the
+ * whitespace that starts or ends the content of an element or of a block.
+ *
+ * @param nextState - The state following the text.
+ * @param cursor - The lexer cursor, before what follows the text.
+ * @param context - The lexer context: its last token tells what precedes the text.
+ * @returns `true` if the text separates two nodes, `false` otherwise.
+ */
+function separatesNodes(nextState: LexerStateName, cursor: LexerCursor, context: LexerTransitionFunctionContext): boolean {
   const previousToken = context.tokens.at(-1);
-  return !!text && !lineBreak && !!previousToken && endsNode(previousToken.type) && startsNode(nextState, cursor, context.registry);
+  return !!previousToken && endsNode(previousToken.type) && startsNode(nextState, cursor, context.registry);
 }
 
 /**
@@ -270,11 +312,21 @@ function startsNode(state: LexerStateName, cursor: LexerCursor, registry?: Exten
     case LexerState.TAG_OPEN_NAME:
       return true;
 
-    // The keyword follows the `@`, the next character
     case LexerState.FLOW_CONTROL:
-      return getKeywordRole(cursor.source, cursor.currentChar.index + 2, registry) === 'block';
+      return getNextKeywordRole(cursor, registry) === 'block';
 
     default:
       return false;
   }
+}
+
+/**
+ * Tells what the keyword after a text starts.
+ *
+ * @param cursor - The lexer cursor, before the `@` of the keyword.
+ * @param registry - The extensions, whose keywords the template may use.
+ * @returns The role of the keyword, `undefined` for one nothing declares.
+ */
+function getNextKeywordRole(cursor: LexerCursor, registry?: ExtensionRegistry): KeywordRole | undefined {
+  return getKeywordRole(cursor.source, cursor.currentChar.index + 2, registry);
 }

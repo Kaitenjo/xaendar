@@ -24,7 +24,7 @@ export function parseDefaultNever(cursor: ParserCursor, span: Span, declaresDefa
 
   // consume DEFAULT
   cursor.advance();
-  const next = cursor.peek();
+  const next = cursor.peekBranch();
   if (next.type === TokenType.DEFAULT) {
     throw new Error(WITH_DEFAULT, { cause: next.span });
   }

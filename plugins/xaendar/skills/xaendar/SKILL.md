@@ -195,7 +195,7 @@ Templates:
   - every element and block starts on its own line; an element containing elements puts each child on its own indented line and its closing tag on its own line; control-flow blocks are never inline;
   - an element with only text and interpolations stays on one line (`<span>{ total() } items</span>`) while short (~120 characters); otherwise the text goes on its own indented line, unless it touches both tags (`<x-card>Text</x-card>`), where it would gain visible spaces;
   - a long opening tag fills each line up to the width, next lines indented, `>`/`/>` on the last; one containing a conditional block has one item per line and `>`/`/>` on its own line;
-  - whitespace-only text holding a line break is dropped: write `{ ' ' }` between elements on separate lines that need a space, and keep punctuation on the line of the element it follows (`<code>a</code>,`). A line break inside a text renders as a space.
+  - whitespace-only text holding a line break is dropped, except inside `<pre>` and `<textarea>`: write `{ ' ' }` between elements on separate lines that need a space, and keep punctuation on the line of the element it follows (`<code>a</code>,`). A line break inside a text renders as a space.
 
 ## Verifying work
 

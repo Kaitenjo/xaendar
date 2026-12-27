@@ -113,8 +113,8 @@ function assertCase(node: ExtensionNode, branch: ExtensionBranchNode, written: S
 
 /**
  * Trims the whitespace laying out the content of a branch: the one starting its first text and the one ending its last, so
- * that the branch renders the text its message holds. The lexer drops the texts made of whitespace alone, so a text of a
- * branch always keeps some content.
+ * that the branch renders the text its message holds. A text left empty, as the one before the first element of a branch
+ * inside a `<pre>`, is no node of it.
  *
  * @param nodes - The nodes of the branch.
  * @returns The nodes, trimmed.
@@ -131,5 +131,5 @@ function trimMessage(nodes: readonly ASTNode[]): ASTNode[] {
     trimmed[trimmed.length - 1] = { ...last, value: last.value.slice(0, findContentEnd(last.value)) };
   }
 
-  return trimmed;
+  return trimmed.filter(node => node.type !== ASTNodeType.Text || node.value);
 }

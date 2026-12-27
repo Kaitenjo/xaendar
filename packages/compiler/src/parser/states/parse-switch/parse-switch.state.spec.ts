@@ -4,6 +4,7 @@ import { TokenType } from '../../../lexer/types/token-type.enum';
 import { Token } from '../../../lexer/types/token.type';
 import type { Span } from '../../../types/span.type';
 import { Parser } from '../../parser/parser';
+import type { ElementNode } from '../../types/nodes/element-node.type';
 import { SwitchNode } from '../../types/nodes/switch-node.type';
 import { getTemplateSpan } from '../../utils/expression-validator/expression-validator';
 
@@ -61,6 +62,15 @@ describe('parseSwitchControlFlow', () => {
 
     expect(() => new Parser('', [...head, text]).parse()).toThrow('Unexpected TEXT inside SWITCH, expected CASE or DEFAULT');
     expect(() => new Parser('', head).parse()).toThrow('Unexpected EOF inside SWITCH, expected CASE or DEFAULT');
+  });
+
+  it('passes over the whitespace laying out its branches inside a <pre>, where whitespace is content', () => {
+    const [element] = parse('<pre>@switch (x) {\n  @case (1) { <a></a> }\n  @case (2) @case (3) { <b></b> }\n  @default never;\n}</pre>') as ElementNode[];
+    const [node, ...others] = element.children as SwitchNode[];
+
+    expect(others).toEqual([]);
+    expect(node.children.map(({ condition }) => condition)).toEqual([['1'], ['2', '3']]);
+    expect(node.exhaustive).toBeDefined();
   });
 
   it('throws on what follows a case on its line, not on the space between them', () => {
