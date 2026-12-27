@@ -1,3 +1,4 @@
+import type { LIBRARY_FORMAT } from '../../costants/library-format.constant';
 import type { LibraryManifestDeclaration } from './library-manifest-declaration.type';
 import type { LibraryManifestToken } from './library-manifest-token.type';
 
@@ -8,9 +9,9 @@ import type { LibraryManifestToken } from './library-manifest-token.type';
  */
 export type LibraryManifest = {
   /**
-   * The version of the format of the manifest: a reader rejects a version it does not know.
+   * The format of the library, its compiled templates included: a reader rejects the other ones (see `LIBRARY_FORMAT`).
    */
-  readonly schemaVersion: 1;
+  readonly schemaVersion: typeof LIBRARY_FORMAT;
   /**
    * The name of the package.
    */

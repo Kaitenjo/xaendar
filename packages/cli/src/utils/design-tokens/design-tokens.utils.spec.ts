@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 import { createTokenPlugins, findUnloadedLibraryTokens } from './design-tokens.utils';
 
-const MANIFEST = { schemaVersion: 1, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: false, exports: {}, declarations: {}, selectors: [] };
+const MANIFEST = { schemaVersion: 2, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: false, exports: {}, declarations: {}, selectors: [] };
 const INSTALLED = {
   'package.json': JSON.stringify({ name: 'app', dependencies: { '@acme/ui': '1.0.0' } }),
   'node_modules/@acme/ui/package.json': JSON.stringify({ name: '@acme/ui', version: '1.0.0', exports: { './tokens.css': './tokens.css' }, xaendar: { manifest: './xaendar-manifest.json' } }),

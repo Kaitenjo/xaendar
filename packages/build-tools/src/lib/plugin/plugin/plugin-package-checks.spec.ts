@@ -118,7 +118,7 @@ beforeAll(() => {
     'node_modules/@acme/links/index.js': 'export const route = path => path;\nexport class LinkDirective {}\n',
     'node_modules/@acme/links/index.d.ts': 'import { InputSignal } from \'@xaendar/core\';\nexport declare function route(path: string): unknown;\nexport declare class LinkDirective { accessor to: InputSignal<\'/users\' | \'/old\' | \'/throw\'>; }\n',
     'node_modules/@acme/links/manifest.json': {
-      schemaVersion: 1, name: '@acme/links', version: '1.0.0', xaendar: '1.2.0', ssr: false, selectors: [],
+      schemaVersion: 2, name: '@acme/links', version: '1.0.0', xaendar: '1.2.0', ssr: false, selectors: [],
       exports: { '.': { LinkDirective: 'index#LinkDirective' } },
       declarations: { 'index#LinkDirective': { type: 'directive', className: 'LinkDirective', selector: 'link', module: '.', types: './index.d.ts', inputs: [{ name: 'to', type: '"/users" | "/old" | "/throw"', required: true }], events: [] } }
     },

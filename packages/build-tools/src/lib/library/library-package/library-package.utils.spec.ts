@@ -93,7 +93,7 @@ describe('createLibraryManifest()', () => {
     const analysis = analysisOf([['card#Card', component('Card', `import('${root}/src/card').Size | import('@acme/icons').Icon`)]]);
 
     expect(createLibraryManifest({ version: '1.4.0' }, analysis, program, LIBRARY, '1.2.0')).toEqual({
-      schemaVersion: 1,
+      schemaVersion: 2,
       name: '@acme/ui',
       version: '1.4.0',
       xaendar: '1.2.0',

@@ -22,7 +22,7 @@ const files = {
   'node_modules/@acme/links/index.ts': LINKS,
   'node_modules/@acme/kit/package.json': JSON.stringify({ name: '@acme/kit', version: '1.0.0', exports: { '.': { types: './index.d.ts', default: './index.js' }, './package.json': './package.json' }, xaendar: { manifest: './manifest.json' } }),
   'node_modules/@acme/kit/manifest.json': JSON.stringify({
-    schemaVersion: 1, name: '@acme/kit', version: '1.0.0', xaendar: '1.2.0', ssr: false, selectors: [],
+    schemaVersion: 2, name: '@acme/kit', version: '1.0.0', xaendar: '1.2.0', ssr: false, selectors: [],
     exports: { '.': { KitDirective: 'index#KitDirective' } },
     declarations: { 'index#KitDirective': { type: 'directive', className: 'KitDirective', selector: 'kit', module: '.', types: './index.d.ts', inputs: [{ name: 'to', type: 'string' }], events: [] } }
   }),

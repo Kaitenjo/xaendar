@@ -1074,6 +1074,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'components/scoped-elements'
   },
   {
+    phase: 'Build',
+    message: '@acme/ui 1.0.0 was compiled by Xaendar 1.5.2, whose compiled templates this version does not run: install a version of @acme/ui built with this version of Xaendar, or build it again with xd build.',
+    page: 'tools/cli'
+  },
+  {
     phase: 'TypeChecker',
     message: 'Module \'"<path>"\' has no exported member \'Callout\'.',
     page: 'templates/imports'

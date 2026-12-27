@@ -1,5 +1,6 @@
 export * from './compile/compile';
 export * from './costants/extension-api-version.constant';
+export * from './costants/library-format.constant';
 export * from './extension/registry/extension-registry.model';
 export type * from './extension/types/compiler-extension.type';
 export type * from './extension/types/compiler-extension-source.type';

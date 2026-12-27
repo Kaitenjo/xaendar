@@ -99,7 +99,7 @@ describe('addHostDirectiveBindings', () => {
       writeFileSync(`${library}/public-api.d.ts`, "export { TooltipDirective as Tooltip } from './tooltip/tooltip.directive.js';");
       writeFileSync(`${library}/tooltip/tooltip.directive.d.ts`, 'export declare class TooltipDirective {}');
       writeFileSync(`${library}/xaendar-manifest.json`, JSON.stringify({
-        schemaVersion: 1, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['@@uiTooltip'],
+        schemaVersion: 2, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['@@uiTooltip'],
         exports: { '.': { Tooltip: 'tooltip/tooltip.directive#TooltipDirective' } },
         declarations: {
           'tooltip/tooltip.directive#TooltipDirective': {

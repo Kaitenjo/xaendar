@@ -1,0 +1,10 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "cli"
+  ],
+  "en": "A library of components built by Xaendar 1.5.2 or earlier has to be built again with this version: `xd build` and `xd start` stop at it, with an error naming the library and the version that compiled it, since its compiled templates would leave some components empty in the browser.",
+  "it": "Una libreria di componenti costruita da Xaendar 1.5.2 o precedente va costruita di nuovo con questa versione: `xd build` e `xd start` si fermano, con un errore che nomina la libreria e la versione che l'ha compilata, perché i suoi template compilati lascerebbero vuoti alcuni componenti nel browser."
+}

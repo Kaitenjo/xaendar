@@ -41,7 +41,7 @@ function write(files: Record<string, unknown>): void {
  */
 function manifestOf(name: string, fields?: Partial<LibraryManifest>): LibraryManifest {
   return Object.assign({
-    schemaVersion: 1,
+    schemaVersion: 2,
     name,
     version: '1.0.0',
     xaendar: '1.2.0',
@@ -94,7 +94,9 @@ beforeAll(() => {
     'app/node_modules/@bad/json/package.json': packageJsonOf('@bad/json'),
     'app/node_modules/@bad/json/xaendar-manifest.json': '{ not json',
     'app/node_modules/@bad/schema/package.json': packageJsonOf('@bad/schema'),
-    'app/node_modules/@bad/schema/xaendar-manifest.json': manifestOf('@bad/schema', { schemaVersion: 2 as 1 }),
+    'app/node_modules/@bad/schema/xaendar-manifest.json': manifestOf('@bad/schema', { schemaVersion: 3 as 2 }),
+    'app/node_modules/@bad/older/package.json': packageJsonOf('@bad/older'),
+    'app/node_modules/@bad/older/xaendar-manifest.json': manifestOf('@bad/older', { schemaVersion: 1 as 2 }),
     'app/node_modules/@bad/newer/package.json': packageJsonOf('@bad/newer'),
     'app/node_modules/@bad/newer/xaendar-manifest.json': manifestOf('@bad/newer', { xaendar: '1.5.0' }),
     'app/node_modules/@bad/major/package.json': packageJsonOf('@bad/major'),
@@ -165,7 +167,11 @@ describe('readLibrary()', () => {
 
   it('throws on a manifest it cannot read or whose format it does not know', () => {
     expect(() => readLibrary(`${app}/node_modules/@bad/json`)).toThrow(`Cannot read the manifest of @bad/json, ${app}/node_modules/@bad/json/xaendar-manifest.json: SyntaxError`);
-    expect(() => readLibrary(`${app}/node_modules/@bad/schema`)).toThrow('The manifest of @bad/schema 1.0.0 has the format 2, which this version of Xaendar does not read: update the Xaendar packages of the project.');
+    expect(() => readLibrary(`${app}/node_modules/@bad/schema`)).toThrow('The manifest of @bad/schema 1.0.0 has the format 3, which this version of Xaendar does not read: update the Xaendar packages of the project.');
+  });
+
+  it('throws on a library whose templates were compiled to a shape the runtime no longer renders, naming it', () => {
+    expect(() => readLibrary(`${app}/node_modules/@bad/older`)).toThrow('@bad/older 1.0.0 was compiled by Xaendar 1.2.0, whose compiled templates this version does not run: install a version of @bad/older built with this version of Xaendar, or build it again with xd build.');
   });
 
   it('throws on a library compiled by a later version of Xaendar than the @xaendar/core it imports, or by another major version', () => {
@@ -224,7 +230,7 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     ['declarations', { manifest: { declarations: [] } }, 'it has declarations that are not an object'],
     ['declaration', { manifest: { declarations: { [card]: null } } }, `${card} is not an object`],
     ['format', { manifest: { schemaVersion: undefined } }, 'it has the format undefined'],
-    ['format-type', { manifest: { schemaVersion: '1' } }, 'it has the format 1'],
+    ['format-type', { manifest: { schemaVersion: '2' } }, 'it has the format 2'],
     ['version', { manifest: { version: 1 } }, 'it has the version 1'],
     ['xaendar', { manifest: { xaendar: 'latest' } }, 'it was compiled by Xaendar latest'],
     ['xaendar-type', { manifest: { xaendar: ['1.2.0'] } }, 'it was compiled by Xaendar 1.2.0'],

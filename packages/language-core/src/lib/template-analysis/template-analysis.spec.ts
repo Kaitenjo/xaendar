@@ -104,7 +104,7 @@ describe('analyzeTemplate', () => {
     project.write('node_modules/@acme/parts/package.json', JSON.stringify({ name: '@acme/parts', exports: { '.': { types: './public-api.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }));
     project.write('node_modules/@acme/parts/public-api.d.ts', 'export declare class Badge {}\n');
     project.write('node_modules/@acme/parts/xaendar-manifest.json', JSON.stringify({
-      schemaVersion: 1, name: '@acme/parts', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['parts-badge'],
+      schemaVersion: 2, name: '@acme/parts', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['parts-badge'],
       exports: { '.': { Badge: 'public-api#Badge' } },
       declarations: { 'public-api#Badge': { type: 'component', className: 'Badge', selector: 'parts-badge', module: '.', types: './public-api.d.ts', inputs: [], events: [] } }
     }));

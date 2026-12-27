@@ -296,7 +296,7 @@ describe('createCustomElementsManifest()', () => {
 
   it('describes what a class inherits from the component of a compiled library, and an input of one of its directives without a type', async () => {
     const manifest = {
-      schemaVersion: 1,
+      schemaVersion: 2,
       name: '@acme/base',
       version: '1.0.0',
       xaendar: '1.5.2',

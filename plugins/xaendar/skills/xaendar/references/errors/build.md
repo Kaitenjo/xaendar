@@ -219,9 +219,14 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd build of a library with an input or an event whose type uses a name its module does not export (a type alias declared without export), or a file outside the library: the applications read the types from the declarations of the package.
 - **Fix:** Export the type from its module.
 
-### `Error: The manifest of @acme/ui 1.0.0 has the format 2, which this version of Xaendar does not read: update the Xaendar packages of the project.`
+### `Error: @acme/ui 1.0.0 was compiled by Xaendar 1.5.2, whose compiled templates this version does not run: install a version of @acme/ui built with this version of Xaendar, or build it again with xd build.`
 
-- **Cause:** A library built by a later version of Xaendar, whose xaendar-manifest.json has a format this version does not know.
+- **Cause:** A library built by an earlier version of Xaendar: its compiled templates call functions of @xaendar/core that have changed since.
+- **Fix:** Install a version of the library built with the version of Xaendar of the project, or build it again with xd build when it is yours.
+
+### `Error: The manifest of @acme/ui 1.0.0 has the format 3, which this version of Xaendar does not read: update the Xaendar packages of the project.`
+
+- **Cause:** A library built by a later version of Xaendar, whose manifest and compiled templates have a format this version does not know.
 - **Fix:** Update the Xaendar packages of the project, @xaendar/cli included.
 
 ### `Error: @acme/ui 1.0.0 was compiled by Xaendar 1.5.0, and needs @xaendar/core 1.5.0 or a later 1.x version: the project has 1.2.0.`

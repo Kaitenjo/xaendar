@@ -111,7 +111,7 @@ const CARD: LibraryManifestDeclaration = {
 /**
  * The manifest of the library, rendering on the server.
  */
-const MANIFEST: LibraryManifest = { schemaVersion: 1, name: '@acme/ui', version: '1.0.0', xaendar: '1.2.0', ssr: true, exports: {}, declarations: {}, selectors: [] };
+const MANIFEST: LibraryManifest = { schemaVersion: 2, name: '@acme/ui', version: '1.0.0', xaendar: '1.2.0', ssr: true, exports: {}, declarations: {}, selectors: [] };
 
 describe('toLibraryMetadata()', () => {
   it('describes and reads the tag a customized built-in element extends', () => {

@@ -233,7 +233,7 @@ describe('getTemplateDefinition of a compiled library', () => {
     project.write('node_modules/@acme/kit/package.json', JSON.stringify({ name: '@acme/kit', exports: { '.': { types: './public-api.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }));
     project.write('node_modules/@acme/kit/public-api.d.ts', 'export declare class Badge {}\n');
     project.write('node_modules/@acme/kit/xaendar-manifest.json', JSON.stringify({
-      schemaVersion: 1, name: '@acme/kit', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['kit-badge'],
+      schemaVersion: 2, name: '@acme/kit', version: '1.0.0', xaendar: '1.0.0', ssr: false, selectors: ['kit-badge'],
       exports: { '.': { Badge: 'public-api#Badge' } },
       declarations: { 'public-api#Badge': { type: 'component', className: 'Badge', selector: 'kit-badge', module: '.', types: './public-api.d.ts', inputs: [], events: [] } }
     }));

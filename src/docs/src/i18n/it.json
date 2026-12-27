@@ -5747,7 +5747,7 @@
           "title": "xd update",
           "p1": "I pacchetti di Xaendar funzionano solo tutti alla stessa versione. Questo comando li aggiorna insieme, nel <code>package.json</code> del progetto e delle librerie di un workspace, poi li installa con il gestore di pacchetti del progetto, quello di cui trova il lockfile: npm, pnpm, yarn o bun. L’operatore davanti a ogni versione, come <code>^</code>, resta.",
           "p2": "Lancialo con <code>npx</code>, che prende la CLI dell’ultimo rilascio: così funziona anche in un progetto la cui CLI non ha ancora il comando. Senza una versione aggiorna all’ultima pubblicata; una parte di versione, come <code>1.6</code>, indica la più alta che comincia così. Una versione scritta in altro modo (<code>workspace:*</code>, un percorso, un tag) resta com’è e viene elencata. Quando l’installazione fallisce, o la interrompi con Ctrl+C, i file tornano come erano.",
-          "p3": "Il comando non cambia il codice: le modifiche incompatibili di ogni rilascio sono nel <a href=\"/it/reference/changelog\">Changelog</a>, e <code>xd build</code> segnala cosa cambiare in un template o in un componente. Solo l’ultimo rilascio riceve correzioni, comprese quelle di sicurezza: una correzione esce nella versione successiva, mai per una più vecchia.",
+          "p3": "Il comando non cambia il codice: le modifiche incompatibili di ogni rilascio sono nel <a href=\"/it/reference/changelog\">Changelog</a>, e <code>xd build</code> segnala cosa cambiare in un template o in un componente. Si ferma anche davanti a una libreria di componenti i cui template una versione precedente ha compilato in un codice che questa non esegue, e ne dice il nome: installa una versione della libreria costruita con questa. Solo l’ultimo rilascio riceve correzioni, comprese quelle di sicurezza: una correzione esce nella versione successiva, mai per una più vecchia.",
           "p4": "Dependabot e Renovate aggiornano di norma i pacchetti uno alla volta, e quelli <code>@xaendar/*</code> resterebbero a versioni diverse: raggruppali, così una sola pull request li aggiorna tutti. Per correggere una vulnerabilità Dependabot può comunque aprirne una su un solo pacchetto: chiudila ed esegui <code>npx @xaendar/cli@latest update</code>."
         },
         "xdAdd": {
@@ -7803,6 +7803,10 @@
     "Selector \"acme-button\" is defined by both @acme/ui-v2 and @acme/ui-v1: @acme/ui-v2 defines it globally, use the one of @acme/ui-v1 through a scope (createScope)": {
       "cause": "Un avviso: due librerie compilate da cui il progetto dipende dichiarano lo stesso selettore. La prima lo definisce globalmente, l'altra resta fuori da customElements.",
       "fix": "Usa il componente della seconda libreria tramite uno scope: createScope('legacy', { elements: { 'acme-button': AcmeButton } }) e <legacy:acme-button> nei template."
+    },
+    "@acme/ui 1.0.0 was compiled by Xaendar 1.5.2, whose compiled templates this version does not run: install a version of @acme/ui built with this version of Xaendar, or build it again with xd build.": {
+      "cause": "Una libreria di componenti costruita da una versione precedente di Xaendar: il codice in cui sono stati compilati i suoi template chiama funzioni di @xaendar/core che da allora sono cambiate, e i suoi componenti resterebbero vuoti.",
+      "fix": "Installa una versione della libreria costruita con la versione di Xaendar del progetto; se la libreria è tua, costruiscila di nuovo con xd build."
     },
     "<acme-button> is already defined by AcmeButton: AcmeButton is not defined globally, use it through a scope (createScope)": {
       "cause": "Un avviso in sviluppo: una seconda classe dichiara un selettore che un'altra classe definisce già, come fanno due versioni di una libreria. Non viene definita globalmente.",

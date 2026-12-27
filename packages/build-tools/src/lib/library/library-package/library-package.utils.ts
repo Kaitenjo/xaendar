@@ -1,4 +1,4 @@
-import { type ComponentOrDirectiveMetadata, type ExtensionRegistry, type LibraryManifest, type LibraryManifestDeclaration, listTypeReferences, toLibraryDeclaration } from '@xaendar/compiler';
+import { type ComponentOrDirectiveMetadata, type ExtensionRegistry, type LibraryManifest, type LibraryManifestDeclaration, LIBRARY_FORMAT, listTypeReferences, toLibraryDeclaration } from '@xaendar/compiler';
 import { getComponentParts } from '@xaendar/language-core';
 import { posix } from 'node:path';
 import { type Program, resolveModuleName, sys } from 'typescript';
@@ -59,7 +59,7 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: LIBRARY_FORMAT,
     name: library.name,
     version: packageJson.version ?? '0.0.0',
     xaendar: xaendarVersion,

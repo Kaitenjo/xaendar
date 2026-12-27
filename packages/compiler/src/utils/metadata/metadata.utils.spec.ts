@@ -676,7 +676,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           writeFileSync(`${library}/package.json`, JSON.stringify({ name: '@acme/ui', exports: { '.': { types: './public-api.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }));
           writeFileSync(`${library}/public-api.d.ts`, 'export declare class AcmeButton {}\nexport declare class AcmeList<Item, Key> {}\nexport declare class AcmeBase {}');
           writeFileSync(`${library}/xaendar-manifest.json`, JSON.stringify({
-            schemaVersion: 1, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: true, selectors: ['acme-button', 'acme-list'],
+            schemaVersion: 2, name: '@acme/ui', version: '1.0.0', xaendar: '1.0.0', ssr: true, selectors: ['acme-button', 'acme-list'],
             exports: { '.': { AcmeButton: 'button#AcmeButton', AcmeList: 'list#AcmeList' } },
             declarations: {
               'button#AcmeButton': {

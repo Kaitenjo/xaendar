@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
+import { LIBRARY_FORMAT } from '../../costants/library-format.constant';
 import type { CompilerExtensionEntry } from '../../types/compiler-extension-entry.type';
 import type { ExtensionSignalExports } from '../../extension/types/extension-signal-exports.type';
 import { assertSignalExports } from '../../extension/utils/signal-exports/signal-exports.utils';
@@ -12,11 +13,6 @@ import type { LibraryManifest } from '../../types/library-manifest/library-manif
 import type { PackageJson } from '../../types/package-json.type';
 import type { PackageLibrary } from '../../types/package-library.type';
 import { toLibraryMetadata } from '../library-manifest/library-manifest.utils';
-
-/**
- * The format of the manifests this version of Xaendar reads.
- */
-const SCHEMA_VERSION: number = 1;
 
 /**
  * A name of JavaScript a member of a manifest has, a reserved word included: the accessor of an input, a content template,
@@ -426,7 +422,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * @returns What is wrong, `undefined` when nothing is.
  */
 function findInvalidDeclaration({ schemaVersion, name, version, xaendar, ssr, exports, declarations }: Record<string, unknown>, packageJson: PackageJson): string | undefined {
-  if (schemaVersion !== SCHEMA_VERSION) {
+  if (schemaVersion !== LIBRARY_FORMAT) {
     return `it has the format ${String(schemaVersion)}`;
   }
 
@@ -652,14 +648,19 @@ function isPackagePath(path: unknown): path is string {
 }
 
 /**
- * Checks that a manifest has the format this version of Xaendar reads, when it tells one: a manifest telling none is not
- * one Xaendar writes (see {@link findInvalidDeclaration}).
+ * Checks that a library has the format this version of Xaendar reads, when its manifest tells one: a manifest telling none
+ * is not one Xaendar writes (see {@link findInvalidDeclaration}). The code of another format would fail in the browser,
+ * where nothing names the library.
  *
  * @param manifest - The manifest.
- * @throws If the manifest has another format.
+ * @throws If the library has another format.
  */
-function checkFormat({ schemaVersion, name, version }: Record<string, unknown>): void {
-  if (typeof schemaVersion === 'number' && schemaVersion !== SCHEMA_VERSION) {
+function checkFormat({ schemaVersion, name, version, xaendar }: Record<string, unknown>): void {
+  if (typeof schemaVersion === 'number' && schemaVersion < LIBRARY_FORMAT) {
+    throw new Error(`${String(name)} ${String(version)} was compiled by Xaendar ${String(xaendar)}, whose compiled templates this version does not run: install a version of ${String(name)} built with this version of Xaendar, or build it again with xd build.`);
+  }
+
+  if (typeof schemaVersion === 'number' && schemaVersion > LIBRARY_FORMAT) {
     throw new Error(`The manifest of ${String(name)} ${String(version)} has the format ${schemaVersion}, which this version of Xaendar does not read: update the Xaendar packages of the project.`);
   }
 }
