@@ -32,9 +32,9 @@ type Component = InstanceType<typeof CustomElement>;
 const helpers: Record<string, unknown> = Object.assign({}, core, ssr);
 
 /**
- * The function the script of each part calls, as the page of a browser holds it.
+ * The function the script of each part calls, one per page, as the first part brings it.
  */
-const swap = createSwap(core._SSR_MARKERS.await, core._STREAM_EVENT, core._SERVER_STYLE_ATTRIBUTE, core._EVENT_CONTRACT_KEY);
+let swap: ReturnType<typeof createSwap>;
 
 /**
  * The cache the browser compiles the templates with, whose components take no input.
@@ -149,6 +149,7 @@ function endPage(): void {
 
 beforeEach(() => {
   run++;
+  swap = createSwap(core._SSR_MARKERS.await, core._STREAM_EVENT, core._SERVER_STYLE_ATTRIBUTE, core._EVENT_CONTRACT_KEY);
   onServer = true;
   reading = true;
   loads = [];
@@ -308,6 +309,42 @@ describe('a streamed page', () => {
     expect(root.innerHTML).toBe('<b>Bob</b><!--/xd-a--><u>Carl</u>');
     expect(loads.filter(load => load.startsWith('client'))).toEqual([`client refused-${run}`, `client lost-${run}`]);
     expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('fills the @await of a component not hydrated yet, held by a part a hydrated component adopted', async () => {
+    const [outer, inner] = [Promise.withResolvers<string>(), Promise.withResolvers<string>()];
+    /**
+     * A list whose content follows the page.
+     */
+    class List extends CustomElement {
+      public readonly heading: Resource<string | undefined> = streamed(this, `held-title-${run}`, outer.promise, 'browser');
+    }
+    /**
+     * A row of the list, whose content follows the one of the list.
+     */
+    class Row extends CustomElement {
+      public readonly text: Resource<string | undefined> = streamed(this, `held-text-${run}`, inner.promise, 'browser');
+    }
+    const row = await register('held-row', Row, () => '@await (text) {<b>{ text() }</b>} @loading {<i>loading</i>}', ['text']);
+    const list = await register('held-list', List, tag => `@await (heading) {<${tag('held-row')}></${tag('held-row')}>} @loading {<i>loading</i>}`, ['heading'], ['held-row']);
+    const { host, next } = await open(list.Server);
+    onServer = false;
+    list.define();
+    await flush();
+
+    outer.resolve('Title');
+    await next();
+    await flush();
+    const element = host.shadowRoot!.querySelector(tag('client', 'held-row'))!;
+    expect(element.shadowRoot!.querySelector('i')!.textContent).toBe('loading');
+    inner.resolve('Text');
+    await next();
+    expect(element.shadowRoot!.querySelector('b')!.textContent).toBe('Text');
+
+    row.define();
+    await flush();
+    expect(element.shadowRoot!.textContent).toBe('Text');
+    expect(loads.filter(load => load.startsWith('client'))).toEqual([]);
   });
 
   it('waits for nothing once the page is read, and loads the new params of a resource waiting', async () => {

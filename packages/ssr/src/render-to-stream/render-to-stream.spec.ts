@@ -101,6 +101,17 @@ describe('renderToStream()', () => {
     expect((await reader.read()).done).toBe(true);
   });
 
+  it('starts nothing for a marker the code of the application writes, which holds the place of no part', async () => {
+    class Page extends CustomElement { }
+    customElements.define(tag('marker'), Page);
+    _defineServerRender(Page, out => out.push('<!--xd-a:1:9--><i>raw</i>'));
+
+    const page = await renderToStream(Page);
+
+    expect(page.html).toContain('<!--xd-a:1:9--><i>raw</i>');
+    expect(page.stream).toBeUndefined();
+  });
+
   it('renders a page waiting for nothing as renderPage does, which waits for every resource', async () => {
     class Page extends CustomElement {
       public readonly user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this, key: 'user', stream: true });

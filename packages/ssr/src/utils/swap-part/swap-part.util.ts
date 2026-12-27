@@ -13,11 +13,13 @@ const SWAP_KEY = 'xaendar.swapPart';
  * with the first part, its minified text, `CREATE_SWAP_SCRIPT`, which a spec writes from this function (see
  * `utils/inline-scripts`): it reads nothing outside of it, and it needs no runtime, which may not be there yet.
  *
- * It looks for the marker of the `@await` the part belongs to in every shadow root of the page. Found, the component
- * holding it is not hydrated: the nodes of the `@loading` give their place to the ones of the part, the marker tells the
- * branch shown, the `<style>` of the part goes first in the shadow root, where the hydration reads it, and the event
- * contract, if it still records, records the events of the part too. Not found, the component is hydrated already, or
- * gone: the part waits in the document for the runtime, which adopts it as the value of the resources arrives (see
+ * It looks for the marker of the `@await` the part belongs to among the ones it collected, reading every shadow root of
+ * the page once, at its first part, then the content of each part: the document read again at each part would block the
+ * page for a time growing with the square of the parts. The marker still in the page as the server wrote it, the
+ * component holding it is not hydrated: the nodes of the `@loading` give their place to the ones of the part, the marker
+ * tells the branch shown, the `<style>` of the part goes first in the shadow root, where the hydration reads it, and the
+ * event contract, if it still records, records the events of the part too. Otherwise the component is hydrated already,
+ * or gone: the part waits in the document for the runtime, which adopts it as the value of the resources arrives (see
  * `insertPart` of core). The event it dispatches tells the runtime both.
  *
  * @param kind - The marker of an `@await`.
@@ -27,41 +29,51 @@ const SWAP_KEY = 'xaendar.swapPart';
  * @returns The function.
  */
 export function createSwap(kind: string, eventName: string, styleAttribute: string, contractKey: typeof _EVENT_CONTRACT_KEY): (script: Element, id: string, selected: string, names: string[]) => void {
-  const find = (root: Node, data: string): Comment | undefined => {
+  let markers: Map<string, Comment> | undefined;
+  const collect = (root: Node) => {
     // The elements and the comments
     const walker = document.createTreeWalker(root, 129);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (node.nodeType === 8) {
-        if ((node as Comment).data === data) {
-          return node as Comment;
+        const { data } = node as Comment;
+        if (data.startsWith(`${kind}:1:`)) {
+          markers!.set(data, node as Comment);
         }
       } else if ((node as Element).shadowRoot) {
-        const found = find((node as Element).shadowRoot!, data);
-        if (found) {
-          return found;
-        }
+        collect((node as Element).shadowRoot!);
       }
     }
-
-    return undefined;
   };
 
   return (script, id, selected, names) => {
     const template = script.previousElementSibling as HTMLTemplateElement;
-    const marker = id ? find(document.body, `${kind}:1:${id}`) : undefined;
+    const data = `${kind}:1:${id}`;
+    let marker: Comment | undefined;
+    if (id) {
+      if (!markers) {
+        markers = new Map();
+        collect(document.body);
+      }
+
+      // Before the nodes leave the template: the runtime may put them where they are not found again
+      collect(template.content);
+      marker = markers.get(data);
+      markers.delete(data);
+    }
+
     let detail: _StreamSwap | undefined;
-    if (marker) {
+    if (marker?.isConnected && marker.data === data) {
       const removed = new Array<ChildNode>();
       let depth = 0;
       for (let node = marker.nextSibling; node; node = node.nextSibling) {
-        const data = node.nodeType === 8 ? (node as Comment).data : '';
-        if (data === `/${kind}`) {
+        const text = node.nodeType === 8 ? (node as Comment).data : '';
+        if (text === `/${kind}`) {
           if (!depth) {
             break;
           }
 
           depth--;
-        } else if (data === kind || data.startsWith(`${kind}:`)) {
+        } else if (text === kind || text.startsWith(`${kind}:`)) {
           depth++;
         }
 

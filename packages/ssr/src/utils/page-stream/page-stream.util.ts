@@ -8,6 +8,11 @@ import { writeStyleElement } from '../server-styles/server-styles.util';
 import { writeSwapScript } from '../swap-part/swap-part.util';
 
 /**
+ * The marker of an `@await` whose content is a part of the page following it, holding the number of the part.
+ */
+const PART_MARKER = new RegExp(`<!--${_SSR_MARKERS.await}:1:(\\d+)-->`, 'g');
+
+/**
  * Streams the parts of a page (see `renderToStream`), once its first part, the page with the `@loading` of each `@await`
  * the server still loads, is written: each one starts once the text holding its place is sent, renders the branch its
  * resources select when they settle, waits for the components of that branch, and is sent as soon as it is ready, whatever
@@ -103,8 +108,11 @@ export function streamParts(runtime: ServerRuntime, stream: ServerStream, html: 
   };
 
   const start = (text: string, resources: readonly StreamedResource[]) => {
-    for (const [id, part] of stream.parts) {
-      if (text.includes(`<!--${_SSR_MARKERS.await}:1:${id}-->`)) {
+    // Read once, whatever the number of parts
+    for (const [, number] of text.matchAll(PART_MARKER)) {
+      const id = Number(number);
+      const part = stream.parts.get(id);
+      if (part) {
         stream.parts.delete(id);
         pending++;
         renderPart(part).then(settle);

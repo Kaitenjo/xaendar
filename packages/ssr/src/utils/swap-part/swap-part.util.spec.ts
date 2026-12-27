@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -29,7 +29,11 @@ afterEach(() => {
 });
 
 describe('createSwap()', () => {
-  const swap = createSwap('xd-a', core._STREAM_EVENT, 'data-xd-style', core._EVENT_CONTRACT_KEY);
+  let swap: ReturnType<typeof createSwap>;
+
+  beforeEach(() => {
+    swap = createSwap('xd-a', core._STREAM_EVENT, 'data-xd-style', core._EVENT_CONTRACT_KEY);
+  });
 
   it('replaces the nodes up to the end of the block, the blocks inside it aside, in the shadow root holding it', () => {
     const add = vi.fn();
@@ -67,6 +71,44 @@ describe('createSwap()', () => {
     document.body.innerHTML = '<p><!--xd-a:1:3--><i></i>text</p>';
     swap(part('<style></style>'), '3', '', []);
     expect(document.querySelector('p')!.innerHTML).toBe('<!--xd-a--><style></style>');
+  });
+});
+
+describe('createSwap(), for the parts of a page', () => {
+  it('reads the page once, then the content of each part, its shadow roots included, whose blocks the next ones fill', () => {
+    const swap = createSwap('xd-a', core._STREAM_EVENT, 'data-xd-style', core._EVENT_CONTRACT_KEY);
+    document.body.innerHTML = '<p><!--xd-a:1:1--><i></i></p><p><!--xd-a:1:2--><i></i></p>';
+    const walk = vi.spyOn(document, 'createTreeWalker');
+    const script = part('<b></b><!--xd-a:1:4--><i></i>');
+    const { content } = script.previousElementSibling as HTMLTemplateElement;
+    content.querySelector('b')!.attachShadow({ mode: 'open' }).innerHTML = '<!--xd-a:1:3--><i></i>';
+
+    // Holding only values, a part has no marker to find
+    swap(part(''), '', '', []);
+    expect(walk).not.toHaveBeenCalled();
+    for (const [id, element] of [['1', script], ['2', part('two')], ['3', part('three')], ['4', part('four')]] as const) {
+      swap(element, id, '0', []);
+    }
+
+    expect(walk.mock.calls.filter(([root]) => root === document.body)).toHaveLength(1);
+    const [first, second] = document.querySelectorAll('p');
+    expect(first.innerHTML).toBe('<!--xd-a:0--><b></b><!--xd-a:0-->four');
+    expect(second.innerHTML).toBe('<!--xd-a:0-->two');
+    expect(first.querySelector('b')!.shadowRoot!.innerHTML).toBe('<!--xd-a:0-->three');
+  });
+
+  it('leaves the block of a component hydrated since the page was read, its marker removed or written again', () => {
+    const swap = createSwap('xd-a', core._STREAM_EVENT, 'data-xd-style', core._EVENT_CONTRACT_KEY);
+    document.body.innerHTML = '<p><!--xd-a:1:1--></p><p><!--xd-a:1:2--><i></i></p><p><!--xd-a:1:3--><i></i></p>';
+    const [, second, third] = document.querySelectorAll('p');
+    swap(part('one'), '1', '0', []);
+    second.firstChild!.remove();
+    (third.firstChild as Comment).data = 'xd-a:0';
+
+    swap(part('two'), '2', '0', []);
+    swap(part('three'), '3', '0', []);
+
+    expect([second.innerHTML, third.innerHTML]).toEqual(['<i></i>', '<!--xd-a:0--><i></i>']);
   });
 });
 
