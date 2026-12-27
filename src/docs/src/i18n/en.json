@@ -6453,7 +6453,8 @@
           "li2": "with a <code>Content-Security-Policy</code>, <code>worker-src 'self'</code> and <code>manifest-src 'self'</code>, unless <code>default-src</code> allows them already;",
           "li3": "in a project with languages, one service worker for each language built on its own (<code>/it/service-worker.js</code>), and one for all with <code>\"mode\": \"runtime\"</code>: the build writes them.",
           "li4": "the files as the build wrote them: the service worker checks each one, and is not installed when the server answers with something else, such as the page of a login. The version before goes on, and the browser tries again later. For a server that changes the pages on purpose there is <code>\"pages\": \"network\"</code>, for a file written again at each deploy (<code>config.json</code>) <code>exclude</code>.",
-          "li5": "the files on the origin of the pages, the only one browsers accept a service worker from: the build stops when the <code>base</code> of Vite, or its <code>renderBuiltUrl</code>, leads to a CDN. A CDN in front of the whole site is fine."
+          "li5": "the files on the origin of the pages, the only one browsers accept a service worker from: the build stops when the <code>base</code> of Vite, or its <code>renderBuiltUrl</code>, leads to a CDN. A CDN in front of the whole site is fine.",
+          "li6": "no <code>Vary: *</code> on the file of the service worker, which Firefox then refuses: on the other files it does no harm."
         },
         "frameworks": {
           "title": "Without Xaendar",

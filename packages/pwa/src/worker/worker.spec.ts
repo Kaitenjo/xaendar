@@ -28,6 +28,10 @@ class FakeCaches {
     return {
       match: async url => store.get(url)?.clone(),
       put: async (url, response) => {
+        if (response.headers.get('vary')?.includes('*')) {
+          throw new TypeError('Vary header contains *');
+        }
+
         store.set(url, response);
       }
     };
@@ -343,6 +347,14 @@ describe('runServiceWorker', () => {
     const worker = await release('1');
     const answer = await worker.ask('/logo.svg');
     expect([answer!.redirected, await answer!.text()]).toEqual([false, 'logo']);
+  });
+
+  it('stores the files of a server answering with Vary: *, which a cache refuses', async () => {
+    const headers = { 'content-type': 'text/javascript', vary: 'Accept-Encoding, *' };
+    server['/assets/main.js'] = () => new Response('main', { headers });
+    const worker = await release('1');
+    const answer = await worker.ask('/assets/main.js');
+    expect([Object.fromEntries(answer!.headers), await answer!.text()]).toEqual([{ 'content-type': 'text/javascript' }, 'main']);
   });
 
   it('has caches of its own for each application of the site', async () => {

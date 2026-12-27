@@ -289,6 +289,13 @@ async function download(scope: WorkerScope, url: string, hash: string): Promise<
     throw new Error(`Cannot store ${url}: the server answers with something else than the file of the build.`);
   }
 
+  const headers = new Headers(response.headers);
+  // A cache refuses an answer with `Vary: *`; the worker ignores the header anyway
+  const refused = headers.get('vary')?.includes('*');
+  if (refused) {
+    headers.delete('vary');
+  }
+
   // A page cannot be answered with a response that followed a redirect (/offline.html to /offline)
-  return response.redirected ? new Response(response.body, { headers: response.headers }) : response;
+  return refused || response.redirected ? new Response(response.body, { headers }) : response;
 }
