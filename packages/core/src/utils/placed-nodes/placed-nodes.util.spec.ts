@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, HEADER, LEAVE_HANDLER } from '../../costants';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { _DISCARD_KEY, CLEANUP, HEADER, LEAVE_HANDLER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
 import { _scope, clear, ELEMENT_LAYOUT, EMPTY_LAYOUT, isLeaving, trackNode } from '../context/context.util';
@@ -33,10 +33,10 @@ function render(handler?: LeaveHandler) {
 }
 
 /**
- * Places an element elsewhere, in a holder appended to a target, as `@@portal` does.
+ * Places an element elsewhere, in a holder appended to a target of the document, as `@@portal` does.
  */
 function place(element: Element) {
-  const target = document.createElement('main');
+  const target = document.body.appendChild(document.createElement('main'));
   const placed = target.appendChild(document.createElement('xd-portal'));
   placed.appendChild(element);
   _placeNode(element, placed);
@@ -44,6 +44,8 @@ function place(element: Element) {
 }
 
 describe('_placeNode', () => {
+  afterEach(() => document.body.replaceChildren());
+
   // First: no node is placed before
   it('releases no node while none is placed, and leaves where it is a node moved elsewhere without being placed', () => {
     const { scope, element } = render();
@@ -110,13 +112,24 @@ describe('_placeNode', () => {
     expect(placed.parentNode).toBeNull();
   });
 
-  it('leaves a placed node to the directive placing it when the node standing for it is out of the DOM, or the scope does not remove its nodes', () => {
-    const removed = render();
-    const { placed } = place(removed.element);
-    placed.remove();
-    clear(removed.scope);
-    expect(_releasePlacedNode(removed.element)).toBe(true);
+  it.each(['the node standing for it', 'its target'])('takes charge of a placed node also when %s is out of the document, destroying the components it holds', taken => {
+    const handler = vi.fn(() => new Promise<void>(() => { }));
+    const { holder, scope, element } = render(handler);
+    const { target, placed } = place(element);
+    const discarded = vi.fn();
+    Object.assign(element.appendChild(document.createElement('x-inner')), { [_DISCARD_KEY]: discarded });
+    (taken === 'its target' ? target : placed).remove();
 
+    clear(scope, true, holder);
+
+    expect(discarded).toHaveBeenCalledOnce();
+    // No exit is played out of the page
+    expect(handler).not.toHaveBeenCalled();
+    expect(placed.parentNode).toBeNull();
+    expect(_releasePlacedNode(element)).toBe(false);
+  });
+
+  it('leaves a placed node to the directive placing it when the scope does not remove its nodes', () => {
     const kept = render();
     const { target } = place(kept.element);
     clear(kept.scope, false);

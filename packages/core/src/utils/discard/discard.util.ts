@@ -2,20 +2,25 @@ import { _DISCARD_KEY } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 
 /**
- * Destroys a component suspended out of the document, then the ones inside it, through the open shadow roots, in the
- * order the browser disconnects them: nothing disconnects them again. Does nothing for a component that is not suspended.
+ * Destroys the components of an element taken out of the document with the DOM APIs, which nothing disconnects again: the
+ * element, when it is a component, then the ones inside it, through the open shadow roots, in the order the browser
+ * disconnects them. The ones suspended are destroyed at once, the ones the browser has not told yet that they were
+ * disconnected when it does (see `_DISCARD_KEY`).
  *
- * @param component - The component.
+ * In the document, only the element is told, to be destroyed when it leaves: the ones inside it stay to who removes it.
+ *
+ * @param element - The element.
  */
-export function discard(component: CustomElement): void {
-  if (component[_DISCARD_KEY]()) {
-    discardInside(component);
-    discardInside(component.shadowRoot);
+export function discard(element: Element): void {
+  (element as Partial<CustomElement>)[_DISCARD_KEY]?.();
+  if (!element.isConnected) {
+    discardInside(element);
+    discardInside(element.shadowRoot);
   }
 }
 
 /**
- * Destroys the components suspended below a node (see {@link discard}).
+ * Destroys the components below a node out of the document (see {@link discard}).
  *
  * @param root - The node, `null` for an element without a shadow root.
  */

@@ -152,7 +152,7 @@ let leaving: LeavingHooks | null = null;
  * What takes the node standing for one a directive placed elsewhere in the DOM, `null` until the first one is placed
  * (see {@link installPlacedNodes}).
  */
-let takePlacedNode: ((node: Element) => ChildNode | null) | null = null;
+let takePlacedNode: ((node: Element) => Element | null) | null = null;
 
 /**
  * The component whose render function runs now, `undefined` outside of them (see {@link renderComponent}).
@@ -187,7 +187,7 @@ export function installLeaving(hooks: LeavingHooks): void {
  *
  * @param take - Takes the node standing for another one, `null` for a node that is not placed.
  */
-export function installPlacedNodes(take: (node: Element) => ChildNode | null): void {
+export function installPlacedNodes(take: (node: Element) => Element | null): void {
   takePlacedNode = take;
 }
 

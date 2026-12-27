@@ -1,4 +1,5 @@
 import { installPlacedNodes } from '../context/context.util';
+import { discard } from '../discard/discard.util';
 
 /**
  * The nodes a template renders that a directive moved elsewhere, by the node standing for them there (see
@@ -7,7 +8,7 @@ import { installPlacedNodes } from '../context/context.util';
  * N.B. Deliberate, to save time: read only for a node at the top of a cleared scope that is no longer in its parent,
  * which nothing else reads. Do not read it for every node.
  */
-const placedNodes = new WeakMap<Node, ChildNode>();
+const placedNodes = new WeakMap<Element, Element>();
 
 /**
  * Records that a node a template renders stands elsewhere in the DOM, at a node holding it, as `@@portal` of
@@ -18,7 +19,7 @@ const placedNodes = new WeakMap<Node, ChildNode>();
  * @param node - The node, rendered by a template.
  * @param placed - The node standing for it where it is.
  */
-export function _placeNode(node: Element, placed: ChildNode): void {
+export function _placeNode(node: Element, placed: Element): void {
   installPlacedNodes(takePlacedNode);
   placedNodes.set(node, placed);
 }
@@ -36,17 +37,25 @@ export function _releasePlacedNode(node: Element): boolean {
 
 /**
  * Takes the node standing for a node at the top of a cleared scope that a directive placed elsewhere (see
- * {@link _placeNode}): the scope removes it from then on. One already out of the DOM stays to the directive.
+ * {@link _placeNode}): the scope takes charge of it from then on, and removes it. One out of the document, taken out by
+ * its directive as the component of the template was suspended, or with the target holding it, goes here with the
+ * components it holds: suspended, its removal would not destroy them.
  *
  * @param node - The node at the top of the scope, no longer in its parent.
- * @returns The node standing for it, `null` when there is none in the DOM.
+ * @returns The node standing for it, `null` when there is none in the document.
  */
-function takePlacedNode(node: Element): ChildNode | null {
+function takePlacedNode(node: Element): Element | null {
   const placed = placedNodes.get(node);
-  if (!placed?.parentNode) {
+  if (!placed) {
     return null;
   }
 
   placedNodes.delete(node);
-  return placed;
+  if (placed.isConnected) {
+    return placed;
+  }
+
+  placed.remove();
+  discard(placed);
+  return null;
 }
