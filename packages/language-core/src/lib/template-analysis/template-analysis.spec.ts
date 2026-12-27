@@ -396,7 +396,7 @@ describe('analyzeTemplate', () => {
     const { analysis } = await project.analyze('@import { UNIT } from \'./units\';\n<p>{ UNIT }</p>');
 
     expect(analysis!.errors).toEqual([]);
-    expect(analysis!.symbols).toEqual([expect.objectContaining({ local: 'UNIT', modulePath: normalizeFileName(project.path('src/units/index.ts')) })]);
+    expect(analysis!.symbols).toEqual([expect.objectContaining({ local: 'UNIT', modulePath: project.path('src/units/index.ts') })]);
   }, TIMEOUT);
 
   it('resolves the imports with the options of the tsconfig.json once it changes, e.g. a paths alias added', async () => {

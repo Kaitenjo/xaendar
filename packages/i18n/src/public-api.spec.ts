@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * application (for the browser, unless told), without comments, which may name what the code left out.
  */
 async function bundle(code: string, server = false): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const entry = resolve(import.meta.dirname, 'public-api.ts').replaceAll('\\', '/');
   const output = await build({
     configFile: false,
     logLevel: 'silent',

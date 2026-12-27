@@ -255,7 +255,7 @@ describe('assertOutDirsApart()', () => {
 
     await expect(assertOutDirsApart(project, false)).rejects.toThrow('process.exit');
 
-    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  The folder of the build of ${message.replaceAll('{dir}', () => dir)}, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.`);
+    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  The folder of the build of ${message.replaceAll(/\{dir\}([\w/]+)/g, (_match, path: string) => join(dir, path))}, which its build would empty: give each library an outDir of its own in the libs of xaendar.json.`);
   });
 
   it('exits when a library is built into the folder of the application or of its server, or one holding it, only when the application is built too', async () => {

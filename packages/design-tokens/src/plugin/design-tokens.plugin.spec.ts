@@ -1,6 +1,7 @@
 import { Features } from 'lightningcss';
 import { EventEmitter } from 'node:events';
 import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { UserConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesignTokenProject } from '../models/design-token-project/design-token-project.model';
@@ -169,7 +170,7 @@ describe('designTokens()', () => {
       { tag: 'link', attrs: { rel: 'stylesheet', href: `${dir}/ui/tokens.css` }, injectTo: 'head-prepend' },
       { tag: 'link', attrs: { rel: 'stylesheet', href: '/tokens.css' }, injectTo: 'head-prepend' }
     ]);
-    expect(hooks.transformIndexHtml.handler('', { server: {} }).map(({ attrs }) => attrs.href)).toEqual([`/@fs${dir}/ui/tokens.css`, '/tokens.css']);
+    expect(hooks.transformIndexHtml.handler('', { server: {} }).map(({ attrs }) => attrs.href)).toEqual([join('/@fs', dir, 'ui/tokens.css').replaceAll('\\', '/'), '/tokens.css']);
   });
 
   it('warns once the browser build ends, about the files of the root and of the other folders', () => {
@@ -178,7 +179,7 @@ describe('designTokens()', () => {
     const options = { tokens: ['tokens.css'], dir, folders: ['libs/ui'] };
     const config = { root: `${dir}/src`, publicDir: `${dir}/src/public`, build: { outDir: 'out' } };
 
-    expect(end(start(dir, options, 'build', config)).sort()).toEqual(['libs/ui/a.css:1:12', 'src/a.css:2:12']);
+    expect(end(start(dir, options, 'build', config)).sort()).toEqual([`${join('libs/ui/a.css')}:1:12`, `${join('src/a.css')}:2:12`]);
     expect(end(start(dir, options, 'build', config), 'server')).toEqual([]);
     expect(end(start(dir, options, 'build', config), 'client', new Error('failed'))).toEqual([]);
     expect(end(start(dir, options, 'serve', config))).toEqual([]);
@@ -189,14 +190,14 @@ describe('designTokens()', () => {
     const plugin = start(`${dir}/app`, { tokens: ['tokens.css'], folders: ['../ui', 'lib'] });
     const { add } = serve(plugin.hooks);
 
-    expect(end(plugin)).toEqual(['../ui/a.css:1:41']);
+    expect(end(plugin)).toEqual([`${join('../ui/a.css')}:1:41`]);
     expect(add).toHaveBeenCalledExactlyOnceWith([`${dir}/app/tokens.css`, `${dir}/ui`]);
   });
 
   it('checks the root of Vite when the folder of the project does not hold it', () => {
     const dir = createTemporaryProject({ 'design/tokens.css': '', 'app/a.css': 'a { color: var(--none) }' });
 
-    expect(end(start(`${dir}/app`, { tokens: ['tokens.css'], dir: `${dir}/design` }))).toEqual(['../app/a.css:1:16']);
+    expect(end(start(`${dir}/app`, { tokens: ['tokens.css'], dir: `${dir}/design` }))).toEqual([`${join('../app/a.css')}:1:16`]);
   });
 
   it('warns about a folder it cannot find', () => {

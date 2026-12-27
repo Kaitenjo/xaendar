@@ -341,8 +341,9 @@ describe('findCompilerExtensionEntries()', () => {
     writeExtension('ext', '@acme/hidden');
     const entries = findCompilerExtensionEntries(`${root}/ext`);
 
-    expect(entries.map(({ name, version }) => [name, version])).toEqual([[`${root}/ext/node_modules/@acme/deep`, ''], ['@acme/alpha', '3.0.1'], ['@acme/dev', '3.0.1'], ['@acme/zeta', '3.0.1']]);
-    expect(entries[1]).toEqual({ name: '@acme/alpha', version: '3.0.1', file: `${root}/ext/node_modules/@acme/alpha/compiler.js`, mtimeMs: expect.any(Number) });
+    // A package without a name goes by its folder, which the letter of a drive sorts after the names
+    expect(entries.map(({ name, version }) => [name, version])).toEqual([[`${root}/ext/node_modules/@acme/deep`, ''], ['@acme/alpha', '3.0.1'], ['@acme/dev', '3.0.1'], ['@acme/zeta', '3.0.1']].sort(([a], [b]) => a < b ? -1 : 1));
+    expect(entries.find(({ name }) => name === '@acme/alpha')).toEqual({ name: '@acme/alpha', version: '3.0.1', file: `${root}/ext/node_modules/@acme/alpha/compiler.js`, mtimeMs: expect.any(Number) });
   });
 
   it('reads the modification time of the module each time, and a package again once its package.json changes', () => {

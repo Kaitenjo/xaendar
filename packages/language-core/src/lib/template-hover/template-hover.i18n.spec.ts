@@ -6,6 +6,7 @@ import { getTemplateDefinition } from '../template-definition/template-definitio
 import { getTemplateSemanticTokens } from '../template-semantic-tokens/template-semantic-tokens';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
+import { toPosixPath } from '../utils/path/path.utils';
 import { getTemplateHover } from './template-hover';
 
 const TIMEOUT = 60_000;
@@ -67,8 +68,8 @@ describe('the editor of the messages of a template', () => {
   it('leads from a message to its key in the catalogs', async () => {
     const { analysis } = await project.analyze(source, registry);
 
-    expect(getTemplateDefinition(analysis!, source.indexOf('home.title')).map(({ fileName }) => fileName)).toEqual([project.path('locale/messages.en.json'), project.path('locale/it.json')]);
-    expect(getTemplateDefinition(analysis!, source.indexOf('@plural') + 2).map(({ fileName }) => fileName)).toEqual([project.path('locale/messages.en.json')]);
+    expect(getTemplateDefinition(analysis!, source.indexOf('home.title')).map(({ fileName }) => toPosixPath(fileName))).toEqual([project.path('locale/messages.en.json'), project.path('locale/it.json')]);
+    expect(getTemplateDefinition(analysis!, source.indexOf('@plural') + 2).map(({ fileName }) => toPosixPath(fileName))).toEqual([project.path('locale/messages.en.json')]);
     expect(getTemplateDefinition(analysis!, source.indexOf('Hello'))).toEqual([]);
   }, TIMEOUT);
 

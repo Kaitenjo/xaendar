@@ -69,7 +69,7 @@ describe('resolveWorkspaceLibraries()', () => {
     try {
       mkdirSync(`${ws}/libraries/real-ui/src`, { recursive: true });
       writeFileSync(`${ws}/libraries/real-ui/src/public-api.ts`, '');
-      symlinkSync(`${ws}/libraries/real-ui`, `${ws}/libraries/ui`, 'dir');
+      symlinkSync(`${ws}/libraries/real-ui`, `${ws}/libraries/ui`, 'junction');
       const real = toPosixPath(realpathSync.native(`${ws}/libraries/real-ui`));
 
       const libraries = resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui' }], ws)!;

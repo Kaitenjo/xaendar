@@ -110,7 +110,7 @@ const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'Com
  * `@xaendar/core/testing`); `['*']` exports all of them.
  */
 async function bundle(exports: string[], hydration = false, dev?: boolean, file = 'public-api.ts'): Promise<string> {
-  const entry = resolve(import.meta.dirname, file);
+  const entry = resolve(import.meta.dirname, file).replaceAll('\\', '/');
   const output = await build({
     configFile: false,
     logLevel: 'silent',

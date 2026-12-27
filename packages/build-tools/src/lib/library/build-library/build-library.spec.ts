@@ -98,6 +98,11 @@ import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers 
 import { buildLibrary } from './build-library';
 
 /**
+ * The folder the build runs in, with its drive on Windows, which `resolve()` takes from it.
+ */
+const WORKSPACE = resolvePosixPath('/ws');
+
+/**
  * The folder of the library, resolved.
  */
 const ROOT = resolvePosixPath('/ws/libraries/ui');
@@ -130,7 +135,7 @@ const EXTERNAL = () => false;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readdir).mockRejectedValue(MISSING);
-  vi.spyOn(process, 'cwd').mockReturnValue('/ws');
+  vi.spyOn(process, 'cwd').mockReturnValue(WORKSPACE);
   vi.mocked(readFile).mockResolvedValue('{ "name": "@acme/ui", "version": "1.4.0" }');
   vi.mocked(createLibraryProgram).mockReturnValue(PROGRAM as never);
   vi.mocked(analyzeLibrary).mockResolvedValue(ANALYSIS as never);
@@ -149,7 +154,7 @@ describe('buildLibrary()', () => {
     expect(createLibraryProgram).toHaveBeenCalledWith(library, OUT_DIR);
     expect(analyzeLibrary).toHaveBeenCalledWith(library, PROGRAM);
     expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0', REGISTRY);
-    expect(loadCompilerExtensions).toHaveBeenCalledExactlyOnceWith(ROOT, { compilerExtensions: undefined, configDir: '/ws' });
+    expect(loadCompilerExtensions).toHaveBeenCalledExactlyOnceWith(ROOT, { compilerExtensions: undefined, configDir: WORKSPACE });
     expect(createLibraryBuildConfig).toHaveBeenCalledExactlyOnceWith(library, plugins, ANALYSIS, OUT_DIR, EXTERNAL, false);
     expect(build).toHaveBeenCalledExactlyOnceWith({ server: false });
     const xaendarPackages = vi.mocked(createExternalMatcher).mock.calls[0][1];
@@ -168,7 +173,7 @@ describe('buildLibrary()', () => {
       await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir, xaendarVersion: '1.2.0' }), outDir).rejects.toThrow('the build empties it first');
     }
 
-    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '.', xaendarVersion: '1.2.0' })).rejects.toThrow('The outDir /ws of the library /ws/libraries/ui holds its sources or the workspace');
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '.', xaendarVersion: '1.2.0' })).rejects.toThrow(`The outDir ${WORKSPACE} of the library ${ROOT} holds its sources or the workspace`);
     await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/elsewhere', xaendarVersion: '1.2.0' })).rejects.toThrow('is outside the workspace');
     expect(build).not.toHaveBeenCalled();
     expect(readFile).not.toHaveBeenCalled();
@@ -187,11 +192,11 @@ describe('buildLibrary()', () => {
   });
 
   it('refuses a folder of the package written through a link to the library, comparing real paths', async () => {
-    const links: Record<string, string> = { '/ws': '/ws', '/ws/libraries/ui': '/ws/libraries/real-ui', '/ws/libraries/real-ui': '/ws/libraries/real-ui' };
+    const links: Record<string, string> = { [WORKSPACE]: WORKSPACE, [ROOT]: `${WORKSPACE}/libraries/real-ui`, [`${WORKSPACE}/libraries/real-ui`]: `${WORKSPACE}/libraries/real-ui` };
     vi.mocked(existsSync).mockImplementation(path => Object.hasOwn(links, path as string));
     vi.mocked(realpathSync.native).mockImplementation((path => links[path as string]) as typeof realpathSync.native);
 
-    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/real-ui', outDir: '/ws/libraries/ui', xaendarVersion: '1.2.0' })).rejects.toThrow('The outDir /ws/libraries/real-ui of the library /ws/libraries/real-ui holds its sources or the workspace');
+    await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/real-ui', outDir: '/ws/libraries/ui', xaendarVersion: '1.2.0' })).rejects.toThrow(`The outDir ${WORKSPACE}/libraries/real-ui of the library ${WORKSPACE}/libraries/real-ui holds its sources or the workspace`);
     expect(readFile).not.toHaveBeenCalled();
   });
 

@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
  * hydration and of the development defined as given, without comments, which may name what the code left out.
  */
 async function bundle(exports: string[], hydration = false, dev = false): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const entry = resolve(import.meta.dirname, 'public-api.ts').replaceAll('\\', '/');
   const output = await build({
     configFile: false,
     logLevel: 'silent',

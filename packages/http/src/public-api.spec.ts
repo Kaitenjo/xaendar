@@ -15,7 +15,7 @@ const SERVER_CODE = ['xaendar.page', 'origin of the site', 'cookieOrigins.includ
  * application, for the browser or the server, without comments, which may name what the code left out.
  */
 async function bundle(code: string, server = false): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const entry = resolve(import.meta.dirname, 'public-api.ts').replaceAll('\\', '/');
   const output = await build({
     configFile: false,
     logLevel: 'silent',

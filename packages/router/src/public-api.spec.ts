@@ -39,7 +39,7 @@ const HYDRATION_CODE = ['decidedByServer', 'readTransfer'];
  * what the code left out.
  */
 async function bundle(code: string, server = false, hydration = false): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const entry = resolve(import.meta.dirname, 'public-api.ts').replaceAll('\\', '/');
   const output = await build({
     configFile: false,
     logLevel: 'silent',

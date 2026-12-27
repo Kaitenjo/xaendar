@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { canonicalizeLocale, findI18nConfigProblem, getDefaultSourcePath, isCatalogPath, resolveI18nConfig } from './i18n-config.utils';
 
@@ -50,8 +50,8 @@ describe('resolveI18nConfig()', () => {
     expect(resolveI18nConfig({ sourceLocale: 'EN', locales: { 'pt-br': 'l/pt.json' } }, '/projects/shop')).toEqual({
       dir: '/projects/shop',
       sourceLocale: 'en',
-      source: join('/projects/shop', 'locale/messages.en.json'),
-      locales: { 'pt-BR': join('/projects/shop', 'l/pt.json') },
+      source: resolve('/projects/shop', 'locale/messages.en.json'),
+      locales: { 'pt-BR': resolve('/projects/shop', 'l/pt.json') },
       missing: 'warning',
       mode: 'build',
       url: 'prefix'

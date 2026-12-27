@@ -61,7 +61,7 @@ describe('xd add pwa', () => {
     expect(Object.entries(JSON.parse(read('package.json')).dependencies)).toEqual([['@xaendar/core', '^1.2.3'], ['@xaendar/pwa', '^1.2.3'], ['zod', '^4.0.0']]);
     expect(installPackages).toHaveBeenCalledWith('npm', dir);
     expect(existsSync(join(dir, 'public/offline.html'))).toBe(false);
-    expect(log[0]).toBe('✔  Service worker and web app manifest added:\n   xaendar.json\n   public/manifest.webmanifest\n   src/pwa.ts\n   src/bootstrap.ts\n   package.json');
+    expect(log[0]).toBe(`✔  Service worker and web app manifest added:\n   xaendar.json\n   ${join('public/manifest.webmanifest')}\n   ${join('src/pwa.ts')}\n   ${join('src/bootstrap.ts')}\n   package.json`);
     expect(log[1]).toContain('icon-192.png and icon-512.png, to public');
   });
 

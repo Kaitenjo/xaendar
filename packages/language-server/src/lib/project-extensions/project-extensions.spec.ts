@@ -1,7 +1,7 @@
 import { clearCompilerExtensionsCache } from '@xaendar/compiler';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectExtensions } from './project-extensions';
 
@@ -170,7 +170,7 @@ describe('ProjectExtensions', () => {
     expect(error.message).toContain(`The compiler extensions of ${root}/broken cannot be loaded, the syntax they add is shown as errors: `);
     expect(error.message).toContain('missing.js');
     expect((handlers.error.mock.calls[1][0] as Error).message).toContain('API 99');
-    expect(handlers.watch).toHaveBeenCalledWith([`${root}/broken/tools/missing.js`]);
+    expect(handlers.watch).toHaveBeenCalledWith([resolve(root, 'broken/tools/missing.js')]);
     expect(projects.watches(`${root}/broken/tools/missing.js`)).toBe(true);
     // Not tried again until something that can change it does
     await projects.get(templateOf('broken'));

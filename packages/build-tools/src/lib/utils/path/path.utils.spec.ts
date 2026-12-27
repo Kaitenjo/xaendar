@@ -51,7 +51,7 @@ describe('toRealPath()', () => {
   it('follows the links of a path, as Vite names the modules it reads, keeping the part not written yet after the real folder holding it', () => {
     dir = toPosixPath(mkdtempSync(`${tmpdir()}/xaendar-real-path-`));
     mkdirSync(`${dir}/libraries/real-ui/src`, { recursive: true });
-    symlinkSync(`${dir}/libraries/real-ui`, `${dir}/libraries/ui`, 'dir');
+    symlinkSync(`${dir}/libraries/real-ui`, `${dir}/libraries/ui`, 'junction');
     const real = toPosixPath(realpathSync.native(`${dir}/libraries/real-ui`));
 
     expect(toRealPath(`${dir}/libraries/ui`)).toBe(real);

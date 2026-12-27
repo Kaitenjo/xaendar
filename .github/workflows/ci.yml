@@ -183,3 +183,41 @@ jobs:
       - name: Check the language server on the oldest VS Code
         working-directory: schematics
         run: node dist/check-language-server.js
+
+  # The specs on Windows, where paths are written another way. Only for the pushes to main and the runs by hand, since they
+  # are slower there: no pull request nor release waits for them
+  windows:
+    name: Test on Windows
+    if: github.workflow == 'CI' && github.event_name != 'pull_request'
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/docs/package-lock.json
+
+      - name: Update npm
+        run: npm install --global npm@12.2.3
+
+      - name: Install
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix src/docs
+
+      # The temporary folder of the runner is a short name (RUNNER~1), which the specs would compare with the real path
+      - name: Type-check and test
+        run: npm test -- --testTimeout=60000
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}

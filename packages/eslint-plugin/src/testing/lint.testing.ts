@@ -9,14 +9,14 @@ import { plugin } from '../plugin/plugin';
 vi.setConfig({ testTimeout: 60000 });
 
 /**
- * The root of the repository, whose `tsconfig.json` resolves the packages.
+ * The root of the repository, whose `tsconfig.json` resolves the packages, written as TypeScript writes the paths.
  */
-const ROOT = resolve(import.meta.dirname, '../../../..');
+const ROOT = resolve(import.meta.dirname, '../../../..').replaceAll('\\', '/');
 
 /**
  * The file the specs lint, which exists only in memory.
  */
-const FILE = join(ROOT, 'packages/eslint-plugin/src/linted.ts');
+const FILE = `${ROOT}/packages/eslint-plugin/src/linted.ts`;
 
 /**
  * What every code linted may use, before it.

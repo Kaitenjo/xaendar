@@ -1,0 +1,2 @@
+# The same line endings on every system: the specs compare the texts of the files, and git for Windows writes CRLF by default
+* text=auto eol=lf

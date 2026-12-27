@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { type Connection, DiagnosticSeverity, type TextDocuments } from 'vscode-languageserver/node';
+import { URI } from 'vscode-uri';
 import { XaendarLanguageServer } from './server-handlers';
 
 const projects = vi.hoisted(() => ({ get: vi.fn(), invalidate: vi.fn(), watches: vi.fn(() => false) }));
@@ -114,7 +115,7 @@ describe('XaendarLanguageServer with an extension looking after a directive', ()
     const { server } = setup();
 
     expect((await server.onHover(at('/users')))?.contents).toEqual({ kind: 'markdown', value: 'The route /users' });
-    expect(await server.onDefinition(at('/users'))).toEqual([expect.objectContaining({ targetUri: pathToFileURL(routesPath).href, targetSelectionRange: { start: { line: 0, character: 24 }, end: { line: 0, character: 32 } } })]);
+    expect(await server.onDefinition(at('/users'))).toEqual([expect.objectContaining({ targetUri: URI.file(routesPath).toString(), targetSelectionRange: { start: { line: 0, character: 24 }, end: { line: 0, character: 32 } } })]);
     // [line, character, length, type, modifiers] by token, each one from the one before: the directive, `to` and its value
     expect((await server.onSemanticTokens({ textDocument: { uri } })).data.slice(5, 13)).toEqual([0, 5, 2, 0, 0, 0, 4, 6]);
   }, TIMEOUT);

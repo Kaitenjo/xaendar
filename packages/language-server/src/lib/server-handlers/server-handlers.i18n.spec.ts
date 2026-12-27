@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import { type Connection, DiagnosticSeverity, type TextDocuments } from 'vscode-languageserver/node';
+import { URI } from 'vscode-uri';
 import { XaendarLanguageServer } from './server-handlers';
 
 const projects = vi.hoisted(() => ({ get: vi.fn(), invalidate: vi.fn(), watches: vi.fn(() => false) }));
@@ -92,7 +93,7 @@ describe('XaendarLanguageServer with the extension of @xaendar/i18n', () => {
 
     const links = await server.onDefinition({ textDocument: { uri }, position: at('home.title') });
 
-    expect(links.map(({ targetUri }) => targetUri)).toEqual([pathToFileURL(join(root, 'locale', 'messages.en.json')).href, pathToFileURL(join(root, 'locale', 'it.json')).href]);
+    expect(links.map(({ targetUri }) => targetUri)).toEqual([URI.file(join(root, 'locale', 'messages.en.json')).toString(), URI.file(join(root, 'locale', 'it.json')).toString()]);
     expect(links[1].targetRange.start.line).toBe(1);
   }, TIMEOUT);
 

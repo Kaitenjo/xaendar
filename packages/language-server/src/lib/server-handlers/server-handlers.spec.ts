@@ -570,7 +570,7 @@ describe('XaendarLanguageServer', () => {
         await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/cards'), type: FileChangeType.Created }] });
         await vi.runAllTimersAsync();
 
-        expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(join(root, 'src/cards'));
+        expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(pathOf(uriOf('src/cards')));
         expect(analyzeTemplate).toHaveBeenCalledOnce();
         expect(getComponentDiagnostics).toHaveBeenCalledOnce();
       });
@@ -597,7 +597,7 @@ describe('XaendarLanguageServer', () => {
 
         await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/cards'), type: FileChangeType.Deleted }] });
         await vi.runAllTimersAsync();
-        expect(registry.removeFolder).toHaveBeenLastCalledWith(join(root, 'src/cards'));
+        expect(registry.removeFolder).toHaveBeenLastCalledWith(pathOf(uriOf('src/cards')));
         expect(analyzeTemplate).toHaveBeenCalledOnce();
       });
     });
@@ -1287,7 +1287,7 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
     it('does the same when the module of an extension changes, creating or deleting it too, and nothing else of the template', async () => {
       const { server } = setup(template());
       vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
-      projects.watches.mockImplementation(fileName => fileName === '/work/tools/extension.js');
+      projects.watches.mockImplementation(fileName => fileName === pathOf('file:///work/tools/extension.js'));
 
       await server.onDidChangeWatchedFiles({ changes: [{ uri: 'file:///work/other.js', type: FileChangeType.Changed }] });
       expect(projects.invalidate).not.toHaveBeenCalled();

@@ -2,13 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { toPosixPath } from '../path/path.utils';
 import { findCompilerExtensionsProject, listTokenFiles, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents, readTokens } from './xaendar-config.utils';
 
 let root: string;
 let counter = 0;
 
 beforeAll(() => {
-  root = mkdtempSync(join(tmpdir(), 'xaendar-config-'));
+  root = toPosixPath(mkdtempSync(join(tmpdir(), 'xaendar-config-')));
 });
 
 afterAll(() => {
@@ -16,7 +17,7 @@ afterAll(() => {
 });
 
 const freshDir = (): string => {
-  const dir = join(root, `case-${counter++}`);
+  const dir = `${root}/case-${counter++}`;
   mkdirSync(dir, { recursive: true });
   return dir;
 };
@@ -244,7 +245,7 @@ describe('findCompilerExtensionsProject()', () => {
   it('finds the folder of the nearest package.json, with the list of the nearest xaendar.json', () => {
     const dir = freshDir();
     writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['./tools/extension.js'] }));
-    const app = join(dir, 'apps', 'web');
+    const app = `${dir}/apps/web`;
     mkdirSync(join(app, 'src'), { recursive: true });
     writeFileSync(join(app, 'package.json'), '{}');
 

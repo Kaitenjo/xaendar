@@ -63,7 +63,7 @@ describe('xd add storybook', () => {
       ['@storybook/addon-docs', '^11.1.0'], ['@xaendar/storybook', '^1.2.3'], ['storybook', '^11.1.0'], ['vite', '^8.4.2']
     ]);
     expect(installPackages).toHaveBeenCalledWith('npm', dir);
-    expect(log[0]).toBe('✔  Storybook added:\n   .storybook/main.ts\n   .storybook/preview.ts\n   .gitignore\n   package.json');
+    expect(log[0]).toBe(`✔  Storybook added:\n   ${join('.storybook/main.ts')}\n   ${join('.storybook/preview.ts')}\n   .gitignore\n   package.json`);
   });
 
   it('shows the stories of the libraries of a workspace, and leaves what the project has', async () => {

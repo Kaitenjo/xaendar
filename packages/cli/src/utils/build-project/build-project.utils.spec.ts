@@ -35,7 +35,7 @@ vi.mock('../xaendar-config/xaendar-config.utils', async importOriginal => ({
   readXaendarConfig: vi.fn()
 }));
 
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { readXaendarConfig } from '../xaendar-config/xaendar-config.utils';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
@@ -326,9 +326,9 @@ describe('buildLocales()', () => {
     expect(build).toHaveBeenNthCalledWith(1, expect.objectContaining({ base: '/en/' }));
     expect(build).toHaveBeenNthCalledWith(2, expect.objectContaining({ base: '/it/' }));
     expect(log.mock.calls.map(([message]) => message)).toEqual([
-      `●  en: building into ${resolve('dist/en/client').replace(`${process.cwd()}/`, '')} (base /en/)`,
+      `●  en: building into ${join('dist/en/client')} (base /en/)`,
       '✔  en built',
-      `●  it: building into ${resolve('dist/it/client').replace(`${process.cwd()}/`, '')} (base /it/)`,
+      `●  it: building into ${join('dist/it/client')} (base /it/)`,
       '✔  it built'
     ]);
     expect(writeLocaleManifest).toHaveBeenCalledExactlyOnceWith(plan);

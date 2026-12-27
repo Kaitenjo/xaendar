@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
  * with the flag of the development defined as given, or left undefined as in a page bundled without the plugin.
  */
 async function bundle(dev?: boolean): Promise<string> {
-  const entry = resolve(import.meta.dirname, 'public-api.ts');
+  const entry = resolve(import.meta.dirname, 'public-api.ts').replaceAll('\\', '/');
   const output = await build({
     configFile: false,
     logLevel: 'silent',
