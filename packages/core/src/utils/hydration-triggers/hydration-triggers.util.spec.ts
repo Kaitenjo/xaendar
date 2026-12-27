@@ -710,6 +710,29 @@ describe('replayEvents', () => {
     expect(_REPLAYED_KEY in replayed[1]).toBe(false);
   });
 
+  it('replays the click of a checkbox with the state the user gave it, which it keeps', async () => {
+    const parent = document.body.appendChild(document.createElement('div'));
+    parent.innerHTML = '<input type="checkbox"><input type="checkbox" checked><input type="radio">';
+    const inputs = Array.from(parent.querySelectorAll('input'));
+    const recorded = recordEvents([parent], () => undefined);
+    for (const input of inputs) {
+      input.click();
+    }
+
+    // Dispatched by other code, it toggles nothing
+    inputs[0].dispatchEvent(new Event('click', { bubbles: true }));
+    const read = () => inputs.map(input => input.checked);
+    expect(read()).toEqual([true, false, true]);
+    const seen = new Array<boolean>();
+    parent.addEventListener('click', event => seen.push((event.target as HTMLInputElement).checked));
+
+    replayEvents(recorded);
+    await replays();
+
+    expect(seen).toEqual([true, false, true, true]);
+    expect(read()).toEqual([true, false, true]);
+  });
+
   it('replays a keyboard event with its key, its code and its modifiers, which the listeners of the key events test', () => {
     const input = document.body.appendChild(document.createElement('input'));
     const recorded = recordEvents([input], () => undefined);

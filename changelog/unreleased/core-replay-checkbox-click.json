@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The click on a checkbox recorded before a page hydrates is replayed with the state the user gave it: a `(click)` reading `checked` stored the opposite, until the next click.",
+  "it": "Il click su una casella di spunta registrato prima che una pagina si idrati è ripetuto con lo stato che le ha dato l'utente: un `(click)` che legge `checked` salvava il contrario, fino al click successivo."
+}

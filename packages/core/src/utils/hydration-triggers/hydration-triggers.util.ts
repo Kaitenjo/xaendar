@@ -441,6 +441,10 @@ export function waitedForTrigger(element: Element): boolean {
  * since the browser already performed the one of the event recorded, and marked with `_REPLAYED_KEY`, so that a
  * listener tells this prevention from another listener's.
  *
+ * The browser toggles a checkbox before the listeners of its click run, and back once the click is prevented: it is
+ * dispatched on the checkbox turned the other way round, so that the listeners read the state the user gave it, which it
+ * holds in the end whatever they do.
+ *
  * @param recorded - The event and its target.
  */
 function replayEvent({ event, target }: RecordedEvents['events'][number]): void {
@@ -448,7 +452,15 @@ function replayEvent({ event, target }: RecordedEvents['events'][number]): void 
     const replayed = recreateEvent(event);
     Object.defineProperty(replayed, _REPLAYED_KEY, { value: true });
     target.addEventListener(event.type, preventDefault, { capture: true, once: true });
-    target.dispatchEvent(replayed);
+    // Only a `MouseEvent` toggles it
+    if (event.type === 'click' && replayed instanceof MouseEvent && target instanceof HTMLInputElement && target.type === 'checkbox') {
+      const { checked } = target;
+      target.checked = !checked;
+      target.dispatchEvent(replayed);
+      target.checked = checked;
+    } else {
+      target.dispatchEvent(replayed);
+    }
   }
 }
 
