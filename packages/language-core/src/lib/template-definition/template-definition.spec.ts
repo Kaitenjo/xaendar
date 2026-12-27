@@ -186,6 +186,23 @@ describe('getTemplateDefinition', () => {
 });
 
 describe('getTemplateDefinition of imported symbols', () => {
+  it('leads a signal read by calling it to its declaration alone, not to the call signature of its type', async () => {
+    project.write('src/state.ts', [
+      'type Signal<T> = { set(value: T): void } & { (): T };',
+      'export declare const total: Signal<number>;',
+      'export declare const cart: { items: Signal<number[]> };',
+      ''
+    ].join('\n'));
+    const source = '@import { total, cart } from \'./state\';\n{ total() }\n@for (item of cart.items(); track item) { a }\n@let read = total;\n{ read() }';
+    const { analysis: called } = await project.analyze(source);
+    const read = (text: string) => getTemplateDefinition(called!, source.indexOf(text) + 1)
+      .map(({ fileName, span }) => [fileName.replace(`${project.root}/`, ''), (fileName === called!.templatePath ? source : readFileSync(fileName, 'utf-8')).slice(span.start, span.end)]);
+
+    expect(read('total()')).toEqual([['src/state.ts', 'total']]);
+    expect(read('items()')).toEqual([['src/state.ts', 'items']]);
+    expect(read('read()')).toEqual([[called!.templatePath.replace(`${project.root}/`, ''), 'read']]);
+  }, TIMEOUT);
+
   it('leads the name of an imported symbol, its alias and the expressions reading it to its declaration', async () => {
     const source = '@import { formatDate, Status as State, default as shout } from \'./utils\';\n{ formatDate(1) } { State.Active } { shout(\'a\') }';
     const symbols = (await project.analyze(source)).analysis!;

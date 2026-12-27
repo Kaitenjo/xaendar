@@ -126,6 +126,42 @@ describe('getTemplateHover', () => {
 });
 
 describe('getTemplateHover of imported symbols', () => {
+  it('shows the JSDoc of a signal read by calling it, the one of the call signature when it has none', async () => {
+    project.write('src/state.ts', [
+      'type Signal<T> = { set(value: T): void } & {',
+      '  /**',
+      '   * Get the current value.',
+      '   *',
+      '   * @returns The current value.',
+      '   */',
+      '  (): T;',
+      '};',
+      '/** The state of the cart. */',
+      'export declare const cart: {',
+      '  /** The items of the cart. */',
+      '  items: Signal<number[]>;',
+      '  /** @deprecated Use items. */',
+      '  rows: Signal<number[]>;',
+      '  total: Signal<number>;',
+      '};',
+      ''
+    ].join('\n'));
+    const source = '@import { cart } from \'./state\';\n{ cart.items() }{ cart.rows() }{ cart.total() }';
+    const { analysis: called } = await project.analyze(source);
+    const contentsOf = (text: string) => getTemplateHover(called!, source.indexOf(text) + 1)?.contents;
+
+    expect(contentsOf('items()')).toBe('```ts\n(property) items: () => number[]\n```\n\nThe items of the cart.');
+    expect(contentsOf('rows()')).toBe('```ts\n(property) rows: () => number[]\n```\n\n*@deprecated* — Use items.');
+    expect(contentsOf('total()')).toBe('```ts\n(property) total: () => number\n```\n\nGet the current value.\n\n*@returns* — The current value.');
+  }, TIMEOUT);
+
+  it('shows what TypeScript knows about a name it has no definition of', async () => {
+    const source = '@import { formatDate } from \'./utils\';\n{ formatDate(1).missing() }';
+    const { analysis: called } = await project.analyze(source);
+
+    expect(getTemplateHover(called!, source.indexOf('missing') + 1)?.contents).toBe('```ts\nany\n```');
+  }, TIMEOUT);
+
   it('shows what TypeScript knows about an imported symbol, on its @import and in the expressions', async () => {
     const source = '@import { formatDate } from \'./utils\';\n{ formatDate(1) }';
     const symbols = (await project.analyze(source)).analysis!;

@@ -5,6 +5,7 @@ import type { ExtensionErrorReporter } from '../types/extension-error-reporter.t
 import type { DefinitionTarget } from '../types/definition-target.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateHover } from '../types/template-hover.type';
+import { withoutCallSignature } from '../utils/call-signature/call-signature.utils';
 import { getComponentParts } from '../utils/component-parts/component-parts.utils';
 import { askDirectives, askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { toTemplateSpan } from '../utils/template-span/template-span.utils';
@@ -14,7 +15,8 @@ import { toTemplateSpan } from '../utils/template-span/template-span.utils';
  * - the tag name of a component, the selector of a directive: the signature and the JSDoc of its class, and the parts
  *   a component exposes and the templates it reads from its content;
  * - an attribute or an event bound to a component or directive: the ones of its `@Property` or `@Event` accessor;
- * - an identifier of an expression or the handler of an event: what TypeScript knows about it.
+ * - an identifier of an expression or the handler of an event: what TypeScript knows about it, a signal read by calling
+ *   it with the JSDoc of its declaration.
  *
  * Where there is nothing of these to show, the extensions of the compiler are asked: about the argument of a directive they
  * know (see `ExtensionDirectiveEditor.hover`), then the innermost node of one holding the offset (see `ExtensionEditor.hover`), then the innermost element holding data of one (see
@@ -192,9 +194,36 @@ function getTypeScriptHover({ typeCheck, languageService, shimPath, bodyLineOffs
 
   const position = shimFile.getPositionOfLineAndCharacter(shimPosition.line + bodyLineOffset, shimPosition.character);
   const quickInfo = languageService.getQuickInfoAtPosition(shimPath, position);
-  const contents = toMarkdown(quickInfo);
+  const contents = toMarkdown(quickInfo && withDeclarationDocumentation(quickInfo, languageService, shimPath, position));
   const span = quickInfo && toTemplateSpan(typeCheck, shimFile, bodyLineOffset, quickInfo.textSpan.start, quickInfo.textSpan.length);
   return contents && span ? { contents, span } : undefined;
+}
+
+/**
+ * Documents a value called through its type, as every signal is read (`items()`), with the JSDoc of its declaration:
+ * TypeScript answers the one of the call signature, which says the same of every signal.
+ *
+ * @param quickInfo - The quick info of a name.
+ * @param languageService - The language service of the project.
+ * @param shimPath - The path of the shim.
+ * @param position - The position of the name in the shim.
+ * @returns The quick info with the documentation and the tags of the declaration, as it is for a name that is not of a
+ *   value called through its type or whose declaration has no JSDoc.
+ */
+function withDeclarationDocumentation(quickInfo: QuickInfo, languageService: LanguageService, shimPath: string, position: number): QuickInfo {
+  const definitions = languageService.getDefinitionAtPosition(shimPath, position);
+  if (!definitions?.length) {
+    return quickInfo;
+  }
+
+  const declarations = withoutCallSignature(definitions);
+  if (declarations.length === definitions.length) {
+    return quickInfo;
+  }
+
+  const { fileName, textSpan } = declarations[0];
+  const declared = languageService.getQuickInfoAtPosition(fileName, textSpan.start);
+  return declared?.documentation?.length || declared?.tags?.length ? { ...quickInfo, documentation: declared.documentation, tags: declared.tags } : quickInfo;
 }
 
 /**

@@ -5,6 +5,7 @@ import type { DefinitionTarget } from '../types/definition-target.type';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDefinition } from '../types/template-definition.type';
+import { withoutCallSignature } from '../utils/call-signature/call-signature.utils';
 import { askDirectives, askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName } from '../utils/path/path.utils';
@@ -17,7 +18,8 @@ import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/templa
  * - the path of an `@import`: the imported file;
  * - an attribute or an event bound to a component or directive: its `@Property` or `@Event` accessor, inherited ones included;
  * - an identifier of an expression or the handler of an event: what TypeScript finds in the shim, the variables
- *   declared by the template (e.g. the item of a `@for`) being reported in the template itself.
+ *   declared by the template (e.g. the item of a `@for`) being reported in the template itself. A signal read by calling
+ *   it leads to its declaration alone, not to the call signature of its type too.
  *
  * Where these find none, the extensions of the compiler are asked: about the argument of a directive they know (see
  * `ExtensionDirectiveEditor.definition`), then the innermost node of one holding the offset (see `ExtensionEditor.definition`), then the innermost element holding data of one (see `ExtensionEditorElement.definition`).
@@ -170,8 +172,9 @@ function getTypeScriptDefinitions({ typeCheck, languageService, shimPath, bodyLi
   const shimKey = normalizeFileName(shimPath);
   const definitions = new Array<TemplateDefinition>();
 
-  const shimDefinitions = languageService.getDefinitionAtPosition(shimPath, position);
-  if (shimDefinitions?.length) {
+  const answered = languageService.getDefinitionAtPosition(shimPath, position);
+  if (answered?.length) {
+    const shimDefinitions = withoutCallSignature(answered);
     for (let i = 0; i < shimDefinitions.length; i++) {
       const { fileName, textSpan } = shimDefinitions[i];
       if (normalizeFileName(fileName) !== shimKey) {

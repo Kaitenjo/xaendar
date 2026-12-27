@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["language-core"],
+  "en": "On a signal an expression reads by calling it (`{ items() }`), go to definition opens its declaration in the component at once, instead of a list with the call signature of the type of the signals too, and the hover shows the comment written on the declaration instead of “Get the current value of the signal.”.",
+  "it": "Su un signal che un'espressione legge chiamandolo (`{ items() }`), «vai alla definizione» apre subito la sua dichiarazione nel componente, invece di un elenco con anche la firma di chiamata del tipo dei signal, e il passaggio del mouse mostra il commento scritto sulla dichiarazione invece di «Get the current value of the signal.»."
+}
