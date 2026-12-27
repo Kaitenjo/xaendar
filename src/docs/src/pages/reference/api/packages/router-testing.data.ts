@@ -31,7 +31,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'FakeNavigation',
       kind: 'class',
-      signature: 'class FakeNavigation extends EventTarget {\n  history: FakeHistoryEntry[];\n  index: number;\n  intercepted: FakeInterceptOptions | undefined;\n  scrolls: string[];\n  transition: Pick<NavigationTransition, \'navigationType\' | \'from\'> | null;\n  constructor(url: string, state?: unknown);\n  get currentEntry(): NavigationHistoryEntry;\n  get canGoBack(): boolean;\n  entries(): NavigationHistoryEntry[];\n  back(): NavigationResult;\n  navigate(url: string, options?: NavigationNavigateOptions): NavigationResult;\n  reload(options?: NavigationReloadOptions): NavigationResult;\n  traverse(index: number, cancelable?: boolean): NavigationResult;\n  traverseTo(key: string, options?: NavigationOptions): NavigationResult;\n  dispatch(url: string, init: FakeNavigateInit): NavigationResult;\n}',
+      signature: 'class FakeNavigation extends EventTarget {\n  history: FakeHistoryEntry[];\n  index: number;\n  intercepted: FakeInterceptOptions | undefined;\n  scrolls: string[];\n  transition: Pick<NavigationTransition, \'navigationType\' | \'from\'> | null;\n  constructor(url: string, state?: unknown);\n  get currentEntry(): NavigationHistoryEntry;\n  get canGoBack(): boolean;\n  entries(): NavigationHistoryEntry[];\n  back(): NavigationResult;\n  navigate(url: string, options?: NavigationNavigateOptions): NavigationResult;\n  updateCurrentEntry(options: NavigationUpdateCurrentEntryOptions): void;\n  reload(options?: NavigationReloadOptions): NavigationResult;\n  traverse(index: number, cancelable?: boolean): NavigationResult;\n  traverseTo(key: string, options?: NavigationOptions): NavigationResult;\n  dispatch(url: string, init: FakeNavigateInit): NavigationResult;\n}',
       members: [
         { name: 'history', group: 'properties', signature: 'history: FakeHistoryEntry[]' },
         { name: 'index', group: 'properties', signature: 'index: number' },
@@ -43,6 +43,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
         { name: 'entries', group: 'methods', signature: 'entries(): NavigationHistoryEntry[]' },
         { name: 'back', group: 'methods', signature: 'back(): NavigationResult' },
         { name: 'navigate', group: 'methods', signature: 'navigate(url: string, options?: NavigationNavigateOptions): NavigationResult' },
+        { name: 'updateCurrentEntry', group: 'methods', signature: 'updateCurrentEntry(options: NavigationUpdateCurrentEntryOptions): void' },
         { name: 'reload', group: 'methods', signature: 'reload(options?: NavigationReloadOptions): NavigationResult' },
         { name: 'traverse', group: 'methods', signature: 'traverse(index: number, cancelable?: boolean): NavigationResult' },
         { name: 'traverseTo', group: 'methods', signature: 'traverseTo(key: string, options?: NavigationOptions): NavigationResult' },
@@ -163,7 +164,7 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'FakeNavigateInit',
       kind: 'type',
-      signature: 'type FakeNavigateInit = {\n  navigationType: NavigationType;\n  state?: unknown;\n  info?: unknown;\n  canIntercept?: boolean;\n  downloadRequest?: string | null;\n  formData?: FormData | null;\n  cancelable?: boolean;\n  index?: number;\n};'
+      signature: 'type FakeNavigateInit = {\n  navigationType: NavigationType;\n  state?: unknown;\n  info?: unknown;\n  canIntercept?: boolean;\n  downloadRequest?: string | null;\n  formData?: FormData | null;\n  cancelable?: boolean;\n  index?: number;\n  sameDocument?: boolean;\n  sourceElement?: Element | null;\n};'
     },
     {
       name: 'FakeInterceptOptions',

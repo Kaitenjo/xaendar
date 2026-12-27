@@ -47,6 +47,24 @@ describe('installFakeNavigation', () => {
     expect(navigation.currentEntry.index).toBe(0);
   });
 
+  it('tells what a navigation comes from and changes the state of an entry, as the browser does', async () => {
+    using navigation = installFakeNavigation('https://example.com/a');
+    const told: unknown[][] = [];
+    navigation.addEventListener('navigate', event => {
+      const { destination, sourceElement } = event as NavigateEvent;
+      told.push([destination.sameDocument, sourceElement]);
+    });
+    await navigation.navigate('https://example.com/b').finished;
+    await navigation.navigate('https://example.com/b#c').finished;
+    await navigation.back().finished;
+    const sourceElement = document.createElement('a');
+    await navigation.dispatch('https://example.com/b', { navigationType: 'push', sameDocument: true, sourceElement }).finished;
+    expect(told).toEqual([[false, null], [true, null], [true, null], [true, sourceElement]]);
+
+    navigation.updateCurrentEntry({ state: 1 });
+    expect(navigation.currentEntry.getState()).toBe(1);
+  });
+
   it('refuses every key to `traverseTo` in the task preventing a move, as Chromium does', async () => {
     using navigation = installFakeNavigation('https://example.com/');
     await navigation.navigate('https://example.com/next').finished;

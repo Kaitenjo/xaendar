@@ -286,6 +286,66 @@ describe('Router', () => {
       expect(navigation.history.length).toBe(2);
     });
 
+    /**
+     * Makes an entry for the URL shown as `history.pushState` and `history.replaceState` do.
+     */
+    const makeEntry = (navigationType: 'push' | 'replace', state?: unknown): NavigationResult =>
+      navigation.dispatch(navigation.history[navigation.index].url, { navigationType, state, sameDocument: true });
+
+    it('leaves to a script the entry it makes for the URL shown, the page staying with its data', async () => {
+      const router = await start('/');
+      await router.navigate('/users/1#bio', { data: { from: 'list' } });
+      const shown = router.matches();
+      navigation.scrolls.length = 0;
+
+      const pushed = makeEntry('push');
+      expect(router.navigating()).toBeNull();
+      await pushed.finished;
+      expect(navigation.history.length).toBe(3);
+      expect(navigation.intercepted).toMatchObject({ scroll: 'manual', focusReset: 'manual' });
+      await makeEntry('replace').finished;
+      expect(navigation.history.length).toBe(3);
+      expect(navigation.scrolls).toEqual([]);
+      expect(router.matches()).toBe(shown);
+      expect(router.data()).toEqual({ from: 'list' });
+      expect(navigation.history[2].state).toEqual({ from: 'list' });
+
+      // back closes what the entry was made for, the page staying
+      await navigation.traverse(1).finished;
+      expect(router.url()).toBe('/users/1#bio');
+      expect(router.data()).toEqual({ from: 'list' });
+      expect(router[RELOADS]()).toBe(0);
+
+      // the data the script gives, through the Navigation API
+      await makeEntry('push', 'given').finished;
+      expect(router.data()).toBe('given');
+
+      // the menu opened by a click: WebKit says the user asked for its entry
+      const dispatch = navigation.dispatchEvent.bind(navigation);
+      vi.spyOn(navigation, 'dispatchEvent').mockImplementationOnce(event => dispatch(Object.assign(event, { userInitiated: true })));
+      await makeEntry('push', 'clicked').finished;
+      expect(navigation.history.length).toBe(4);
+      expect(router.data()).toBe('clicked');
+
+      // a link to the fragment shown is no such entry
+      navigation.scrolls.length = 0;
+      const { url } = navigation.history[navigation.index];
+      await navigation.dispatch(url, { navigationType: 'replace', sourceElement: document.createElement('a') }).finished;
+      expect(navigation.scrolls).toEqual([url]);
+      expect(router.data()).toBeUndefined();
+      await makeEntry('replace').finished;
+      expect(navigation.history[navigation.index].state).toBeUndefined();
+    });
+
+    it('takes the URL back to the entry a script made for the page shown', async () => {
+      const router = await start('/users/1', [{ path: 'users/:id', component: UserPage }, { path: 'broken', load: () => Promise.reject(new Error('offline')) }]);
+      await makeEntry('push').finished;
+      await expect(router.navigate('/broken')).rejects.toThrow('offline');
+      await new Promise(resolve => setTimeout(resolve));
+      expect(navigation.index).toBe(1);
+      expect(router.path()).toBe('/users/1');
+    });
+
     it('refuses a link to the current URL, and follows a reload and a move in the history to it', async () => {
       const router = await start('/users/1');
       await router.navigate('/users/2');

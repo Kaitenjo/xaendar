@@ -27,6 +27,7 @@
       "entries": "<p>The entries of the history as the Navigation API gives them, each with its <code>url</code>, <code>key</code>, <code>index</code> and <code>getState()</code>.</p>",
       "back": "<p>Moves to the previous entry, as a script does: the event can be prevented. Rejected with an <code>InvalidStateError</code> without one.</p>",
       "navigate": "<p>Navigates to an URL, as <code>navigation.navigate</code>: <code>history</code>, <code>state</code> and <code>info</code> of the options; the same URL replaces the entry unless <code>history</code> asks for a push.</p>",
+      "updateCurrentEntry": "<p>Changes the state of the current entry, as <code>navigation.updateCurrentEntry</code>, navigating nowhere.</p>",
       "reload": "<p>Reloads the current entry, with the state of the options if given.</p>",
       "traverse": "<p>Moves to the entry of an index, as the back and forward buttons do: the event cannot be prevented unless <code>cancelable</code>, as a button pressed with a user activation.</p>",
       "traverseTo": "<p>Moves to the entry of a key, as a script does: the event can be prevented. Rejected with an <code>InvalidStateError</code> for a key no entry has.</p>",
@@ -139,7 +140,7 @@
   },
   "FakeNavigateInit": {
     "summary": "The navigation <code>dispatch</code> of <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> runs.",
-    "description": "<p>Its <code>navigationType</code>, the <code>state</code> and <code>info</code> its event carries, <code>canIntercept</code> (<code>true</code> by default), <code>downloadRequest</code> and <code>formData</code> (<code>null</code> by default), <code>cancelable</code> (every type but <code>traverse</code> by default) and, for a <code>traverse</code>, the <code>index</code> of the entry it goes to.</p>"
+    "description": "<p>Its <code>navigationType</code>, the <code>state</code> and <code>info</code> its event carries, <code>canIntercept</code> (<code>true</code> by default), <code>downloadRequest</code> and <code>formData</code> (<code>null</code> by default), <code>cancelable</code> (every type but <code>traverse</code> by default) and, for a <code>traverse</code>, the <code>index</code> of the entry it goes to.</p><p>Two more tell apart the navigations to the URL shown. With <code>sourceElement</code>, the link followed (<code>null</code> by default), the router goes to its fragment again. Without it, <code>sameDocument: true</code> is a <code>history.pushState</code> or a <code>history.replaceState</code> (by default it is <code>true</code> only for a <code>traverse</code> and for a fragment of the current URL).</p>"
   },
   "FakeInterceptOptions": {
     "summary": "The options of an interception, which <a href=\"/en/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> keeps as <code>intercepted</code>.",

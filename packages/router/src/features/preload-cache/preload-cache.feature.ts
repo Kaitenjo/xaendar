@@ -95,6 +95,20 @@ function caching(Base: typeof Router): typeof Router {
     }
 
     /**
+     * Keeps for the entry a script made for the URL shown, whose `id` is another one, the values of the entry left.
+     *
+     * @param event - The event of the navigation.
+     */
+    protected override _adopt(event: NavigateEvent): void {
+      super._adopt(event);
+      const { currentEntry, transition } = this._navigation!;
+      const kept = this._history.get(transition!.from.id);
+      if (kept) {
+        this._history.set(currentEntry!.id, kept);
+      }
+    }
+
+    /**
      * Forgets, in every entry, the values of a route and of the routes nested in it: their preloads read the values of
      * the route, disposed of (see `withRouteProviders()`).
      *

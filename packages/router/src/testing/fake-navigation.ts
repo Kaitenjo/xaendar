@@ -31,6 +31,15 @@ export type FakeNavigateInit = {
    * The index of the entry a `traverse` goes to.
    */
   index?: number;
+  /**
+   * Whether the document stays: by default for a `traverse` and for a fragment of the current URL. `true` with the
+   * current URL is a `history.pushState` or a `history.replaceState` keeping it.
+   */
+  sameDocument?: boolean;
+  /**
+   * The link followed, `null` by default: a navigation of a script.
+   */
+  sourceElement?: Element | null;
 };
 
 /**
@@ -150,6 +159,15 @@ export class FakeNavigation extends EventTarget {
   }
 
   /**
+   * Changes the state of the current entry, navigating nowhere.
+   *
+   * @param options - The state.
+   */
+  public updateCurrentEntry({ state }: NavigationUpdateCurrentEntryOptions): void {
+    this.history[this.index].state = state;
+  }
+
+  /**
    * Reloads the current entry.
    *
    * @param options - The info and the new state.
@@ -210,6 +228,7 @@ export class FakeNavigation extends EventTarget {
     let over = false;
     const traverse = init.navigationType === 'traverse';
     const destination = traverse ? this.history[init.index!] : undefined;
+    const toFragment = url.includes('#') && url.split('#')[0] === this.history[this.index].url.split('#')[0];
     const event = Object.assign(new Event('navigate', { cancelable: init.cancelable ?? !traverse }), {
       canIntercept: init.canIntercept ?? true,
       downloadRequest: init.downloadRequest ?? null,
@@ -218,7 +237,8 @@ export class FakeNavigation extends EventTarget {
       navigationType: init.navigationType,
       info: init.info,
       signal: controller.signal,
-      destination: { url, key: destination?.key ?? '', id: destination ? destination.id ?? destination.key : '', index: traverse ? init.index! : this.index + Number(init.navigationType === 'push'), getState: () => init.state },
+      sourceElement: init.sourceElement ?? null,
+      destination: { url, sameDocument: init.sameDocument ?? (traverse || toFragment), key: destination?.key ?? '', id: destination ? destination.id ?? destination.key : '', index: traverse ? init.index! : this.index + Number(init.navigationType === 'push'), getState: () => init.state },
       scroll: () => {
         // as the browser: once its handlers settle, a navigation scrolls no more
         if (over) {

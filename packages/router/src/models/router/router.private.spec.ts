@@ -220,6 +220,20 @@ describe('Router in a private window of Safari 26', () => {
     expect(entries()).toEqual(['/', '/a', '> /b']);
   });
 
+  it('counts the entry a script makes for the page shown, writing no data on the one the browser knows', async () => {
+    const router = await start(ROUTES);
+    await router.navigate('/a', { data: 1 });
+    navigation.dispatch(`${ORIGIN}/a`, { navigationType: 'push', sameDocument: true });
+    await flush();
+    expect(entries()).toEqual(['/', '/a', '> /a']);
+    expect(navigation.history[2].state).toBeUndefined();
+    expect(router.data()).toBe(1);
+    await expect(router.navigate('/broken')).rejects.toThrow('no such file');
+    await flush();
+    expect(router.path()).toBe('/a');
+    expect(navigation.history[navigation.index].url).toBe(`${ORIGIN}/a`);
+  });
+
   it('stays on the page a guard keeps, its entry and the one before it kept', async () => {
     const router = await start(GUARDED, '/a', withGuards());
     await router.navigate('/form');

@@ -130,12 +130,13 @@ describe('Router scroll and announcements', () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     const router = await start('/users/1');
     const deep = deepTarget('bio');
+    const follow = (path: string): Promise<unknown> => navigation.dispatch(ORIGIN + path, { navigationType: 'replace', sourceElement: document.createElement('a') }).finished!;
     await router.navigate('#bio');
     const { hash, matches } = router;
     const shown = matches();
     const reloads = router[RELOADS]();
 
-    await navigation.navigate(`${ORIGIN}/users/1#bio`).finished;
+    await follow('/users/1#bio');
     expect(await router.navigate('#bio')).toBe('done');
     expect(scrollIntoView.mock.contexts).toEqual([deep, deep, deep]);
     // the page stays as it is
@@ -143,17 +144,23 @@ describe('Router scroll and announcements', () => {
     expect(matches()).toBe(shown);
     expect(router[RELOADS]()).toBe(reloads);
 
+    // WebKit asks for another entry
+    navigation.dispatch(`${ORIGIN}/users/1#bio`, { navigationType: 'push', sourceElement: document.createElement('a') });
+    await flush();
+    expect(scrollIntoView).toHaveBeenCalledTimes(4);
+    expect(navigation.history.length).toBe(2);
+
     // the top of the page
-    await navigation.navigate(`${ORIGIN}/users/1#`).finished;
+    await router.navigate('/users/1#');
     navigation.scrolls.length = 0;
-    await navigation.navigate(`${ORIGIN}/users/1#`).finished;
+    await follow('/users/1#');
     expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1#`]);
     expect(navigation.history.map(({ url }) => url.slice(ORIGIN.length))).toEqual(['/users/1', '/users/1#bio', '/users/1#']);
 
     // without a fragment there is nowhere to go
     await router.navigate('/users/2');
     navigation.scrolls.length = 0;
-    await expect(navigation.navigate(`${ORIGIN}/users/2`).finished).rejects.toThrow('Prevented');
+    await expect(follow('/users/2')).rejects.toThrow('Prevented');
     expect(navigation.scrolls).toEqual([]);
   });
 

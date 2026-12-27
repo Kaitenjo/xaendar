@@ -85,6 +85,27 @@ describe('withPreloadCache', () => {
     expect(harness.router.preloaded().user).toBe(first);
   });
 
+  it('gives back the values to the entries a script made for the page, as `history.replaceState` does', async () => {
+    const user = counted();
+    const harness = await start([
+      { path: '', component: ListPage },
+      { path: 'users/:id', component: UserPage, preload: { user }, preloadKeep: true }
+    ]);
+    const { navigation } = harness;
+    const makeEntry = async (navigationType: 'push' | 'replace'): Promise<unknown> => navigation.dispatch(navigation.currentEntry.url!, { navigationType, sameDocument: true }).finished;
+    // nothing to keep for the first page
+    await makeEntry('replace');
+    await harness.navigate('/users/1');
+    await makeEntry('replace');
+    await makeEntry('push');
+    await harness.navigate('/');
+    await harness.back();
+    await traverse(harness, 0);
+    await traverse(harness, 1);
+    expect(harness.router.path()).toBe('/users/1');
+    expect(user).toHaveBeenCalledTimes(1);
+  });
+
   it('preloads again past the time the route keeps its values, counted from when they were loaded', async () => {
     const user = counted();
     const harness = await start([

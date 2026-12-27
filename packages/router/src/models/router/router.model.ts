@@ -1543,9 +1543,10 @@ export class Router {
   /**
    * Intercepts a navigation of the document into the application. It refuses the current URL unless the navigation is
    * forced, a reload or a move in the history, or goes to its fragment again (`#` too, the top of the page): a reader
-   * who scrolled away follows the same link of an index. With guards, it shows the URL at once when they all let it go at once;
-   * else it prevents the navigation and issues it again once they let it (a move in the history is guarded while the
-   * address bar shows it, then taken back when refused).
+   * who scrolled away follows the same link of an index. An entry a script makes for that URL is left as it is. With
+   * guards, it shows the URL at once when they all let it go at once; else it prevents the navigation and issues it
+   * again once they let it (a move in the history is guarded while the address bar shows it, then taken back when
+   * refused).
    *
    * @param event - The event of the navigation.
    * @internal
@@ -1555,6 +1556,17 @@ export class Router {
       // the page stays, with what was asked of the router since
       this._untracked?.moves.push([event.navigationType, event.destination.url]);
       event.intercept({ focusReset: 'manual', scroll: 'manual' });
+      return;
+    }
+
+    if (this._isHistoryState(event)) {
+      if (!this._pending) {
+        // the browser aborted the navigation in progress; one its guards still hold goes on
+        this._stay();
+      }
+
+      // only once the browser made the entry
+      event.intercept({ focusReset: 'manual', scroll: 'manual', handler: async () => this._adopt(event) });
       return;
     }
 
@@ -1584,11 +1596,20 @@ export class Router {
     const data = event.destination.getState();
     const ticket = info instanceof Ticket ? info : undefined;
     const force = !!ticket?.force || navigationType === 'reload';
-    // `url.hash` is empty for `#`
-    if (!force && navigationType !== 'traverse' && url.href === this._state.get().href && (ticket?.keepScroll || !url.href.includes('#'))) {
-      event.preventDefault();
-      this._stay();
-      return;
+    if (!force && navigationType !== 'traverse' && url.href === this._state.get().href) {
+      // `url.hash` is empty for `#`
+      if (ticket?.keepScroll || !url.href.includes('#')) {
+        event.preventDefault();
+        this._stay();
+        return;
+      }
+
+      if (navigationType === 'push' && !this._isAstray()) {
+        // a link to the fragment the address bar shows replaces its entry: WebKit, once it is intercepted, would add one
+        event.preventDefault();
+        finishedOf(this._navigation!.navigate(url.href, { info: new Ticket(false, undefined, false), history: 'replace' })).catch(ignore);
+        return;
+      }
     }
 
     const pending = this._begin(url, navigationType);
@@ -1609,6 +1630,46 @@ export class Router {
     const asked = info === REVERT || (this._returning && navigationType === 'traverse');
     this._returning = false;
     return asked && (navigationType !== 'traverse' || (this._untracked ? destination.url === this._state.get().href : destination.key === this._entry));
+  }
+
+  /**
+   * Tells whether a navigation is a `history.pushState` or a `history.replaceState` keeping the URL shown: a menu whose
+   * entry makes back close it, a library saving a state of its own. A link to the same fragment is one of the same type
+   * in the same document too: only its element tells it apart (`hashChange` is `false` for both, and WebKit says of what
+   * a script does after a click that the user asked for it).
+   *
+   * @param event - The event of the navigation.
+   * @returns Whether it is.
+   * @internal
+   */
+  protected _isHistoryState({ destination, info, navigationType, sourceElement }: NavigateEvent): boolean {
+    return destination.url === this._state.get().href
+      && destination.sameDocument
+      && (navigationType === 'push' || navigationType === 'replace')
+      && info === undefined
+      && !sourceElement;
+  }
+
+  /**
+   * Takes the entry a script made for the URL shown (see `_isHistoryState`) as the one of the page, which stays with its
+   * data: the entry gets them, for a reload and a move back to it, unless the script gave it others.
+   *
+   * @param event - The event of the navigation, whose entry is the current one.
+   * @internal
+   */
+  protected _adopt(event: NavigateEvent): void {
+    this._track(event, event.destination.url);
+    const navigation = this._navigation!;
+    const entry = navigation.currentEntry!;
+    this._entry = entry.key;
+    const shown = this._state.get();
+    // the one of the entry: WebKit's `event.destination` gives the state of the History API
+    const data = entry.getState();
+    if (data !== undefined) {
+      this._state.set({ ...shown, data });
+    } else if (shown.data !== undefined && !this._untracked) {
+      navigation.updateCurrentEntry({ state: shown.data });
+    }
   }
 
   /**

@@ -177,6 +177,17 @@ describe('Router guards', () => {
       expect(entries()).toEqual(['/', '/users/2', '/', '/users/4']);
     });
 
+    it('goes on with a navigation its guards hold when a script makes an entry for the page shown', async () => {
+      const { promise, resolve } = Promise.withResolvers<boolean>();
+      const router = await start([{ path: '', component: HomePage }, { path: 'held', component: HomePage, canActivate: [() => promise] }]);
+      const outcome = router.navigate('/held');
+      await navigation.dispatch(`${ORIGIN}/`, { navigationType: 'replace', sameDocument: true }).finished;
+      expect(router.navigating()).toMatchObject({ path: '/held' });
+      resolve(true);
+      expect(await outcome).toBe('done');
+      expect(entries()).toEqual(['/', '/held']);
+    });
+
     it('calls the guards of the routes entered only, the outermost first, and stops at the first refusal', async () => {
       const calls: string[] = [];
       const guard = (name: string, answer: GuardResult = true): CanActivate => () => (calls.push(name), answer);

@@ -27,6 +27,7 @@
       "entries": "<p>Le voci della cronologia come le dà la Navigation API, ognuna con <code>url</code>, <code>key</code>, <code>index</code> e <code>getState()</code>.</p>",
       "back": "<p>Si sposta alla voce precedente, come fa uno script: l’evento si può prevenire. Rifiutato con un <code>InvalidStateError</code> se non ce n’è una.</p>",
       "navigate": "<p>Naviga verso un URL, come <code>navigation.navigate</code>: <code>history</code>, <code>state</code> e <code>info</code> delle opzioni; lo stesso URL sostituisce la voce a meno che <code>history</code> chieda un push.</p>",
+      "updateCurrentEntry": "<p>Cambia lo stato della voce corrente, come <code>navigation.updateCurrentEntry</code>, senza navigare.</p>",
       "reload": "<p>Ricarica la voce corrente, con lo stato delle opzioni se dato.</p>",
       "traverse": "<p>Si sposta alla voce di un indice, come fanno i pulsanti indietro e avanti: l’evento non si può prevenire a meno di <code>cancelable</code>, come un pulsante premuto con un’attivazione dell’utente.</p>",
       "traverseTo": "<p>Si sposta alla voce di una chiave, come fa uno script: l’evento si può prevenire. Rifiutato con un <code>InvalidStateError</code> per una chiave che nessuna voce ha.</p>",
@@ -139,7 +140,7 @@
   },
   "FakeNavigateInit": {
     "summary": "La navigazione che esegue <code>dispatch</code> di <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a>.",
-    "description": "<p>Il suo <code>navigationType</code>, lo <code>state</code> e l’<code>info</code> che porta il suo evento, <code>canIntercept</code> (<code>true</code> per impostazione predefinita), <code>downloadRequest</code> e <code>formData</code> (<code>null</code> per impostazione predefinita), <code>cancelable</code> (ogni tipo tranne <code>traverse</code> per impostazione predefinita) e, per un <code>traverse</code>, l’<code>index</code> della voce verso cui va.</p>"
+    "description": "<p>Il suo <code>navigationType</code>, lo <code>state</code> e l’<code>info</code> che porta il suo evento, <code>canIntercept</code> (<code>true</code> per impostazione predefinita), <code>downloadRequest</code> e <code>formData</code> (<code>null</code> per impostazione predefinita), <code>cancelable</code> (ogni tipo tranne <code>traverse</code> per impostazione predefinita) e, per un <code>traverse</code>, l’<code>index</code> della voce verso cui va.</p><p>Altre due distinguono le navigazioni verso l’URL mostrato. Con <code>sourceElement</code>, il link seguito (<code>null</code> per impostazione predefinita), il router torna al suo frammento. Senza, <code>sameDocument: true</code> è un <code>history.pushState</code> o un <code>history.replaceState</code> (per impostazione predefinita è <code>true</code> solo per un <code>traverse</code> e per un frammento dell’URL corrente).</p>"
   },
   "FakeInterceptOptions": {
     "summary": "Le opzioni di un’intercettazione, che <a href=\"/it/reference/api/router/testing/FakeNavigation\"><code>FakeNavigation</code></a> tiene come <code>intercepted</code>.",
