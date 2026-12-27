@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "types"
+  ],
+  "en": "The decorators of Xaendar, and the ones typed with `@xaendar/types`, no longer need `ESNext` in the `lib` of `tsconfig.json`: with an older one, such as the `[\"ES2023\", \"DOM\"]` of the templates of Vite, a decorated class did not compile (\"Unable to resolve signature of class decorator when called as an expression\"). There the `metadata` of a `DecoratorMetadataContext` may be `undefined`, as TypeScript declares it.",
+  "it": "I decoratori di Xaendar, e quelli tipizzati con `@xaendar/types`, non richiedono più `ESNext` nel `lib` di `tsconfig.json`: con uno meno recente, come il `[\"ES2023\", \"DOM\"]` dei template di Vite, una classe decorata non si compilava (\"Unable to resolve signature of class decorator when called as an expression\"). In quel caso il `metadata` di un `DecoratorMetadataContext` può essere `undefined`, come lo dichiara TypeScript."
+}

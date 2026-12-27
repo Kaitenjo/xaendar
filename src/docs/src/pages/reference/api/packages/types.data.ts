@@ -106,13 +106,13 @@ export const TYPES_API: ApiPackage = {
       name: 'DecoratorMetadataContext',
       kind: 'type',
       signature: `type DecoratorMetadataContext<
-  Context extends { metadata: DecoratorMetadataObject },
+  Context extends { metadata: DecoratorMetadata },
   Metadata extends object = DecoratorMetadataObject
 > = Omit<Context, 'metadata'> & {
-  metadata: Partial<Metadata>
+  metadata: Partial<Metadata> | Extract<DecoratorMetadata, undefined>
 };`,
       members: [
-        { name: 'Context', group: 'parameters', signature: 'Context extends { metadata: DecoratorMetadataObject }' },
+        { name: 'Context', group: 'parameters', signature: 'Context extends { metadata: DecoratorMetadata }' },
         { name: 'Metadata', group: 'parameters', signature: 'Metadata extends object = DecoratorMetadataObject' }
       ],
       usage: [{ key: 'typing', snippets: [DECORATOR_METADATA_CONTEXT] }]

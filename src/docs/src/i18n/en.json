@@ -2488,7 +2488,7 @@
         "title": "Add Xaendar to a project by hand",
         "li1": "Install the runtime packages and the build tooling.",
         "li2": "Register the decorators transform and the Xaendar plugin in the Vite configuration, in this order.",
-        "li3": "Configure TypeScript. Xaendar uses standard decorators and the <code>accessor</code> keyword, so do <strong>not</strong> enable <code>experimentalDecorators</code>. The plugin type-checks the templates with the <code>tsconfig.json</code> found in the directory Vite is started from.",
+        "li3": "Configure TypeScript. Xaendar uses standard decorators and the <code>accessor</code> keyword, so do <strong>not</strong> enable <code>experimentalDecorators</code>. <code>lib</code> needs <code>DOM</code> and <code>ES2022</code> or later. The plugin type-checks the templates with the <code>tsconfig.json</code> found in the directory Vite is started from.",
         "li4": "Call <code>loadSignals()</code> in your entry point, then load the rest of the application with <code>await import()</code>, as the <code>main.ts</code> above does: <code>@xaendar/core</code> is then evaluated after the polyfill is installed."
       },
       "yourFirstComponent": {
@@ -5816,7 +5816,7 @@
         "sameApp": {
           "title": "Setup 1: the components in the app of the host",
           "p1": "When the host builds with Vite, the two plugins go in its configuration. The order matters: Babel transpiles the decorators, and <code>xaendarPlugin()</code> works on its output. The <code>id</code> filter keeps Babel on the Xaendar files, since the files of the host do not need the decorators transform.",
-          "p2": "Only the files ending with <code>.xd.component.ts</code> are compiled, so the rest of the app is untouched. The plugin reads <code>tsconfig.json</code> from the folder Vite is started from and type-checks the whole project as <code>tsc --noEmit</code> does, failing the build on errors: the type errors of the host fail it too. See <a href=\"/en/tools/build\">Build and Vite plugin</a>."
+          "p2": "Only the files ending with <code>.xd.component.ts</code> are compiled, so the rest of the app is untouched. The plugin reads <code>tsconfig.json</code> from the folder Vite is started from and type-checks the whole project as <code>tsc --noEmit</code> does, failing the build on errors: the type errors of the host fail it too. Its <code>lib</code> needs <code>DOM</code> and <code>ES2022</code> or later, which the TypeScript templates of Vite already have. See <a href=\"/en/tools/build\">Build and Vite plugin</a>."
         },
         "separateBundle": {
           "title": "Setup 2: the components as a separate bundle",
