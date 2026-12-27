@@ -122,17 +122,18 @@ export class VirtualWindow<Item = unknown> {
     this._placed = items;
     this._sizes.reset(items.length);
     if (this._heights.size) {
-      const heights = new Map<unknown, number>();
+      // Copied only when the ones of the items gone are given up
+      const heights = this._heights.size > items.length + SPARE_HEIGHTS ? new Map<unknown, number>() : undefined;
       for (let i = 0; i < items.length; i++) {
         const key = this._track(items[i], i);
         const height = this._heights.get(key);
         if (height !== undefined) {
-          heights.set(key, height);
+          heights?.set(key, height);
           this._sizes.add(i, height - this._size);
         }
       }
 
-      if (this._heights.size > items.length + SPARE_HEIGHTS) {
+      if (heights) {
         this._heights = heights;
       }
     }
