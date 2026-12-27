@@ -49,7 +49,7 @@ export type BuildExtensionProjectOptions = {
 
 /**
  * Builds a VS Code extension package and its bundled language server, with the licenses of the packages the two bundles
- * hold (see {@link writeNotices}).
+ * hold (see {@link writeNotices}). Both are minified, but in watch mode: each window loads them, and keeps them in memory.
  *
  * @param options Build options for extension and server targets.
  */
@@ -84,7 +84,8 @@ export async function buildExtensionProject(options: BuildExtensionProjectOption
     external: ['vscode'],
     dts: false,
     sourcemap: true,
-    minify: false,
+    // The source maps stay in dist, to read the stack of an error
+    minify: !watch,
     clean: true,
     esbuildPlugins: [collectBundledPackages(bundledPackages)],
     watch: watch ? extensionWatchPatterns : undefined,
@@ -167,6 +168,7 @@ async function buildLanguageServerInto(
     external: ['vscode'],
     dts: false,
     sourcemap: true,
+    minify: !options.watch,
     clean: true,
     esbuildPlugins: [collectBundledPackages(options.bundledPackages)],
     watch: options.watch ? options.watchPatterns : undefined,

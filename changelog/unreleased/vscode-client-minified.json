@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["vscode-client"],
+  "en": "The extension is about a quarter smaller to download and half as large on disk, and each window uses less memory.",
+  "it": "L'estensione pesa circa un quarto in meno da scaricare e la metà su disco, e ogni finestra usa meno memoria."
+}
