@@ -183,6 +183,53 @@ describe('queryParam()', () => {
     expect(navigation.scrolls).toHaveLength(1);
   });
 
+  it('keeps what a navigation still loading writes, and its entry', async () => {
+    const loads: PromiseWithResolvers<number>[] = [];
+    const list = vi.fn(() => {
+      loads.push(Promise.withResolvers());
+      return loads.at(-1)!.promise;
+    });
+    const starting = start('/list#top', [{ path: 'list', component: ListPage, preload: { list }, preloadOn: true }]);
+    await vi.waitFor(() => expect(loads).toHaveLength(1));
+    loads[0].resolve(1);
+    const router = await starting;
+    const page = queryParam(router, 'page', { parse: Number, default: 1, history: 'push' });
+    const search = queryParam(router, 'q');
+
+    const first = page.update(value => value + 1);
+    await vi.waitFor(() => expect(loads).toHaveLength(2));
+    // from the page asked for, not from the one shown
+    const second = page.update(value => value + 1);
+    await vi.waitFor(() => expect(loads).toHaveLength(3));
+    const third = search.set('tea');
+    await vi.waitFor(() => expect(loads).toHaveLength(4));
+    expect(page()).toBe(1);
+    loads[3].resolve(4);
+
+    expect(await Promise.all([first, second, third])).toEqual(['cancelled', 'cancelled', 'done']);
+    expect(entries()).toEqual(['/list#top', '/list?page=3&q=tea#top']);
+    expect([page(), search()]).toEqual([3, 'tea']);
+  });
+
+  it('writes in an effect without making it depend on the query', async () => {
+    const router = await start('/list?page=2&constructor=1');
+    const page = queryParam(router, 'page', { parse: Number, default: 1 });
+    const odd = queryParam(router, 'constructor', { parse: Number });
+    const writing = new Signal.Computed(() => {
+      void page.set(3);
+      void page.update(value => value + 1);
+      // named as a member of every object
+      void odd.update(value => value! + 1);
+    });
+    const notified = vi.fn();
+    const watcher = new Signal.subtle.Watcher(notified);
+    watcher.watch(writing);
+    writing.get();
+    await vi.waitFor(() => expect(entries()).toEqual(['/list?page=4&constructor=2']));
+
+    expect(notified).not.toHaveBeenCalled();
+  });
+
   it('never takes the reader back to a page being left, and tells a router that cannot navigate', async () => {
     class OtherPage extends HTMLElement {}
     customElements.define('query-param-other-page', OtherPage);

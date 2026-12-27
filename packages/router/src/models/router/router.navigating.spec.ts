@@ -213,6 +213,32 @@ describe('Router navigating', () => {
     expect(router.path()).toBe('/');
   });
 
+  it('starts a query from the navigation in progress on the path shown, any other target from the page shown', async () => {
+    const load = deferred<CustomElementConstructor>();
+    const guard = deferred<boolean>();
+    const routes: Route[] = [
+      { path: 'users', load: () => load.promise },
+      { path: 'teams', component: UserPage, canActivate: [() => guard.promise] }
+    ];
+    // the first URL still loading: the one of the document
+    const { router, started } = begin(routes, '/users?a=1');
+    const first = router.navigate('?b=2', { queryHandling: 'merge' });
+    expect(router.navigating()!.url).toBe(`${ORIGIN}/users?a=1&b=2`);
+    const second = router.navigate('#top', { query: { c: 3 }, queryHandling: 'preserve' });
+    expect(router.navigating()!.url).toBe(`${ORIGIN}/users?a=1&b=2#top`);
+    const third = router.navigate('/users', { query: { c: 3 } });
+    expect(router.navigating()!.url).toBe(`${ORIGIN}/users?c=3`);
+    load.resolve(UserPage);
+    await started;
+    expect(await Promise.all([first, second, third])).toEqual(['cancelled', 'cancelled', 'done']);
+
+    // a navigation to another page gives nothing to the page shown
+    const leaving = router.navigate('/teams?d=4');
+    expect(await router.navigate('?b=2', { queryHandling: 'merge' })).toBe('done');
+    expect(await leaving).toBe('cancelled');
+    expect(router.url()).toBe('/users?c=3&b=2');
+  });
+
   it('tells nothing for the current URL, and nothing once disposed', async () => {
     const router = await start([{ path: '', component: HomePage }, { path: 'c', component: UserPage, canActivate: [() => new Promise<boolean>(() => undefined)] }]);
     await router.navigate('/');

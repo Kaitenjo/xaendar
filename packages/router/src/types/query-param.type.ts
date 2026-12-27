@@ -38,14 +38,15 @@ export type QueryParam<Value> = {
    */
   (): Value;
   /**
-   * Writes the value into the URL, in one navigation with the other parameters set in the same task.
+   * Writes the value into the URL, in one navigation with the other parameters set in the same task, and with the ones
+   * a navigation in progress still carries, which then answers `cancelled`.
    *
    * @param value - The value; the default, `null` or `undefined` removes the parameter.
    * @returns The outcome of that navigation, as `router.navigate` gives it.
    */
   set(value: Value | null | undefined): Promise<NavigationOutcome>;
   /**
-   * Writes the value computed from the current one: the one set earlier in the same task, else the one of the URL.
+   * Writes the value computed from the current one: the one set last, shown already or not, else the one of the URL.
    *
    * @param change - Gives the next value from the current one.
    * @returns The outcome of that navigation.
