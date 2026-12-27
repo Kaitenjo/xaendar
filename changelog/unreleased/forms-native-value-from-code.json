@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "forms"
+  ],
+  "en": "`FormFieldDirective` on a native field now follows the value the code gives it after the start: the options of a `<select>` or the text of a `<textarea>` arriving later, an option selected by a binding, and the property holding the value (`value`, `valueAsNumber`, `checked`, `files`, `selectedIndex`) written by a directive, before or after `@@formField`, or by a listener. Before, a field filled this way stayed `This field is required.` and blocked the submission until the user edited it.",
+  "it": "`FormFieldDirective` su un campo nativo ora segue il valore che il codice gli dà dopo l'avvio: le option di una `<select>` o il testo di una `<textarea>` che arrivano dopo, un'option selezionata da un binding, e la proprietà che contiene il valore (`value`, `valueAsNumber`, `checked`, `files`, `selectedIndex`) scritta da una direttiva, prima o dopo `@@formField`, o da un listener. Prima un campo riempito così restava `This field is required.` e bloccava l'invio finché l'utente non lo modificava."
+}

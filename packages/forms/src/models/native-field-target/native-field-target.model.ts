@@ -5,11 +5,18 @@ import type { NativeFormField } from '../../types/native-form-field.type';
 import { readNativeErrors, readNativeValue, validityMessage } from '../../utils/form-field/form-field.utils';
 
 /**
- * The attributes changing the value or the validity of a native field without an event: the value and the checked state
- * a template binds (written as attributes, which a field the user did not edit follows), the constraints, and the ones
- * leaving it out of the validation.
+ * What is observed on a native field, changing its value or its validity without an event. The attributes: the value, the
+ * checked state and the option selected a template binds (written as attributes, which a field the user did not edit
+ * follows), the constraints, and the ones leaving it out of the validation. The content: the options of a `<select>`
+ * with their attributes and their text, and the text of a `<textarea>`, which may come later; an `<input>` has none.
  */
-const OBSERVED_ATTRIBUTES = ['value', 'checked', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'type', 'multiple', 'disabled', 'readonly'];
+const FIELD_OPTIONS: MutationObserverInit = {
+  attributes: true,
+  attributeFilter: ['value', 'checked', 'selected', 'required', 'min', 'max', 'minlength', 'maxlength', 'pattern', 'step', 'type', 'multiple', 'disabled', 'readonly'],
+  childList: true,
+  characterData: true,
+  subtree: true
+};
 
 /**
  * What is observed on a `<fieldset>` holding the field: its `disabled` attribute leaves the field out of the validation.
@@ -17,16 +24,24 @@ const OBSERVED_ATTRIBUTES = ['value', 'checked', 'required', 'min', 'max', 'minl
 const FIELDSET_OPTIONS: MutationObserverInit = { attributes: true, attributeFilter: ['disabled'] };
 
 /**
+ * The properties holding the value of a native field, in each form it is written, which code writes with no event nor
+ * mutation telling it.
+ */
+const VALUE_PROPERTIES = ['value', 'valueAsNumber', 'valueAsDate', 'checked', 'files', 'selectedIndex'];
+
+/**
  * A native field as `FormFieldDirective` works on it: an `<input>`, a `<select>` or a `<textarea>`. It has no signal of
- * its own, so its value is kept in one, read when it starts, on the `input` and `change` events of the user and after the
- * reset of its form; its own errors are the ones of its constraints (`required`, `minlength`, `type="email"`…), and the
- * errors of the validators become its custom error, the only one a native field takes. It has no custom states: CSS has
- * `:user-invalid` for it.
+ * its own, so its value is kept in one, read when it starts, on the `input` and `change` events of the user, after the
+ * reset of its form and whenever the code writes it; its own errors are the ones of its constraints (`required`,
+ * `minlength`, `type="email"`…), and the errors of the validators become its custom error, the only one a native field
+ * takes. It has no custom states: CSS has `:user-invalid` for it.
  *
  * Its validity has no signal either: it is read again, with the value, at each event of the user, after the reset, when
  * an attribute changing them changes (a binding writing the value, a constraint, `disabled` on the field or on a
- * `<fieldset>` holding it when the directive started), and, for a radio, when another radio of its group changes, which
- * unchecks it with no event of its own. A value written by code as a property is read at the next of them.
+ * `<fieldset>` holding it when the directive started), when the options of a `<select>` or the text of a `<textarea>`
+ * change, when code writes one of its `VALUE_PROPERTIES`, and, for a radio, when another radio of its group changes,
+ * which unchecks it with no event of its own. What code changes in another way, by a method (`stepUp()`,
+ * `setRangeText()`) or on an option (`option.selected`), is read at the next of them: the code dispatches an `input`.
  */
 export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   /**
@@ -39,7 +54,7 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
    */
   private readonly _reads = signal(0);
   /**
-   * Follows the attributes changing the value or the validity of the field.
+   * Follows the attributes and the content changing the value or the validity of the field.
    */
   private readonly _observer: MutationObserver;
   /**
@@ -53,8 +68,8 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   private readonly _field: NativeFormField;
 
   /**
-   * Takes a native field, reading its value, then its value again in a microtask: a directive starts before its element
-   * renders its content, the options of a `<select>` and the text of a `<textarea>` included.
+   * Takes a native field, reading its value and following it: a directive starts before its element renders its content,
+   * the options of a `<select>` and the text of a `<textarea>` included.
    *
    * @param field - The field.
    */
@@ -63,7 +78,6 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
     this._value.set(readNativeValue(field));
     this._observer = new MutationObserver(() => this.edited());
     this._follow();
-    queueMicrotask(() => this.edited());
   }
 
   /**
@@ -143,10 +157,14 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   }
 
   /**
-   * Stops following the attributes of the field and the radios of its group.
+   * Stops following the field and the radios of its group, giving the field its own properties back.
    */
   public destroy(): void {
     this._observer.disconnect();
+    for (const name of VALUE_PROPERTIES) {
+      Reflect.deleteProperty(this._field, name);
+    }
+
     this._group?.removeEventListener('change', this, true);
   }
 
@@ -168,18 +186,49 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
   }
 
   /**
-   * Follows the attributes changing the value or the validity of the field, the `disabled` attribute of the
-   * `<fieldset>`s holding it, and, for a radio, the changes of the other radios of its root.
+   * Follows the attributes and the content changing the value or the validity of the field, what code writes in its
+   * properties, the `disabled` attribute of the `<fieldset>`s holding it, and, for a radio, the changes of the other
+   * radios of its root.
    */
   private _follow(): void {
     const field = this._field;
-    this._observer.observe(field, { attributes: true, attributeFilter: OBSERVED_ATTRIBUTES });
+    this._observer.observe(field, FIELD_OPTIONS);
+    for (const name of VALUE_PROPERTIES) {
+      if (name in field) {
+        this._followProperty(name);
+      }
+    }
+
     for (let fieldset = field.parentElement?.closest('fieldset'); fieldset; fieldset = fieldset.parentElement?.closest('fieldset')) {
       this._observer.observe(fieldset, FIELDSET_OPTIONS);
     }
 
     this._group = field.type === 'radio' ? field.getRootNode() : null;
     this._group?.addEventListener('change', this, true);
+  }
+
+  /**
+   * Reads the field again each time code writes one of its properties: a directive writing the value from a signal, a
+   * listener formatting what the user typed, the files dropped on the page.
+   *
+   * N.B. Deliberate: an accessor on the field itself, calling the one of its class, since the browser tells nobody of a
+   * property written. Without it the field stays wrong until the user edits it, and the order of the directives of an
+   * element, or of a listener and the directive, changes what the validators see. It reads no signal, so the effect
+   * writing the property follows nothing of the directive.
+   *
+   * @param name - The name of the property.
+   */
+  private _followProperty(name: string): void {
+    const field = this._field;
+    Object.defineProperty(field, name, {
+      configurable: true,
+      enumerable: true,
+      get: () => Reflect.get(Object.getPrototypeOf(field), name, field),
+      set: (value: unknown) => {
+        Reflect.set(Object.getPrototypeOf(field), name, value, field);
+        this._read();
+      }
+    });
   }
 
   /**

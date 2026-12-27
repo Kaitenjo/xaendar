@@ -70,6 +70,83 @@ describe('NativeFieldTarget', () => {
     expect(textareaTarget.value()).toBe('hello');
   });
 
+  it('reads the value again when the options of a <select> or the text of a <textarea> come later or change, until destroyed', async () => {
+    const select = document.createElement('select');
+    const textarea = document.createElement('textarea');
+    const selectTarget = new NativeFieldTarget(select);
+    const textareaTarget = new NativeFieldTarget(textarea);
+    await flush();
+    expect([selectTarget.value(), textareaTarget.value()]).toEqual(['', '']);
+
+    select.innerHTML = '<option value="a">A</option><option value="b">B</option>';
+    const text = textarea.appendChild(document.createTextNode('loaded'));
+    await flush();
+    expect([selectTarget.value(), textareaTarget.value()]).toEqual(['a', 'loaded']);
+
+    select.options[1].setAttribute('selected', '');
+    text.data = 'loaded again';
+    await flush();
+    expect([selectTarget.value(), textareaTarget.value()]).toEqual(['b', 'loaded again']);
+
+    selectTarget.destroy();
+    textareaTarget.destroy();
+    select.replaceChildren();
+    text.data = 'later';
+    await flush();
+    expect([selectTarget.value(), textareaTarget.value()]).toEqual(['b', 'loaded again']);
+  });
+
+  it('reads the field again when code writes its value, in any form, or its checked state as a property, until destroyed', () => {
+    const input = document.createElement('input');
+    const target = new NativeFieldTarget(input);
+    input.value = 'Ada';
+    expect([input.value, target.value()]).toEqual(['Ada', 'Ada']);
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    const checkboxTarget = new NativeFieldTarget(checkbox);
+    checkbox.checked = true;
+    expect([checkbox.checked, checkboxTarget.value()]).toEqual([true, true]);
+
+    const number = document.createElement('input');
+    number.type = 'number';
+    const numberTarget = new NativeFieldTarget(number);
+    number.valueAsNumber = 5;
+    // happy-dom writes it through `value`, a browser does not
+    expect([number.valueAsNumber, numberTarget.value(), Object.hasOwn(number, 'valueAsNumber')]).toEqual([5, 5, true]);
+
+    const select = document.createElement('select');
+    select.innerHTML = '<option>a</option><option>b</option>';
+    const selectTarget = new NativeFieldTarget(select);
+    select.selectedIndex = 1;
+    expect([select.selectedIndex, selectTarget.value()]).toEqual([1, 'b']);
+
+    target.destroy();
+    input.value = 'Grace';
+    expect([input.value, target.value(), Object.hasOwn(input, 'value')]).toEqual(['Grace', 'Ada', false]);
+
+    target.resume();
+    expect(target.value()).toBe('Grace');
+    input.value = 'Edith';
+    expect(target.value()).toBe('Edith');
+  });
+
+  it('is not followed by the effect writing the value of the field', async () => {
+    const input = document.createElement('input');
+    const target = new NativeFieldTarget(input);
+    const run = vi.fn(() => {
+      input.value = 'Ada';
+    });
+    const stop = effect(run);
+
+    target.edited();
+    await flush();
+    await flush();
+
+    expect(run).toHaveBeenCalledOnce();
+    stop();
+  });
+
   it('gives the error of its constraints, and takes the first error of the validators as its custom error', () => {
     const input = document.createElement('input');
     input.required = true;
@@ -103,7 +180,7 @@ describe('NativeFieldTarget', () => {
     input.setAttribute('value', '');
     await flush();
 
-    expect(runs).toEqual([' ', ' ', ' valueMissing', 'Ann ']);
+    expect(runs).toEqual([' ', ' valueMissing', 'Ann ']);
     input.remove();
   });
 
@@ -137,7 +214,7 @@ describe('NativeFieldTarget', () => {
     inner.disabled = false;
     await flush();
 
-    expect(runs).toEqual([true, true, false, true, false, true, false, true, false]);
+    expect(runs).toEqual([true, false, true, false, true, false, true, false]);
     document.body.replaceChildren();
   });
 
