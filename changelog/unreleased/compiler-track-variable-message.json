@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler"],
+  "en": "The error of a `track` reading a `@let` or an element ref says what to track instead: it said that the expression only reads the item and the implicit variables of the `@for`, while it reads the members of the component and the imports too.",
+  "it": "L'errore di un `track` che legge una `@let` o un element ref dice che cosa usare al suo posto: diceva che l'espressione legge solo l'elemento e le variabili implicite del `@for`, mentre legge anche i membri del componente e gli import."
+}

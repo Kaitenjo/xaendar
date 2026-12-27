@@ -259,7 +259,7 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** An interpolation, a binding, a condition, the iterable of a @for or an argument of a @render reading an element ref whose element comes after it in its scope.
 - **Fix:** Move the element before the expression, or read the variable from an event handler or in a @defer, which run once the template is rendered.
 
-### `[TypeChecker] The track expression of a @for cannot read the element ref "field": it only reads the item of the @for and its implicit variables`
+### `[TypeChecker] The track expression of a @for cannot read the element ref "field": track the item, a property of it, or $index`
 
 - **Cause:** An element ref read by the track expression of a @for.
 - **Fix:** Track the item, a property of it, or $index.
@@ -289,7 +289,7 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** The content of a template reads a @let of an enclosing scope, outside of an event handler, and a @render of the template comes before the @let.
 - **Fix:** Move the @render after the @let, or pass the value as an argument.
 
-### `[TypeChecker] The track expression of a @for cannot read the @let "total": it only reads the item of the @for and its implicit variables`
+### `[TypeChecker] The track expression of a @for cannot read the @let "total": track the item, a property of it, or $index`
 
 - **Cause:** A @let read by the track expression of a @for.
 - **Fix:** Track the item, a property of it, or $index.

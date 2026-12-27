@@ -34,7 +34,7 @@ import type { ScopeNames } from '../../types/variable-order/scope-names.type';
  * value of a binding, the condition of a block, the iterable of a `@for`, an argument of a `@render`, the value of a
  * `@let`) cannot read an element ref whose element comes after it in its scope. The same holds for a `@let`, whose
  * value cannot read the `@let` itself either. An event handler can, since it runs once the template is rendered. The
- * track expression of a `@for` reads none, since it only reads the item and the implicit variables of the `@for`.
+ * track expression of a `@for` reads none.
  *
  * The content of a template is rendered where a `@render` calls it: an element ref or a `@let` declared outside of
  * the template, which its content reads, must be created before each `@render` of the template. The content, the
@@ -555,7 +555,7 @@ function checkFor(node: ForNode, check: OrderCheck): void {
     const declaration = resolve(read.text, check);
     if (typeof declaration?.position === 'number') {
       const name = declaration.let ? `the @let "${read.text}"` : `the element ref "${read.text}"`;
-      report(check, `The track expression of a @for cannot read ${name}: it only reads the item of the @for and its implicit variables`, getTemplateSpan(read) ?? node.span);
+      report(check, `The track expression of a @for cannot read ${name}: track the item, a property of it, or $index`, getTemplateSpan(read) ?? node.span);
     }
   }
 

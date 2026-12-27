@@ -1095,7 +1095,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: '[TypeChecker] The track expression of a @for cannot read the element ref "field": it only reads the item of the @for and its implicit variables',
+    message: '[TypeChecker] The track expression of a @for cannot read the element ref "field": track the item, a property of it, or $index',
     page: 'templates/element-refs'
   },
   {
@@ -1120,7 +1120,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
-    message: '[TypeChecker] The track expression of a @for cannot read the @let "total": it only reads the item of the @for and its implicit variables',
+    message: '[TypeChecker] The track expression of a @for cannot read the @let "total": track the item, a property of it, or $index',
     page: 'templates/let'
   },
   {

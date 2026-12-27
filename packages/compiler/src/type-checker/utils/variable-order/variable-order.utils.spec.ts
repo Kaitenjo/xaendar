@@ -22,7 +22,7 @@ const errorsOf = (template: string, ast: ASTNode[] = parse(template)) => checkVa
 });
 
 const readBefore = (name: string) => `"${name}" is read before the element it names is created: only an event handler or the content of a @defer can read an element ref declared after it`;
-const readByTrack = (name: string) => `The track expression of a @for cannot read the element ref "${name}": it only reads the item of the @for and its implicit variables`;
+const readByTrack = (name: string) => `The track expression of a @for cannot read the element ref "${name}": track the item, a property of it, or $index`;
 
 describe('checkVariableOrder', () => {
   it('accepts the reads of an element ref after its element, in its own bindings and in its children', () => {
@@ -187,6 +187,7 @@ describe('checkVariableOrder', () => {
         [readBefore('other'), 'other']
       ]);
       expect(errorsOf('@hydrate (prefetch visible({ threshold: 1 })) { <b></b> }')).toBeUndefined();
+      expect(errorsOf('@hydrate (visible) { <b></b> }')).toBeUndefined();
     });
 
     it('reports an element ref read by the track expression of a @for, declared by its body or outside of it', () => {
@@ -313,7 +314,7 @@ describe('checkVariableOrder', () => {
         '"total" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler', 'row'
       ]]);
       expect(errorsOf('@let total = 1;@for (item of items(); track total + item) { }')).toEqual([[
-        'The track expression of a @for cannot read the @let "total": it only reads the item of the @for and its implicit variables', 'total'
+        'The track expression of a @for cannot read the @let "total": track the item, a property of it, or $index', 'total'
       ]]);
     });
   });

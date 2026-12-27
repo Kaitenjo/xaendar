@@ -7379,7 +7379,7 @@
       "cause": "Un’interpolazione, un binding, una condizione, l’iterabile di un @for o un argomento di un @render che legge un element ref il cui elemento viene dopo nel suo scope.",
       "fix": "Sposta l’elemento prima dell’espressione, oppure leggi la variabile da un handler o in un @defer, eseguiti quando il template è renderizzato."
     },
-    "[TypeChecker] The track expression of a @for cannot read the element ref \"field\": it only reads the item of the @for and its implicit variables": {
+    "[TypeChecker] The track expression of a @for cannot read the element ref \"field\": track the item, a property of it, or $index": {
       "cause": "Un element ref letto dall’espressione di track di un @for.",
       "fix": "Traccia l’item, una sua proprietà, oppure $index."
     },
@@ -7415,7 +7415,7 @@
       "cause": "Il contenuto di un template legge una @let di uno scope esterno, fuori da un handler, e un @render del template viene prima della @let.",
       "fix": "Sposta il @render dopo la @let, oppure passa il valore come argomento."
     },
-    "[TypeChecker] The track expression of a @for cannot read the @let \"total\": it only reads the item of the @for and its implicit variables": {
+    "[TypeChecker] The track expression of a @for cannot read the @let \"total\": track the item, a property of it, or $index": {
       "cause": "Una @let letta dalla track expression di un @for.",
       "fix": "Usa come track l’item, una sua proprietà, oppure $index."
     },

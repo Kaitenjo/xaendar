@@ -140,7 +140,7 @@ describe('TypeChecker', () => {
     ['read before it', '<p>{ total }</p>@let total = 1;', '"total" is read before its @let: only an event handler or the content of a @defer can read a @let declared after it'],
     ['read by its own value', '@let total = total + 1;', '"total" is read before its @let'],
     ['read by a template rendered before it', '@render row()<template row()>{ total }</template>@let total = 1;', '"total" is read by the template rendered by @render row before its @let: render the template after the @let, or read it from an event handler'],
-    ['read by the track expression of a @for', '@for (item of items; track total) { @let total = 1; }', 'The track expression of a @for cannot read the @let "total": it only reads the item of the @for and its implicit variables']
+    ['read by the track expression of a @for', '@for (item of items; track total) { @let total = 1; }', 'The track expression of a @for cannot read the @let "total": track the item, a property of it, or $index']
   ])('fails on a @let %s', async (_description, template, message) => {
     await expect(new TypeChecker(template, parse(template)).generate([])).rejects.toThrow(message);
   });
