@@ -87,6 +87,15 @@ export class ReferenceChangelogPage extends PageElement {
    * @returns Its name.
    */
   private _labelOf(messages: unknown, target: string): string {
-    return target === 'claude-plugin' || target === 'vscode-client' ? translate(messages, `${this._textsKey}.packages.${target}`) : `@xaendar/${target}`;
+    switch (target) {
+      case 'claude-plugin':
+      case 'vscode-client':
+        return translate(messages, `${this._textsKey}.packages.${target}`);
+      // Published without the scope of the others, as `npm create` wants it
+      case 'create-xaendar':
+        return target;
+      default:
+        return `@xaendar/${target}`;
+    }
   }
 }

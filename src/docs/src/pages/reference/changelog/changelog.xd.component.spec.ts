@@ -47,7 +47,7 @@ describe('ReferenceChangelogPage', () => {
           { type: 'fix', packages: ['vscode-client'], en: 'Fixed.', it: 'Corretto.' }
         ]
       },
-      { version: '1.5.2', date: '2026-11-30', changes: [{ type: 'feature', packages: ['ssr'], en: 'New.', it: 'Nuovo.' }] }
+      { version: '1.5.2', date: '2026-11-30', changes: [{ type: 'feature', packages: ['ssr', 'create-xaendar'], en: 'New.', it: 'Nuovo.' }] }
     );
     const fixture = createFixture(ReferenceChangelogPage);
     await fixture.whenStable();
@@ -57,7 +57,7 @@ describe('ReferenceChangelogPage', () => {
     expect([...root.querySelectorAll('.release-date')].map(date => date.textContent.trim())).toEqual(['December 13, 2026', 'November 30, 2026']);
     expect([...root.querySelectorAll('h3')].map(heading => heading.textContent.trim())).toEqual(['Breaking changes', 'Fixes', 'Features']);
     const items = [...root.querySelectorAll('li')];
-    expect(items.map(item => item.querySelector('strong')!.textContent)).toEqual(['@xaendar/core, Claude Code plugin', 'VS Code extension', '@xaendar/ssr']);
+    expect(items.map(item => item.querySelector('strong')!.textContent)).toEqual(['@xaendar/core, Claude Code plugin', 'VS Code extension', '@xaendar/ssr, create-xaendar']);
     expect(items[0].querySelector('code')!.textContent).toBe('clonable');
     expect(root.textContent).not.toContain('No release is listed yet.');
   });

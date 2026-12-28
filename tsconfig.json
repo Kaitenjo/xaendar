@@ -17,6 +17,7 @@
     "paths": {
       "@xaendar/build-tools": ["./packages/build-tools/src/public-api"],
       "@xaendar/cli/project": ["./packages/cli/src/project"],
+      "@xaendar/cli/xd": ["./packages/cli/src/xd"],
       "@xaendar/common": ["./packages/common/src/public-api"],
       "@xaendar/common/node": ["./packages/common/src/node/index"],
       "@xaendar/internals": ["./packages/internals/src/public-api"],

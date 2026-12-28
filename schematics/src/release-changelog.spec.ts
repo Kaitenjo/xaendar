@@ -41,6 +41,18 @@ describe('release-changelog', () => {
     expect(repository.run('release-changelog.ts')).toMatchObject({ status: 0, output: '✅ No change to write into the changelog\n' });
   });
 
+  it('names each package as its users know it', () => {
+    const repository = createChanges();
+    const names = { 'claude-plugin': 'Claude Code plugin', core: '@xaendar/core', 'create-xaendar': 'create-xaendar', 'vscode-client': 'VS Code extension' };
+    Object.keys(names).forEach(target => {
+      repository.write(`packages/${target}/package.json`, '{}');
+      repository.write(`changelog/unreleased/${target}.json`, JSON.stringify({ type: 'fix', packages: [target], en: `Change of ${target}.`, it: `Modifica di ${target}.` }));
+    });
+
+    expect(repository.run('release-changelog.ts')).toMatchObject({ status: 0 });
+    Object.entries(names).forEach(([target, name]) => expect(repository.read('CHANGELOG.md')).toContain(`- **${name}**: Change of ${target}.\n`));
+  });
+
   it('refuses a patch holding more than fixes, before it changes anything', () => {
     const repository = createChanges('fix', 'feature', 'breaking', 'feature');
 

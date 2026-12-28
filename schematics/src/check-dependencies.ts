@@ -44,6 +44,7 @@ const deepCheckOptions = {
   detectors: [
     depcheck.detector.requireCallExpression,
     depcheck.detector.importDeclaration,
+    depcheck.detector.importCallExpression
   ]
 };
 

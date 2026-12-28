@@ -1,0 +1,31 @@
+{
+  "name": "create-xaendar",
+  "version": "1.5.2",
+  "description": "Creates an application of Xaendar, Web Components with fine-grained reactivity, without installing its CLI first",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "create",
+    "scaffolding",
+    "starter"
+  ],
+  "homepage": "https://xaendar.eu/en/installation",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/create-xaendar"
+  },
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
+  "xaendar": {
+    "target": "node",
+    "entry": "src/create-xaendar.ts",
+    "dts": false,
+    "executable": "src/create-xaendar.ts",
+    "install": "npm create xaendar my-app"
+  },
+  "dependencies": {
+    "@xaendar/cli": "1.5.2"
+  }
+}

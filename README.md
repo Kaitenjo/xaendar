@@ -72,7 +72,8 @@ npm install --global @xaendar/cli
 
 # Scaffold a project: it asks for the stylesheet format (CSS, SCSS, Sass or Less)
 xd new my-app
-# or, without installing the CLI: npx @xaendar/cli new my-app
+# or, without installing the CLI: npm create xaendar my-app
+# (its options follow a --, as in npm create xaendar my-app -- --ssr --routing)
 
 # Start the dev server on http://localhost:4200
 cd my-app
@@ -108,6 +109,7 @@ Without the global CLI, run them in the project as `npx --no xd …`, which take
 | [`@xaendar/ssr-compiler`](packages/ssr-compiler) | Compiles templates into functions writing HTML on the server |
 | [`@xaendar/build-tools`](packages/build-tools) | Vite plugin that compiles templates and stylesheets and type-checks the project |
 | [`@xaendar/cli`](packages/cli) | The `xd` command line interface |
+| [`create-xaendar`](packages/create-xaendar) | What `npm create xaendar` runs: `xd new`, without installing the CLI first |
 | [`@xaendar/devtools`](packages/devtools) | The devtools `xd start` adds to the page, and the browser extension showing the same panel: component tree, signals, updates and what they cost, providers, hydration |
 | [`@xaendar/eslint-plugin`](packages/eslint-plugin) | ESLint rules for the mistakes with signals, effects and HTML that TypeScript accepts |
 | [`@xaendar/design-tokens`](packages/design-tokens) | Design tokens of a project built by Vite, with Xaendar or any other framework: linked to its pages, their names checked |

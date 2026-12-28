@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "create-xaendar"
+  ],
+  "en": "`npm create xaendar my-app` creates a project without installing the CLI first, as `npx @xaendar/cli new my-app` does. The options of `xd new` follow a `--`: `npm create xaendar my-app -- --ssr --routing`.",
+  "it": "`npm create xaendar my-app` crea un progetto senza installare prima la CLI, come fa `npx @xaendar/cli new my-app`. Le opzioni di `xd new` seguono un `--`: `npm create xaendar my-app -- --ssr --routing`."
+}

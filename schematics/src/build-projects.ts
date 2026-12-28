@@ -154,7 +154,7 @@ async function buildBrowser(projectPath: string, panel?: string): Promise<void> 
  * - Secondary entries: `xaendar.entries`, each a path of the `exports` of its own (`@xaendar/compiler/extension`), sharing
  *   with the main one the chunks of the code both import, so that a module is evaluated once.
  * - Output: `dist/@xaendar/{projectName}` in the workspace root.
- * - Command: `xaendar.executable`, built as `dist/xd.js`, the `xd` of the `bin` of the published package.
+ * - Command: `xaendar.executable`, the `bin` of the published package, named after its file: `src/xd.ts` is `xd`.
  * - Declaration files are emitted unless `xaendar.dts` is explicitly `false`.
  */
 async function buildNode(projectName: string, projectPath: string, pkg: XaendarPackageJson): Promise<void> {
@@ -192,7 +192,7 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
   await tsupBuild({
     entry: {
       [projectName]: entryPath,
-      ...(pkg.xaendar?.executable && { xd: resolve(projectPath, pkg.xaendar.executable).replace(/\\/g, '/') }),
+      ...(pkg.xaendar?.executable && { [readCommand(pkg.xaendar.executable)]: resolve(projectPath, pkg.xaendar.executable).replace(/\\/g, '/') }),
       ...Object.fromEntries(secondaryEntries.map(({ name, module }) => [name, resolve(projectPath, module).replace(/\\/g, '/')]))
     },
     minify: true,
@@ -213,9 +213,20 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
   return writePackageJsonForNodeProject(projectName, pkg, { types, outDir, entries });
 }
 
+/**
+ * Reads the name of a command from the module running it.
+ *
+ * @param executable - The path of the module, such as `src/xd.ts`.
+ * @returns The name, `xd`.
+ */
+function readCommand(executable: string): string {
+  return basename(executable, '.ts');
+}
+
 function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string, entries: Record<string, object> }): void {
   const { compilerExtension, signals } = pkg.xaendar ?? {};
-  const bin = pkg.xaendar?.executable ? { bin: { xd: 'dist/xd.js' } } : {};
+  const command = pkg.xaendar?.executable && readCommand(pkg.xaendar.executable);
+  const bin = command ? { bin: { [command]: `dist/${command}.js` } } : {};
 
   const distPkg = {
     name: pkg.name!,

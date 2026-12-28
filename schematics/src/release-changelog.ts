@@ -216,7 +216,12 @@ function labelOf(target: string): string {
     return 'Claude Code plugin';
   }
 
-  return target === 'vscode-client' ? 'VS Code extension' : `@xaendar/${target}`;
+  if (target === 'vscode-client') {
+    return 'VS Code extension';
+  }
+
+  // The package npm create runs is published without the scope of the others
+  return target === 'create-xaendar' ? target : `@xaendar/${target}`;
 }
 
 /**

@@ -26,7 +26,8 @@
     "target": "node",
     "entry": "src/index.ts",
     "entries": {
-      "./project": "src/project.ts"
+      "./project": "src/project.ts",
+      "./xd": "src/xd.ts"
     },
     "dts": false,
     "executable": "src/xd.ts",

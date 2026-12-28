@@ -12,8 +12,8 @@ import { readPublishedPackages } from './lib/published-projects.ts';
  * Exits the process with code `1` when they are not.
  */
 function checkPacked(): void {
-  // As npm names a tarball: xaendar-core-1.6.0.tgz for @xaendar/core
-  const expected = readPublishedPackages().map(({ name, version }) => `${name!.slice(1).replace('/', '-')}-${version}.tgz (${name}@${version})`);
+  // As npm names a tarball: xaendar-core-1.6.0.tgz for @xaendar/core, create-xaendar-1.6.0.tgz for create-xaendar
+  const expected = readPublishedPackages().map(({ name, version }) => `${name!.replace('@', '').replace('/', '-')}-${version}.tgz (${name}@${version})`);
   const packed = readPackedPackages().map(({ file, packageJson: { name, version } }) => `${basename(file)} (${name}@${version})`);
   const missing = expected.filter(name => !packed.includes(name)).concat(existsSync(EXTENSION_FILE) ? [] : basename(EXTENSION_FILE));
   const others = packed.filter(name => !expected.includes(name));

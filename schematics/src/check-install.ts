@@ -197,7 +197,7 @@ async function checkServer(project: string, env: NodeJS.ProcessEnv): Promise<boo
 }
 
 /**
- * Creates an application with `xd new`, as the guide says to, installs and builds it with the other package managers,
+ * Creates an application with `npm create xaendar`, which runs `xd new`, installs and builds it with the other package managers,
  * then adds the examples of the README to it, builds it, renders its pages with its server, tests it and type-checks it.
  *
  * @param registry - The address of the registry.
@@ -207,7 +207,7 @@ async function checkServer(project: string, env: NodeJS.ProcessEnv): Promise<boo
  */
 async function checkApplication(registry: string, folder: string, env: NodeJS.ProcessEnv): Promise<boolean> {
   const project = join(folder, 'application');
-  if (!await run('Create an application with xd new', 'npx --yes @xaendar/cli new application --style css --ssr --routing', folder, env)) {
+  if (!await run('Create an application with npm create xaendar', 'npm create --yes xaendar application -- --style css --ssr --routing', folder, env)) {
     return false;
   }
 
