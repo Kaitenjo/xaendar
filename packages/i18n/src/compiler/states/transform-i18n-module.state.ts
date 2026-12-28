@@ -12,7 +12,7 @@ import { checkTranslations, findTranslation, parseTranslation } from '../utils/t
 /**
  * The function of the main entry giving the text of a message of code in the locale of the application.
  */
-const LOOKUP = '_translateExact';
+const LOOKUP = '_translate';
 
 /**
  * Writes the messages of a module as a catalog translates them (the `transformModule` function of the extension, which runs

@@ -12,7 +12,7 @@ export type MessageSite = {
   readonly message: I18nMessage;
   /**
    * The text of the message with its whitespace as the template writes it, which is what the template renders without a
-   * translation (`I18nMessage.text` is tidied for the catalogs).
+   * translation (`I18nMessage.text` is tidied for the catalogs, but in a `<pre>`).
    */
   readonly source: string;
   /**

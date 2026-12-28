@@ -33,6 +33,8 @@ const extensions = createRegistry([i18nExtension]);
 const CATALOGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   it: {
     plain: '  Ciao   a tutti ',
+    receipt: '\nCaffè   <1>2,50</1>\nTè      <2>{count}</2>\n',
+    files: '{count, plural, one { 1   file} other {{count}   file }}',
     hello: '{name}, ciao! Hai {count} articoli',
     twice: 'Totale {count}, ancora {count}',
     escaped: 'Prezzo \\{lordo\\} \\< {count} & netto',
@@ -204,6 +206,9 @@ describe('a build holding every locale renders what a build in each locale does'
     ['elements in the same places', '<p i18n="@@terms">Read { name() }\'s <a href="/">terms</a> and <br />, <b>{ count() }</b>.</p>'],
     ['elements on lines of their own', '<p i18n="@@lines">\n  Read\n  <a href="/">\n    the terms\n  </a>\n</p>'],
     ['elements among whitespace the page shows', '<pre i18n="@@untranslated">Read\n  <a href="/">the\n  terms</a>\n  now</pre>'],
+    ['whitespace the page shows', '<pre i18n="@@plain">Hello\n  everyone</pre>'],
+    ['elements among whitespace the page shows, translated', '<pre i18n="@@receipt">Coffee  <b>2.50</b>\nTea     <i>{ count() }</i></pre>'],
+    ['a plural among whitespace the page shows', '<pre>@plural (count(), \'@@files\') { @one {1  file} @other {{ count() }  files} }</pre>'],
     ['nested elements', '<p i18n="@@nested"><a href="/">Open <b>the file { name() }</b></a> now</p>'],
     ['elements the translation nests', '<p i18n="@@inside">Go <a href="/">to</a> the <b>cart</b> of { name() }</p>'],
     ['a @plural of texts', `<p>${ITEMS}</p>, ${ITEMS}!`],

@@ -36,16 +36,15 @@ describe('buildTranslationNodes', () => {
     expect(bold.children).toHaveLength(1);
   });
 
-  it('collapses the whitespace of the texts and trims the ends of the whole, never the ones inside an element', () => {
+  it('keeps the whitespace of the translation', () => {
     expect(build('  \n a \t\n b <1>  c  </1>  ')).toEqual([
-      { type: ASTNodeType.Text, value: 'a b ', span },
-      { ...bold, children: [{ type: ASTNodeType.Text, value: ' c ', span }] }
+      { type: ASTNodeType.Text, value: '  \n a \t\n b ', span },
+      { ...bold, children: [{ type: ASTNodeType.Text, value: '  c  ', span }] },
+      { type: ASTNodeType.Text, value: '  ', span }
     ]);
-    expect(build('<1>x</1>  ').map(({ type }) => type)).toEqual([ASTNodeType.Element]);
   });
 
   it('builds nothing for an empty message', () => {
     expect(build('')).toEqual([]);
-    expect(build('  ')).toEqual([]);
   });
 });

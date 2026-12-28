@@ -1,19 +1,19 @@
 import {
-  ASTNodeType,
-  collectReadNames,
-  createRuntimeCall,
-  FOR_IMPLICIT_VARIABLES,
-  toStringLiteral,
-  validateExpression,
-  type ASTNode,
-  type CaseNode,
-  type ElementNode,
-  type ExtensionNode,
-  type ExtensionRegistry,
-  type ExtensionRuntimeExpression,
-  type ForNode,
-  type InterpolationNode,
-  type Span
+    ASTNodeType,
+    collectReadNames,
+    createRuntimeCall,
+    FOR_IMPLICIT_VARIABLES,
+    toStringLiteral,
+    validateExpression,
+    type ASTNode,
+    type CaseNode,
+    type ElementNode,
+    type ExtensionNode,
+    type ExtensionRegistry,
+    type ExtensionRuntimeExpression,
+    type ForNode,
+    type InterpolationNode,
+    type Span
 } from '@xaendar/compiler/extension';
 import type { CompiledMessage } from '../../../types/compiled-message.type';
 import { I18N_PACKAGE_NAME } from '../../constants/i18n-package-name.constant';
@@ -80,7 +80,7 @@ type NodesContext = {
 export function buildRuntimeNode({ message: { id }, source, owner, nodes }: MessageSite, translations: ReadonlyArray<readonly MessageNode[]>, span: Span, registry: ExtensionRegistry): InterpolationNode | ForNode {
   const parsed = parseMessage(source, id);
   // The text of the template keeps its whitespace: what a build in the source locale renders
-  const compiled = compileMessage(parsed, id, true);
+  const compiled = compileMessage(parsed, id);
   const shape = mergeMessageShapes([parsed, ...translations]);
   const selector = owner.type === ASTNodeType.Extension ? owner.parameters[0] : undefined;
   if (!shape.elements.size) {
@@ -126,7 +126,7 @@ export function buildStaticNodes({ message: { id, text }, source, nodes }: Messa
   const buildText = (textSpan: Span): ASTNode[] => {
     const at = position++;
     const written = languages.map(language => language.texts[at]);
-    const [first, ...others] = written.map(parts => writeMessage(compileMessage(parts, id, true)));
+    const [first, ...others] = written.map(parts => writeMessage(compileMessage(parts, id)));
     if (others.every(other => other === first)) {
       return texts[at].map((part): ASTNode => part.kind === 'argument'
         ? { ...(nodes.get(part.name) as InterpolationNode) }
@@ -134,7 +134,7 @@ export function buildStaticNodes({ message: { id, text }, source, nodes }: Messa
     }
 
     const shape = mergeMessageShapes(written);
-    return [callRuntime('_messageText', [toStringLiteral(id), String(at), writeMessage(compileMessage(texts[at], id, true)), ...writeValues(shape, nodes)], textSpan, listValues(shape, nodes))];
+    return [callRuntime('_messageText', [toStringLiteral(id), String(at), writeMessage(compileMessage(texts[at], id)), ...writeValues(shape, nodes)], textSpan, listValues(shape, nodes))];
   };
   const buildContent = (parts: readonly MessageNode[], contentSpan: Span): ASTNode[] => {
     const content = buildText(contentSpan);

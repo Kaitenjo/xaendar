@@ -1,4 +1,3 @@
-import type { CompiledCatalog } from '../../types/compiled-catalog.type';
 import type { CompiledMessage } from '../../types/compiled-message.type';
 import { LOADED_CATALOGS } from '../loaded-catalogs/loaded-catalogs.utils';
 import { locale } from '../locale/locale.utils';
@@ -44,34 +43,9 @@ function write(message: CompiledMessage, source: CompiledMessage, values: readon
 }
 
 /**
- * Gives the catalog of the locale of the application, reading the {@link locale} signal once.
- *
- * @returns The catalog, `undefined` for the source locale, or before `startI18n`.
- */
-function currentCatalog(): CompiledCatalog | undefined {
-  return LOADED_CATALOGS.get(locale());
-}
-
-/**
- * Gives the text of a message of a template in the locale of the application, as the template renders it, its whitespace
- * collapsed: what the code compiled for an attribute marked with `i18n.<attribute>` reads, when one bundle holds every
- * locale. It reads the {@link locale} signal, so the binding follows it.
- *
- * It is written by the compiler, not by an application.
- *
- * @param id - The id of the message.
- * @param source - The message as the template writes it, shown when the catalog has no translation.
- * @param values - The values of its interpolations, in the order the template writes them.
- * @returns The text.
- */
-export function _translate(id: string, source: CompiledMessage, values: readonly unknown[] = []): string {
-  return write(currentCatalog()?.[id] ?? source, source, values);
-}
-
-/**
- * Gives the text of a message of code in the locale of the application, exactly as its catalog writes it: what a
- * ``msg`…` `` becomes when one bundle holds every locale (see {@link _translate}). It reads the {@link locale} signal,
- * so what reads the text follows it.
+ * Gives the text of a message in the locale of the application, as its catalog writes it, when one bundle holds every
+ * locale: what a ``msg`…` `` of the code becomes, and what the code compiled for a text of a template or for an attribute
+ * marked with `i18n.<attribute>` reads. It reads the {@link locale} signal, so what reads the text follows it.
  *
  * It is written by the compiler, not by an application.
  *
@@ -80,8 +54,7 @@ export function _translate(id: string, source: CompiledMessage, values: readonly
  * @param values - The values of its interpolations, in the order the code writes them.
  * @returns The text.
  */
-export function _translateExact(id: string, source: CompiledMessage, values: readonly unknown[] = []): string {
-  const catalog = currentCatalog();
-  // The entry of its own, only for a text whose whitespace a template would change (see `CompiledCatalog`)
-  return write(catalog?.[`${id}=`] ?? catalog?.[id] ?? source, source, values);
+export function _translate(id: string, source: CompiledMessage, values: readonly unknown[] = []): string {
+  // No catalog for the source locale, nor before `startI18n`
+  return write(LOADED_CATALOGS.get(locale())?.[id] ?? source, source, values);
 }

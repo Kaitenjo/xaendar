@@ -1,4 +1,4 @@
-import { ASTNodeType, walkTemplate, type ASTNode, type AttributeNode, type ElementNode, type ExtensionNode, type ExtensionRegistry, type InterpolationNode } from '@xaendar/compiler/extension';
+import { ASTNodeType, PREFORMATTED_ELEMENTS, trimAsciiWhitespace, walkTemplate, type ASTNode, type AttributeNode, type ElementNode, type ExtensionNode, type ExtensionRegistry, type InterpolationNode, type Span } from '@xaendar/compiler/extension';
 import { I18N_EXTENSION_NAME } from '../../constants/i18n-extension-name.constant';
 import { PlaceholderNames } from '../../models/placeholder-names/placeholder-names.model';
 import type { I18nAttributeMarker } from '../../types/i18n-attribute-marker.type';
@@ -9,7 +9,7 @@ import type { MessageSite } from '../../types/message-site.type';
 import { getBlockMarker, orderBranches } from '../i18n-block/i18n-block.utils';
 import { getI18nData } from '../i18n-data/i18n-data.utils';
 import { getMessageId } from '../message-id/message-id.utils';
-import { escapeMessageText, tidyMessageText } from '../message-text/message-text.utils';
+import { collapseMessageWhitespace, escapeMessageText, tidyMessageText } from '../message-text/message-text.utils';
 import { assertNoTemplateMsg } from '../template-msg/template-msg.utils';
 
 /**
@@ -19,7 +19,8 @@ import { assertNoTemplateMsg } from '../template-msg/template-msg.utils';
  * blocks, their branches and the templates it declares included.
  *
  * The text of a message is in the format of the catalogs:
- * - the runs of ASCII whitespace of the texts are a single space, and the whole text is trimmed of it;
+ * - the runs of ASCII whitespace of the texts are a single space, and the whole text is trimmed of it, but for the ones a
+ *   `<pre>`, a `<listing>`, an `<xmp>` or a `<textarea>` holds, whose whitespace is content: it is kept as it is written;
  * - the characters `\`, `{`, `}` and `<` of the texts are written `\\`, `\{`, `\}` and `\<`;
  * - an interpolation is `{name}`: its name is `a_b_c` for a chain of members `a.b.c`, `a_b` for the call with no
  *   arguments of one, `a.b()`, and `INTERPOLATION` for any other expression, a number appended to the names the message
@@ -61,7 +62,19 @@ export function extractMessages(ast: readonly ASTNode[], registry?: ExtensionReg
  */
 export function collectMessageSites(ast: readonly ASTNode[], registry?: ExtensionRegistry): MessageSite[] {
   const sites = new Array<MessageSite>();
-  walkTemplate(ast, [], { element: node => collectElementSites(node, sites), extensionNode: node => collectBlockSite(node, sites) }, false, registry);
+  // The last element met whose whitespace is content: the nodes in its span are the ones inside it
+  let preformatted: Span = { start: 0, end: 0 };
+  const isInside = ({ span: { start } }: ASTNode): boolean => start >= preformatted.start && start < preformatted.end;
+  walkTemplate(ast, [], {
+    element: node => {
+      if (!isInside(node) && isPreformatted(node)) {
+        preformatted = node.span;
+      }
+
+      collectElementSites(node, isInside(node), sites);
+    },
+    extensionNode: node => collectBlockSite(node, isInside(node), sites)
+  }, false, registry);
   return sites;
 }
 
@@ -102,12 +115,23 @@ export function findConflictingMessages(messages: readonly I18nMessage[]): strin
 }
 
 /**
+ * Tells whether the whitespace an element holds is content (see `PREFORMATTED_ELEMENTS`).
+ *
+ * @param element - The element.
+ * @returns `true` for a `<pre>`, a `<textarea>` and the like.
+ */
+function isPreformatted({ tagName }: ElementNode): boolean {
+  return PREFORMATTED_ELEMENTS.has(tagName);
+}
+
+/**
  * Finds the messages of an element, in the order their markers are written, and adds them to the list.
  *
  * @param element - The element.
+ * @param preformatted - Whether the whitespace it holds is content: it is a `<pre>`, or inside one.
  * @param sites - The messages found so far.
  */
-function collectElementSites(element: ElementNode, sites: MessageSite[]): void {
+function collectElementSites(element: ElementNode, preformatted: boolean, sites: MessageSite[]): void {
   const { i18n, i18nAttributes } = getI18nData(element) ?? {};
   if (!i18n && !i18nAttributes) {
     return;
@@ -117,7 +141,7 @@ function collectElementSites(element: ElementNode, sites: MessageSite[]): void {
   const markers = [...(i18n ? [i18n] : []), ...(i18nAttributes ?? [])].sort((a, b) => a.span.start - b.span.start);
   for (let i = 0; i < markers.length; i++) {
     const marker = markers[i];
-    sites.push(marker === i18n ? extractTextMessage(element, marker) : extractAttributeMessage(element, marker as I18nAttributeMarker));
+    sites.push(marker === i18n ? extractTextMessage(element, marker, preformatted) : extractAttributeMessage(element, marker as I18nAttributeMarker));
   }
 }
 
@@ -126,12 +150,13 @@ function collectElementSites(element: ElementNode, sites: MessageSite[]): void {
  *
  * @param element - The element.
  * @param marker - Its `i18n` marker.
+ * @param preformatted - Whether the whitespace of the content is content too.
  * @returns The message with its site.
  */
-function extractTextMessage(element: ElementNode, marker: I18nMarker): MessageSite {
-  const builder = new MessageBuilder();
-  builder.addNodes(element.children);
-  return { message: toMessage('text', tidyMessageText(builder.text), marker, builder.placeholders), source: builder.text, owner: element, nodes: builder.nodes };
+function extractTextMessage(element: ElementNode, marker: I18nMarker, preformatted: boolean): MessageSite {
+  const builder = new MessageBuilder(preformatted);
+  const { text, source } = builder.collect(element.children);
+  return { message: toMessage('text', text, marker, builder.placeholders), source, owner: element, nodes: builder.nodes };
 }
 
 /**
@@ -152,22 +177,23 @@ function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMark
  * extension holds none.
  *
  * @param node - The node of an extension.
+ * @param preformatted - Whether the whitespace of the branches is content: the block is inside a `<pre>`.
  * @param sites - The messages found so far.
  */
-function collectBlockSite(node: ExtensionNode, sites: MessageSite[]): void {
+function collectBlockSite(node: ExtensionNode, preformatted: boolean, sites: MessageSite[]): void {
   if (node.extension !== I18N_EXTENSION_NAME) {
     return;
   }
 
   const [selector] = node.parameters;
-  const builder = new MessageBuilder();
+  const builder = new MessageBuilder(preformatted);
   // The selector is the first placeholder: a branch writing the same expression shares it, and a translation may write it
   // where the source does not, so it has an interpolation of its own
   const name = builder.nameOf(selector.text, { type: ASTNodeType.Interpolation, expression: selector.expression, span: selector.span });
-  const branches = orderBranches(node).map(({ branch, selector: form }) => ({ form, text: builder.collect(branch.children) }));
-  const write = (tidy: (text: string) => string): string => `{${name}, ${node.kind}, ${branches.map(({ form, text }) => `${form} {${tidy(text)}}`).join(' ')}}`;
+  const branches = orderBranches(node).map(({ branch, selector: form }) => ({ form, ...builder.collect(branch.children) }));
+  const write = (key: 'text' | 'source'): string => `{${name}, ${node.kind}, ${branches.map(branch => `${branch.form} {${branch[key]}}`).join(' ')}}`;
   const marker = getBlockMarker(node) ?? { span: { start: node.span.start, end: node.parameters[node.parameters.length - 1].span.end } };
-  sites.push({ message: toMessage(node.kind as 'plural' | 'select', write(tidyMessageText), marker, builder.placeholders), source: write(text => text), owner: node, nodes: builder.nodes });
+  sites.push({ message: toMessage(node.kind as 'plural' | 'select', write('text'), marker, builder.placeholders), source: write('source'), owner: node, nodes: builder.nodes });
 }
 
 /**
@@ -197,10 +223,6 @@ function toMessage(kind: I18nMessage['kind'], text: string, { meaning, descripti
  */
 class MessageBuilder {
   /**
-   * The text written so far, before its whitespace is tidied.
-   */
-  public text = '';
-  /**
    * The interpolations and the nested elements met so far.
    */
   public readonly placeholders = new Array<I18nPlaceholder>();
@@ -208,6 +230,14 @@ class MessageBuilder {
    * The node of each placeholder, by name: the first interpolation naming it, the element.
    */
   public readonly nodes = new Map<string, InterpolationNode | ElementNode>();
+  /**
+   * The text written so far, as the template writes it.
+   */
+  private _source = '';
+  /**
+   * The text written so far, as the catalogs hold it.
+   */
+  private _text = '';
   /**
    * The names given to the interpolations.
    */
@@ -218,51 +248,23 @@ class MessageBuilder {
   private _elements = 0;
 
   /**
-   * Writes the content of a branch of a message of a block, which is a message of its own inside the one of the block:
-   * the placeholders and the numbers of the elements go on from the ones before it.
+   * Creates the builder of a message.
    *
-   * @param nodes - The text, the interpolations and the elements of the branch.
-   * @returns The text of the branch, as it is written.
+   * @param _preformatted - Whether its whitespace is content, as in a `<pre>`.
    */
-  public collect(nodes: readonly ASTNode[]): string {
-    this.text = '';
-    this.addNodes(nodes);
-    return this.text;
-  }
+  constructor(private readonly _preformatted: boolean) { }
 
   /**
-   * Writes nodes of the content of a message.
+   * Writes the content of a message, or of a branch of the one of a block, which is a message of its own inside it: the
+   * placeholders and the numbers of the elements go on from the ones of the branches before it.
    *
    * @param nodes - The text, the interpolations and the elements of the message, as the parser allows no other.
+   * @returns Its text as the catalogs hold it, and as the template writes it.
    */
-  public addNodes(nodes: readonly ASTNode[]): void {
-    for (let i = 0; i < nodes.length; i++) {
-      const node = nodes[i];
-      switch (node.type) {
-        case ASTNodeType.Text:
-          this.text += escapeMessageText(node.value);
-          break;
-
-        case ASTNodeType.Interpolation:
-          this.text += `{${this.nameOf(node.expression.getText(), node)}}`;
-          break;
-
-        case ASTNodeType.Element: {
-          const name = String(++this._elements);
-          this.nodes.set(name, node);
-          const empty = node.children.length === 0;
-          this.placeholders.push({ name, kind: 'element', tag: node.tagName, empty });
-          if (empty) {
-            this.text += `<${name}/>`;
-          } else {
-            this.text += `<${name}>`;
-            this.addNodes(node.children);
-            this.text += `</${name}>`;
-          }
-          break;
-        }
-      }
-    }
+  public collect(nodes: readonly ASTNode[]): { readonly text: string, readonly source: string } {
+    this._text = this._source = '';
+    this._addNodes(nodes, this._preformatted);
+    return { text: this._preformatted ? this._text : trimAsciiWhitespace(this._text), source: this._source };
   }
 
   /**
@@ -280,5 +282,55 @@ class MessageBuilder {
     }
 
     return name;
+  }
+
+  /**
+   * Writes nodes of the content of a message.
+   *
+   * @param nodes - The nodes.
+   * @param preformatted - Whether their whitespace is content.
+   */
+  private _addNodes(nodes: readonly ASTNode[], preformatted: boolean): void {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      switch (node.type) {
+        case ASTNodeType.Text: {
+          const source = escapeMessageText(node.value);
+          // The line breaks of a file saved on Windows are the ones of any other: the id of the message is the same
+          this._write(source, preformatted ? source.replaceAll('\r\n', '\n') : collapseMessageWhitespace(source));
+          break;
+        }
+
+        case ASTNodeType.Interpolation:
+          this._write(`{${this.nameOf(node.expression.getText(), node)}}`);
+          break;
+
+        case ASTNodeType.Element: {
+          const name = String(++this._elements);
+          this.nodes.set(name, node);
+          const empty = node.children.length === 0;
+          this.placeholders.push({ name, kind: 'element', tag: node.tagName, empty });
+          if (empty) {
+            this._write(`<${name}/>`);
+          } else {
+            this._write(`<${name}>`);
+            this._addNodes(node.children, preformatted || isPreformatted(node));
+            this._write(`</${name}>`);
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  /**
+   * Adds a part of the message to its texts.
+   *
+   * @param source - The part, as the template writes it.
+   * @param text - The part, as the catalogs hold it. Defaults to `source`.
+   */
+  private _write(source: string, text = source): void {
+    this._source += source;
+    this._text += text;
   }
 }

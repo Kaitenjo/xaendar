@@ -296,12 +296,12 @@ describe('transformI18nModule', () => {
 
 describe('the transform of the messages of code for a build holding every locale', () => {
   const RUNTIME = { mode: 'runtime', sourceLocale: 'en' };
-  const HELPER = '\nimport { _translateExact } from "@xaendar/i18n";\n';
+  const HELPER = '\nimport { _translate } from "@xaendar/i18n";\n';
 
   it('writes the call looking the message up, with its text and its interpolations, the import at the end of the module', () => {
     const { result, warnings } = transform(`${IMPORT}const hi = (name) => msg({ id: 'hi' })\`Hello, \${name}!\`;\nconst save = () => msg({ id: 'save' })\`Save\`;`, RUNTIME);
 
-    expect(result!.code).toBe(`${IMPORT}const hi = (name) => _translateExact("hi", ["Hello, ",["name"],"!"], [name]);\nconst save = () => _translateExact("save", "Save");${HELPER}`);
+    expect(result!.code).toBe(`${IMPORT}const hi = (name) => _translate("hi", ["Hello, ",["name"],"!"], [name]);\nconst save = () => _translate("save", "Save");${HELPER}`);
     expect(warnings).toEqual([]);
   });
 
@@ -312,14 +312,14 @@ describe('the transform of the messages of code for a build holding every locale
   });
 
   it('keeps the whitespace and the escapes of the text as the code writes them', () => {
-    expect(transform(`${IMPORT}const f = () => msg({ id: 'a' })\`  It\\'s {here}\\n \`;`, RUNTIME).result!.code).toContain('_translateExact("a", "  It\'s {here}\\n ")');
+    expect(transform(`${IMPORT}const f = () => msg({ id: 'a' })\`  It\\'s {here}\\n \`;`, RUNTIME).result!.code).toContain('_translate("a", "  It\'s {here}\\n ")');
   });
 
   it('names the import with a name the module has not', () => {
-    const { result } = transform(`${IMPORT}const _translateExact = 1, __translateExact = 2;\nconst f = () => msg({ id: 'a' })\`Save\`;`, RUNTIME);
+    const { result } = transform(`${IMPORT}const _translate = 1, __translate = 2;\nconst f = () => msg({ id: 'a' })\`Save\`;`, RUNTIME);
 
-    expect(result!.code).toContain('___translateExact("a", "Save")');
-    expect(result!.code).toContain('import { _translateExact as ___translateExact } from "@xaendar/i18n";');
+    expect(result!.code).toContain('___translate("a", "Save")');
+    expect(result!.code).toContain('import { _translate as ___translate } from "@xaendar/i18n";');
   });
 
   it('maps the code after a message to where it was written', () => {
@@ -333,7 +333,7 @@ describe('the transform of the messages of code for a build holding every locale
     const code = `${IMPORT}const title = msg({ id: 'a' })\`Title\`;`;
     const { result, warnings } = transform(code, RUNTIME);
 
-    expect(result!.code).toContain('const title = _translateExact("a", "Title");');
+    expect(result!.code).toContain('const title = _translate("a", "Title");');
     expect(warnings).toEqual([{ message: expect.stringContaining('This msg is evaluated once, when its module is loaded') as string, span: { start: code.indexOf('msg({'), end: code.length - 1 } }]);
   });
 

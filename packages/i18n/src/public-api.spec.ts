@@ -99,7 +99,7 @@ describe('the bundle of an application holding every locale', () => {
     const code = await bundle(`import { startI18n, _translate } from '@xaendar/i18n'; startI18n({ sourceLocale: 'en', locales: {} }).then(() => console.log(_translate('a', 'A')));`);
 
     expect(code).toContain('LOADED_CATALOGS');
-    expect(code).not.toContain('_translateExact');
+    expect(code).not.toContain('_messageText');
     expect(code).not.toContain('MessageSyntaxError');
     // The locale of a request is only for the server
     expect(code).not.toContain('xaendar.locale');

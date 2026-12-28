@@ -8,17 +8,17 @@ import { parseMessage } from '../message-parser/message-parser.utils';
  * the catalog of the `locale` signal, with the id of the message (or its name in the build), its text, which is given without a
  * translation, and its interpolations, each evaluated once in the order the code writes them.
  *
- * ``msg`Hello, ${name}!` `` is `_translateExact("1p7tqbzkkar", ["Hello, ",["name"],"!"], [name])`, and ``msg`Save` `` is
- * `_translateExact("1zsap8x3yrr", "Save")`.
+ * ``msg`Hello, ${name}!` `` is `_translate("1p7tqbzkkar", ["Hello, ",["name"],"!"], [name])`, and ``msg`Save` `` is
+ * `_translate("1zsap8x3yrr", "Save")`.
  *
  * @param site - The message and its interpolations.
- * @param name - The name the module calls `_translateExact` by.
+ * @param name - The name the module calls `_translate` by.
  * @param names - The names of the messages (see `getMessageName`), `undefined` for a build calling them by their ids.
  * @returns The code of an expression, to put where the `msg` was.
  */
 export function writeCodeLookup({ message, expressions }: CodeMessageSite, name: string, names?: Readonly<Record<string, string>>): string {
   const { id, text } = message;
-  const args = [JSON.stringify(getMessageName(id, names)), JSON.stringify(compileMessage(parseMessage(text, id), id, true))];
+  const args = [JSON.stringify(getMessageName(id, names)), JSON.stringify(compileMessage(parseMessage(text, id), id))];
   if (expressions.length) {
     // A comma would part the items of the array: `${a, b}` is one value
     args.push(`[${expressions.map(({ source, isSequence }) => isSequence ? `(${source})` : source).join(', ')}]`);

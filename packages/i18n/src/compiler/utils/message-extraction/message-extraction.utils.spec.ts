@@ -121,6 +121,32 @@ describe('extractMessages', () => {
     expect(texts('<p i18n>\n    Hello,   \n  { name() }  and\n\t<b>  you\n </b>  \n</p>')).toEqual(['Hello, {name} and <1> you </1>']);
   });
 
+  it.each([
+    ['a <pre>, but for the line break the parser of HTML drops', '<pre i18n>\nCoffee      2.50\n  Tea  { price() } \n</pre>', 'Coffee      2.50\n  Tea  {price} \n'],
+    ['a <textarea>', '<textarea i18n>  Dear\n\n  Ada </textarea>', '  Dear\n\n  Ada '],
+    ['an element inside a <pre>', '<pre>a <b i18n> two  <i>spaces  </i></b></pre>', ' two  <1>spaces  </1>'],
+    ['the <pre> a message holds, not the one around it', '<div i18n>\n  Run:\n  <pre>npm  ci\nnpm test</pre>\n  twice  </div>', 'Run: <1>npm  ci\nnpm test</1> twice']
+  ])('keeps the whitespace of %s', (_, template, text) => {
+    expect(texts(template)).toEqual([text]);
+  });
+
+  it('keeps the whitespace a branch of a block inside a <pre> renders, and tidies the one of what follows the <pre>', () => {
+    const block = '@plural (n()) { @one { 1  file } @other { { n() }  files } }';
+
+    expect(texts(`<pre>${block}</pre><p>${block}</p>`)).toEqual(['{n, plural, one {1  file} other {{n}  files}}', '{n, plural, one {1 file} other {{n} files}}']);
+  });
+
+  it('gives the message of a <pre> the text and the id it has in a file whose lines end as on Windows', () => {
+    const template = '<pre i18n>one\n  two</pre>';
+    const [{ id, text }] = extract(template);
+
+    expect(extract(template.replaceAll('\n', '\r\n'))).toMatchObject([{ id, text }]);
+  });
+
+  it('joins the whitespace around a comment', () => {
+    expect(texts('<p i18n>one <!-- and --> two</p>')).toEqual(['one two']);
+  });
+
   it('keeps the characters that are not ASCII whitespace', () => {
     expect(texts('<p i18n>\u00a0a\u00a0\u00a0b</p>')).toEqual(['\u00a0a\u00a0\u00a0b']);
   });

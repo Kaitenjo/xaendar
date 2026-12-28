@@ -23,8 +23,8 @@ export type I18nMessage = {
   readonly attribute?: string;
   /**
    * The text of the message, in the format of the catalogs: the source text of the template with its whitespace
-   * collapsed and trimmed (the text of a `msg` as it is written, whitespace included), the characters `\`, `{`, `}` and `<` escaped with a `\`, each interpolation written
-   * `{name}` and each nested element `<N>…</N>` (`<N/>` when it holds no content), as the placeholders list them. The one of
+   * collapsed and trimmed (the one of a `<pre>` or a `<textarea>`, and the text of a `msg`, as they are written, whitespace
+   * included), the characters `\`, `{`, `}` and `<` escaped with a `\`, each interpolation written `{name}` and each nested element `<N>…</N>` (`<N/>` when it holds no content), as the placeholders list them. The one of
    * a `@plural` or a `@select` is a single ICU message, `{count, plural, =0 {…} one {…} other {…}}`: each branch is written
    * as the text of a message, the selector is an interpolation named after its expression and listed first.
    */

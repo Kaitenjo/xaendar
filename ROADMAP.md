@@ -635,7 +635,7 @@ meaning, description, id, span), validated (written once, static, not in a
 branch, not on a `<template>`, in lower case; content with text and only text, interpolations and unmarked elements
 without structural directives; the attribute of `i18n.x` written statically with a value), so the generated code and the
 type-check are those of the template without the markers. `extractMessages(ast)` gives each message its text in the
-catalog format (whitespace collapsed, `\`, `{`, `}`, `<` escaped, `{name}` for interpolations, `<N>…</N>` and `<N/>` for
+catalog format (whitespace collapsed, but in a `<pre>` or a `<textarea>`, `\`, `{`, `}`, `<` escaped, `{name}` for interpolations, `<N>…</N>` and `<N/>` for
 nested elements), its placeholder table and its id (the `@@id`, else a digest of the meaning and the text);
 `findConflictingMessages` lists the ids shared by different messages, for `xd extract-i18n` to report.
 

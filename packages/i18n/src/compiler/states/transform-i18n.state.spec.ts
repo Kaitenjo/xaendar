@@ -69,8 +69,9 @@ describe('the transform of the i18n extension', () => {
       await expectSame('<p i18n="@@lines">One<br />two</p>', { lines: 'Due<1/>uno' }, '<p>Due<br />uno</p>');
     });
 
-    it('is tidied: the translation is written as the extractor writes, whitespace as a translator leaves it or not', async () => {
-      await expectSame('<h1 i18n="@@greeting">Hello</h1>', { greeting: '\n  Ciao,\n   mondo  ' }, '<h1>Ciao, mondo</h1>');
+    it('is the text the catalog writes, its whitespace included', async () => {
+      await expectSame('<h1 i18n="@@greeting">Hello</h1>', { greeting: '\n  Ciao,\n   mondo  ' }, '<h1>\n  Ciao,\n   mondo  </h1>');
+      await expectSame('<pre i18n="@@receipt">\nCoffee      2.50\nCroissant   1.80\n</pre>', { receipt: 'Caffè       2,50\nCornetto    1,80' }, '<pre>Caffè       2,50\nCornetto    1,80</pre>');
     });
 
     it('keeps the characters the escapes write', async () => {
@@ -87,7 +88,7 @@ describe('the transform of the i18n extension', () => {
     });
 
     it('is translated apart from the content of the element', async () => {
-      await expectSame('<button i18n="@@go" i18n.title="@@close" title="Close">Go</button>', { go: 'Vai', close: '  Chiudi ' }, '<button title="Chiudi">Vai</button>');
+      await expectSame('<button i18n="@@go" i18n.title="@@close" title="Close">Go</button>', { go: 'Vai', close: '  Chiudi ' }, '<button title="  Chiudi ">Vai</button>');
     });
 
     it('may hold the URL of a page of the language, or of the origin the message loads a resource from', async () => {
@@ -394,12 +395,18 @@ describe('the transform of the i18n extension for a build holding every locale',
   });
 
   it('keeps the whitespace of the template in a text every catalog writes alike, which it does not tell apart', async () => {
-    const template = '<pre i18n="@@a">\n  See\n  <a href="/">it</a>,\n  <b>{ a() }</b>\n  .\n</pre>';
+    const template = '<p i18n="@@a">\n  See\n  <a href="/">it</a>,\n  <b>{ a() }</b>\n  .\n</p>';
     const { client } = await build(template, { ...RUNTIME, catalogs: { it: { a: 'Vedi <1>questo</1>, <2>{a}</2> .' } } });
 
-    expect(client!.match(/_messageText\(.*\)/g)).toEqual(['_messageText(\'a\', 0, \'  See\\n  \')', '_messageText(\'a\', 1, \'it\')']);
+    expect(client!.match(/_messageText\(.*\)/g)).toEqual(['_messageText(\'a\', 0, \'\\n  See\\n  \')', '_messageText(\'a\', 1, \'it\')']);
     expect(client).toContain("',\\n  '");
     expect(client).toContain("'\\n  .\\n'");
+  });
+
+  it('tells apart two texts of a <pre> by their whitespace', async () => {
+    const { client } = await build('<pre i18n="@@a">See  <a href="/">it</a>,\n  now</pre>', { ...RUNTIME, catalogs: { it: { a: 'See  <1>it</1>, now' } } });
+
+    expect(client!.match(/_messageText\(.*\)/g)).toEqual(['_messageText(\'a\', 2, \',\\n  now\')']);
   });
 
   it('writes a message with elements no catalog translates as the template does', async () => {

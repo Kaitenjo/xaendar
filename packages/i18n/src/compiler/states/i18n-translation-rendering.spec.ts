@@ -91,7 +91,8 @@ async function mount(template: string, locale: string, catalog: Record<string, s
 async function serve(template: string, locale: string, catalog: Record<string, string>) {
   const { Server, define } = await register(template, locale, catalog);
   const html = await renderToString(Server);
-  const host = loadServerHtml(html.replaceAll('server-', 'client-')) as Page;
+  // The line break after a <pre> is dropped by the parser of HTML, not by the one of happy-dom
+  const host = loadServerHtml(html.replaceAll('server-', 'client-').replaceAll('<pre>\n', '<pre>')) as Page;
   return { html, host, root: host.shadowRoot!, define };
 }
 
@@ -146,6 +147,23 @@ describe('a template compiled with a catalog', () => {
 
     expect(served.root.querySelector('b')).toBe(bold);
     expect(served.root.querySelector('h1')!.innerHTML).toBe('<b>11</b> o <a href="/x">Grace, apri la pagina</a>: ciao!');
+  });
+
+  it('renders the whitespace a translation writes in a <pre>, in the browser alone, on the server and hydrated', async () => {
+    const receipt = '<pre i18n="@@receipt">Coffee  { total() }</pre>';
+    const translation = { receipt: 'Caffè      {total}\nCornetto    2\n' };
+    const alone = await mount(receipt, 'it', translation);
+    const served = await serve(receipt, 'it', translation);
+    const report = observeHydration(served.root);
+    served.define();
+    await flush();
+
+    for (const root of [alone.shadowRoot!, served.root]) {
+      expect(root.querySelector('pre')!.textContent).toBe('Caffè      10\nCornetto    2\n');
+    }
+
+    expect(report()).toEqual({ mismatches: [], errors: [] });
+    expect((await serve(receipt, 'it', { receipt: '\nCaffè {total}' })).html).toContain('<pre>\n\nCaffè ');
   });
 
   it('renders the template as written for a message with no translation, which the build may report', async () => {

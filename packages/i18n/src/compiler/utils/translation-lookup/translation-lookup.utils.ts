@@ -1,10 +1,9 @@
 import { holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUntrustedResourceUrl, readUrlOrigin, type ExtensionWarning } from '@xaendar/compiler/extension';
 import type { I18nBuildModeOptions } from '../../types/i18n-build-mode-options.type';
-import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
+import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
 import type { MessageNode } from '../../types/message-node.type';
 import { parseMessage } from '../message-parser/message-parser.utils';
-import { tidyMessageText } from '../message-text/message-text.utils';
 import { checkTranslation } from '../translation/translation.utils';
 
 /**
@@ -107,7 +106,7 @@ function isUnsafeTranslatedUrl(tagName: string, name: string, source: string, va
  * @returns The text.
  */
 export function readText(parts: readonly MessageNode[]): string {
-  return tidyMessageText(parts.map(part => (part as { value: string }).value).join(''));
+  return parts.map(part => (part as { value: string }).value).join('');
 }
 
 /**
