@@ -170,7 +170,9 @@ export const NAV: readonly NavSection[] = [
         page('signals/untracked', 'untracked'),
         page('signals/options', 'equals watched unwatched frozen'),
         page('signals/advanced', 'watcher introspect subtle tc39 devMode'),
-        page('signals/shared-state', 'store service module singleton dependency injection')
+        page('signals/shared-state', 'store service module singleton dependency injection'),
+        page('signals/utilities', 'watch debounced throttled debounce throttle fromEvent fromObservable rxjs observable fromAsyncIterable stream fromExternal store linkedSignal toSignal'),
+        page('signals/standalone', 'reactivity package without components framework vanilla custom element node')
       ]),
       group('components', [
         page('components/anatomy', 'WebComponent CustomElement templateUrl styleUrl extends customElementOf built-in'),
@@ -214,12 +216,13 @@ export const NAV: readonly NavSection[] = [
         page('directives/custom', 'CustomDirective attribute directive @@'),
         page('directives/structural', 'StructuralDirective shouldRender async *'),
         page('directives/conditional', 'conditional directive if switch'),
-        page('directives/animations', 'animation animate enter leave transition keyframes onLeave fade inert reduced motion'),
+        page('directives/animations', 'animation animate enter leave transition keyframes onLeave fade inert reduced motion move flip slide rows view transition shared element sharedElement'),
         page('directives/class', 'class ClassDirective ngClass classes object list set toggle'),
         page('directives/style', 'style StyleDirective ngStyle styles object unit custom property'),
         page('directives/inner-html', 'innerHTML InnerHtmlDirective html markdown sanitize sanitizeHtml trustHtml trusted types csp'),
-        page('directives/component-outlet', 'componentOutlet ComponentOutlet ngComponentOutlet dynamic create component class outlet host target createComponent'),
-        page('directives/portal', 'portal PortalDirective teleport createPortal overlay popover dialog showModal top layer anchor positioning modal tooltip dropdown body'),
+        page('directives/component-outlet', 'componentOutlet ComponentOutlet ngComponentOutlet dynamic create component class outlet host target createComponent keepAlive tabs'),
+        page('directives/portal', 'portal PortalDirective teleport createPortal overlay popover dialog openDialog confirm modal service showModal top layer anchor positioning modal tooltip dropdown body'),
+        page('directives/virtual-rows', 'virtualRows VirtualRowsDirective virtual scroll scrolling virtualizer windowing long list thousands rows table infinite scrollTo measure overscan cdkVirtualFor content-visibility'),
         page('directives/focus', 'focus keyboard accessibility a11y rovingFocus RovingFocusDirective roving tabindex arrow keys tabs menu listbox toolbar focusTrap FocusTrapDirective trap dialog modal drawer cdkTrapFocus FocusKeyManager')
       ]),
       group('dependencyInjection', [
@@ -232,8 +235,8 @@ export const NAV: readonly NavSection[] = [
       group('patterns', [
         page('patterns/forms', 'form input checkbox select validation two-way formHarness formFieldHarness'),
         page('patterns/async-data', 'fetch loading error abort race resource Resource ResourceStatus loader params abortSignal reload reloading resolved local optimistic defaultValue owner key server ssr http @xaendar/http httpResource HttpClient HttpError interceptor interceptors withInterceptors provideHttp withServerOrigin withForwardedCookies cookies api'),
-        page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive routerLink @@routerLink routerLinkActive @xaendar/router-directives RouterLinkDirective activeClass params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected preload preloaded Preload resolve resolver navigating progress PendingNavigation errorComponent error page notFound isNotFound 404 scroll fragment anchor focus announce live region screen reader title document.title meta RouteMeta view transition viewTransitions startViewTransition'),
-        page('patterns/theming', 'theme dark light css variables'),
+        page('patterns/router', 'router @xaendar/router Router routes defineRoutes provideRouter outlet xd-router-outlet RouterOutlet navigate href isActive routerLink @@routerLink routerLinkActive @xaendar/router-directives RouterLinkDirective activeClass params query hash data navigation api history pushState popstate lazy nested layout link active aria-current guard guards canMatch canActivate canDeactivate redirect redirectTo RedirectCommand GuardContext blocked redirected preload preloaded Preload resolve resolver navigating progress PendingNavigation errorComponent error page notFound isNotFound 404 scroll fragment anchor focus announce live region screen reader title document.title meta RouteMeta view transition viewTransitions startViewTransition typed routes Register No route matches completion checkRoutes routerExtension @xaendar/router/compiler keepAlive withKeepAlive dropKeptPages cache'),
+        page('patterns/theming', 'theme dark light system css variables color-scheme light-dark prefers-color-scheme design tokens flash cookie toggle'),
         page('patterns/lists', 'table crud add remove')
       ])
     ]
@@ -242,20 +245,28 @@ export const NAV: readonly NavSection[] = [
     key: 'developerTools',
     iconUrl: 'developer-tools.svg',
     items: [
-      link(page('tools/cli', 'xd new start build generate')),
+      link(page('tools/cli', 'xd new start build generate update upgrade version npx')),
       link(page('tools/build', 'vite plugin xaendarPlugin babel hmr')),
       link(page('tools/testing', 'test tests spec specs vitest happy-dom xd test createFixture fixture ComponentFixture whenStable destroyFixtures mock fake double provideRoot resetRoot interceptor httpResource defer getDeferBlocks setDeferBlockBehavior startRouter guardContext preloadParent checkRoutes checkLinks installFakeNavigation FakeNavigation browser chromium playwright userEvent e2e end-to-end keyboard press tab focus blur activeElement typeText clearText selectOption setChecked keydown input formHarness formFieldHarness')),
+      link(page('tools/devtools', 'devtools inspector inspect panel browser extension chrome firefox component tree signals effects updates profiler performance render times providers hydration mismatch $xd Alt+Shift+X')),
+      link(page('tools/design-tokens', 'design tokens designTokens @xaendar/design-tokens tokens xaendar.json css custom properties variables var light-dark theme library tokens.css misspelled vue svelte vite plugin')),
+      link(page('tools/pwa', 'pwa progressive web app offline installable install service worker service-worker manifest webmanifest precache cache update new version updateAvailable registerServiceWorker xd add pwa push notification @xaendar/pwa home screen')),
+      link(page('tools/storybook', 'storybook story stories catalogue component states isolation controls actions args argTypes autodocs docs play decorators xd add storybook @xaendar/storybook')),
+      link(page('tools/eslint', 'eslint lint linter rules plugin @xaendar/eslint-plugin typescript-eslint recommended no-signal-mutation no-read-after-await no-write-in-computed no-self-write no-read-in-field no-uncalled-signal require-untracked no-unsafe-html')),
       group('ssr', [
         page('tools/ssr/overview', 'server side rendering ssr declarative shadow dom renderToString loadServerDom entry-server node'),
         page('tools/ssr/transfer-state', 'transfer state getTransferState data-xd-state data-xd-inputs inputs json resource key xaendar.resource httpResource http'),
+        page('tools/ssr/streaming', 'streaming renderToStream stream resource shell out of order chunk part suspense ttfb proxy buffering crawler async httpResource'),
         page('tools/ssr/hydration', 'hydration adopt mismatch warning event contract replay content security policy nonce'),
         page('tools/ssr/progressive-hydration', 'hydrate trigger idle visible interaction never when lazy deferred islands'),
         page('tools/ssr/client-only', 'client placeholder render false browser only window'),
         page('tools/ssr/static-components', 'static staticComponents bundle multi page static-report islands'),
         page('tools/ssr/deployment', 'build production prerender static site generation serve vite dev server')
       ]),
-      link(page('tools/integrations', 'angular react vue svelte lit solid fast preact qwik stencil next interop custom elements host')),
-      link(page('tools/language-service', 'vscode extension language server diagnostics'))
+      link(page('tools/internationalization', 'i18n internationalization localization translation translate locale locales language languages message messages msg plural select @plural @select i18n.title xaendar.json sourceLocale missing extract-i18n import-i18n xliff catalog catalogs icu --locale preview Accept-Language negotiateLocale setLocale lang dir formatNumber formatDate formatCurrency formatList pluralCategory hreflang')),
+      link(page('tools/integrations', 'angular react vue svelte lit solid fast preact qwik stencil next nuxt interop custom elements host wrappers wrapper ngModel formControl ControlValueAccessor v-model custom-elements.json manifest storybook')),
+      link(page('tools/language-service', 'vscode extension language server diagnostics completion routerLink router')),
+      link(page('tools/compiler-extensions', 'compiler extension extensions defineExtension CompilerExtension EXTENSION_API_VERSION apiVersion compilerExtension compilerExtensions xaendar.json package.json lexer parser typeCheck clientGenerator serverGenerator walk usage runtimeImports editor keywords hover definition semanticTokens layout semantic tokens element names attributes content getElementData directives checkModule checkModuleImports signalModules signals replacesTypeErrors getValueNode ExtensionProject compileWith checkWith checkModuleWith fakeExtension @xaendar/compiler/extension @xaendar/compiler/testing block keyword syntax custom attribute plugin reload'))
     ]
   },
   {
@@ -266,6 +277,7 @@ export const NAV: readonly NavSection[] = [
       link(page('reference/template-syntax', 'cheat sheet syntax')),
       link(page('reference/errors', 'error message lexer parser type checker runtime')),
       link(page('reference/framework-comparison', 'performance benchmark measurement methodology memory heap startup bundle size angular fast lit react stencil svelte vue table filters')),
+      link(page('reference/security', 'security manifesto attacks vulnerability vulnerabilities xss csrf injection redirect dos audit suite SECURITY.md')),
       link(page('reference/changelog', 'changelog release version changes fixes features breaking')),
       link(page('reference/coming-from-angular', 'angular migration comparison'))
     ]

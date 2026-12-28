@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Focuses, clears and reads a field through the element ref naming it, from buttons written before the field.

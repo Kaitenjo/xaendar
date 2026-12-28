@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Uses two `ex-user-badge` components: binds their inputs and listens to their outputs.

@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed } from '@xaendar/core/signals';
+import { computed } from '@xaendar/reactivity';
 import { level, readPercent } from './level.store';
 
 /**

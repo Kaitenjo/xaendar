@@ -3,6 +3,9 @@ import { parseTemplate } from '../../../compile/compile';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import { visitNodes } from './visit-nodes.utils';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
+import type { ExtensionNode } from '../../../parser/types/nodes/extension-node.type';
+import { fakeExtension } from '../../../testing/fake-extension/fake-extension.constant';
 
 /**
  * The tags of the elements of a template, in the order they are visited.
@@ -48,5 +51,16 @@ describe('visitNodes', () => {
     visitNodes(parseTemplate('text'), ({ type }) => visited.push(type));
 
     expect(visited).toEqual([ASTNodeType.Text]);
+  });
+});
+
+describe('visitNodes the nodes of an extension hold', () => {
+  const registry = createRegistry([fakeExtension]);
+
+  it('goes through the content of the block and of its branches, each node of an extension before them', () => {
+    const visited = new Array<string>();
+    visitNodes(parseTemplate('@shout (a) { <b></b> } @other { <i></i> } @bang 2;', registry), node => visited.push(node.type === ASTNodeType.Element ? node.tagName : `@${(node as ExtensionNode).kind}`), registry);
+
+    expect(visited).toEqual(['@shout', 'b', 'i', '@bang']);
   });
 });

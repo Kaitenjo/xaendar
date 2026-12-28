@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * The same signal written into a field as an attribute, and as a property through a directive.

@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ForNode } from '../../../parser/types/nodes/for-node.type';
 import { FOR_IMPLICIT_VARIABLES } from '../../../parser/utils/for-variables/for-variables.utils';
 import type { ForVariable } from '../../types/for-variable.type';
@@ -13,11 +14,12 @@ import { collectReadNames } from '../template-reads/template-reads.utils';
  * getReadForVariables(node); // ['item', '$index']
  *
  * @param node - The `@for` block.
+ * @param registry - The extensions, which tell what the nodes of an extension read.
  * @returns The variables its body reads, the item first, then the implicit variables in the order of
  *   `FOR_IMPLICIT_VARIABLES`: the item only when the `@for` declares one.
  */
-export function getReadForVariables(node: ForNode): ForVariable[] {
-  const names = collectReadNames(node.children);
+export function getReadForVariables(node: ForNode, registry?: ExtensionRegistry): ForVariable[] {
+  const names = collectReadNames(node.children, registry);
   const read = new Array<ForVariable>();
   if (node.itemAlias && names.has(node.itemAlias)) {
     read.push('item');

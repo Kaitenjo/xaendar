@@ -1,0 +1,95 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { PWA, UPDATE_COMPONENT, VUE_CONFIG, VUE_MAIN, WORKER } from './pwa.snippets.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.tools.pwa.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.tools.pwa.title') }
+</h1>
+<p @@htmlTranslation(key="pages.tools.pwa.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.adding.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.adding.p1") />
+<docs-code snippet="tools/pwa-add.sh" />
+<p @@htmlTranslation(key="pages.tools.pwa.adding.p2") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.pwa.adding.li1") />
+  <li @@htmlTranslation(key="pages.tools.pwa.adding.li2") />
+  <li @@htmlTranslation(key="pages.tools.pwa.adding.li3") />
+  <li @@htmlTranslation(key="pages.tools.pwa.adding.li4") />
+  <li @@htmlTranslation(key="pages.tools.pwa.adding.li5") />
+</ul>
+<p @@htmlTranslation(key="pages.tools.pwa.adding.p3") />
+<p @@htmlTranslation(key="pages.tools.pwa.adding.p4") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.offline.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.offline.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.pwa.offline.li1") />
+  <li @@htmlTranslation(key="pages.tools.pwa.offline.li2") />
+  <li @@htmlTranslation(key="pages.tools.pwa.offline.li3") />
+</ul>
+<p @@htmlTranslation(key="pages.tools.pwa.offline.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.updates.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.updates.p1") />
+<docs-code snippet="{PWA}" />
+<docs-code snippet="{UPDATE_COMPONENT}" />
+<docs-code snippet="tools/pwa-update.html" filename="src/app-root/app-root.xd.component.html" />
+<p @@htmlTranslation(key="pages.tools.pwa.updates.p2") />
+<p @@htmlTranslation(key="pages.tools.pwa.updates.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.settings.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.settings.p1") />
+<docs-code snippet="tools/pwa-xaendar.json" filename="xaendar.json" />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.pwa.settings.li1") />
+  <li @@htmlTranslation(key="pages.tools.pwa.settings.li2") />
+  <li @@htmlTranslation(key="pages.tools.pwa.settings.li3") />
+  <li @@htmlTranslation(key="pages.tools.pwa.settings.li4") />
+  <li @@htmlTranslation(key="pages.tools.pwa.settings.li5") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.worker.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.worker.p1") />
+<docs-code snippet="{WORKER}" />
+<p @@htmlTranslation(key="pages.tools.pwa.worker.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.removing.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.removing.p1") />
+<docs-code snippet="tools/pwa-remove.json" filename="xaendar.json" />
+<p @@htmlTranslation(key="pages.tools.pwa.removing.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.serving.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.serving.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.pwa.serving.li1") />
+  <li @@htmlTranslation(key="pages.tools.pwa.serving.li2") />
+  <li @@htmlTranslation(key="pages.tools.pwa.serving.li3") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.pwa.frameworks.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.pwa.frameworks.p1") />
+<docs-code snippet="tools/pwa-install.sh" />
+<docs-code snippet="{VUE_CONFIG}" />
+<docs-code snippet="{VUE_MAIN}" />
+<p @@htmlTranslation(key="pages.tools.pwa.frameworks.p2") />

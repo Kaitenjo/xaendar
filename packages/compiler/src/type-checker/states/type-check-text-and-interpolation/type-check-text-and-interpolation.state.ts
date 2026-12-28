@@ -5,7 +5,7 @@ import { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
 import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { line } from '../../utils/line-builder/line-builder.utils';
-import { mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
+import { mappedRenderedValue } from '../../utils/mapped-expression/mapped-expression.utils';
 
 /**
  * Type-checks a text or interpolation node.
@@ -17,6 +17,6 @@ import { mappedInterpolation } from '../../utils/mapped-expression/mapped-expres
  */
 export function typeCheckTextAndInterpolation(node: TextNode | InterpolationNode, _processNode: ProcessNode, context: TypeCheckContext): Line[] {
   return node.type === ASTNodeType.Interpolation
-    ? [line(mappedInterpolation(node, context, ';'))]
+    ? [line(mappedRenderedValue(node, context))]
     : [];
 }

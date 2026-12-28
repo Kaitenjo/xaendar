@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "ssr"
+  ],
+  "en": "A form holding a field named `hasAttribute` no longer leaves the page when it is submitted before the hydration.",
+  "it": "Un modulo con un campo chiamato `hasAttribute` non lascia più la pagina quando è inviato prima dell'idratazione."
+}

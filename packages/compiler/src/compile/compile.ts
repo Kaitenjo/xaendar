@@ -1,3 +1,5 @@
+import type { ExtensionRegistry } from '../extension/registry/extension-registry.model';
+import type { ExtensionTransformEntry } from '../extension/types/extension-transform-entry.type';
 import { Generator } from '../generator/generator/generator';
 import { Lexer } from '../lexer/lexer/lexer';
 import { Parser } from '../parser/parser/parser';
@@ -12,6 +14,7 @@ import type { ComponentOrDirectiveMetadata } from '../types/component-or-directi
 import type { ContextCache } from '../types/context-cache.type';
 import type { ScopeDeclaration } from '../types/scope-declaration.type';
 import type { SymbolImport } from '../types/symbol-import.type';
+import { formatErrorWithPrefix } from '../utils/catch-error-generation/catch-error-generation.utils';
 
 /**
  * How many templates {@link parseTemplate} keeps the nodes of, the ones parsed last.
@@ -30,6 +33,12 @@ const PARSED_TEMPLATES_SIZE = 16;
 const PARSED_TEMPLATES = new Map<string, ASTNode[]>();
 
 /**
+ * What separates the key of the extensions of a compilation from the source of the template in the key of
+ * {@link PARSED_TEMPLATES}: a character no key of an extension holds, which a source may.
+ */
+const KEY_SEPARATOR = '\0';
+
+/**
  * Compiles a template string into a Javascript render function body.
  *
  * Runs the three-stage pipeline:
@@ -41,19 +50,18 @@ const PARSED_TEMPLATES = new Map<string, ASTNode[]>();
  * @param options - The compilation options, selecting which outputs are produced.
  * @returns The compiled Javascript render functions, the type-check result, or both.
  */
-export async function compile(input: string, options: Pick<CompileOptions, 'baseDir' | 'shadowingMembers' | 'reactiveMembers' | 'customElements' | 'ssr' | 'strictEvents' | 'security' | 'cache'>): Promise<TypeCheckResult>
+export async function compile(input: string, options: Pick<CompileOptions, 'baseDir' | 'shadowingMembers' | 'reactiveMembers' | 'customElements' | 'ssr' | 'strictEvents' | 'security' | 'extensions' | 'cache'>): Promise<TypeCheckResult>
 export async function compile(input: string, options: Omit<CompileOptions, 'baseDir'>): Promise<string>
 export async function compile(input: string, options: CompileOptions): Promise<{ javascript: string; typescript: TypeCheckResult }>
 export async function compile(input: string, options: CompileOptions): Promise<string | TypeCheckResult | { javascript: string; typescript: TypeCheckResult }> {
-  const nodes = parseTemplate(input);
-
-  const { baseDir, templateDir, signals, shadowingMembers = [], reactiveMembers = signals, customElements = [], ssr, strictEvents, security, cache } = options;
+  const { baseDir, templateDir, signals, shadowingMembers = [], reactiveMembers = signals, customElements = [], ssr, strictEvents, security, extensions, cache } = options;
+  const nodes = parseTemplate(input, extensions);
   const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
   if (baseDir && signals) {
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, baseDir, cache);
     const [javascript, typescript] = await Promise.all([
-      generateJavascriptCode(input, nodes, signals, shadowingMembers, customElements, withScopedMetadatas(cache, metadatas), symbols),
-      typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings)
+      generateJavascriptCode(input, transformTemplate(input, nodes, options), signals, shadowingMembers, customElements, withScopedMetadatas(cache, metadatas), symbols, extensions),
+      typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings, extensions)
     ]);
 
     return {
@@ -62,11 +70,11 @@ export async function compile(input: string, options: CompileOptions): Promise<s
     }
   } else if (baseDir) {
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, baseDir, cache);
-    return await typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings);
+    return await typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings, extensions);
   } else {
     const imports = templateDir ? await resolveTemplateImports(importNodes, templateDir, cache) : undefined;
     // Safe assertion! Overloads permit baseDir and signals not to be nullable simultaneously
-    return await generateJavascriptCode(input, nodes, signals!, shadowingMembers, customElements, imports ? withScopedMetadatas(cache, imports.metadatas) : cache, imports?.symbols);
+    return await generateJavascriptCode(input, transformTemplate(input, nodes, options), signals!, shadowingMembers, customElements, imports ? withScopedMetadatas(cache, imports.metadatas) : cache, imports?.symbols, extensions);
   }
 }
 /**
@@ -105,23 +113,76 @@ export function withScopedMetadatas(cache: ContextCache, metadatas: readonly Com
  * templates parsed are kept: parsing one of them again gives the same nodes, which no caller may change.
  *
  * @param input - The raw HTML-like template source.
+ * @param registry - The extensions, whose syntax the template may use. The nodes are kept by the extensions too: a template
+ *   parsed with other ones is parsed again.
  * @returns The top-level AST nodes of the template.
  * @throws A `TemplateError` if the template cannot be tokenised or parsed.
  */
-export function parseTemplate(input: string): ASTNode[] {
-  let nodes = PARSED_TEMPLATES.get(input);
+export function parseTemplate(input: string, registry?: ExtensionRegistry): ASTNode[] {
+  // Without extensions the key is the source itself
+  const key = registry && !registry.isEmpty ? `${registry.key}${KEY_SEPARATOR}${input}` : input;
+  let nodes = PARSED_TEMPLATES.get(key);
   if (nodes) {
     // Moved to the end, as the template read last
-    PARSED_TEMPLATES.delete(input);
+    PARSED_TEMPLATES.delete(key);
   } else {
-    nodes = new Parser(input, new Lexer(input).tokenize()).parse();
+    nodes = parseTemplateAnew(input, registry);
     if (PARSED_TEMPLATES.size === PARSED_TEMPLATES_SIZE) {
       PARSED_TEMPLATES.delete(PARSED_TEMPLATES.keys().next().value!);
     }
   }
 
-  PARSED_TEMPLATES.set(input, nodes);
+  PARSED_TEMPLATES.set(key, nodes);
   return nodes;
+}
+
+/**
+ * Tokenises and parses a template, without the cache of {@link parseTemplate}: nodes of its own, which the caller may change.
+ *
+ * @param input - The raw HTML-like template source.
+ * @param registry - The extensions, whose syntax the template may use.
+ * @returns The top-level AST nodes of the template.
+ * @throws A `TemplateError` if the template cannot be tokenised or parsed.
+ */
+function parseTemplateAnew(input: string, registry?: ExtensionRegistry): ASTNode[] {
+  return new Parser(input, new Lexer(input, registry).tokenize(), registry).parse();
+}
+
+/**
+ * Runs the transforms of the extensions the options have an entry for (`extensionOptions`, see
+ * `CompilerExtension.transform`) over the nodes of a template, which the code of both generators is then written from:
+ * `compile` and `compileServer` call it after the parsing, and the type-check and the editor never do, so that they read
+ * the template as it is written.
+ *
+ * The transforms may change the nodes they are given, which the caches of {@link parseTemplate} share: they run on a
+ * parse of their own. They run in the order of the registry, each over what the one before returned, and an error of one
+ * is a `TemplateError` of the stage `Transform` when it carries the span it is about. Without an extension to run the
+ * nodes given are returned as they are, nothing parsed again.
+ *
+ * @param input - The raw HTML-like template source.
+ * @param nodes - The nodes {@link parseTemplate} gave for it.
+ * @param options - The extensions, their options and where their warnings go.
+ * @returns The nodes to generate the code of.
+ * @throws A `TemplateError` if a transform throws.
+ */
+export function transformTemplate(input: string, nodes: ASTNode[], options: Pick<CompileOptions, 'extensions' | 'extensionOptions' | 'onWarning'>): ASTNode[] {
+  const { extensions, extensionOptions, onWarning } = options;
+  const entries: readonly ExtensionTransformEntry[] = extensionOptions ? (extensions?.transforms ?? []).filter(({ extension }) => Object.hasOwn(extensionOptions, extension)) : [];
+  if (!entries.length) {
+    return nodes;
+  }
+
+  let transformed = parseTemplateAnew(input, extensions);
+  for (let i = 0; i < entries.length; i++) {
+    const { extension, transform } = entries[i];
+    try {
+      transformed = transform(transformed, { options: extensionOptions![extension], source: input, registry: extensions!, report: warning => onWarning?.(warning) });
+    } catch (err) {
+      throw formatErrorWithPrefix('Transform', input, err);
+    }
+  }
+
+  return transformed;
 }
 
 /**
@@ -133,10 +194,11 @@ export function parseTemplate(input: string): ASTNode[] {
  * @param customElements - Patterns of the tag names of the custom elements of other libraries.
  * @param cache - The cache of the metadata of the components and directives.
  * @param symbols - The symbols the template imports from modules, if they are resolved.
+ * @param registry - The extensions of the compilation.
  * @returns A string containing the compiled Javascript render functions.
  */
-async function generateJavascriptCode(input: string, nodes: ASTNode[], signals: string[], shadowingMembers: readonly string[], customElements: readonly string[], cache: ContextCache, symbols?: readonly SymbolImport[]): Promise<string> {
-  return await new Generator(input, nodes, cache).generate(signals, shadowingMembers, customElements, symbols);
+async function generateJavascriptCode(input: string, nodes: ASTNode[], signals: string[], shadowingMembers: readonly string[], customElements: readonly string[], cache: ContextCache, symbols?: readonly SymbolImport[], registry?: ExtensionRegistry): Promise<string> {
+  return await new Generator(input, nodes, cache, registry).generate(signals, shadowingMembers, customElements, symbols);
 }
 
 /**
@@ -152,11 +214,12 @@ async function generateJavascriptCode(input: string, nodes: ASTNode[], signals: 
  * @param ssr - Whether the project renders on the server: `false` rejects the `@hydrate` and `@client` blocks, `undefined` when it is not known.
  * @param strictEvents - Whether the names of the events the elements do not declare are checked, warning about them (see `findEventCheck`).
  * @param rejectUnsafeBindings - Whether binding a value to an attribute the browser runs, or lifting a restriction (`on*`, `srcdoc`, `sandbox`…) is an error (see `SecurityOptions`).
+ * @param registry - The extensions, whose nodes their own functions type-check.
  * @returns A promise that resolves to the type-checking result.
  * @throws A `TemplateError` if the template fails type-checking with an error pointing to a part of it.
  */
-export async function typeCheckTemplate(input: string, nodes: ASTNode[], metadatas: ComponentOrDirectiveMetadata[], shadowingMembers: readonly string[] = [], customElements: readonly string[] = [], symbols: readonly SymbolImport[] = [], reactiveMembers: readonly string[] = [], ssr?: boolean, strictEvents = true, rejectUnsafeBindings = true): Promise<TypeCheckResult> {
-  return await new TypeChecker(input, nodes).generate(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);
+export async function typeCheckTemplate(input: string, nodes: ASTNode[], metadatas: ComponentOrDirectiveMetadata[], shadowingMembers: readonly string[] = [], customElements: readonly string[] = [], symbols: readonly SymbolImport[] = [], reactiveMembers: readonly string[] = [], ssr?: boolean, strictEvents = true, rejectUnsafeBindings = true, registry?: ExtensionRegistry): Promise<TypeCheckResult> {
+  return await new TypeChecker(input, nodes, registry).generate(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);
 }
 
 /**
@@ -173,10 +236,11 @@ export async function typeCheckTemplate(input: string, nodes: ASTNode[], metadat
  * @param ssr - Whether the project renders on the server: `false` rejects the `@hydrate` and `@client` blocks, `undefined` when it is not known.
  * @param strictEvents - Whether the names of the events the elements do not declare are checked, warning about them (see `findEventCheck`).
  * @param rejectUnsafeBindings - Whether binding a value to an attribute the browser runs, or lifting a restriction (`on*`, `srcdoc`, `sandbox`…) is an error (see `SecurityOptions`).
+ * @param registry - The extensions, whose nodes their own functions type-check.
  * @returns A promise that resolves to the type-checking result, with the errors of the nodes that failed.
  */
-export async function typeCheckTemplateTolerant(input: string, nodes: ASTNode[], metadatas: ComponentOrDirectiveMetadata[], shadowingMembers: readonly string[] = [], customElements: readonly string[] = [], symbols: readonly SymbolImport[] = [], reactiveMembers: readonly string[] = [], ssr?: boolean, strictEvents = true, rejectUnsafeBindings = true): Promise<TypeCheckTolerantResult> {
-  return await new TypeChecker(input, nodes).generateTolerant(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);
+export async function typeCheckTemplateTolerant(input: string, nodes: ASTNode[], metadatas: ComponentOrDirectiveMetadata[], shadowingMembers: readonly string[] = [], customElements: readonly string[] = [], symbols: readonly SymbolImport[] = [], reactiveMembers: readonly string[] = [], ssr?: boolean, strictEvents = true, rejectUnsafeBindings = true, registry?: ExtensionRegistry): Promise<TypeCheckTolerantResult> {
+  return await new TypeChecker(input, nodes, registry).generateTolerant(metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, rejectUnsafeBindings);
 }
 
 /**
@@ -249,14 +313,14 @@ export async function resolveScopeMetadatas(local: string, scope: ScopeDeclarati
   const resolved = await Promise.all(entries.map(({ imported, local, baseDir, path }) => cache.getImport(imported, local, baseDir, path)));
   const copies = new Array<ComponentOrDirectiveMetadata>(entries.length);
   for (let i = 0; i < entries.length; i++) {
-    const { key, local: className } = entries[i];
+    const { key, local: className, path } = entries[i];
     const metadata = resolved[i];
     const kind = i < elements.length ? 'component' : 'directive';
     if (metadata.type !== kind) {
       throw new Error(`${kind === 'component' ? 'Element' : 'Directive'} "${key}" of the scope "${name}" is ${className}, which is not a ${kind}`);
     }
 
-    copies[i] = { ...metadata, selector: `${name}:${key}`, scope: { name, local, key } };
+    copies[i] = { ...metadata, selector: `${name}:${key}`, scope: { name, local, key, path } };
   }
 
   return copies;

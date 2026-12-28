@@ -1,5 +1,8 @@
-import { PAGE, START, type Router } from '../../models/router/router.model';
 import type { ServerPage } from '../../types/server-page.type';
+import type { RouteRecord } from '../../models/route-record/route-record.model';
+import { PAGE, START, type Router } from '../../models/router/router.model';
+import type { MaybeAsync } from '../../types/guard.type';
+import type { GuardTrace } from '../../types/guard-trace.type';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
 
 /**
@@ -12,6 +15,19 @@ import { isNotFound } from '../../utils/not-found/not-found.utils';
  */
 export function served(Base: typeof Router): typeof Router {
   return class ServedRouter extends Base {
+    /**
+     * Whether a guard told what the page of the request shows.
+     */
+    private _asked = false;
+
+    /**
+     * Calls a guard or a preload, remembering that the page is the one a guard let this visitor see.
+     */
+    protected override _call<Value>(kind: GuardTrace['kind'], record: RouteRecord, url: string, call: () => MaybeAsync<Value>, name?: string): MaybeAsync<Value> {
+      this._asked ||= kind !== 'preload';
+      return super._call(kind, record, url, call, name);
+    }
+
     /**
      * Starts the router from the document whose root starts it: a document of a page `@xaendar/ssr` renders holds the
      * request (see `ServerPage`), and the router renders its route once (see `_startOnServer`), following no
@@ -66,6 +82,11 @@ export function served(Base: typeof Router): typeof Router {
         } finally {
           // whatever the URL answers, a redirect included (a start rejected leaves them on the page, which nothing sends)
           writeHeaders(page, response.headers, own);
+          // decided by a guard for the cookies of a request, a browser keeping it would show it again on a move back after
+          // a logout, its guards not called, which the server already called
+          if (this._asked && page.request && !namesOf(page).has('cache-control')) {
+            page.headers = { ...page.headers, 'cache-control': 'no-store' };
+          }
         }
       } finally {
         this._end(pending);

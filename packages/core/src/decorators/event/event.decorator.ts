@@ -1,3 +1,4 @@
+import { untracked } from '@xaendar/reactivity';
 import { AccessorDecorator, ClassAccessorDecoratorValue, DecoratorMetadataContext, Function } from '@xaendar/types';
 import { EventOptions } from '../../models/event-options/event-options';
 import { Output } from '../../models/output/output';
@@ -24,7 +25,7 @@ function mergeOptions<Data>(options?: Partial<EventOptions>, overrideOptions?: E
 
 /**
  * Creates the function dispatching the event of an `@Event` accessor on the host it is called on, as `this`: a
- * `CustomEvent` named after the accessor, whose detail is the value given, if any.
+ * `CustomEvent` named after the accessor, whose detail is the value given, if any. The listeners run untracked.
  *
  * N.B. Deliberate, to save memory: one function per accessor, which the output of each instance binds to its host
  * (see {@link Event}), instead of a closure per instance capturing the host, the name and the options, which cost each
@@ -47,7 +48,8 @@ function createDispatch<Data>(name: string, options: Partial<EventOptions> | und
       eventOptions.detail = valueOrOverrideOptions;
     }
 
-    this.dispatchEvent(new CustomEvent(name, eventOptions));
+    // The listeners run code of others: the signals they read are no dependency of the effect dispatching the event
+    untracked(() => this.dispatchEvent(new CustomEvent(name, eventOptions)));
   };
 }
 
@@ -59,7 +61,8 @@ function createDispatch<Data>(name: string, options: Partial<EventOptions> | und
  * `dispatch` method dispatches a `CustomEvent` on the host element (for a directive, the element it is applied to). The event
  * name is derived from the accessor name, and the provided `options`
  * (bubbles, cancelable, composed) are used as defaults that can be
- * overridden per dispatch.
+ * overridden per dispatch. The listeners run untracked: an effect dispatching the event depends on what it reads itself,
+ * the value it gives `dispatch` included, never on the signals the listeners read.
  *
  * The output of an instance is created lazily, the first time the accessor is read, and kept in the storage of the accessor.
  * The name of the event is registered in the metadata of the class, so that a component exposing it for a host directive

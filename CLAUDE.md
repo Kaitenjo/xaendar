@@ -2,7 +2,7 @@
 
 Xaendar builds Web Components from a template language extending HTML5. No virtual DOM, no re-renders: the compiler turns each template into code creating its DOM nodes, and each binding (element, attribute, text) becomes an effect on the signals it reads at runtime. Template variables (`@for` item, `$index`, `@let`, `<template>` parameters) are plain values, not signals: when a scope's variables change, only the bindings the compiler found reading them rerun; a binding reading no signal is no effect at all.
 
-This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/core/signals`, `@xaendar/core/testing`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
+This monorepo holds the `@xaendar/*` packages. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/cli/project`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/devtools`, `@xaendar/core/testing`, `@xaendar/di/devtools`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/pwa/vite`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
 
 ## Roadmap
 
@@ -25,7 +25,11 @@ npx vitest -t "name of test"                                      # tests matchi
 npx vitest --project directives                                   # one Vitest project: packages or directives
 npm run lint               # eslint . (lint:fix to fix)
 npm start                  # the docs site (Vite, port 4200); npm run build:docs builds it
+npm run build:devtools      # the panel of the devtools (dist/@xaendar/devtools/panel), served by npm start
+npm test --prefix packages/devtools/panel   # the specs of its components
 npm test --prefix src/docs # the docs site's specs (happy-dom)
+npm run test:interop       # the wrappers of a library in an Angular and a Vue application (interop/), after build:projects
+npm run test:attacks       # the attacks of SECURITY.md on an application built by the packages (attacks/), after build:projects
 ```
 
 ## Workflow
@@ -57,21 +61,27 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `common` | browser | — | utilities for packages and applications (`Stack`, `SmallSet`, object, array, case and string helpers, `toSameOriginPath`) |
 | `internals` | browser | — | logic several packages apply alike (styling and HTML rules, key events, models, custom element names, host directive checks); not a public API |
 | `signals` | browser | common, types | TC39 Signals polyfill (`loadSignals()`) |
-| `core` | browser | common, signals, types; peer internals | components, directives, decorators, template runtime |
+| `reactivity` | browser | signals, types | `signal`, `computed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled` and the signals of events, observables and streams (`from…`): the TC39 signals read by calling them, with the components and without |
+| `core` | browser | common, signals, types; exact peer internals, reactivity | components, directives, decorators, template runtime |
 | `di` | browser | types | dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots |
-| `router` | browser | di | router on the Navigation API: routes as data, `provideRouter`, `Router` (the URL as signals, `navigate` with hidden `data`, `force`, query handling), `<xd-router-outlet>` |
-| `directives` | library | types; peer core, internals | `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap` |
-| `forms` | library | peer core | `FormAssociatedDirective`, `FormFieldDirective`, validators |
-| `router-directives` | library | peer core, di, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`) and `@@prefetch` (the page of a link loaded before it is followed), apart so that neither `router` nor `directives` depends on the other's packages |
-| `http` | browser | peer core, di | `httpResource` (a `resource` fetching a request), `HttpClient` with interceptors given through DI (`provideHttp`, `withInterceptors`), on the server the origin of the site and the cookies of the page forwarded, the responses transferred to the browser |
-| `i18n` | browser | peer core | the locale as a signal (`locale`, `setLocale`) and formatters over `Intl` (`formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) that follow it; the messages, catalogs and builds per locale come with item 4 of the roadmap |
-| `ssr` | browser (run by Node) | common, types; exact peer core, internals | runtime of the server rendering |
+| `router` | browser; entry `@xaendar/router/compiler` for Node | di; peer signals (its global); optional peer compiler (that entry only) | router on the Navigation API: routes as data, `provideRouter`, `Router` (the URL as signals, `navigate` with hidden `data`, `force`, query handling), `<xd-router-outlet>`; its compiler extension (completions, hover, definition and readable errors on the `to` of `@@routerLink` and `@@prefetch`, warnings on a table of routes) |
+| `directives` | library | types; peer core, internals, reactivity | `@@animation`, `@@sharedElement`, `@@virtualRows` with `virtualRows`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap` |
+| `forms` | library | peer core, reactivity | `FormAssociatedDirective`, `FormFieldDirective`, validators |
+| `router-directives` | library | peer core, di, reactivity, router | `@@routerLink`: the link to a route (`href` with the base and the query, active class, `aria-current`, the options of `navigate`) and `@@prefetch` (the page of a link loaded before it is followed), apart so that neither `router` nor `directives` depends on the other's packages |
+| `http` | browser | peer di, reactivity | `httpResource` (a `resource` fetching a request), `HttpClient` with interceptors given through DI (`provideHttp`, `withInterceptors`), on the server the origin of the site and the cookies of the page forwarded, the responses transferred to the browser |
+| `i18n` | browser; entry `@xaendar/i18n/compiler` for Node | common; peer reactivity; optional peer compiler (that entry only) | the locale as a signal (`locale`, `setLocale`) and formatters over `Intl` (`formatNumber`, `formatCurrency`, `formatPercent`, `formatDate`, `formatRelativeTime`, `formatList`, `pluralCategory`) that follow it; its compiler extension (the `i18n` attribute marking messages, `extractMessages`, `toXliff`/`fromXliff`), whose catalogs `xd extract-i18n` and `xd import-i18n` write and read; two modes in the `i18n` section of `xaendar.json`: a build per locale (default) or, with `"mode": "runtime"`, one build changing language in place (`startI18n` given the module `virtual:xaendar-i18n`, which `build-tools` writes) |
+| `ssr` | browser (run by Node) | common, types; exact peer core, internals, reactivity | runtime of the server rendering |
 | `compiler` | node | common, types; peer internals | template → render code + type-check |
 | `ssr-compiler` | node | common, compiler, types; peer internals | template → server render code |
 | `language-core` | node | compiler; peer internals | language service |
 | `language-server` | not built | compiler, language-core, types | LSP server, bundled by the extension and the plugin |
-| `build-tools` | node | common, compiler, language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
-| `cli` | node | build-tools, common; peer internals | the `xd` CLI |
+| `design-tokens` | node, on the versions Vite runs on | — (optional peer vite) | design tokens of any project built by Vite, with Xaendar or not: the `designTokens` plugin (their stylesheets linked by the pages, `light-dark()` kept, warnings on the custom properties with no value) and `DesignTokenProject`, the reader the editor shares |
+| `pwa` | browser; entry `@xaendar/pwa/vite` for Node | — (optional peer vite) | an application built by Vite, with Xaendar or not, usable offline and installable: the `pwa` plugin (the service worker storing the files of the build, the web app manifest linked and checked) and `registerServiceWorker`, telling the page of a new version |
+| `devtools` | browser; panel built by the CLI | types; peer core, optional peer di (types only) | the devtools `xd start` adds to the page: the agent reading the application and the panel, an application in a frame, which is the folder of the browser extension too |
+| `build-tools` | node | common, compiler, design-tokens, devtools (served), language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
+| `cli` | node | build-tools, common, compiler, design-tokens, language-core, pwa; peer internals; optional peer i18n (type-only, loaded at run time from the project) | the `xd` CLI |
+| `storybook` | node; its preview in the browser | peer cli, core, reactivity, signals, types | the framework package of Storybook: the stories of the components of a project, compiled as `xd start` does, their inputs changed in place, their reference page read from the sources; `xd add storybook` sets it up |
+| `eslint-plugin` | node | — | ESLint rules, with types, for the mistakes with signals, effects and HTML TypeScript accepts; the ones of the templates are in `compiler` and `language-core` |
 | `vscode-client` | extension | — | VS Code extension, launches `language-server` |
 
 ### Rendering on the server

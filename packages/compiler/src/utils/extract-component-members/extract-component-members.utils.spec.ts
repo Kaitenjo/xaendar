@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { CompilerOptions, createSourceFile, ExpressionStatement, forEachChild, isClassDeclaration, ModuleKind, ModuleResolutionKind, ScriptTarget } from 'typescript';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
 import type { ComponentMembers } from '../../types/component-members.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
 import { clearComponentMembersCache, extractComponentMembers, isModuleSignal, isReactiveExport, readsModuleSignal } from './extract-component-members.utils';
@@ -18,12 +20,17 @@ vi.mock('node:fs', async (importOriginal) => {
 /**
  * Source of an import declaration binding `signal`/`computed` from the signals module.
  */
-const SIGNALS_IMPORT = 'import { signal, computed } from \'@xaendar/core/signals\';\n';
+const SIGNALS_IMPORT = 'import { signal, computed } from \'@xaendar/reactivity\';\n';
+
+/**
+ * The extensions of a project whose `@xaendar/http` declares its signals.
+ */
+const HTTP_REGISTRY = createRegistry([{ name: 'http', apiVersion: 1, signalModules: [{ module: '@xaendar/http', functions: ['httpResource'], types: ['HttpResource'] }] }]);
 
 /**
  * Source of a `.d.ts` file declaring a `Base` class with a signal-typed and a plain member.
  */
-const BASE_DTS = 'import { Signal } from \'@xaendar/core/signals\';\nexport declare class Base { x: Signal<number>; y: string; }\n';
+const BASE_DTS = 'import { Signal } from \'@xaendar/reactivity\';\nexport declare class Base { x: Signal<number>; y: string; }\n';
 
 /**
  * Temporary directory holding the fixture files written by {@link extract}, created once for the whole suite.
@@ -76,7 +83,7 @@ const posix = (path: string): string => path.replace(/\\/g, '/');
  * @param compilerOptions - Optional factory of the compiler options to resolve modules with.
  * @returns The extracted component members and dependencies, plus the fixture directory used.
  */
-const extract = (source: string, prepare: (dir: string) => void = () => undefined, compilerOptions?: (dir: string) => CompilerOptions): ComponentMembers & { dir: string } => {
+const extract = (source: string, prepare: (dir: string) => void = () => undefined, compilerOptions?: (dir: string) => CompilerOptions, registry?: ExtensionRegistry): ComponentMembers & { dir: string } => {
   const dir = posix(join(root, `case-${counter++}`));
   mkdirSync(dir, { recursive: true });
   prepare(dir);
@@ -89,7 +96,7 @@ const extract = (source: string, prepare: (dir: string) => void = () => undefine
     }
   });
 
-  return { ...extractComponentMembers(sourceFile, klass, compilerOptions?.(dir)), dir };
+  return { ...extractComponentMembers(sourceFile, klass, compilerOptions?.(dir), registry), dir };
 };
 
 /**
@@ -99,15 +106,16 @@ const extract = (source: string, prepare: (dir: string) => void = () => undefine
  * @param prepare - Callback adding sibling fixture files to the fresh directory.
  * @returns The extracted signal member names.
  */
-const setup = (source: string, prepare?: (dir: string) => void): readonly string[] => extract(source, prepare).reactiveMembers;
+const setup = (source: string, prepare?: (dir: string) => void, registry?: ExtensionRegistry): readonly string[] => extract(source, prepare, undefined, registry).reactiveMembers;
 
 describe('extractComponentMembers', () => {
   describe('own members', () => {
     it('detects members initialised through signal functions and typed as signals', () => {
       const members = setup(`
         ${SIGNALS_IMPORT}
-        import * as s from '@xaendar/core/signals';
-        import { Aliased, InputSignal } from '@xaendar/core/signals';
+        import { Aliased, InputSignal } from '@xaendar/core';
+        import * as core from '@xaendar/core';
+        import * as s from '@xaendar/reactivity';
         class Cmp {
           a = signal(0);
           b = computed(() => 1);
@@ -116,12 +124,12 @@ describe('extractComponentMembers', () => {
           e = a.b.c();
           f = 5;
           g!: InputSignal<boolean>;
-          h!: s.InputSignal<number>;
-          n!: import('@xaendar/core/signals').InputSignal<number>;
+          h!: core.InputSignal<number>;
+          n!: import('@xaendar/core').InputSignal<number>;
           t!: Aliased<InputSignal<number>, 'tee'>;
           o!: import('./other').Signal<number>;
-          p!: typeof import('@xaendar/core/signals');
-          q!: import('@xaendar/core/signals');
+          p!: typeof import('@xaendar/reactivity');
+          q!: import('@xaendar/reactivity');
           r!: import(1).Signal<number>;
           s!: import(other).Signal<number>;
           i!: Other<string>;
@@ -138,7 +146,7 @@ describe('extractComponentMembers', () => {
 
     it('detects members typed as signals whatever initialises them', () => {
       const members = setup(`
-        import { Signal, signal } from '@xaendar/core/signals';
+        import { Signal, signal } from '@xaendar/reactivity';
         class Cmp {
           a: Signal<string> = createLog();
           b: Signal<number> = store.count;
@@ -150,10 +158,45 @@ describe('extractComponentMembers', () => {
       expect(members).toEqual(['a', 'b', 'c']);
     });
 
-    it('ignores the exports of the signals module that are neither signal functions nor signal types', () => {
+    it('detects the signals an import type of a declaration file names', () => {
       const members = setup(`
-        import { effect, untracked, EffectOptions, QueryOptions, signal as createSignal, InputSignal as Input } from '@xaendar/core/signals';
-        import * as s from '@xaendar/core/signals';
+        import { computed, effect, signal, Signal } from '@xaendar/reactivity';
+        class Cmp {
+          a = signal(0);
+          b = computed(() => 1);
+          c!: Signal<string>;
+          d!: import('@xaendar/reactivity').ReadonlySignal<number>;
+          e = effect(() => {});
+        }
+      `);
+
+      expect(members).toEqual(['a', 'b', 'c', 'd']);
+    });
+
+    it('detects the signals made from other sources, not what watch() returns', () => {
+      const members = setup(`
+        import { debounced, fromAsyncIterable, fromEvent, fromExternal, fromObservable, signal, throttled, watch } from '@xaendar/reactivity';
+        class Cmp {
+          a = signal('');
+          b = debounced(this.a, 300);
+          c = throttled(this.a, 300);
+          d = fromExternal(subscribe, read);
+          e = fromEvent(() => window, 'resize');
+          f = fromObservable(messages$);
+          g = fromAsyncIterable(() => prices());
+          h = watch(this.a, () => {});
+        }
+      `);
+
+      expect(members).toEqual(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    });
+
+    it('ignores the exports of the modules of the signals that are neither signal functions nor signal types', () => {
+      const members = setup(`
+        import { QueryOptions, InputSignal as Input } from '@xaendar/core';
+        import * as core from '@xaendar/core';
+        import * as s from '@xaendar/reactivity';
+        import { effect, untracked, EffectOptions, signal as createSignal } from '@xaendar/reactivity';
         class Cmp {
           a = effect(() => {});
           b = untracked(() => 1);
@@ -161,15 +204,15 @@ describe('extractComponentMembers', () => {
           d!: QueryOptions;
           e = s.effect(() => {});
           f!: s.EffectOptions;
-          g!: import('@xaendar/core/signals').EffectOptions;
-          h!: import('@xaendar/core/signals').ns.Signal<number>;
+          g!: import('@xaendar/reactivity').EffectOptions;
+          h!: import('@xaendar/reactivity').ns.Signal<number>;
           i = createSignal(0);
           j!: Input<number>;
-          k!: s.QuerySignal<HTMLElement>;
-          l!: import('@xaendar/core/signals').Computed<number>;
+          k!: core.QuerySignal<HTMLElement>;
+          l!: import('@xaendar/reactivity').Computed<number>;
           m!: s.ReadonlySignal<number>;
           n!: s.WritableComputed<number>;
-          o!: s.ModelSignal<string | null>;
+          o!: core.ModelSignal<string | null>;
           p = s.resource(() => 1, () => 1, { owner: this });
           q!: s.Resource<number>;
           r!: s.ReadonlyResource<number>;
@@ -180,25 +223,30 @@ describe('extractComponentMembers', () => {
       expect(members).toEqual(['i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r']);
     });
 
-    it('reads the resources of @xaendar/http as signals, not its other exports', () => {
-      const members = setup(`
-        import { httpResource as fetchResource, HttpClient } from '@xaendar/http';
+    it('reads what an extension declares as signals of another package, not its other exports', () => {
+      const source = `
+        import { httpResource as fetchResource, HttpClient, type HttpResource } from '@xaendar/http';
         import * as http from '@xaendar/http';
+        import { signal } from '@xaendar/reactivity';
         class Cmp {
           a = fetchResource(() => 'api/a', { owner: this });
           b = http.httpResource(() => 'api/b', { owner: this });
           c = new HttpClient();
           d = http.provideHttp();
+          e!: HttpResource<string>;
+          f!: import('@xaendar/http').HttpResource<string>;
+          g = signal(0);
         }
-      `);
+      `;
 
-      expect(members).toEqual(['a', 'b']);
+      expect(setup(source, undefined, HTTP_REGISTRY)).toEqual(['a', 'b', 'e', 'f', 'g']);
+      expect(setup(source)).toEqual(['g']);
     });
 
     it('ignores side-effect and default imports of the signals module', () => {
       const members = setup(`
-        import '@xaendar/core/signals';
-        import defaultImport from '@xaendar/core/signals';
+        import '@xaendar/reactivity';
+        import defaultImport from '@xaendar/reactivity';
         import { other } from 'somewhere-else';
         class Cmp { a = other(); }
       `);
@@ -208,7 +256,7 @@ describe('extractComponentMembers', () => {
   });
 
   describe('members initialised with module-level signals', () => {
-    const STORE = `${SIGNALS_IMPORT}import { Signal } from '@xaendar/core/signals';
+    const STORE = `${SIGNALS_IMPORT}import { Signal } from '@xaendar/reactivity';
       export const count = signal(0);
       export const double = computed(() => count() * 2);
       export const typed: Signal<number> = make();
@@ -262,7 +310,7 @@ describe('extractComponentMembers', () => {
     it('detects members initialised with a signal declared in the same file', () => {
       expect(setup(`
         ${SIGNALS_IMPORT}
-        import * as s from '@xaendar/core/signals';
+        import * as s from '@xaendar/reactivity';
         const local = signal(0);
         const viaNamespace = s.signal(0);
         const plain = other();
@@ -312,7 +360,7 @@ describe('extractComponentMembers', () => {
     it('resolves named, renamed, default and namespace imports when looking for the base class', () => {
       const prepare = (dir: string) => {
         write(join(dir, 'base.d.ts'), BASE_DTS);
-        write(join(dir, 'default-base.d.ts'), 'import { Signal } from \'@xaendar/core/signals\';\nexport default class Base { d: Signal<number>; }\n');
+        write(join(dir, 'default-base.d.ts'), 'import { Signal } from \'@xaendar/reactivity\';\nexport default class Base { d: Signal<number>; }\n');
       };
 
       expect(setup('import { Other, Base } from \'./base\';\nclass Cmp extends Base {}', prepare)).toEqual(['x']);
@@ -350,25 +398,25 @@ describe('extractComponentMembers', () => {
 
     it('collects members along the whole inheritance chain, own members last', () => {
       const members = setup(`${SIGNALS_IMPORT}import { A } from './a';\nclass Cmp extends A { own = signal(1); }`, dir => {
-        write(join(dir, 'a.d.ts'), 'import { Signal } from \'@xaendar/core/signals\';\nimport { B } from \'./b\';\nexport declare class A extends B { a: Signal<number>; }');
-        write(join(dir, 'b.d.ts'), 'import { Signal } from \'@xaendar/core/signals\';\nexport declare class B { b: Signal<number>; }');
+        write(join(dir, 'a.d.ts'), 'import { Signal } from \'@xaendar/reactivity\';\nimport { B } from \'./b\';\nexport declare class A extends B { a: Signal<number>; }');
+        write(join(dir, 'b.d.ts'), 'import { Signal } from \'@xaendar/reactivity\';\nexport declare class B { b: Signal<number>; }');
       });
 
       expect(members).toEqual(['b', 'a', 'own']);
     });
 
     it('lists a member declared again once, as a signal member only if the class declaring it again makes it one', () => {
-      const prepare = (dir: string) => write(join(dir, 'base.ts'), 'import { InputSignal, signal } from \'@xaendar/core/signals\';\nexport class Base { accessor step: InputSignal<number>; a = signal(1); b = signal(1); plain = 1; }');
+      const prepare = (dir: string) => write(join(dir, 'base.ts'), 'import { InputSignal } from \'@xaendar/core\';\nimport { signal } from \'@xaendar/reactivity\';\nexport class Base { accessor step: InputSignal<number>; a = signal(1); b = signal(1); plain = 1; }');
 
-      expect(setup('import { InputSignal } from \'@xaendar/core/signals\';\nimport { Base } from \'./base\';\nclass Cmp extends Base { accessor step: InputSignal<number>; }', prepare)).toEqual(['a', 'b', 'step']);
+      expect(setup('import { InputSignal } from \'@xaendar/core\';\nimport { Base } from \'./base\';\nclass Cmp extends Base { accessor step: InputSignal<number>; }', prepare)).toEqual(['a', 'b', 'step']);
       expect(setup(`${SIGNALS_IMPORT}import { Base } from './base';\nclass Cmp extends Base { a = 1; plain = signal(1); }`, prepare)).toEqual(['step', 'b', 'plain']);
       expect(setup(`${SIGNALS_IMPORT}class Cmp { a = signal(1); a = signal(2); }`)).toEqual(['a']);
     });
 
     it('stops on circular inheritance', () => {
       const members = setup('import { A } from \'./a\';\nclass Cmp extends A {}', dir => {
-        write(join(dir, 'a.d.ts'), 'import { Signal } from \'@xaendar/core/signals\';\nimport { B } from \'./b\';\nexport declare class A extends B { a: Signal<number>; }');
-        write(join(dir, 'b.d.ts'), 'import { Signal } from \'@xaendar/core/signals\';\nimport { A } from \'./a\';\nexport declare class B extends A { b: Signal<number>; }');
+        write(join(dir, 'a.d.ts'), 'import { Signal } from \'@xaendar/reactivity\';\nimport { B } from \'./b\';\nexport declare class A extends B { a: Signal<number>; }');
+        write(join(dir, 'b.d.ts'), 'import { Signal } from \'@xaendar/reactivity\';\nimport { A } from \'./a\';\nexport declare class B extends A { b: Signal<number>; }');
       });
 
       expect(members).toEqual(['b', 'a']);
@@ -442,7 +490,7 @@ describe('extractComponentMembers', () => {
     it('reads a parameter property initialised through a signal function or typed as a signal as a signal member', () => {
       expect(setup(`
         ${SIGNALS_IMPORT}
-        import { Signal } from '@xaendar/core/signals';
+        import { Signal } from '@xaendar/reactivity';
         class Cmp {
           constructor(public count = signal(0), readonly label: Signal<string> = createLabel(), plain = signal(1), private other = 1) { }
         }
@@ -522,7 +570,7 @@ describe('extractComponentMembers', () => {
 
     it('follows local exports of declared or imported classes', () => {
       expect(extendsBaseFrom('./barrel', { 'barrel.d.ts': 'import { Inner } from \'./inner\';\nexport { Inner as Base };', 'inner.d.ts': BASE_DTS.replace('class Base', 'class Inner') })).toEqual(['x']);
-      expect(extendsBaseFrom('./barrel', { 'barrel.d.ts': 'import { Signal } from \'@xaendar/core/signals\';\ndeclare class Inner { i: Signal<number>; }\nexport { Inner as Base };' })).toEqual(['i']);
+      expect(extendsBaseFrom('./barrel', { 'barrel.d.ts': 'import { Signal } from \'@xaendar/reactivity\';\ndeclare class Inner { i: Signal<number>; }\nexport { Inner as Base };' })).toEqual(['i']);
     });
 
     it('follows wildcard re-exports until the class is found', () => {
@@ -543,7 +591,7 @@ describe('extractComponentMembers', () => {
       const extendsDefault = (files: Record<string, string>) => setup('import Base from \'./barrel\';\nclass Cmp extends Base {}', dir => {
         Object.entries(files).forEach(([file, content]) => write(join(dir, file), content));
       });
-      const inner = 'import { Signal } from \'@xaendar/core/signals\';\nexport declare class Inner { i: Signal<number>; }\nexport default Inner;';
+      const inner = 'import { Signal } from \'@xaendar/reactivity\';\nexport declare class Inner { i: Signal<number>; }\nexport default Inner;';
 
       expect(extendsDefault({ 'barrel.d.ts': 'export { default } from \'./inner\';', 'inner.d.ts': inner })).toEqual(['i']);
       expect(extendsDefault({ 'barrel.d.ts': 'export * from \'./inner\';', 'inner.d.ts': inner })).toEqual([]);
@@ -683,10 +731,18 @@ describe('isReactiveExport', () => {
     return isReactiveExport(join(dir, entry), exportName);
   };
 
+  it('is true for a module signal of a package an extension declares, with that extension', () => {
+    const file = join(root, 'http-store.ts');
+    write(file, 'import { httpResource } from \'@xaendar/http\';\nexport const user = httpResource(() => \'api/user\');');
+
+    expect(isReactiveExport(file, 'user', undefined, HTTP_REGISTRY)).toBe(true);
+    expect(isReactiveExport(file, 'user')).toBe(false);
+  });
+
   it.each([
     ['initialised through a signal function', `${SIGNALS_IMPORT}export const count = signal(0);`],
-    ['typed as a signal', 'import { Signal } from \'@xaendar/core/signals\';\nexport declare const count: Signal<number>;'],
-    ['typed as a signal through an import type, as declaration files write it', 'export declare const count: import(\'@xaendar/core/signals\').Signal<number>;'],
+    ['typed as a signal', 'import { Signal } from \'@xaendar/reactivity\';\nexport declare const count: Signal<number>;'],
+    ['typed as a signal through an import type, as declaration files write it', 'export declare const count: import(\'@xaendar/reactivity\').Signal<number>;'],
     ['initialised with another module signal', `${SIGNALS_IMPORT}const total = signal(0);\nexport const count = total;`],
     ['exported as default', `${SIGNALS_IMPORT}const count = signal(0);\nexport default count;`]
   ])('is true for a module signal %s', (_description, source) => {

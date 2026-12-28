@@ -1,0 +1,12 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools",
+    "cli",
+    "compiler",
+    "design-tokens",
+    "language-core"
+  ],
+  "en": "A library can publish its design tokens: with `\"tokens\": [\"src/tokens.css\"]` in its entry of `libs`, `xd build` writes them into the `tokens.css` of the package, which the applications list in their `tokens` as `@acme/ui/tokens.css`, and lists their names, values and comments in its manifests, each element with the ones it reads. An application using a library whose tokens no page loads is warned.",
+  "it": "Una libreria può pubblicare i suoi design token: con `\"tokens\": [\"src/tokens.css\"]` nella sua voce di `libs`, `xd build` li scrive nel `tokens.css` del pacchetto, che le applicazioni elencano nei loro `tokens` come `@acme/ui/tokens.css`, ed elenca nomi, valori e commenti nei suoi manifest, ogni elemento con quelli che legge. Un’applicazione che usa una libreria i cui token non sono caricati da nessuna pagina riceve un avviso."
+}

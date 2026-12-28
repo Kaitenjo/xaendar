@@ -6,15 +6,25 @@ import { addLibraryPaths, addLibraryToConfig, LIBRARIES_FOLDER } from '../../../
 import { buildLibraryStructure } from '../../generate/library/library-structure/library-structure';
 import { workspaceRootHtml } from '../../generate/library/templates/workspace-root-html/workspace-root-html';
 import { bootstrapTs } from '../templates/bootstrap-ts/bootstrap-ts';
+import { serializeCatalog } from '../../../utils/i18n-catalog/i18n-catalog.utils';
 import { gitignore } from '../templates/gitignore/gitignore';
+import { i18nRootHtml } from '../templates/i18n-root-html/i18n-root-html';
+import { i18nServerTs } from '../templates/i18n-server-ts/i18n-server-ts';
+import { NEW_SOURCE_LOCALE, NEW_TRANSLATION, newI18nConfig } from '../templates/i18n-config/i18n-config';
 import { indexHtml } from '../templates/index-html/index-html';
 import { mainTs } from '../templates/main-ts/main-ts';
 import { packageJson } from '../templates/package-json/package-json';
+import { runtimeBootstrapTs } from '../templates/runtime-bootstrap-ts/runtime-bootstrap-ts';
+import { runtimeEntryServerTs } from '../templates/runtime-entry-server-ts/runtime-entry-server-ts';
+import { runtimeRootHtml } from '../templates/runtime-root-html/runtime-root-html';
+import { runtimeRootTs } from '../templates/runtime-root-ts/runtime-root-ts';
+import { runtimeServerTs } from '../templates/runtime-server-ts/runtime-server-ts';
 import { styles } from '../templates/styles/styles';
 import { tsconfigJson } from '../templates/tsconfig-json/tsconfig-json';
 import { viteConfigTs } from '../templates/vite-config-ts/vite-config-ts';
 import { xaendarJson } from '../templates/xaendar-json/xaendar-json';
 import type { ProjectContext } from '../types/project-context.type';
+import type { ProjectRendering } from '../types/project-rendering.type';
 
 /**
  * Reads the current Xaendar version from the CLI's own `package.json`.
@@ -84,6 +94,13 @@ function findCliPackageJsonPath(): string {
  * project with a router its table, `src/app.routes.ts`, its home page, and the `bootstrap.ts` and the root template
  * of its rendering.
  *
+ * A project with `i18n` (`xd new --i18n`) also declares its languages in `xaendar.json` (English, translated into Italian), holds
+ * their empty catalogs in `locale`, depends on `@xaendar/i18n`, and its root template marks messages, with an `i18n` element and a
+ * `@plural`; rendering on the server, its `server.ts` serves each language under its prefix (see `i18nServerTs`). In the mode
+ * `runtime` (`xd new --i18n runtime`) the application holds every language: `bootstrap.ts` and `entry-server.ts` start them (see
+ * `runtimeBootstrapTs`, `runtimeEntryServerTs`), the root component changes the one shown (see `runtimeRootTs`), and one process
+ * serves them all (see `runtimeServerTs`).
+ *
  * The project of a new workspace (`xd generate library`) also gets its library, in `libraries/<folder>`: `xaendar.json`
  * declares it in its `libs`, `tsconfig.json` leads the name of its package to its sources, and the root component
  * renders its example component.
@@ -94,10 +111,15 @@ function findCliPackageJsonPath(): string {
  */
 export function buildStructure(context: ProjectContext): Entry[] {
   const version = readCliVersion();
-  const { name, style, rendering, library } = context;
+  const { name, style, library, i18n } = context;
+  // A project with i18n depends on @xaendar/i18n, whose compiler extension the build of each language needs
+  const rendering: ProjectRendering = i18n ? { ...context.rendering, packages: [...context.rendering.packages ?? [], '@xaendar/i18n'] } : context.rendering;
   const componentName = `${name}-root`;
+  const runtime = i18n === 'runtime';
+  const routed = !!rendering.rootTemplate;
+  const server = !!rendering.ssr;
 
-  let xaendar = xaendarJson(name, style, rendering);
+  let xaendar = xaendarJson(name, style, rendering, i18n && newI18nConfig(i18n, routed));
   let tsconfig = tsconfigJson(rendering);
   if (library) {
     xaendar = addLibraryToConfig(xaendar, library);
@@ -146,7 +168,7 @@ export function buildStructure(context: ProjectContext): Entry[] {
     {
       type: 'file',
       name: 'bootstrap.ts',
-      content: (rendering.bootstrap ?? bootstrapTs)(componentName),
+      content: runtime ? runtimeBootstrapTs(componentName, routed, server) : (rendering.bootstrap ?? bootstrapTs)(componentName),
     },
     {
       type: 'generateComponent',
@@ -162,18 +184,34 @@ export function buildStructure(context: ProjectContext): Entry[] {
   const rootFiles = rendering.rootFiles?.(componentName);
   if (rootFiles?.length) {
     for (let i = 0; i < rootFiles.length; i++) {
-      entries.push(rootFiles[i]);
+      // The server of a project with i18n serves every language: from a build each, or from the one holding them all
+      entries.push(i18n && rootFiles[i].name === 'server.ts' ? { type: 'file', name: 'server.ts', content: (runtime ? runtimeServerTs : i18nServerTs)(componentName) } : rootFiles[i]);
     }
+  }
+
+  if (i18n) {
+    // Both catalogs start empty: `xd extract-i18n` fills the one of the source language, the translators the other
+    entries.push({
+      type: 'directory',
+      name: 'locale',
+      children: [NEW_SOURCE_LOCALE, NEW_TRANSLATION.locale].map(locale => ({ type: 'file', name: `messages.${locale}.json`, content: serializeCatalog(new Map()) }))
+    });
   }
 
   const sourceFiles = rendering.sourceFiles?.(componentName);
   if (sourceFiles?.length) {
     for (let i = 0; i < sourceFiles.length; i++) {
-      sources.push(sourceFiles[i]);
+      sources.push(runtime && sourceFiles[i].name === 'entry-server.ts' ? { type: 'file', name: 'entry-server.ts', content: runtimeEntryServerTs(componentName, routed) } : sourceFiles[i]);
     }
   }
 
-  if (rendering.rootTemplate) {
+  if (i18n) {
+    // Written after the root component is generated, in place of its template: the one of a project with a router holds its outlet
+    sources.push({ type: 'file', name: `${componentName}/${componentName}.xd.component.html`, content: (runtime ? runtimeRootHtml : i18nRootHtml)(componentName, routed) });
+    if (runtime) {
+      sources.push({ type: 'file', name: `${componentName}/${componentName}.xd.component.ts`, content: runtimeRootTs(componentName, style, routed, server) });
+    }
+  } else if (rendering.rootTemplate) {
     // Written after the root component is generated, in place of its template
     sources.push({ type: 'file', name: `${componentName}/${componentName}.xd.component.html`, content: rendering.rootTemplate(componentName) });
   }

@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "devtools",
+    "build-tools",
+    "cli"
+  ],
+  "en": "New devtools: `xd start` adds a button to the page opening a panel with the tree of the components, the inputs, models, signals and queries of the one selected (their values can be changed there), its effects with the signals they read, the providers of `@xaendar/di`, the updates recorded with what caused them and what they cost, and the hydration of a page rendered on the server. `\"devtools\": false` in `xaendar.json` removes it; a build for production never holds it. The same panel works in the developer tools of Chrome and Firefox, loading `node_modules/@xaendar/devtools/panel` as an unpacked extension.",
+  "it": "Nuovi devtools: `xd start` aggiunge alla pagina un pulsante che apre un pannello con l'albero dei componenti, gli input, i model, i signal e le query di quello selezionato (i valori si modificano da lì), i suoi effetti con i signal che leggono, i provider di `@xaendar/di`, gli aggiornamenti registrati con la loro causa e il loro costo, e l'idratazione di una pagina renderizzata sul server. `\"devtools\": false` in `xaendar.json` lo toglie; una build di produzione non lo contiene mai. Lo stesso pannello funziona negli strumenti di sviluppo di Chrome e Firefox, caricando `node_modules/@xaendar/devtools/panel` come estensione non pacchettizzata."
+}

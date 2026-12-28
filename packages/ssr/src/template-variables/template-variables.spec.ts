@@ -14,7 +14,7 @@ await vi.hoisted(async () => {
   not an effect, and runs again when its scope is refreshed.
 */
 const core = await import('@xaendar/core');
-const { signal } = await import('@xaendar/core/signals');
+const { signal } = await import('@xaendar/reactivity');
 const { compile } = await import('@xaendar/compiler');
 type ContextCache = import('@xaendar/compiler').ContextCache;
 const { CustomElement, _defineRender } = core;

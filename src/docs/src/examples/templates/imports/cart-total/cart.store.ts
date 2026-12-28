@@ -1,4 +1,4 @@
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * The currencies a price can be shown in.

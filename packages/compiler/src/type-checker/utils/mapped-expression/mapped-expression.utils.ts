@@ -7,6 +7,7 @@ import type { Span } from '../../../types/span.type';
 import type { TypeCheckContext } from '../../models/context/context';
 import type { LineMapping } from '../../types/line-mapping.type';
 import type { LinePart } from '../../types/line-part.type';
+import type { RenderedValue } from '../../types/rendered-value.type';
 import { castExpression } from '../cast/cast.utils';
 import { mapped, mappedSegments } from '../line-builder/line-builder.utils';
 
@@ -51,6 +52,20 @@ export function mappedInterpolation({ expression, cast, span }: InterpolationNod
   const { start, end } = getTemplateSpan(expression)!;
   const written = { start, end: Math.min(cast?.span.end ?? end, span.end) };
   return mappedSegments(`${cast ? castExpression(expression, resolved, segments, cast) : resolved}${suffix}`, written, segments);
+}
+
+/**
+ * Resolves an interpolation whose value the template writes (a text, an attribute, the condition of a class) into a
+ * statement (see {@link mappedInterpolation}), recorded so that a signal or a function left uncalled is reported.
+ *
+ * @param interpolation - The interpolation.
+ * @param context - Current type-check scope.
+ * @param role - How the template uses the value.
+ * @returns The mapped statement.
+ */
+export function mappedRenderedValue(interpolation: InterpolationNode, context: TypeCheckContext, role: RenderedValue['role'] = 'text'): LinePart {
+  context.recordRenderedValue({ start: getTemplateSpan(interpolation.expression)!.start, role });
+  return mappedInterpolation(interpolation, context, ';');
 }
 
 /**

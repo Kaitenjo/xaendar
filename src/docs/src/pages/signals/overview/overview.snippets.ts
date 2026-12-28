@@ -1,12 +1,12 @@
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 
 /**
- * The snippet `signal-api.ts`, shown by the API reference of core-signals and the page signals/overview.
+ * The snippet `signal-api.ts`, shown by the API reference of reactivity and the page signals/overview.
  */
 export const SIGNAL_API: SourceFile = {
   name: 'signal-api.ts',
   lang: 'ts',
-  code: `import { signal } from '@xaendar/core/signals';
+  code: `import { signal } from '@xaendar/reactivity';
 
 /**
  * A Signal<number>, typed by its initial value.

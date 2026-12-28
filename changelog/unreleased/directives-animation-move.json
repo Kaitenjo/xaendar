@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "directives",
+    "core"
+  ],
+  "en": "`@@animation` has a `move`, a CSS class or a function, which slides the rows of a `@for` to their new place when the list is reordered, or rows are added or removed.",
+  "it": "`@@animation` ha un `move`, una classe CSS o una funzione, che fa scorrere le righe di un `@for` al loro nuovo posto quando la lista viene riordinata, o si aggiungono o tolgono righe."
+}

@@ -1,3 +1,4 @@
+import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync } from 'node:fs';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
@@ -10,9 +11,12 @@ import { resolvePosixPath, toRealPath } from '../../utils/path/path.utils';
 import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
+import { createCustomElementsManifest, CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { addTokensToElements, addTokensToPackageJson, LIBRARY_TOKENS, readLibraryTokens } from '../library-tokens/library-tokens.utils';
+import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 
 /**
  * The files of the folder of a library copied into its package, when it has them.
@@ -37,6 +41,7 @@ let queue: Promise<unknown> = Promise.resolve();
  * - the declarations of the modules (`.d.ts`), and the ones typing its elements in the DOM, in JSX and in Vue (see
  *   `writeLibraryElementTypes`);
  * - `xaendar-manifest.json`, describing the components and the directives it exports (see `LibraryManifest`);
+ * - with `tokens`, `tokens.css`, the design tokens of the library, which an application lists among its own;
  * - its `package.json` (see `createLibraryPackageJson`), and the `README.md` and the license of the library.
  *
  * Each library is compiled on its own: the components and the directives an earlier build registered, as another
@@ -66,14 +71,22 @@ export function buildLibrary(options: BuildLibraryOptions): Promise<void> {
 async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
   disposeLanguageService();
-  const library: LibraryBuild = Object.assign({ dependencies: options.dependencies }, resolveWorkspaceLibraries([options], process.cwd())![0]);
+  const library: LibraryBuild = Object.assign({ dependencies: options.dependencies, compilerExtensions: options.compilerExtensions }, resolveWorkspaceLibraries([options], process.cwd())![0]);
   const outDir = toRealPath(resolvePosixPath(process.cwd(), options.outDir));
   assertSafeOutDir(outDir, library.root, toRealPath(resolvePosixPath(process.cwd(), '.')));
   const packageJson: LibraryPackageJson = JSON.parse(await readFile(`${library.root}/package.json`, 'utf-8'));
   assertPackageName(packageJson, library);
   const program = createLibraryProgram(library, outDir);
   const analysis = await analyzeLibrary(library, program);
-  const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion);
+  // The same ones the Xaendar plugin loads for the build (they are loaded once per project), so a failure comes before any work
+  const { registry } = await loadCompilerExtensions(library.root, { compilerExtensions: options.compilerExtensions, configDir: process.cwd() });
+  const manifest = createLibraryManifest(packageJson, analysis, program, library, options.xaendarVersion, registry);
+  const customElements = createCustomElementsManifest(analysis, program, registry);
+  const tokens = await readLibraryTokens(library);
+  if (tokens && customElements) {
+    addTokensToElements(customElements, analysis, tokens.tokens);
+  }
+
   // Before the builds, which empty the folder of the package: a failure leaves the package built before as it is
   checkLibraryDeclarations(program);
   const xaendarPackages = new Set<string>();
@@ -90,8 +103,26 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
     await writeLibraryElementTypes(outDir, analysis, elements);
   }
 
-  await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`, 'utf-8');
-  await writeFile(`${outDir}/package.json`, `${JSON.stringify(createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion, xaendarPackages), null, 2)}\n`, 'utf-8');
+  if (customElements) {
+    await writeFile(`${outDir}/${CUSTOM_ELEMENTS_MANIFEST}`, `${JSON.stringify(customElements, null, 2)}\n`, 'utf-8');
+  }
+
+  if (tokens) {
+    await writeFile(`${outDir}/${LIBRARY_TOKENS}`, tokens.css, 'utf-8');
+  }
+
+  await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(tokens ? { ...manifest, tokens: tokens.tokens } : manifest, null, 2)}\n`, 'utf-8');
+  const wrappers = library.wrappers?.length && elements && customElements ? collectElementWrappers(analysis, elements, customElements) : undefined;
+  if (wrappers) {
+    await writeLibraryWrappers(outDir, wrappers, library.wrappers!);
+    // The wrappers load the signals
+    xaendarPackages.add('@xaendar/signals');
+  }
+
+  const result = createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion, xaendarPackages);
+  wrappers && addWrappersToPackageJson(result, wrappers, library.wrappers!);
+  tokens && addTokensToPackageJson(result);
+  await writeFile(`${outDir}/package.json`, `${JSON.stringify(result, null, 2)}\n`, 'utf-8');
   for (let i = 0; i < PACKAGE_FILES.length; i++) {
     const file = `${library.root}/${PACKAGE_FILES[i]}`;
     if (existsSync(file)) {

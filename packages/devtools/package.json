@@ -1,0 +1,38 @@
+{
+  "name": "@xaendar/devtools",
+  "version": "1.5.2",
+  "description": "Devtools of Xaendar: components, signals, effects, providers and hydration of an application, in a panel xd start adds to the page",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "devtools",
+    "debugging",
+    "signals"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/devtools",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git",
+    "directory": "packages/devtools"
+  },
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
+  "xaendar": {
+    "target": "browser",
+    "panel": "panel",
+    "install": false
+  },
+  "dependencies": {
+    "@xaendar/types": "1.5.2"
+  },
+  "peerDependencies": {
+    "@xaendar/core": "1.5.2",
+    "@xaendar/di": "1.5.2"
+  },
+  "peerDependenciesMeta": {
+    "@xaendar/di": {
+      "optional": true
+    }
+  }
+}

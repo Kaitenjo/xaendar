@@ -1,0 +1,189 @@
+import type { ElementWrapper } from '../../types/element-wrapper.type';
+import type { GeneratedModule } from '../../types/generated-module.type';
+import { toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.utils';
+
+/**
+ * The code the Vue components of the elements share.
+ */
+export const VUE_RUNTIME: GeneratedModule = {
+  js: `import { camelize, defineComponent, h } from 'vue';
+
+/**
+ * Makes the Vue component rendering an element: its props are assigned to the properties of the element, a model updates
+ * the \`v-model\` binding it (\`v-model\` alone for the one of the forms), and its content is the one of the element, whose
+ * slots take the children by their \`slot\` attribute.
+ */
+export function wrapElement(name, tag, inputs, models, events, form) {
+  const props = { ...inputs };
+  const emits = [...events];
+  for (const input in models) {
+    emits.push(models[input], \`update:\${input}\`);
+  }
+
+  if (form) {
+    props.modelValue = inputs[form];
+    emits.push('update:modelValue');
+  }
+
+  return defineComponent({
+    name,
+    props,
+    emits,
+    setup(props, { emit, slots }) {
+      // The inputs given so far: one never given keeps its initial value, one no longer given becomes undefined
+      const given = new Set();
+      const listeners = {};
+      for (const event of events) {
+        listeners[\`on:\${event}\`] = detail => emit(event, detail);
+      }
+
+      for (const input in models) {
+        listeners[\`on:\${models[input]}\`] = event => {
+          // Not the one of a nested element, which bubbles when its model says so
+          if (event.target === event.currentTarget) {
+            emit(\`update:\${input}\`, event.detail);
+            input === form && emit('update:modelValue', event.detail);
+          }
+
+          emit(models[input], event);
+        };
+      }
+
+      return () => {
+        const data = { ...listeners };
+        // The HTML of a server holds no property: Vue 3.4 would write each one as an attribute
+        for (const input in typeof customElements === 'undefined' ? {} : inputs) {
+          const prop = props[camelize(input)];
+          const value = input === form && prop === undefined ? props.modelValue : prop;
+          if (value !== undefined || given.has(input)) {
+            given.add(input);
+            // A dot before the name writes the property, also before the element is defined
+            data[\`.\${input}\`] = value;
+          }
+        }
+
+        return h(tag, data, slots.default?.());
+      };
+    }
+  });
+}
+`,
+  dts: `import type { ComponentPublicInstance, HTMLAttributes, PublicProps } from 'vue';
+
+/**
+ * The Vue component rendering an element: \`$el\` is the element.
+ */
+export type ElementComponent<Element, Props> = new (...args: any[]) => Omit<ComponentPublicInstance, '$el' | '$props' | '$slots'> & {
+  $el: Element;
+  $props: Omit<HTMLAttributes, keyof Props> & PublicProps & Props;
+  $slots: { default?: () => any };
+};
+
+declare module 'vue' {
+  interface HTMLAttributes {
+    /**
+     * The slot of the element the child goes to.
+     */
+    slot?: string;
+  }
+}
+`
+};
+
+/**
+ * Writes the Vue component rendering an element, for the applications that would else tell the compiler of Vue the tags
+ * of the library (`isCustomElement`) and have no `v-model` on them.
+ *
+ * @param wrapper - The element.
+ * @returns The module of the component.
+ */
+export function createVueComponent(wrapper: ElementWrapper): GeneratedModule {
+  return { js: writeComponent(wrapper), dts: writeDeclarations(wrapper) };
+}
+
+/**
+ * Writes the code of the component of an element.
+ *
+ * @param wrapper - The element.
+ * @returns The JavaScript.
+ */
+function writeComponent({ selector, name, inputs, events, form }: ElementWrapper): string {
+  // A boolean keeps the default of the element when it is not given, which Vue would make false
+  const props = inputs.map(input => `${toKey(input.name)}: ${toProp(input.boolean, input.required && input !== form)}`);
+  const models = inputs.filter(({ change }) => change !== undefined).map(input => `${toKey(input.name)}: ${JSON.stringify(input.change)}`);
+  const values = [toObject(props), toObject(models), `[${events.map(event => JSON.stringify(event.name)).join(', ')}]`, ...(form ? [JSON.stringify(form.name)] : [])];
+  return [
+    `import '#xaendar-elements/${selector}';`,
+    'import { wrapElement } from \'./runtime.js\';',
+    '',
+    `export const ${name} = /* @__PURE__ */ wrapElement('${name}', '${selector}', ${values.join(', ')});`,
+    ''
+  ].join('\n');
+}
+
+/**
+ * Writes the options of a prop.
+ *
+ * @param boolean - Whether it holds a boolean.
+ * @param required - Whether it must be given.
+ * @returns The options, `null` for a prop of any type.
+ */
+function toProp(boolean: boolean, required: boolean): string {
+  const options = [...(boolean ? ['type: Boolean'] : []), ...(required ? ['required: true'] : boolean ? ['default: undefined'] : [])];
+  return options.length ? toObject(options) : 'null';
+}
+
+/**
+ * Writes an object literal.
+ *
+ * @param entries - Its entries.
+ * @returns The object.
+ */
+function toObject(entries: readonly string[]): string {
+  return entries.length ? `{ ${entries.join(', ')} }` : '{}';
+}
+
+/**
+ * Writes the declarations of the component of an element.
+ *
+ * @param wrapper - The element.
+ * @returns The declarations.
+ */
+function writeDeclarations({ className, module, type, name, doc, inputs, events, form }: ElementWrapper): string {
+  const lines = new Array<string>();
+  for (const input of inputs) {
+    const value = `types.InputValue<${type}, ${JSON.stringify(input.name)}>`;
+    lines.push(`${writeDoc(input.doc, '  ')}  ${toKey(input.name)}${input.required && input !== form ? '' : '?'}: ${value};`);
+    if (input.change !== undefined) {
+      lines.push(`  ${JSON.stringify(`onUpdate:${input.name}`)}?: (value: ${value}) => void;`, `  ${toHandler(input.change)}?: (event: CustomEvent<${value}>) => void;`);
+    }
+  }
+
+  if (form) {
+    const value = `types.InputValue<${type}, ${JSON.stringify(form.name)}>`;
+    lines.push(`${writeDoc(`The value of \`v-model\`: \`${form.name}\`.`, '  ')}  modelValue?: ${value};`, `  "onUpdate:modelValue"?: (value: ${value}) => void;`);
+  }
+
+  for (const event of events) {
+    lines.push(`${writeDoc(event.doc, '  ')}  ${toHandler(event.name)}?: (event: types.EventOf<${type}, ${JSON.stringify(event.name)}>) => void;`);
+  }
+
+  return [
+    `import type { ${className} as _Element } from '../../${module}.js';`,
+    'import type * as types from \'../types.js\';',
+    'import type { ElementComponent } from \'./runtime.js\';',
+    '',
+    `${writeDoc(doc)}export declare const ${name}: ElementComponent<${type}, ${lines.length ? `{\n${lines.join('\n')}\n}` : '{}'}>;`,
+    ''
+  ].join('\n');
+}
+
+/**
+ * Writes the prop of Vue listening to an event.
+ *
+ * @param event - The name of the event.
+ * @returns The key (`onClosed` for `closed`).
+ */
+function toHandler(event: string): string {
+  return toKey(`on${event[0].toUpperCase()}${event.slice(1)}`);
+}

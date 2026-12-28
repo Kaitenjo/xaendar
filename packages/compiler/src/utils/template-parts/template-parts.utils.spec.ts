@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../compile/compile';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
+import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
 import { collectTemplateParts, parseExportParts } from './template-parts.utils';
 
 describe('collectTemplateParts', () => {
@@ -27,6 +29,13 @@ describe('collectTemplateParts', () => {
     ['a @render of a template given to the component', '<i part="known"></i>@render row()']
   ])('keeps the known parts and opens the parts for %s', (_name, template) => {
     expect(collectTemplateParts(parseTemplate(template))).toEqual({ names: ['known'], open: true });
+  });
+
+  it('reads the parts of the elements inside the blocks of an extension, which it reads as it is given them', () => {
+    const registry = createRegistry([fakeExtension]);
+    const ast = parseTemplate('@shout (name()) { <b part="loud"></b> } @other { <i part="quiet"></i> }', registry);
+
+    expect(collectTemplateParts(ast, registry)).toEqual({ names: ['loud', 'quiet'] });
   });
 
   it('reads no part of a template without any, nor of a part named only by whitespace', () => {

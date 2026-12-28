@@ -1,0 +1,203 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig, type Rolldown, type UserConfig } from 'vite';
+import type { AppManifest } from '../types/app-manifest.type';
+import type { PwaOptions } from '../types/pwa-options.type';
+import type { WorkerConfig } from '../types/worker-config.type';
+import { hash, listBuildFiles } from '../utils/build-files/build-files.utils';
+import { checkManifest } from '../utils/manifest-check/manifest-check.utils';
+import { encodePath, patternToRegExp } from '../utils/path-pattern/path-pattern.utils';
+import { findWorkerModule } from '../utils/worker-module/worker-module.utils';
+
+/**
+ * The module the service worker is bundled from.
+ */
+const ENTRY = 'virtual:pwa-service-worker';
+
+/**
+ * Its name as the filter of the plugin giving its code.
+ */
+const ENTRY_ID = /^virtual:pwa-service-worker$/;
+
+/**
+ * Where a project writes the module added to its service worker, relative to the root of Vite.
+ */
+const WORKER_FILES = ['service-worker.ts', 'service-worker.js', 'src/service-worker.ts', 'src/service-worker.js'];
+
+/**
+ * The size of a file worth a warning when every visitor downloads it in advance, in bytes.
+ */
+const LARGE_FILE = 2_000_000;
+
+/**
+ * Creates the Vite plugin making an application installable and usable offline, whichever framework it is written with:
+ *
+ * - the build writes a service worker storing its files, the ones loaded on demand included, so that the application opens without the
+ *   network. A new build downloads again only what changed;
+ * - the pages link the web app manifest of the public folder, and the build warns about what keeps browsers from installing it.
+ *
+ * The page registers the worker with `registerServiceWorker` of `@xaendar/pwa`. The dev server has no service worker: try it with a build
+ * and `vite preview`.
+ *
+ * @param options - What the pages are, and the files stored.
+ * @returns The plugin.
+ *
+ * @example
+ * // vite.config.ts
+ * import { pwa } from '@xaendar/pwa/vite';
+ * import { defineConfig } from 'vite';
+ *
+ * export default defineConfig({ plugins: [pwa({ serverPaths: ['api/**'] })] });
+ */
+export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, manifest = 'manifest.webmanifest', file = 'service-worker.js', remove = false }: PwaOptions = {}): Plugin {
+  let config: ResolvedConfig;
+
+  /**
+   * Finds the module of the project added to the service worker.
+   *
+   * @returns Its path, `undefined` when there is none.
+   */
+  const findProjectWorker = (): string | undefined => {
+    const [path] = (worker ? [worker] : WORKER_FILES).map(name => resolve(config.root, name)).filter(name => existsSync(name));
+    if (worker && !path) {
+      throw new Error(`Cannot find ${resolve(config.root, worker)}, the "worker" of the plugin pwa: write its path from ${config.root}, the root of Vite.`);
+    }
+
+    return path;
+  };
+
+  /**
+   * Reads the web app manifest the build copied, warning about what keeps browsers from installing the application.
+   *
+   * @param dir - The folder of the build.
+   */
+  const warnManifest = (dir: string): void => {
+    if (!manifest) {
+      return;
+    }
+
+    let problems: string[];
+    if (existsSync(join(dir, manifest))) {
+      let content: AppManifest;
+      try {
+        content = JSON.parse(readFileSync(join(dir, manifest), 'utf-8'));
+      } catch (error) {
+        throw new Error(`Cannot read ${manifest}: ${(error as Error).message}`, { cause: error });
+      }
+
+      problems = checkManifest(content, dir, manifest);
+    } else {
+      problems = ['it does not exist: write it in the public folder'];
+    }
+
+    if (problems.length) {
+      config.logger.warn(`[pwa] Browsers will not offer to install the application, because of ${manifest}:\n${problems.map(problem => `  - ${problem}`).join('\n')}`);
+    }
+  };
+
+  /**
+   * Bundles the service worker, with the module of the project first: a request its listeners answer is theirs.
+   *
+   * @param projectWorker - The module of the project.
+   * @returns Its code, which reads `__PWA_CONFIG__`.
+   */
+  const bundleWorker = async (projectWorker: string | undefined): Promise<string> => {
+    const code = remove
+      ? `import { removeServiceWorker } from ${JSON.stringify(findWorkerModule())};\nremoveServiceWorker(self);`
+      : `${projectWorker ? `import ${JSON.stringify(projectWorker)};\n` : ''}import { runServiceWorker } from ${JSON.stringify(findWorkerModule())};\nrunServiceWorker(self, __PWA_CONFIG__);`;
+    const result = await build({
+      root: config.root,
+      configFile: false,
+      envDir: config.envDir,
+      mode: config.mode,
+      base: config.base,
+      publicDir: false,
+      logLevel: 'warn',
+      resolve: { alias: config.resolve.alias },
+      plugins: [{
+        name: 'xaendar-pwa-service-worker',
+        resolveId: { filter: { id: ENTRY_ID }, handler: id => id },
+        load: { filter: { id: ENTRY_ID }, handler: () => code }
+      }],
+      build: {
+        write: false,
+        target: config.build.target,
+        minify: config.build.minify,
+        // A classic script, which every browser with service workers runs
+        rolldownOptions: { input: ENTRY, treeshake: { moduleSideEffects: true }, output: { format: 'iife', codeSplitting: false } }
+      }
+    }) as Rolldown.RolldownOutput;
+    return result.output[0].code;
+  };
+
+  return {
+    name: 'xaendar-pwa',
+    enforce: 'post',
+    config({ base = '/' }, { command }): UserConfig | undefined {
+      // The page registers no worker in development, nor once the application gave it up
+      return command === 'build' && !remove ? { define: { __PWA_SERVICE_WORKER__: JSON.stringify(`${base}${file}`) } } : undefined;
+    },
+    configResolved(resolved) {
+      config = resolved;
+    },
+    transformIndexHtml: {
+      // Before Vite reads the page: it writes the base before the URL
+      order: 'pre',
+      handler(html): HtmlTagDescriptor[] {
+        const linked = !manifest || !config.publicDir || !existsSync(join(config.publicDir, manifest)) || /<link\b[^>]*\brel=["']?manifest\b/i.test(html);
+        return linked ? [] : [{ tag: 'link', attrs: { rel: 'manifest', href: `/${manifest}` }, injectTo: 'head' }];
+      }
+    },
+    writeBundle: {
+      // Once the other plugins wrote their files
+      order: 'post',
+      sequential: true,
+      async handler() {
+        const { consumer, build: { outDir, assetsDir, lib } } = this.environment.config;
+        if (consumer !== 'client' || lib) {
+          return;
+        }
+
+        const dir = resolve(config.root, outDir);
+        warnManifest(dir);
+        if (remove) {
+          writeFileSync(join(dir, file), await bundleWorker(undefined));
+          config.logger.info(`[pwa] ${file} removes the service worker of the versions before this one`);
+          return;
+        }
+
+        const stored = listBuildFiles(dir, [...exclude, file], true);
+        const shell = pages !== 'network' && stored.some(({ path }) => /(?:^|\/)index\.html$/.test(path));
+        if (pages === 'shell' && !shell) {
+          throw new Error(`The plugin pwa needs an index.html in the build for "pages": "shell", which ${dir} does not have: use "network" for pages the server answers.`);
+        }
+
+        if (offline && (shell || !existsSync(join(dir, offline)))) {
+          throw new Error(shell
+            ? 'The "offline" page of the plugin pwa is for the pages of the server ("pages": "network"): the ones of the application open without the network.'
+            : `Cannot find ${offline}, the "offline" page of the plugin pwa, in ${dir}: write it in the public folder.`);
+        }
+
+        // The pages of the server are not stored, since they may hold the data of a user
+        const files = shell ? stored : listBuildFiles(dir, [...exclude, file], false, offline ? [offline] : []);
+        for (const { path, size } of files) {
+          if (size > LARGE_FILE) {
+            config.logger.warn(`[pwa] Every visitor downloads ${path} in advance (${(size / 1_000_000).toFixed(1)} MB): add it to "exclude" if the application can do without it offline.`);
+          }
+        }
+
+        const code = await bundleWorker(findProjectWorker());
+        const content: Omit<WorkerConfig, 'version'> = {
+          files: Object.fromEntries(files.map(({ url, hash }) => [url, hash])),
+          assets: assetsDir ? `${encodePath(assetsDir)}/` : undefined,
+          pages: shell ? 'shell' : 'network',
+          offline: offline && files.find(({ path }) => path === offline)!.url,
+          serverPaths: serverPaths.map(patternToRegExp)
+        };
+        const version = hash(`${JSON.stringify(content)}${code}`);
+        writeFileSync(join(dir, file), `const __PWA_CONFIG__=${JSON.stringify({ version, ...content })};\n${code}`);
+        config.logger.info(`[pwa] ${file} stores ${files.length} files (${Math.ceil(files.reduce((total, { size }) => total + size, 0) / 1000)} kB) for the application to open offline`);
+      }
+    }
+  };
+}

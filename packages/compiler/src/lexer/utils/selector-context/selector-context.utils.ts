@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { Lexer } from '../../lexer/lexer';
 import { LexerState } from '../../types/lexer-state.enum';
 import type { SelectorContext } from '../../types/selector-context.type';
@@ -19,9 +20,10 @@ const SELECTOR_START = /(<\s*|@@|\*)([^\s(){}"'=<>/@*]*)$/;
  *
  * @param source - The source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The extensions, whose keywords and lexer states the template may use.
  * @returns The selector being written, `undefined` if the offset is not on the selector of a component or directive.
  */
-export function getSelectorContext(source: string, offset: number): SelectorContext | undefined {
+export function getSelectorContext(source: string, offset: number, registry?: ExtensionRegistry): SelectorContext | undefined {
   const before = source.slice(0, offset);
   const match = SELECTOR_START.exec(before);
   if (!match) {
@@ -30,7 +32,7 @@ export function getSelectorContext(source: string, offset: number): SelectorCont
 
   const [text, symbol, partial] = match;
   const symbolStart = offset - text.length;
-  const lexer = new Lexer(before.slice(0, symbolStart));
+  const lexer = new Lexer(before.slice(0, symbolStart), registry);
   // The text before the cursor may end inside the construct being written: read it as far as it goes
   if (lexer.tokenizeTolerant().error) {
     return undefined;

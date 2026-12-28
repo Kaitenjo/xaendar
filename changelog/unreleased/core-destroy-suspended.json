@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`destroy()` of `createComponent` runs `onDestroy` also for a component taken out of the document with the DOM APIs, and for the ones inside it. So does a block removing a component its parent, inserted again, had not resumed yet.",
+  "it": "`destroy()` di `createComponent` esegue `onDestroy` anche per un componente tolto dal documento con le API del DOM, e per quelli al suo interno. Lo stesso vale per un blocco che rimuove un componente che il genitore, reinserito, non aveva ancora ripreso."
+}

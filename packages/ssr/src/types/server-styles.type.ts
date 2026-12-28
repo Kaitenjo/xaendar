@@ -9,4 +9,15 @@ export type ServerStyles = {
    * declarations share a rule. `null` while no element has an inline style.
    */
   blocks: Map<string, number> | null;
+  /**
+   * The number of the part of a streamed page holding the elements, which their attribute names before the index of their
+   * rule (`3.0`): the part joins a shadow root holding rules of its own. `undefined` for a tree.
+   */
+  readonly part?: number;
+  /**
+   * Whether the elements are the content of a `@hydrate`, which the browser leaves as it is until a trigger fires: the
+   * page preloads none of the modules it needs (see `ServerRuntime.modules`). The parts of the content rendered later,
+   * and the shadow roots in it, keep it, since each one renders with these styles.
+   */
+  readonly inert?: boolean;
 };

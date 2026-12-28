@@ -1,6 +1,6 @@
 import type { ApiPackage } from '../api.data';
 import { TYPED_LINK, TYPED_ROUTES } from '../../../patterns/router/router.snippets';
-import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
+import { BREADCRUMB, PAGE_RESPONSE, PREFETCH, GUARD_TRACE, ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, DROP_KEPT_PAGES, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGE, ERROR_PAGES, FEATURES, GUARDED_MAIN, KEEP_ALIVE, MAIN, NAVIGATE, OUTCOMES, PLAIN_ELEMENT, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, ROUTES_TOKEN, PAGE_HEAD, SWITCH_BASE, TITLES, UNSAVED_CHANGES, USER_PAGE, VIEW_TRANSITIONS } from './router.snippets';
 
 /**
  * The symbols of `@xaendar/router`.
@@ -266,6 +266,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preload?: Preloads;',
         '  readonly preloadOn?: readonly string[] | true;',
         '  readonly preloadKeep?: number | true;',
+        '  readonly keepAlive?: true;',
         '  readonly errorComponent?: CustomElementConstructor;',
         '  readonly title?: string | RouteTitle;',
         '  readonly status?: number;',
@@ -336,6 +337,11 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly preloadKeep?: number | true'
         },
         {
+          name: 'keepAlive',
+          group: 'properties',
+          signature: 'readonly keepAlive?: true'
+        },
+        {
           name: 'errorComponent',
           group: 'properties',
           signature: 'readonly errorComponent?: CustomElementConstructor'
@@ -388,6 +394,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preload?: never;',
         '  readonly preloadOn?: never;',
         '  readonly preloadKeep?: never;',
+        '  readonly keepAlive?: never;',
         '  readonly errorComponent?: never;',
         '  readonly status?: RedirectStatus;',
         '  readonly title?: never;',
@@ -868,6 +875,35 @@ export const ROUTER_API: ApiPackage = {
       guides: ['patterns/router']
     },
     {
+      name: 'withBases',
+      kind: 'function',
+      signature: 'function withBases(bases: Readonly<Record<string, string>>, enter?: (key: string, base: string) => void | Promise<void>): RouterFeature',
+      members: [
+        { name: 'bases', group: 'parameters', signature: 'bases: Readonly<Record<string, string>>' },
+        { name: 'enter', group: 'parameters', signature: 'enter?: (key: string, base: string) => void | Promise<void>' }
+      ],
+      usage: [{ key: 'languages', snippets: [SWITCH_BASE] }],
+      guides: ['patterns/router', 'tools/internationalization']
+    },
+    {
+      name: 'switchBase',
+      kind: 'function',
+      signature: 'function switchBase(router: Router, key: string, options?: SwitchBaseOptions): Promise<NavigationOutcome>',
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' },
+        { name: 'key', group: 'parameters', signature: 'key: string' },
+        { name: 'options', group: 'parameters', signature: 'options?: SwitchBaseOptions' }
+      ],
+      usage: [{ key: 'languages', snippets: [SWITCH_BASE] }],
+      guides: ['patterns/router', 'tools/internationalization']
+    },
+    {
+      name: 'SwitchBaseOptions',
+      kind: 'type',
+      signature: 'type SwitchBaseOptions = Pick<NavigateOptions, \'replace\' | \'viewTransition\'>',
+      guides: ['patterns/router']
+    },
+    {
       name: 'withServerPaths',
       kind: 'function',
       signature: 'function withServerPaths(...paths: readonly string[]): RouterFeature',
@@ -892,6 +928,30 @@ export const ROUTER_API: ApiPackage = {
       signature: 'function withPreloadCache(): RouterFeature',
       usage: [
         { key: 'keep', snippets: [PRELOAD_KEEP] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'withKeepAlive',
+      kind: 'function',
+      signature: 'function withKeepAlive(options?: { readonly max?: number }): RouterFeature',
+      members: [
+        { name: 'options', group: 'parameters', signature: 'options?: { readonly max?: number }' }
+      ],
+      usage: [
+        { key: 'keep', snippets: [KEEP_ALIVE] }
+      ],
+      guides: ['patterns/router']
+    },
+    {
+      name: 'dropKeptPages',
+      kind: 'function',
+      signature: 'function dropKeptPages(router: Router): void',
+      members: [
+        { name: 'router', group: 'parameters', signature: 'router: Router' }
+      ],
+      usage: [
+        { key: 'logout', snippets: [DROP_KEPT_PAGES] }
       ],
       guides: ['patterns/router']
     },

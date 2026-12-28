@@ -1,16 +1,25 @@
 {
   "name": "@xaendar/types",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "TypeScript utility types the Xaendar packages and applications share",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "typescript",
+    "types",
+    "utility-types"
+  ],
+  "homepage": "https://xaendar.eu/en/reference/api",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/types"
   },
-  "description": "A library containing common types shared across packages and consumers",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
-    "target": "browser"
+    "target": "browser",
+    "install": "npm install --save-dev @xaendar/types"
   }
 }

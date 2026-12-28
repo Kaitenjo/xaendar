@@ -1,5 +1,5 @@
-import { CustomDirective, Directive, HostListener, Property } from '@xaendar/core';
-import { InputSignal, untracked } from '@xaendar/core/signals';
+import { CustomDirective, Directive, HostListener, Property, type InputSignal } from '@xaendar/core';
+import { untracked } from '@xaendar/reactivity';
 import { FocusTrap } from '../../models/focus-trap/focus-trap.model';
 
 /**

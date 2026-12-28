@@ -1,0 +1,7 @@
+$ xd extract-i18n
+locale/messages.it.json:6: error: The translation of "home.title" is not valid (unknown-placeholder, column 7): {nome} is no placeholder of the source ({user_name}): a translation writes the ones the source does
+locale/messages.it.json:6: error: The translation of "home.title" is not valid (missing-placeholder): The translation does not write {user_name}, which the source does: write it where it belongs
+7 messages in 2 templates and 1 modules
+Wrote locale/messages.en.json
+it: 6 translated, 0 missing, 1 invalid, 0 unused
+✖  2 errors

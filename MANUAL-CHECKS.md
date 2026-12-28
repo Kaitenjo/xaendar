@@ -93,6 +93,8 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
       un ricaricamento della pagina e un `navigate(…, { replace: true })` li caricano di nuovo
       (`NavigationHistoryEntry.id` nuovo con replace, uguale con reload: verificalo nella console con
       `navigation.currentEntry.id`).
+- [ ] `withKeepAlive()` e `keepAlive` di `@@componentOutlet` in Firefox e Safari reali: tornando, la pagina ha campi,
+      schede e scroll interno di prima, senza salti visibili (provato in Chromium, anche con SSR).
 - [ ] `withRouteProviders()` in un'app vera: un servizio di una route `admin` senza componente condiviso tra `users` e
       `settings`, eliminato (`[Symbol.dispose]`) uscendo da `admin`, anche con `withViewTransitions()`; l'`onDestroy`
       della pagina lasciata lo legge ancora.
@@ -109,7 +111,7 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
       la coverage v8 funziona; prova anche le istanze Firefox e WebKit. Watch mode e HMR non sono mai stati provati.
 - [ ] Una spec con `userEvent.tab()` di `vitest/browser` e una con `tab()` di `@xaendar/core/testing` danno la stessa
       sequenza di focus su un dialog con `@@focusTrap`.
-- [ ] Playwright end to end: `webServer: 'npx xd start'` con `BROWSER=none`, i locator entrano negli shadow root; con
+- [ ] Playwright end to end: `webServer: 'npm start'` con `BROWSER=none`, i locator entrano negli shadow root; con
       `ssr`, contro `xd preview` o `server.ts`, una pagina idrata senza l'avviso `Xaendar: the server rendered` nella
       console (`page.on('console')`).
 - [ ] Entry secondarie delle librerie: dopo `npm run build:projects`, `dist/@xaendar/directives/package.json` e
@@ -131,3 +133,36 @@ Il percorso è coperto a pezzi (spec di http, di `resource()` e di `renderToStri
 - [ ] Dopo un aggiornamento di happy-dom: i due bug aggirati (`connectedCallback` chiamato due volte su un elemento
       renderizzato, `activeElement` che lancia per un host focalizzato dentro un altro shadow root) sono ancora lì? Se
       sono corretti, le guardie si possono togliere; le spec di `@xaendar/ssr/testing` restano verdi.
+
+## 11. Transizioni: item 10 della roadmap
+
+- [ ] Safari e Firefox (qui provato solo Chromium): nella pagina Animations, un colore della tavolozza cresce fino al
+      dettaglio e torna al suo posto, invece di sfumare; con due clic veloci non resta niente di bloccato. La regola del
+      documento (`::part(…)` con `var()` in `view-transition-name`) è la parte da guardare.
+- [ ] Safari e Firefox: nella lista della stessa pagina, «Move the last to the top» fa scorrere le righe; premuto più
+      volte di seguito, ripartono da dove si trovano. In un browser senza `moveBefore` una riga che contiene componenti
+      li ricrea quando si sposta, come prima.
+- [ ] Con il movimento ridotto del sistema attivo, righe e tavolozza cambiano subito, senza animazione.
+
+## 12. Liste lunghe e dialoghi: item 11 della roadmap
+
+- [ ] Safari e Firefox (qui provato solo Chromium): nella pagina Long lists, scorrendo in fretta e con la barra non restano
+      vuoti e le righe non saltano, anche nel registro con altezze diverse risalendo piano; «Go to» porta alla riga
+      giusta; il registro si apre sull'ultimo messaggio.
+- [ ] iPhone e iPad: nel registro, risalendo con lo scorrimento per inerzia, le righe misurate non interrompono
+      l'inerzia né saltano (la correzione avviene con `scrollBy` durante lo scorrimento).
+- [ ] VoiceOver o NVDA: la lista annuncia la posizione di una riga sul totale (`aria-posinset`, `aria-setsize`).
+- [ ] Safari e Firefox: nella pagina Portals and overlays, il menu si apre sotto il suo bottone, e sopra quando sotto non
+      c'è posto; il dialogo di conferma si chiude con Esc e, dove `closedby` è supportato, con un click fuori, e il focus
+      torna al bottone.
+
+## 13. Offline e installabile: item 18 della roadmap
+
+Serve un progetto con `xd add pwa`, le due icone e il pulsante di aggiornamento, su un indirizzo HTTPS.
+
+- [ ] Android, Chrome: il menu propone di installare l'app; installata, ha la sua icona e si apre senza la barra degli
+      indirizzi; in modalità aereo si apre, anche su una pagina mai visitata.
+- [ ] iPhone, Safari: Condividi, Aggiungi alla schermata Home; l'app installata si apre in modalità aereo.
+- [ ] Safari e Firefox su computer (qui provato solo Chromium): offline funziona; rilasciata una nuova versione con una
+      scheda aperta, compare l'avviso e «Aggiorna» ricarica la pagina con la versione nuova al primo clic.
+- [ ] App installata lasciata aperta sul telefono, poi una nuova versione: l'avviso compare entro un'ora, o riaprendola.

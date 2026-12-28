@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ContentLayout } from '../../types/content-layout.type';
 import type { TemplateFormatOptions } from '../../types/template-format-options.type';
 import type { LayoutAtom } from '../../types/template-layout/layout-atom.type';
@@ -88,10 +89,13 @@ class RowBuilder {
  *
  * @param source - The text of the template. A byte order mark starting it is kept where it is.
  * @param options - How to format it.
+ * @param registry - The extensions: their blocks are laid out as the ones of the compiler when they give the layout of
+ *   their blocks (a block taking parameters between parentheses, a content between braces, the blocks following it);
+ *   a template holding any other block of an extension is left as it is written.
  * @returns The formatted template, `undefined` if its layout cannot be read (e.g. a tag that is not closed, a comment
  *   written inside a name or between a keyword and its braces), so that it is left as the user wrote it.
  */
-export function formatTemplate(source: string, options: TemplateFormatOptions): string | undefined {
+export function formatTemplate(source: string, options: TemplateFormatOptions, registry?: ExtensionRegistry): string | undefined {
   // The mark is no content of the template, as for the lexer: read as a text, it would be written as one
   const mark = source.startsWith(BYTE_ORDER_MARK) ? BYTE_ORDER_MARK : '';
   const text = source.slice(mark.length).replace(/\r\n?/g, '\n');
@@ -99,8 +103,8 @@ export function formatTemplate(source: string, options: TemplateFormatOptions): 
   // What a template holds before its first statement is read as a content: the comments, which the lexer passes over,
   // and the `;` that may separate the statements, the only things a header can follow
   const prefix = text.slice(0, header ? header.start : 0);
-  const before = parseTemplateLayout(prefix);
-  const atoms = parseTemplateLayout(text.slice(header ? header.end : 0));
+  const before = parseTemplateLayout(prefix, registry);
+  const atoms = parseTemplateLayout(text.slice(header ? header.end : 0), registry);
   if (!before || !atoms) {
     return undefined;
   }
@@ -395,10 +399,10 @@ function printBranchHeader<Body>(branch: LayoutBranch<Body>): string {
  * @returns The text of the block, whose first line is not indented.
  */
 function printBlock<Body>(block: LayoutBlock<Body>, level: number, options: TemplateFormatOptions, printBody: (body: Body, bodyLevel: number) => string): string {
-  // Only a @switch is on an expression
+  // Only a @switch, or a block of an extension holding only its branches, is on an expression: its branches one per line
   if (block.expression !== undefined) {
     const cases = block.branches.map(branch => `${printRows(branch.comments ?? [], level + 1, options)}\n${pad(level + 1, options)}${printBranch(branch, level + 1, printBody)}`).join('');
-    return `@switch (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}\n${pad(level, options)}}`;
+    return `@${block.keyword} (${trimExpression(block.expression)}) {${cases}${printRows(block.trailingComments ?? [], level + 1, options)}\n${pad(level, options)}}`;
   }
 
   return block.branches.map((branch, index) => {

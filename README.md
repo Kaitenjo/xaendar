@@ -18,8 +18,8 @@ Xaendar is a TypeScript framework for building native Web Components. A componen
 
 ```ts
 // counter.xd.component.ts
-import { CustomElement, Event, Output, Property, WebComponent } from '@xaendar/core';
-import { signal, type InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Event, Output, Property, WebComponent, type InputSignal } from '@xaendar/core';
+import { signal } from '@xaendar/reactivity';
 
 @WebComponent({
   selector: 'my-counter',
@@ -80,7 +80,7 @@ npm start
 | --- | --- |
 | `xd new <name>` | Scaffolds a project and installs its dependencies |
 | `xd generate component <selector>` (`xd g c`) | Generates a component: class, template, stylesheet and spec |
-| `xd start` | Starts the Vite dev server |
+| `xd start` | Starts the Vite dev server, with the devtools in the page |
 | `xd build` | Type-checks the templates and builds the project for production |
 | `xd test` | Runs the specs of the project with Vitest |
 
@@ -88,20 +88,26 @@ npm start
 
 | Package | Description |
 | --- | --- |
-| [`@xaendar/core`](packages/core) | Runtime: `CustomElement`, the decorators, directives, queries and the template runtime. The signals live in `@xaendar/core/signals` |
+| [`@xaendar/core`](packages/core) | Runtime: `CustomElement`, the decorators, directives, queries and the template runtime. The signals live in `@xaendar/reactivity` |
+| [`@xaendar/reactivity`](packages/reactivity) | The signals, for the components and without them: `signal`, `computed`, `effect`, `watch`, `untracked` and `resource`, `debounced` and `throttled`, and the signals made from events, observables, streams and stores, read by calling them, on the TC39 `Signal`. |
 | [`@xaendar/signals`](packages/signals) | Signal polyfill based on the TC39 proposal, installed with `loadSignals()` |
 | [`@xaendar/di`](packages/di) | Dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots, a root per document (and per page on the server) |
-| [`@xaendar/router`](packages/router) | Router on the Navigation API, independent of core: routes as data (nested, lazy), the URL as signals (`params()`, `query()`, `data()`), `navigate` with hidden data, `force` and query handling, `<xd-router-outlet>` |
+| [`@xaendar/router`](packages/router) | Router on the Navigation API, independent of core: routes as data (nested, lazy), the URL as signals (`params()`, `query()`, `data()`), `navigate` with hidden data, `force` and query handling, `<xd-router-outlet>`, and the compiler extension (`@xaendar/router/compiler`) that completes and checks the targets of the links and warns about the table |
 | [`@xaendar/router-directives`](packages/router-directives) | `@@routerLink`, the link to a route of `@xaendar/router`: its `href` with the base and the query, the active class and `aria-current`, the options of a navigation, and `@@prefetch`, loading the page of a link before it is followed, on any element |
 | [`@xaendar/http`](packages/http) | `httpResource`, a resource fetching a request (JSON, `HttpError` for a failed status), and `HttpClient`, with interceptors given through DI; on the server it resolves URLs against the origin of the site, forwards the cookies of the page to it only, and transfers the responses to the browser |
-| [`@xaendar/i18n`](packages/i18n) | The locale as a signal (`locale`, `setLocale`) and formatters of numbers, currencies, percentages, dates, relative times, lists and plural forms over `Intl`, which follow it and are cached per locale and options. |
-| [`@xaendar/directives`](packages/directives) | Built-in directives: `@@animation`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet` |
+| [`@xaendar/i18n`](packages/i18n) | The locale as a signal (`locale`, `setLocale`) and formatters of numbers, currencies, percentages, dates, relative times, lists and plural forms over `Intl`, which follow it and are cached per locale and options, and the compiler extension (`@xaendar/i18n/compiler`) giving the templates the `i18n` attribute that marks their messages, translated by a build for each language or by one build that changes language in place (`startI18n`). |
+| [`@xaendar/directives`](packages/directives) | Built-in directives: `@@animation`, `@@sharedElement`, `@@virtualRows`, `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet` |
 | [`@xaendar/forms`](packages/forms) | `FormAssociatedDirective` (a component as a field of the native forms), `FormFieldDirective` (states, validators and errors, on native fields and components), the standard validators |
 | [`@xaendar/compiler`](packages/compiler) | Template lexer, parser, type-checker and code generator |
 | [`@xaendar/ssr`](packages/ssr) | Server rendering runtime: `renderToString` renders components to HTML with Declarative Shadow DOM, `loadServerDom()` (`@xaendar/ssr/dom`) provides the DOM on the server |
 | [`@xaendar/ssr-compiler`](packages/ssr-compiler) | Compiles templates into functions writing HTML on the server |
 | [`@xaendar/build-tools`](packages/build-tools) | Vite plugin that compiles templates and stylesheets and type-checks the project |
 | [`@xaendar/cli`](packages/cli) | The `xd` command line interface |
+| [`@xaendar/devtools`](packages/devtools) | The devtools `xd start` adds to the page, and the browser extension showing the same panel: component tree, signals, updates and what they cost, providers, hydration |
+| [`@xaendar/eslint-plugin`](packages/eslint-plugin) | ESLint rules for the mistakes with signals, effects and HTML that TypeScript accepts |
+| [`@xaendar/design-tokens`](packages/design-tokens) | Design tokens of a project built by Vite, with Xaendar or any other framework: linked to its pages, their names checked |
+| [`@xaendar/pwa`](packages/pwa) | An application built by Vite, with Xaendar or any other framework, usable offline and installable: a service worker storing the files of the build, updates the page is told of, the web app manifest checked |
+| [`@xaendar/storybook`](packages/storybook) | The components of a project in Storybook, one story per state: inputs changed from a panel, events logged, a reference page read from the sources |
 | [`@xaendar/language-core`](packages/language-core) | Language service features: diagnostics, completions, hover, go to definition, semantic tokens |
 | [`@xaendar/language-server`](packages/language-server) | LSP server for `.xd.component.html` templates |
 | [`@xaendar/vscode-client`](packages/vscode-client) | VS Code extension that runs the language server |
@@ -122,6 +128,12 @@ npm install --prefix src/docs   # the dependencies of the site
 (cd packages/cli && npm link)   # makes the xd command run the CLI from the sources
 npm start                       # http://localhost:4200
 ```
+
+## Security
+
+To report a vulnerability, use [GitHub's private form](https://github.com/Kaitenjo/xaendar/security/advisories/new), never a public issue.
+
+[`SECURITY.md`](SECURITY.md) lists the attacks we ran against the packages, what held, what we fixed and what stays with the application.
 
 ## License
 

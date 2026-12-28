@@ -1,5 +1,4 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
 
 /**
  * A member of a symbol of the API reference: its name and its signature, then its description and its examples,

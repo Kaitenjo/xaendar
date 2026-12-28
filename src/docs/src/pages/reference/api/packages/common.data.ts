@@ -1,5 +1,7 @@
+import { EARLY_HINTS } from '../../../tools/ssr/deployment/deployment.snippets';
+import { STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
 import type { ApiPackage } from '../api.data';
-import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
+import { ENTRIES, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
 /**
  * The symbols of `@xaendar/common`.
@@ -145,6 +147,34 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       usage: [{ key: 'keepingAPart', snippets: [SLICE] }]
     },
     {
+      name: 'negotiateLocale',
+      kind: 'function',
+      signature: 'function negotiateLocale(header: string | undefined, locales: readonly string[], fallback: string): string',
+      usage: [{ key: 'redirecting', snippets: [NEGOTIATE_LOCALE] }],
+      guides: ['tools/cli']
+    },
+    {
+      name: 'matchLocale',
+      kind: 'function',
+      signature: 'function matchLocale(tag: string, locales: readonly string[]): string | undefined',
+      members: [
+        { name: 'tag', group: 'parameters', signature: 'tag: string' },
+        { name: 'locales', group: 'parameters', signature: 'locales: readonly string[]' }
+      ],
+      usage: [{ key: 'matching', snippets: [MATCH_LOCALE] }],
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'getTextDirection',
+      kind: 'function',
+      signature: 'function getTextDirection(tag: string): \'ltr\' | \'rtl\'',
+      members: [
+        { name: 'tag', group: 'parameters', signature: 'tag: string' }
+      ],
+      usage: [{ key: 'matching', snippets: [MATCH_LOCALE] }],
+      guides: ['tools/internationalization']
+    },
+    {
       name: 'toSameOriginPath',
       kind: 'function',
       signature: 'function toSameOriginPath(url: string): string',
@@ -165,8 +195,9 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly links?: readonly PageLink[];
   readonly meta?: readonly PageMeta[];
   readonly jsonLd?: readonly unknown[];
+  readonly stream?: ReadableStream<string>;
 }`,
-      guides: ['tools/ssr/deployment']
+      guides: ['tools/ssr/deployment', 'tools/ssr/streaming']
     },
     {
       name: 'PageLink',
@@ -226,7 +257,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
     {
       name: 'toPageRequest',
       kind: 'function',
-      signature: 'function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure?: boolean): Request',
+      signature: 'function toPageRequest(url: string, headers: Readonly<Record<string, string | readonly string[] | undefined>>, secure?: boolean, signal?: AbortSignal): Request',
       guides: ['tools/ssr/deployment']
     },
     {
@@ -239,6 +270,23 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       kind: 'function',
       signature: 'function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string',
       usage: [{ key: 'serving', snippets: [FILL_PAGE_TEMPLATE] }],
+      guides: ['tools/ssr/deployment']
+    },
+    {
+      name: 'streamPageTemplate',
+      kind: 'function',
+      signature: 'function streamPageTemplate(template: string, outlet: string, page: RenderedPage): ReadableStream<Uint8Array<ArrayBuffer>>',
+      usage: [{ key: 'serving', snippets: [STREAM_SERVER] }],
+      guides: ['tools/ssr/streaming', 'tools/ssr/deployment']
+    },
+    {
+      name: 'getEarlyHints',
+      kind: 'function',
+      signature: 'function getEarlyHints(template: string): string[]',
+      members: [
+        { name: 'template', group: 'parameters', signature: 'template: string' }
+      ],
+      usage: [{ key: 'hints', snippets: [EARLY_HINTS] }],
       guides: ['tools/ssr/deployment']
     },
     {

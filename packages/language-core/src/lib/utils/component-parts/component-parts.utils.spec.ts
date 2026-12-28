@@ -1,4 +1,5 @@
-import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
+import { type ComponentOrDirectiveMetadata, createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { getComponentParts } from './component-parts.utils';
 
@@ -17,6 +18,18 @@ describe('getComponentParts', () => {
 
     text = '<button part="tab" part.selected="{on}"></button>';
     expect(getComponentParts(component('./tabs.html'), read)).toEqual({ names: ['tab', 'selected'] });
+  });
+
+  it('reads the parts of a template using the syntax of the compiler extensions, kept apart for each set of extensions', () => {
+    const read = (fileName: string) => (fileName.replaceAll('\\', '/').endsWith('/src/tabs/tabs.html') ? '@shout (name()) { <b part="loud"></b> } @other { <i part="quiet"></i> }' : undefined);
+    const registry = createRegistry([fakeExtension]);
+    const extended = getComponentParts(component('./tabs.html'), read, registry);
+
+    expect(extended).toEqual({ names: ['loud', 'quiet'] });
+    expect(getComponentParts(component('./tabs.html'), read, registry)).toBe(extended);
+    // The empty registry is no extension: the block is no syntax
+    expect(getComponentParts(component('./tabs.html'), read, createRegistry([]))).toBeUndefined();
+    expect(getComponentParts(component('./tabs.html'), read)).toBeUndefined();
   });
 
   it('knows no part of a template that cannot be read or parsed, nor of a directive', () => {

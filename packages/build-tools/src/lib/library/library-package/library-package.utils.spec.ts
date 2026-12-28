@@ -1,4 +1,5 @@
-import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
+import { createRegistry, type ComponentOrDirectiveMetadata } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -116,6 +117,13 @@ describe('createLibraryManifest()', () => {
     expect(plain.declarations['card#Card'].inputs).toEqual([{ name: 'size', type: 'boolean' }]);
   });
 
+  it('reads the parts of a template written with a compiler extension through its registry', () => {
+    writeFileSync(`${root}/src/card.html`, '@shout (name()) { <header part="header"></header> } @other { <p part="other"></p> }');
+    const card = { ...component('Card', 'boolean'), templateUrl: './card.html' } as ComponentOrDirectiveMetadata;
+
+    expect(createLibraryManifest({}, analysisOf([['card#Card', card]]), program, LIBRARY, '1.2.0', createRegistry([fakeExtension])).declarations['card#Card'].parts).toEqual({ names: ['header', 'other'] });
+  });
+
   it('describes the parts the template of a component exposes, read from its file', () => {
     writeFileSync(`${root}/src/card.html`, '<header part="header"></header><button part.selected="{on}"></button><p part="{kind}"></p>');
     const card = { ...component('Card', 'boolean'), templateUrl: './card.html' } as ComponentOrDirectiveMetadata;
@@ -213,6 +221,12 @@ describe('createLibraryPackageJson()', () => {
     });
   });
 
+  it('keeps the signals the library declares, which the compiler of the applications reads', () => {
+    const signals = { functions: ['store'] };
+
+    expect(createLibraryPackageJson({ name: '@acme/ui', xaendar: { signals } }, analysisOf([]), false, '1.2.0', NONE).xaendar).toEqual({ manifest: './xaendar-manifest.json', signals });
+  });
+
   it('keeps the peer dependencies on core and ssr a library declares at the exact version compiling it', () => {
     const source = { name: '@acme/ui', peerDependencies: { '@xaendar/core': '1.2.0', '@xaendar/ssr': '1.2.0' } };
 
@@ -265,13 +279,15 @@ describe('createLibraryPackageJson()', () => {
     expect(createLibraryPackageJson({ name: '@acme/ui', sideEffects: false }, analysis, false, '1.2.0', NONE).sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
   });
 
-  it('exports the declarations typing its elements in JSX and in Vue when the library defines elements', () => {
+  it('exports the declarations typing its elements in JSX and in Vue, and its Custom Elements Manifest, when the library defines elements', () => {
     const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([['card#Card', component('Card', 'number')]]), false, '1.2.0', NONE);
 
     expect(packageJson.exports).toMatchObject({
       './jsx': { types: './xaendar-jsx.d.ts' },
-      './vue': { types: './xaendar-vue.d.ts' }
+      './vue': { types: './xaendar-vue.d.ts' },
+      './custom-elements.json': './custom-elements.json'
     });
+    expect(packageJson.customElements).toBe('./custom-elements.json');
   });
 
   it('exports only the code of the browser of a library not rendering on the server', () => {
@@ -283,6 +299,7 @@ describe('createLibraryPackageJson()', () => {
       './package.json': './package.json',
       './xaendar-manifest.json': './xaendar-manifest.json'
     });
+    expect(packageJson).not.toHaveProperty('customElements');
     expect(packageJson.sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
     expect(packageJson.peerDependencies).toEqual({ '@xaendar/core': '^1.2.0' });
     expect(packageJson).not.toHaveProperty('peerDependenciesMeta');

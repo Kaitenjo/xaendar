@@ -224,10 +224,140 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The xaendar.manifest of the package.json of a library points outside the package, or is not a ./ path.
 - **Fix:** Point it at ./xaendar-manifest.json, as xd build writes it.
 
+### `Error: Cannot find the compiler extension ./tools/audit.js (compilerExtensions of xaendar.json), <path>/tools/audit.js: write the path of its module relative to the folder of xaendar.json, e.g. "./tools/compiler-extension.js"`
+
+- **Cause:** A path starting with `.` in `compilerExtensions` of xaendar.json that leads to no file (the module is not built yet, or the path is relative to another folder). The failure stops `xd start`, `build`, `test`, `preview` and `prerender` (the plugin loads the extensions when it starts), printed as an error with its stack.
+- **Fix:** Write the path of the built JavaScript module from the folder of xaendar.json, and build it before the command.
+
+### `Error: Cannot find the compiler extension @acme/shout (compilerExtensions of xaendar.json): install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" } (or list the path of a file, e.g. "./tools/compiler-extension.js")`
+
+- **Cause:** A package name in `compilerExtensions` that is not installed (from the folder of xaendar.json), or whose package.json has no `xaendar.compilerExtension`.
+- **Fix:** Install the package, or declare its module in its package.json (`"xaendar": { "compilerExtension": "./dist/compiler.js" }`), or list a file instead.
+
+### `Error: The compiler extension of @acme/shout, ../compiler.js, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`
+
+- **Cause:** The `xaendar.compilerExtension` of the package.json of a dependency (or of a package listed) is not a `./` path inside the package: it leads out of it, or is absolute.
+- **Fix:** Write it as a path of a file of the package, `./dist/compiler.js`. If the package is someone else's, report it, or list a file of the project in `compilerExtensions`.
+
+### `Error: Cannot find the compiler extension of @acme/shout, <path>/node_modules/@acme/shout/dist/compiler.js: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`
+
+- **Cause:** The file `xaendar.compilerExtension` names does not exist: the package was not built before it is used (a workspace package), or the path is wrong.
+- **Fix:** Build the package, or fix the path.
+
+### `Error: The compiler extension "@acme/shout" is provided twice, by ./tools/shout.js (compilerExtensions of xaendar.json), <path>, and by @acme/shout (dependency), <path>: list or install it once`
+
+- **Cause:** Two modules export an extension with the same name: one listed in xaendar.json (by a path) and the one of a dependency, or the same extension from two packages. A name listed by package and installed is loaded once, not an error.
+- **Fix:** Remove one of them: list the extension once, or let the dependency provide it.
+
+### `Error: Cannot load the compiler extension of @acme/shout (dependency), <path>: Extension "@acme/shout" is written for the API 2 of the compiler, which provides the API 1: update the extension, or the compiler`
+
+- **Cause:** The extension declares an `apiVersion` other than the `EXTENSION_API_VERSION` of the compiler installed (`defineExtension` throws as the module is imported). The prefix `Cannot load the compiler extension of …` wraps any error the module throws, or fails to import (a missing dependency of the extension, a syntax error).
+- **Fix:** Update the extension or the compiler so that they share the version of the API; for another error, fix what the message after the colon says.
+
+### `Error: The compiler extension of @acme/shout (dependency), <path>, exports none: export default defineExtension({ name: '@acme/fake', apiVersion: EXTENSION_API_VERSION, … }), or an array of them`
+
+- **Cause:** The module the package declares has no default export (nor an `extensions` export): the path points to another file, or the export is named.
+- **Fix:** Default-export what `defineExtension` returns, or an array of them.
+
+### `Error: The compiler extension of @acme/shout (dependency), <path>, is not valid: Extension "@acme/shout" registers the node "shout" without a type-check: add typeCheck.shout`
+
+- **Cause:** The registry of an extension is rejected: `…is not valid: <reason>` names the one extension. The reasons: a node without a parser (`without a parser: declare a block of this kind in lexer.blocks, or add parser.<kind>`), a type-check (`add typeCheck.<kind>`) or a generator for the browser (`add clientGenerator.<kind>`); a keyword that is not lower case letters or that the compiler uses (`@if`, `@for`, `@else`…: name it `@myif`); an attribute name that is not lower case letters, digits and `-` or that the compiler uses (`class`, `style`, `part`, `attr`, `is`); a block reading a lexer state it does not declare (`add it to lexer.states`); a state named with a colon; `runtimeImports` without a module; an object that is no extension (no `name` or `apiVersion`).
+- **Fix:** Do what the message says. Every kind of node needs a parser (a declared block, or `parser.<kind>`), `typeCheck.<kind>`, `clientGenerator.<kind>` and `serverGenerator.<kind>`.
+
+### `Error: The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: '@acme/links', name: 'LinkDirective', check(argument, context) { … } }]`
+
+- **Cause:** An entry of `directives` lacks `module` or `name`. Told the same way: `directives` that is not a list, an entry with neither `check` nor `editor` (`with nothing`), a `check` that is not a function, a directive described twice.
+- **Fix:** One entry per directive: the package the templates import it from, the name of its class, and a `check`, an `editor` or both.
+
+### `Error: The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: 'error' }); }`
+
+- **Cause:** `checkModule` is not a function, or `checkModuleImports` is given without it. `gives checkModuleImports that is not a list of modules` is the list itself being wrong.
+- **Fix:** Write the function; list in `checkModuleImports` the modules a script imports to be checked, or leave it out.
+
+### `Error: The signals of @acme/store, xaendar.signals of its package.json, are not an object: write the names the module exports, e.g. { "functions": ["store"], "types": ["Store"] }`
+
+- **Cause:** A dependency declares `xaendar.signals` with another shape: a list, `functions` or `types` not a list of names (`have "functions" that is not a list of names`), no name (`name nothing`). `signalModules` of an extension is checked alike (`declares signals of no module` when `module` is missing).
+- **Fix:** `"signals": { "functions": ["store"], "types": ["Store"] }`, the names of the exports of the main entry.
+
+### `The compiler extension "@acme/icons" failed while checking the module: <message>`
+
+- **Cause:** The `checkModule` of an extension threw on a script; a `check` of `directives` says `failed while checking the arguments of a directive`. A mistake of the extension: the build fails, the editor logs it and goes on without.
+- **Fix:** Update or report the extension; one the project writes tells a problem with `context.report()`, never a throw.
+
+### `Error: The compiler extensions of the project cannot be used together: Extension "@acme/other" declares the keyword @shout, which the extension "@acme/shout" declares already: a keyword belongs to one extension`
+
+- **Cause:** Each extension is valid alone, but two of the project clash: the same keyword (`declares the keyword @shout, which … declares already`) or the same reserved attribute (`reserves the attribute "audit", which the extension … reserves already: an attribute belongs to one extension`).
+- **Fix:** Remove one of the extensions, or rename the keyword or the attribute of the one the project writes.
+
+### `Error: Extension "@acme/shout" registers the node "shout" without a generator for the server: add serverGenerator.shout, or the template cannot be rendered on the server`
+
+- **Cause:** A project rendering on the server (`ssr`) compiles a template for the server with an extension whose node kind has a client generator and no server one: the registry checks the server stage only when the server generator is built.
+- **Fix:** Add `serverGenerator.<kind>`, keeping the names and the scopes of the functions the browser's generator writes.
+
 ### `Selector "ui-card" of component "CardComponent" - <path> is already used by a component of @acme/ui. Custom element names must be unique.`
 
 - **Cause:** A component of the project declares a selector that a compiled library it depends on defines, also one the library uses without exporting it. With xd build of a library, the compiled libraries are the ones its package.json depends on and the builds of the libraries of the workspace it depends on. A directive gets the same message, ending with Directive selectors must be unique.
 - **Fix:** Rename the selector, ideally with a prefix of the project.
+
+### `The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n`
+
+- **Cause:** The `i18n` option of `xaendarPlugin()` (`{ locale, catalog, missing }`) in a project that does not load the compiler extension of `@xaendar/i18n` (it is not in the dependencies of its `package.json`). The same check on the options of another extension reads `The options of the compiler extension "@acme/ext" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`.
+- **Fix:** Install `@xaendar/i18n` (or the package of the extension), or remove the option.
+
+### `Error: Extension "@acme/shout" gives a module transform that is not a function: write transformModule(module, context) { return undefined; }`
+
+- **Cause:** A compiler extension whose `transformModule` is not a function (the registry checks it when the project loads its extensions, as it does `transform`).
+- **Fix:** Write `transformModule(module, context) { … }` returning `{ code, map? }`, or `undefined` for a module it leaves alone.
+
+### `<file>.ts [Ln 3, Col 14] - msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: 'greeting' })`Hello, ${name}!`, never call it with a string nor use it as a value`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin given, a module imports `msg` from `@xaendar/i18n` and uses it as a function of a string (`msg('Hello')`), as a value (`const t = msg`) or with no text. The build reads the messages of the code without running it, so each `msg` is a tag of a template literal, or the call `msg({ … })` of one.
+- **Fix:** Write the text as a template literal: `` msg`Hello, ${name}!` ``.
+
+### `<file>.ts [Ln 3, Col 14] - A msg has no text to translate: write the words of the message in its template literal, e.g. msg`Hello, ${name}!`; a template literal of an interpolation only is the value itself`
+
+- **Cause:** A `msg` whose template literal has only interpolations, or nothing (`` msg`${count}` ``): there is nothing to translate.
+- **Fix:** Write the words of the message around the interpolations, or use the value alone.
+
+### `<file>.ts [Ln 3, Col 14] - A msg is written inside the interpolation of another: its text is part of the message of the outer one. Write the inner message in a variable first: const unit = msg`km`; msg`${unit}``
+
+- **Cause:** A `msg` inside the `${…}` of another `msg`.
+- **Fix:** Write the inner message in a variable first, as the error says.
+
+### `<file>.ts [Ln 3, Col 14] - The option id of msg is a text written in the code, 'like this', not a variable or an expression: the build reads it without running the code, as in msg({ id: 'greeting' })`Hello`
+
+- **Cause:** The options of `msg` (`id`, `meaning`, `description`) are read without running the code: each is a string literal, in an object literal with no spread, shorthand, method or computed name. Other errors of the same kind: `msg reads no option "x": its options are id, meaning, description`, `The option id of msg is written more than once`, `The option id of msg is an empty text: give it one, or leave it out`, `"a b" is not a valid id of a message: write it with letters, digits and _ . : - only`.
+- **Fix:** Write the option as a text in the code.
+
+### `<file>.ts [Ln 3, Col 14] - No translation of the message "greeting" in the catalog of "it": its text stays the one of the code. Add "greeting": "Hello" to it, translated`
+
+- **Cause:** The catalog of the `i18n` option has no translation for a message of the code (a warning by default, an error with `missing: 'error'`; the text of the code stays). The invalid translation of a message of the code is always an error, as for a template: `The translation of the message "greeting" in the catalog of "it" is not valid:` followed by the problems.
+- **Fix:** Add the translation to the catalog, with the same placeholders (`{name}`) as the message, or choose another `missing`.
+
+### `` This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…` ``
+
+- **Cause:** With "mode": "runtime". A warning: a msg in a constant of a module, or in a static field, keeps the text of the language the module was loaded in. A msg in a field of an instance has the same problem and is not reported.
+- **Fix:** Write a function, a getter or a computed evaluating the msg, and read it in the template.
+
+### `Cannot read locale/messages.it.json: The message "greeting" is not valid at column 27: …`
+
+- **Cause:** With "mode": "runtime". A translation of a catalog does not follow the format of the catalogs: a plural not closed, an element written by its tag (<b>) and not by its number (<1>). The build and the dev server stop, since the whole catalog is compiled.
+- **Fix:** Correct the text at the column given. xd extract-i18n checks every translation of the catalogs.
+
+### `virtual:xaendar-i18n, which <file> imports, holds the languages of a project speaking them all in one build: write "mode": "runtime" in the i18n section of its xaendar.json`
+
+- **Cause:** A module imports virtual:xaendar-i18n in a project without the i18n section, or whose mode is build: a build in one language has no catalogs to load.
+- **Fix:** Set "mode": "runtime" in the section, or remove the import and startI18n(). A project driving Vite itself gives mode: 'runtime' in the i18n option of xaendarPlugin().
+
+### `` The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, `npm install @xaendar/i18n` ``
+
+- **Cause:** The version of @xaendar/i18n installed in the project is older than the runtime mode.
+- **Fix:** Update @xaendar/i18n with the other packages: npm install @xaendar/i18n@latest.
+
+### `The base of the project, "./", is relative: each language is served below its own path, give base of vite.config.ts a path (/) or a URL, or set "url": "none" in the i18n section of xaendar.json`
+
+- **Cause:** With mode: 'runtime' and url: 'prefix', in a project whose vite.config.ts uses xaendarPlugin() directly (xd build says the same in its own words): the paths of the languages, /en/ and /it/, need a base that is a path.
+- **Fix:** Set base: '/' (or the path or URL the application is served from), or give every language the same URLs with url: 'none'.
 
 ## CLI
 
@@ -291,6 +421,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A field of xaendar.json the commands read holds a value of another type: here a route where a list of routes is expected. The message names the field, with its object (ssr.prerender, libs["@acme/ui"].root), and what it holds.
 - **Fix:** Give the field a value of its type: "prerender": ["/about"], or true for the route table of the entry.
 
+### `✖  Invalid compilerExtensions in <path>: expected an array of the names of packages or of paths starting with "." that are not empty, as ["@acme/xaendar-forms", "./tools/compiler.js"].`
+
+- **Cause:** The `compilerExtensions` of xaendar.json is not a list of non-empty strings (a string instead of an array, an empty name, a number).
+- **Fix:** Write a list of names of packages and of paths starting with a dot: `"compilerExtensions": ["@acme/shout", "./tools/audit.js"]`.
+
 ### `✖  Invalid libs["@acme/ui"].entries["./testing"] in <path>: expected src/testing.ts or src/testing/index.ts, where the paths of tsconfig.json lead @acme/ui/testing in the projects of the workspace.`
 
 - **Cause:** A secondary entry of a library in libs of xaendar.json whose module is not <path>.ts or <path>/index.ts in the folder of the entry ("./testing": "src/harnesses/index.ts"), nor, for a path ending in .js, the .ts module TypeScript finds in its place (src/testing.ts for ./testing.js): the paths of tsconfig.json lead @acme/ui/* to that folder (to the build for the libraries depending on it), so the type check, the editor and the @import of the templates would not find it, though the dev server would.
@@ -335,6 +470,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** xd build or xd prerender with an ssr.outDir holding the outDir of the Vite configuration ("outDir": "dist" with the browser in dist/client): the build of the server empties its folder, which would remove the build of the browser. Nothing is built.
 - **Fix:** Give ssr.outDir a folder of its own, dist/server by default.
+
+### `✖  The folder of the build of the server, <path>/src, holds the sources of the project, <path>/src, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`
+
+- **Cause:** xd build or xd prerender with an ssr.outDir holding the project, the root of Vite, its public folder, the entry of the server or any other TypeScript file ("outDir": "src"): the build of the server empties its folder, which would delete the sources. Nothing is built.
+- **Fix:** Give ssr.outDir a folder of its own, dist/server by default. A folder outside of the project is allowed, and is not emptied.
 
 ### `✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.`
 
@@ -430,3 +570,198 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 - **Cause:** `styles` inside an entry of `libs`.
 - **Fix:** Remove it: list the shared stylesheet in the `styleUrl` of the components of the library, or `@use` it in Sass. The project's `styles` never reach the components of a library.
+
+### `✖  Invalid i18n.locales["it"] in <path>: expected a path inside the folder of the project, as "locale/messages.it.json", not "../it.json".`
+
+- **Cause:** The `i18n` section of xaendar.json (`sourceLocale` required, `locales` the catalog of each other language, `source` the catalog of the messages, `missing`) holds something wrong, checked before any command reads the file: a key of `locales` that is not a language tag (`it_IT`), is the source language or is written twice once canonicalised (`pt-br` and `pt-BR`), a catalog that is not a `.json` path inside the folder of the project, two languages sharing a file, a `missing` that is not `error`, `warning` or `ignore`, or an unknown key (`Invalid i18n.other in <path>: expected one of sourceLocale, locales, source, missing, mode, url.`).
+- **Fix:** `"i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } }`: a valid tag, different from `sourceLocale`, and a file of its own for each language.
+
+### `✖  <path>/xaendar.json has no i18n section: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.`
+
+- **Cause:** `xd extract-i18n` or `xd import-i18n` in a project whose xaendar.json has no `i18n` section. (`✖  No xaendar.json found: run the command inside a project.` is the same outside of any project.)
+- **Fix:** Add the section with the language of the messages and the catalog of each language to translate into.
+
+### `✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".`
+
+- **Cause:** `xd extract-i18n` or `xd import-i18n` in a project that does not depend on `@xaendar/i18n`: the CLI loads the compiler extension of the project (its `@xaendar/i18n/compiler`), it has no copy of its own. `Cannot load @xaendar/i18n, <file>: …` is the module failing to load.
+- **Fix:** Install the package, from the folder of the project (or of the workspace), and run the command again.
+
+### `✖  <file> is not a catalog: expected a JSON object of the id of each message and its translation, as { "home.title": "Ciao" }.`
+
+- **Cause:** A catalog of `i18n` (the source one or the one of a language) that is not JSON (`Cannot read <file>: …`), is not an object, or holds a translation that is not a string (`… the translation of "<id>" is not a string`). A catalog that does not exist yet is an empty one.
+- **Fix:** Write it as an object of strings, or delete the file so that `xd extract-i18n` writes it again.
+
+### `<file>:<line>: error: The translation of "home.title" is not valid (unknown-placeholder, column 8): …`
+
+- **Cause:** `xd extract-i18n` (or `xd import-i18n`, which then leaves the translation out) found a translation that does not match its message: it writes a placeholder or an element the message does not have, leaves out one the message has, has a syntax error in the format of the catalogs, or a plural or select that does not fit. Always an error, whatever `missing` says. The line is the one of the id in the catalog.
+- **Fix:** Correct the translation as the message says (the kinds are the ones of `checkTranslation`: see references/api/i18n.md).
+
+### `<file>: warning: No translation of "home.title": Hello, {user_name}!`
+
+- **Cause:** The catalog of a language has no translation (absent or empty) for a message of the project: a warning, an error with `"missing": "error"` in the `i18n` section, nothing with `"ignore"`. Also `"old" is no longer a message of the project`: a translation of a message the project does not have any more.
+- **Fix:** Translate the message; remove the old ones with `xd extract-i18n --clean`.
+
+### `✖  2 errors: nothing was written, since the catalog would miss messages`
+
+- **Cause:** `xd extract-i18n` could not read a template or a module (a template error, a `msg` misused, a marker that is not valid), or two different messages share an id (`The id "home.title" is used by different messages`): printed above as `<file>:<line>: error: …`. Nothing is written, and `--clean` removes nothing, so that no translation is lost.
+- **Fix:** Fix what is printed above, or give the messages of the clash different ids.
+
+### `<file>: error: Out of date: run xd extract-i18n to update it`
+
+- **Cause:** `xd extract-i18n --check` (which writes nothing) found the catalog of the source language, an XLIFF file (`run xd extract-i18n --format xliff`) or, with `--clean`, a catalog holding translations of messages the project no longer has, different from what the command would write. Exit code `1`.
+- **Fix:** Run the command without `--check`, and commit the files.
+
+### `<file>: error: "xx" is not one of the languages of the project (it, pt-BR): add it to i18n.locales of xaendar.json, or give another language with --locale`
+
+- **Cause:** `xd import-i18n` of a file whose `trgLang` is not a key of `locales`. Other messages of the command, each with the file: `The file has no valid trgLang … give it with --locale`, `Not an XLIFF 2.0 file` (a 1.2 file says so), `"<id>" is not a message of the project: skipped` and `The source of "<id>" is no longer "…"` (warnings), `"it_IT" is not a language tag` and `<file> holds no message: run xd extract-i18n first`.
+- **Fix:** Add the language to `locales`, or pass `--locale it`; ask for XLIFF 2.0 files (XLIFF 1.2 is not read).
+
+### `✖  --locale de: de is not a language of the project, whose xaendar.json builds en, it.`
+
+- **Cause:** `xd build`, `xd prerender` or `xd start` with a `--locale` that is neither the `sourceLocale` nor a key of `locales` of the `i18n` section (the tag is read in any case, `IT` is `it`). Nothing is built.
+- **Fix:** Give one of the languages listed, or add the language to `locales`.
+
+### `✖  --locale it: xaendar.json has no i18n section, so the project is built in no language: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.`
+
+- **Cause:** `--locale` given to `xd build`, `xd prerender` or `xd start` in a project without the `i18n` section (`served in no language` for `xd start`).
+- **Fix:** Add the section, or leave `--locale` out.
+
+### `✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.`
+
+- **Cause:** `xd build --locale it` in a workspace (`libs` in xaendar.json): a library is built once, whatever the languages of an application.
+- **Fix:** Build the libraries without `--locale`.
+
+### `✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.`
+
+- **Cause:** A project with the `i18n` section whose build folder is the project itself or outside of it: each language is built into `<folder>/<locale>`, which would write into the project. With `ssr`, `The folders of the build of the browser, <path>, and of the server, <path>, share no folder of the project` is the same check on `outDir` of Vite and `ssr.outDir`.
+- **Fix:** Use folders of a common folder of the project, as `dist/client` and `dist/server` (the defaults of `xd new --ssr`).
+
+### `✖  The base of the project, "./", is relative: with i18n each language is served below its own path, give base of vite.config.ts a path (/) or a URL.`
+
+- **Cause:** A project with the `i18n` section whose `base` of `vite.config.ts` is relative (`./`, empty): the base of each language is the one of the project followed by its tag, which needs a path or a URL.
+- **Fix:** Set `base: '/'` (or the path or URL the application is served from).
+
+### `The i18n option of the plugin has the locale "x y", which is not a language tag (a BCP 47 tag, such as "it" or "pt-BR")`
+
+- **Cause:** The `i18n` option of `xaendarPlugin()` with a `locale` that is not a BCP 47 tag, in a project driving Vite directly (`xd build` passes the canonical tag of `xaendar.json`).
+- **Fix:** Give a tag such as `it` or `pt-BR`.
+
+### `✖  Cannot prerender it: <message>`
+
+- **Cause:** `xd prerender` runs each language in a process of its own and could not start the one of that language; a language failing prints its own error and the command stops there, with the exit code `1`, the languages after it not prerendered.
+- **Fix:** Fix the error printed above, then run `xd prerender`, or `xd prerender --locale <tag>` for that language.
+
+### `✖  --locale it: the project speaks every language in one build ("mode": "runtime" in the i18n section of xaendar.json): run the command without --locale.`
+
+- **Cause:** xd build, xd prerender or xd start with --locale in a project in the runtime mode, which has no build of one language.
+- **Fix:** Run the command without --locale; open /it/ to see a language.
+
+### `✖  Invalid i18n.url in <path>: expected left out unless i18n.mode is "runtime": the builds of each language are always served below its prefix.`
+
+- **Cause:** The i18n section has url without "mode": "runtime". A value of url other than "prefix" and "none", and one of mode other than "build" and "runtime", are refused with the same words.
+- **Fix:** Remove url, or add "mode": "runtime".
+
+### `error: option '--i18n [mode]' argument 'my-app' is invalid. Give build (a build for each language) or runtime (one build holding every language), or write the name of the project before the option: xd new my-app --i18n.`
+
+- **Cause:** xd new --i18n my-app: the word after --i18n is read as its mode.
+- **Fix:** Write the name first: xd new my-app --i18n, or xd new my-app --i18n runtime.
+
+### `"/users/new": never reached, the route "/users/:id" before it matches every path it would`
+
+- **Cause:** A warning of `xd build` and `xd start` on a table written with `defineRoutes` (`src/app.routes.ts [Ln 5, Col 11]`), with the rules of `checkRoutes`. The others: `"/users/:name": the same path as a route before it, which always matches first`; `"/docs/**/intro": the segments after "**" are never read, "**" takes the rest of the path`; `"/old/:id": its redirectTo "/users/:user" reads ":user", which its path does not give`.
+- **Fix:** Move the specific route before the general one (or give the general one a `canMatch`), remove the duplicate, end the path at `**`, name in `redirectTo` the parameters of the path.
+
+### `Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?`
+
+- **Cause:** A `var()` without a second value reads a custom property no stylesheet declares and no template or script gives a value to. The name most like it is suggested when there is one.
+- **Fix:** Write the name as it is declared, declare it, or give `var()` a second value when it may be missing.
+
+### `Nothing declares --app-acent: var() always gives its other value. Did you mean --app-accent?`
+
+- **Cause:** A `var()` with a second value reads a name nothing declares, almost the one of a design token: the second value hides the mistake.
+- **Fix:** Write the name of the token.
+
+### `Nothing reads --app-acent: the value given to it has no effect. Did you mean --app-accent?`
+
+- **Cause:** A template (`style.--app-acent`) or a script (`setProperty`) gives a value to a name no stylesheet reads, almost the one of a design token.
+- **Fix:** Write the name of the token.
+
+### `--app-bg has a value only under .dark: elsewhere the declarations reading it have no effect. Declare it in :root too.`
+
+- **Cause:** A token is declared for a theme alone, while the other tokens of that theme have a value out of it too, and a `var()` without a second value reads it.
+- **Fix:** Declare it in `:root` too.
+
+### `--app-bg is registered as a color with @property: its light-dark() is chosen where it is declared, so a part of the page with another color-scheme keeps the color of the page. Remove the @property, or declare the two colors in the rules of each theme.`
+
+- **Cause:** A custom property registered as a `<color>` is computed on the element declaring it: what is inherited is one color, no longer the choice between two.
+- **Fix:** Remove the `@property`, unless the token is animated; else declare a color for each theme.
+
+### `Cannot find src/token.css, which the design tokens list: write the path of a stylesheet from <path>, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.`
+
+- **Cause:** An entry of `tokens` is neither a file of the project nor one an installed package exports.
+- **Fix:** Correct the path, which starts from the folder of `xaendar.json`, or install the package.
+
+### `@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.`
+
+- **Cause:** The project uses a library publishing design tokens, but neither `tokens` nor an import names its stylesheet, and the project does not declare all of them itself.
+- **Fix:** Add the stylesheet to `tokens`, or give every token of the library a value of yours.
+
+### `Cannot find <path>, which the tokens of the library @acme/ui list: write the path of a stylesheet from its folder, as src/tokens.css.`
+
+- **Cause:** An entry of `tokens` of a library, in `libs`, leads to no file.
+- **Fix:** Correct the path, which starts from the `root` of the library.
+
+### `The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.`
+
+- **Cause:** A stylesheet of the tokens of a library names a file with a relative `url()`. The package holds the stylesheet alone.
+- **Fix:** Write the content in a `data:` URL, or an absolute URL.
+
+### `✖  No xaendar.json found: run xd add pwa inside a project.`
+
+- **Cause:** xd add pwa outside of any project: no folder from the current one up holds an xaendar.json.
+- **Fix:** Go to the folder of the project and run it again.
+
+### `✖  <path>/xaendar.json has "pwa" already.`
+
+- **Cause:** xd add pwa in a project that has a service worker already, or gave it up with `"remove": true`.
+- **Fix:** Edit `pwa` in `xaendar.json`.
+
+### `[pwa] Browsers will not offer to install the application, because of manifest.webmanifest: its icon "icon-192.png" does not exist: add it to the public folder`
+
+- **Cause:** The web app manifest lacks something browsers ask for: a name, a `start_url`, a `display` of an application, icons of 192 and 512 pixels. Each line of the message names one. The application works, offline too, but is not installed.
+- **Fix:** Add what the message names: for an icon, the file in the public folder and its entry in `icons`.
+
+### `[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "exclude" if the application can do without it offline.`
+
+- **Cause:** The service worker stores every file of the build, and this one is over 2 MB.
+- **Fix:** Add its path to `exclude` of `pwa` in `xaendar.json`, or leave it when the application needs it offline.
+
+### `Cannot find offline.html, the "offline" page of the plugin pwa, in <path>: write it in the public folder.`
+
+- **Cause:** `offline` of `pwa` names a page the build does not have.
+- **Fix:** Write the file in the public folder, or correct the name.
+
+### `The "offline" page of the plugin pwa is for the pages of the server ("pages": "network"): the ones of the application open without the network.`
+
+- **Cause:** `offline` in a project rendered in the browser, whose pages open without the network: the page would never be shown.
+- **Fix:** Remove `offline`.
+
+### `Cannot find <path>, the "worker" of the plugin pwa: write its path from <path>, the root of Vite.`
+
+- **Cause:** `worker` of `pwa` names a module that does not exist.
+- **Fix:** Correct the path, which starts from the folder of `xaendar.json`, or from the root of Vite for the plugin used alone. Without `worker`, `src/service-worker.ts` is used when there is one.
+
+### `The plugin pwa needs an index.html in the build for "pages": "shell", which <path> does not have: use "network" for pages the server answers.`
+
+- **Cause:** The plugin used outside of the CLI with `pages: 'shell'`, in a build without pages.
+- **Fix:** Write `pages: 'network'`, or leave the option out.
+
+### `✖  No xaendar.json found: run xd add storybook inside a project.`
+
+- **Cause:** xd add storybook outside of any project: no folder from the current one up holds an xaendar.json.
+- **Fix:** Go to the folder of the project and run it again.
+
+### `✖  The project has Storybook already: <path>/.storybook exists.`
+
+- **Cause:** xd add storybook in a project with a `.storybook` folder.
+- **Fix:** Edit its `main.ts`: `framework: '@xaendar/storybook'`, once the package is installed.

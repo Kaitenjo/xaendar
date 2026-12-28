@@ -1,0 +1,183 @@
+import { toModelChangeEvent } from '@xaendar/internals';
+import type { ElementWrapper } from '../../types/element-wrapper.type';
+import type { GeneratedModule } from '../../types/generated-module.type';
+import { toAccess, toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.utils';
+
+/**
+ * The version of Angular whose format of the libraries the directives are written in: the first one they support.
+ */
+const ANGULAR_VERSION = '18.0.0';
+
+/**
+ * The code the Angular directives of the elements share.
+ */
+export const ANGULAR_RUNTIME: GeneratedModule = {
+  js: `/**
+ * Gives the output of an event of an element: what subscribes to it listens to the event.
+ */
+export function outputOf(element, name) {
+  return {
+    subscribe(callback) {
+      element.addEventListener(name, callback);
+      return { unsubscribe: () => element.removeEventListener(name, callback) };
+    }
+  };
+}
+
+/**
+ * Calls a function with each value a model of an element changes to. Angular listens to the event of the element beside
+ * the output of the directive named like it: the event stops here, so that a template gets the value once.
+ */
+export function onChange(element, name, callback) {
+  element.addEventListener(name, event => {
+    event.stopImmediatePropagation();
+    // Not the one of a nested element, which bubbles when its model says so
+    event.target === element && callback(event.detail);
+  });
+}
+`,
+  dts: `import type { OutputRef } from '@angular/core';
+
+export declare function outputOf<Value>(element: HTMLElement, name: string): OutputRef<Value>;
+export declare function onChange<Value>(element: HTMLElement, name: string, callback: (value: Value) => void): void;
+`
+};
+
+/**
+ * Writes the Angular directive of an element, matching its tag: its inputs assign the properties of the element, a
+ * model is an input and an output, so that a template binds both with `[(value)]`, and the model `value`, or `checked`,
+ * is the value of the element for the forms of Angular (`ngModel`, `formControl`). The children of the tag stay the
+ * ones of the element, in its slots.
+ *
+ * N.B. Deliberate: the directive is written in the format Angular publishes its libraries in (the partial declarations
+ * of `ɵɵngDeclareDirective`), which the compiler of every later version links, so that the build of a library needs
+ * neither Angular nor its compiler. The events that are not of a model are outputs in the types only: Angular already
+ * listens to the event of the element, and an output of the same name would call the template twice.
+ *
+ * @param wrapper - The element.
+ * @returns The module of the directive.
+ */
+export function createAngularDirective(wrapper: ElementWrapper): GeneratedModule {
+  return { js: writeDirective(wrapper), dts: writeDeclarations(wrapper) };
+}
+
+/**
+ * Writes the code of the directive of an element.
+ *
+ * @param wrapper - The element.
+ * @returns The JavaScript.
+ */
+function writeDirective({ selector, name, inputs, events, form, formEmpty }: ElementWrapper): string {
+  const models = inputs.filter(({ change }) => change !== undefined);
+  const runtime = [...(models.length ? ['onChange'] : []), ...(events.length ? ['outputOf'] : [])];
+  const lines = [
+    'import * as i0 from \'@angular/core\';',
+    ...(form ? ['import * as i1 from \'@angular/forms\';'] : []),
+    `import '#xaendar-elements/${selector}';`,
+    ...(runtime.length ? [`import { ${runtime.join(', ')} } from './runtime.js';`] : []),
+    '',
+    `export class ${name} {`,
+    '  nativeElement = i0.inject(i0.ElementRef).nativeElement;'
+  ];
+  for (const model of models) {
+    lines.push(`  ${toKey(toModelChangeEvent(model.name))} = new i0.EventEmitter();`);
+  }
+
+  if (models.length) {
+    lines.push('', '  constructor() {');
+    for (const model of models) {
+      const output = `this${toAccess(toModelChangeEvent(model.name))}`;
+      lines.push(`    onChange(this.nativeElement, ${JSON.stringify(model.change)}, value => ${model === form ? `{\n      this._changed?.(value);\n      ${output}.emit(value);\n    }` : `${output}.emit(value)`});`);
+    }
+
+    lines.push('  }');
+  }
+
+  for (const input of inputs) {
+    lines.push('', `  set ${toKey(input.name)}(value) {`, `    this.nativeElement${toAccess(input.name)} = ${input.boolean ? 'value === \'\' || value' : 'value'};`, '  }');
+  }
+
+  for (const event of events) {
+    lines.push('', `  get ${toKey(event.name)}() {`, `    return outputOf(this.nativeElement, ${JSON.stringify(event.name)});`, '  }');
+  }
+
+  if (form) {
+    lines.push(
+      '', '  writeValue(value) {', `    this.nativeElement.${form.name} = ${formEmpty === undefined ? 'value' : `value ?? ${formEmpty}`};`, '  }',
+      '', '  registerOnChange(callback) {', '    this._changed = callback;', '  }',
+      '', '  registerOnTouched(callback) {', '    this.nativeElement.addEventListener(\'focusout\', callback);', '  }'
+    );
+    if (inputs.some(input => input.name === 'disabled')) {
+      lines.push('', '  setDisabledState(disabled) {', '    this.nativeElement.disabled = disabled;', '  }');
+    }
+  }
+
+  const metadata = [
+    'minVersion: "14.0.0"',
+    `version: "${ANGULAR_VERSION}"`,
+    `type: ${name}`,
+    'isStandalone: true',
+    `selector: ${JSON.stringify(selector)}`,
+    ...(inputs.length ? [`inputs: { ${inputs.map(input => `${toKey(input.name)}: ${JSON.stringify(input.name)}`).join(', ')} }`] : []),
+    ...(models.length ? [`outputs: { ${models.map(model => toModelChangeEvent(model.name)).map(output => `${toKey(output)}: ${JSON.stringify(output)}`).join(', ')} }`] : []),
+    ...(form ? [`providers: [{ provide: i1.NG_VALUE_ACCESSOR, useExisting: i0.forwardRef(() => ${name}), multi: true }]`] : []),
+    'ngImport: i0'
+  ];
+  lines.push(
+    '',
+    `  static ɵfac = i0.ɵɵngDeclareFactory({ minVersion: "12.0.0", version: "${ANGULAR_VERSION}", ngImport: i0, type: ${name}, deps: [], target: i0.ɵɵFactoryTarget.Directive });`,
+    `  static ɵdir = i0.ɵɵngDeclareDirective({ ${metadata.join(', ')} });`,
+    '}',
+    ''
+  );
+  return lines.join('\n');
+}
+
+/**
+ * Writes the declarations of the directive of an element, which the compiler of Angular checks the templates with.
+ *
+ * @param wrapper - The element.
+ * @returns The declarations.
+ */
+function writeDeclarations({ selector, className, module, type, name, doc, inputs, events, form }: ElementWrapper): string {
+  const models = inputs.filter(({ change }) => change !== undefined);
+  const valueOf = (input: string) => `types.InputValue<${type}, ${JSON.stringify(input)}>`;
+  const lines = [
+    'import type * as i0 from \'@angular/core\';',
+    ...(form ? ['import type * as i1 from \'@angular/forms\';'] : []),
+    `import type { ${className} as _Element } from '../../${module}.js';`,
+    'import type * as types from \'../types.js\';',
+    '',
+    `${writeDoc(doc)}export declare class ${name}${form ? ' implements i1.ControlValueAccessor' : ''} {`,
+    '  /**\n   * The element.\n   */',
+    `  readonly nativeElement: ${type};`
+  ];
+  for (const input of inputs) {
+    lines.push(`${writeDoc(input.doc, '  ')}  set ${toKey(input.name)}(value: ${valueOf(input.name)}${input.boolean ? ' | \'\'' : ''});`);
+  }
+
+  for (const model of models) {
+    lines.push(`  readonly ${toKey(toModelChangeEvent(model.name))}: i0.EventEmitter<${valueOf(model.name)}>;`);
+  }
+
+  for (const event of events) {
+    lines.push(`${writeDoc(event.doc, '  ')}  get ${toKey(event.name)}(): i0.OutputRef<types.EventOf<${type}, ${JSON.stringify(event.name)}>>;`);
+  }
+
+  if (form) {
+    lines.push(`  writeValue(value: ${valueOf(form.name)}): void;`, `  registerOnChange(callback: (value: ${valueOf(form.name)}) => void): void;`, '  registerOnTouched(callback: () => void): void;');
+    if (inputs.some(input => input.name === 'disabled')) {
+      lines.push('  setDisabledState(disabled: boolean): void;');
+    }
+  }
+
+  const inputMap = inputs.map(input => `${JSON.stringify(input.name)}: { "alias": ${JSON.stringify(input.name)}; "required": ${input.required && input !== form}; };`).join(' ');
+  const outputMap = [...models.map(model => toModelChangeEvent(model.name)), ...events.map(event => event.name)].map(output => `${JSON.stringify(output)}: ${JSON.stringify(output)};`).join(' ');
+  lines.push(
+    `  static ɵfac: i0.ɵɵFactoryDeclaration<${name}, never>;`,
+    `  static ɵdir: i0.ɵɵDirectiveDeclaration<${name}, ${JSON.stringify(selector)}, never, { ${inputMap} }, { ${outputMap} }, never, never, true, never>;`,
+    '}',
+    ''
+  );
+  return lines.join('\n');
+}

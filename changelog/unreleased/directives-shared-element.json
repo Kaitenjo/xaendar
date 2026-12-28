@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@sharedElement(name=\"{…}\")` names an element for the view transitions of the page, through the shadow roots, where the browsers ignore `view-transition-name`: an image of a list grows into the one of its detail, with `document.startViewTransition` or with `withViewTransitions()` of the router.",
+  "it": "`@@sharedElement(name=\"{…}\")` dà un nome a un elemento per le view transition della pagina, attraverso gli shadow root, dove i browser ignorano `view-transition-name`: un'immagine di una lista cresce fino a quella del suo dettaglio, con `document.startViewTransition` o con `withViewTransitions()` del router."
+}

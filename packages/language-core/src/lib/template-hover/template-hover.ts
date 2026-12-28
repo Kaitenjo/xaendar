@@ -1,10 +1,12 @@
-import { type ComponentContentTemplateMetadata, type ComponentMetadata, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
+import { type ComponentContentTemplateMetadata, type ComponentMetadata, type ExtensionRegistry, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
 import { displayPartsToString, forEachChild, isIdentifier, isPropertyDeclaration, isTupleTypeNode, isTypeReferenceNode, type LanguageService, type Node, type QuickInfo, type TypeNode } from 'typescript';
 import { findDefinitionTarget } from '../template-definition/template-definition';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { DefinitionTarget } from '../types/definition-target.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateHover } from '../types/template-hover.type';
 import { getComponentParts } from '../utils/component-parts/component-parts.utils';
+import { askDirectives, askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { toTemplateSpan } from '../utils/template-span/template-span.utils';
 
 /**
@@ -14,14 +16,22 @@ import { toTemplateSpan } from '../utils/template-span/template-span.utils';
  * - an attribute or an event bound to a component or directive: the ones of its `@Property` or `@Event` accessor;
  * - an identifier of an expression or the handler of an event: what TypeScript knows about it.
  *
+ * Where there is nothing of these to show, the extensions of the compiler are asked: about the argument of a directive they
+ * know (see `ExtensionDirectiveEditor.hover`), then the innermost node of one holding the offset (see `ExtensionEditor.hover`), then the innermost element holding data of one (see
+ * `ExtensionEditorElement.hover`).
+ *
  * @param analysis - The analysis of the template.
  * @param offset - The offset in the template.
+ * @param report - Told of the errors the extensions throw, which are skipped.
  * @returns The hover, `undefined` if there is nothing to show at the offset.
  */
-export function getTemplateHover(analysis: TemplateAnalysis, offset: number): TemplateHover | undefined {
+export function getTemplateHover(analysis: TemplateAnalysis, offset: number, report?: ExtensionErrorReporter): TemplateHover | undefined {
   const target = findDefinitionTarget(analysis, offset);
   const hover = target ? getDeclarationHover(analysis, target) : getTypeScriptHover(analysis, offset);
-  return addComponentSections(analysis, offset, hover);
+  return addComponentSections(analysis, offset, hover)
+    ?? askDirectives(analysis, offset, 'directives.editor.hover', (editor, argument, context) => editor.hover?.(argument, context), report)
+    ?? askExtensions(analysis, offset, 'editor.hover', (editor, node, context) => editor.hover?.(node, context), report)
+    ?? askExtensionElements(analysis, offset, 'editor.element.hover', (editor, element, context) => editor.element?.hover?.(element, context), report);
 }
 
 /**
@@ -33,18 +43,18 @@ export function getTemplateHover(analysis: TemplateAnalysis, offset: number): Te
  * @param hover - The hover found, if any.
  * @returns The hover, with the sections of the component on its tag name.
  */
-function addComponentSections({ ast, metadatas, languageService }: TemplateAnalysis, offset: number, hover: TemplateHover | undefined): TemplateHover | undefined {
+function addComponentSections({ ast, metadatas, languageService, registry }: TemplateAnalysis, offset: number, hover: TemplateHover | undefined): TemplateHover | undefined {
   let sections: string | undefined;
   let span: Span | undefined;
   walkTemplate(ast, metadatas, {
     element: (node, component) => {
       const name = [node.nameSpan, node.closeNameSpan].find(candidate => candidate && candidate.start <= offset && offset <= candidate.end);
       if (name && component) {
-        sections = joinSections(describeParts(component), describeContentTemplates(component, languageService));
+        sections = joinSections(describeParts(component, registry), describeContentTemplates(component, languageService));
         span = name;
       }
     }
-  });
+  }, false, registry);
 
   if (!sections) {
     return hover;
@@ -68,10 +78,11 @@ function joinSections(parts: string | undefined, contentTemplates: string | unde
  * Describes the parts a component exposes to `::part()`, when they are known.
  *
  * @param component - The component.
+ * @param registry - The compiler extensions of the project, which its template may use.
  * @returns The section, `undefined` when the component exposes none or they are not known.
  */
-function describeParts(component: ComponentMetadata): string | undefined {
-  const parts = getComponentParts(component);
+function describeParts(component: ComponentMetadata, registry: ExtensionRegistry | undefined): string | undefined {
+  const parts = getComponentParts(component, undefined, registry);
   if (!parts || (!parts.names.length && !parts.open)) {
     return undefined;
   }

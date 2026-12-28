@@ -20,4 +20,8 @@ export type XaendarLibraryConfig = {
    * Whether its templates warn about the events their elements do not declare, in place of the option of the project.
    */
   readonly strictEvents?: boolean;
+  /**
+   * The stylesheets of the design tokens of the library, relative to its folder.
+   */
+  readonly tokens?: readonly string[];
 };

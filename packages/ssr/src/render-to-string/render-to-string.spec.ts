@@ -1,6 +1,6 @@
 import type { ComponentOrDirectiveMetadata, ContextCache } from '@xaendar/compiler';
-import type { ComponentRef } from '@xaendar/core';
-import type { Aliased, InputSignal, Resource } from '@xaendar/core/signals';
+import type { Aliased, ComponentRef, InputSignal } from '@xaendar/core';
+import type { Resource } from '@xaendar/reactivity';
 import type { ServerCompileOptions } from '@xaendar/ssr-compiler';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ServerPage } from '../types/server-page.type';
@@ -15,7 +15,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { effect: standaloneEffect, resource, signal } = await import('@xaendar/core/signals');
+const { debounced, effect: standaloneEffect, fromEvent, fromObservable, resource, signal, watch } = await import('@xaendar/reactivity');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { Attribute, createComponent, CustomDirective, CustomElement, HostAttribute, Property, Reflected, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
@@ -437,7 +437,55 @@ describe('renderToString', () => {
     });
   });
 
+  describe('the promise of an onInit', () => {
+    it('is not waited for, its rejection reported while the page is rendered and ignored once it is over', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const refused = new Error('refused');
+      const late = Promise.withResolvers<never>();
+      class RefusedDirective extends CustomDirective {
+        public async onInit(): Promise<void> {
+          throw refused;
+        }
+      }
+      _defineDirective('refused', RefusedDirective);
+      class RefusedElement extends CustomElement {
+        public onInit(): Promise<void> {
+          return late.promise;
+        }
+      }
+      customElements.define('refused-page', RefusedElement);
+      const waiting = Promise.withResolvers<boolean>();
+      class RefusedWaitDirective extends StructuralDirective {
+        public shouldRender(): Promise<boolean> {
+          return waiting.promise;
+        }
+      }
+      _defineDirective('refused-wait', RefusedWaitDirective);
+      _defineServerRender(RefusedElement, await compile('<p @@refused>a</p><b *refused-wait>c</b>', [], [], [imported('directive', 'refused', {}), imported('directive', 'refused-wait', {})]));
+
+      const html = renderToString(RefusedElement);
+      await vi.waitFor(() => expect(error.mock.calls).toEqual([[refused]]));
+      waiting.resolve(true);
+      expect(await html).toContain('<b>c</b>');
+      late.reject(new Error('late'));
+      await new Promise(resolve => setTimeout(resolve));
+
+      expect(error).toHaveBeenCalledOnce();
+      error.mockRestore();
+    });
+  });
+
   describe('signal', () => {
+    it('aborts with the one of the request too, which its visitor leaving aborts', async () => {
+      class LeftElement extends CustomElement { }
+      customElements.define('left-page', LeftElement);
+      _defineServerRender(LeftElement, await compile('<p>a</p>'));
+      const request = new Request('https://shop.example/', { signal: AbortSignal.abort(new Error('left')) });
+
+      await expect(ssr.renderPage(LeftElement, undefined, { request })).rejects.toThrow('left');
+      await expect(ssr.renderPage(LeftElement, undefined, { request, signal: AbortSignal.timeout(1000) })).rejects.toThrow('left');
+    });
+
     it('rejects with the reason of a signal aborted before the call, running no code of the component', async () => {
       const constructed = vi.fn();
       class AbortedElement extends CustomElement {
@@ -860,7 +908,7 @@ describe('renderToString', () => {
       try {
         const request = new Request('https://shop.example/shop/cart?step=2', { headers: { cookie: 'session=1' } });
         const page = await ssr.renderPage(GreetingElement, undefined, { url: '/cart?step=2', base: '/shop/', request, signal, state: { greeting: 'Hi' } });
-        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal, request }]);
+        expect(pages).toEqual([{ url: '/cart?step=2', base: '/shop/', signal: expect.any(AbortSignal), request }]);
         expect(page.headers).toEqual({ 'Cache-Control': 'no-store' });
         expect(page.status).toBe(302);
         expect(page.location).toBe('/shop/login');
@@ -888,6 +936,27 @@ describe('renderToString', () => {
         expect((await ssr.renderPage(GreetingElement)).html).toContain('<script type="application/json" data-xd-state>{"added":1}</script>');
         expect(pages).toEqual([[undefined, '/', undefined]]);
       } finally {
+        resetRoot();
+      }
+    });
+
+    it('gives the page of a bundle built for one locale its base, language and direction, which the options and the code of the page may replace', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      const pages = new Array<unknown>();
+      provideRoot([provideInitializer(owner => {
+        const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
+        pages.push([page.base, page.lang, page.dir]);
+      })]);
+      vi.stubGlobal('__XAENDAR_I18N__', { locale: 'ar', dir: 'rtl', base: '/ar/' });
+
+      try {
+        const built = await ssr.renderPage(GreetingElement, undefined, { url: '/ar/cart' });
+        await ssr.renderPage(GreetingElement, undefined, { url: '/shop/cart', base: '/shop/' });
+
+        expect(pages).toEqual([['/ar/', 'ar', 'rtl'], ['/shop/', 'ar', 'rtl']]);
+        expect([built.lang, built.dir]).toEqual(['ar', 'rtl']);
+      } finally {
+        vi.unstubAllGlobals();
         resetRoot();
       }
     });
@@ -1682,6 +1751,29 @@ describe('renderToString', () => {
     it('records the events a customized built-in element without a template listens to on its element', async () => {
       expect(await ssr.renderToString(CopyButtonElement)).toMatch(/<\/button><script>\(.*"click".*<\/script>$/s);
     });
+  });
+
+  it('gives the current value of the signals of other sources, following none of them', async () => {
+    const subscribe = vi.fn();
+    const callback = vi.fn();
+    class SourcesCard extends CustomElement {
+      public readonly text = signal('ada');
+      public readonly settled = debounced(this.text, 100);
+      public readonly width = fromEvent(subscribe, 'resize', () => 0);
+      public readonly messages = fromObservable({ subscribe }, { initial: 'none' });
+
+      public onInit(): void {
+        watch(this.text, callback, { owner: this, immediate: true });
+        watch(this.text, callback, { immediate: true });
+      }
+    }
+    customElements.define('sources-card', SourcesCard);
+    _defineServerRender(SourcesCard, await compile('<p>{ settled() } { width() } { messages() }</p>'));
+
+    expect(await renderToString(SourcesCard)).toContain('<p><!---->ada<!----> <!---->0<!----> <!---->none</p>');
+    await new Promise(resolve => setTimeout(resolve));
+    expect(subscribe).not.toHaveBeenCalled();
+    expect(callback).not.toHaveBeenCalled();
   });
 
   describe('resources', () => {

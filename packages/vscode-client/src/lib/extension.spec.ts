@@ -36,7 +36,8 @@ describe('extension', () => {
     });
     expect(clientOptions.documentSelector).toEqual([
       { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
-      { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' }
+      { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' },
+      { scheme: 'file', pattern: '**/*.{css,scss,sass,less}' }
     ]);
     expect(clientOptions.synchronize).toBeUndefined();
     expect(mocks.start).toHaveBeenCalled();

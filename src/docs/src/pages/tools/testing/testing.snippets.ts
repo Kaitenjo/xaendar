@@ -162,8 +162,8 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   use: { baseURL: 'http://localhost:4200' },
   webServer: {
-    // The build: 'npx xd build && npx xd preview --port 4200'; with ssr: 'npx xd build && npm run serve', on port 3000
-    command: 'npx xd start',
+    // The build: 'npm run build && npm run xd -- preview --port 4200'; with ssr: 'npm run build && npm run serve', on port 3000
+    command: 'npm start',
     url: 'http://localhost:4200',
     // An xd start already running is used as it is, out of CI
     reuseExistingServer: !process.env.CI,

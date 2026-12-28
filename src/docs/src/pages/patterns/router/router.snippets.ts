@@ -134,6 +134,6 @@ export const TYPED_LINK: SourceFile = {
   lang: 'html',
   code: `<a @@routerLink(to="/users/42")>Ada</a>                     <!-- checked as its literal -->
 <a @@routerLink(to="{ \`/users/\${user.id}\` }")>{ user.name }</a>
-<a @@routerLink(to="/user/42")>Ada</a>                      <!-- error: No route matches "/user/42" -->
+<a @@routerLink(to="/user/42")>Ada</a>                      <!-- error: No route matches "/user/42". Did you mean "/users/:id"? -->
 `
 };

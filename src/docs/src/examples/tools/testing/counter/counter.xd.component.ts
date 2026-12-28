@@ -1,7 +1,6 @@
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output } from '@xaendar/core';
 import { CustomElement, Event, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
-import { computed, signal } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * Counts the clicks of its button from the start it is given, and tells its parent each new count.

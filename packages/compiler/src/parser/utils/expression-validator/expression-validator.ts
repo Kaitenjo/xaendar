@@ -54,10 +54,18 @@ const TOO_DEEP_MESSAGE = `The expression nests more than ${MAX_EXPRESSION_DEPTH}
 let visitDepth = 0;
 
 /**
- * Offset to add to a position in the source file of an expression to get its offset in the template,
- * for the expressions validated together with their offset (see {@link validateExpression}).
+ * The property of the source file of an expression holding the offset to add to a position in it to get its offset in the
+ * template, for the expressions validated together with their offset (see {@link validateExpression}).
+ *
+ * N.B. A registered symbol on the node, not a `WeakMap` of this module: the compiler of the language server and the one an
+ * extension of the project imports are two copies, and the extension asks its own for the spans of the nodes of the other.
  */
-const templateOffsets = new WeakMap<SourceFile, number>();
+const TEMPLATE_OFFSET = Symbol.for('xaendar.templateOffset');
+
+/**
+ * The source file of an expression, with its offset in the template when it is known.
+ */
+type ExpressionFile = SourceFile & { [TEMPLATE_OFFSET]?: number };
 
 /**
  * The scanner reading what follows an expression (see {@link validateExpression}) and the head of a handler (see
@@ -342,10 +350,10 @@ export function parseTemplateCode(prefix: string, text: string, suffix: string, 
     which cost a third of the parse of an expression. Do not pass `true` for it
   */
   try {
-    const sourceFile = createSourceFile('template.ts', `${prefix}${text}${suffix}`, ScriptTarget.ESNext, false);
+    const sourceFile: ExpressionFile = createSourceFile('template.ts', `${prefix}${text}${suffix}`, ScriptTarget.ESNext, false);
     setParents(sourceFile);
     if (templateOffset !== undefined) {
-      templateOffsets.set(sourceFile, templateOffset - prefix.length);
+      sourceFile[TEMPLATE_OFFSET] = templateOffset - prefix.length;
     }
 
     return sourceFile;
@@ -429,8 +437,7 @@ export function getTemplateSpan(node: Node): Span | undefined {
  * @param end - The end of the range in the source file.
  * @returns The span in the template, or `undefined` if the offset of the expression is not known.
  */
-function toTemplateSpan(sourceFile: SourceFile, start: number, end: number): Span | undefined {
-  const offset = templateOffsets.get(sourceFile);
+function toTemplateSpan({ [TEMPLATE_OFFSET]: offset }: ExpressionFile, start: number, end: number): Span | undefined {
   return offset === undefined ? undefined : { start: offset + start, end: offset + end };
 }
 

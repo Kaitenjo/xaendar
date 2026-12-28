@@ -1,5 +1,4 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
 
 /**
  * One entry of a {@link DocsCalloutComponent} that groups several: its title and its content,

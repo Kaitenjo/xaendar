@@ -1,3 +1,4 @@
+import type { XaendarPluginOptions } from '@xaendar/build-tools';
 import { Command } from 'commander';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -6,8 +7,9 @@ import type { ViteUserConfig } from 'vitest/config';
 import type { CacheKeyIdGeneratorContext, CliOptions, VitestPluginContext } from 'vitest/node';
 import { startVitest } from 'vitest/node';
 import { findModulesDir } from '../../utils/cache-plugin/cache-plugin.utils';
+import { runI18nBuild, toRuntimeOptions } from '../../utils/i18n-build/i18n-build.utils';
 import { createPlugins } from '../../utils/plugins';
-import { enterProject, isWorkspace, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterProject, isWorkspace, readI18nConfig, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Id of the virtual module installing the global `Signal` before any spec.
@@ -134,6 +136,19 @@ function createTestPlugin(ssr: boolean): Plugin & { configureVitest(context: Vit
 }
 
 /**
+ * Reads the `i18n` option of the plugin for the specs: every language in the mode `runtime`, so that a spec changes the one of
+ * a component (`setLocale`) and imports `virtual:xaendar-i18n`, with no path for each, which the specs have none of, nor the
+ * warnings about the messages without translation, which the build gives; none in the mode `build`, whose specs read the
+ * messages of the code.
+ *
+ * @returns The option.
+ */
+function readTestOptions(): XaendarPluginOptions['i18n'] {
+  const config = readI18nConfig(process.cwd());
+  return config?.mode === 'runtime' ? toRuntimeOptions({ ...config, url: 'none', missing: 'ignore' }) : undefined;
+}
+
+/**
  * Creates and returns the `test` command (alias `t`).
  *
  * Runs Vitest with the plugins of the project, the ones `start` and `build` use, so that the specs
@@ -160,18 +175,20 @@ export function testCommand(runVitest: typeof startVitest = startVitest): Comman
     .action(async () => {
       enterProject();
       const config = readXaendarConfig();
-      const plugins = [createTestPlugin(!!config?.ssr), ...createPlugins()];
+      const plugins = [createTestPlugin(!!config?.ssr), ...createPlugins(undefined, readTestOptions())];
       // The transformed modules are cached in the node_modules of the project, as the cache of Vite is (see createCachePlugin)
       const options: CliOptions = { environment: 'happy-dom', setupFiles: [SIGNALS_SETUP_ID], fsModuleCachePath: resolve(findModulesDir(process.cwd()), '.vitest-cache') };
       if (isWorkspace(config)) {
         options.dir = process.cwd();
       }
 
-      const vitest = await runVitest([], options, { plugins });
+      await runI18nBuild(async () => {
+        const vitest = await runVitest([], options, { plugins });
 
-      // Vitest keeps running only in watch mode: a single run exits, with the outcome of the tests
-      if (!vitest.shouldKeepServer()) {
-        await vitest.exit();
-      }
+        // Vitest keeps running only in watch mode: a single run exits, with the outcome of the tests
+        if (!vitest.shouldKeepServer()) {
+          await vitest.exit();
+        }
+      });
     });
 }

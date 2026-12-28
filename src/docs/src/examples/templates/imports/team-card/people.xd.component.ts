@@ -1,6 +1,5 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { Aliased, InputSignal } from '@xaendar/core/signals';
-import { computed } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type Aliased, type InputSignal } from '@xaendar/core';
+import { computed } from '@xaendar/reactivity';
 
 /**
  * A round avatar with the initials of a name.

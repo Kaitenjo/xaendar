@@ -22,6 +22,11 @@ const deepCheckOptions = {
     'testing'
   ],
   ignoreMatches: [
+    // Imported by the module build-tools writes for the pages of the dev server, by no file of it
+    '@xaendar/devtools',
+    // Given to Storybook by path, and the module the package serves to its own preview
+    '@storybook/builder-vite',
+    'virtual:*',
     'json-schema',
     'vscode'
   ],
@@ -51,7 +56,7 @@ type DetectorWithDependencies = (node: Parameters<depcheck.Detector>[0], deps: s
 
 /**
  * Reduces the specifier of a module to the name of its package: `@scope/name`, or the first segment of a name without
- * scope (`@xaendar/core/signals` gives `@xaendar/core`, `typescript/lib/tsserverlibrary` gives `typescript`).
+ * scope (`@xaendar/core/testing` gives `@xaendar/core`, `typescript/lib/tsserverlibrary` gives `typescript`).
  *
  * @param specifier - The specifier of the module.
  * @returns The name of its package.

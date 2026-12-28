@@ -7,8 +7,8 @@ export const VALUE_OR_FACTORY: SourceFile = {
   name: 'shop-page.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
 import { Provide } from '@xaendar/di';
+import { signal } from '@xaendar/reactivity';
 import type { Theme } from './theme';
 import { API_URL, THEME } from './tokens';
 

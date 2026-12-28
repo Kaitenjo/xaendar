@@ -1,6 +1,8 @@
 import type { ComponentOrDirectiveMetadata, ContextCache } from '@xaendar/compiler';
 import { describe, expect, it, vi } from 'vitest';
 import { getServerDependencies } from './server-dependencies.utils';
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 
 /**
  * The metadata of a component or of a directive declared by a module.
@@ -170,5 +172,28 @@ describe('getServerDependencies with compiled libraries', () => {
     const template = '@import { Card, Chart } from \'@acme/ui\';\n<ui-card></ui-card><x-chart></x-chart>';
 
     expect(await getServerDependencies(template, ['@acme/ui/card', '/src/chart.ts'], { templateDir: '/src', cache })).toEqual(['@acme/ui/card']);
+  });
+});
+
+describe('getServerDependencies with extensions', () => {
+  const extensions = createRegistry([fakeExtension]);
+  const dependencies = (template: string) => getServerDependencies(template, ['/src/inside.ts', '/src/outside.ts'], { templateDir: '/src', cache, extensions });
+
+  it('reads the content of every scope of a node of an extension, the server rendering them', async () => {
+    const template = `${IMPORTS}@shout (a) { <x-inside></x-inside> } @other { <x-outside></x-outside> }@client { { helper() } }`;
+
+    expect(await dependencies(template)).toEqual(['/src/inside.ts', '/src/outside.ts']);
+  });
+
+  it('reads the @client a node of an extension holds', async () => {
+    const template = `${IMPORTS}<x-outside></x-outside>@shout (a) { @client { <x-inside></x-inside> } }`;
+
+    expect(await dependencies(template)).toEqual(['/src/outside.ts']);
+  });
+
+  it('reads a node of an extension holding no scope as holding nothing', async () => {
+    const template = `${IMPORTS}<x-outside></x-outside>@bang 1;@client { <x-inside></x-inside> }`;
+
+    expect(await dependencies(template)).toEqual(['/src/outside.ts']);
   });
 });

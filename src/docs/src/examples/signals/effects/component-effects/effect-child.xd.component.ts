@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { effect } from '@xaendar/core/signals';
+import { effect } from '@xaendar/reactivity';
 import { leaked, seconds, write } from './clock';
 
 /**

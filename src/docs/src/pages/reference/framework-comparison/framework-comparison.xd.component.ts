@@ -1,5 +1,5 @@
 import { WebComponent } from '@xaendar/core';
-import { computed } from '@xaendar/core/signals';
+import { computed } from '@xaendar/reactivity';
 import { PageElement } from '../../page-element';
 import type { ComparisonPage } from './comparison-page.type';
 import type { ComparisonRate } from './comparison-rate.type';

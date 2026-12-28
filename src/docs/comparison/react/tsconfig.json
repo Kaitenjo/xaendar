@@ -9,6 +9,9 @@
       "DOM.Iterable"
     ],
     "jsx": "react-jsx",
+    "types": [
+      "vite/client"
+    ],
     "isolatedModules": true,
     "moduleDetection": "force",
     "strict": true,

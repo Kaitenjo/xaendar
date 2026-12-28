@@ -1,15 +1,23 @@
 {
   "name": "@xaendar/di",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Dependency injection for any web component: providers declared by the elements, values found up the tree, through the shadow roots",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "dependency-injection",
+    "custom-elements",
+    "context"
+  ],
+  "homepage": "https://xaendar.eu/en/dependency-injection/overview",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/di"
   },
-  "description": "Dependency injection for any web component: providers declared by the elements, values found up the tree, through the shadow roots",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser"
   },

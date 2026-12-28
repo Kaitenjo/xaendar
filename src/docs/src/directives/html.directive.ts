@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, Property, type InputSignal } from '@xaendar/core';
 
 /**
  * Renders a text of the documentation already read in the current language, as the content of its element.

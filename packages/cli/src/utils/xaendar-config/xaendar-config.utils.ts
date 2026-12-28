@@ -1,10 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import type { I18nConfig } from '../../types/i18n-config.type';
 import type { Style } from '../../types/style.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import type { XaendarProject } from '../../types/xaendar-project.type';
 import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
+import { resolveI18nConfig } from '../i18n-config/i18n-config.utils';
 import { validateXaendarConfig } from '../xaendar-config-validation/xaendar-config-validation.utils';
 
 /**
@@ -109,6 +111,17 @@ export function enterProject(): XaendarProject | undefined {
 }
 
 /**
+ * Tells whether the project holding a directory has Storybook (see `xd add storybook`).
+ *
+ * @param dir - The directory.
+ * @returns `true` when its folder has a `.storybook`.
+ */
+export function hasStorybook(dir: string): boolean {
+  const configPath = findXaendarConfigPath(resolve(dir));
+  return configPath !== undefined && existsSync(resolve(dirname(configPath), '.storybook'));
+}
+
+/**
  * Finds the nearest `xaendar.json`, walking up from a directory to the root of the file system.
  *
  * @param dir - Absolute path of the directory to start from.
@@ -139,6 +152,23 @@ export function findXaendarConfigPath(dir: string): string | undefined {
  */
 export function readProjectStyle(path: string): Style {
   return readProject(path)?.config.generate?.components?.style ?? 'css';
+}
+
+/**
+ * Reads the internationalization of the project holding a directory, from the `i18n` section of its `xaendar.json`, which
+ * `readProject` checked: what `xd extract-i18n` and `xd import-i18n` read, and the builds per locale.
+ *
+ * @example
+ * readI18nConfig('/work/app');
+ * // { dir: '/work/app', sourceLocale: 'en', source: '/work/app/locale/messages.en.json', locales: { it: '/work/app/locale/messages.it.json' }, missing: 'warning' }
+ *
+ * @param fromDir - The directory.
+ * @returns The configuration, with the tags canonical, the paths absolute and the defaults filled in; `undefined` when no
+ *   `xaendar.json` holds the directory or it has no `i18n` section.
+ */
+export function readI18nConfig(fromDir: string): I18nConfig | undefined {
+  const project = readProject(fromDir);
+  return project?.config.i18n && resolveI18nConfig(project.config.i18n, project.dir);
 }
 
 /**

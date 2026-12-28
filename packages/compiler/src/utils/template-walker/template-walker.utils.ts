@@ -1,4 +1,7 @@
 import { isIdentifier } from 'typescript';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
+import { getNodeScopes } from '../../extension/utils/node-scopes/node-scopes.utils';
+import type { ExtensionNode } from '../../parser/types/nodes/extension-node.type';
 import type { ASTNode } from '../../parser/types/ast.type';
 import { ASTNodeType } from '../../parser/types/node.enum';
 import type { CaseNode } from '../../parser/types/nodes/case-node.type';
@@ -34,9 +37,10 @@ import { getElementSelector } from '../element-selector/element-selector.utils';
  * @param visitor - The callbacks to invoke.
  * @param server - Whether to walk only what the server renders: the content of the `@client` blocks, the `when` of the
  *   `@hydrate` blocks, the listeners and the custom directives run only in the browser.
+ * @param registry - The extensions, which tell what the nodes of an extension hold.
  */
-export function walkTemplate(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], visitor: TemplateVisitor, server = false): void {
-  new TemplateWalker(metadatas, visitor, server).walkScope(ast, new Set());
+export function walkTemplate(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], visitor: TemplateVisitor, server = false, registry?: ExtensionRegistry): void {
+  new TemplateWalker(metadatas, visitor, server, registry).walkScope(ast, new Set());
 }
 
 /**
@@ -72,8 +76,9 @@ class TemplateWalker {
    * @param _metadatas - The metadata of the components and directives imported by the template.
    * @param _visitor - The callbacks to invoke.
    * @param _server - Whether to walk only what the server renders.
+   * @param _registry - The extensions.
    */
-  constructor(private readonly _metadatas: readonly ComponentOrDirectiveMetadata[], private readonly _visitor: TemplateVisitor, private readonly _server: boolean) { }
+  constructor(private readonly _metadatas: readonly ComponentOrDirectiveMetadata[], private readonly _visitor: TemplateVisitor, private readonly _server: boolean, private readonly _registry?: ExtensionRegistry) { }
 
   /**
    * Walks the nodes of a scope, whose element refs, templates and `@let` are visible in the whole of it (see
@@ -222,9 +227,38 @@ class TemplateWalker {
         this._visitor.expression?.(node.value, variables);
         break;
 
+      case ASTNodeType.Extension:
+        this._walkExtension(node, variables);
+        break;
+
       default:
         // Text nodes have nothing to visit
         break;
+    }
+  }
+
+  /**
+   * Walks a node of an extension: the expressions it evaluates where it is, and each scope it opens, which declares the
+   * variables its extension gives it.
+   *
+   * @param node - The node.
+   * @param variables - The variables declared in the scope of the node.
+   */
+  private _walkExtension(node: ExtensionNode, variables: ReadonlySet<string>): void {
+    this._visitor.extensionNode?.(node);
+    const { expressions, scopes } = getNodeScopes(node, this._registry);
+    for (let i = 0; i < expressions.length; i++) {
+      this._visitor.expression?.(expressions[i].expression, variables);
+    }
+
+    for (let i = 0; i < scopes.length; i++) {
+      const { nodes, variables: declared, expressions: scopeExpressions } = scopes[i];
+      const scopeVariables = declared?.length ? new Set([...variables, ...declared.map(({ name }) => name)]) : variables;
+      for (let j = 0; j < (scopeExpressions?.length ?? 0); j++) {
+        this._visitor.expression?.(scopeExpressions![j].expression, scopeVariables);
+      }
+
+      this.walkScope(nodes, scopeVariables);
     }
   }
 

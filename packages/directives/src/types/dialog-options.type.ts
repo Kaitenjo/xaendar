@@ -1,0 +1,30 @@
+import type { CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement } from '@xaendar/core';
+
+/**
+ * The options of `openDialog`: the ones of `createComponent`, but for the target, which is the dialog, and how the dialog
+ * is.
+ *
+ * @template Component - The component shown in the dialog.
+ * @template Directives - The custom directives applied to the component, one per item of `directives`.
+ */
+export type DialogOptions<Component extends CustomElement, Directives extends readonly CustomDirective[] = CustomDirective[]> =
+  Omit<CreateComponentOptionsWithOptionalTarget<Component, Directives>, 'target'> & {
+    /**
+     * The component or the directive opening the dialog, which closes it, without an answer, once it is destroyed. Without
+     * one the dialog stays until it is closed.
+     */
+    owner?: CustomElement | CustomDirective;
+    /**
+     * The name of the dialog for the screen readers (`aria-label`).
+     */
+    label?: string;
+    /**
+     * The class of the `<dialog>`, for the stylesheet of the document: the one of the component does not reach it.
+     */
+    dialogClass?: string;
+    /**
+     * What closes the dialog besides the component (`closedby`): Escape and the gesture of the system by default
+     * (`closerequest`), a click outside it too (`any`), or nothing (`none`).
+     */
+    closedBy?: 'any' | 'closerequest' | 'none';
+  };

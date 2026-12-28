@@ -1,3 +1,5 @@
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
@@ -89,5 +91,14 @@ describe('organizeTemplateImports', () => {
     const { analysis } = await project.analyze(source);
 
     expect(organizeTemplateImports(source, analysis)).toBeUndefined();
+  }, TIMEOUT);
+});
+
+describe('findUnusedImports in the blocks of a compiler extension', () => {
+  it('counts the component used inside a block of an extension', async () => {
+    const source = '@import { Child } from \'./child\';\n@import { Tooltip } from \'./directives\';\n@shout (title) { <my-child label="a"></my-child> }';
+    const { analysis } = await project.analyze(source, createRegistry([fakeExtension]));
+
+    expect(findUnusedImports(analysis!)?.map(({ name }) => name)).toEqual(['Tooltip']);
   }, TIMEOUT);
 });

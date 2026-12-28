@@ -1,45 +1,86 @@
-import { xaendarPlugin, type XaendarPluginOptions } from '@xaendar/build-tools';
+import { type ComponentDescription, createComponentDescriber, xaendarPlugin, type XaendarPluginOptions } from '@xaendar/build-tools';
 import { resolve } from 'node:path';
 import type { PluginOption } from 'vite';
 import type { XaendarConfig } from '../types/xaendar-config.type';
 import { createBabelPlugin } from './babel-plugin/babel-plugin.utils';
 import { createCachePlugin } from './cache-plugin/cache-plugin.utils';
+import { createTokenPlugins } from './design-tokens/design-tokens.utils';
+import { readLocaleOptions } from './i18n-build/i18n-build.utils';
+import { createPwaPlugins } from './pwa/pwa.utils';
 import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xaendar-config/xaendar-config.utils';
 
 /**
  * Creates the bundler plugins used by the CLI: Babel (to transpile decorators) followed by the Xaendar compiler
- * plugin, configured from the `xaendar.json` of the project in the working directory, and the plugin putting the cache
- * of Vite into the `node_modules` of the project (see `createCachePlugin`).
+ * plugin, configured from the `xaendar.json` of the project in the working directory, the ones of the
+ * design tokens (see `createTokenPlugins`) and of the service worker (see `createPwaPlugins`), and the plugin putting the cache of Vite into
+ * the `node_modules` of the project (see `createCachePlugin`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
+ * @param i18n - The locale to compile in, with its catalog (the `i18n` option of the plugin), for a project with `i18n` in its
+ *   `xaendar.json`: one build, or the dev server of `xd start --locale`, is one language. In the mode `runtime`, every one.
+ * @param devtools - Whether the command adds the devtools to its pages, unless `xaendar.json` says `"devtools": false`.
  * @returns The plugins, in the order they must run.
  */
-export function createPlugins(staticReport?: boolean): PluginOption[] {
+export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean): PluginOption[] {
+  const config = readXaendarConfig();
   return [
     createBabelPlugin(),
-    xaendarPlugin({ ...readPluginOptions(), staticReport }),
+    xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
+    ...createTokenPlugins(config),
+    ...createPwaPlugins(config),
     createCachePlugin()
   ];
 }
 
 /**
+ * Creates the plugins another tool built on Vite needs to show the components of the project in the working directory
+ * (`@xaendar/storybook`): its decorators, its compiler and its design tokens, as `xaendar.json` configures them, in its
+ * source language. What belongs to the pages of the application is left out: the rendering on the server, the service worker, the
+ * devtools and the cache of Vite, which the tool keeps where it wants.
+ *
+ * @returns The plugins, in the order they must run.
+ */
+export function createProjectPlugins(): PluginOption[] {
+  return [
+    createBabelPlugin(),
+    xaendarPlugin({ ...readPluginOptions(), ssr: undefined, i18n: readLocaleOptions() }),
+    ...createTokenPlugins(readXaendarConfig())
+  ];
+}
+
+/**
+ * Creates what describes the components of the project in the working directory and of the libraries of its workspace, for
+ * the same tools (see `createComponentDescriber`).
+ *
+ * @returns What describes them, by selector: calling it again reads only the files changed since.
+ */
+export function createProjectDescriber(): () => Promise<Record<string, ComponentDescription>> {
+  const { libraries, compilerExtensions } = readPluginOptions();
+  return createComponentDescriber({ libraries, compilerExtensions });
+}
+
+/**
  * Reads the options of the Xaendar plugin from the `xaendar.json` of the project in the working directory: the
- * patterns of the custom elements of other libraries (`"customElements": ["sl-*"]`), whether the templates warn about
+ * patterns of the custom elements of other libraries (`"customElements": ["sl-*"]`), the compiler extensions the project
+ * lists (`compilerExtensions`, which the plugin loads, with the ones of its dependencies), whether the templates warn about
  * the events their elements do not declare (`"strictEvents": false` turns the warning off), what the compiler checks in
  * the bindings that could run code (`security`), the stylesheets of the project (`styles`, resolved against it), the entry of the rendering on
  * the server, resolved against the project, when the project renders its pages there, with whether the build searches
  * the static components (`staticComponents`, `false` unless the file sets it to `true`) and the public origin of the site (`origin`), and the libraries of the
  * workspace (`libs`), which the project imports from their sources.
  *
+ * @param devtools - Whether the command adds the devtools to its pages.
  * @returns The options, without patterns, rendering on the server nor libraries when the file or the fields are missing.
  */
-function readPluginOptions(): XaendarPluginOptions {
+function readPluginOptions(devtools?: boolean): XaendarPluginOptions {
   const config = readXaendarConfig();
   const ssr = config?.ssr && { entry: resolveSsrPaths(config.ssr).entry, staticComponents: config.ssr.staticComponents === true, origin: config.ssr.origin };
   return {
     customElements: config?.customElements,
+    compilerExtensions: config?.compilerExtensions,
     strictEvents: config?.strictEvents,
     security: config?.security,
+    devtools: devtools && config?.devtools !== false,
     styles: config?.styles?.map(style => resolve(process.cwd(), style)),
     ssr,
     libraries: config?.libs && readLibraries(config.libs)

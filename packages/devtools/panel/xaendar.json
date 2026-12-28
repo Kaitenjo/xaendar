@@ -1,0 +1,8 @@
+{
+  "name": "devtools-panel",
+  "generate": {
+    "components": {
+      "style": "css"
+    }
+  }
+}

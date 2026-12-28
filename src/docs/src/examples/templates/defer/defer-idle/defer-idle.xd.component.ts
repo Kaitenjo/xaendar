@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A `@defer (idle(2s))`, whose content is rendered when the browser has nothing else to do, at the latest after 2

@@ -7,10 +7,10 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { signal } = await import('../../signals/signal/signal');
+const { signal } = await import('@xaendar/reactivity');
 const { ComponentFixture } = await import('./component-fixture');
-const { resource } = await import('../../signals/resource/resource');
-const { testResources } = await import('../../utils/resource-testing/resource-testing.util');
+const { resource } = await import('@xaendar/reactivity');
+const { _testResources: testResources } = await import('@xaendar/reactivity');
 
 /**
  * An element standing for a component: the fixture reads only its DOM.

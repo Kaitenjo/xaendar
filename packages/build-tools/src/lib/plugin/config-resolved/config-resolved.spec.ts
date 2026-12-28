@@ -37,6 +37,19 @@ describe('createConfigResolvedHook()', () => {
     expect(resolveState('serve', 'lightningcss').isBuild).toBe(false);
   });
 
+  it('gives each locale of an application holding them all its path below the base, unless the URLs do not tell it', () => {
+    const run = (url: string | undefined, base: string): XaendarPluginState => {
+      const state = { i18nRuntime: { options: { url }, locales: ['en', 'it'] } } as unknown as XaendarPluginState;
+      createConfigResolvedHook(state).call({} as MinimalPluginContextWithoutEnvironment, { command: 'build', root: '/project', base, build: {} } as ResolvedConfig);
+      return state;
+    };
+
+    expect(run(undefined, '/').i18nRuntime!.bases).toEqual({ en: '/en/', it: '/it/' });
+    expect(run('prefix', 'https://cdn.example.com/app/').i18nRuntime!.bases).toEqual({ en: '/app/en/', it: '/app/it/' });
+    expect(run('none', './').i18nRuntime!.bases).toBeUndefined();
+    expect(() => run('prefix', './')).toThrow('The base of the project, "./", is relative');
+  });
+
   it('registers the render of the server in the browser of the specs of Vitest only, which serves them, never in a build', () => {
     vi.stubEnv('VITEST', 'true');
     expect(resolveState('serve', 'lightningcss').specServerRender).toBe(true);

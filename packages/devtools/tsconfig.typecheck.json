@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.typecheck.json",
+  "include": [
+    "src",
+    "extension",
+    "../core/src/globals.d.ts",
+    "../core/src/window.d.ts"
+  ]
+}

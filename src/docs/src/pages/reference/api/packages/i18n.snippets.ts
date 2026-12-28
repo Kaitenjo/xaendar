@@ -23,13 +23,13 @@ export const ORDER_SUMMARY: SourceFile = {
 export const LANGUAGE_SWITCH: SourceFile = {
   name: 'language-switch.ts',
   lang: 'ts',
-  code: `import { effect } from '@xaendar/core/signals';
-import { locale, setLocale } from '@xaendar/i18n';
+  code: `import { locale, setLocale } from '@xaendar/i18n';
+import { effect } from '@xaendar/reactivity';
 
 effect(() => console.log(locale())); // 'en'
 
-setLocale('it'); // logs 'it': the bindings reading \`locale\`, and the formatters, follow
-setLocale(undefined); // back to the lang of the document`
+await setLocale('it'); // logs 'it': the bindings reading \`locale\`, and the formatters, follow
+await setLocale(undefined); // back to the lang of the document`
 };
 
 /**
@@ -44,4 +44,35 @@ pluralCategory(1, { locale: 'en' }); // 'one'
 pluralCategory(2, { locale: 'en' }); // 'other'
 pluralCategory(3, { locale: 'ar' }); // 'few'
 pluralCategory(2, { locale: 'en', type: 'ordinal' }); // 'two': 2nd`
+};
+
+/**
+ * The snippet `messages.ts`, shown by the API reference of i18n.
+ */
+export const MESSAGES: SourceFile = {
+  name: 'messages.ts',
+  lang: 'ts',
+  code: `import { msg, pluralCategory } from '@xaendar/i18n';
+
+const title = msg\`Welcome back, \${user.name}!\`;
+
+// The id, the meaning and the description are texts written in the code
+const close = msg({ id: 'dialog.close', meaning: 'verb', description: 'Button closing the dialog' })\`Close\`;
+
+// A plural is written with pluralCategory, each form a message
+const items = pluralCategory(count) === 'one' ? msg\`One item\` : msg\`\${count} items\`;`
+};
+
+/**
+ * The snippet `bootstrap.ts` of a build holding every language, shown by the API reference of i18n.
+ */
+export const START_I18N: SourceFile = {
+  name: 'bootstrap.ts',
+  lang: 'ts',
+  code: `import { startI18n } from '@xaendar/i18n';
+import catalogs from 'virtual:xaendar-i18n';
+
+// In the language of the lang of the document
+await startI18n(catalogs);
+await import('./app/app.xd.component');`
 };

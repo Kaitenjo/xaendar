@@ -1,4 +1,5 @@
 import { splitClasses } from '@xaendar/internals';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import type { ASTNode } from '../../parser/types/ast.type';
 import type { AttributeNode } from '../../parser/types/nodes/attribute-node.type';
 import type { ConditionalBindingNode } from '../../parser/types/nodes/conditional-binding-node.type';
@@ -20,9 +21,10 @@ const NOT_A_NAME = /[\s:]/;
  * of a template the template does not declare, which the code using the component gives, makes the parts open.
  *
  * @param ast - The top-level nodes of the template.
+ * @param registry - The extensions, which tell what the nodes of an extension hold: the elements inside them expose parts too.
  * @returns The parts.
  */
-export function collectTemplateParts(ast: readonly ASTNode[]): ComponentParts {
+export function collectTemplateParts(ast: readonly ASTNode[], registry?: ExtensionRegistry): ComponentParts {
   const names = new Array<string>();
   const declared = new Set<string>();
   const rendered = new Array<string>();
@@ -63,7 +65,7 @@ export function collectTemplateParts(ast: readonly ASTNode[]): ComponentParts {
     element: node => read(node.attributes, node.partBindings, node.conditionalBindings),
     template: node => declared.add(node.declaration.name),
     render: node => rendered.push(node.callee)
-  });
+  }, false, registry);
 
   if (rendered.some(callee => !declared.has(callee))) {
     open = true;

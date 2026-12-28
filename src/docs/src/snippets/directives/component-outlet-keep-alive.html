@@ -1,0 +1,7 @@
+@import { ComponentOutlet } from '@xaendar/directives'
+
+<button (click)="tab.set(profileTab)">Profile</button>
+<button (click)="tab.set(ordersTab)">Orders</button>
+
+<!-- tab() returns the class of the tab chosen: the one left keeps its fields and its scroll, and returns with them -->
+<div @@componentOutlet(component="{tab()}" keepAlive="{true}") />

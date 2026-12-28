@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import type { VNode } from 'preact';
+import type { HTMLAttributes, VNode } from 'preact';
 
 declare module 'preact' {
   namespace JSX {

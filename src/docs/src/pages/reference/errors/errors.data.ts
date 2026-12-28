@@ -689,6 +689,31 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'components/outputs'
   },
   {
+    phase: 'TypeChecker',
+    message: '\'count\' is a signal or a function, not the value to write: call it to read its value, count().',
+    page: 'templates/text-interpolation'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '\'open\' is a signal or a function, always true: call it to read its value, open().',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.',
+    page: 'templates/events'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '{ id() } is written as text: an attribute holds either a text or one expression. Write href="{ `/users/${id()}` }", or, to keep the braces, href="{ \'/users/{ id() }\' }".',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'The rows are tracked by their index: when the items are sorted, or one is added or removed before others, <input> keeps what the user wrote for another item. Track a key of the item, as in track item.id, or write track ($index) when the items never change place.',
+    page: 'templates/for'
+  },
+  {
     phase: 'Parser',
     message: '[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)',
     page: 'templates/binding'
@@ -1265,6 +1290,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value',
+    page: 'tools/ssr/streaming'
+  },
+  {
+    phase: 'Runtime',
     message: 'Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own',
     page: 'patterns/async-data'
   },
@@ -1425,6 +1455,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  The folder of the build of the server, <path>/src, holds the sources of the project, <path>/src, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.',
+    page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'CLI',
     message: '✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component.',
     page: 'tools/ssr/overview'
   },
@@ -1457,5 +1492,455 @@ export const ERRORS: readonly ErrorEntry[] = [
     phase: 'CLI',
     message: '✖  The route /favicon.ico names <path>, which the build of the browser holds: write the path of a page of the application.',
     page: 'tools/ssr/overview'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <h1> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <h1 i18n>Hello, { name() }!</h1>',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <p>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title="…", the text of the message, e.g. <button i18n.title title="Close">',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] i18n.onclick marks the attribute onclick of <button>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] "a b" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] Attribute "i18n" is written more than once on <h1>',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] i18n on <h1> must be static, e.g. i18n="description@@id": the message is the text of the template, a bound value is not known when it is compiled',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] i18n of <h1> cannot be written by a branch: a message is written as a static attribute of the element, e.g. <h1 i18n="description">',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] "I18N" is read by the parser of the browser in lower case, and a template names i18n so: write i18n',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A @plural needs its @other: write @other { … } between its braces',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A @case of a @plural takes a number written as it is, an integer or a decimal: write @case (0) { … }. To select on a text, write a @select',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] "a b" is not a valid key of a @select: the message of the catalogs writes it as it is, so write letters, digits, _ and - only, e.g. @case (\'female\') { … }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] @case (1.0) is written twice in this @plural: write it once, as the first one is the one that is rendered',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] The second parameter of a @plural is the i18n value of its message, a text between quotes: write @plural (count, \'cart items|shown in the header@@cart.header\') { … }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A @select has no @one: its branches are @case, @other, e.g. @select (value) { @case … }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Parser',
+    message: '[Parser] A message holds only text, interpolations and elements: a @plural cannot be written inside a branch of a @plural. A @plural is a message of its own, its branches holding the whole text: write it around the elements, e.g. @plural (count()) { @one { One <b>item</b> } @other { { count() } <b>items</b> } }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'Type \'"other"\' is not comparable to type \'"female" | "male"\'.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] No translation of the message "greeting" in the catalog of "it": Add "greeting": "Hello, {INTERPOLATION}!" to it, translated',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The translation of the message "greeting" in the catalog of "it" is not valid: - <problem> (column 5) …',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The translation of the message "help" in the catalog of "it" gives the attribute href of <a> a URL running code, or loading a resource from an origin the message does not: javascript:…',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The translation of the message "greeting" is a text in the catalog of "it": write it as one, "greeting": "Hello"',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] @xaendar/i18n reads no option "lang": its options are locale, catalog, missing, as in { locale: \'it\', catalog: { greeting: \'Ciao, {INTERPOLATION}!\' }, missing: \'warning\' }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: \'greeting\' })`Hello, ${name}!`, never call it with a string nor use it as a value',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'A msg has no text to translate: write the words of the message in its template literal, e.g. msg`Hello, ${name}!`; a template literal of an interpolation only is the value itself',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'A msg is written inside the interpolation of another: its text is part of the message of the outer one. Write the inner message in a variable first: const unit = msg`km`; msg`${unit}`',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The option id of msg is a text written in the code, \'like this\', not a variable or an expression: the build reads it without running the code, as in msg({ id: \'greeting\' })`Hello',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'No translation of the message "greeting" in the catalog of "it": its text stays the one of the code. Add "greeting": "Hello" to it, translated',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the dependencies of the project, npm install @xaendar/i18n',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The i18n option of the plugin has the locale "x y", which is not a language tag (a BCP 47 tag, such as "it" or "pt-BR")',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid i18n.locales["it"] in <path>: expected a path inside the folder of the project, as "locale/messages.it.json", not "../it.json".',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  <path>/xaendar.json has no i18n section: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  @xaendar/i18n is not installed in this project: the messages are extracted with it. Install it with "npm install @xaendar/i18n".',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  <file> is not a catalog: expected a JSON object of the id of each message and its translation, as { "home.title": "Ciao" }.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>:<line>: error: The translation of "home.title" is not valid (unknown-placeholder, column 8): …',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>: warning: No translation of "home.title": Hello, {user_name}!',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  2 errors: nothing was written, since the catalog would miss messages',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>: error: Out of date: run xd extract-i18n to update it',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '<file>: error: "xx" is not one of the languages of the project (it, pt-BR): add it to i18n.locales of xaendar.json, or give another language with --locale',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale de: de is not a language of the project, whose xaendar.json builds en, it.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale it: xaendar.json has no i18n section, so the project is built in no language: add { "i18n": { "sourceLocale": "en", "locales": { "it": "locale/messages.it.json" } } }.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale it builds a project in one of its languages: the libraries of a workspace are built in none.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The folder of the build, <path>, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  The base of the project, "./", is relative: with i18n each language is served below its own path, give base of vite.config.ts a path (/) or a URL.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: '[Transform] The element ref #terms is declared by an element of a message, which a build holding every locale renders again when the language needs it: only the element and what it holds can read terms. Write the element out of the message to read it elsewhere',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…`',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot read locale/messages.it.json: The message "greeting" is not valid at column 27: …',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'virtual:xaendar-i18n, which <file> imports, holds the languages of a project speaking them all in one build: write "mode": "runtime" in the i18n section of its xaendar.json',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The package @xaendar/i18n of the project, <file>, compiles no catalog, which the mode "runtime" of the i18n section of xaendar.json needs: install its latest version, `npm install @xaendar/i18n`',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The base of the project, "./", is relative: each language is served below its own path, give base of vite.config.ts a path (/) or a URL, or set "url": "none" in the i18n section of xaendar.json',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: 'setLocale: "x y" is not a language tag',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: 'setLocale: the application has no locale for "fr": it has en, it',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The locale "x y" of the page is not a language tag (a BCP 47 tag, such as "it" or "pt-BR"): choose it among the ones of the application, with negotiateLocale of @xaendar/common',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/router: withBases() needs the base of one variant of the application at least',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Runtime',
+    message: '@xaendar/router: switchBase() is given "fr", which is no key of the bases of withBases()',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  --locale it: the project speaks every language in one build ("mode": "runtime" in the i18n section of xaendar.json): run the command without --locale.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Invalid i18n.url in <path>: expected left out unless i18n.mode is "runtime": the builds of each language are always served below its prefix.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'CLI',
+    message: 'error: option \'--i18n [mode]\' argument \'my-app\' is invalid. Give build (a build for each language) or runtime (one build holding every language), or write the name of the project before the option: xd new my-app --i18n.',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'TypeChecker',
+    message: 'No route matches "/usres/42". Did you mean "/users/:id"?',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/users/new": never reached, the route "/users/:id" before it matches every path it would',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/users/:name": the same path as a route before it, which always matches first',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/docs/**/intro": the segments after "**" are never read, "**" takes the rest of the path',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: '"/old/:id": its redirectTo "/users/:user" reads ":user", which its path does not give',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
+    message: 'The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: \'@acme/links\', name: \'LinkDirective\', check(argument, context) { … } }]',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: \'error\' }); }',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'The signals of @acme/store, xaendar.signals of its package.json, are not an object: write the names the module exports, e.g. { "functions": ["store"], "types": ["Store"] }',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'The compiler extension "@acme/icons" failed while checking the module: <message>',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Nothing declares --app-acent: var() always gives its other value. Did you mean --app-accent?',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Nothing reads --app-acent: the value given to it has no effect. Did you mean --app-accent?',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '--app-bg has a value only under .dark: elsewhere the declarations reading it have no effect. Declare it in :root too.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '--app-bg is registered as a color with @property: its light-dark() is chosen where it is declared, so a part of the page with another color-scheme keeps the color of the page. Remove the @property, or declare the two colors in the rules of each theme.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find src/token.css, which the design tokens list: write the path of a stylesheet from <path>, as src/tokens.css, or the one a package installed exports, as @acme/ui/tokens.css.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find <path>, which the tokens of the library @acme/ui list: write the path of a stylesheet from its folder, as src/tokens.css.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: 'The tokens of the library @acme/ui read ./a.woff2, a file its package does not hold: write its content in a data: URL, or an absolute URL.',
+    page: 'tools/design-tokens'
+  },
+  {
+    phase: 'Build',
+    message: '✖  No xaendar.json found: run xd add pwa inside a project.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '✖  <path>/xaendar.json has "pwa" already.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '[pwa] Browsers will not offer to install the application, because of manifest.webmanifest: its icon "icon-192.png" does not exist: add it to the public folder',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '[pwa] Every visitor downloads videos/intro.gif in advance (4.2 MB): add it to "exclude" if the application can do without it offline.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find offline.html, the "offline" page of the plugin pwa, in <path>: write it in the public folder.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'The "offline" page of the plugin pwa is for the pages of the server ("pages": "network"): the ones of the application open without the network.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'Cannot find <path>, the "worker" of the plugin pwa: write its path from <path>, the root of Vite.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: 'The plugin pwa needs an index.html in the build for "pages": "shell", which <path> does not have: use "network" for pages the server answers.',
+    page: 'tools/pwa'
+  },
+  {
+    phase: 'Build',
+    message: '✖  No xaendar.json found: run xd add storybook inside a project.',
+    page: 'tools/storybook'
+  },
+  {
+    phase: 'Build',
+    message: '✖  The project has Storybook already: <path>/.storybook exists.',
+    page: 'tools/storybook'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The story <id> has no component to render: add `component` to the default export of its file, or a `render` to the story',
+    page: 'tools/storybook'
+  },
+  {
+    phase: 'Runtime',
+    message: 'The story <id> gives no value to "<input>", a required input of <Component>: add it to the args of the story, or to the ones of the default export of its file',
+    page: 'tools/storybook'
   }
 ];

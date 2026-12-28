@@ -7,7 +7,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { signal } = await import('../../signals');
+const { signal } = await import('@xaendar/reactivity');
 const { input } = await import('../../signals/input/input');
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { _scope, EMPTY_LAYOUT } = await import('../context/context.util');

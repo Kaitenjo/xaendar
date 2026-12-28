@@ -1,4 +1,5 @@
-import { type ComponentOrDirectiveMetadata, parseTemplate } from '@xaendar/compiler';
+import { type ComponentOrDirectiveMetadata, createRegistry, parseTemplate } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { describe, expect, it } from 'vitest';
 import { getExportPartsWarnings } from './template-part-warnings';
 
@@ -23,6 +24,14 @@ describe('getExportPartsWarnings', () => {
       ['tabs', '\'tabs\' is not a part of <x-tabs>, which exposes tab, selected: exportparts forwards only the parts the component exposes.'],
       ['label', '\'label\' is not a part of <x-tabs>, which exposes tab, selected: exportparts forwards only the parts the component exposes.']
     ]);
+  });
+
+  it('reads the elements inside the blocks of a compiler extension, and the template of a component using them', () => {
+    const registry = createRegistry([fakeExtension]);
+    const source = '@shout (name()) { <x-tabs exportparts="tab, nope"></x-tabs> }';
+    const read = (fileName: string) => (fileName.replaceAll('\\', '/').endsWith('/src/x-tabs.html') ? '@shout (name()) { <button part="tab"></button> }' : undefined);
+
+    expect(getExportPartsWarnings(parseTemplate(source, registry), [tabs], read, registry).map(({ span }) => source.slice(span.start, span.end))).toEqual(['nope']);
   });
 
   it('names a customized built-in element by its tag and its is, and a component exposing no part', () => {

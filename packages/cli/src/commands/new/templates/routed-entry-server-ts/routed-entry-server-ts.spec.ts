@@ -15,7 +15,7 @@ describe('routedEntryServerTs()', () => {
 
   it('renders the root component at the URL of the page, with its request and a timeout', () => {
     expect(routedEntryServerTs('my-app-root'))
-      .toContain('return renderPage(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });');
+      .toContain('return (request ? renderToStream : renderPage)(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });');
   });
 
   it('exports the routes xd prerender reads', () => {

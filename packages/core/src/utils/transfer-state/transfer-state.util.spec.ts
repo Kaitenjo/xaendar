@@ -94,6 +94,17 @@ describe('_readPageTransferEntry()', () => {
     expect(_readPageTransferEntry('other', 'header')).toBeUndefined();
   });
 
+  it('reads from the scripts of a streamed page the value coming after its empty entry, and null for one which never comes', () => {
+    writeState({ 'xaendar.resource': { user: [], posts: [], tags: [] } });
+    expect(_readPageTransferEntry('xaendar.resource', 'user')).toEqual([]);
+
+    writeState({ 'xaendar.resource': { user: ['Ada'], posts: [] } });
+    writeState({ 'xaendar.resource': { user: ['Bob'], tags: null } });
+    expect(_readPageTransferEntry('xaendar.resource', 'user')).toEqual(['Ada']);
+    expect(_readPageTransferEntry('xaendar.resource', 'posts')).toEqual([]);
+    expect(_readPageTransferEntry('xaendar.resource', 'tags')).toBeNull();
+  });
+
   it('reads nothing outside a browser', () => {
     writeState({ 'xaendar.resource': { header: ['menu'] } });
     vi.stubGlobal('document', undefined);

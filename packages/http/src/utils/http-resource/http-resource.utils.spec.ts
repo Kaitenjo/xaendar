@@ -1,5 +1,5 @@
-import type { ResourceLoader, ResourceOptions, ResourceOwner } from '@xaendar/core/signals';
 import { inject, resetRoot } from '@xaendar/di';
+import type { EffectOwner, ResourceLoader, ResourceOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { HttpClient } from '../../models/http-client/http-client.model';
@@ -14,8 +14,8 @@ import { httpResource } from './http-resource.utils';
 type Created = { readonly options: ResourceOptions<unknown, unknown>, readonly loaded: unknown[] };
 
 const created = vi.hoisted(() => new Array<Created>());
-vi.mock('@xaendar/core/signals', async importOriginal => {
-  const signals = await importOriginal<typeof import('@xaendar/core/signals')>();
+vi.mock('@xaendar/reactivity', async importOriginal => {
+  const signals = await importOriginal<typeof import('@xaendar/reactivity')>();
   return { ...signals, resource: (params: () => unknown, loader: ResourceLoader<unknown, unknown>, options: ResourceOptions<unknown, unknown>) => {
     const record: Created = { options, loaded: [] };
     created.push(record);
@@ -48,7 +48,7 @@ const documents = new Array<TestDocument>();
 const fetched = new Array<Request>();
 const disposers = new Array<() => void>();
 let answer: (request: Request) => Response | Promise<Response>;
-let signals: typeof import('@xaendar/core/signals');
+let signals: typeof import('@xaendar/reactivity');
 
 /**
  * Creates a document.
@@ -63,14 +63,14 @@ function documentOf(page?: ServerPage): TestDocument {
  * An owner running its effects at once, as a component connected: a node of the document given, or a directive holding
  * its element.
  */
-function ownerOf(document: TestDocument, kind: 'component' | 'directive' = 'component'): ResourceOwner {
-  const effect: ResourceOwner['effect'] = (fn, options) => {
+function ownerOf(document: TestDocument, kind: 'component' | 'directive' = 'component'): EffectOwner {
+  const effect: EffectOwner['effect'] = (fn, options) => {
     const dispose = signals.effect(fn, options);
     disposers.push(dispose);
     return dispose;
   };
   const element = { nodeType: 1, parentNode: document };
-  return kind === 'component' ? Object.assign(element, { effect }) : { element, effect } as ResourceOwner;
+  return kind === 'component' ? Object.assign(element, { effect }) : { element, effect } as EffectOwner;
 }
 
 /**
@@ -92,7 +92,7 @@ function keyOf(index: number): string | undefined {
 
 beforeAll(async () => {
   loadSignals();
-  signals = await import('@xaendar/core/signals');
+  signals = await import('@xaendar/reactivity');
 });
 
 beforeEach(() => {
@@ -195,6 +195,14 @@ describe('httpResource', () => {
     await settle();
     expect(keyOf(0)).toBe('http:GET api/items?page=2');
     expect(keyOf(1)).toBeUndefined();
+  });
+
+  it('tells the resource whether its value may follow the page', async () => {
+    const document = documentOf();
+    httpResource(() => 'a', { owner: ownerOf(document), stream: true });
+    httpResource(() => 'a', { owner: ownerOf(document) });
+    await settle();
+    expect(created.map(({ options }) => options.stream)).toEqual([true, undefined]);
   });
 
   it('transfers nothing with parse unless asked, nor when told not to', async () => {

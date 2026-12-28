@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal, untracked } from '@xaendar/core/signals';
+import { signal, untracked } from '@xaendar/reactivity';
 
 /**
  * An effect that reads `message` tracked and `user` untracked: only `message` triggers it.

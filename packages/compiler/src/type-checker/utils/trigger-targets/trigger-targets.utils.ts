@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
 import type { DeferNode } from '../../../parser/types/nodes/defer-node.type';
@@ -23,9 +24,10 @@ import { visitNodes } from '../visit-nodes/visit-nodes.utils';
  * checkTriggerTargets(parseTemplate('@defer (visible) { <x-a /> } @placeholder { <p /> }')); // []
  *
  * @param nodes - The nodes of the template.
+ * @param registry - The extensions, which tell what the nodes of an extension hold.
  * @returns The errors, each one carrying the span of the trigger as its cause.
  */
-export function checkTriggerTargets(nodes: readonly ASTNode[]): Error[] {
+export function checkTriggerTargets(nodes: readonly ASTNode[], registry?: ExtensionRegistry): Error[] {
   const errors = new Array<Error>;
   visitNodes(nodes, node => {
     let error: Error | undefined;
@@ -42,7 +44,7 @@ export function checkTriggerTargets(nodes: readonly ASTNode[]): Error[] {
     if (error) {
       errors.push(error);
     }
-  });
+  }, registry);
 
   return errors;
 }

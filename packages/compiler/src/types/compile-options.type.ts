@@ -1,3 +1,5 @@
+import type { ExtensionRegistry } from '../extension/registry/extension-registry.model';
+import type { ExtensionWarning } from '../extension/types/extension-warning.type';
 import { ContextCache } from './context-cache.type';
 import type { SecurityOptions } from './security-options.type';
 
@@ -92,6 +94,23 @@ export type CompileOptions = {
    * attributes holding URLs, which the runtime checks as the project asks. Defaults to none of them set.
    */
   security?: SecurityOptions;
+  /**
+   * The extensions of the compilation (see `createRegistry`): the syntax they add is parsed, type-checked and generated
+   * by the functions they give. Without them the template is compiled as it always was.
+   */
+  extensions?: ExtensionRegistry;
+  /**
+   * The options of each extension for this compilation, by its name: `{ '@xaendar/i18n': { locale: 'it', catalog } }`. The
+   * transform of an extension (`CompilerExtension.transform`) runs, before the code is generated, only when the options
+   * have an entry for it, which it checks (`unknown`); the type-check never reads them. Without an entry the code is the
+   * one of the template as written.
+   */
+  extensionOptions?: Readonly<Record<string, unknown>>;
+  /**
+   * Receives the problems the transforms of the extensions report without stopping the compilation (a message with no
+   * translation): the build shows them as the warnings of the templates. Without it they are dropped.
+   */
+  onWarning?: (warning: ExtensionWarning) => void;
   /**
    * Optional caching layer for component and directive metadata.
    *

@@ -1,8 +1,9 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
 import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
+import { DOT_SEGMENT, encodePath, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
+import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
@@ -494,6 +495,33 @@ export const PREFETCH: unique symbol = Symbol('prefetch');
 export const PROVIDE: unique symbol = Symbol('provide');
 
 /**
+ * The key of the method keeping the page an outlet leaves and giving back the one it kept for the route shown: defined
+ * by `withKeepAlive()` only, called by `<xd-router-outlet>` before it empties itself.
+ */
+export const SWAP: unique symbol = Symbol('swap');
+
+/**
+ * The key of the method destroying the pages kept: defined by `withKeepAlive()` only, called by `dropKeptPages()`.
+ */
+export const DROP: unique symbol = Symbol('drop');
+
+/**
+ * The key of the method destroying the pages kept by the outlets gone: defined by `withKeepAlive()` only, called by
+ * `<xd-router-outlet>` as it leaves the document.
+ */
+export const SWEEP: unique symbol = Symbol('sweep');
+
+/**
+ * An outlet as `withKeepAlive()` sees it.
+ */
+export type KeepingOutlet = HTMLElement & {
+  /**
+   * The count of the navigations creating the elements again when it showed its element.
+   */
+  reloads: number;
+};
+
+/**
  * Whether a route of a table, or one nested in it, declares `providers`.
  *
  * @param records - The records of the routes.
@@ -520,11 +548,6 @@ export const PAGE = Symbol.for('xaendar.page');
 function samePending(a: PendingNavigation | null, b: PendingNavigation | null): boolean {
   return a?.url === b?.url && a?.navigationType === b?.navigationType;
 }
-
-/**
- * A target starting with a dot segment, `./` or `../`: relative to the path shown.
- */
-export const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
 
 /**
  * The state before the router starts, and on the server for now: the root of the application, matching nothing.
@@ -680,6 +703,27 @@ export class Router {
    * @param view - The record of the route it shows, or the error page shown in its place; `undefined` for none.
    */
   public [PROVIDE]?(outlet: Node, view: RouteRecord | ErrorView | undefined): void;
+
+  /**
+   * Keeps the page an outlet leaves, and gives back the one kept for the route it shows now.
+   *
+   * @param outlet - The outlet, whose element is still the one it leaves.
+   * @param left - The record of the route it leaves, `undefined` for none or an error page.
+   * @param shown - The record of the route it shows, `undefined` for none or an error page.
+   * @param forced - Whether the navigation creates the elements again.
+   * @returns The element of the page kept, `undefined` to create one.
+   */
+  public [SWAP]?(outlet: KeepingOutlet, left: RouteRecord | undefined, shown: RouteRecord | undefined, forced: boolean): HTMLElement | undefined;
+
+  /**
+   * Destroys the pages kept.
+   */
+  public [DROP]?(): void;
+
+  /**
+   * Destroys the pages kept by the outlets that are out of the document for good.
+   */
+  public [SWEEP]?(): void;
   /**
    * Whether no navigation was shown yet: `true` until the first URL is committed, refused included.
    */
@@ -720,10 +764,11 @@ export class Router {
    * Whether a route has a guard or redirects: the navigations of a table without any are never guarded.
    *
    * N.B. A table with one needs `withGuards()`, which {@link START} checks: a guard left out would let everything in.
+   * `withBases()` sets it: every navigation is then guarded, the change of base being the last guard.
    *
    * @internal
    */
-  protected readonly _guarded = this._records.some(record => record.guarded);
+  protected _guarded = this._records.some(record => record.guarded);
   /**
    * Whether the router runs the guards, the redirects and the preloads of its routes: with `withGuards()`.
    *
@@ -988,9 +1033,8 @@ export class Router {
 
   /**
    * Scrolls to the element of the fragment of the first URL, once an outlet shows the page holding it: the browser
-   * looked for it when the document loaded, before the application rendered anything. A page the server rendered is
-   * adopted by its outlets, which never call this: the browser found its element. A reader who scrolled meanwhile stays
-   * where they are.
+   * looked for it when the document loaded, before the application rendered anything, and never in the shadow roots
+   * of a page the server rendered. A reader who scrolled meanwhile, or a page the browser scrolled, stays where it is.
    */
   public [ANCHOR](): void {
     const id = this._anchor;
@@ -1186,8 +1230,7 @@ export class Router {
     // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
     const first = target.charCodeAt(0);
     const relative = first === 63 /* ? */ || first === 35 /* # */ || first === 46 /* . */ || options?.queryHandling === 'merge' || options?.queryHandling === 'preserve';
-    const { pathname, search, hash } = this._resolve(target, options, relative ? new URL(this._state.get().href) : undefined);
-    return pathname + search + hash;
+    return relativeHref(this._resolve(target, options, relative ? new URL(this._state.get().href) : undefined));
   }
 
   /**
@@ -1537,6 +1580,36 @@ export class Router {
    * @internal
    */
   protected _forget?(record: RouteRecord): void;
+
+  /**
+   * Whether a page kept reads the values of a route: defined by `withKeepAlive()` only, called by
+   * `withRouteProviders()`.
+   *
+   * @param record - The record of the route.
+   * @returns Whether one does.
+   * @internal
+   */
+  protected _holds?(record: RouteRecord): boolean;
+
+  /**
+   * Disposes of the values of the routes nothing reads any more: defined by `withRouteProviders()` only, called by
+   * `withKeepAlive()`.
+   *
+   * @internal
+   */
+  protected _prune?(): void;
+
+  /**
+   * Calls the guards and the preloads of a navigation to an URL, following the redirects: defined by `withGuards()`
+   * only, extended by `withBases()`.
+   *
+   * @param run - The guarding.
+   * @param url - The URL.
+   * @param data - The data of its entry.
+   * @returns What the guards answer.
+   * @internal
+   */
+  protected _decide?(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED>;
 
   /**
    * Gives values a route preloaded before, reused instead of preloading them: never without `withPreloadCache()`.

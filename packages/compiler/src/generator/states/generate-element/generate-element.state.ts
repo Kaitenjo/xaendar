@@ -14,6 +14,7 @@ import type { PartBindingNode } from '../../../parser/types/nodes/part-binding-n
 import type { StyleBindingNode } from '../../../parser/types/nodes/style-binding-node.type';
 import { parseReservedHandler, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { isStructuralElement } from '../../../parser/utils/scope-declarations/scope-declarations.utils';
+import type { ComponentPropertyMetadata } from '../../../type-checker/models/component-property-metadata/component-property-metadata.model';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 import { mapContentTemplates } from '../../../utils/content-templates/content-templates.utils';
 import { getChildrenNamespace, getElementNamespace } from '../../../utils/element-namespace/element-namespace.utils';
@@ -308,6 +309,9 @@ function declareElementExpression(owner: DescriptorOwner, role: string, expressi
  * exposes is set by the name it is exposed with, through the setters of the exposed inputs (`_setExposedInput`…), which
  * write into the instance of the directive, never through a property of the element; its `unbind` is
  * `_resetExposedInput`. Every attribute of a directive is one of its inputs, since a directive has no underlying attribute.
+ * The text of an input an attribute writes (`@Attribute`) goes into the attribute, which the component converts: the
+ * static one of the template (`_setAttributeInput`), or the one an extension replaced it with (`replacesText`,
+ * `_setReactiveAttributeInput`), whose setters the template then imports by itself.
  * A value is a literal, written once, or an expression, a function of the module named after the element and the
  * attribute: one reading no name is evaluated once (`_setExpressionProperty`, `_setExpressionInput`), any other one is a
  * binding (`_setReactiveProperty`, `_setReactiveInput`) the runtime runs again when a signal it reads changes,
@@ -360,9 +364,9 @@ async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner
     }
 
     // A static value of an input an attribute writes goes into the attribute, which the component converts
-    const attributeInput = typeof value === 'string' && input?.attribute !== undefined && !input.exposed ? input.attribute : undefined;
-    if (attributeInput !== undefined) {
-      const attributeMembers = [`name: ${toStringLiteral(attributeInput)}`, `value: ${toStringLiteral(value as string)}`, 'setter: _setAttributeInput'];
+    const attributeInput = (typeof value === 'string' || value.replacesText) && input?.attribute !== undefined && !input.exposed ? input.attribute : undefined;
+    if (attributeInput !== undefined && typeof value === 'string') {
+      const attributeMembers = [`name: ${toStringLiteral(attributeInput)}`, `value: ${toStringLiteral(value)}`, 'setter: _setAttributeInput'];
       if (conditional) {
         attributeMembers.push('unbind: _removeAttributeInput');
       }
@@ -371,7 +375,7 @@ async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner
       continue;
     }
 
-    const property = attribute ?? (input && !input.exposed ? input.name : name);
+    const property = attributeInput ?? attribute ?? (input && !input.exposed ? input.name : name);
     const members = [`name: '${property}'`];
     if (shared && !input) {
       members.push('shared: true');
@@ -381,7 +385,7 @@ async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner
     }
 
     // The family of the setters: an input, one a host directive exposes, an attribute written with `attr.`, or any other attribute
-    const kind = input ? input.exposed ? 'ExposedInput' : 'Input' : attribute === undefined ? 'Property' : 'Attribute';
+    const kind = getSetterFamily(input, attribute, attributeInput !== undefined);
     // The setter evaluating the expression once, which runs a binding again too: `undefined` for a descriptor written once
     let update: string | undefined;
     let role = '';
@@ -407,6 +411,14 @@ async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner
         members.push(`setter: _setReactive${kind}`);
         appendReads(members, reads);
       }
+
+      // Imported only by the templates an extension writes such a text in, not by every one as the other setters
+      if (attributeInput !== undefined) {
+        generatorContext.addRuntimeHelper({ module: '@xaendar/core', name: once });
+        if (update) {
+          generatorContext.addRuntimeHelper({ module: '@xaendar/core', name: '_setReactiveAttributeInput' });
+        }
+      }
     }
 
     if (conditional) {
@@ -415,7 +427,9 @@ async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner
         accepts it inside a conditional binding only when every branch binds it, up to an `@else` or a
         `@default` one, so the branch selected next always binds it again.
       */
-      if (!input) {
+      if (attributeInput !== undefined) {
+        members.push('unbind: _removeAttributeInput');
+      } else if (!input) {
         members.push('unbind: _removeAttribute');
       } else if (!input.required) {
         members.push(`unbind: ${input.exposed ? '_resetExposedInput' : '_resetProperty'}`);
@@ -426,6 +440,27 @@ async function mapAttributes(attributes: AttributeNode[], owner: DescriptorOwner
   }
 
   return mappedAttributes;
+}
+
+/**
+ * Gives the family of the setters of an attribute, the end of their names (`_set…`, `_setExpression…`, `_setReactive…`).
+ *
+ * @param input - The input it binds, if any.
+ * @param attribute - The attribute an attribute written with `attr.` names, if it is one.
+ * @param converted - Whether its text goes into the attribute writing the input, which the component converts.
+ * @returns `AttributeInput` for that text, `ExposedInput` for an input a host directive exposes, `Input` for another one,
+ *   `Attribute` for an attribute written with `attr.`, `Property` for any other attribute.
+ */
+function getSetterFamily(input: ComponentPropertyMetadata | undefined, attribute: string | undefined, converted: boolean): string {
+  if (converted) {
+    return 'AttributeInput';
+  }
+
+  if (input) {
+    return input.exposed ? 'ExposedInput' : 'Input';
+  }
+
+  return attribute === undefined ? 'Property' : 'Attribute';
 }
 
 /**

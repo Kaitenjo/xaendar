@@ -1,6 +1,8 @@
 import type { Span } from '../../types/span.type';
+import type { DirectiveArgumentCheck } from './directive-argument-check.type';
 import type { EventCheck } from './event-check.type';
 import type { LineMapping } from './line-mapping.type';
+import type { RenderedValue } from './rendered-value.type';
 import type { VariableCall } from './variable-call.type';
 
 /**
@@ -32,4 +34,14 @@ export type TypeCheckResult = {
    * `@case` branches leave uncovered (see `describeExhaustiveSwitch`). `undefined` when the template declares none.
    */
   exhaustiveSwitches?: readonly Span[];
+  /**
+   * The arguments of the directives the compiler extensions know, which they check once the code is in a program (see
+   * `checkDirectiveArguments`). `undefined` when the template writes none.
+   */
+  directiveArguments?: readonly DirectiveArgumentCheck[];
+  /**
+   * The expressions whose values TypeScript accepts whatever they are (see `getBindingDiagnostics` of
+   * `@xaendar/language-core`). `undefined` when the template has none.
+   */
+  renderedValues?: readonly RenderedValue[];
 }

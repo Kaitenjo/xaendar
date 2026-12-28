@@ -178,6 +178,11 @@ export enum TokenType {
    */
   AWAIT,
   /**
+   * A token of a compiler extension, which tells the extension and the kind of the token (see `ExtensionToken`): the
+   * extensions name their tokens with strings, so that this enum stays as it is.
+   */
+  EXTENSION,
+  /**
    * Sentinel token emitted when the end of the input is reached.
    */
   EOF

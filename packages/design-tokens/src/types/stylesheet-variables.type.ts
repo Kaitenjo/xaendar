@@ -1,0 +1,28 @@
+import type { CssVariableDeclaration } from './css-variable-declaration.type';
+import type { CssVariableUse } from './css-variable-use.type';
+
+/**
+ * The custom properties of a stylesheet.
+ */
+export type StylesheetVariables = {
+  /**
+   * The ones it declares, in order.
+   */
+  readonly declarations: readonly CssVariableDeclaration[];
+  /**
+   * The ones it registers with `@property`, by name: the value they accept, and whether they are inherited.
+   */
+  readonly registered: ReadonlyMap<string, { readonly syntax: string, readonly inherits: boolean }>;
+  /**
+   * The ones it reads, in order.
+   */
+  readonly uses: readonly CssVariableUse[];
+  /**
+   * The beginnings of the names it declares with the interpolation of Sass or Less (`--app-` of `--app-#{$name}`).
+   */
+  readonly prefixes: readonly string[];
+  /**
+   * The stylesheets it imports, as written.
+   */
+  readonly imports: readonly string[];
+};

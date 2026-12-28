@@ -1,7 +1,7 @@
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 
 /**
- * The snippet `property-options.ts`, shown by the page components/inputs and the API reference of core-signals and the API reference of core.
+ * The snippet `property-options.ts`, shown by the page components/inputs and the API reference of core.
  */
 export const PROPERTY_OPTIONS: SourceFile = {
   name: 'property-options.ts',
@@ -34,7 +34,7 @@ public accessor name!: InputSignal<string>;`
 };
 
 /**
- * The snippet `property-type.ts`, shown by the page components/inputs and the API reference of core-signals and the API reference of core.
+ * The snippet `property-type.ts`, shown by the page components/inputs and the API reference of core.
  */
 export const PROPERTY_TYPE: SourceFile = {
   name: 'property-type.ts',
@@ -62,7 +62,7 @@ public accessor tags!: InputSignal<string[]>;`
 };
 
 /**
- * The snippet `read-only-input.ts`, shown by the page components/inputs and the API reference of core-signals and the API reference of core.
+ * The snippet `read-only-input.ts`, shown by the page components/inputs and the API reference of core.
  */
 export const READ_ONLY_INPUT: SourceFile = {
   name: 'read-only-input.ts',
@@ -78,7 +78,7 @@ public reset(): void {
 };
 
 /**
- * The snippet `transform-type.ts`, shown by the page components/inputs and the API reference of core-signals and the API reference of core.
+ * The snippet `transform-type.ts`, shown by the page components/inputs and the API reference of core.
  */
 export const TRANSFORM_TYPE: SourceFile = {
   name: 'transform-type.ts',

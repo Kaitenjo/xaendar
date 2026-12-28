@@ -20,8 +20,3 @@ td {
 td:first-child {
   font-family: ui-monospace, monospace;
 }
-
-pre {
-  margin: 0;
-  font-size: 0.8rem;
-}

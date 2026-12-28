@@ -30,8 +30,8 @@ export async function render(url: string): Promise<string> {
 export const TRANSFER_STATE_COMPONENT: SourceFile = {
   name: 'product-page.xd.component.ts',
   lang: 'ts',
-  code: `import { CustomElement, getTransferState, Property, WebComponent } from '@xaendar/core';
-import { signal, type InputSignal } from '@xaendar/core/signals';
+  code: `import { CustomElement, getTransferState, Property, WebComponent, type InputSignal } from '@xaendar/core';
+import { signal } from '@xaendar/reactivity';
 import { fetchProduct, type Product } from '../products.api';
 
 /**

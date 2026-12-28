@@ -1,6 +1,8 @@
 import type { ContextCache } from '@xaendar/compiler';
 import { describe, expect, it, vi } from 'vitest';
 import { compileServer } from './compile-server';
+import { ASTNodeType, createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 
 /**
  * A cache resolving every import to a symbol of the same module.
@@ -16,12 +18,10 @@ describe('compileServer', () => {
     expect(code).toContain('out.push(\'<p><!---->\' + _escapeText(this.title()) + \'</p>\');');
   });
 
-  it('compiles a template with the i18n markers as the same template without them', async () => {
-    const marked = '<h1 i18n="a|b@@c">Hello, { name() }!</h1><button i18n.title="Close it" title="Close" type="button" i18n>Go <b>on</b></button><a-b i18n.title="d" title="x"><i i18n>Text</i></a-b>';
-    const plain = '<h1>Hello, { name() }!</h1><button title="Close" type="button">Go <b>on</b></button><a-b title="x"><i>Text</i></a-b>';
-    const options = { signals: ['name'], cache: createCache() };
+  it('writes i18n and i18n.title as ordinary attributes without an extension', async () => {
+    const code = await compileServer('<h1 i18n="a|b@@c" i18n.title="d" title="x">Hello</h1>', { signals: [], cache: createCache() });
 
-    expect(await compileServer(marked, options)).toBe(await compileServer(plain, options));
+    expect(code).toContain('i18n="a|b@@c" i18n.title="d" title="x"');
   });
 
   it('checks the URLs bound to the attributes holding one, on the elements written inline and by the runtime', async () => {
@@ -107,5 +107,41 @@ describe('compileServer', () => {
 
     expect(cache.getImport).not.toHaveBeenCalled();
     expect(code).toContain('_escapeText(this.format(1))');
+  });
+});
+
+describe('compileServer with extensions', () => {
+  it('compiles the nodes of the extensions given, with their functions for the server', async () => {
+    const code = await compileServer('@bang 2;', { signals: [], cache: createCache(), extensions: createRegistry([fakeExtension]) });
+
+    expect(code).toContain('out.push(\'!!\')');
+  });
+
+  it('rejects the nodes of an extension it is not given', async () => {
+    await expect(compileServer('@bang 2;', { signals: [], cache: createCache() })).rejects.toThrow('Unknown flow-control keyword');
+  });
+});
+
+describe('compileServer with the transform of an extension', () => {
+  const extensions = createRegistry([{
+    name: '@acme/a',
+    apiVersion: 1,
+    transform: (ast, { options, report }) => {
+      report({ message: 'careful', span: { start: 0, end: 1 } });
+      (ast[0] as { children: unknown[] }).children = [{ type: ASTNodeType.Text, value: (options as { text: string }).text, span: { start: 0, end: 0 } }];
+      return ast;
+    }
+  }]);
+
+  it('writes the code from the nodes the transform returns, given the options of the extension, and reports its warnings', async () => {
+    const onWarning = vi.fn();
+    const code = await compileServer('<p>x</p>', { signals: [], cache: createCache(), extensions, extensionOptions: { '@acme/a': { text: 'translated' } }, onWarning });
+
+    expect(code).toContain('<p>translated</p>');
+    expect(onWarning).toHaveBeenCalledWith({ message: 'careful', span: { start: 0, end: 1 } });
+  });
+
+  it('writes the template as written without an entry for the extension', async () => {
+    expect(await compileServer('<p>x</p>', { signals: [], cache: createCache(), extensions })).toContain('<p>x</p>');
   });
 });

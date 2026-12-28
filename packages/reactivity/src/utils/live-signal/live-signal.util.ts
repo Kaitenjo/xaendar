@@ -1,0 +1,269 @@
+import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
+import { createEffect } from '../../models/effect/effect';
+import { COMPUTED_PROTOTYPE } from '../../signals/computed/computed';
+import { NODE } from '../../signals/node/node.symbol';
+import type { Computed } from '../../signals/types/computed.type';
+import { untracked } from '../../signals/untracked';
+import type { LiveNode } from '../../types/live-node.type';
+
+/**
+ * The class of the nodes, defined by the first signal created (see {@link defineLiveClass}).
+ */
+let LiveClass: ReturnType<typeof defineLiveClass> | undefined;
+
+/**
+ * The options every node shares: never equal, since a node is told of a change only once its value changed (see
+ * {@link deliver}), and the hooks the signals call, with the node as `this`, when something live starts or stops reading
+ * it, which can read nor write no signal.
+ *
+ * N.B. Deliberate, to save memory: one object for every signal, the node being the `this` of its hooks. Do not give a
+ * node hooks of its own.
+ */
+const LIVE_OPTIONS = {
+  equals: (): boolean => false,
+  watched(this: unknown): void {
+    want(this as LiveNode, true);
+  },
+  unwatched(this: unknown): void {
+    want(this as LiveNode, false);
+  }
+};
+
+/**
+ * Defines the class of the nodes, a subclass of `Signal.State`, once: by the first signal created instead of at module
+ * level, since `Signal` is installed by `loadSignals()`, as the class of the effects is.
+ *
+ * @returns The class.
+ */
+function defineLiveClass(): new (start: LiveNode['start'], idle: LiveNode['idle'], initial: unknown) => LiveNode {
+  return class extends Signal.State<undefined> implements LiveNode {
+    /**
+     * Starts following what gives the values, telling them with {@link deliver}, and returns what stops it.
+     */
+    public readonly start: (node: LiveNode) => NoArgsVoidFunction | void;
+    /**
+     * Gives the value while nothing is followed, `undefined` when the last one received is kept.
+     */
+    public readonly idle: NoArgsFunction<unknown> | undefined;
+    /**
+     * The last value.
+     */
+    public value: unknown;
+    /**
+     * The error reading the signal throws while {@link failed}.
+     */
+    public error: unknown;
+    /**
+     * Whether what the signal follows failed after the last value: forgotten once it stops, so that reading it again
+     * follows it again.
+     */
+    public failed = false;
+    /**
+     * Whether something live reads the signal.
+     */
+    public wanted = false;
+    /**
+     * Whether the values are followed: what {@link wanted} becomes in a microtask.
+     */
+    public started = false;
+    /**
+     * Whether the microtask giving {@link started} the value of {@link wanted} is queued.
+     */
+    public scheduled = false;
+    /**
+     * What stops following the values, while they are followed.
+     */
+    public stop: NoArgsVoidFunction | void = undefined;
+
+    /**
+     * Creates the node, following nothing.
+     *
+     * @param start - Starts following what gives the values.
+     * @param idle - Gives the value while nothing is followed.
+     * @param initial - The value until the first one, without `idle`.
+     */
+    constructor(start: (node: LiveNode) => NoArgsVoidFunction | void, idle: NoArgsFunction<unknown> | undefined, initial: unknown) {
+      super(undefined, LIVE_OPTIONS);
+      this.start = start;
+      this.idle = idle;
+      this.value = initial;
+    }
+  };
+}
+
+/**
+ * Creates a read-only signal following what gives its values only while something live reads it: a binding of a
+ * component in the page, an effect. It needs no owner: a component leaving the page stops reading it, removed with the
+ * DOM APIs included, and what it follows is let go. On the server, where nothing is watched, it follows nothing.
+ *
+ * It starts and stops in a microtask, not in the hooks of the signals, which can read nor write no signal, as what is
+ * followed may (an observable giving its value at once); and one read again meanwhile, by the component taking the place
+ * of another, never stops.
+ *
+ * @template Value - The type of the value.
+ * @param start - Starts following what gives the values, given to {@link deliver}, and returns what stops it.
+ * @param idle - Gives the value while nothing is followed, untracked; without it the last value received is kept.
+ * @param initial - The value until the first one, without `idle`.
+ * @returns The signal.
+ */
+export function liveSignal<Value>(start: (node: LiveNode) => NoArgsVoidFunction | void, idle?: NoArgsFunction<Value>, initial?: Value): Computed<Value> {
+  LiveClass ??= defineLiveClass();
+  const node = new LiveClass(start, idle, initial);
+  // The getter keeps its node in its closure, and gives it when called with its key (see `signal`)
+  return Object.setPrototypeOf((key?: unknown) => key === undefined || key !== NODE ? read(node) : node, COMPUTED_PROTOTYPE);
+}
+
+/**
+ * Gives a signal its next value, dropped when it is the one it holds, or once the signal follows nothing.
+ *
+ * @param node - The node of the signal.
+ * @param value - The value, or the error reading the signal throws from now on.
+ * @param failed - Whether it is an error.
+ * @returns `true` when the signal changed.
+ */
+export function deliver(node: LiveNode, value: unknown, failed = false): boolean {
+  if (!node.started || failed === node.failed && Object.is(value, failed ? node.error : node.value)) {
+    return false;
+  }
+
+  node.failed = failed;
+  if (failed) {
+    node.error = value;
+  } else {
+    node.value = value;
+    node.error = undefined;
+  }
+
+  node.set(undefined);
+  return true;
+}
+
+/**
+ * Gives a signal the value a function returns, untracked, or the error it throws.
+ *
+ * @param node - The node of the signal.
+ * @param read - Gives the value.
+ */
+export function deliverFrom(node: LiveNode, read: NoArgsFunction<unknown>): void {
+  let value: unknown;
+  let failed = false;
+  try {
+    value = untracked(read);
+  } catch (error) {
+    value = error;
+    failed = true;
+  }
+
+  deliver(node, value, failed);
+}
+
+/**
+ * Follows the values of a function reading signals: called with the current one, then with each other one.
+ *
+ * @param source - Reads the signals.
+ * @param next - Receives the value, or the error `source` threw, untracked.
+ * @returns What stops following them.
+ */
+export function follow(source: NoArgsFunction<unknown>, next: (value: unknown, failed: boolean) => void): NoArgsVoidFunction {
+  // A signal of its own, so that a change of what `source` reads giving the same value is none
+  const values = new Signal.Computed(source);
+  const effect = createEffect(() => {
+    let value: unknown;
+    let failed = false;
+    try {
+      value = values.get();
+    } catch (error) {
+      value = error;
+      failed = true;
+    }
+
+    untracked(() => next(value, failed));
+  });
+  return () => effect.dispose();
+}
+
+/**
+ * Follows what a function reading signals opens (a subscription, an iteration), closing it and opening the next one
+ * whenever a signal it read changes. What it opens stops by its `AbortSignal`.
+ *
+ * @param node - The node of the signal, which gives the error opening one throws.
+ * @param open - Opens it, tracked.
+ * @returns What closes the last one, and opens no other.
+ */
+export function connect(node: LiveNode, open: (abortSignal: AbortSignal) => void): NoArgsVoidFunction {
+  let controller = new AbortController();
+  const effect = createEffect(() => {
+    untracked(() => controller.abort());
+    controller = new AbortController();
+    try {
+      open(controller.signal);
+    } catch (error) {
+      deliver(node, error, true);
+    }
+  });
+  return () => {
+    effect.dispose();
+    controller.abort();
+  };
+}
+
+/**
+ * Reads a signal, tracked.
+ *
+ * @param node - The node of the signal.
+ * @returns The value.
+ * @throws The error it holds, or the one of its `idle`.
+ */
+function read(node: LiveNode): unknown {
+  node.get();
+  if (!node.started && node.idle) {
+    node.value = untracked(node.idle);
+  }
+
+  if (node.failed) {
+    throw node.error;
+  }
+
+  return node.value;
+}
+
+/**
+ * Tells a node whether something live reads it, which it follows in a microtask.
+ *
+ * @param node - The node.
+ * @param wanted - Whether something does.
+ */
+function want(node: LiveNode, wanted: boolean): void {
+  node.wanted = wanted;
+  if (!node.scheduled) {
+    node.scheduled = true;
+    queueMicrotask(() => settle(node));
+  }
+}
+
+/**
+ * Starts or stops following the values, as {@link LiveNode.wanted} tells by now.
+ *
+ * @param node - The node.
+ */
+function settle(node: LiveNode): void {
+  node.scheduled = false;
+  if (node.wanted === node.started) {
+    return;
+  }
+
+  node.started = node.wanted;
+  if (node.wanted) {
+    try {
+      node.stop = node.start(node);
+    } catch (error) {
+      deliver(node, error, true);
+    }
+  } else {
+    const { stop } = node;
+    node.stop = undefined;
+    node.failed = false;
+    node.error = undefined;
+    stop?.();
+  }
+}

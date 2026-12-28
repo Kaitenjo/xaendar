@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, resource, signal } from '@xaendar/core/signals';
+import { computed, resource, signal } from '@xaendar/reactivity';
 import { fetchUser } from './api';
 
 /**

@@ -1,0 +1,52 @@
+/**
+ * The options of the plugin `pwa`.
+ */
+export type PwaOptions = {
+  /**
+   * What the service worker answers a page with:
+   *
+   * - `shell`, the default: the `index.html` of the build, the one of the closest folder, whichever the URL, for an application rendered in the browser. Its pages
+   *   open without the network;
+   * - `network`: what the server answers, for pages rendered on the server or written at build time. They are never stored,
+   *   since they may hold the data of a user; without the network, the page of `offline` is shown.
+   *
+   * A build with no `index.html` is always `network`.
+   */
+  readonly pages?: 'shell' | 'network';
+  /**
+   * The page shown when the server cannot be reached, with `pages: 'network'`: a file of the build (`offline.html`, in the public
+   * folder). Without it the browser shows its own.
+   */
+  readonly offline?: string;
+  /**
+   * The paths the server answers itself, with `pages: 'shell'`: a logout, the callback of an identity provider, a file it
+   * writes. Written from the root of the application, matched whole: `*` or `:name` for one segment, `**` for any number.
+   */
+  readonly serverPaths?: readonly string[];
+  /**
+   * The files of the build left out of the ones downloaded in advance, which then need the network: `images/**`,
+   * written as `serverPaths`.
+   */
+  readonly exclude?: readonly string[];
+  /**
+   * A module added to the service worker, for what it does not do: push notifications, the answers of an API stored. Relative to
+   * the root of Vite. Defaults to `service-worker.ts` (or `.js`), there or in its `src`, when there is one. Its `fetch` listeners run
+   * first: a request they answer is theirs.
+   */
+  readonly worker?: string;
+  /**
+   * The web app manifest, in the public folder, which the pages link and the build checks: `manifest.webmanifest` by default, `false`
+   * for a project linking its own.
+   */
+  readonly manifest?: string | false;
+  /**
+   * The name of the service worker in the build: `service-worker.js` by default. Never change it once released, since the browsers
+   * look for new versions at the URL they know.
+   */
+  readonly file?: string;
+  /**
+   * Whether the build writes a service worker which removes itself and what it stored, for an application giving it up. Taking the
+   * plugin away is not enough: the browsers keep the worker they have.
+   */
+  readonly remove?: boolean;
+};

@@ -48,27 +48,55 @@ export function _readPageTransferState(key: string): unknown {
 /**
  * Reads an entry of a value of the transfer state the server wrote into the page (see {@link _readPageTransferState}),
  * an object every root writes under the same key (the values of its resources): the first script whose object holds
- * the entry gives it. The entry stays: every component hydrating with it reads it.
+ * the entry gives it. The entry stays: every component hydrating with it reads it. In a streamed page, whose parts each
+ * write a script, an empty entry (`[]`, a value a later part holds) gives way to the value, and a `null` one (a value the
+ * server writes no more) wins over both.
  *
  * @param key - The key of the object.
  * @param entry - The key of the entry in the object.
  * @returns The entry, `undefined` when no script holds it.
  */
 export function _readPageTransferEntry(key: string, entry: string): unknown {
-  return (pageStateHolding(key, entry)?.[key] as Readonly<Record<string, unknown>> | undefined)?.[entry];
+  let found: unknown;
+  const states = readPageStates();
+  for (let i = 0; i < states.length; i++) {
+    const held = states[i][key] as Readonly<Record<string, readonly unknown[] | null>> | undefined;
+    if (held && Object.hasOwn(held, entry)) {
+      const value = held[entry];
+      if (value === null) {
+        return null;
+      }
+
+      // The first value, else the empty entry
+      if (!(found as readonly unknown[] | undefined)?.length) {
+        found = value;
+      }
+    }
+  }
+
+  return found;
 }
 
 /**
- * Finds the first transfer state of the page holding a key, and, when given, an entry in the object it holds there.
+ * Finds the first transfer state of the page holding a key.
  *
  * @param key - The key of the value.
- * @param entry - The key of an entry in the value.
- * @returns The state, `undefined` when none holds them, or outside a browser.
+ * @returns The state, `undefined` when none holds it, or outside a browser.
  */
-function pageStateHolding(key: string, entry?: string): Readonly<Record<string, unknown>> | undefined {
+function pageStateHolding(key: string): Readonly<Record<string, unknown>> | undefined {
+  return readPageStates().find(state => Object.hasOwn(state, key));
+}
+
+/**
+ * Reads the transfer states of the page, in order, each script parsed the first time.
+ *
+ * @returns The states, none outside a browser.
+ */
+function readPageStates(): ReadonlyArray<Readonly<Record<string, unknown>>> {
+  const states = new Array<Readonly<Record<string, unknown>>>();
   // No server transferred anything to an application it does not render (see `HYDRATION`)
   if (!HYDRATION || typeof document === 'undefined') {
-    return undefined;
+    return states;
   }
 
   const scripts = document.querySelectorAll(`script[type="application/json"][${_TRANSFER_STATE_ATTRIBUTE}]`);
@@ -80,10 +108,8 @@ function pageStateHolding(key: string, entry?: string): Readonly<Record<string, 
       pageStates.set(script, state);
     }
 
-    if (Object.hasOwn(state, key) && (entry === undefined || Object.hasOwn(state[key] as object, entry))) {
-      return state;
-    }
+    states.push(state);
   }
 
-  return undefined;
+  return states;
 }

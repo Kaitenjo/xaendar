@@ -1,6 +1,8 @@
 import type { XaendarPluginOptions } from '@xaendar/build-tools';
 import type { Style } from './style.type';
+import type { XaendarI18nConfig } from './xaendar-i18n-config.type';
 import type { XaendarLibraryConfig } from './xaendar-library-config.type';
+import type { XaendarPwaConfig } from './xaendar-pwa-config.type';
 import type { XaendarSsrConfig } from './xaendar-ssr-config.type';
 
 /**
@@ -12,11 +14,22 @@ export type XaendarConfig = {
    */
   customElements?: string[];
   /**
+   * The compiler extensions the project uses besides the ones of the packages it depends on, which provide them in their
+   * `package.json` (`xaendar.compilerExtension`): the names of packages, or paths starting with `.`, resolved from the
+   * folder of this file. They come first, in the order written; the extensions of the dependencies follow, by name.
+   */
+  compilerExtensions?: string[];
+  /**
    * Whether the templates warn about the events their elements do not declare (`(bubbling)` on a `<div>`), which a
    * binding hears only when they are dispatched on the element or bubble up to it: `false` turns the warning off, in
    * the build and in the editor. Defaults to `true`.
    */
   strictEvents?: boolean;
+  /**
+   * Whether `xd start` adds the devtools to the pages: the button opening their panel. `false` leaves them out. Defaults
+   * to `true`; a build never holds them.
+   */
+  devtools?: boolean;
   /**
    * How the values of the application that could run code are checked (see `XaendarPluginOptions['security']`), for
    * every component the project renders: the libraries declare none.
@@ -27,6 +40,17 @@ export type XaendarConfig = {
    * `XaendarPluginOptions['styles']`). Never declared by a library, which shares its styles with its own stylesheets.
    */
   styles?: string[];
+  /**
+   * The stylesheets holding the design tokens of the project, the custom properties its components read, which its pages link
+   * and whose names are checked (see `designTokens` of `@xaendar/design-tokens`): files relative to the project, or files a
+   * package exports (`@acme/ui/tokens.css`).
+   */
+  tokens?: string[];
+  /**
+   * The service worker the build writes, so that the application opens without the network and can be installed: `true` for the
+   * default options (see `XaendarPwaConfig`).
+   */
+  pwa?: boolean | XaendarPwaConfig;
   /**
    * The rendering on the server, when the project renders its pages there.
    */
@@ -41,4 +65,9 @@ export type XaendarConfig = {
    * `less`), `css` by default.
    */
   generate?: { components?: { style?: Style } };
+  /**
+   * The internationalization of the project, which `xd extract-i18n` and `xd import-i18n` read (see `readI18nConfig`): the
+   * language of its messages, the catalogs of the languages it is translated into, and what a message with no translation is.
+   */
+  i18n?: XaendarI18nConfig;
 };

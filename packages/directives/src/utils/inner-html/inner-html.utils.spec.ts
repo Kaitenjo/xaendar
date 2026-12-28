@@ -166,7 +166,7 @@ describe('releaseHtml', () => {
   async function loadWithCore() {
     const utils = await load();
     const core = await import('@xaendar/core');
-    const { signal } = await import('@xaendar/core/signals');
+    const { signal } = await import('@xaendar/reactivity');
     core._defineDirective('releasing', class extends core.CustomDirective {
       public onDestroy(): void {
         utils.releaseHtml(this.element);

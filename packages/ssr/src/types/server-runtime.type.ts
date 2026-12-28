@@ -1,5 +1,6 @@
 import type { _ComponentRuntime, _ServerResource } from '@xaendar/core';
 import type { ServerParentNode } from '../dom/types/server-parent-node.type';
+import type { ServerStream } from './server-stream.type';
 import type { ServerStyles } from './server-styles.type';
 
 /**
@@ -31,6 +32,11 @@ export type ServerTryBlock = {
  * The runtime of a page rendered on the server.
  */
 export type ServerRuntime = _ComponentRuntime & {
+  /**
+   * The locale of the page (`RenderOptions.locale`), read from here where the runtime of the server has no
+   * `AsyncLocalStorage` (see `runInLocale`): `undefined` for a page given none.
+   */
+  locale?: string;
   /**
    * Constructs a component without rendering it, its inputs set once: the server writes HTML once and has no document
    * to append it to.
@@ -77,6 +83,11 @@ export type ServerRuntime = _ComponentRuntime & {
    */
   readonly events: Set<string>;
   /**
+   * The URLs of the modules the browser needs to hydrate the components of the page, collected while they render: the
+   * head of the page preloads them. Not the ones of the content of a `@hydrate`, loaded once a trigger fires.
+   */
+  readonly modules: Set<string>;
+  /**
    * The nonce of the `Content-Security-Policy` of the response, written on the script of the event contract and on the
    * `<style>` elements of the page, if any.
    */
@@ -103,4 +114,8 @@ export type ServerRuntime = _ComponentRuntime & {
    * `disposeInjectors` ran would never be disposed of.
    */
   ended: boolean;
+  /**
+   * The parts of the page, for one `renderToStream` renders: `undefined` for any other, which waits for every resource.
+   */
+  stream?: ServerStream;
 };

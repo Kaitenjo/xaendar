@@ -1,9 +1,12 @@
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
 import { stat } from 'node:fs/promises';
-import { basename, dirname, relative, sep } from 'node:path';
+import { basename, dirname, extname, relative, sep } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, DidChangeWatchedFilesNotification, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type FileSystemWatcher, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit, WatchKind, type WorkspaceFoldersChangeEvent } from 'vscode-languageserver/node';
+import { ProjectExtensions } from '../project-extensions/project-extensions';
 import { COMPONENT_FILE_SUFFIX, TemplateRegistry } from '../template-registry/template-registry';
+import { TokenSupport } from '../token-support/token-support';
 import type { DocumentAnalysis } from '../types/document-analysis.type';
 import { Debouncer } from '../utils/debounce/debounce.utils';
 import { fromUri, getDocument, toCompletionItemKind, toRange, toSeverity } from '../utils/lsp/lsp.utils';
@@ -24,6 +27,12 @@ const TYPESCRIPT_SUFFIX = '.ts';
 const XAENDAR_CONFIG_FILE = 'xaendar.json';
 
 /**
+ * The files of a project whose change can change its compiler extensions: the dependencies providing them are declared in
+ * its `package.json`, and installed from its lock file.
+ */
+const PACKAGE_FILE = /^package(-lock)?\.json$/;
+
+/**
  * The configuration files of a TypeScript project, whose compiler options the templates are checked with.
  */
 const PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
@@ -34,6 +43,11 @@ const PROJECT_CONFIG_FILE = /^[jt]sconfig.*\.json$/;
 const DECORATOR_FILE = /\.(html|css|scss|sass|less)$/;
 
 /**
+ * The stylesheets, whose custom properties are the only thing the server knows of them.
+ */
+const STYLESHEET_FILE = /\.(css|scss|sass|less)$/;
+
+/**
  * The files and the folders the server asks the client to watch.
  */
 const WATCHERS: FileSystemWatcher[] = [
@@ -42,6 +56,9 @@ const WATCHERS: FileSystemWatcher[] = [
   { globPattern: '**/*.ts', kind: WatchKind.Change },
   { globPattern: '**/*.{html,css,scss,sass,less}', kind: WatchKind.Change },
   { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: WatchKind.Change },
+  // The extensions of the compiler a project depends on
+  { globPattern: '**/package.json', kind: WatchKind.Change },
+  { globPattern: '**/package-lock.json', kind: WatchKind.Change },
   { globPattern: '**/tsconfig*.json', kind: WatchKind.Change },
   { globPattern: '**/jsconfig*.json', kind: WatchKind.Change }
 ];
@@ -64,7 +81,8 @@ const MIN_PRINT_WIDTH = 40;
 /**
  * The Xaendar language server: diagnostics, definitions, hovers, semantic tokens and completions for the templates open in
  * the editor. The TypeScript files of the components the client synchronizes get the diagnostics of their
- * `@WebComponent` decorators, and are read so that the templates see their unsaved changes.
+ * `@WebComponent` decorators, and are read so that the templates see their unsaved changes. The stylesheets get what the
+ * design tokens of their project tell, beside the language server of CSS.
  */
 export class XaendarLanguageServer {
   /**
@@ -80,6 +98,39 @@ export class XaendarLanguageServer {
    */
   private readonly _analyses = new Map<string, DocumentAnalysis>();
   /**
+   * The compiler extensions of each project, loaded before its templates are analyzed.
+   */
+  private readonly _projects = new ProjectExtensions({
+    error: error => this._logError(error),
+    warn: message => this._connection.console.warn(message),
+    trusts: projectDir => this._isOpened(projectDir),
+    watch: files => void this._watchExtensionFiles(files)
+  });
+  /**
+   * The design tokens of each project listing some.
+   */
+  private readonly _tokens = new TokenSupport();
+  /**
+   * The errors the extensions threw from their functions for the editor, already logged: each one is logged once, until
+   * the extensions are loaded again.
+   */
+  private readonly _reportedExtensionErrors = new Set<string>();
+  /**
+   * The modules of the extensions the client was asked to watch.
+   */
+  private readonly _watchedExtensionFiles = new Set<string>();
+  /**
+   * Told of the errors the extensions throw from their functions for the editor: logs them, once each.
+   */
+  private readonly _reportExtensionError: ExtensionErrorReporter = (error, extension, hook) => {
+    // Told apart by what they say: the stack of the same error differs from a request to the next
+    const key = `${extension}\0${hook}\0${error instanceof Error ? error.message : String(error)}`;
+    if (!this._reportedExtensionErrors.has(key)) {
+      this._reportedExtensionErrors.add(key);
+      this._logError(`The compiler extension "${extension}" failed in ${hook}, which is skipped for the request: ${error instanceof Error ? error.stack : String(error)}`);
+    }
+  };
+  /**
    * The absolute paths of the workspace folders.
    */
   private _workspaceRoots = new Array<string>();
@@ -87,6 +138,11 @@ export class XaendarLanguageServer {
    * Whether the client answers the requests for its settings.
    */
   private _hasConfiguration = false;
+  /**
+   * Whether the client takes a folder and a pattern as the pattern of a watcher, which the modules of the compiler
+   * extensions are watched with.
+   */
+  private _watchesRelativePatterns = false;
   /**
    * Whether the client watches the files the server asks for: without it the components of a template are looked for
    * next to it when the index has none.
@@ -137,6 +193,7 @@ export class XaendarLanguageServer {
     this._workspaceRoots = workspaceFolders?.map(({ uri }) => fromUri(uri)) ?? (rootUri ? [fromUri(rootUri)] : []);
     this._hasConfiguration = !!capabilities?.workspace?.configuration;
     this._watchesFiles = !!capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration;
+    this._watchesRelativePatterns = !!capabilities?.workspace?.didChangeWatchedFiles?.relativePatternSupport;
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
 
     return {
@@ -195,13 +252,15 @@ export class XaendarLanguageServer {
       await this._registry.indexFolder(folder);
     }
 
+    // The projects whose extensions may run are the ones of the folders opened
+    this._projects.invalidate();
     this._scheduleOpenTemplatesValidation();
   }
 
   /**
    * Validates a template again after a change, with the open templates whose analysis reads it (the `exportparts` of
-   * the components it is the template of), or applies the change of a TypeScript file to the templates depending on it.
-   * Both are read with their unsaved text (`setDocumentOverlay`). A document that is not a file on disk, such as the
+   * the components it is the template of), or applies the change of a TypeScript file to the templates depending on it. The
+   * custom properties a document declares and reads change what is known of the ones of the others. All are read with their unsaved text (`setDocumentOverlay`). A document that is not a file on disk, such as the
    * copy of a file a diff shows (`git:`), is left out: its text would replace the one of the file.
    *
    * @param document - The changed document.
@@ -216,6 +275,10 @@ export class XaendarLanguageServer {
       setDocumentOverlay(fileName, document.getText());
       this._scheduleValidation(document.uri);
       this._scheduleDependentTemplates(normalizeFileName(fileName));
+      this._scheduleOpenStylesheetsValidation();
+    } else if (isStylesheet(document)) {
+      setDocumentOverlay(fromUri(document.uri), document.getText());
+      this._scheduleTokensValidation(document);
     } else {
       const fileName = fromUri(document.uri);
       setDocumentOverlay(fileName, document.getText());
@@ -241,6 +304,12 @@ export class XaendarLanguageServer {
       removeTemplateAnalysis(fileName);
       removeDocumentOverlay(fileName);
       this._scheduleDependentTemplates(normalizeFileName(fileName));
+      this._scheduleOpenStylesheetsValidation();
+      await this._connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
+    } else if (isStylesheet(document)) {
+      removeDocumentOverlay(fromUri(document.uri));
+      this._scheduleTokensValidation(document);
+      this._validations.cancel(document.uri);
       await this._connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
     } else {
       const fileName = fromUri(document.uri);
@@ -255,7 +324,8 @@ export class XaendarLanguageServer {
    * Applies the changes of the TypeScript files watched by the client to the templates depending on them, the changes
    * of a `xaendar.json` or of a `tsconfig.json` to every open template, the folders created and deleted to the index,
    * and the changes of the other files, the templates and the stylesheets a decorator can lead to, to every open
-   * component file, and the ones of a template to the open templates whose analysis reads it.
+   * component file, and the ones of a template to the open templates whose analysis reads it. A stylesheet of a project with
+   * design tokens can declare a name any of its open documents reads.
    *
    * @param params - The changes.
    */
@@ -265,6 +335,21 @@ export class XaendarLanguageServer {
       const fileName = fromUri(uri);
       // Its ssr decides whether the blocks of the templates and the ssr option of the decorators are allowed
       if (basename(fileName) === XAENDAR_CONFIG_FILE) {
+        // It lists the compiler extensions of the project, and its design tokens
+        this._dropExtensions();
+        this._tokens.invalidate();
+        this._scheduleOpenStylesheetsValidation();
+        this._scheduleOpenTemplatesValidation();
+        this._scheduleOpenComponentsValidation();
+        continue;
+      }
+
+      // The dependencies providing the compiler extensions, and the modules of the extensions
+      if (PACKAGE_FILE.test(basename(fileName)) || this._projects.watches(fileName)) {
+        this._dropExtensions();
+        // A package installed can hold stylesheets of the tokens
+        this._tokens.invalidate();
+        this._scheduleOpenStylesheetsValidation();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
         continue;
@@ -278,7 +363,14 @@ export class XaendarLanguageServer {
         continue;
       }
 
+      // A folder is reported alone, without the files it holds
+      this._tokens.invalidate(extname(fileName) ? fileName : undefined);
+      this._scheduleOpenStylesheetsValidation();
       if (!fileName.endsWith(TYPESCRIPT_SUFFIX)) {
+        if (STYLESHEET_FILE.test(fileName) && this._tokens.covers(fileName)) {
+          this._scheduleOpenTemplatesValidation();
+        }
+
         if (DECORATOR_FILE.test(fileName)) {
           this._scheduleDependentTemplates(normalizeFileName(fileName));
         } else {
@@ -299,7 +391,7 @@ export class XaendarLanguageServer {
 
   /**
    * Finds the definitions of the symbol under the cursor in a template, or, in a component file, the template and
-   * the style a `@WebComponent` decorator leads to.
+   * the style a `@WebComponent` decorator leads to; the declarations of a custom property in any document.
    *
    * @param params - The definition request.
    * @returns The locations of the definitions.
@@ -311,17 +403,22 @@ export class XaendarLanguageServer {
     }
 
     const offset = document.offsetAt(position);
+    const declarations = this._tokens.getDefinitions(document, offset);
+    if (declarations || isStylesheet(document)) {
+      return this._toLocations(declarations ?? [], document);
+    }
+
     if (!isTemplate(document)) {
       return this._toLocations(await getComponentDefinition(fromUri(document.uri), document.getText(), offset), document);
     }
 
     const analysis = (await this._getAnalysis(document))?.analysis;
-    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset), document) : [];
+    return analysis ? this._toLocations(getTemplateDefinition(analysis, offset, this._reportExtensionError), document) : [];
   }
 
   /**
    * Shows the signature and the JSDoc of the component, directive, property, event or symbol of an expression under
-   * the cursor in a template, nothing while it doesn't compile.
+   * the cursor in a template, nothing while it doesn't compile, or the values of a custom property.
    *
    * @param params - The hover request.
    * @returns The hover, `null` if there is nothing to show.
@@ -332,29 +429,39 @@ export class XaendarLanguageServer {
       return null;
     }
 
+    const tokenHover = this._tokens.getHover(document, document.offsetAt(position));
+    if (tokenHover) {
+      return tokenHover;
+    }
+
     const analysis = await this._getCurrentAnalysis(document);
-    const hover = analysis && getTemplateHover(analysis, document.offsetAt(position));
+    const hover = analysis && getTemplateHover(analysis, document.offsetAt(position), this._reportExtensionError);
     return hover ? { contents: { kind: MarkupKind.Markdown, value: hover.contents }, range: toRange(document, hover.span) } : null;
   }
 
   /**
    * Proposes the changes of the imports of a template: removing the unused import under the cursor (quick fix), and
    * organizing all of them, that is removing the unused ones, merging the statements importing from the same module
-   * and sorting them (`source.organizeImports`, e.g. Alt+Shift+O).
+   * and sorting them (`source.organizeImports`, e.g. Alt+Shift+O); in any document, writing the name most likely meant for a
+   * custom property written wrong (quick fix).
    *
    * @param params - The code action request.
-   * @returns The code actions, none for a document that is not a template.
+   * @returns The code actions, none when there is nothing to change.
    */
   public async onCodeAction({ textDocument, range, context }: CodeActionParams): Promise<CodeAction[]> {
     const document = this._documents.get(textDocument.uri);
-    if (!document || !isTemplate(document)) {
+    if (!document) {
       return [];
     }
 
     const { only } = context;
+    const actions = isWantedKind(CodeActionKind.QuickFix, only) ? this._tokens.getCodeActions(document, range) : [];
+    if (!isTemplate(document)) {
+      return actions;
+    }
+
     const source = document.getText();
     const analysis = (await this._getAnalysis(document))?.analysis;
-    const actions = new Array<CodeAction>();
 
     const unused = analysis?.source === source && isWantedKind(CodeActionKind.QuickFix, only) ? findUnusedImports(analysis) : undefined;
     if (unused) {
@@ -390,11 +497,12 @@ export class XaendarLanguageServer {
       return [];
     }
 
+    const registry = await this._projects.get(fromUri(document.uri));
     const formatting = getTemplateFormatting(document.getText(), {
       indent: options.insertSpaces ? ' '.repeat(options.tabSize) : '\t',
       indentWidth: options.tabSize,
       printWidth: await this._getPrintWidth(document.uri)
-    });
+    }, registry);
 
     return formatting ? [{ range: toRange(document, formatting.span), newText: formatting.newText }] : [];
   }
@@ -425,7 +533,7 @@ export class XaendarLanguageServer {
     const document = this._documents.get(textDocument.uri);
     const analysis = document && await this._getCurrentAnalysis(document);
 
-    const tokens = analysis ? getTemplateSemanticTokens(analysis) : [];
+    const tokens = analysis ? getTemplateSemanticTokens(analysis, this._reportExtensionError) : [];
     for (let i = 0; i < tokens.length; i++) {
       const { span, type, modifiers } = tokens[i];
       const { line, character } = document!.positionAt(span.start);
@@ -447,7 +555,8 @@ export class XaendarLanguageServer {
    * interpolation, in the method an event calls and in its arguments, in the condition of a block, the variables of
    * the template and the members of the component (see `getTemplateExpressionCompletions`); all of them also while the
    * template doesn't compile; in the other expressions, the ones of TypeScript, none while the template doesn't
-   * compile or when the completion was triggered by the `(` of a call.
+   * compile or when the completion was triggered by the `(` of a call. In any document, after `var(` and `style.--`, the
+   * custom properties of the project.
    *
    * @param params - The completion request.
    * @returns The completion items.
@@ -459,23 +568,33 @@ export class XaendarLanguageServer {
     }
 
     const offset = document.offsetAt(position);
+    const names = this._tokens.getCompletions(document, offset);
+    if (names && !isTemplate(document)) {
+      return names;
+    }
+
     const templatePath = fromUri(document.uri);
     const components = this._registry.resolve(templatePath);
+    // The syntax the extensions add is read by every completion: the project is loaded first
+    const registry = isTemplate(document) ? await this._projects.get(templatePath) : undefined;
     const completions = isTemplate(document)
       ? getTemplateImportPathCompletions(templatePath, document.getText(), offset)
         ?? await getTemplateImportCompletions(templatePath, document.getText(), offset)
-        ?? await getTemplateContentTemplateCompletions(templatePath, document.getText(), offset)
-        ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset)
-        ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset)
-        ?? getTemplateTriggerCompletions(document.getText(), offset)
-        ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset)
-        ?? getTemplateStyleCompletions(document.getText(), offset)
-        ?? getTemplateKeyEventCompletions(document.getText(), offset)
-        ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset)
-        ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter))
+        ?? await getTemplateContentTemplateCompletions(templatePath, document.getText(), offset, registry)
+        ?? await getTemplateSelectorCompletions(templatePath, document.getText(), offset, registry)
+        ?? getTemplateKeywordCompletions(templatePath, document.getText(), offset, registry)
+        ?? getTemplateTriggerCompletions(document.getText(), offset, registry)
+        ?? await getTemplateExportPartsCompletions(templatePath, document.getText(), offset, registry)
+        ?? getTemplateStyleCompletions(document.getText(), offset, registry)
+        ?? getTemplateKeyEventCompletions(document.getText(), offset, registry)
+        ?? getTemplateAttributeValueCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
+        ?? await getTemplateDirectiveValueCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
+        ?? await getTemplateSourceBindingCompletions(templatePath, document.getText(), offset, registry, this._reportExtensionError)
+        ?? (components && await getTemplateExpressionCompletions(templatePath, document.getText(), offset, components, context?.triggerCharacter, registry))
       : undefined;
-    if (completions) {
-      return this._toCompletionItems(completions, document);
+    // After `style.` a property of CSS can be written as well as a custom one
+    if (completions || names) {
+      return this._toCompletionItems(completions ?? [], document).concat(names ?? []);
     }
 
     const analysis = (await this._getAnalysis(document))?.analysis;
@@ -516,14 +635,16 @@ export class XaendarLanguageServer {
       return undefined;
     }
 
+    // Loaded before the text and the version are read: the template may change while the extensions load
+    const registry = await this._projects.get(templatePath);
     const { version } = document;
-    const result = await analyzeTemplate(templatePath, document.getText(), components);
+    const result = await analyzeTemplate(templatePath, document.getText(), components, registry);
     this._analyses.set(uri, { version, result });
 
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: getTemplateDiagnostics(result).map(({ span, message, category, code, unnecessary }) => {
+      diagnostics: getTemplateDiagnostics(result, this._reportExtensionError).map(({ span, message, category, code, unnecessary }) => {
         const diagnostic: Diagnostic = { range: toRange(document, span), message, severity: toSeverity(category), code, source: 'xaendar' };
         if (unnecessary) {
           // The editor fades what the template doesn't need, like the unused imports of a TypeScript file
@@ -531,14 +652,15 @@ export class XaendarLanguageServer {
         }
 
         return diagnostic;
-      })
+      }).concat(this._tokens.getDiagnostics(document))
     });
 
     return result;
   }
 
   /**
-   * Publishes the diagnostics of the `@WebComponent` decorators of a component file.
+   * Publishes the diagnostics of the `@WebComponent` decorators of a component file, with what the compiler extensions of
+   * its project find in it (`CompilerExtension.checkModule`).
    *
    * @param uri - The URI of the component file.
    */
@@ -550,14 +672,28 @@ export class XaendarLanguageServer {
       return;
     }
 
+    const fileName = fromUri(uri);
+    const registry = await this._projects.get(fileName);
     const { version } = document;
-    const diagnostics = await getComponentDiagnostics(fromUri(uri), document.getText());
+    const diagnostics = await getComponentDiagnostics(fileName, document.getText(), registry, this._reportExtensionError);
 
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: diagnostics.map(({ span, message, warning }): Diagnostic => ({ range: toRange(document, span), message, severity: warning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, source: 'xaendar' }))
+      diagnostics: diagnostics.map(({ span, message, warning }): Diagnostic => ({ range: toRange(document, span), message, severity: warning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error, source: 'xaendar' })).concat(this._tokens.getDiagnostics(document))
     });
+  }
+
+  /**
+   * Publishes the warnings about the custom properties of a stylesheet.
+   *
+   * @param uri - The URI of the stylesheet.
+   */
+  public async validateStylesheet(uri: string): Promise<void> {
+    const document = this._documents.get(uri);
+    if (document) {
+      await this._connection.sendDiagnostics({ uri, version: document.version, diagnostics: this._tokens.getDiagnostics(document) });
+    }
   }
 
   /**
@@ -586,6 +722,42 @@ export class XaendarLanguageServer {
   private async _getCurrentAnalysis(document: TextDocument): Promise<TemplateAnalysis | undefined> {
     const analysis = (await this._getAnalysis(document))?.analysis;
     return analysis?.source === document.getText() ? analysis : undefined;
+  }
+
+  /**
+   * Forgets the compiler extensions loaded, so that the templates are analyzed with the ones their projects have now,
+   * and what the editor knows of the templates analyzed with the former ones, which the caller validates again.
+   */
+  private _dropExtensions(): void {
+    this._projects.invalidate();
+    this._reportedExtensionErrors.clear();
+    this._analyses.clear();
+  }
+
+  /**
+   * Asks the client to watch the modules the compiler extensions of a project are loaded from, which are reloaded when
+   * one changes. A client that cannot watch a file outside a pattern of its own (the Claude plugin has none) is not asked:
+   * it reloads them when the server starts again.
+   *
+   * @param files - The paths of the modules, the ones already watched left out.
+   */
+  private async _watchExtensionFiles(files: readonly string[]): Promise<void> {
+    const added = this._watchesFiles && this._watchesRelativePatterns ? files.filter(file => !this._watchedExtensionFiles.has(file)) : [];
+    if (!added.length) {
+      return;
+    }
+
+    for (let i = 0; i < added.length; i++) {
+      this._watchedExtensionFiles.add(added[i]);
+    }
+
+    try {
+      await this._connection.client.register(DidChangeWatchedFilesNotification.type, {
+        watchers: added.map(file => ({ globPattern: { baseUri: pathToFileURL(dirname(file)).href, pattern: basename(file) }, kind: WatchKind.Create | WatchKind.Change | WatchKind.Delete }))
+      });
+    } catch (error) {
+      this._logError(error);
+    }
   }
 
   /**
@@ -662,6 +834,7 @@ export class XaendarLanguageServer {
 
     this._scheduleDependentTemplates(normalizeFileName(fileName));
     this._scheduleOpenComponentsValidation();
+    this._scheduleOpenStylesheetsValidation();
   }
 
   /**
@@ -723,6 +896,21 @@ export class XaendarLanguageServer {
   }
 
   /**
+   * Tells whether the user opened a project: its folder is inside one of the workspace, or holds it (the `src` of a project
+   * opened alone).
+   *
+   * @param projectDir - The folder of the project.
+   * @returns `true` if it is opened; `false` for every project of a client that opened no folder.
+   */
+  private _isOpened(projectDir: string): boolean {
+    const project = normalizeFileName(projectDir).replace(/\/?$/, '/');
+    return this._workspaceRoots.some(folder => {
+      const root = normalizeFileName(folder).replace(/\/?$/, '/');
+      return project.startsWith(root) || root.startsWith(project);
+    });
+  }
+
+  /**
    * Schedules the validation of every open template.
    */
   private _scheduleOpenTemplatesValidation(): void {
@@ -740,6 +928,31 @@ export class XaendarLanguageServer {
     for (let i = 0; i < components.length; i++) {
       const { uri } = components[i];
       this._validations.schedule(uri, () => this.validateComponent(uri));
+    }
+  }
+
+  /**
+   * Schedules the validation of every open stylesheet, after the user stops typing in it.
+   */
+  private _scheduleOpenStylesheetsValidation(): void {
+    const stylesheets = this._documents.all().filter(isStylesheet);
+    for (let i = 0; i < stylesheets.length; i++) {
+      const { uri } = stylesheets[i];
+      this._validations.schedule(uri, () => this.validateStylesheet(uri));
+    }
+  }
+
+  /**
+   * Schedules the validation of every open document, when a stylesheet belongs to a project with design tokens: it can
+   * declare a name any of them reads. The stylesheet of another project changes nothing.
+   *
+   * @param document - The stylesheet.
+   */
+  private _scheduleTokensValidation({ uri }: TextDocument): void {
+    if (this._tokens.covers(fromUri(uri))) {
+      this._scheduleOpenStylesheetsValidation();
+      this._scheduleOpenTemplatesValidation();
+      this._scheduleOpenComponentsValidation();
     }
   }
 
@@ -781,6 +994,16 @@ function isFile(document: TextDocument): boolean {
  */
 function isTemplate(document: TextDocument): boolean {
   return document.uri.endsWith(TEMPLATE_SUFFIX);
+}
+
+/**
+ * Tells whether a document is a stylesheet.
+ *
+ * @param document - The document.
+ * @returns `true` if the document is a stylesheet.
+ */
+function isStylesheet(document: TextDocument): boolean {
+  return STYLESHEET_FILE.test(document.uri);
 }
 
 /**

@@ -1,0 +1,5 @@
+/* A few hundred rows, all of them in the page: the browser skips the ones out of view */
+li {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}

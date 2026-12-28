@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "storybook",
+    "cli"
+  ],
+  "en": "New package `@xaendar/storybook` and command `xd add storybook`: the components of a project, or of the libraries of a workspace, shown one at a time in each of their states. Stories are TypeScript files next to the components, with `args` checked against their inputs; they are compiled as `xd start` does, design tokens included. Changing a value in the panel updates the component on the screen without creating it again, the events are logged with their value, and a page of reference lists inputs, events, slots, parts and CSS custom properties, read from the sources. With Storybook in the project, `xd generate component` writes the first story too. Nothing of it reaches the application.",
+  "it": "Nuovo pacchetto `@xaendar/storybook` e comando `xd add storybook`: i componenti di un progetto, o delle librerie di un workspace, mostrati uno alla volta in ciascuno dei loro stati. Le storie sono file TypeScript accanto ai componenti, con gli `args` controllati sui loro input; sono compilate come fa `xd start`, design token compresi. Cambiare un valore nel pannello aggiorna il componente sullo schermo senza ricrearlo, gli eventi sono registrati con il loro valore, e una pagina di riferimento elenca input, eventi, slot, parti e proprietà CSS personalizzate, letti dai sorgenti. Con Storybook nel progetto, `xd generate component` scrive anche la prima storia. Niente di tutto ciò arriva nell’applicazione."
+}

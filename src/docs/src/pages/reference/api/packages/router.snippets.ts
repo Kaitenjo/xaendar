@@ -642,6 +642,57 @@ defineRouterOutlet();
 };
 
 /**
+ * The snippet `main.ts` of a router keeping the page of a list, shown by the API reference of router and the router
+ * pattern.
+ */
+export const KEEP_ALIVE: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { defineRouterOutlet, provideRouter, withKeepAlive } from '@xaendar/router';
+import { loadSignals } from '@xaendar/signals';
+
+loadSignals();
+await provideRoot(provideRouter(
+  [
+    // Set aside when left: its filters and its scroll are there on return
+    { path: 'products', load: () => import('./app/products-page.xd.component').then(module => module.ProductsPageComponent), keepAlive: true },
+    { path: 'products/:id', load: () => import('./app/product-page.xd.component').then(module => module.ProductPageComponent) }
+  ],
+  // At most 5 pages, 10 without it
+  withKeepAlive({ max: 5 })
+));
+defineRouterOutlet();`
+};
+
+/**
+ * The snippet dropping the pages kept at the logout, shown by the API reference of router.
+ */
+export const DROP_KEPT_PAGES: SourceFile = {
+  name: 'app-header.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, WebComponent } from '@xaendar/core';
+import { Inject } from '@xaendar/di';
+import { dropKeptPages, Router } from '@xaendar/router';
+
+@WebComponent({
+  selector: 'app-header',
+  templateUrl: './app-header.xd.component.html'
+})
+export class AppHeaderComponent extends CustomElement {
+  @Inject(Router)
+  private accessor router!: Router;
+
+  public async logout(): Promise<void> {
+    await fetch('/api/logout', { method: 'POST' });
+    await this.router.navigate('/login');
+    // After the navigation: the page it left is kept too
+    dropKeptPages(this.router);
+  }
+}`
+};
+
+/**
  * The snippet `main.ts` of a router giving a route its providers, shown by the API reference of router and the router
  * pattern.
  */
@@ -912,7 +963,7 @@ import { loadServerDom } from '@xaendar/ssr/dom';
 loadSignals();
 loadServerDom();
 
-const { renderPage } = await import('@xaendar/ssr');
+const { renderPage, renderToStream } = await import('@xaendar/ssr');
 const { provideRoot } = await import('@xaendar/di');
 const { defineRouterOutlet, provideRouter, withGuards } = await import('@xaendar/router');
 const { routes } = await import('./app.routes');
@@ -924,7 +975,8 @@ defineRouterOutlet();
 
 export function render(url: string, request?: Request): Promise<RenderedPage> {
   // html, status (302, 403, 404, 500 or the status of the route), location of a redirect, title of the route
-  return renderPage(AppComponent, undefined, { url, request, signal: AbortSignal.timeout(10_000) });
+  // The preloads of the route are waited for; without a request, for xd prerender, the page is whole
+  return (request ? renderToStream : renderPage)(AppComponent, undefined, { url, request, signal: AbortSignal.timeout(10_000) });
 }
 
 // Read by xd prerender with "prerender": true
@@ -991,4 +1043,27 @@ defineRouterOutlet();
 // [router] /admin/users: canMatch of "/admin" → true
 // [router] /admin/users: canActivate of "/admin" → redirect "/login" (12 ms)
 // [router] /login: preload "providers" of "/login" → loaded (48 ms)`
+};
+
+/**
+ * The snippet `languages.ts` of an application served below a path for each language, shown by the API reference and the
+ * guide of the router.
+ */
+export const SWITCH_BASE: SourceFile = {
+  name: 'languages.ts',
+  lang: 'ts',
+  code: `import { provideRoot } from '@xaendar/di';
+import { provideRouter, switchBase, withBases } from '@xaendar/router';
+import { routes } from './app.routes';
+import { loadTexts } from './app.texts';
+
+// /en/users and /it/users are the page of one route, 'users'
+await provideRoot(provideRouter(routes, withBases({ en: '/en/', it: '/it/' }, async key => {
+  // Awaited before the URL and the page change: if it fails, everything stays as it was
+  await loadTexts(key);
+  document.documentElement.lang = key;
+})));
+
+// From /en/users?page=2 to /it/users?page=2, keeping the elements, the scroll and the focus
+await switchBase(router, 'it');`
 };

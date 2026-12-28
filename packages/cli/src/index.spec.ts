@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:fs', () => ({
@@ -13,6 +14,9 @@ const buildCommandMock = vi.fn();
 const prerenderCommandMock = vi.fn();
 const previewCommandMock = vi.fn();
 const testCommandMock = vi.fn();
+const extractI18nCommandMock = vi.fn();
+const importI18nCommandMock = vi.fn();
+const updateCommandMock = vi.fn();
 const catchMock = vi.fn();
 const programMock = {
   name: vi.fn().mockReturnThis(),
@@ -59,6 +63,24 @@ vi.mock('./commands/test/test.command', () => ({
   testCommand: testCommandMock
 }));
 
+vi.mock('./commands/extract-i18n/extract-i18n.command', () => ({
+  extractI18nCommand: extractI18nCommandMock
+}));
+
+vi.mock('./commands/import-i18n/import-i18n.command', () => ({
+  importI18nCommand: importI18nCommandMock
+}));
+
+vi.mock('./commands/update/update.command', () => ({
+  updateCommand: updateCommandMock
+}));
+
+const findProjectCliMock = vi.fn<(current: string) => string | undefined>();
+
+vi.mock('./utils/project-cli/project-cli.utils', () => ({
+  findProjectCli: findProjectCliMock
+}));
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
@@ -70,6 +92,9 @@ beforeEach(() => {
   prerenderCommandMock.mockReturnValue('prerender-command');
   previewCommandMock.mockReturnValue('preview-command');
   testCommandMock.mockReturnValue('test-command');
+  extractI18nCommandMock.mockReturnValue('extract-i18n-command');
+  importI18nCommandMock.mockReturnValue('import-i18n-command');
+  updateCommandMock.mockReturnValue('update-command');
 });
 
 describe('CLI entry point', () => {
@@ -82,7 +107,7 @@ describe('CLI entry point', () => {
     expect(programMock.version).toHaveBeenCalledWith('1.2.3');
   });
 
-  it('registers the generate, add, new, start, build, prerender, preview and test commands', async () => {
+  it('registers the generate, add, new, start, build, prerender, preview, test, extract-i18n, import-i18n and update commands', async () => {
     await vi.resetModules();
     await import('./index');
 
@@ -94,6 +119,9 @@ describe('CLI entry point', () => {
     expect(programMock.addCommand).toHaveBeenCalledWith('prerender-command');
     expect(programMock.addCommand).toHaveBeenCalledWith('preview-command');
     expect(programMock.addCommand).toHaveBeenCalledWith('test-command');
+    expect(programMock.addCommand).toHaveBeenCalledWith('extract-i18n-command');
+    expect(programMock.addCommand).toHaveBeenCalledWith('import-i18n-command');
+    expect(programMock.addCommand).toHaveBeenCalledWith('update-command');
   });
 
   it('parses the process arguments, waiting for the command', async () => {
@@ -102,6 +130,25 @@ describe('CLI entry point', () => {
 
     expect(programMock.parseAsync).toHaveBeenCalledExactlyOnceWith();
     expect(catchMock).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
+  it('leaves the command to the CLI of the project, when it has one of its own', async () => {
+    findProjectCliMock.mockReturnValueOnce(resolve(import.meta.dirname, 'types/xaendar-config.type.ts'));
+    await vi.resetModules();
+    await import('./index');
+
+    expect(findProjectCliMock).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/index\.ts$/));
+    expect(programMock.parseAsync).not.toHaveBeenCalled();
+  });
+
+  it('never leaves update to the CLI of the project, which it replaces', async () => {
+    vi.spyOn(process, 'argv', 'get').mockReturnValue(['node', 'xd', 'update']);
+    await vi.resetModules();
+    await import('./index');
+
+    expect(findProjectCliMock).not.toHaveBeenCalled();
+    expect(programMock.parseAsync).toHaveBeenCalledOnce();
+    vi.restoreAllMocks();
   });
 
   describe('a command that fails', () => {

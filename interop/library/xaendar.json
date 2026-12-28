@@ -1,0 +1,13 @@
+{
+  "name": "interop-library",
+  "libs": {
+    "@acme/ui": {
+      "root": "ui",
+      "outDir": "dist/ui",
+      "wrappers": [
+        "angular",
+        "vue"
+      ]
+    }
+  }
+}

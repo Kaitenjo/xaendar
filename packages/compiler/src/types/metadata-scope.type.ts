@@ -17,4 +17,8 @@ export type MetadataScope = {
    * its class declares.
    */
   readonly key: string;
+  /**
+   * The module the one of the scope imports the class from, as it writes it.
+   */
+  readonly path: string;
 };

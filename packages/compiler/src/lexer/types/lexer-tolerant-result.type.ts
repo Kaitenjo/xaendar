@@ -1,5 +1,5 @@
 import type { TemplateError } from '../../models/template-error/template-error.model';
-import type { LexerState } from './lexer-state.enum';
+import type { LexerStateName } from './lexer-state-name.type';
 import type { Token } from './token.type';
 
 /**
@@ -14,7 +14,7 @@ export type LexerTolerantResult = {
   /**
    * The state the lexer ended in, e.g. the attribute whose name the input stops in the middle of, or the one failing.
    */
-  state: LexerState;
+  state: LexerStateName;
   /**
    * The error that stopped the tokenization, `undefined` when the input was tokenized up to its end, or up to the last token to lex.
    */

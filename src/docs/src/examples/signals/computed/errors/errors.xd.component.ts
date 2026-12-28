@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * A computed signal that throws caches the error: every read throws it again,

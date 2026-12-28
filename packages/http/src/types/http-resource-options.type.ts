@@ -1,4 +1,4 @@
-import type { ResourceOwner } from '@xaendar/core/signals';
+import type { EffectOwner } from '@xaendar/reactivity';
 
 /**
  * The options of `httpResource`.
@@ -11,7 +11,7 @@ export type HttpResourceOptions<Value> = {
    * loads once the owner is connected, through the `HttpClient` of its document, and the server waits for it before
    * writing the component. Without one it loads at once, in the browser only, with the client of `document`.
    */
-  readonly owner?: ResourceOwner;
+  readonly owner?: EffectOwner;
   /**
    * The value while the resource has none, as for `resource()`.
    */
@@ -33,4 +33,11 @@ export type HttpResourceOptions<Value> = {
    * the request of the server a guest's, whose value the browser adopts; give such a resource `false`.
    */
   readonly transfer?: boolean;
+  /**
+   * Whether a page `renderToStream` of `@xaendar/ssr` renders is sent without waiting for the response, as for
+   * `resource()`: the `@await` listing the resource shows its `@loading`, then its content, which follows the page. Only
+   * for a request whose value is transferred (see `transfer`): the page waits for the one of any other method than `GET`,
+   * and the browser loads again a value the server does not write.
+   */
+  readonly stream?: boolean;
 };

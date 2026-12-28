@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@componentOutlet` takes `keepAlive`: the component left when the class changes is set aside with its state and its scroll, and shown again when its class comes back, as the tabs of a page need.",
+  "it": "`@@componentOutlet` accetta `keepAlive`: il componente lasciato quando la classe cambia viene messo da parte con il suo stato e il suo scroll, e mostrato di nuovo quando la sua classe torna, come serve alle schede di una pagina."
+}

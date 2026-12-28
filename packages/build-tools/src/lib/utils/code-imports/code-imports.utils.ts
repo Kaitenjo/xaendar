@@ -45,7 +45,7 @@ export function findCodeImports(fileNames: readonly string[], readFile: (path: s
  * @param node - The node.
  * @returns The specifier of the module, `undefined` when the node reads none.
  */
-function getReadSpecifier(node: Node): string | undefined {
+export function getReadSpecifier(node: Node): string | undefined {
   if (isImportDeclaration(node)) {
     return readsValue(node) ? literalText(node.moduleSpecifier) : undefined;
   }

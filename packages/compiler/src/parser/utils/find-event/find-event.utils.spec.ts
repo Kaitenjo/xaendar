@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { Lexer } from '../../../lexer/lexer/lexer';
 import { Parser } from '../../parser/parser';
 import { findEvent } from './find-event.utils';
+import { parseTemplate } from '../../../compile/compile';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
+import { fakeExtension } from '../../../testing/fake-extension/fake-extension.constant';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
 
@@ -52,5 +55,21 @@ describe('findEvent', () => {
     ['in a @render, a @let and an interpolation', '@let a = 1; { a } @render row()']
   ])('finds nothing %s', (_case, template) => {
     expect(findEvent(parse(template))).toBeUndefined();
+  });
+});
+
+describe('findEvent in the nodes of an extension', () => {
+  const registry = createRegistry([fakeExtension]);
+  const parseWith = (template: string) => parseTemplate(template, registry);
+
+  it.each([
+    ['in the content of a block', '@shout (a) { <b (x)="f()"></b> }'],
+    ['in the branch of a block', '@shout (a) { } @other { <b (x)="f()"></b> }']
+  ])('finds the listener %s, read as the generic parser writes the node', (_case, template) => {
+    expect(findEvent(parseWith(template))).toMatchObject({ name: 'x' });
+  });
+
+  it('finds nothing in the nodes of an extension holding no listener', () => {
+    expect(findEvent(parseWith('@shout (a) { <b></b> } @other { c } @bang 2;'))).toBeUndefined();
   });
 });

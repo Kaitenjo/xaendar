@@ -31,13 +31,15 @@ import { parseInterpolation } from '../parse-interpolation/parse-interpolation.s
 const ATTRIBUTE_PREFIX = 'attr.';
 
 /**
- * The names a template reads in lower case only, at the start of the name of an attribute: `class`, `style`, `part` and
- * `i18n`, alone or as the prefix of a binding (`class.active`, `i18n.title`), and the prefix `attr.`.
+ * The names a template reads in lower case only, at the start of the name of an attribute: `class`, `style` and `part`,
+ * alone or as the prefix of a binding (`class.active`), and the prefix `attr.`. The ones an extension reserves are read
+ * so too (see `ExtensionElement.names`).
  */
-const LOWER_CASE_NAME = /^(?:(?:class|style|part|i18n)(?=\.|$)|attr(?=\.))/i;
+const LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
 
 /**
- * Rejects an attribute of an element naming `class`, `style`, `part`, `i18n` or the prefix `attr.` with upper-case letters.
+ * Rejects an attribute of an element naming `class`, `style`, `part`, the prefix `attr.` or a name an extension reserves
+ * with upper-case letters.
  *
  * N.B. The parser of the browser reads the name of an attribute in any case, so the HTML of the server holding `Style`
  * holds a `style` attribute, and `CLASS="a"` beside `class.b` two `class` attributes, of which the browser keeps the
@@ -48,11 +50,12 @@ const LOWER_CASE_NAME = /^(?:(?:class|style|part|i18n)(?=\.|$)|attr(?=\.))/i;
  *
  * @param cursor - Parser cursor, on the ATTRIBUTE token.
  * @param token - The ATTRIBUTE token.
- * @throws If the name starts with `class`, `style`, `part`, `i18n` or `attr.` holding upper-case letters.
+ * @throws If the name starts with `class`, `style`, `part`, `attr.` or a name an extension reserves holding upper-case
+ *   letters.
  */
 export function assertAttributeCase(cursor: ParserCursor, token: AttributeToken): void {
   const [name] = token.parts;
-  const written = LOWER_CASE_NAME.exec(name)?.[0];
+  const written = LOWER_CASE_NAME.exec(name)?.[0] ?? cursor.registry.findReservedAttributeName(name);
   const expected = written?.toLowerCase();
   if (written !== expected) {
     throw new Error(`"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${expected}${name.slice(written!.length)}`, { cause: cursor.findSpan(name, token.span.start) });

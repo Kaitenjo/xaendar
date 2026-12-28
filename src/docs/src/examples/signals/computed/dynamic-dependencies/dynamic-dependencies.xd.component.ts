@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal } from '@xaendar/core/signals';
+import { computed, signal } from '@xaendar/reactivity';
 
 /**
  * Dependencies are collected at each evaluation: a signal read in a branch not taken is not a dependency.

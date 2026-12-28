@@ -1,0 +1,5 @@
+@import { formatCurrency, formatDate, formatList } from '@xaendar/i18n'
+
+<time>{ formatDate(order.date, { dateStyle: 'long' }) }</time>
+<strong>{ formatCurrency(order.total, 'EUR') }</strong>
+<p>{ formatList(order.tags) }</p>

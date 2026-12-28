@@ -161,6 +161,43 @@
       }
     }
   },
+  "negotiateLocale": {
+    "summary": "Chooses the language to serve from the <code>Accept-Language</code> header of a request, among the ones a site is built in.",
+    "description": "<p>The header is read as a browser sends it: a list of language tags, each with a quality from <code>0</code> to <code>1</code> (<code>1</code> when it has none), a <code>0</code> meaning the language is refused. The result is the first of <code>locales</code> that matches a tag, trying the tags by quality, from the highest, and in the order of the header for the same quality:</p><ul><li>a tag matches the locale spelled the same, whatever the case and with <code>_</code> read as <code>-</code>, before a locale of the same language (<code>pt-PT</code> gives <code>pt-BR</code> when only that one is built);</li><li>then the first locale of the same language, whatever the region or the script (<code>zh-Hant</code> gives <code>zh</code>);</li><li><code>*</code> gives <code>fallback</code>, and so do a missing or empty header, tags that are none of the locales and invalid qualities, which are skipped;</li><li>at most the first 64 tags are read.</li></ul><p>The server that <code>xd new --ssr --i18n</code> writes and <code>xd preview</code> use it to redirect <code>/</code> to <code>/&lt;locale&gt;/</code>.</p>",
+    "usage": {
+      "redirecting": {
+        "title": "Redirecting the root to a language",
+        "body": "<p>The answer depends on the header, so it carries <code>Vary: Accept-Language</code>.</p>"
+      }
+    }
+  },
+  "matchLocale": {
+    "summary": "Finds the language of a site that answers a language tag.",
+    "description": "<p>The one written the same, whatever the case and with <code>_</code> read as <code>-</code>, else the first of the same language, whatever the region. It is the rule of <a href=\"/en/reference/api/common/negotiateLocale\"><code>negotiateLocale()</code></a> for one tag instead of a header: use it for the value of a cookie or of a setting.</p>",
+    "members": {
+      "tag": "<p>The language asked for, a BCP 47 tag.</p>",
+      "locales": "<p>The languages of the site.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "Matching a tag",
+        "body": "<p><code>undefined</code> when the site has no such language: the default is yours to choose.</p>"
+      }
+    }
+  },
+  "getTextDirection": {
+    "summary": "Tells the direction a language is written in.",
+    "description": "<p>For the <code>dir</code> of a document: <code>rtl</code> for Arabic, Hebrew, Persian and the others written from right to left. It throws a <code>RangeError</code> for what is no language tag.</p>",
+    "members": {
+      "tag": "<p>The language, a BCP 47 tag.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "The direction of a language",
+        "body": "<p>The region does not change it; the script written in the tag does.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Returns the path of a URL, or of the target of an HTTP request, with its query string: resolved against any base, it stays on the origin of the base.",
     "description": "<p>A URL starting with slashes or backslashes is a path, whose first segment is never read as a host: <code>//evil.com/x</code> gives <code>/evil.com/x</code>. Any other URL is parsed as the browser parses it:</p><ul><li>the origin and the fragment are dropped;</li><li>the tabs and the line feeds are removed;</li><li>the backslashes are read as slashes;</li><li>the dot segments are resolved.</li></ul><p>The result always starts with a single slash, since a path starting with <code>//</code> would be read as a URL of another origin, and a URL that cannot be parsed gives <code>/</code>. The servers of the rendering on the server give <code>render(url)</code> the path of each request this way.</p>",
@@ -173,7 +210,7 @@
   },
   "RenderedPage": {
     "summary": "A page a server renders: its HTML, with the status of the response, the URL it redirects to, its title, its language and the links and metas of its head.",
-    "description": "<p><code>render(url, request)</code> of the server entry of an application gives it, or its HTML alone as a string, which is a page answering 200. <code>renderPage</code> of <code>@xaendar/ssr</code> makes it from what the page sets while it renders, the router included:</p><ul><li><code>html</code>: written in place of the outlet of the template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: the status of the response, 200 when left out;</li><li><code>location</code>: the URL a redirection (a status from 300 to 399) goes to, sent as the <code>Location</code> header;</li><li><code>headers</code>: headers of the response, by name, sent with the page or the redirection (the <code>Content-Type</code> and the <code>Location</code> of the server win); each <code>Set-Cookie</code> apart, in an array, the only name repeated; <code>xd prerender</code> records them, without <code>Set-Cookie</code>, for the server of the application;</li><li><code>title</code>: written in place of the <code>&lt;title&gt;</code> of the template;</li><li><code>lang</code>: written as the <code>lang</code> of the <code>&lt;html&gt;</code> of the template;</li><li><code>dir</code>: written as the <code>dir</code> of the <code>&lt;html&gt;</code> of the template;</li><li><code>links</code>: each one, a <a href=\"/en/reference/api/common/PageLink\"><code>PageLink</code></a>, in place of the <code>&lt;link&gt;</code> elements of the template with the same <code>rel</code> and <code>hreflang</code>;</li><li><code>meta</code>: each one, a <a href=\"/en/reference/api/common/PageMeta\"><code>PageMeta</code></a>, in place of the <code>&lt;meta&gt;</code> elements of the template with the same <code>name</code> or <code>property</code>.;</li><li><code>jsonLd</code>: the structured data of the page, each value written as a <code>&lt;script type=\"application/ld+json\"&gt;</code> in place of the ones of the head of the template.</li></ul><p>The dev server, the <code>server.ts</code> that <code>xd new --ssr</code> writes and <code>xd prerender</code> read it.</p>"
+    "description": "<p><code>render(url, request)</code> of the server entry of an application gives it, or its HTML alone as a string, which is a page answering 200. <code>renderPage</code> of <code>@xaendar/ssr</code> makes it from what the page sets while it renders, the router included:</p><ul><li><code>html</code>: written in place of the outlet of the template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: the status of the response, 200 when left out;</li><li><code>location</code>: the URL a redirection (a status from 300 to 399) goes to, sent as the <code>Location</code> header;</li><li><code>headers</code>: headers of the response, by name, sent with the page or the redirection (the <code>Content-Type</code> and the <code>Location</code> of the server win); each <code>Set-Cookie</code> apart, in an array, the only name repeated; <code>xd prerender</code> records them, without <code>Set-Cookie</code>, for the server of the application;</li><li><code>title</code>: written in place of the <code>&lt;title&gt;</code> of the template;</li><li><code>lang</code>: written as the <code>lang</code> of the <code>&lt;html&gt;</code> of the template;</li><li><code>dir</code>: written as the <code>dir</code> of the <code>&lt;html&gt;</code> of the template;</li><li><code>links</code>: each one, a <a href=\"/en/reference/api/common/PageLink\"><code>PageLink</code></a>, in place of the <code>&lt;link&gt;</code> elements of the template with the same <code>rel</code> and <code>hreflang</code>;</li><li><code>meta</code>: each one, a <a href=\"/en/reference/api/common/PageMeta\"><code>PageMeta</code></a>, in place of the <code>&lt;meta&gt;</code> elements of the template with the same <code>name</code> or <code>property</code>.;</li><li><code>jsonLd</code>: the structured data of the page, each value written as a <code>&lt;script type=\"application/ld+json\"&gt;</code> in place of the ones of the head of the template.</li><li><code>stream</code>: the parts following the HTML, when <code>renderToStream</code> of <code>@xaendar/ssr</code> renders a page waiting for data: <a href=\"/en/reference/api/common/streamPageTemplate\"><code>streamPageTemplate()</code></a> sends them, and a server ignoring them leaves those data to the browser.</li></ul><p>The dev server, the <code>server.ts</code> that <code>xd new --ssr</code> writes and <code>xd prerender</code> read it.</p>"
   },
   "PageLink": {
     "summary": "A <code>&lt;link&gt;</code> of the head of a page: it replaces the links of the template with the same <code>rel</code> and <code>hreflang</code>.",
@@ -210,7 +247,7 @@
   },
   "toPageRequest": {
     "summary": "Makes the Fetch <code>Request</code> of a page a Node server renders, from its path and the headers of the request received.",
-    "description": "<p>A <code>GET</code> without body on the host the client names (its <code>Host</code> header, over HTTP/2 its <code>:authority</code>, <code>localhost</code> without one or when it is no host), on <code>https:</code> when <code>secure</code> says the connection is encrypted (<code>request.socket.encrypted</code>, by default its <code>:scheme</code> of HTTP/2), else <code>http:</code>: a server behind a proxy reads <code>x-forwarded-proto</code> from the headers. A repeated header keeps each value, the pseudo-headers of HTTP/2 are left out of the headers. The <code>server.ts</code> that <code>xd new --ssr</code> writes and the dev server give it to <code>render(url, request)</code>, so that the guards and the preloads of <code>@xaendar/router</code> read the cookies and the headers of the request. The host comes from the client: never build a link to trust from it.</p>"
+    "description": "<p>A <code>GET</code> without body on the host the client names (its <code>Host</code> header, over HTTP/2 its <code>:authority</code>, <code>localhost</code> without one or when it is no host), on <code>https:</code> when <code>secure</code> says the connection is encrypted (<code>request.socket.encrypted</code>, by default its <code>:scheme</code> of HTTP/2), else <code>http:</code>: a server behind a proxy reads <code>x-forwarded-proto</code> from the headers. A repeated header keeps each value, the pseudo-headers of HTTP/2 are left out of the headers. The <code>server.ts</code> that <code>xd new --ssr</code> writes and the dev server give it to <code>render(url, request)</code>, so that the guards and the preloads of <code>@xaendar/router</code> read the cookies and the headers of the request. The host comes from the client: never build a link to trust from it. The signal, aborted once the visitor leaves (<code>response.once('close', …)</code>), becomes the one of the request, at which <code>renderPage()</code> gives up on the page and aborts its requests.</p>"
   },
   "isRedirectPage": {
     "summary": "Tells whether a page redirects: its status is from 300 to 399 and it gives the URL to go to.",
@@ -223,6 +260,29 @@
       "serving": {
         "title": "Answering the page of render",
         "body": "<p>A redirection is answered with its status and its <code>Location</code>, any other page with its status, written into the template.</p>"
+      }
+    }
+  },
+  "streamPageTemplate": {
+    "summary": "Writes a page into the template of the application as <code>fillPageTemplate</code> does, followed by its parts as they are ready.",
+    "description": "<p>For a page <a href=\"/en/reference/api/ssr/renderToStream\"><code>renderToStream()</code></a> of <code>@xaendar/ssr</code> gives. The stream gives the bytes of the document, in UTF-8: up to the end of the body with the page in place of the outlet, then each part, then the end of the document. A page without <code>stream</code> is written at once, exactly as <a href=\"/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> writes it. Cancelling the stream, as when the client leaves, ends the rendering of the page.</p><p>With parts, the module scripts of the template are written after the page as <code>async</code>, each URL preloaded where the script was: a browser would otherwise run them once the last part is read. The ones declaring <code>async</code> or <code>defer</code> stay as they are: write <code>defer</code> on a script that must wait for the whole document.</p>",
+    "usage": {
+      "serving": {
+        "title": "Sending a page as it is rendered",
+        "body": "<p>In Node <code>Readable.fromWeb()</code> turns it into a stream of Node, which <code>pipeline()</code> cancels when the visitor leaves. On the Fetch API give it to a <code>Response</code>.</p>"
+      }
+    }
+  },
+  "getEarlyHints": {
+    "summary": "Reads, from the template of an application, the files every page loads, as the <code>Link</code> headers of an answer <code>103 Early Hints</code>.",
+    "description": "<p>They are the style sheets, the module scripts and the preloads (<code>preload</code>, <code>modulepreload</code>) of the template, in their order, each once. The ones with a relative URL are left out, since a browser resolves them against the URL of the request and not against the <code>&lt;base href&gt;</code>, and so are the style sheets with a <code>media</code>. The template is the same for every request: read them once, as the server starts.</p>",
+    "members": {
+      "template": "<p>The HTML of the template, <code>index.html</code> once built.</p>"
+    },
+    "usage": {
+      "hints": {
+        "title": "Sending early hints",
+        "body": "<p>The browser loads the files while the server still renders the page. Behind a proxy that speaks HTTP/2 or HTTP/3 with the browser and passes the <code>103</code> on; elsewhere they are ignored, or taken badly by an old client.</p>"
       }
     }
   },

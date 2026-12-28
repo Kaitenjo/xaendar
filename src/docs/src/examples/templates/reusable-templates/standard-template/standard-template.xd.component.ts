@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/core';
 
 /**
  * Clones a standard `<template>` element of its template with the API of the DOM, as code outside of Xaendar would.

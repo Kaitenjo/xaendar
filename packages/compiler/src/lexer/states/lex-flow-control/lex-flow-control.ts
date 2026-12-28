@@ -1,9 +1,18 @@
+import { BUILTIN_KEYWORDS } from '../../../costants/builtin-keywords.constant.js';
+import type { ExtensionKeyword } from '../../../extension/types/extension-keyword.type.js';
 import { LexerCursor } from '../../types/lexer-cursor/lexer-cursor.model.js';
+import type { ExtensionStateName } from '../../../extension/types/extension-state-name.type.js';
 import { LexerState } from '../../types/lexer-state.enum.js';
 import { TokenType } from '../../types/token-type.enum.js';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type.js';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type.js';
 import { IDENTIFIER_PART } from '../../utils/chars/chars.utils.js';
+
+/**
+ * A word of lower case letters followed by whitespace, as the keywords of the blocks are, which an extension may declare:
+ * matched from the cursor.
+ */
+const EXTENSION_KEYWORD = /[a-z]+(?=[ \t\r\n])/y;
 
 /**
  * The `never` of `@default never;`, a whole word: matched from the cursor (see `peekMatch`).
@@ -14,7 +23,7 @@ const NEVER_KEYWORD = new RegExp(`never(?!${IDENTIFIER_PART})`, 'uy');
  * The keywords of the blocks, each one followed by whitespace (a space, a tab or a line break), as the other states read
  * it: matched from the cursor (see `peekMatch`), one per keyword.
  */
-const KEYWORDS: ReadonlyMap<string, RegExp> = new Map(['for', 'if', 'empty', 'else', 'switch', 'case', 'default', 'hydrate', 'client', 'placeholder', 'render', 'let', 'import', 'try', 'catch', 'defer', 'loading', 'error', 'await'].map(keyword => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, 'y')]));
+const KEYWORDS: ReadonlyMap<string, RegExp> = new Map(BUILTIN_KEYWORDS.map(keyword => [keyword, new RegExp(`${keyword}[ \\t\\r\\n]`, 'y')]));
 
 /**
  * Dispatches on a `@keyword` to determine which flow-control directive begins here.
@@ -148,10 +157,64 @@ export function lexFlowControl(cursor: LexerCursor, context: LexerTransitionFunc
       pushState: true
     };
   } else {
-    throw 'Unknown flow-control keyword';
+    const keyword = findExtensionKeyword(cursor, context);
+    if (!keyword) {
+      throw 'Unknown flow-control keyword';
+    }
+
+    retVal = lexExtensionKeyword(cursor, keyword);
   }
 
   return retVal
+}
+
+/**
+ * Finds the keyword of an extension starting right after the cursor, followed by whitespace as the ones of the compiler
+ * are.
+ *
+ * @param cursor - The lexer cursor positioned before the keyword.
+ * @param context - The lexer context, holding the extensions of the compilation, if any.
+ * @returns What the extensions declare for the keyword, `undefined` when none does.
+ */
+function findExtensionKeyword(cursor: LexerCursor, context: LexerTransitionFunctionContext): ExtensionKeyword | undefined {
+  const { registry } = context;
+  if (!registry) {
+    return undefined;
+  }
+
+  EXTENSION_KEYWORD.lastIndex = cursor.currentChar.index + 1;
+  const word = EXTENSION_KEYWORD.exec(cursor.source)?.[0];
+  return word ? registry.getKeyword(word) : undefined;
+}
+
+/**
+ * Lexes the keyword of a block of an extension: the generic lexer emits its token, then reads the parameters between
+ * parentheses as the condition of an `@if` when it takes some, or the block; a keyword the extension reads with a lexer
+ * state of its own hands what follows it to the state, which emits the tokens.
+ *
+ * @param cursor - The lexer cursor positioned before the keyword.
+ * @param keyword - What the extension declares for it.
+ * @returns Transition result with the token of the keyword and the next state.
+ */
+function lexExtensionKeyword(cursor: LexerCursor, keyword: ExtensionKeyword): LexerTransitionFunctionReturnType {
+  // Consume the keyword and the whitespace after it
+  cursor.advance(keyword.keyword.length + 1);
+  const type = { type: TokenType.EXTENSION, extension: keyword.extension, kind: keyword.kind, role: keyword.role } as const;
+  if (keyword.state) {
+    return { state: keyword.state as ExtensionStateName, tokens: [type] };
+  }
+
+  if (keyword.parameters === 'required') {
+    return { state: LexerState.FLOW_CONTROL_CONDITION, tokens: [type], pushState: true };
+  }
+
+  // Read with its parentheses, if any, which the parser rejects for a keyword taking none
+  if (!cursor.peekMatchAfterSpaces('(')) {
+    return { state: LexerState.FLOW_CONTROL_BLOCK, tokens: [type] };
+  }
+
+  cursor.skipSpaces();
+  return { state: LexerState.FLOW_CONTROL_CONDITION, tokens: [type], pushState: true };
 }
 
 /**

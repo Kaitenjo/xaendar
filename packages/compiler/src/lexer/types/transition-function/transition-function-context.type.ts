@@ -1,4 +1,5 @@
-import { LexerState } from '../lexer-state.enum'
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model'
+import type { LexerStateName } from '../lexer-state-name.type'
 import { Token } from '../token.type'
 
 /**
@@ -24,7 +25,7 @@ export type LexerTransitionFunctionContext = {
    * The array is ordered from bottom (oldest state)
    * to top (most recent state).
    */
-  history: readonly LexerState[],
+  history: readonly LexerStateName[],
   /**
    * Read-only view of all tokens emitted by the lexer up to this point.
    *
@@ -33,5 +34,9 @@ export type LexerTransitionFunctionContext = {
    *
    * Note that this is the list the lexer keeps growing, not a copy: transition functions never mutate it.
    */
-  tokens: readonly Token[]
+  tokens: readonly Token[],
+  /**
+   * The extensions of the compilation, whose keywords and states the lexer reads besides its own: absent without any.
+   */
+  registry?: ExtensionRegistry
 }

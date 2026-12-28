@@ -23,7 +23,7 @@ import { loadServerDom } from '@xaendar/ssr/dom';
 loadSignals();
 loadServerDom();
 
-const { renderPage } = await import('@xaendar/ssr');
+const { renderPage, renderToStream } = await import('@xaendar/ssr');
 const { ${componentClassName} } = await import('./${componentName}/${componentName}.xd.component');
 
 /**
@@ -42,7 +42,8 @@ const RENDER_TIMEOUT = 10_000;
  * @returns The page: its HTML, its status, its redirect and its title.
  */
 export function render(url: string, request?: Request): Promise<RenderedPage> {
-  return renderPage(${componentClassName}, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+  // xd prerender, which makes no request, writes whole pages
+  return (request ? renderToStream : renderPage)(${componentClassName}, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }
 
 /*

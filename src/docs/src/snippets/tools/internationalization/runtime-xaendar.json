@@ -1,0 +1,10 @@
+{
+  "i18n": {
+    "mode": "runtime",
+    "url": "prefix",
+    "sourceLocale": "en",
+    "locales": {
+      "it": "locale/messages.it.json"
+    }
+  }
+}

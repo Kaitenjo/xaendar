@@ -1,0 +1,7 @@
+@import { StyleDirective } from "@xaendar/directives"
+
+<p id="property" style.color="{ value() }">a</p>
+<p id="text" style="{ `color: ${ value() }` }">b</p>
+<p id="directive" @@style(value="{ values() }")>c</p>
+<p id="variable" style.--x="{ value() }">d</p>
+<p id="class" class="{ value() }">e</p>

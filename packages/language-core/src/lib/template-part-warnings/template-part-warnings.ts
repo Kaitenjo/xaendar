@@ -1,4 +1,4 @@
-import { type ASTNode, type AttributeNode, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, parseExportParts, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, type AttributeNode, type ComponentMetadata, type ComponentOrDirectiveMetadata, type ConditionalBindingNode, type ExtensionRegistry, parseExportParts, walkTemplate } from '@xaendar/compiler';
 import type { TemplateWarning } from '../types/template-warning.type';
 import { getComponentParts } from '../utils/component-parts/component-parts.utils';
 
@@ -11,9 +11,10 @@ import { getComponentParts } from '../utils/component-parts/component-parts.util
  * @param ast - The top-level nodes of the template.
  * @param metadatas - The metadata of the components and directives the template imports.
  * @param read - Reads a file, as `getComponentParts` does.
+ * @param registry - The compiler extensions, which the templates it reads may use.
  * @returns A warning on each name, in the order of the template.
  */
-export function getExportPartsWarnings(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], read?: (fileName: string) => string | undefined): TemplateWarning[] {
+export function getExportPartsWarnings(ast: readonly ASTNode[], metadatas: readonly ComponentOrDirectiveMetadata[], read?: (fileName: string) => string | undefined, registry?: ExtensionRegistry): TemplateWarning[] {
   const warnings = new Array<TemplateWarning>();
   walkTemplate(ast, metadatas, {
     element: (node, component) => {
@@ -22,7 +23,7 @@ export function getExportPartsWarnings(ast: readonly ASTNode[], metadatas: reado
         return;
       }
 
-      const parts = getComponentParts(component!, read);
+      const parts = getComponentParts(component!, read, registry);
       if (!parts || parts.open) {
         return;
       }
@@ -38,7 +39,7 @@ export function getExportPartsWarnings(ast: readonly ASTNode[], metadatas: reado
         }
       }
     }
-  });
+  }, false, registry);
 
   return warnings;
 }

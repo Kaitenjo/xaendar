@@ -1,4 +1,4 @@
-import { type ComponentOrDirectiveMetadata, type LibraryManifest, type LibraryManifestDeclaration, listTypeReferences, toLibraryDeclaration } from '@xaendar/compiler';
+import { type ComponentOrDirectiveMetadata, type ExtensionRegistry, type LibraryManifest, type LibraryManifestDeclaration, listTypeReferences, toLibraryDeclaration } from '@xaendar/compiler';
 import { getComponentParts } from '@xaendar/language-core';
 import { posix } from 'node:path';
 import { type Program, resolveModuleName, sys } from 'typescript';
@@ -6,6 +6,7 @@ import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import { toPosixPath } from '../../utils/path/path.utils';
+import { CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
 import { collectLibraryElements, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 
 /**
@@ -38,17 +39,19 @@ const DECLARATION_FILE = /\.d\.[cm]?ts$/;
  * @param program - The program of the library.
  * @param library - The library.
  * @param xaendarVersion - The version of Xaendar compiling the library.
+ * @param registry - The compiler extensions of the library, which the templates of its components may use: the parts of the
+ *   elements inside their blocks are read too.
  * @returns The manifest.
  * @throws If a type of a binding reads a name from a file outside of the library, or from a module of the library that
  *   does not export it, since the declarations of the package would not hold it.
  */
-export function createLibraryManifest(packageJson: LibraryPackageJson, analysis: LibraryAnalysis, program: Program, library: WorkspaceLibrary, xaendarVersion: string): LibraryManifest {
+export function createLibraryManifest(packageJson: LibraryPackageJson, analysis: LibraryAnalysis, program: Program, library: WorkspaceLibrary, xaendarVersion: string, registry?: ExtensionRegistry): LibraryManifest {
   const errors = new Array<string>();
   const declarations: Record<string, LibraryManifestDeclaration> = {};
   for (const [key, metadata] of analysis.declarations) {
     checkTypeReferences(key, metadata, program, analysis.base, errors);
     const name = key.slice(0, key.indexOf('#'));
-    declarations[key] = toLibraryDeclaration(metadata, `./${name}`, `./${name}.d.ts`, module => toPackageModule(resolveTypeModule(module, program, analysis.base), analysis.base), getComponentParts(metadata, sys.readFile));
+    declarations[key] = toLibraryDeclaration(metadata, `./${name}`, `./${name}.d.ts`, module => toPackageModule(resolveTypeModule(module, program, analysis.base), analysis.base), getComponentParts(metadata, sys.readFile, registry));
   }
 
   if (errors.length) {
@@ -89,7 +92,8 @@ function toRuntimePeer(declared: string | undefined, xaendarVersion: string): st
  * server (`xaendar-server`); the modules defining a component or a directive, and the chunks they share, as side
  * effects; `@xaendar/core` among the peer dependencies at the version compiling it (and `@xaendar/ssr`, optional, for
  * the server; see {@link toRuntimePeer}), with every other package of Xaendar the package imports that its
- * dependencies do not declare (the packages of Xaendar are released together), and its manifest.
+ * dependencies do not declare (the packages of Xaendar are released together), and its manifest, with the
+ * signals the library declares (`xaendar.signals`).
  *
  * @param packageJson - The `package.json` of the library.
  * @param analysis - What the build reads of the sources of the library (see `analyzeLibrary`).
@@ -126,7 +130,14 @@ export function createLibraryPackageJson(packageJson: LibraryPackageJson, analys
   }
 
   result.peerDependencies = peerDependencies;
-  result.xaendar = { manifest: './xaendar-manifest.json' };
+  // The field the tools reading a Custom Elements Manifest look for
+  if (collectLibraryElements(analysis)?.length) {
+    result.customElements = `./${CUSTOM_ELEMENTS_MANIFEST}`;
+  }
+
+  // The signals the library declares are read by the compiler of the applications too
+  const signals = packageJson.xaendar?.signals;
+  result.xaendar = Object.assign({ manifest: './xaendar-manifest.json' }, signals && { signals });
   return result;
 }
 
@@ -227,7 +238,7 @@ function toPackageModule(module: string, base: string): string {
 /**
  * Writes the `exports` of the package of a library: its entry, its secondary entries, leading to their modules
  * (`./testing` to `./testing/index.js`), and the module of each exported component and directive, with `./jsx` and
- * `./vue` when it defines elements.
+ * `./vue` when it defines elements, and its manifests.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -246,6 +257,7 @@ function createExports(analysis: LibraryAnalysis, ssr: boolean): Record<string, 
   if (collectLibraryElements(analysis)?.length) {
     exports['./jsx'] = { types: `./${JSX_DECLARATIONS}` };
     exports['./vue'] = { types: `./${VUE_DECLARATIONS}` };
+    exports[`./${CUSTOM_ELEMENTS_MANIFEST}`] = `./${CUSTOM_ELEMENTS_MANIFEST}`;
   }
 
   exports['./package.json'] = './package.json';

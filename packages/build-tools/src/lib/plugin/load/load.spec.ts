@@ -30,13 +30,16 @@ vi.mock('../plugin-utils/plugin.utils', async (importOriginal) => {
   };
 });
 
-import { compile, type CompileOptions } from '@xaendar/compiler';
+import { compile, createRegistry, type CompileOptions, type LoadedCompilerExtensions } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { createStyleModuleSpecifier, createTemplateModuleSpecifier, getImportOrExtract, getMetadataOrExtract } from '../plugin-utils/plugin.utils';
+import { RELOAD_MODULE_CODE } from '../../costants/reload-module';
+import { generateDevtoolsModule } from '../../utils/devtools/devtools.utils';
 import { createLoadHook } from './load';
 
 /**
@@ -63,6 +66,7 @@ function createState(files: Record<string, string>): XaendarPluginState {
     styles: [],
     minifyStyles: false,
     isBuild: false,
+    moduleFiles: new Set([TEMPLATE_PATH, STYLE_PATH, '/src/foo/foo.unknown']),
     root: '/project',
     staticReport: false,
     logInfo: vi.fn(),
@@ -99,6 +103,44 @@ beforeEach(() => {
 });
 
 describe('createLoadHook()', () => {
+  it('reads in the dev server only the templates and the stylesheets of the components it transformed, whatever the id asks', async () => {
+    const secret = '/project/.env';
+    const state = createState({ [secret]: 'KEY=secret' });
+    const ids = [`\0${createTemplateModuleSpecifier(secret, [])}`, `\0${createStyleModuleSpecifier(secret)}`];
+
+    for (const id of ids) {
+      await expect(load(state, createPluginContext(), id)).rejects.toThrow('/project/.env is neither the template nor a stylesheet of a component of the project');
+    }
+
+    // Before any component is transformed too
+    await expect(load({ ...state, moduleFiles: undefined }, createPluginContext(), TEMPLATE_MODULE_ID)).rejects.toThrow('the development server does not read it');
+    expect(state.host.readFile).not.toHaveBeenCalled();
+    // A build reads what its own modules import alone
+    await expect(load({ ...state, isBuild: true, moduleFiles: undefined }, createPluginContext(), ids[0])).resolves.toBeDefined();
+  });
+
+  it('writes the modules of the locales of an application holding them all', async () => {
+    const state = createState({});
+    expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n')).toBeNull();
+
+    state.i18nRuntime = { sourceLocale: 'en', catalogs: new Map([['it', '{"a":"b"}']]) } as unknown as XaendarPluginState['i18nRuntime'];
+    expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n/messages-it')).toEqual({ code: 'export default JSON.parse("{\\"a\\":\\"b\\"}");\n', map: { mappings: '' }, moduleType: 'js' });
+    expect(await load(state, createPluginContext(), '/src/other.ts')).toBeNull();
+  });
+
+  it('writes the module the pages of the dev server load first', async () => {
+    expect(await load(createState({}), createPluginContext(), '\0virtual:xaendar-reload')).toEqual({ code: RELOAD_MODULE_CODE, map: { mappings: '' }, moduleType: 'js' });
+  });
+
+  it('writes the module starting the devtools, with the injectors of a project using them', async () => {
+    const createContext = (resolved: object | null): PluginContext => ({ ...createPluginContext(), resolve: vi.fn(async () => resolved), environment: { config: { base: '/', root: '/project/src' } } }) as unknown as PluginContext;
+    const withDi = createContext({ id: '/di.js' });
+
+    expect(await load(createState({}), withDi, '\0virtual:xaendar-devtools')).toEqual({ code: generateDevtoolsModule('/', true), map: { mappings: '' }, moduleType: 'js' });
+    expect(withDi.resolve).toHaveBeenCalledWith('@xaendar/di/devtools', expect.stringContaining('index.html'));
+    expect(await load(createState({}), createContext(null), '\0virtual:xaendar-devtools')).toMatchObject({ code: generateDevtoolsModule('/', false) });
+  });
+
   it('ignores ids of other modules', async () => {
     const ctx = createPluginContext();
 
@@ -112,9 +154,37 @@ describe('createLoadHook()', () => {
     const result = await load(createState({ [TEMPLATE_PATH]: 'template source' }), ctx, TEMPLATE_MODULE_ID);
 
     // The symbols the template imports are resolved against its directory
-    expect(compile).toHaveBeenCalledWith('template source', { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], cache: { getOrInsert: expect.any(Function), getImport: expect.any(Function), set: registerMetadata } });
+    expect(compile).toHaveBeenCalledWith('template source', { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], onWarning: expect.any(Function), cache: { getOrInsert: expect.any(Function), getImport: expect.any(Function), set: registerMetadata } });
     expect(result).toEqual({ code: expect.stringContaining('function render() {}\n\nexport { render };'), map: { mappings: '' }, moduleType: 'js' });
     expect(ctx.addWatchFile).toHaveBeenCalledWith(TEMPLATE_PATH);
+  });
+
+  it('compiles the template with the registry of the compiler extensions of the project, on the browser and on the server', async () => {
+    const registry = createRegistry([fakeExtension]);
+    const state = { ...createState({ [TEMPLATE_PATH]: '@shout (name()) { <b>x</b> } @other { y }' }), extensions: { extensions: [fakeExtension], registry, fingerprint: 'x', sources: [] } as LoadedCompilerExtensions };
+    vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
+
+    await load(state, createPluginContext(), TEMPLATE_MODULE_ID);
+    await load(state, createPluginContext('server'), TEMPLATE_MODULE_ID);
+
+    expect(compile).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ extensions: registry }));
+    expect(compileServer).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ extensions: registry }));
+  });
+
+  it('gives the options of the compiler extensions to the browser and the server, the warnings of the extensions only from the browser, with the template and the place', async () => {
+    const extensionOptions = { '@acme/ext': { locale: 'it' } };
+    const state = { ...createState({ [TEMPLATE_PATH]: 'a\nb' }), extensionOptions };
+    vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
+    const client = createPluginContext();
+
+    await load(state, client, TEMPLATE_MODULE_ID);
+    await load(state, createPluginContext('server'), TEMPLATE_MODULE_ID);
+    const onWarning = vi.mocked(compile).mock.lastCall![1]!.onWarning!;
+    onWarning({ message: 'Careful', span: { start: 2, end: 3 } });
+
+    expect(compile).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ extensionOptions }));
+    expect(compileServer).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ extensionOptions, onWarning: undefined }));
+    expect(client.warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/src\/foo\/foo\.xd\.component\.html\n\[Ln 2, Col 1\] - Careful/));
   });
 
   it('extracts the metadata of the imported components with the project compiler options', async () => {
@@ -125,7 +195,7 @@ describe('createLoadHook()', () => {
     await vi.mocked(compile).mock.calls[0][1].cache?.getImport('format', 'fmt', '/src/foo', './format');
 
     expect(getMetadataOrExtract).toHaveBeenCalledWith('Foo', '/src/foo.ts', state.compilerOptions);
-    expect(getImportOrExtract).toHaveBeenCalledWith('format', 'fmt', '/src/foo', './format', state.compilerOptions);
+    expect(getImportOrExtract).toHaveBeenCalledWith('format', 'fmt', '/src/foo', './format', state.compilerOptions, undefined);
   });
 
   it('compiles a template of a library of the workspace with the custom elements of the library', async () => {

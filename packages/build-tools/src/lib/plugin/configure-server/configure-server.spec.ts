@@ -1,3 +1,4 @@
+import { Writable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RenderedPage } from '@xaendar/common';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -99,6 +100,14 @@ describe('createConfigureServerHook()', () => {
     expect(state.setLogger).toHaveBeenCalledWith(logger);
   });
 
+  it('serves the panel of the devtools with their option', () => {
+    const use = vi.fn();
+    const server = { config: { logger: {} }, httpServer: null, middlewares: { use } } as unknown as ViteDevServer;
+    createConfigureServerHook({ ...createState(), devtools: true }).call({} as unknown as MinimalPluginContextWithoutEnvironment, server);
+
+    expect(use).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+  });
+
   it('does nothing else when there is no httpServer (e.g. middleware mode)', () => {
     const state = createState();
     const hook = createConfigureServerHook(state);
@@ -183,32 +192,38 @@ describe('createConfigureServerHook()', () => {
     /**
      * Configures a dev server whose entry renders the page with the given function, returning the middleware the plugin adds.
      */
-    function configure(render: ((url: string) => Promise<string | RenderedPage>) | undefined) {
+    function configure(render: ((url: string, ...rest: never[]) => Promise<string | RenderedPage>) | undefined, i18nRuntime?: XaendarPluginState['i18nRuntime']) {
       const middlewares = new Array<(request: unknown, response: unknown, next: unknown) => Promise<void>>();
       const server = {
         config: { logger: {}, root: '/project/src' },
         httpServer: null,
+        watcher: { add: vi.fn() },
         middlewares: { use: vi.fn((middleware: typeof middlewares[number]) => middlewares.push(middleware)) },
         transformIndexHtml: vi.fn(async (_url: string, html: string) => html.replace('<head>', '<head><script type="module" src="/@vite/client"></script>')),
         ssrLoadModule: vi.fn(async () => ({ render })),
         ssrFixStacktrace: vi.fn()
       };
-      const state = { ...createState(), ssr: { entry: 'entry-server.ts' } };
+      const state = { ...createState(), ssr: { entry: 'entry-server.ts' }, i18nRuntime };
       const post = createConfigureServerHook(state).call({} as unknown as MinimalPluginContextWithoutEnvironment, server as unknown as ViteDevServer) as () => void;
       post();
 
       /**
        * Sends a request to the middleware, recording its original URL as the server of Vite does unless told otherwise.
        */
-      const request = async (method: string, accept: string | undefined, url = '/about', recordsOriginalUrl = true, encrypted = false): Promise<Exchange> => {
+      const request = async (method: string, accept: string | undefined, url = '/about', recordsOriginalUrl = true, encrypted = false, headers = {}): Promise<Exchange> => {
         const response = { statusCode: 0, setHeader: vi.fn(), end: vi.fn() };
         const next = vi.fn();
-        await middlewares[0]({ method, headers: { accept, host: 'localhost:5173' }, originalUrl: recordsOriginalUrl ? url : undefined, url, socket: { encrypted } }, response, next);
+        await middlewares.at(-1)!({ method, headers: { accept, host: 'localhost:5173', ...headers }, originalUrl: recordsOriginalUrl ? url : undefined, url, socket: { encrypted } }, response, next);
         return { response, next };
       };
 
-      return { server, request };
+      return { server, request, middlewares };
     }
+
+    /**
+     * The locales of an application holding them all.
+     */
+    const createRuntime = (bases?: Record<string, string>) => ({ sourceLocale: 'en', locales: ['en', 'it'], bases, files: new Set(['/project/locale/it.json']) }) as unknown as XaendarPluginState['i18nRuntime'];
 
     beforeEach(() => {
       vi.mocked(readFile).mockResolvedValue('<html><head></head><body><!--xd-ssr--></body></html>' as never);
@@ -238,6 +253,38 @@ describe('createConfigureServerHook()', () => {
       expect(response.end).toHaveBeenCalledWith('<html><head><script type="module" src="/@vite/client"></script><title>Not found · Shop</title></head><body><missing-page></missing-page></body></html>');
     });
 
+    it('sends the parts of a page as they are ready, the browser leaving ending the rendering', async () => {
+      const cancel = vi.fn();
+      const { middlewares } = configure(async url => ({
+        html: '<p></p>',
+        stream: new ReadableStream({
+          start: controller => {
+            controller.enqueue('<i>1</i>');
+            url === '/' && controller.close();
+          },
+          cancel
+        })
+      }));
+      const send = async (url: string) => {
+        const chunks = new Array<string>();
+        const response = Object.assign(new Writable({
+          write: (chunk, _encoding, done) => {
+            chunks.push(String(chunk));
+            done();
+          }
+        }), { setHeader: vi.fn() });
+        await middlewares.at(-1)!({ method: 'GET', headers: { accept: 'text/html' }, originalUrl: url, url, socket: {} }, response, vi.fn());
+        return { chunks, response };
+      };
+
+      const { chunks } = await send('/');
+      await vi.waitFor(() => expect(chunks).toEqual(['<html><head><link rel="modulepreload" href="/@vite/client"></head><body><p></p><script async type="module" src="/@vite/client"></script>', '<i>1</i>', '</body></html>']));
+      const left = await send('/left');
+      await vi.waitFor(() => expect(left.chunks).toHaveLength(2));
+      left.response.destroy();
+      await vi.waitFor(() => expect(cancel).toHaveBeenCalled());
+    });
+
     it('gives the entry the request and answers the headers of the page', async () => {
       const render = vi.fn(async (_url: string, _request?: Request) => ({ html: '', headers: { 'Cache-Control': 'no-store' } }));
       const { request } = configure(render);
@@ -257,6 +304,41 @@ describe('createConfigureServerHook()', () => {
       await request('GET', 'text/html', '/account', true, true);
 
       expect(render.mock.calls[0][1]!.url).toBe('https://localhost:5173/account');
+    });
+
+    it('gives the entry the locale of the path of the page and its base in an application holding every locale, transforming the page as the one of the root', async () => {
+      const render = vi.fn(async () => '<app-root></app-root>');
+      const { server, request, middlewares } = configure(render, createRuntime({ en: '/en/', it: '/it/' }));
+
+      const { response } = await request('GET', 'text/html', '/it/about?tab=a');
+
+      expect(server.watcher.add).toHaveBeenCalledExactlyOnceWith(['/project/locale/it.json']);
+      // The one leading the pages to the path of a locale comes first
+      expect(middlewares).toHaveLength(2);
+      expect(server.transformIndexHtml).toHaveBeenCalledWith('/index.html', expect.any(String), '/it/about?tab=a');
+      expect(render).toHaveBeenCalledWith('/it/about?tab=a', expect.any(Request), { locale: 'it', base: '/it/' });
+      expect(response.setHeader).not.toHaveBeenCalledWith('Vary', expect.anything());
+    });
+
+    it('gives it the locale the user remembers or prefers when the URLs do not tell it, the answer varying with both', async () => {
+      const render = vi.fn(async () => '<app-root></app-root>');
+      const { request, middlewares } = configure(render, createRuntime());
+
+      const { response } = await request('GET', 'text/html', '/about', true, false, { 'accept-language': 'it-IT' });
+
+      expect(middlewares).toHaveLength(1);
+      expect(render).toHaveBeenCalledWith('/about', expect.any(Request), { locale: 'it' });
+      expect(response.setHeader).toHaveBeenCalledWith('Vary', 'Cookie, Accept-Language');
+    });
+
+    it('leads the pages of an application rendering in the browser only to the path of a locale', () => {
+      const middlewares = { use: vi.fn() };
+      const server = { config: { logger: {} }, httpServer: null, watcher: { add: vi.fn() }, middlewares } as unknown as ViteDevServer;
+      const start = (i18nRuntime: XaendarPluginState['i18nRuntime']) => createConfigureServerHook({ ...createState(), i18nRuntime }).call({} as unknown as MinimalPluginContextWithoutEnvironment, server) as (() => void) | undefined;
+
+      start(createRuntime({ en: '/en/', it: '/it/' }))!();
+      expect(middlewares.use).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
+      expect(start(createRuntime())).toBeUndefined();
     });
 
     it('answers 200 for a page without status, and a redirect with its location and no body', async () => {

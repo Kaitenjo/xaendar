@@ -1,12 +1,12 @@
 import type { SourceFile } from '../../../core/sources/source-files.utils';
 
 /**
- * The snippet `computed-this.ts`, shown by the API reference of core-signals and the API reference of signals and the page signals/computed.
+ * The snippet `computed-this.ts`, shown by the API reference of reactivity and the API reference of signals and the page signals/computed.
  */
 export const COMPUTED_THIS: SourceFile = {
   name: 'computed-this.ts',
   lang: 'ts',
-  code: `import { computed } from '@xaendar/core/signals';
+  code: `import { computed } from '@xaendar/reactivity';
 
 /**
  * Inside a regular function, \`this\` is the underlying Signal.Computed.

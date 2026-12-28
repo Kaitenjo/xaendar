@@ -57,7 +57,7 @@ export async function generateDefer(node: DeferNode, parentNode: string, index: 
     const errorContext = new GeneratorContext(generatorContext);
     // An error its content does not read is neither declared nor kept (see `readsName`)
     let precode: string | undefined;
-    if (readsName(node.error.children, name)) {
+    if (readsName(node.error.children, name, generatorContext.registry)) {
       errorContext.addIdentifier(name, 'value');
       precode = `context[${errorContext.addressOf(name)!.slot}] = error;`;
     }

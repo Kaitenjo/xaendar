@@ -89,6 +89,31 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A warning, not an error: a listener for an event that is neither an output of the component nor an event of its element: a different case, a misspelled name, or an event bubbling up from the content of the element.
 - **Fix:** Match the name of the accessor, letter by letter. For an event that bubbles up on purpose, keep the binding (narrow `$event` with `$event as CustomEvent<T>`), or set `"strictEvents": false` in xaendar.json.
 
+### `'count' is a signal or a function, not the value to write: call it to read its value, count().`
+
+- **Cause:** A signal, or a method, without its parentheses in a text, an attribute or a string of the template: it would write the code of the function.
+- **Fix:** Call it: { count() }.
+
+### `'open' is a signal or a function, always true: call it to read its value, open().`
+
+- **Cause:** A signal, or a method, without its parentheses in the condition of a class or of a part, or after a !: a function is always true.
+- **Fix:** Call it: class.on="{ open() }", { !open() }.
+
+### `This listener does nothing: open() only reads the signal. Write it, as in open.set(…), or call a method of the component.`
+
+- **Cause:** A warning: the handler of an event calls a signal without arguments, which gives its value and changes nothing.
+- **Fix:** Write the signal, as in (click)="open.set(true)", or call a method of the component.
+
+### `` { id() } is written as text: an attribute holds either a text or one expression. Write href="{ `/users/${id()}` }", or, to keep the braces, href="{ '/users/{ id() }' }". ``
+
+- **Cause:** A warning: a { } beside a text in the value of an attribute, which the browser gets as it is written.
+- **Fix:** Bind a template literal, as the message shows, or a string holding the braces when they are meant.
+
+### `The rows are tracked by their index: when the items are sorted, or one is added or removed before others, <input> keeps what the user wrote for another item. Track a key of the item, as in track item.id, or write track ($index) when the items never change place.`
+
+- **Cause:** A warning: a @for whose rows hold a field is tracked by $index, so that each field stays at its position while the items move.
+- **Fix:** Track a stable key of the item. When the items never move, write the index between parentheses, track ($index), and the warning goes.
+
 ### `[TypeChecker] [(value)] binds the input "value" and its event "valueChange", which XCounter does not both declare: declare a model with @Model, or an input and an event with these names.`
 
 - **Cause:** A two-way binding on a component or directive with no input of that name, or no event of change: an @Property without @Model, an aliased model bound by the name of its property, or a misspelled name.
@@ -119,10 +144,20 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** x and attr.x on the same element (or one in a conditional binding) when x is not an input: both write the attribute. On a custom element of another library it reads "it is not a component imported in the template". Two names differing only by the case of their ASCII letters (lang and LANG, Lang and attr.lang) write one attribute too, since the parser of the browser reads the name of an attribute in any case: the message then names both as written, `Attribute "LANG" is written more than once on <x-card>: the parser of the browser reads the name of an attribute in any case, so lang="…" and LANG="…" write the same attribute of the element`.
 - **Fix:** Keep one of them.
 
+### `No route matches "/usres/42". Did you mean "/users/:id"?`
+
+- **Cause:** The `to` of `@@routerLink` or `@@prefetch` matches no route of the table registered (`Register`). The closest path is written only when it is a typing mistake away; a computed part reads `${number}`. `router.navigate('/usres/42')` in code gives the error of TypeScript instead, whose type names `No route matches "/usres/42"`.
+- **Fix:** Fix the target, or add the route to the table. Never widen the target to `string` nor cast it.
+
 ### `Type 'string' does not satisfy the expected type 'number'.`
 
 - **Cause:** A static value, always a string, bound to an input of another type (a static value is checked as its literal, so a union of literals takes the values it lists).
 - **Fix:** Bind an expression: count="{ 3 }", or let the attribute write the input (`@Attribute() @Property(0)`), whose static value the component converts.
+
+### `Type 'string' does not satisfy the expected type 'number'.` on the selector of a `@plural` (`'string'` and `'number'` swapped for a `@select`)
+
+- **Cause:** With `@xaendar/i18n` installed. The value a `@plural` selects on is not a `number`, `null` or `undefined`, or the one of a `@select` is not a `string`, `null` or `undefined`. A `@case ('other')` of a `@select` whose value is a union of texts without it is `Type '"other"' is not comparable to type '"female" | "male"'.`, reported on the `@case`.
+- **Fix:** Convert the value (`Number(x)`, a text of the model), or remove the `@case` no value reaches.
 
 ### `Property 'secret' is private and only accessible within class 'XCard'.`
 

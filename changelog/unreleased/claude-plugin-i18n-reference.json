@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "claude-plugin"
+  ],
+  "en": "The Xaendar skill has a reference for internationalization (marking messages, `xaendar.json`, `xd extract-i18n`, one build per language, the limits), and the reviewer checks the pitfalls of a project that translates its texts.",
+  "it": "La skill di Xaendar ha un riferimento per l'internazionalizzazione (marcare i messaggi, `xaendar.json`, `xd extract-i18n`, una build per lingua, i limiti) e il revisore controlla le insidie di un progetto che traduce i propri testi."
+}

@@ -1,4 +1,4 @@
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A level from 0 to 10, shared through a module.

@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ASTNode } from '../../../parser/types/ast.type';
 import { collectReads } from '../../../utils/expression-reads/expression-reads.utils';
 import { walkTemplate } from '../../../utils/template-walker/template-walker.utils';
@@ -22,9 +23,10 @@ const IDENTIFIER_RE = /[\p{ID_Start}$_][\p{ID_Continue}$\u200C\u200D]*/gu;
  * while missing one breaks the content.
  *
  * @param nodes - The content of the block.
+ * @param registry - The extensions, which tell what the nodes of an extension read.
  * @returns The names read.
  */
-export function collectReadNames(nodes: readonly ASTNode[]): Set<string> {
+export function collectReadNames(nodes: readonly ASTNode[], registry?: ExtensionRegistry): Set<string> {
   const names = new Set<string>();
   walkTemplate(nodes, [], {
     expression: expression => {
@@ -42,7 +44,7 @@ export function collectReadNames(nodes: readonly ASTNode[]): Set<string> {
         }
       }
     }
-  });
+  }, false, registry);
 
   return names;
 }
@@ -62,10 +64,11 @@ export function collectReadNames(nodes: readonly ASTNode[]): Set<string> {
  *
  * @param nodes - The content of the block.
  * @param name - The name the block gives the value, `undefined` when it gives none.
+ * @param registry - The extensions, which tell what the nodes of an extension read.
  * @returns `true` when the content reads the name.
  */
-export function readsName(nodes: readonly ASTNode[], name: string | undefined): name is string {
-  return name !== undefined && collectReadNames(nodes).has(name);
+export function readsName(nodes: readonly ASTNode[], name: string | undefined, registry?: ExtensionRegistry): name is string {
+  return name !== undefined && collectReadNames(nodes, registry).has(name);
 }
 
 /**

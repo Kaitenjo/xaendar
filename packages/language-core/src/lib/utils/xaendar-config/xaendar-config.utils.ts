@@ -1,6 +1,8 @@
-import type { SecurityOptions } from '@xaendar/compiler';
-import { dirname } from 'node:path';
+import type { LoadCompilerExtensionsOptions, SecurityOptions } from '@xaendar/compiler';
+import { dirname, posix } from 'node:path';
 import { findConfigFile, readConfigFile, sys } from 'typescript';
+import type { CompilerExtensionsProject } from '../../types/compiler-extensions-project.type';
+import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XaendarConfigFile } from '../../types/xaendar-config-file.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import { normalizeFileName, resolvePosixPath } from '../path/path.utils';
@@ -64,6 +66,82 @@ export function readStrictEvents(fromDir: string): boolean {
 export function readSecurity(fromDir: string): SecurityOptions | undefined {
   const config = readConfig(fromDir);
   return config && !findLibrary(config, fromDir) ? config.config.security : undefined;
+}
+
+/**
+ * Reads the compiler extensions the nearest `xaendar.json` lists (`"compilerExtensions": ["@acme/i18n", "./tools/extension.js"]`),
+ * walking up from a directory, with the folder of the file they are resolved from: what `loadCompilerExtensions` of the
+ * compiler takes. Nothing is loaded: the project holding a template may be one the language server never loads the
+ * extensions of, and loading them (a dynamic `import()` of code of the project) is up to it. The list of a workspace holds
+ * for its libraries too: it is the one list of the file.
+ *
+ * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the template.
+ * @returns The list and the folder of the file, `undefined` when the file cannot be found or read, or lists none (a list
+ *   that is not made of strings, being written, counts as none).
+ */
+export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsOptions | undefined {
+  const config = readConfig(fromDir);
+  const list = config?.config.compilerExtensions;
+  return Array.isArray(list) && list.every(item => typeof item === 'string') ? { compilerExtensions: list, configDir: config!.dir } : undefined;
+}
+
+/**
+ * Reads the stylesheets of the design tokens of the nearest `xaendar.json`, walking up from a directory: the ones the project
+ * lists (`"tokens": ["src/tokens.css"]`) and the ones of the libraries of the workspace (see {@link listTokenFiles}), with the
+ * folder of the file they are found from.
+ *
+ * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the file open.
+ * @returns The list and the folder of the file, `undefined` when the file cannot be found or read, or lists none (a list
+ *   that is not made of strings, being written, counts as none).
+ */
+export function readTokens(fromDir: string): { readonly tokens: readonly string[], readonly dir: string } | undefined {
+  const config = readConfig(fromDir);
+  const tokens = config && listTokenFiles(config.config).known;
+  return tokens?.length ? { tokens, dir: config!.dir } : undefined;
+}
+
+/**
+ * Lists the stylesheets of the design tokens of a workspace. The one a library of the workspace publishes
+ * (`@acme/ui/tokens.css`) is read from the sources of the library, as its components are.
+ *
+ * @param config - The content of `xaendar.json`.
+ * @returns The ones the pages of the project link, in order, and the ones known to its files, which add the ones of every
+ *   library.
+ */
+export function listTokenFiles({ tokens, libs }: Partial<Pick<XaendarConfig, 'tokens' | 'libs'>>): { readonly linked: string[], readonly known: string[] } {
+  const published = new Map<string, string[]>();
+  for (const [name, library] of Object.entries(libs ?? {})) {
+    if (isTokenList(library?.tokens) && typeof library.root === 'string') {
+      published.set(`${name}/tokens.css`, library.tokens.map(token => posix.join(library.root, token)));
+    }
+  }
+
+  const linked = isTokenList(tokens) ? tokens.flatMap(token => published.get(token) ?? token) : [];
+  return { linked, known: Array.from(new Set(linked.concat(...published.values()))) };
+}
+
+/**
+ * Tells whether a value of `xaendar.json` lists stylesheets: in the editor, the file may be half written.
+ *
+ * @param tokens - The value.
+ * @returns `true` for an array of strings.
+ */
+function isTokenList(tokens: unknown): tokens is readonly string[] {
+  return Array.isArray(tokens) && tokens.every(item => typeof item === 'string');
+}
+
+/**
+ * Finds the project holding a template, which the language server loads the compiler extensions of: the folder of the
+ * nearest `package.json` (the dependencies providing an extension are found from it), else the one of the nearest
+ * `xaendar.json`, and what that file lists (see {@link readCompilerExtensions}). Nothing is read but the files naming them.
+ *
+ * @param fromDir - Directory to start searching from, typically the directory of the template.
+ * @returns The project, `undefined` when no `package.json` nor `xaendar.json` is found above the directory, where a
+ *   template has no extension to load.
+ */
+export function findCompilerExtensionsProject(fromDir: string): CompilerExtensionsProject | undefined {
+  const nearest = findConfigFile(fromDir, sys.fileExists, 'package.json') ?? findConfigFile(fromDir, sys.fileExists, 'xaendar.json');
+  return nearest ? { projectDir: dirname(nearest), options: readCompilerExtensions(fromDir) ?? {} } : undefined;
 }
 
 /**

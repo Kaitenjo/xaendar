@@ -1,6 +1,6 @@
-import { CustomDirective, CustomElement, Directive, HostListener, Property } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
-import type { InputSignal, ReadonlySignal } from '@xaendar/core/signals';
+import { CustomDirective, CustomElement, Directive, HostListener, Property, type InputSignal } from '@xaendar/core';
+import type { ReadonlySignal } from '@xaendar/reactivity';
+import { signal } from '@xaendar/reactivity';
 import { ComponentFieldTarget } from '../../models/component-field-target/component-field-target.model';
 import { NativeFieldTarget } from '../../models/native-field-target/native-field-target.model';
 import type { FormError } from '../../types/form-error.type';

@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "cli",
+    "claude-plugin"
+  ],
+  "en": "`npx @xaendar/cli@latest update` updates every `@xaendar/*` package of a project, and of the libraries of its workspace, to the same version and installs them with its package manager (npm, pnpm, yarn or bun); `--dry-run` prints what would change, and a version can be given (`update 1.6.0`).",
+  "it": "`npx @xaendar/cli@latest update` aggiorna alla stessa versione tutti i pacchetti `@xaendar/*` di un progetto, e delle librerie del suo workspace, e li installa con il suo gestore di pacchetti (npm, pnpm, yarn o bun); `--dry-run` mostra cosa cambierebbe, e si può indicare una versione (`update 1.6.0`)."
+}

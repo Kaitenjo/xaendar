@@ -1,4 +1,4 @@
-import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
+import { compile, ComponentMembers, type ExtensionModuleMap, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentErrors, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
 import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -8,6 +8,7 @@ import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
 import { TypeCheckQueue } from '../../models/type-check-queue/type-check-queue.model';
+import { getClientModuleFiles } from '../../registry/client-module-registry/client-module-registry';
 import { clearDependenciesForComponent, registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import { clearComponentToImports, registerImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile, registerMetadata } from '../../registry/metadata-registry/metadata-registry';
@@ -15,14 +16,102 @@ import { clearStyleDependenciesForComponent, registerStyleDependency } from '../
 import { registerShim, removeShims } from '../../registry/shim-registry/shim-registry';
 import { registerTemplatePath, removeComponentPath } from '../../registry/template-registry/template-registry';
 import { registerTransformedFile } from '../../registry/transform-registry/transform-registry';
+import type { ModuleTransformResult } from '../../types/module-transform-result.type';
 import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
+import { generateSignalNames } from '../../utils/devtools/devtools.utils';
+import { checkProjectModule } from '../../utils/module-check/module-check.utils';
+import { composeMaps, transformModules } from '../../utils/module-transform/module-transform.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { reportTemplateDiagnostics } from '../../utils/template-type-check/template-type-check.utils';
 import { findWorkspaceLibrary } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
+
+/**
+ * Vite plugin `transform` hook: the modules go through {@link createModuleTransformHook}; with the `devtools` option the
+ * dev server then makes the ones the browser loads tell the devtools the names of their signals (see
+ * `generateSignalNames`).
+ *
+ * @param state - The shared plugin state (compiler host, project compiler options/file names, extensions and their options).
+ * @returns The `transform` hook handler.
+ */
+export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+  const transformModule = createModuleTransformHook(state);
+  return async function transform(this, code, path, options) {
+    const result = await transformModule.call(this, code, path, options);
+    const names = state.devtools && this.environment.config.consumer === 'client' ? generateSignalNames(path, code) : '';
+    if (!names) {
+      return result;
+    }
+
+    // Added after the last line, so the map still holds. A component that failed is served as it is
+    return typeof result === 'object' && result !== null
+      ? { ...result, code: result.code! + names }
+      : { code: (result || code) + names, map: null };
+  };
+}
+
+/**
+ * The transform of the modules: the compiler extensions first check the modules of the project (`checkModule` of
+ * `CompilerExtension`), whatever options the build gives them (see `checkProjectModule`), an error failing the build and
+ * showing in the overlay of the dev server. The modules then go through the module transforms of the compiler extensions
+ * the build gives options (`transformModule` of `CompilerExtension`: `@xaendar/i18n` replaces `msg` with its translation),
+ * then through the transform of the components below, given the code the extensions wrote; the two source maps are
+ * composed, so that the code maps back to the module as it is written. A build with no options for an extension does neither
+ * and is the one of the components alone.
+ *
+ * An error of an extension fails the build, naming the file, the line and the code; its warnings are warnings of Vite with
+ * the same.
+ *
+ * @param state - The shared plugin state (compiler host, project compiler options/file names, extensions and their options).
+ * @returns The `transform` hook handler.
+ */
+function createModuleTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+  const transformComponent = createComponentTransformHook(state);
+  return async function transform(this, code, path, options) {
+    const failure = await checkProjectModule(state, code, path, message => this.warn(message));
+    if (failure) {
+      return this.error(failure);
+    }
+
+    let module: ModuleTransformResult | undefined;
+    try {
+      // The server environment transforms the same module again: its warnings would be the browser's twice
+      const server = state.strategies[this.environment.config.consumer].server;
+      module = transformModules(state, code, path, message => { if (!server) { this.warn(message); } });
+    } catch (error) {
+      return this.error((error as Error).message);
+    }
+
+    if (!module) {
+      return transformComponent.call(this, code, path, options);
+    }
+
+    // Checked against the catalogs, which the dev server reads again when they change
+    state.i18nRuntime?.messageModules.add(path);
+
+    const result = await transformComponent.call(this, module.code, path, options);
+    if (typeof result === 'object' && result !== null && result.code !== undefined) {
+      const { map } = result;
+      // A component compiled to a module of static components has no map: it stays without
+      return { ...result, map: isMap(map) && map.mappings !== '' ? composeMaps([module.map, map as ExtensionModuleMap]) : map };
+    }
+
+    return { code: typeof result === 'string' ? result : module.code, map: module.map };
+  };
+}
+
+/**
+ * Tells whether the map a transform returned is a source map: an object, not the text of one, nor `null`.
+ *
+ * @param map - The `map` of the result of a transform.
+ * @returns `true` for a source map.
+ */
+function isMap(map: unknown): map is { mappings: string } {
+  return typeof map === 'object' && map !== null && typeof (map as { mappings?: unknown }).mappings === 'string';
+}
 
 /**
  * Vite plugin `transform` hook: for every Xaendar component declared in a `.xd.component.ts`
@@ -60,7 +149,7 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
  * @param state - The shared plugin state (compiler host, project compiler options/file names, logger).
  * @returns The `transform` hook handler.
  */
-export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
+function createComponentTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   return async function transform(this, code, componentPath) {
     // A virtual module of another plugin (`\0virtual:thing.ts`) is no file of the project
     if (componentPath.startsWith('\0')) {
@@ -212,6 +301,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
         is created. It is not watched until it exists: the dev server would resolve the missing file as an import
       */
       registerTemplatePath(templatePath, componentPath);
+      allowModuleFile(state, templatePath);
       if (!state.host.fileExists(templatePath)) {
         state.logError('', `Could not find template at ${templatePath}`);
         return fail();
@@ -246,6 +336,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
         const stylePath = stylePaths[j];
         // Registered even when missing, like the template, so that the hotUpdate hook compiles the component once it is created
         registerStyleDependency(stylePath, componentPath);
+        allowModuleFile(state, stylePath);
         if (!state.host.fileExists(stylePath)) {
           state.logError('', `Could not find style at ${stylePath}`);
           return fail();
@@ -258,7 +349,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
       let typecheckBody: TypeCheckResult | undefined;
 
       try {
-        componentMembers = extractComponentMembers(tsSource, metadata.typescriptNodes.klass, state.compilerOptions);
+        componentMembers = extractComponentMembers(tsSource, metadata.typescriptNodes.klass, state.compilerOptions, state.extensions?.registry);
         /*
           Only the type-check is performed here, as it depends on the component class.
           The render function is compiled once per template in its own module (see the load hook).
@@ -273,9 +364,10 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
             strictEvents: library?.strictEvents ?? state.strictEvents,
             // A library declares no security: its templates must work in any project, so they are checked with the defaults
             security: library ? undefined : state.security,
+            extensions: state.extensions?.registry,
             cache: {
               getOrInsert: (classNameOrSelector, path) => getMetadataOrExtract(classNameOrSelector, path, state.compilerOptions),
-              getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, state.compilerOptions),
+              getImport: (imported, local, baseDir, path) => getImportOrExtract(imported, local, baseDir, path, state.compilerOptions, state.extensions?.registry),
               set: registerMetadata
             }
           });
@@ -298,7 +390,7 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
 
       try {
         const { reactiveMembers, shadowingMembers } = componentMembers;
-        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
+        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined, strategy.server ? getClientModuleFiles(componentPath) : undefined);
         if (serverRegistration) {
           injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers, true), serverRegistration, stylePaths.length ? stylePaths.map(path => createStyleModuleSpecifier(path, true)) : undefined);
         }
@@ -463,5 +555,17 @@ function fixDecoratorExport(s: MagicString, jsSourceFile: SourceFile): void {
       s.remove(modifiers[last - 1].end, classStart);
       s.prependRight(classStart, first === 2 ? '\nexport default ' : '\nexport ');
     }
+  }
+}
+
+/**
+ * Lets the `load` hook of the dev server read the template or a stylesheet of a component.
+ *
+ * @param state - The shared plugin state.
+ * @param path - The path of the file.
+ */
+function allowModuleFile(state: XaendarPluginState, path: string): void {
+  if (!state.isBuild) {
+    (state.moduleFiles ??= new Set()).add(path);
   }
 }

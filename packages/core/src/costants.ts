@@ -22,6 +22,10 @@ export const INTERNAL_APPLY_ATTRIBUTE_INPUTS = 'applyAttributeInputs';
  */
 export const INTERNAL_EVENTS = 'events';
 /**
+ * Internal metadata key holding the names of the queries of a component, written in development only, for the devtools.
+ */
+export const INTERNAL_QUERIES = 'queries';
+/**
  * Internal metadata key holding the selector a web component is registered with (see `WebComponent`).
  */
 export const INTERNAL_SELECTOR = 'selector';
@@ -147,6 +151,11 @@ export const LEAVE_HANDLER = Symbol('LeaveHandler');
  * `forgetLeave`).
  */
 export const LEAVE_OWNER = Symbol('LeaveOwner');
+/**
+ * Key of the observer of the rows a node holds (see `_observeRows`), told before they change: a single read tells whether
+ * there is one.
+ */
+export const ROWS_OBSERVER = Symbol('RowsObserver');
 /**
  * Key of the method of a `CustomElement` initializing the state of its element, called by its constructor and by the one
  * of the classes `customElementOf` creates on the class of a native element, which share its prototype: it tells the
@@ -299,6 +308,17 @@ export const _TRANSFER_STATE_ATTRIBUTE = 'data-xd-state';
  */
 export const _RESOURCE_STATE_KEY = 'xaendar.resource';
 /**
+ * The attribute of the `<template>` of a part of a streamed page (see `renderToStream` of `@xaendar/ssr`): the number of
+ * the part, `:` and the index of the branch of the `@await` it holds, `3:0`. The `@await` waiting for it names it in its
+ * marker, `<!--xd-a:1:3-->`.
+ */
+export const _STREAM_PART_ATTRIBUTE = 'data-xd-part';
+/**
+ * The event the script of each part of a streamed page dispatches on the document once the part is there, its detail
+ * what it changed (see `_StreamSwap`).
+ */
+export const _STREAM_EVENT = 'xaendar.part';
+/**
  * The attribute of the element of a component rendered on the server, holding the trigger its `@WebComponent` declares
  * (`idle`, `visible` or `interaction`): the browser hydrates the element once the trigger fires, and `never`, which
  * leaves it as the HTML of the server.
@@ -354,6 +374,14 @@ export const _EXTERNAL_REMOVALS_KEY: unique symbol = Symbol.for('xaendar.removal
  * N.B. A key of the global symbol registry, which `@xaendar/router` reads: never change it.
  */
 export const _HYDRATE_KEY: unique symbol = Symbol.for('xaendar.hydrate');
+/**
+ * The key of the method of a component destroying it while it is suspended, taken out of the document with the DOM APIs:
+ * nothing disconnects it a second time, so who keeps it aside calls it once it forgets it (`withKeepAlive()` of
+ * `@xaendar/router`, getting the same symbol from `Symbol.for`, without importing core).
+ *
+ * N.B. A key of the global symbol registry, which `@xaendar/router` reads: never change it.
+ */
+export const _DISCARD_KEY: unique symbol = Symbol.for('xaendar.discard');
 /**
  * The key marking an event replayed once the content it was recorded on is hydrated (see `replayEvents`): dispatched
  * with its default action prevented, since the browser performed the one of the event recorded, it tells a listener
@@ -423,7 +451,8 @@ export const _SSR_MARKERS = {
   /**
    * An `@await`, its detail the branch rendered: `0` the content, `1` the `@loading`, `2` the `@error`, written even when
    * the block declares no such branch and renders nothing, none when no branch is selected:
-   * `<!--xd-a:0-->…<!--/xd-a-->`.
+   * `<!--xd-a:0-->…<!--/xd-a-->`. A `@loading` a later part of a streamed page replaces holds the number of the part too:
+   * `<!--xd-a:1:3-->`.
    */
   await: 'xd-a'
 } as const;

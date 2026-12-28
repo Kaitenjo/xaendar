@@ -1,0 +1,28 @@
+@for (row of rows(); track row.key) {
+  <div class="row" style.--depth="{row.depth}">
+    @if (row.value.expandable) {
+      <button class="arrow" type="button" class.arrow--open="{row.open}" aria-expanded="{String(row.open)}" aria-label="{`Members of ${row.name}`}"
+        (click)="toggle(row)">▸</button>
+    } @else {
+      <span class="arrow" />
+    }
+    <span class="name">{ row.name }</span>
+    @if (row.depth === 0) {
+      <slot />
+    }
+    @if (row.depth === 0 && editing()) {
+      <input class="field" value="{json()}" aria-label="{`Value of ${row.name}, as JSON`}" aria-invalid="{String(invalid())}"
+        (keydown.enter)="commit($event)" (keydown.escape)="cancel()" (blur)="commit($event)" />
+      @if (invalid()) {
+        <span class="hint" role="alert">Write JSON, or undefined</span>
+      }
+    } @else if (row.depth === 0 && json() !== undefined) {
+      <button class="{`value value--${row.value.type} value--editable`}" type="button" title="Write the value" (click)="edit()">{ row.value.text }</button>
+    } @else {
+      <span class="{`value value--${row.value.type}`}">{ row.value.text }</span>
+    }
+    @if (row.name !== '…') {
+      <button class="log" type="button" title="Log in the console, kept as $xd" aria-label="{`Log ${row.name} in the console`}" (click)="log(row)">log</button>
+    }
+  </div>
+}

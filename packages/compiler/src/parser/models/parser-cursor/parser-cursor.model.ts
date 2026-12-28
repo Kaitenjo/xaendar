@@ -1,4 +1,6 @@
 import { PositiveInteger, TupleOfLength } from '@xaendar/types';
+import { EMPTY_REGISTRY } from '../../../costants/empty-registry.constant';
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { TokenType } from '../../../lexer/types/token-type.enum';
 import { Token } from '../../../lexer/types/token.type';
 import type { ConditionToken } from '../../../lexer/types/tokens/condition-token.type';
@@ -122,8 +124,9 @@ export class ParserCursor extends Cursor {
    *
    * @param input - The full source text to operate on. 
    * @param _tokens - The array of tokens to navigate.
+   * @param registry - The extensions of the compilation, which the functions parsing their tokens read.
    */
-  constructor(input: string, private readonly _tokens: Token[]) { 
+  constructor(input: string, private readonly _tokens: Token[], public readonly registry: ExtensionRegistry = EMPTY_REGISTRY) { 
     super(input)
   }
 

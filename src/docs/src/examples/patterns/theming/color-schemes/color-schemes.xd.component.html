@@ -1,0 +1,14 @@
+@import { ThemeCardComponent } from '../theme-preview/theme-card.xd.component.ts'
+
+<label>
+  Theme
+  <select (change)="pickScheme($event)">
+    <option value="light dark">System</option>
+    <option value="light">Light</option>
+    <option value="dark">Dark</option>
+  </select>
+</label>
+<div class="page" style.color-scheme="{scheme()}">
+  <ex-theme-card heading="The theme chosen">The same tokens as the other card.</ex-theme-card>
+  <ex-theme-card class="dark" heading="Always dark">This card has a color-scheme of its own.</ex-theme-card>
+</div>

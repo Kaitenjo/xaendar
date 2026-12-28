@@ -1,15 +1,20 @@
+import { XaendarPluginError } from '@xaendar/build-tools';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { startVitest } from 'vitest/node';
 
-const { PLUGINS, enterProject, readXaendarConfig } = vi.hoisted(() => ({ PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }], enterProject: vi.fn(), readXaendarConfig: vi.fn() }));
+const { PLUGINS, createPlugins, enterProject, readI18nConfig, readXaendarConfig } = vi.hoisted(() => {
+  const plugins = [{ name: 'babel' }, { name: 'xaendar' }];
+  return { PLUGINS: plugins, createPlugins: vi.fn(() => plugins), enterProject: vi.fn(), readI18nConfig: vi.fn(), readXaendarConfig: vi.fn() };
+});
 
 vi.mock('../../utils/plugins', () => ({
-  createPlugins: () => PLUGINS
+  createPlugins
 }));
 
 vi.mock('../../utils/xaendar-config/xaendar-config.utils', async importOriginal => ({
   ...await importOriginal<typeof import('../../utils/xaendar-config/xaendar-config.utils')>(),
   enterProject,
+  readI18nConfig,
   readXaendarConfig
 }));
 
@@ -119,6 +124,36 @@ describe('testCommand()', () => {
     );
     expect(exit).toHaveBeenCalledOnce();
     expect(enterProject).toHaveBeenCalledOnce();
+  });
+
+  describe('of a project with i18n', () => {
+    const I18N = { dir: '/app', sourceLocale: 'en', source: '/app/locale/messages.en.json', locales: { it: '/app/locale/messages.it.json' }, missing: 'error' };
+
+    afterEach(() => {
+      readI18nConfig.mockReset();
+      process.exitCode = undefined;
+    });
+
+    it('compiles the specs in the messages of the code, or with every language in the mode runtime, whatever the URLs and the missing translations', async () => {
+      const { runVitest } = createVitest(false);
+      readI18nConfig.mockReturnValue({ ...I18N, mode: 'build', url: 'prefix' });
+      await testCommand(runVitest).parseAsync([], { from: 'user' });
+      expect(createPlugins).toHaveBeenLastCalledWith(undefined, undefined);
+
+      readI18nConfig.mockReturnValue({ ...I18N, mode: 'runtime', url: 'prefix' });
+      await testCommand(runVitest).parseAsync([], { from: 'user' });
+      expect(createPlugins).toHaveBeenLastCalledWith(undefined, expect.objectContaining({ mode: 'runtime', url: 'none', missing: 'ignore', sourceLocale: 'en' }));
+    });
+
+    it('prints a catalog that cannot be read as the error of the command', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const runVitest = vi.fn().mockRejectedValue(new XaendarPluginError('Cannot read locale/messages.it.json')) as unknown as typeof startVitest;
+
+      await testCommand(runVitest).parseAsync([], { from: 'user' });
+
+      expect(error).toHaveBeenCalledExactlyOnceWith('✖  Cannot read locale/messages.it.json');
+      expect(process.exitCode).toBe(1);
+    });
   });
 
   it('looks for the specs in the whole workspace, its libraries included', async () => {

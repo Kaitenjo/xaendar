@@ -6,6 +6,10 @@ import type { ForNode } from '../../../parser/types/nodes/for-node.type';
 import type { InterpolationNode } from '../../../parser/types/nodes/interpolation-node.type';
 import { validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { checkVariableOrder } from './variable-order.utils';
+import { parseTemplate } from '../../../compile/compile';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
+import { defineExtension } from '../../../extension/utils/define-extension/define-extension.utils';
+import { fakeExtension } from '../../../testing/fake-extension/fake-extension.constant';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
 
@@ -324,5 +328,39 @@ describe('checkVariableOrder', () => {
       [readBefore('field'), 'x }'],
       [readByTrack('field'), '@for (item of items(); track item) { }']
     ]);
+  });
+});
+
+describe('checkVariableOrder with the nodes of an extension', () => {
+  const noop = () => [];
+  /**
+   * An extension whose block opens a scope with an expression of its own, read where the scope starts.
+   */
+  const scoped = defineExtension({
+    name: 'scoped',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'scoped' }] },
+    typeCheck: { scoped: noop },
+    clientGenerator: { scoped: async () => undefined },
+    walk: { scoped: node => ({ expressions: [], scopes: [{ nodes: node.children, variables: [{ name: 'own', role: 'the value of the @scoped' }], expressions: node.parameters.map(({ expression, span }) => ({ expression, span })) }] }) }
+  });
+  const registry = createRegistry([fakeExtension, scoped]);
+  const errorsWith = (template: string) => checkVariableOrder(parseTemplate(template, registry), registry)?.map(({ message, cause }) => {
+    const { start, end } = cause as { start: number, end: number };
+    return [message, template.slice(start, end)];
+  });
+
+  it('checks the expressions of the node and the content of each scope it opens, as the ones of a block of the compiler', () => {
+    expect(errorsWith('@shout (field.value) { x }<input #field />')).toEqual([[readBefore('field'), 'field']]);
+    expect(errorsWith('@shout (a) { { field } <input #field /> } @other { { other } <input #other /> }')).toEqual([[readBefore('field'), 'field'], [readBefore('other'), 'other']]);
+  });
+
+  it('checks the expressions of a scope, which read the variables it declares', () => {
+    expect(errorsWith('@scoped (own) { <input #field /> }')).toBeUndefined();
+    expect(errorsWith('@scoped (field) { <input #field /> }')).toEqual([[readBefore('field'), 'field']]);
+  });
+
+  it('reads the variable a scope declares as declared there', () => {
+    expect(errorsWith('@shout (a) { { loud } }')).toBeUndefined();
   });
 });

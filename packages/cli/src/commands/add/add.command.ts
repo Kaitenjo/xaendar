@@ -7,6 +7,8 @@ import { createFiles } from '../../utils/scaffold/scaffold.utils';
 import { readProject, readProjectStyle } from '../../utils/xaendar-config/xaendar-config.utils';
 import { buildLibraryStructure } from '../generate/library/library-structure/library-structure';
 import { readCliVersion } from '../new/structure/structure';
+import { addPwa } from './pwa/add-pwa';
+import { addStorybook } from './storybook/add-storybook';
 
 /**
  * Creates and returns the `add` command (alias `a`), adding building blocks to a project.
@@ -24,6 +26,16 @@ export function addCommand(): Command {
         .option('--ssr', 'Compile the library for the server too')
         .description('Add a library to the workspace, in libraries/<folder>, declared in the libs of its xaendar.json')
         .action((name: string, options: { ssr?: boolean }) => addLibrary(name, options))
+    )
+    .addCommand(
+      new Command('pwa')
+        .description('Make the project installable and usable offline: a web app manifest and a service worker')
+        .action(addPwa)
+    )
+    .addCommand(
+      new Command('storybook')
+        .description('Add Storybook, a catalogue of the components of the project in their states')
+        .action(addStorybook)
     );
 }
 

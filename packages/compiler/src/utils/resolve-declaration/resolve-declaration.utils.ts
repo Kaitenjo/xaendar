@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from 'node:fs';
-import { ClassDeclaration, ClassElement, CompilerOptions, Declaration, Expression, FunctionDeclaration, Identifier, ImportDeclaration, isConstructorDeclaration, isParameterPropertyDeclaration, isStringLiteral, ParameterPropertyDeclaration, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind, createModuleResolutionCache, createSourceFile, isClassDeclaration, isExportAssignment, isExportDeclaration, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isPropertyAccessExpression, isStringLiteralLike, resolveModuleName, sys } from 'typescript';
+import { ClassDeclaration, ClassElement, CompilerOptions, createModuleResolutionCache, createSourceFile, Declaration, Expression, FunctionDeclaration, Identifier, ImportDeclaration, isClassDeclaration, isConstructorDeclaration, isExportAssignment, isExportDeclaration, isIdentifier, isImportDeclaration, isNamedExports, isNamedImports, isNamespaceImport, isParameterPropertyDeclaration, isPropertyAccessExpression, isStringLiteral, isStringLiteralLike, ModuleKind, ModuleResolutionCache, ModuleResolutionKind, ParameterPropertyDeclaration, resolveModuleName, ScriptTarget, SourceFile, SyntaxKind, sys } from 'typescript';
 import type { CachedSourceFile } from '../../types/cached-source-file.type';
 import type { DeclarationFinder } from '../../types/declaration-finder.type';
 import type { ResolutionContext } from '../../types/resolution-context.type';
@@ -15,6 +15,11 @@ export const DEFAULT_COMPILER_OPTIONS: CompilerOptions = {
   module: ModuleKind.ESNext,
   moduleResolution: ModuleResolutionKind.Bundler
 };
+
+/**
+ * The modules whose exports the compiler knows by name: the runtime of the components, and the signals it is built on.
+ */
+const RUNTIME_MODULES: ReadonlySet<string> = new Set(['@xaendar/core', '@xaendar/reactivity']);
 
 /**
  * Finds the class declarations of a file: the base classes of a component.
@@ -193,7 +198,7 @@ export function getClassMembers(declaration: ClassDeclaration): (ClassElement | 
 }
 
 /**
- * Finds the export of `@xaendar/core` an identifier reads, through the named imports of its file (`CustomElement`,
+ * Finds the export of `@xaendar/core` or of `@xaendar/reactivity` an identifier reads, through the named imports of its file (`CustomElement`,
  * `customElementOf`, also when imported under another name).
  *
  * @param identifier - The identifier.
@@ -203,7 +208,7 @@ export function getClassMembers(declaration: ClassDeclaration): (ClassElement | 
 export function getCoreImport({ text }: Identifier, sourceFile: SourceFile): string | undefined {
   for (let i = 0; i < sourceFile.statements.length; i++) {
     const statement = sourceFile.statements[i];
-    if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text.startsWith('@xaendar/core')) {
+    if (isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier) && RUNTIME_MODULES.has(statement.moduleSpecifier.text)) {
       const bindings = statement.importClause?.namedBindings;
       const element = bindings && isNamedImports(bindings) ? bindings.elements.find(({ name }) => name.text === text) : undefined;
       if (element) {
@@ -251,7 +256,7 @@ export function readDecoratorPath(expression: Expression, sourceFile: SourceFile
  */
 function isCoreNamespace({ text }: Identifier, sourceFile: SourceFile): boolean {
   return sourceFile.statements.some(statement => {
-    const bindings = isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text.startsWith('@xaendar/core') ? statement.importClause?.namedBindings : undefined;
+    const bindings = isImportDeclaration(statement) && isStringLiteral(statement.moduleSpecifier) && RUNTIME_MODULES.has(statement.moduleSpecifier.text) ? statement.importClause?.namedBindings : undefined;
     return !!bindings && isNamespaceImport(bindings) && bindings.name.text === text;
   });
 }

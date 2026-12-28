@@ -19,4 +19,11 @@ export type InterpolationNode = ASTNodeWithSpan<{
    * The type the whole expression is cast to, e.g. `string` in `{ value() as string }`, if any.
    */
   cast?: CastNode;
+  /**
+   * Set by an extension on the interpolation it puts in place of the static text of an attribute, whose value is a text
+   * too (see `createRuntimeCall`): an input an attribute writes (`@Attribute`) takes it through that attribute, whose text
+   * the component converts, as it takes the text of a template. Left out for any other interpolation, whose value an
+   * input takes as it is.
+   */
+  replacesText?: true;
 }>

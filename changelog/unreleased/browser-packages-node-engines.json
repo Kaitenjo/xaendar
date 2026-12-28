@@ -1,0 +1,14 @@
+{
+  "type": "fix",
+  "packages": [
+    "common",
+    "core",
+    "directives",
+    "forms",
+    "internals",
+    "signals",
+    "types"
+  ],
+  "en": "The packages running in the browser no longer ask for Node 26: a project of any framework on an older Node installs them without a warning, or an error with `engine-strict`. The tools (`@xaendar/cli`, `@xaendar/build-tools`, the compilers) and `@xaendar/ssr` still ask for it.",
+  "it": "I pacchetti eseguiti nel browser non richiedono più Node 26: un progetto di qualsiasi framework su un Node precedente li installa senza un avviso, o un errore con `engine-strict`. Gli strumenti (`@xaendar/cli`, `@xaendar/build-tools`, i compilatori) e `@xaendar/ssr` lo richiedono ancora."
+}

@@ -205,8 +205,8 @@ export type CanMatch<Path extends string = string> = {
 }['bivariance'];
 
 /**
- * Tells whether the navigation enters a route: called when the route was not shown (or with `force`, a reload), the
- * outermost route first.
+ * Tells whether the navigation enters a route: called when the route was not shown, or was with other parameters, its
+ * own or the ones of the routes above (or with `force`, a reload), the outermost route first.
  *
  * N.B. Deliberate: a method, as {@link CanMatch}.
  *

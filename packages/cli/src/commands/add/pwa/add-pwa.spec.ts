@@ -1,0 +1,109 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installPackages } from '../../../utils/package-manager/package-manager.utils';
+import { bootstrapTs } from '../../new/templates/bootstrap-ts/bootstrap-ts';
+import { routedBootstrapTs } from '../../new/templates/routed-bootstrap-ts/routed-bootstrap-ts';
+import { addCommand } from '../add.command';
+
+vi.mock('../../new/structure/structure', () => ({ readCliVersion: () => '1.2.3' }));
+vi.mock('../../../utils/package-manager/package-manager.utils', () => ({ findPackageManager: () => ({ manager: 'npm' }), installPackages: vi.fn(() => true) }));
+
+/** Temporary project the command runs in. */
+let dir: string;
+let cwd: string;
+let log: string[];
+
+function write(files: Record<string, string>): void {
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(join(dir, dirname(path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  }
+}
+
+const read = (path: string) => readFileSync(join(dir, path), 'utf-8');
+const add = () => addCommand().parseAsync(['pwa'], { from: 'user' });
+
+beforeEach(() => {
+  cwd = process.cwd();
+  dir = realpathSync(mkdtempSync(join(tmpdir(), 'xaendar-add-pwa-')));
+  log = [];
+  vi.spyOn(console, 'log').mockImplementation(message => void log.push(message));
+  vi.spyOn(console, 'error').mockImplementation(message => void log.push(message));
+  vi.spyOn(process, 'exit').mockImplementation(() => {
+    throw new Error('process.exit');
+  });
+  write({
+    'xaendar.json': '{ "name": "shop" }\n',
+    'package.json': '{ "name": "shop", "dependencies": { "@xaendar/core": "^1.2.3", "zod": "^4.0.0" } }\n',
+    'vite.config.mjs': "export default { root: 'src', publicDir: '../public' };",
+    'src/bootstrap.ts': bootstrapTs('shop')
+  });
+  process.chdir(join(dir, 'src'));
+});
+
+afterEach(() => {
+  process.chdir(cwd);
+  process.exitCode = undefined;
+  vi.restoreAllMocks();
+  vi.mocked(installPackages).mockClear().mockReturnValue(true);
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe('xd add pwa', () => {
+  it('writes the manifest, the module registering the worker and its import, and installs the package', async () => {
+    await add();
+    expect(JSON.parse(read('xaendar.json'))).toEqual({ name: 'shop', pwa: true });
+    expect(JSON.parse(read('public/manifest.webmanifest'))).toMatchObject({ name: 'shop', start_url: '.', display: 'standalone' });
+    expect(read('src/pwa.ts')).toContain('export const updates = registerServiceWorker();');
+    expect(read('src/bootstrap.ts')).toBe("import './shop/shop.xd.component';\nimport './pwa';");
+    expect(Object.entries(JSON.parse(read('package.json')).dependencies)).toEqual([['@xaendar/core', '^1.2.3'], ['@xaendar/pwa', '^1.2.3'], ['zod', '^4.0.0']]);
+    expect(installPackages).toHaveBeenCalledWith('npm', dir);
+    expect(existsSync(join(dir, 'public/offline.html'))).toBe(false);
+    expect(log[0]).toBe('✔  Service worker and web app manifest added:\n   xaendar.json\n   public/manifest.webmanifest\n   src/pwa.ts\n   src/bootstrap.ts\n   package.json');
+    expect(log[1]).toContain('icon-192.png and icon-512.png, to public');
+  });
+
+  it('writes the offline page of a project rendering on the server', async () => {
+    write({ 'xaendar.json': '{ "ssr": { "entry": "src/entry-server" } }', 'src/bootstrap.ts': routedBootstrapTs('shop') });
+    await add();
+    expect(JSON.parse(read('xaendar.json')).pwa).toEqual({ offline: 'offline.html' });
+    expect(read('public/offline.html')).toContain('<title>shop: offline</title>');
+    expect(read('src/bootstrap.ts')).toContain("import { routes } from './app.routes';\nimport './pwa';\n");
+  });
+
+  it('leaves what the project has', async () => {
+    write({
+      'public/manifest.webmanifest': '{}', 'src/pwa.ts': 'export {};', 'src/bootstrap.ts': "import './pwa';\nimport './shop/shop.xd.component';",
+      'package.json': '{ "dependencies": { "@xaendar/pwa": "^1.0.0" } }'
+    });
+    await add();
+    expect([read('public/manifest.webmanifest'), read('src/pwa.ts')]).toEqual(['{}', 'export {};']);
+    expect(read('src/bootstrap.ts').match(/pwa/g)).toHaveLength(1);
+    expect(installPackages).not.toHaveBeenCalled();
+    expect(log[0]).toBe('✔  Service worker and web app manifest added:\n   xaendar.json');
+  });
+
+  it('tells what is left to do by hand', async () => {
+    rmSync(join(dir, 'src/bootstrap.ts'));
+    write({ 'vite.config.mjs': "export default { root: 'src', publicDir: false };", 'package.json': '{}' });
+    vi.mocked(installPackages).mockReturnValue(false);
+    await add();
+    expect(JSON.parse(read('src/public/manifest.webmanifest')).name).toBe('app');
+    expect(log).toContain('✖  npm install failed: run it again to install @xaendar/pwa.');
+    expect(process.exitCode).toBe(1);
+    expect(log.some(line => line.includes("Import './pwa' from the module starting the application"))).toBe(true);
+    expect(JSON.parse(read('package.json')).dependencies).toEqual({ '@xaendar/pwa': '^1.2.3' });
+  });
+
+  it('writes nothing out of a project, nor in one having it already', async () => {
+    write({ 'xaendar.json': '{ "pwa": { "remove": true } }' });
+    await expect(add()).rejects.toThrow('process.exit');
+    expect(log[0]).toBe(`✖  ${join(dir, 'xaendar.json')} has "pwa" already.`);
+    rmSync(join(dir, 'xaendar.json'));
+    await expect(add()).rejects.toThrow('process.exit');
+    expect(log[1]).toBe('✖  No xaendar.json found: run xd add pwa inside a project.');
+    expect(existsSync(join(dir, 'public'))).toBe(false);
+  });
+});

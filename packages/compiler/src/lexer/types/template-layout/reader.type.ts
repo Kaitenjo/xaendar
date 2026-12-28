@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
 
 /**
@@ -22,4 +23,8 @@ export type Reader = {
    * element of HTML is void.
    */
   namespace: ElementNamespace;
+  /**
+   * The extensions, whose blocks are read as the ones of the compiler when they give the layout of their blocks.
+   */
+  readonly registry?: ExtensionRegistry;
 };

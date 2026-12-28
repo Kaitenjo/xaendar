@@ -1,0 +1,13 @@
+<!-- At once: the page, with the @loading of the reviews -->
+<product-page>
+  <template shadowrootmode="open">
+    <h1>Lamp</h1>
+    <section><h2>Reviews</h2><!--xd-a:1:1--><p>Loading the reviews…</p></section>
+  </template>
+</product-page>
+<script type="application/json" data-xd-state>{"xaendar.resource":{"product:42":[{"name":"Lamp"}],"reviews:42":[]}}</script>
+
+<!-- Later, in the same response: their value, their content and the script putting it in place of the @loading -->
+<script type="application/json" data-xd-state>{"xaendar.resource":{"reviews:42":[[{"id":1,"text":"Bright"}]]}}</script>
+<template data-xd-part="1:0"><p>Bright</p></template>
+<script>/* swaps the part 1 */</script>

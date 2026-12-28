@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools",
+    "cli"
+  ],
+  "en": "A library can carry the wrappers of its components for Angular and Vue: `\"wrappers\": [\"angular\", \"vue\"]` in its entry of `libs` in `xaendar.json`. `<library>/angular` exports a standalone directive per element, typed in the templates, with `[(value)]` on the models and `ngModel` and `formControl` on `value` or `checked`; `<library>/vue` a component per element, with typed props and events and `v-model`. They define the elements and load the signals on their own, and work with Angular SSR and Nuxt.",
+  "it": "Una libreria può contenere i wrapper dei suoi componenti per Angular e Vue: `\"wrappers\": [\"angular\", \"vue\"]` nella sua voce di `libs` in `xaendar.json`. `<libreria>/angular` esporta una direttiva standalone per ogni elemento, tipizzata nei template, con `[(value)]` sui model e `ngModel` e `formControl` su `value` o `checked`; `<libreria>/vue` un componente per ogni elemento, con prop ed eventi tipizzati e `v-model`. Definiscono gli elementi e caricano i signal da soli, e funzionano con Angular SSR e Nuxt."
+}

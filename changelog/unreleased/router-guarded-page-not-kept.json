@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "A page rendered on the server whose guards were called is sent with `Cache-Control: no-store`, unless its routes, its guards or the entry give another one: the browser kept it, and going back after a logout showed it again without asking the guards.",
+  "it": "Una pagina renderizzata sul server le cui guard sono state chiamate è inviata con `Cache-Control: no-store`, a meno che le sue route, le sue guard o l'entry ne diano un altro: il browser la conservava, e tornare indietro dopo un logout la mostrava di nuovo senza chiedere alle guard."
+}

@@ -1,5 +1,4 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
+import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/core';
 
 /**
  * A panel whose footer bar, with its border and padding, is rendered only when the parent passes a footer: the fallback

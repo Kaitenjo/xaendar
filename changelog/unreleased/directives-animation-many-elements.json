@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "Hundreds of elements entering or leaving together with a CSS class of `@@animation` no longer block the page: the browser is asked once for all their animations, instead of once for each element, which took over a second for 500 rows of a `@for`.",
+  "it": "Centinaia di elementi che entrano o escono insieme con una classe CSS di `@@animation` non bloccano più la pagina: al browser si chiedono una volta sola tutte le loro animazioni, invece che una volta per elemento, che per 500 righe di un `@for` richiedeva più di un secondo."
+}

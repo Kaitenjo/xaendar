@@ -57,7 +57,7 @@ const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAtt
 const STYLING_MERGE_CODE = ['sharesNewKey', 'setTemplateStyling', 'insertEntry', 'parseStyleDeclarations'];
 
 /**
- * What the runtime keeps only for the resources, which `resource` of `@xaendar/core/signals` creates.
+ * What the runtime keeps only for the resources, which `resource` of `@xaendar/reactivity` creates.
  */
 const RESOURCE_CODE = ['RESOURCE_PROTOTYPE', 'ResourceNode', 'STANDALONE'];
 
@@ -83,8 +83,8 @@ const TESTING_CODE = ['destroyFixtures', 'whenStable', 'resourceRunsEnded', 'Com
 /**
  * Bundles the given exports of core as the plugin of `@xaendar/build-tools` bundles an application, with the flag of
  * the hydration defined as given, and the one of the development when given, without comments, which may name what the
- * code left out. The exports are the ones of the main entry point, or of the one given (`signals/index.ts` for
- * `@xaendar/core/signals`); `['*']` exports all of them.
+ * code left out. The exports are the ones of the main entry point, or of the one given (`testing/index.ts` for
+ * `@xaendar/core/testing`); `['*']` exports all of them.
  */
 async function bundle(exports: string[], hydration = false, dev?: boolean, file = 'public-api.ts'): Promise<string> {
   const entry = resolve(import.meta.dirname, file);
@@ -116,6 +116,13 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(['*'], true, true, 'testing/index.ts'), TESTING_CODE)).toEqual(TESTING_CODE);
   });
 
+  it('holds nothing of the devtools in a build for production', async () => {
+    const code = ['DEVTOOLS', 'registerQuery', 'getSignalKind', 'getEffects'];
+    expect(found(await bundle(['*'], true, false), code)).toEqual([]);
+    expect(found(await bundle(['*'], true, true), code)).toEqual(['DEVTOOLS', 'registerQuery']);
+    expect(found(await bundle(['*'], true, true, 'devtools/index.ts'), code)).toEqual(['DEVTOOLS', 'getSignalKind', 'getEffects']);
+  }, 30_000);
+
   it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
     const exports = ['WebComponent', 'HostAttribute', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];
     expect(found(await bundle(exports, false, true), DEV_MESSAGES)).toEqual(DEV_MESSAGES);
@@ -128,9 +135,9 @@ describe('the bundle of @xaendar/core', () => {
   });
 
   it('leaves the resources out of an application not creating any', async () => {
-    expect(found(await bundle(['signal', 'computed', 'effect', 'untracked'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual([]);
+    expect(found(await bundle(['signal', 'computed', 'effect', 'untracked'], false, undefined, '../../reactivity/src/public-api.ts'), RESOURCE_CODE)).toEqual([]);
     expect(found(await bundle(['CustomElement', 'CustomDirective', 'WebComponent', 'Property', 'createComponent']), RESOURCE_CODE)).toEqual([]);
-    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
+    expect(found(await bundle(['resource'], false, undefined, '../../reactivity/src/public-api.ts'), RESOURCE_CODE)).toEqual(RESOURCE_CODE);
   });
 
   it('leaves the @await blocks out of an application declaring none, and the resources out of the blocks', async () => {
@@ -140,10 +147,10 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(code, RESOURCE_CODE)).toEqual([]);
   });
 
-  it('leaves the transfer state of the resources out of an application not rendered on the server, and their server rendering out of every browser', async () => {
-    const code = ['_parseState', 'xaendar.resource', 'keyOf', '_serveResource', '_transferResource'];
-    expect(found(await bundle(['resource'], true, undefined, 'signals/index.ts'), code)).toEqual(['_parseState', 'xaendar.resource', 'keyOf']);
-    expect(found(await bundle(['resource'], false, undefined, 'signals/index.ts'), code)).toEqual([]);
+  it('leaves the values the server loaded for the resources out of an application not rendered on the server, and their server rendering out of every browser', async () => {
+    const code = ['function adoptResource', 'waitForEntry', 'xaendar.resource', '_serveResource', '_transferResource'];
+    expect(found(await bundle(['CustomElement'], true), code)).toEqual(['function adoptResource', 'waitForEntry', 'xaendar.resource']);
+    expect(found(await bundle(['CustomElement']), code)).toEqual([]);
   });
 
   it('leaves the hydration out of an application not rendered on the server', async () => {

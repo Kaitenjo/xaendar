@@ -11,6 +11,6 @@
     "@xaendar-demo/qty-picker": "file:../qty-picker"
   },
   "devDependencies": {
-    "@stencil/core": "^4.45.2"
+    "@stencil/core": "^4.45.8"
   }
 }

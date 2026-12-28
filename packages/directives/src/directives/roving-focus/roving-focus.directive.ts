@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, HostListener, Property } from '@xaendar/core';
-import { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, HostListener, Property, type InputSignal } from '@xaendar/core';
 import { ROVING_FOCUS_ITEMS, RovingFocus } from '../../models/roving-focus/roving-focus.model';
 import type { RovingFocusOrientation } from '../../types/roving-focus-orientation.type';
 

@@ -182,6 +182,45 @@ describe('xaendarPlugin()', () => {
     expect(vi.mocked(createTransformHook).mock.calls[1][0].strictEvents).toBe(true);
   });
 
+  it('stores the compiler extensions listed in xaendar.json in the state, none by default, the ones of a library built from its own options first', () => {
+    xaendarPlugin({ compilerExtensions: ['@acme/ext', './local.js'] });
+    xaendarPlugin();
+    xaendarPlugin({ compilerExtensions: ['@acme/ignored'], library: { name: 'charts', root: '/ws/libraries/charts', compilerExtensions: ['@acme/ext'] } });
+
+    expect(vi.mocked(createTransformHook).mock.calls[0][0].compilerExtensionNames).toEqual(['@acme/ext', './local.js']);
+    expect(vi.mocked(createTransformHook).mock.calls[1][0].compilerExtensionNames).toEqual([]);
+    expect(vi.mocked(createTransformHook).mock.calls[2][0].compilerExtensionNames).toEqual(['@acme/ext']);
+  });
+
+  it('transforms the index.html, into the one of the locale the config hook describes in the state', () => {
+    const plugin = xaendarPlugin({ i18n: { locale: 'it' } });
+    const state = vi.mocked(createTransformHook).mock.calls.at(-1)![0];
+
+    expect(state.i18n).toEqual({ locale: 'it' });
+    state.localeHtml = { lang: 'it', dir: 'ltr' };
+    expect((plugin.transformIndexHtml as unknown as (html: string, context: object) => string)('<html></html>', { path: '/index.html' })).toBe('<html lang="it" dir="ltr"></html>');
+  });
+
+  it('makes a build holding every locale one of no locale, whose catalogs the config hook reads', () => {
+    const plugin = xaendarPlugin({ i18n: { mode: 'runtime', sourceLocale: 'en', catalogs: { it: { a: 'b' } } } });
+
+    const [state] = vi.mocked(createTransformHook).mock.calls[0];
+    expect(state.extensionOptions).toEqual({ '@xaendar/i18n': {} });
+    expect(state.i18n).toBeUndefined();
+    expect(plugin.generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
+    expect(xaendarPlugin({ i18n: { locale: 'it' } }).generateBundle).toBeUndefined();
+    expect(xaendarPlugin({ ssr: { entry: 'src/entry-server' } }).generateBundle).toEqual({ order: 'post', handler: expect.any(Function) });
+  });
+
+  it('stores the i18n option as the options of the compiler extension @xaendar/i18n, none by default', () => {
+    const i18n = { locale: 'it', catalog: { a: 'b' } };
+    xaendarPlugin({ i18n });
+    xaendarPlugin();
+
+    expect(vi.mocked(createTransformHook).mock.calls[0][0].extensionOptions).toEqual({ '@xaendar/i18n': i18n });
+    expect(vi.mocked(createTransformHook).mock.calls[1][0].extensionOptions).toBeUndefined();
+  });
+
   it('stores the rendering on the server in the state, none by default', () => {
     xaendarPlugin({ ssr: { entry: 'src/entry-server.ts' } });
     xaendarPlugin();

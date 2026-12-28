@@ -24,3 +24,15 @@ export default defineConfig({
   ]
 });`
 };
+
+/**
+ * The snippet `xaendar.json` listing compiler extensions, shown by the API reference of build-tools.
+ */
+export const COMPILER_EXTENSIONS_CONFIG: SourceFile = {
+  name: 'xaendar.json',
+  lang: 'json',
+  code: `{
+  "name": "my-app",
+  "compilerExtensions": ["@acme/shout", "./tools/audit.js"]
+}`
+};

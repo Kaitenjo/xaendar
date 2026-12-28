@@ -1,5 +1,5 @@
+import type { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import type { EffectOptions } from '../../signals/types/effect-options.type';
 import type { _Context } from '../../types/context.type';
 import type { Unlistener } from '../../types/unlistener.type';
 import { _getComponentRuntime } from '../component-runtime/component-runtime.util';

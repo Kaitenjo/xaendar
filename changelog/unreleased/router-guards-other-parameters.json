@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "router"
+  ],
+  "en": "The `canActivate` guards of a route run again when its parameters change (`/users/1` then `/users/2`), its own or the ones of the routes above, as the server already did for that URL: a guard refusing `params.id` was called only for the first page shown. The element of the route stays, and no `canDeactivate` guard is called. The preloads of a route ending with `**` run again when it matches another rest.",
+  "it": "Le guard `canActivate` di una route girano di nuovo quando cambiano i suoi parametri (`/users/1` poi `/users/2`), suoi o delle route sopra, come il server faceva già per quell'URL: una guard che rifiuta `params.id` era chiamata solo per la prima pagina mostrata. L'elemento della route resta, e nessuna guard `canDeactivate` è chiamata. I preload di una route che finisce con `**` girano di nuovo quando riconosce un altro resto."
+}

@@ -128,6 +128,17 @@ export type ViewRoute = RouteBase & {
    */
   readonly preloadKeep?: number | true;
   /**
+   * Whether the page is kept when a navigation leaves the route, with `withKeepAlive()`: its element leaves the document
+   * with its state, and the next navigation to the route with the same parameters shows it again instead of creating
+   * one. Its components run `onDisconnect` and `onConnect`, never `onDestroy`.
+   *
+   * @example
+   * ```ts
+   * { path: 'products', component: ProductsPage, keepAlive: true }
+   * ```
+   */
+  readonly keepAlive?: true;
+  /**
    * The element shown in place of the route, and of the routes nested in it, when one of their guards, preloads or
    * loadings throws: the navigation then goes on to its URL, and the element reads the error with `router.error()`.
    * The innermost route declaring one, from the one failing, wins; else the `errorComponent` of `provideRouter`.
@@ -182,6 +193,7 @@ export type RedirectRoute = RouteBase & {
   readonly preload?: never;
   readonly preloadOn?: never;
   readonly preloadKeep?: never;
+  readonly keepAlive?: never;
   readonly errorComponent?: never;
   readonly title?: never;
   /**

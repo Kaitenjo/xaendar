@@ -1,12 +1,12 @@
 import { ATTACH_SHADOW, COPY_BUTTON, DELEGATES_FOCUS, MANUAL_SLOTS, NON_LITERAL_OPTIONS, NOTE_PANEL, WEB_COMPONENT_OPTIONS } from '../../../components/anatomy/anatomy.snippets';
 import { CREATE_COMPONENT, CREATE_COMPONENT_CONTENT } from '../../../components/dynamic-creation/dynamic-creation.snippets';
-import { SEVERAL_STYLESHEETS } from '../../../components/styling/styling.snippets';
 import { MANUAL_SUBCLASS } from '../../../components/inheritance/inheritance.snippets';
-import { SCOPED_ELEMENTS_CREATE_COMPONENT, SCOPED_ELEMENTS_SCOPES } from '../../../components/scoped-elements/scoped-elements.snippets';
 import { PROPERTY_OPTIONS, PROPERTY_TYPE, READ_ONLY_INPUT, TRANSFORM_TYPE } from '../../../components/inputs/inputs.snippets';
 import { CONNECTED_CALLBACK, LIFECYCLE_HOOKS } from '../../../components/lifecycle/lifecycle.snippets';
 import { EVENT_DECLARATION, MEMBER_NAME_CLASH } from '../../../components/outputs/outputs.snippets';
 import { QUERY_DECORATORS, QUERY_REQUIRED } from '../../../components/queries/queries.snippets';
+import { SCOPED_ELEMENTS_CREATE_COMPONENT, SCOPED_ELEMENTS_SCOPES } from '../../../components/scoped-elements/scoped-elements.snippets';
+import { SEVERAL_STYLESHEETS } from '../../../components/styling/styling.snippets';
 import { MODEL_DECLARATION } from '../../../components/two-way-binding/two-way-binding.snippets';
 import { LEAVE_HANDLER_DIRECTIVE } from '../../../directives/animations/animations.snippets';
 import { CONSTRUCTOR_ACCESS, HOST_DIRECTIVE } from '../../../directives/custom/custom.snippets';
@@ -15,7 +15,7 @@ import { TRUSTED_URLS } from '../../../templates/binding/binding.snippets';
 import { HYDRATE_COMPONENT } from '../../../tools/ssr/progressive-hydration/progressive-hydration.snippets';
 import { TRANSFER_STATE_COMPONENT, TRANSFER_STATE_ENTRY } from '../../../tools/ssr/transfer-state/transfer-state.snippets';
 import type { ApiPackage } from '../api.data';
-import { ATTRIBUTE_INPUT, CANCELABLE_EVENT, CREATE_COMPONENT_DIRECTIVES, CREATE_COMPONENT_GROUPS, CUSTOM_DIRECTIVE, DIRECTIVE_CREATE_COMPONENT, DIRECTIVE_KINDS, HOST_ATTRIBUTE, HOST_ATTRIBUTE_VALUES, HOST_BINDINGS_DIRECTIVE, HOST_DIRECTIVE_MEMBERS, HOST_LISTENER, HOST_LISTENER_KEYS, HOST_LISTENER_TARGETS, MODEL_CREATE_COMPONENT, MODEL_DIRECTIVE, MODEL_HOST_DIRECTIVE, OUTPUT_DISPATCH, QUERY_CONTENT, QUERY_CONTENT_OPTIONS, QUERY_READ, QUERY_TIMING, REFLECT_INPUT, STANDALONE_CREATE_COMPONENT, STRUCTURAL_DIRECTIVE } from './core.snippets';
+import { ATTRIBUTE_INPUT, CANCELABLE_EVENT, CREATE_COMPONENT_DIRECTIVES, CREATE_COMPONENT_GROUPS, CUSTOM_DIRECTIVE, DIRECTIVE_CREATE_COMPONENT, DIRECTIVE_KINDS, HOST_ATTRIBUTE, HOST_ATTRIBUTE_VALUES, HOST_BINDINGS_DIRECTIVE, HOST_DIRECTIVE_MEMBERS, HOST_LISTENER, HOST_LISTENER_KEYS, HOST_LISTENER_TARGETS, INPUT_LOCAL_COPY, MODEL_CREATE_COMPONENT, MODEL_DIRECTIVE, MODEL_HOST_DIRECTIVE, MODEL_WRITE, OUTPUT_DISPATCH, QUERY_CONTENT, QUERY_CONTENT_DESCENDANTS, QUERY_CONTENT_OPTIONS, QUERY_ELEMENT, QUERY_READ, QUERY_SIGNAL_READ, QUERY_TARGET_NATIVE, QUERY_TIMING, REFLECT_INPUT, STANDALONE_CREATE_COMPONENT, STRUCTURAL_DIRECTIVE } from './core.snippets';
 
 /**
  * The symbols of `@xaendar/core`.
@@ -1096,6 +1096,213 @@ export const CORE_API: ApiPackage = {
         }
       ],
       guides: ['templates/binding', 'components/security']
+    },
+    {
+      name: 'InputSignal',
+      kind: 'type',
+      signature: `type InputSignal<ActualValue = unknown, IncomingValue = ActualValue> = Pick<Signal.State<ActualValue>, 'get'> & {
+  (): ActualValue;
+}`,
+      members: [
+        {
+          name: 'get',
+          group: 'methods',
+          signature: 'get(): ActualValue'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [PROPERTY_OPTIONS] },
+        { key: 'narrowerTypes', snippets: [PROPERTY_TYPE] },
+        { key: 'readOnly', snippets: [READ_ONLY_INPUT, INPUT_LOCAL_COPY, MODEL_WRITE] }
+      ],
+      guides: ['components/inputs']
+    },
+    {
+      name: 'Aliased',
+      kind: 'type',
+      signature: `type Aliased<Signal extends InputSignal, Alias extends string> = Signal & {
+  readonly [INPUT_ALIAS]: Alias;
+}`,
+      usage: [
+        { key: 'declaring', snippets: [PROPERTY_OPTIONS, PROPERTY_TYPE] }
+      ],
+      guides: ['components/inputs']
+    },
+    {
+      name: 'ModelSignal',
+      kind: 'type',
+      signature: `type ModelSignal<Value = unknown> = InputSignal<Value> & {
+  set(value: Value): void;
+  update(updater: (previous: Value) => Value): void;
+}`,
+      members: [
+        {
+          name: 'get',
+          group: 'methods',
+          signature: 'get(): Value'
+        },
+        {
+          name: 'set',
+          group: 'methods',
+          signature: 'set(value: Value): void'
+        },
+        {
+          name: 'update',
+          group: 'methods',
+          signature: 'update(updater: (previous: Value) => Value): void'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [MODEL_DECLARATION] },
+        { key: 'binding', snippets: ['components/two-way-binding.html'] },
+        { key: 'instead', snippets: [MODEL_WRITE] }
+      ],
+      guides: ['components/two-way-binding', 'components/inputs']
+    },
+    {
+      name: 'QuerySignal',
+      kind: 'type',
+      signature: `type QuerySignal<Value = unknown> = Pick<Signal.State<Value>, 'get'> & {
+  (): Value;
+}`,
+      members: [
+        {
+          name: 'get',
+          group: 'methods',
+          signature: 'get(): Value'
+        }
+      ],
+      usage: [
+        { key: 'declaring', snippets: [QUERY_DECORATORS] },
+        { key: 'whenToRead', snippets: [QUERY_SIGNAL_READ] },
+        { key: 'required', snippets: [QUERY_REQUIRED] }
+      ],
+      guides: ['components/queries', 'components/content-queries']
+    },
+    {
+      name: 'InputSignalOptions',
+      kind: 'type',
+      signature: `type InputSignalOptions<ActualValue = unknown, IncomingValue = ActualValue> = SignalOptions<ActualValue> & {
+  transform?: (value: IncomingValue) => ActualValue;
+}`,
+      members: [
+        {
+          name: 'transform',
+          group: 'properties',
+          signature: 'transform?: (value: IncomingValue) => ActualValue',
+          snippets: [TRANSFORM_TYPE]
+        },
+        {
+          name: 'equals',
+          group: 'properties',
+          signature: 'equals?: SignalEqual<ActualValue>'
+        },
+        {
+          name: 'watched',
+          group: 'properties',
+          signature: 'watched?: (this: Signal.State<ActualValue> | Signal.Computed<ActualValue>) => void'
+        },
+        {
+          name: 'unwatched',
+          group: 'properties',
+          signature: 'unwatched?: (this: Signal.State<ActualValue> | Signal.Computed<ActualValue>) => void'
+        }
+      ],
+      usage: [
+        { key: 'passing', snippets: [PROPERTY_OPTIONS] }
+      ],
+      guides: ['components/inputs', 'signals/options']
+    },
+    {
+      name: 'QueryTarget',
+      kind: 'type',
+      signature: 'type QueryTarget = string | Constructor<HTMLElement> | Constructor<CustomDirective>',
+      members: [
+        {
+          name: 'selector',
+          group: 'variants',
+          signature: 'string'
+        },
+        {
+          name: 'class',
+          group: 'variants',
+          signature: 'Constructor<HTMLElement>',
+          snippets: [QUERY_TARGET_NATIVE]
+        },
+        {
+          name: 'directive',
+          group: 'variants',
+          signature: 'Constructor<CustomDirective>'
+        }
+      ],
+      usage: [
+        { key: 'kinds', snippets: [QUERY_DECORATORS] }
+      ],
+      guides: ['components/queries', 'components/content-queries', 'directives/custom']
+    },
+    {
+      name: 'QueryElement',
+      kind: 'type',
+      signature: `type QueryElement<Target extends QueryTarget, ElementType extends HTMLElement> =
+  Target extends string ? ElementType : InstanceType<Exclude<Target, string>>`,
+      usage: [
+        { key: 'resolving', snippets: [QUERY_ELEMENT] }
+      ],
+      guides: ['components/queries', 'components/content-queries']
+    },
+    {
+      name: 'QueryContentOptions',
+      kind: 'type',
+      signature: `type QueryContentOptions = {
+  descendants?: boolean;
+}`,
+      members: [
+        {
+          name: 'descendants',
+          group: 'properties',
+          signature: 'descendants?: boolean'
+        }
+      ],
+      usage: [
+        { key: 'choosing', snippets: [QUERY_CONTENT_DESCENDANTS] }
+      ],
+      guides: ['components/content-queries', 'components/content-projection']
+    },
+    {
+      name: 'QueryOptions',
+      kind: 'type',
+      signature: `type QueryOptions = {
+  read?: QueryRead;
+}`,
+      members: [
+        {
+          name: 'read',
+          group: 'properties',
+          signature: 'read?: QueryRead'
+        }
+      ],
+      usage: [
+        { key: 'reading', snippets: [QUERY_READ] }
+      ],
+      guides: ['components/queries']
+    },
+    {
+      name: 'QueryRead',
+      kind: 'type',
+      signature: "type QueryRead = 'element' | Constructor<CustomDirective>",
+      members: [
+        {
+          name: 'element',
+          group: 'variants',
+          signature: "'element'"
+        },
+        {
+          name: 'directive',
+          group: 'variants',
+          signature: 'Constructor<CustomDirective>'
+        }
+      ],
+      guides: ['components/queries']
     }
   ]
 };

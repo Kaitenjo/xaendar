@@ -20,7 +20,7 @@ import { _getServerRender } from '../server-render-registry/server-render-regist
 import { renderLater } from '../abandon-output/abandon-output.util';
 import { _endResourceWaits, _renderInTree, _runOnServer, _startResources } from '../server-runtime/server-runtime.util';
 import { _renderInTry } from '../ssr-try/ssr-try.util';
-import { addStyleRule, writeShadowStyles } from '../server-styles/server-styles.util';
+import { addStyleRule, toStyleAttribute, writeShadowStyles } from '../server-styles/server-styles.util';
 
 /**
  * The key of the method of a foreign custom element giving the class of the custom element it renders on the server (see
@@ -414,6 +414,7 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  */
 export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): Component {
   const submits = collectEvents(Component, definition);
+  definition?.modules && collectModules(definition.modules);
   const element = scope ? constructInRegistry(Component, scope.registry) : new Component();
   placeInTree(element, (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null);
 
@@ -448,6 +449,21 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   // A page over (failed, aborted) writes nothing: the component is not connected after its providers were disposed of
   out.push(Promise.resolve(waiting).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined))))));
   return element;
+}
+
+/**
+ * Collects the modules the browser needs to hydrate a component, for the head of the page, unless the component is in the
+ * content of a `@hydrate` (see `ServerRuntime.modules`).
+ *
+ * @param modules - The URLs of the modules.
+ */
+function collectModules(modules: readonly string[]): void {
+  const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
+  if (runtime.modules && !runtime.styles!.inert) {
+    for (let i = 0; i < modules.length; i++) {
+      runtime.modules.add(modules[i]);
+    }
+  }
 }
 
 /**
@@ -491,7 +507,7 @@ function placeInTree(element: CustomElement, parent: ServerParentNode | null): v
  */
 function connectComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean): void {
   _startResources(element);
-  element.onInit?.();
+  runOnInit(element);
   const waits = _endResourceWaits(element);
   if (!waits) {
     writeComponent(out, tagName, Component, definition, element, serializedInputs, inScope);
@@ -507,6 +523,21 @@ function connectComponent(out: ServerOutput, tagName: string, Component: Constru
 
   // The runs never reject: a resource failing ends in `error`, which the component renders. A page over writes nothing
   out.push(Promise.all(waits).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : _renderInTry(runtime as Partial<ServerRuntime>, tryBlock, () => renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => writeComponent(output, tagName, Component, definition, element, serializedInputs, inScope)))))));
+}
+
+/**
+ * Runs the `onInit` of a component or of a directive. The page does not wait for the promise an `async` one gives, which
+ * nothing reads: its rejection is reported here, since Node ends the process of the server, and every page it renders,
+ * for one nobody handles. Once the page is over it is not even an error: its requests are aborted.
+ *
+ * @param owner - The component or the directive.
+ */
+function runOnInit(owner: { onInit?(): unknown }): void {
+  const result = owner.onInit?.();
+  if (result instanceof Promise) {
+    const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
+    result.catch(error => runtime.ended || console.error(error));
+  }
 }
 
 /**
@@ -569,7 +600,7 @@ function renderShadowRoot(out: ServerOutput, element: CustomElement, definition:
   }
 
   // Written in its place once the template is rendered, with the rules of its elements
-  const styles: ServerStyles = { blocks: null };
+  const styles: ServerStyles = { blocks: null, inert: runtime.styles.inert };
   const slot = out.push('') - 1;
   _renderInTree(styles, element.shadowRoot as unknown as ServerShadowRoot, () => definition.render.call(element, out));
   out[slot] = writeShadowStyles(out.slice(slot + 1), styles, nonce);
@@ -758,7 +789,7 @@ function applyDirectives(element: ServerElement, context: _Context, directives: 
       }
     }
 
-    directive.onInit?.();
+    runOnInit(directive);
     _applyHostAttributes(directive, element as unknown as Element);
     // Its listeners are added once the element hydrates: the contract records their events meanwhile
     if (collectHostListeners(Directive, (_getComponentRuntime() as Partial<ServerRuntime>).events)) {
@@ -836,7 +867,7 @@ function writeStartTag(tagName: string, element: Element): string {
 
     const index = addStyleRule(styles, value);
     if (index !== undefined) {
-      tag = `${tag} ${_SERVER_STYLE_ATTRIBUTE}="${index}"`;
+      tag = `${tag} ${_SERVER_STYLE_ATTRIBUTE}="${toStyleAttribute(styles, index)}"`;
     }
   }
 

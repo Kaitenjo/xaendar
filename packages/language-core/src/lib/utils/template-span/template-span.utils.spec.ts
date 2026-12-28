@@ -1,4 +1,5 @@
-import { parseTemplate, TemplateError, type TypeCheckResult } from '@xaendar/compiler';
+import { createRegistry, parseTemplate, TemplateError, type TypeCheckResult } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
 import { createSourceFile, ScriptTarget } from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { findInnermostSpan, getEnclosingElementName, getErrorSpan, toTemplateSpan } from './template-span.utils';
@@ -66,6 +67,16 @@ describe('getEnclosingElementName', () => {
 
     expect(getEnclosingElementName(ast, template.indexOf('a'))).toEqual({ start: 5, end: 7 });
     expect(getEnclosingElementName(ast, template.indexOf('b'))).toBeUndefined();
+  });
+
+  it('finds the element inside the block of a compiler extension, and narrows an error on it', () => {
+    const template = '@shout (a) { <my-el label="a"></my-el> }';
+    const registry = createRegistry([fakeExtension]);
+    const ast = parseTemplate(template, registry);
+    const element = { start: template.indexOf('<my-el'), end: template.indexOf('</my-el>') + 8 };
+
+    expect(getEnclosingElementName(ast, template.indexOf('label'), registry)).toEqual({ start: 14, end: 19 });
+    expect(getErrorSpan(new TemplateError('', element, ''), ast, registry)).toEqual({ start: 14, end: 19 });
   });
 });
 

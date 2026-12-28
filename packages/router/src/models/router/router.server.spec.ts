@@ -194,6 +194,13 @@ describe('Router on the server', () => {
     expect((await render('/old')).page).toMatchObject({ status: 302, location: '/users/1' });
   });
 
+  it('answers a guard asking for a query of a page whose path starts with // with a location of the site', async () => {
+    const { page: served } = await render('http://localhost//step/evil', { routes: [{ path: 'step/:id', component: Home, canActivate: [({ query }) => query['step'] ? true : '?step=1'] }] });
+
+    expect(served.status).toBe(302);
+    expect(new URL(served.location!, 'https://shop.example').href).toBe('https://shop.example//step/evil?step=1');
+  });
+
   it('answers 403 for an URL a guard refuses, rendering no route', async () => {
     const { page: served, router } = await render('/admin');
 
@@ -287,6 +294,28 @@ describe('Router on the server', () => {
     expect((await render('/', { routes })).page.headers).toBeUndefined();
     expect((await render('/docs/broken', { routes })).page.headers).toBeUndefined();
     expect((await render('/docs/closed', { routes })).page.headers).toBeUndefined();
+  });
+
+  it('asks the browser not to keep a page a guard let a visitor see, unless its routes, its guards or the entry say how', async () => {
+    const guard = () => true;
+    const routes: Route[] = [
+      { path: 'guarded', component: User, canActivate: [guard] },
+      { path: 'hidden', component: User, canMatch: [() => false] },
+      { path: 'cached', component: User, canActivate: [guard], headers: { 'Cache-Control': 'max-age=60' } },
+      { path: 'answered', component: User, canActivate: [({ response }) => (response!.headers.set('Cache-Control', 'private'), true)] },
+      { path: 'closed', component: User, canActivate: [() => false] },
+      { path: 'loaded', component: User, preload: { value: () => 1 } }
+    ];
+    const headers = async (path: string, more: object = {}): Promise<unknown> => (await render(path, { routes, request: new Request(`http://localhost${path}`), ...more })).page.headers;
+    expect(await headers('/guarded')).toEqual({ 'cache-control': 'no-store' });
+    expect(await headers('/hidden', { headers: { Vary: 'Cookie' } })).toEqual({ Vary: 'Cookie', 'cache-control': 'no-store' });
+    expect(await headers('/closed')).toEqual({ 'cache-control': 'no-store' });
+    expect(await headers('/cached')).toEqual({ 'cache-control': 'max-age=60' });
+    expect(await headers('/answered')).toEqual({ 'cache-control': 'private' });
+    expect(await headers('/guarded', { headers: { 'Cache-Control': 'public' } })).toEqual({ 'Cache-Control': 'public' });
+    expect(await headers('/loaded')).toBeUndefined();
+    // a page written ahead answers no visitor
+    expect(await headers('/guarded', { request: undefined })).toBeUndefined();
   });
 
   it('never sends the headers the server writes itself, from a route nor from a guard', async () => {

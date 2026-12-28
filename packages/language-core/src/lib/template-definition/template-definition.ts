@@ -2,8 +2,10 @@ import { type ComponentOrDirectiveMetadata, resolveShimPosition, type Span, type
 import { dirname } from 'node:path';
 import { type CompilerOptions, isIdentifier, isVariableStatement } from 'typescript';
 import type { DefinitionTarget } from '../types/definition-target.type';
+import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDefinition } from '../types/template-definition.type';
+import { askDirectives, askExtensionElements, askExtensions } from '../utils/extension-editor/extension-editor.utils';
 import { resolveModulePath } from '../utils/module-path/module-path.utils';
 import { normalizeFileName } from '../utils/path/path.utils';
 import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
@@ -17,13 +19,32 @@ import { findInnermostSpan, toTemplateSpan } from '../utils/template-span/templa
  * - an identifier of an expression or the handler of an event: what TypeScript finds in the shim, the variables
  *   declared by the template (e.g. the item of a `@for`) being reported in the template itself.
  *
+ * Where these find none, the extensions of the compiler are asked: about the argument of a directive they know (see
+ * `ExtensionDirectiveEditor.definition`), then the innermost node of one holding the offset (see `ExtensionEditor.definition`), then the innermost element holding data of one (see `ExtensionEditorElement.definition`).
+ *
  * @param analysis - The analysis of the template.
  * @param offset - The offset in the template.
+ * @param report - Told of the errors the extensions throw, which are skipped.
  * @returns The definitions found, none if the offset is not on a symbol.
  */
-export function getTemplateDefinition(analysis: TemplateAnalysis, offset: number): TemplateDefinition[] {
+export function getTemplateDefinition(analysis: TemplateAnalysis, offset: number, report?: ExtensionErrorReporter): TemplateDefinition[] {
   const target = findDefinitionTarget(analysis, offset);
-  return target ? [...target.definitions] : getTypeScriptDefinitions(analysis, offset);
+  const definitions = target ? [...target.definitions] : getTypeScriptDefinitions(analysis, offset);
+  if (definitions.length) {
+    return definitions;
+  }
+
+  const found = askDirectives(analysis, offset, 'directives.editor.definition', (editor, argument, context) => {
+    const extensionDefinitions = editor.definition?.(argument, context);
+    return extensionDefinitions?.length ? extensionDefinitions : undefined;
+  }, report) ?? askExtensions(analysis, offset, 'editor.definition', (editor, node, context) => {
+    const extensionDefinitions = editor.definition?.(node, context);
+    return extensionDefinitions?.length ? extensionDefinitions : undefined;
+  }, report) ?? askExtensionElements(analysis, offset, 'editor.element.definition', (editor, element, context) => {
+    const extensionDefinitions = editor.element?.definition?.(element, context);
+    return extensionDefinitions?.length ? extensionDefinitions : undefined;
+  }, report);
+  return found ? [...found] : [];
 }
 
 /**
@@ -44,7 +65,7 @@ export function findDefinitionTarget(analysis: TemplateAnalysis, offset: number)
  * @param analysis - The analysis of the template.
  * @returns The parts, with their definitions.
  */
-function collectTargets({ ast, metadatas, imports, symbols, templatePath, languageService }: TemplateAnalysis): DefinitionTarget[] {
+function collectTargets({ ast, metadatas, imports, symbols, templatePath, languageService, registry }: TemplateAnalysis): DefinitionTarget[] {
   const targets = new Array<DefinitionTarget>();
   for (let i = 0; i < imports.length; i++) {
     const { specifier, metadata } = imports[i];
@@ -67,7 +88,7 @@ function collectTargets({ ast, metadatas, imports, symbols, templatePath, langua
     attribute: (node, owner) => addTarget(targets, node.nameSpan, owner?.properties.get(node.name)?.declaration),
     // The listener of a two-way binding shares the name of its input, which leads to the same accessor
     event: (node, owner) => !node.twoWay && addTarget(targets, node.nameSpan, owner?.events.get(node.name)?.declaration)
-  });
+  }, false, registry);
 
   return targets;
 }

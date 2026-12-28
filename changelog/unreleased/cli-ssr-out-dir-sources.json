@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd build` refuses an `ssr.outDir` holding the sources of the project (`\"outDir\": \"src\"`), which its build deleted, and no longer empties one outside of the project, which may hold other files.",
+  "it": "`xd build` rifiuta uno `ssr.outDir` che contiene i sorgenti del progetto (`\"outDir\": \"src\"`), che la sua build cancellava, e non svuota più quello fuori dal progetto, che può contenere altri file."
+}

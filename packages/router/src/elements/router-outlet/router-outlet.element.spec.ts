@@ -163,7 +163,7 @@ describe('RouterOutlet', () => {
       expect(scrollIntoView).not.toHaveBeenCalled();
     });
 
-    it('leaves the scroll to the browser for a reload, a move in the history and a page the server rendered', async () => {
+    it('leaves the scroll to the browser for a reload and a move in the history', async () => {
       const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
       for (const navigationType of ['reload', 'traverse']) {
         navigation = new FakeNavigation(`${ORIGIN}/about#our%20team`);
@@ -179,8 +179,14 @@ describe('RouterOutlet', () => {
         resetRoot();
       }
 
-      await serve('/about#our%20team', new AnchoredPage());
       expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it('scrolls to it in the shadow root of a page the server rendered, where the browser does not look', async () => {
+      const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+      const page = new AnchoredPage();
+      await serve('/about#our%20team', page);
+      expect(scrollIntoView.mock.contexts).toEqual([page.shadowRoot!.getElementById('our team')]);
     });
   });
 

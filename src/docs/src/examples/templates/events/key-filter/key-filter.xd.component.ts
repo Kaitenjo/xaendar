@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A field listening to key events: Enter, Ctrl+S and Cmd+S save the note, Shift+Enter pins it, Escape clears it.

@@ -1,0 +1,136 @@
+import type { ServiceWorkerOptions } from '../types/service-worker-options.type';
+import type { ServiceWorkerUpdates } from '../types/service-worker-updates.type';
+
+/**
+ * The URL of the service worker, which the plugin writes in place of this name in a build: nothing declares it in development, in the specs
+ * and on the server.
+ */
+declare const __PWA_SERVICE_WORKER__: string | undefined;
+
+/**
+ * An hour, in milliseconds.
+ */
+const HOUR = 3_600_000;
+
+/**
+ * Registers the service worker of the application once the page is loaded, and tells when a newer version than the one the page
+ * runs is ready. The page is never loaded again on its own: it goes on with the files of its version until
+ * {@link ServiceWorkerUpdates.apply} or the next load.
+ *
+ * Nothing is registered in development, on the server, nor where the browser has no service workers (a page neither on
+ * `https` nor on `localhost`): `available` then stays `false`.
+ *
+ * @param options - The URL of the service worker and how often a page left open looks for a new version.
+ * @returns The updates, a store any framework reads.
+ *
+ * @example
+ * export const updates = registerServiceWorker();
+ * // With the signals of Xaendar
+ * export const updateAvailable = fromExternal(updates.subscribe, () => updates.available);
+ */
+export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 'undefined' ? undefined : __PWA_SERVICE_WORKER__, checkEvery = HOUR }: ServiceWorkerOptions = {}): ServiceWorkerUpdates {
+  const container = globalThis.navigator?.serviceWorker as ServiceWorkerContainer | undefined;
+  const listeners = new Set<() => void>();
+  let available = false;
+  let registration: ServiceWorkerRegistration | undefined;
+  if (url && container) {
+    watchVersions(container, new URL(url, document.baseURI).href, () => {
+      available = true;
+      listeners.forEach(listener => listener());
+    });
+
+    const register = async (): Promise<void> => {
+      try {
+        // The browser asks the server for the worker, never its own cache, whatever the headers of the file
+        registration = await container.register(url, { updateViaCache: 'none' });
+      } catch (error) {
+        console.warn(`The service worker ${url} could not be registered: the application works without it.`, error);
+        return;
+      }
+
+      if (checkEvery) {
+        // Without the network there is nothing to find
+        setInterval(() => registration!.update().catch(() => undefined), checkEvery);
+      }
+    };
+
+    // Its downloads wait for the ones of the page
+    if (document.readyState === 'complete') {
+      register();
+    } else {
+      addEventListener('load', register, { once: true });
+    }
+  }
+
+  return {
+    get available() {
+      return available;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    apply() {
+      if (available) {
+        loadDocument();
+      }
+    },
+    async check() {
+      await registration?.update();
+    }
+  };
+}
+
+/**
+ * Loads the document again. A router on the Navigation API may take a reload the page asks for as a navigation of its own, creating the
+ * page again with the scripts it has: while the page asks for this one, the events say they cannot be intercepted, as the ones of
+ * a document of another site, which a router leaves to the browser. N.B. Deliberate: Chromium runs the listeners of `navigation` in the
+ * order they were added, capturing or not, so that none can stop the event before a router added earlier.
+ */
+function loadDocument(): void {
+  const prototype = globalThis.NavigateEvent?.prototype;
+  const canIntercept = prototype && Object.getOwnPropertyDescriptor(prototype, 'canIntercept');
+  if (canIntercept) {
+    Object.defineProperty(prototype, 'canIntercept', { configurable: true, get: () => false });
+  }
+
+  try {
+    location.reload();
+  } finally {
+    if (canIntercept) {
+      Object.defineProperty(prototype, 'canIntercept', canIntercept);
+    }
+  }
+}
+
+/**
+ * Tells when the service worker of another version than the one of the page takes over: the first worker of a page just loaded has the
+ * scripts the page runs, the one of a later build does not.
+ *
+ * @param container - The service workers of the page.
+ * @param url - The URL of the worker.
+ * @param changed - Called when the version of the page is an old one.
+ */
+function watchVersions(container: ServiceWorkerContainer, url: string, changed: () => void): void {
+  let controlled = !!container.controller;
+  container.addEventListener('controllerchange', () => {
+    const folder = new URL('.', url).href;
+    const scripts = Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]'), script => script.src).filter(src => src.startsWith(folder));
+    if (scripts.length) {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = ({ data }) => {
+        port1.close();
+        if (!data) {
+          changed();
+        }
+      };
+      // A worker removed at once leaves no controller
+      container.controller?.postMessage({ type: 'pwa:has', scripts }, [port2]);
+    } else if (controlled) {
+      // No script tells the version of the page: a worker after another one is a new version
+      changed();
+    }
+
+    controlled = true;
+  });
+}

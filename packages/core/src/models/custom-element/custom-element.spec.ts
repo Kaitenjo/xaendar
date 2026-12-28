@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
-import type { Aliased, InputSignal, ModelSignal } from '@xaendar/core/signals';
-import { EffectOptions } from '@xaendar/core/signals';
+import type { Aliased, InputSignal, ModelSignal } from '@xaendar/core';
+import { effect, EffectOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { _EXTERNAL_REMOVALS_KEY, CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES } from '../../costants';
+import { _DISCARD_KEY, _EXTERNAL_REMOVALS_KEY, CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
-import { _bindEffect, effect } from '../../signals/effect/effect';
+import { _bindEffect } from '../../signals/binding/binding';
 import { input } from '../../signals/input/input';
 import type { ElementQuery } from '../../signals/types/element-query.type';
 import type { _Context } from '../../types/context.type';
@@ -17,9 +17,9 @@ import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { ClaimNodes } from '../../utils/claim-nodes/claim-nodes.util';
 import { createComponent } from '../../utils/component-creation/component-creation.util';
-import { EMPTY_LAYOUT, _scope, addCleanup, clearInline, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
+import { _scope, addCleanup, clearInline, EMPTY_LAYOUT, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
-import { _removeChildren, _removeNode } from '../../utils/node-removal/node-removal.util';
+import { _removeChildren, _removeNode, asFrameworkRemoval } from '../../utils/node-removal/node-removal.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { _stringifyState } from '../../utils/state-serialization/state-serialization.util';
 import { CustomDirective } from '../custom-directive/custom-directive';
@@ -990,6 +990,36 @@ describe('CustomElement', () => {
 
       expect(calls).toEqual(['onDestroy']);
       expect(Signal.subtle.hasSinks(source)).toBe(false);
+    });
+
+    it('destroys a suspended element asked to by who keeps it aside, once', () => {
+      const source = new Signal.State('a');
+      const { element, calls } = defineSuspendable(source);
+      document.body.appendChild(element);
+      const discard = () => (element as unknown as InstanceType<typeof CustomElement>)[_DISCARD_KEY]();
+      expect(discard()).toBe(false);
+      element.remove();
+      calls.length = 0;
+
+      expect(discard()).toBe(true);
+      expect(discard()).toBe(false);
+      expect(calls).toEqual(['onDestroy']);
+    });
+
+    it('destroys a suspended element the framework removes before the browser told it of its insertion', () => {
+      const source = new Signal.State('a');
+      const { element, calls } = defineSuspendable(source);
+      document.body.appendChild(element);
+      element.remove();
+      calls.length = 0;
+
+      // The reactions the browser runs late, once the element is out again: the insertion, then the removal
+      const reactions = element as unknown as { connectedCallback(): void, disconnectedCallback(): void };
+      reactions.connectedCallback();
+      reactions.disconnectedCallback();
+      expect(calls).toEqual([]);
+      asFrameworkRemoval(() => reactions.disconnectedCallback(), undefined);
+      expect(calls).toEqual(['onDestroy']);
     });
 
     it('destroys an element removed with the DOM APIs while a library counts a removal on globalThis', () => {

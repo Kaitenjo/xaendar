@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "common"
+  ],
+  "en": "`getEarlyHints()` reads from the template of an application the scripts and the styles every page loads, for a server to send in an answer `103 Early Hints` while it renders the page.",
+  "it": "`getEarlyHints()` legge dal template di un'applicazione gli script e gli stili che ogni pagina carica, da inviare in una risposta `103 Early Hints` mentre il server renderizza la pagina."
+}

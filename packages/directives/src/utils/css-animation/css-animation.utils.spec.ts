@@ -135,6 +135,64 @@ describe('playClass', () => {
     expect(settled).toHaveBeenCalledOnce();
     vi.useRealTimers();
   });
+
+  it('reads together, in the next microtask, the elements leaving after the first sixteen, settling at once the ones running none', async () => {
+    const style = vi.spyOn(window, 'getComputedStyle')
+      .mockImplementation(element => (element.id === 'animated' ? { animationName: 'fade', animationDuration: '0.2s' } : {}) as CSSStyleDeclaration);
+    for (let i = 0; i < 16; i++) {
+      expect(playClass(document.createElement('div'), 'fade')).toBeUndefined();
+    }
+
+    const plain = document.createElement('div');
+    const animated = Object.assign(document.createElement('div'), { id: 'animated' });
+    const [plainLeft, animatedLeft] = [vi.fn(), vi.fn()];
+    playClass(plain, 'fade')!.then(plainLeft);
+    playClass(animated, 'fade')!.then(animatedLeft);
+    expect(plain.className).toBe('fade');
+    expect(style).toHaveBeenCalledTimes(16);
+
+    await new Promise(resolve => setTimeout(resolve));
+    expect(style).toHaveBeenCalledTimes(18);
+    expect(plainLeft).toHaveBeenCalledOnce();
+    expect(animatedLeft).not.toHaveBeenCalled();
+
+    animated.dispatchEvent(cancelOf('fade'));
+    await Promise.resolve();
+    expect(animatedLeft).toHaveBeenCalledOnce();
+  });
+
+  it('asks each root once for the animations of the elements read together, but the ones of their pseudo-elements', async () => {
+    vi.stubGlobal('CSSTransition', class { });
+    const own = vi.fn(() => new Array<Animation>());
+    const create = () => Object.assign(document.createElement('div'), { getAnimations: own });
+    const root = document.createElement('div').attachShadow({ mode: 'open' });
+    const [twice, pseudo, still, detached] = [create(), create(), create(), create()];
+    root.append(twice, pseudo, still);
+    const fragment = document.createDocumentFragment();
+    fragment.append(detached);
+    const run = (target: Element | null, transitionProperty: string, pseudoElement: string | null = null) =>
+      ({ transitionProperty, effect: { target, pseudoElement, getComputedTiming: () => ({ activeDuration: 200, duration: 200, delay: 0, localTime: 0 }) } });
+    const getAnimations = vi.fn(() => [run(twice, 'opacity'), run(twice, 'translate'), run(pseudo, 'opacity', '::before'), run(null, 'opacity')]);
+    Object.assign(root, { getAnimations });
+    for (let i = 0; i < 16; i++) {
+      playClass(create(), 'fade');
+    }
+
+    const left = new Array<string>();
+    playClass(twice, 'fade')!.then(() => left.push('twice'));
+    playClass(pseudo, 'fade')!.then(() => left.push('pseudo'));
+    playClass(still, 'fade')!.then(() => left.push('still'));
+    playClass(detached, 'fade')!.then(() => left.push('detached'));
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(getAnimations).toHaveBeenCalledOnce();
+    expect(own).toHaveBeenCalledTimes(16);
+    expect(left).toEqual(['pseudo', 'still', 'detached']);
+
+    twice.dispatchEvent(Object.assign(new Event('transitioncancel'), { propertyName: 'translate' }));
+    await Promise.resolve();
+    expect(left).toEqual(['pseudo', 'still', 'detached', 'twice']);
+  });
 });
 
 /**

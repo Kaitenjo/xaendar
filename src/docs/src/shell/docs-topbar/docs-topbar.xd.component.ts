@@ -1,6 +1,5 @@
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output, QuerySignal } from '@xaendar/core';
 import { CustomElement, Event, Property, Query, WebComponent } from '@xaendar/core';
-import type { InputSignal, QuerySignal } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
 import { I18nService } from '../../core/i18n/i18n.service';
 import type { Lang } from '../../core/i18n/lang.utils';

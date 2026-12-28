@@ -1,7 +1,7 @@
-import { _runBinding } from '../../models/effect/effect';
+import type { _Effect as Effect } from '@xaendar/reactivity';
+import { _runBinding } from '@xaendar/reactivity';
 import type { Cleanup } from '../../types/cleanup.type';
 import type { _Context } from '../../types/context.type';
-import type { Effect } from '../../types/effect.type';
 import { addCleanup, removeCleanup } from '../context/context.util';
 
 /**

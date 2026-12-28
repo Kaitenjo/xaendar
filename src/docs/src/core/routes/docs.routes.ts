@@ -3,7 +3,7 @@ import { DocsLoadErrorComponent } from '../../shell/docs-load-error/docs-load-er
 import { apiTextsOf, loadApiTexts } from '../i18n/api-texts';
 import { isLang, langOf, LANGS, pagePathOf, type Lang } from '../i18n/lang.utils';
 import { loadMessages, messagesOf } from '../i18n/messages';
-import { API_REFERENCE_PATH, isApiSymbolPath, pageTitle, PAGES, type DocsPage } from './routes';
+import { API_REFERENCE_PATH, isApiSymbolPath, PAGES, pageTitle, type DocsPage } from './routes';
 
 /**
  * The origin the site is deployed at: its canonical URLs.
@@ -38,7 +38,7 @@ const LOCALES: Readonly<Record<Lang, string>> = { en: 'en_US', it: 'it_IT' };
 
 /**
  * The patterns of the pages of the symbols of the API reference, below a language: `<package>/<Name>`, and
- * `<package>/<entry point>/<Name>` for the entry points of a package (`core/signals`).
+ * `<package>/<entry point>/<Name>` for the entry points of a package (`core/testing`).
  */
 const SYMBOL_PATTERNS = [`${API_REFERENCE_PATH}/:package/:symbol`, `${API_REFERENCE_PATH}/:package/:entry/:symbol`];
 

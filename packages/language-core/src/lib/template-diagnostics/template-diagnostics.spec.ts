@@ -1,6 +1,10 @@
+import { createRegistry } from '@xaendar/compiler';
+import { fakeExtension } from '@xaendar/compiler/testing';
+import { i18nExtension } from '@xaendar/i18n/compiler';
 import { createSourceFile, type Diagnostic, DiagnosticCategory, type LanguageService, ScriptTarget } from 'typescript';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { analyzeTemplate } from '../template-analysis/template-analysis';
+import { createAuditExtension } from '../testing/audit-extension/audit-extension.utils';
 import { COUNTER_FIXTURE, createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysisResult } from '../types/template-analysis-result.type';
@@ -33,16 +37,65 @@ describe('getTemplateDiagnostics of an exportparts', () => {
   }, TIMEOUT);
 });
 
+describe('getTemplateDiagnostics of the mistakes', () => {
+  it('warns about what the template most likely does not mean', async () => {
+    expect(await diagnose('<p title="Page {title}"></p>')).toEqual([
+      ['{title}', expect.stringContaining('{title} is written as text'), DiagnosticCategory.Warning]
+    ]);
+  }, TIMEOUT);
+});
+
 describe('getTemplateDiagnostics of the i18n markers', () => {
-  it('reports nothing for the markers, which are no attributes nor inputs of the elements', async () => {
+  const registry = createRegistry([i18nExtension]);
+  const diagnoseWith = async (source: string, extensions?: typeof registry) => getTemplateDiagnostics(await project.analyze(source, extensions)).map(({ span, message, category }): [text: string, message: string, category: DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
+
+  it('reports nothing for the markers of the extension, which are no attributes nor inputs of the elements', async () => {
     const source = '@import { Child } from \'./child\';\n<my-child label="a" i18n.title="The title" title="x" i18n="d@@id">Hello, { title }!</my-child>\n<button i18n.title title="Close" i18n>Go <b>on</b></button>';
 
-    expect(await diagnose(source)).toEqual([]);
+    expect(await diagnoseWith(source, registry)).toEqual([]);
   }, TIMEOUT);
 
-  it('reports a marker the parser rejects on the marker', async () => {
-    expect(await diagnose('<p i18n.title>Hello</p>')).toEqual([
+  it('reports a marker the extension rejects on the marker', async () => {
+    expect(await diagnoseWith('<p i18n.title>Hello</p>', registry)).toEqual([
       ['i18n.title', expect.stringContaining('i18n.title marks the attribute title, which <p> does not write'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
+  it('reads the same attributes as ordinary ones without the extension', async () => {
+    expect(await diagnoseWith('<p i18n.title>Hello</p><h1 i18n="a@@b">Hi</h1>')).toEqual([]);
+    expect(await diagnoseWith('@import { Child } from \'./child\';\n<my-child label="a" i18n="x"></my-child>')).toEqual([]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of @plural and @select', () => {
+  const registry = createRegistry([i18nExtension]);
+  const diagnoseWith = async (source: string) => getTemplateDiagnostics(await project.analyze(source, registry)).map(({ span, message, category }): [text: string, message: string, category: DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
+
+  it('reports nothing for a number, a text, null and undefined, and checks what the branches read', async () => {
+    const source = '@plural (select(1)) { @case (0) { Empty } @case (1.5) { Some } @one { One } @other { { select(2) } items, <b>{ title }</b> } }\n@plural (null) { @other { } }\n@select (title) { @case (\'a\') { A } @other { { title } } }\n@select (undefined) { @other { } }';
+
+    expect(await diagnoseWith(source)).toEqual([]);
+  }, TIMEOUT);
+
+  it('reports a selector that is not a number or a text, on the selector', async () => {
+    expect(await diagnoseWith('@plural (title) { @other { } }')).toEqual([
+      ['title', 'Type \'string\' does not satisfy the expected type \'number\'.', DiagnosticCategory.Error]
+    ]);
+    expect(await diagnoseWith('@select (select(1)) { @other { } }')).toEqual([
+      ['select(1)', 'Type \'number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
+  it('reports a @case of a text no value of the selector can be, on the @case', async () => {
+    expect(await diagnoseWith('@select (title === \'a\' ? \'female\' : \'male\') { @case (\'female\') { } @case (\'other\') { } @other { } }')).toEqual([
+      ['\'other\'', expect.stringContaining('is not comparable to type'), DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
+  it('reports the errors of the content of a branch, where they are written', async () => {
+    expect(await diagnoseWith('@plural (select(1)) { @one { { missing } } @other { <b>{ select(\'x\') }</b> } }')).toEqual([
+      ['missing', expect.stringContaining('missing'), DiagnosticCategory.Error],
+      ['\'x\'', expect.stringContaining('not assignable'), DiagnosticCategory.Error]
     ]);
   }, TIMEOUT);
 });
@@ -145,11 +198,9 @@ describe('getTemplateDiagnostics of the parameters written without type', () => 
 
 describe('getTemplateDiagnostics of an input with a transform', () => {
   it('reads the incoming type through the accessor when the parameter of the transform names a type its file does not export', async () => {
-    // The type of the input signals of core, the incoming type read by the type-check
-    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
     project.write('src/gauge.ts', [
       'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
-      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      'import type { InputSignal } from \'@xaendar/core\';',
       'interface Level { value: number }',
       '@WebComponent({ selector: \'my-gauge\', templateUrl: \'./gauge.html\' })',
       'export class Gauge extends CustomElement {',
@@ -167,10 +218,9 @@ describe('getTemplateDiagnostics of an input with a transform', () => {
 
 describe('getTemplateDiagnostics of a static value', () => {
   it('checks a static value as its literal, so that it fits an input typed by a union of literals', async () => {
-    project.write('stubs/signals.ts', 'export type Signal<T> = () => T;\nexport type Computed<T> = () => T;\nexport type InputSignal<T, Incoming = T> = (() => T) & { readonly incoming?: Incoming };\n');
     project.write('src/panel.ts', [
       'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
-      'import type { InputSignal } from \'@xaendar/core/signals\';',
+      'import type { InputSignal } from \'@xaendar/core\';',
       '@WebComponent({ selector: \'my-panel\', templateUrl: \'./panel.html\' })',
       'export class Panel extends CustomElement {',
       '  @Property(\'auto\') public accessor scroll!: InputSignal<\'auto\' | \'preserve\'>;',
@@ -341,7 +391,7 @@ describe('getTemplateDiagnostics', () => {
     }, TIMEOUT);
 
     it('rejects the binding of an event handler attribute, unless security allows it', async () => {
-      const source = '<div onclick="{ select }"></div>';
+      const source = '<div onclick="{ title }"></div>';
 
       expect(await diagnoseIn('unsafe-bindings', source)).toEqual([
         ['onclick', 'Binding onclick writes code the browser runs from a value of the application: listen to the click event instead, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.', DiagnosticCategory.Error]
@@ -433,7 +483,7 @@ describe('getTemplateDiagnostics', () => {
   }, TIMEOUT);
 
   it('types a @let with its value, the one reading a signal too, reporting its reads before it', async () => {
-    project.write('src/store.ts', 'import type { Signal } from \'@xaendar/core/signals\';\nexport declare const total: Signal<number>;\n');
+    project.write('src/store.ts', 'import type { Signal } from \'@xaendar/reactivity\';\nexport declare const total: Signal<number>;\n');
     const source = [
       '@import { total } from \'./store\';',
       '<p>{ early }</p>',
@@ -967,7 +1017,7 @@ describe('getTemplateDiagnostics narrowed signals', () => {
   beforeAll(() => {
     project.write('src/profile.ts', [
       'import { CustomElement, WebComponent } from \'@xaendar/core\';',
-      'import type { Signal } from \'@xaendar/core/signals\';',
+      'import type { Signal } from \'@xaendar/reactivity\';',
       'type User = { name: string, address?: { city: string } };',
       '@WebComponent({ selector: \'my-profile\', templateUrl: \'./profile.html\' })',
       'export class Profile extends CustomElement {',
@@ -1021,7 +1071,7 @@ describe('getTemplateDiagnostics of an @await', () => {
   beforeAll(() => {
     project.write('src/account.ts', [
       'import { CustomElement, WebComponent } from \'@xaendar/core\';',
-      'import type { Signal } from \'@xaendar/core/signals\';',
+      'import type { Signal } from \'@xaendar/reactivity\';',
       // The shape of the resources of core, which the stubs of the project leave out
       'interface ReadonlyResource<T> { (): T; status(): string; error(): unknown; hasValue(): this is ReadonlyResource<Exclude<T, undefined>>; }',
       'interface Resource<T> extends ReadonlyResource<T> { hasValue(): this is Resource<Exclude<T, undefined>>; reload(): boolean; }',
@@ -1178,7 +1228,7 @@ describe('getTemplateDiagnostics of an exhaustive @switch', () => {
   beforeAll(() => {
     project.write('src/status.ts', [
       'import { CustomElement, WebComponent } from \'@xaendar/core\';',
-      'import type { Signal } from \'@xaendar/core/signals\';',
+      'import type { Signal } from \'@xaendar/reactivity\';',
       'import { Status } from \'./utils\';',
       '@WebComponent({ selector: \'my-status\', templateUrl: \'./status.html\' })',
       'export class StatusView extends CustomElement {',
@@ -1229,5 +1279,79 @@ describe('getTemplateDiagnostics of an exhaustive @switch', () => {
     expect(await diagnoseStatus('@switch (label()) { @case (\'a\') { a } @default never; }')).toEqual([
       ['@default never;', '@switch is not exhaustive: no @case covers string. Add the missing @case, or replace @default never; with a @default branch.', DiagnosticCategory.Error]
     ]);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the syntax of a compiler extension', () => {
+  it('reports the errors on the elements inside the blocks of an extension, on the name of their tag', async () => {
+    const source = '@import { Child } from \'./child\';\n@shout (title) { <my-child></my-child> }';
+    const diagnostics = getTemplateDiagnostics(await project.analyze(source, createRegistry([fakeExtension])));
+
+    expect(diagnostics.map(({ span }) => source.slice(span.start, span.end))).toEqual(['my-child']);
+  }, TIMEOUT);
+
+  it('reports the error of a template that cannot be parsed even with the extensions, on its span', async () => {
+    const source = '@shout (title) { <b> }';
+    const diagnostics = getTemplateDiagnostics(await project.analyze(source, createRegistry([fakeExtension])));
+
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].category).toBe(DiagnosticCategory.Error);
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics with the diagnostics of a compiler extension', () => {
+  const source = '<b audit="x">y</b>';
+  const diagnostics = vi.fn(() => [{ span: { start: 3, end: 8 }, message: 'audit is unknown', severity: 'warning' as const }, { span: { start: 0, end: 2 }, message: 'no audit here', severity: 'error' as const }]);
+
+  it('adds the problems the extensions find in a template that compiles, after the others', async () => {
+    const result = await project.analyze(source, createRegistry([createAuditExtension({ diagnostics })]));
+
+    expect(getTemplateDiagnostics(result).map(({ span, message, category }) => [source.slice(span.start, span.end), message, category])).toEqual([
+      ['audit', 'audit is unknown', DiagnosticCategory.Warning],
+      ['<b', 'no audit here', DiagnosticCategory.Error]
+    ]);
+    expect(diagnostics).toHaveBeenCalledWith(expect.objectContaining({ source, ast: result.ast, registry: result.registry }));
+  }, TIMEOUT);
+
+  it('adds none to a template that does not compile, and reports the error of an extension, which adds none either', async () => {
+    const report = vi.fn();
+    const broken = await project.analyze('<b audit="x">', createRegistry([createAuditExtension({ diagnostics })]));
+    const failing = await project.analyze(source, createRegistry([createAuditExtension({ diagnostics: () => { throw new Error('broken'); } })]));
+
+    expect(getTemplateDiagnostics(broken).map(({ message }) => message)).not.toContain('audit is unknown');
+    expect(getTemplateDiagnostics(failing, report)).toEqual([]);
+    expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.diagnostics');
+  }, TIMEOUT);
+});
+
+describe('getTemplateDiagnostics of the translations of the messages', () => {
+  const registry = createRegistry([i18nExtension]);
+  const source = '<h1 i18n="@@home.title">Hello, { title }!</h1><p i18n="@@home.body">Welcome</p>';
+  let translated: FixtureProject;
+
+  beforeAll(() => {
+    translated = createFixtureProject();
+    translated.write('xaendar.json', JSON.stringify({ i18n: { sourceLocale: 'en', locales: { it: 'locale/it.json' }, missing: 'error' } }));
+    translated.write('locale/it.json', JSON.stringify({ 'home.title': 'Ciao, {nome}!' }));
+  });
+
+  afterAll(() => {
+    translated.dispose();
+  });
+
+  it('reports the translations the catalogs of the project lack or hold wrong, on the messages of the template', async () => {
+    const result = await translated.analyze(source, registry);
+    const found = getTemplateDiagnostics(result).map(({ span, message, category }): [string, string, DiagnosticCategory] => [source.slice(span.start, span.end), message, category]);
+
+    expect(found).toEqual([
+      ['i18n="@@home.title"', expect.stringMatching(/^The translation of "home.title" in it is not valid \(unknown-placeholder, column 7\)/), DiagnosticCategory.Error],
+      ['i18n="@@home.title"', expect.stringMatching(/^The translation of "home.title" in it is not valid \(missing-placeholder\)/), DiagnosticCategory.Error],
+      ['i18n="@@home.body"', 'No translation of "home.body" in it: Welcome', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
+  it('reports nothing without the extension, which does not know the markers, or without the i18n section', async () => {
+    expect(getTemplateDiagnostics(await translated.analyze('<h1>Hi</h1>', registry))).toEqual([]);
+    expect((await diagnose(source)).filter(([, message]) => message.startsWith('No translation'))).toEqual([]);
   }, TIMEOUT);
 });

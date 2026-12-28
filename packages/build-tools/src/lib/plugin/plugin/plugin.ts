@@ -1,6 +1,7 @@
 import { loadTsConfig } from '@xaendar/language-core';
 import { resolve } from 'node:path';
 import type { Logger, Plugin } from 'vite';
+import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
@@ -12,9 +13,11 @@ import { createConfigEnvironmentHook } from '../config-environment/config-enviro
 import { createConfigResolvedHook } from '../config-resolved/config-resolved';
 import { createConfigHook } from '../config/config';
 import { createConfigureServerHook } from '../configure-server/configure-server';
+import { createGenerateBundleHook } from '../generate-bundle/generate-bundle';
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
 import { createResolveIdHook } from '../resolve-id/resolve-id';
+import { createTransformIndexHtmlHook } from '../transform-index-html/transform-index-html';
 import { createTransformHook } from '../transform/transform';
 import { createWatchChangeHook } from '../watch-change/watch-change';
 
@@ -88,6 +91,8 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
   // The project tsconfig is resolved from the directory Vite is launched from, the one of a library from its folder.
   const tsConfig = loadTsConfig(options.library ? resolve(options.library.root) : process.cwd());
   const libraries = resolveWorkspaceLibraries(options.library ? [options.library] : options.libraries, process.cwd());
+  // A build holding every locale is made for none
+  const localeBuild = options.i18n?.mode === undefined ? options.i18n : undefined;
   let logger: Logger | undefined;
 
   const logError = (error: unknown, prefix: string): void => {
@@ -111,7 +116,13 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
     ssr: options.ssr,
     libraries,
     library: options.library && Object.assign({ dependencies: options.library.dependencies }, libraries![0]),
+    // The libraries are built with the extensions of the workspace, listed once for all of them
+    compilerExtensionNames: options.library?.compilerExtensions ?? options.compilerExtensions ?? [],
+    // The ones of a build holding every locale come with its catalogs, once the `config` hook read them
+    extensionOptions: options.i18n && { [I18N_EXTENSION_NAME]: localeBuild ?? {} },
+    i18n: localeBuild,
     staticReport: options.staticReport ?? false,
+    devtools: options.devtools,
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),
     logError,
@@ -123,13 +134,15 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin {
 
   return {
     name: 'xaendar',
-    config: createConfigHook(state),
+    config: createConfigHook(state, options.i18n),
     configEnvironment: createConfigEnvironmentHook(),
     configResolved: createConfigResolvedHook(state),
     buildStart: createBuildStartHook(state),
-    resolveId: createResolveIdHook(),
+    resolveId: createResolveIdHook(state),
     load: createLoadHook(state),
     transform: createTransformHook(state),
+    transformIndexHtml: createTransformIndexHtmlHook(state),
+    generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
     buildEnd: createBuildEndHook(state),
     watchChange: createWatchChangeHook(state),
     hotUpdate: createHotUpdateHook(state),

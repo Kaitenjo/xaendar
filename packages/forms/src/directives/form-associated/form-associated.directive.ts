@@ -1,6 +1,6 @@
 import { CustomDirective, Directive } from '@xaendar/core';
-import type { ReadonlySignal } from '@xaendar/core/signals';
-import { signal, untracked } from '@xaendar/core/signals';
+import type { ReadonlySignal } from '@xaendar/reactivity';
+import { signal, untracked } from '@xaendar/reactivity';
 import type { FormError } from '../../types/form-error.type';
 import type { FormValidator } from '../../types/form-validator.type';
 import type { FormValueSource } from '../../types/form-value-source.type';

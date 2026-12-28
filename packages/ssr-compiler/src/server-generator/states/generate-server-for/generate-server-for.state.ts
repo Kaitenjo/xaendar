@@ -44,7 +44,7 @@ export function generateServerFor(node: ForNode, parent: ServerParent, index: st
   const iterable = resolveExpression(node.iterableExpression, generatorContext, SERVER_RESOLVE_OPTIONS).expression;
   // Only the variables the body reads are created for each item, as the client does
   const context = new GeneratorContext(generatorContext);
-  const read = getReadForVariables(node);
+  const read = getReadForVariables(node, generatorContext.registry);
   const ids = new Array<number>(read.length);
   for (let i = 0; i < read.length; i++) {
     const variable = read[i];

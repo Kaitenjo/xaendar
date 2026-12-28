@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../../compile/compile';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
 import { Lexer } from '../../lexer/lexer';
 import type { TemplateFormatOptions } from '../../types/template-format-options.type';
 import { formatTemplate } from './template-format.utils';
@@ -1023,3 +1024,32 @@ describe('formatTemplate', () => {
     });
   });
 });
+
+describe('formatTemplate with a block of an extension holding only its branches', () => {
+  const noop = () => [];
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'pick', body: 'branches', branches: [{ keyword: 'case', parameters: 'required', repeatable: true }, { keyword: 'few' }, { keyword: 'rest' }] }] },
+    typeCheck: { pick: noop },
+    clientGenerator: { pick: async () => undefined }
+  }]);
+
+  it('writes its branches one per line, indented, as the cases of a @switch', () => {
+    const formatted = lines('<p>', '  @pick (n, \'a\') {', '    @case (0) {none}', '    @few {', '      <b>x</b>', '    }', '    @rest {many}', '  }', '</p>');
+
+    expect(formatTemplate('<p>@pick(  n, \'a\' ){@case(0){none}@few{<b>x</b>}@rest{many}}</p>', options, registry)).toBe(formatted);
+    expect(formatTemplate(formatted, options, registry)).toBe(formatted);
+  });
+
+  it('writes the comments between the branches where they are', () => {
+    const formatted = lines('@pick (n) {', '  <!-- a -->', '  @case (0) { none } <!-- b -->', '  @rest { many } <!-- end -->', '}');
+
+    expect(formatTemplate('@pick (n) { <!-- a --> @case (0) { none } <!-- b --> @rest { many } <!-- end --> }', options, registry)).toBe(formatted);
+  });
+
+  it('leaves a template as it is written when the block holds anything else', () => {
+    expect(formatTemplate('@pick (n) { text }', options, registry)).toBeUndefined();
+  });
+});
+

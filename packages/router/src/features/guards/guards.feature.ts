@@ -13,6 +13,7 @@ import { sameList, sameRecord } from '../../utils/equality/equality.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
 import { firstValues } from '../../utils/query/query.utils';
+import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { decidedByServer, toTransfer, TRANSFER_KEY } from '../../utils/server-transfer/server-transfer.utils';
 
 /**
@@ -75,6 +76,30 @@ function sharedRecords(match: RouteMatch, from: RouterState): number {
 }
 
 /**
+ * Counts the routes a match shares with the page shown whose parameters are the same, from the root: the ones of their
+ * segments and of their parents', the rest a `**` matches included.
+ *
+ * @param match - The match.
+ * @param from - The page shown.
+ * @param shared - How many routes they share (see {@link sharedRecords}).
+ * @returns How many.
+ */
+function keptRecords(match: RouteMatch, from: RouterState, shared: number): number {
+  const { records, params } = match;
+  const previous = from.match.params;
+  for (let i = 0; i < shared; i++) {
+    for (const segment of records[i].segments) {
+      const name = segment.charCodeAt(0) === 58 /* : */ ? segment.slice(1) : segment;
+      if ((name !== segment || segment === '**') && params[name] !== previous[name]) {
+        return i;
+      }
+    }
+  }
+
+  return shared;
+}
+
+/**
  * Extends the router with the guards, the redirects and the preloads of its routes.
  *
  * @param Base - The class of the router.
@@ -116,7 +141,7 @@ function guarded(Base: typeof Router): typeof Router {
         const run = this._run('push', false, new AbortController().signal);
         const context = this._context(run, url, path, undefined);
         const match = matchGuarded(this._records, path) as RouteMatch;
-        const first = sharedRecords(match, from);
+        const first = keptRecords(match, from, sharedRecords(match, from));
         let values: MaybeAsync<Preloaded>;
         try {
           values = this._preload(run, match, first, url.search, record => context(record, match.params, match.records));
@@ -225,7 +250,7 @@ function guarded(Base: typeof Router): typeof Router {
       if (result !== BLOCKED && result.redirected) {
         page.status ??= run.status ?? 302;
         // a redirect out of the application, which only a guard asks for, keeps its origin
-        page.location ??= result.external ? result.url.href : `${result.url.pathname}${result.url.search}${result.url.hash}`;
+        page.location ??= result.external ? result.url.href : relativeHref(result.url);
         return undefined;
       }
 
@@ -511,8 +536,8 @@ function guarded(Base: typeof Router): typeof Router {
 
     /**
      * Calls the guards of a navigation to an URL: the `canMatch` ones of the routes its path reaches, the `canDeactivate`
-     * ones of the routes it leaves (the innermost first), then the `canActivate` ones of the routes it enters (the
-     * outermost first), following the redirects. None for a change of the query or the fragment alone, which runs only the preloads of the
+     * ones of the routes it leaves (the innermost first), then the `canActivate` ones of the routes it enters, or keeps
+     * with other parameters, and of the ones below (the outermost first), following the redirects. None for a change of the query or the fragment alone, which runs only the preloads of the
      * routes whose `preloadOn` names what changed.
      *
      * @param run - The guarding.
@@ -523,7 +548,7 @@ function guarded(Base: typeof Router): typeof Router {
      * @throws What a `canDeactivate` guard throws, and what a route throws when none of its routes nor the options give
      *   an `errorComponent`.
      */
-    protected _decide(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
+    protected override _decide(run: Run, url: URL, data: unknown): MaybeAsync<Allowed | typeof BLOCKED> {
       return rescue(() => this._guard(run, url, data), (error): Allowed => {
         if (!(error instanceof Blamed)) {
           throw error;
@@ -683,6 +708,8 @@ function guarded(Base: typeof Router): typeof Router {
         const { records, params } = match;
         const previous = from.match.records;
         const first = run.force ? 0 : sharedRecords(match, from);
+        // a guard answered for the parameters it was given: a route kept with others is entered again
+        const kept = keptRecords(match, from, first);
 
         const checks: (() => MaybeAsync<GuardResult>)[] = [];
         for (let i = previous.length - 1; i >= first; i--) {
@@ -706,7 +733,7 @@ function guarded(Base: typeof Router): typeof Router {
           }
         }
 
-        for (let i = first; i < records.length; i++) {
+        for (let i = kept; i < records.length; i++) {
           const record = records[i];
           for (const guard of record.canActivate) {
             checks.push(() => blame(record, params, () => this._call('canActivate', record, shown, () => guard(context(record, params, records)))));
@@ -715,7 +742,7 @@ function guarded(Base: typeof Router): typeof Router {
 
         return andThen(this._sequence(checks, run.signal), answer => {
           if (answer === true) {
-            const preload = (): MaybeAsync<Preloaded> => this._preload(run, match, first, url.search, (record: RouteRecord) => context(record, params, records));
+            const preload = (): MaybeAsync<Preloaded> => this._preload(run, match, kept, url.search, (record: RouteRecord) => context(record, params, records));
             // what `prefetch()` preloaded for this URL from this page, unless the navigation carries what the preloads
             // would read (its data) or asks for them again (`force`, a reload)
             const key = path + url.search;
@@ -762,7 +789,7 @@ function guarded(Base: typeof Router): typeof Router {
      *
      * @param run - The guarding.
      * @param match - The match.
-     * @param first - The index of the first record entered.
+     * @param first - The index of the first record entered, or kept with other parameters.
      * @param search - The query of the destination.
      * @param context - Makes the context of the preloads of a record.
      * @returns The values preloaded by record: at once when none runs or all answer at once, else a promise.
@@ -773,25 +800,16 @@ function guarded(Base: typeof Router): typeof Router {
       const pending: Promise<unknown>[] = [];
       // what each route preloading gives the ones below it: its values, and what they still wait for
       const above: { readonly values: Readonly<Record<string, unknown>>, readonly waited: Promise<unknown>[] }[] = [];
-      // the parameters of a route are the ones of its segments and of its parents'
-      let kept = true;
       // a route preloading again makes the ones below it preload again: their values may derive from its own
       let fresh = false;
       try {
         match.records.forEach((record, index) => {
-          for (const segment of record.segments) {
-            if (segment.charCodeAt(0) === 58 /* : */) {
-              const name = segment.slice(1);
-              kept &&= match.params[name] === from.match.params[name];
-            }
-          }
-
           if (!record.preload.length) {
             return;
           }
 
           const previous = from.preloads.get(record);
-          if (previous && index < first && kept && !queryChanged(record, from.search, search)) {
+          if (previous && index < first && !queryChanged(record, from.search, search)) {
             preloads.set(record, previous);
             above.push({ values: previous, waited: [] });
             return;

@@ -1,3 +1,4 @@
+import { getNodeScopes } from '../../../extension/utils/node-scopes/node-scopes.utils';
 import type { ASTNode } from '../../types/ast.type';
 import { ASTNodeType } from '../../types/node.enum';
 import type { ConditionalBindingBranchNode } from '../../types/nodes/conditional-binding-branch-node.type';
@@ -60,6 +61,19 @@ function findNodeEvent(node: ASTNode): EventNode | undefined {
       return findEvent(node.children)
         ?? (node.loading ? findEvent(node.loading.children) : undefined)
         ?? (node.error ? findEvent(node.error.children) : undefined);
+
+    // What a node of an extension holds is the one it gives, without the extensions of the compilation: the generic shape
+    case ASTNodeType.Extension: {
+      const { scopes } = getNodeScopes(node);
+      for (let i = 0; i < scopes.length; i++) {
+        const event = findEvent(scopes[i].nodes);
+        if (event) {
+          return event;
+        }
+      }
+
+      return undefined;
+    }
 
     default:
       // Texts, interpolations, imports, @render and @let declare no listener

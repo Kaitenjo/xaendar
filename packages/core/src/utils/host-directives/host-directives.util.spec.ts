@@ -395,7 +395,7 @@ describe('_createHostDirectives', () => {
     });
 
     it('bind the input to an expression, written again when a signal it reads changes', async () => {
-      const { signal } = await import('../../signals/signal/signal');
+      const { signal } = await import('@xaendar/reactivity');
       const element = create([{ directive: TooltipDirective, properties: [{ name: 'text', alias: 'label' }] }]);
       const context = _scope(null, EMPTY_LAYOUT);
       const source = signal('a');

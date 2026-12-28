@@ -1,0 +1,243 @@
+import type { WorkerConfig } from '../types/worker-config.type';
+import type { WorkerScope } from '../types/worker-scope.type';
+
+/**
+ * What the names of the caches start with, followed by the path of the application and the version: several applications, or
+ * one for each language, share the caches of an origin.
+ */
+const PREFIX = 'pwa';
+
+/**
+ * The entry of a cache listing the hash of each file it holds, by URL.
+ */
+const LIST = 'pwa-files';
+
+/**
+ * How the files are looked up: a server answering with `Vary` tells how it negotiates, not another content.
+ */
+const MATCH: CacheQueryOptions = { ignoreVary: true };
+
+/**
+ * Runs the service worker the plugin writes: it stores the files of a version when it is installed, answers with them, and
+ * keeps the ones of the version before it for the pages opened with it. It takes over at once, since those pages find their
+ * files: they are told of the new version (see `registerServiceWorker`) and choose when to load it.
+ *
+ * Only the pages and the files of the build are answered: the requests of the application for its data are left alone.
+ *
+ * @param scope - The global scope of the worker.
+ * @param config - What the build tells about its version.
+ */
+export function runServiceWorker(scope: WorkerScope, { version, files: hashes, assets, pages, offline, serverPaths }: WorkerConfig): void {
+  const { caches } = scope;
+  const base = new URL('.', scope.location.href).href;
+  const prefix = cachePrefix(base);
+  const name = `${prefix}${version}`;
+  const listUrl = new URL(LIST, base).href;
+  const files = new Map(Object.entries(hashes).map(([url, hash]) => [new URL(url, base).href, hash]));
+  const assetsUrl = assets && new URL(assets, base).href;
+  const offlineUrl = offline && new URL(offline, base).href;
+  const patterns = serverPaths.map(pattern => new RegExp(pattern));
+
+  /**
+   * Lists the caches of the other versions, from the oldest.
+   *
+   * @returns Their names.
+   */
+  const listOthers = async (): Promise<string[]> => (await caches.keys()).filter(key => key.startsWith(prefix) && key !== name);
+
+  /**
+   * Reads a file of this version.
+   *
+   * @param url - Its URL.
+   * @returns The file, `undefined` when the browser removed it.
+   */
+  const read = async (url: string): Promise<Response | undefined> => (await caches.open(name)).match(url, MATCH);
+
+  /**
+   * Finds the page of the application a URL shows: the file of its own, else the `index.html` of the closest folder, since a build may
+   * hold several (`it/index.html`, one for each language).
+   *
+   * @param url - The URL, without its query.
+   * @returns The URL of the page, the root of the application when no folder above has one.
+   */
+  const findPage = (url: string): string => {
+    if (files.has(url)) {
+      return url;
+    }
+
+    let folder = url.replace(/\/?$/, '/');
+    while (folder.length > base.length && !files.has(folder)) {
+      folder = new URL('..', folder).href;
+    }
+
+    return folder;
+  };
+
+  /**
+   * Finds the page an application with none at its root opens at, when the server, which would tell, cannot be reached: the one of
+   * a language of the user, else the first.
+   *
+   * @returns The URL of the page.
+   */
+  const findHome = (): string => {
+    const folders = Array.from(files.keys()).filter(url => url.endsWith('/'));
+    const languages = scope.navigator.languages.flatMap(language => [language, language.split('-')[0]]).map(language => new URL(`${language}/`, base).href);
+    return languages.find(url => files.has(url)) ?? folders[0];
+  };
+
+  /**
+   * Stores the files of this version: the ones the version before it has are copied, the others downloaded.
+   */
+  const install = async (): Promise<void> => {
+    const previous = (await listOthers()).at(-1);
+    const old = previous === undefined ? undefined : await caches.open(previous);
+    const known: Record<string, string> = await (await old?.match(listUrl))?.json() ?? {};
+    // What an installation interrupted left
+    await caches.delete(name);
+    const cache = await caches.open(name);
+    try {
+      await Promise.all(Array.from(files, async ([url, hash]) => {
+        const copy = known[url] === hash ? await old!.match(url, MATCH) : undefined;
+        await cache.put(url, copy ?? await download(scope, url));
+      }));
+      await cache.put(listUrl, Response.json(Object.fromEntries(files)));
+    } catch (error) {
+      await caches.delete(name);
+      throw error;
+    }
+
+    await scope.skipWaiting();
+  };
+
+  /**
+   * Removes the versions before the previous one, then takes over the pages.
+   */
+  const activate = async (): Promise<void> => {
+    await Promise.all((await listOthers()).slice(0, -1).map(key => caches.delete(key)));
+    const { navigationPreload } = scope.registration;
+    // The page is asked for while the worker starts, when it only passes it on
+    await (offlineUrl ? navigationPreload?.enable() : navigationPreload?.disable());
+    await scope.clients.claim();
+  };
+
+  scope.addEventListener('install', event => event.waitUntil(install()));
+  scope.addEventListener('activate', event => event.waitUntil(activate()));
+  scope.addEventListener('message', ({ data, ports }) => {
+    if (data?.type === 'pwa:has') {
+      ports[0].postMessage((data.scripts as string[]).every(url => files.has(url)));
+    }
+  });
+  scope.addEventListener('fetch', event => {
+    const { request } = event;
+    if (request.method !== 'GET') {
+      return;
+    }
+
+    const { origin, pathname, search } = new URL(request.url);
+    const url = `${origin}${pathname}`;
+    if (request.mode === 'navigate') {
+      if (pages === 'network') {
+        if (offlineUrl) {
+          event.respondWith((async () => {
+            try {
+              return await event.preloadResponse ?? await scope.fetch(request);
+            } catch (error) {
+              return await read(offlineUrl) ?? Promise.reject(error);
+            }
+          })());
+        }
+
+        return;
+      }
+
+      const path = url.slice(base.length).replace(/\/$/, '');
+      if (patterns.some(pattern => pattern.test(path))) {
+        return;
+      }
+
+      const file = findPage(url);
+      event.respondWith((async () => {
+        // A path like the one of a file (`report.pdf`) may be one the build does not know
+        if (!files.has(file) || (file !== url && /\.[^/]*$/.test(path))) {
+          try {
+            return await scope.fetch(request);
+          } catch {
+            // Without the network it is a page of the application
+            if (!files.has(file)) {
+              return Response.redirect(findHome());
+            }
+          }
+        }
+
+        return await read(file) ?? scope.fetch(request);
+      })());
+      return;
+    }
+
+    // A part of a file (a video) is no answer to store nor one the stored file is
+    if (search || request.headers.has('range')) {
+      return;
+    }
+
+    if (files.has(url)) {
+      event.respondWith((async () => await read(url) ?? scope.fetch(request))());
+    } else if (assetsUrl && url.startsWith(assetsUrl)) {
+      event.respondWith((async () => {
+        const previous = (await listOthers()).at(-1);
+        return await (previous === undefined ? undefined : (await caches.open(previous)).match(url, MATCH)) ?? scope.fetch(request);
+      })());
+    }
+  });
+}
+
+/**
+ * Runs the service worker of an application giving it up: it removes what the ones before it stored, then itself. The pages opened
+ * with them are told of a new version, which they load from the server.
+ *
+ * @param scope - The global scope of the worker.
+ */
+export function removeServiceWorker(scope: WorkerScope): void {
+  const { caches } = scope;
+  const prefix = cachePrefix(new URL('.', scope.location.href).href);
+  scope.addEventListener('install', event => event.waitUntil(scope.skipWaiting()));
+  scope.addEventListener('activate', event => event.waitUntil((async () => {
+    await Promise.all((await caches.keys()).filter(key => key.startsWith(prefix)).map(key => caches.delete(key)));
+    await scope.registration.unregister();
+  })()));
+  scope.addEventListener('message', ({ data, ports }) => {
+    if (data?.type === 'pwa:has') {
+      ports[0].postMessage(false);
+    }
+  });
+}
+
+/**
+ * Gives what the names of the caches of an application start with.
+ *
+ * @param base - The URL of the application.
+ * @returns The start of the names, its path between separators: `/` is not the start of `/it/`.
+ */
+function cachePrefix(base: string): string {
+  return `${PREFIX}|${new URL(base).pathname}|`;
+}
+
+/**
+ * Downloads a file of the build.
+ *
+ * @param scope - The global scope of the worker.
+ * @param url - The URL of the file.
+ * @returns The answer, to be stored.
+ * @throws When the server does not have the file, so that the version is not installed: the browser tries again later, and the one
+ *   before it goes on.
+ */
+async function download(scope: WorkerScope, url: string): Promise<Response> {
+  const response = await scope.fetch(url, { cache: 'no-cache' });
+  // Servers answering every missing path with the index.html of the application say 200
+  const isPage = response.headers.get('content-type')?.includes('text/html');
+  if (!response.ok || (isPage && !/(?:\/|\.html)$/.test(url))) {
+    throw new Error(`Cannot store ${url}: the server answered ${response.status}${isPage ? ' with a page' : ''}.`);
+  }
+
+  // A page cannot be answered with a response that followed a redirect (/offline.html to /offline)
+  return response.redirected ? new Response(response.body, { headers: response.headers }) : response;
+}

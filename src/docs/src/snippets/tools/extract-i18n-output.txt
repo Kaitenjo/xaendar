@@ -1,0 +1,5 @@
+$ xd extract-i18n
+locale/messages.it.json: warning: No translation of "home.title": Hello, {user_name}!
+2 messages in 1 templates and 0 modules
+Wrote locale/messages.en.json
+it: 1 translated, 1 missing, 0 invalid, 0 unused

@@ -1,0 +1,13 @@
+{
+  "type": "feature",
+  "packages": [
+    "ssr",
+    "core",
+    "common",
+    "http",
+    "build-tools",
+    "cli"
+  ],
+  "en": "A page rendered on the server can be sent before its slow data are ready: give `stream: true` to a `resource()` or an `httpResource()` listed in an `@await` and render the page with `renderToStream()`. The page leaves at once with the `@loading`, and the content follows in the same response, shown before the scripts load and hydrated without loading anything again. The projects of `xd new --ssr` and `xd start` stream already; in an existing project use `renderToStream()` in `entry-server.ts` and `streamPageTemplate()` of `@xaendar/common` in `server.ts`.",
+  "it": "Una pagina renderizzata sul server può essere inviata prima che i suoi dati lenti siano pronti: dai `stream: true` a una `resource()` o a una `httpResource()` elencata in un `@await` e renderizza la pagina con `renderToStream()`. La pagina parte subito con il `@loading`, e il contenuto segue nella stessa risposta, mostrato prima che si carichino gli script e idratato senza caricare di nuovo niente. I progetti di `xd new --ssr` e `xd start` lo fanno già; in un progetto esistente usa `renderToStream()` in `entry-server.ts` e `streamPageTemplate()` di `@xaendar/common` in `server.ts`."
+}

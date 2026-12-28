@@ -1,6 +1,6 @@
 # `@xaendar/http`
 
-HTTP for Xaendar: `httpResource`, a `resource()` fetching a request, and `HttpClient`, with interceptors given through `@xaendar/di`. A browser package, peer of `@xaendar/core` and `@xaendar/di`. `npm install @xaendar/http`.
+HTTP for Xaendar: `httpResource`, a `resource()` fetching a request, and `HttpClient`, with interceptors given through `@xaendar/di`. A browser package, peer of `@xaendar/di` and `@xaendar/reactivity`: it needs no Xaendar component. `npm install @xaendar/http`.
 
 ### httpResource (function)
 
@@ -16,11 +16,13 @@ export class UserCardComponent extends CustomElement {
   @Property.required() public accessor userId!: InputSignal<string>;
   public readonly query = signal('');
 
-  public readonly user = httpResource<User>(() => `api/users/${this.userId()}`, { owner: this });
+  public readonly user = httpResource<User>(() => `api/users/${encodeURIComponent(this.userId())}`, { owner: this });
   public readonly results = httpResource<Product[]>(() => this.query() ? { url: 'api/search', params: { q: this.query() } } : undefined, { owner: this, defaultValue: [] });
   public readonly notes = httpResource(() => 'notes.txt', { owner: this, parse: response => response.text() });
 }
 ```
+
+A text in the path of a URL goes through `encodeURIComponent()` (or in `params`): the parameters of a route are decoded and written by whoever made the link, so `../admin` would reach another address of the API with the cookies of the user.
 
 ```html
 @await (user) {
@@ -39,6 +41,7 @@ Options (`HttpResourceOptions<V>`):
 - `defaultValue`: the value while it has none.
 - `parse` (`(response: Response) => V | PromiseLike<V>`): reads text, a `Blob`, or checks the JSON with a schema.
 - `transfer` (`boolean`): whether the value of a `GET` the server loaded is written into the page under `http:GET <url as written, query included>` (followed by `#` and a digest of its `credentials` and headers when it gives some, which change the response: never their values, which may be secrets), so the browser does not load it again while the component hydrates. Default `true` without `parse`, `false` with one (its value may be what the page cannot carry: a `Blob`, an instance of a class). Never for another method, nor for a request that failed (the browser loads it again), nor for one carrying credentials of the user (the `Cookie` header forwarded, an `Authorization` an interceptor added) or one the browser sends cookies the server could not give (`credentials: 'include'`; with a cookie on the page, any request not `omit` when the server does not know the origin the browser loads the page from: no `ssr.origin`, `withServerOrigin()` alone included, so give `ssr.origin` to transfer them) unless `transfer: true` is given explicitly. The server sees only the credentials it holds: a token only the browser has (storage), which an interceptor adds there alone, leaves the server's request a guest's, whose value the browser adopts: give such a resource `transfer: false`.
+- `stream` (`boolean`): as for `resource()`, a page of `renderToStream()` does not wait for the response, whose `@await` follows the page. Only for a value that is transferred: a method other than `GET`, or `parse` without `transfer: true`, is waited for, and a request carrying the user's cookies needs `transfer: true` or the browser sends it again.
 
 ### HttpRequest (type)
 

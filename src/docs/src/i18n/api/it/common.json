@@ -161,6 +161,43 @@
       }
     }
   },
+  "negotiateLocale": {
+    "summary": "Sceglie la lingua da servire dall’header <code>Accept-Language</code> di una richiesta, tra quelle in cui un sito è compilato.",
+    "description": "<p>L’header viene letto come lo manda un browser: un elenco di tag di lingua, ciascuno con una qualità da <code>0</code> a <code>1</code> (<code>1</code> se non ne ha), dove <code>0</code> significa che la lingua è rifiutata. Il risultato è la prima di <code>locales</code> che corrisponde a un tag, provando i tag per qualità, dalla più alta, e nell’ordine dell’header a parità di qualità:</p><ul><li>un tag corrisponde alla lingua scritta allo stesso modo, senza distinguere maiuscole e con <code>_</code> letto come <code>-</code>, prima di una lingua dello stesso idioma (<code>pt-PT</code> dà <code>pt-BR</code> se è l’unica compilata);</li><li>poi la prima lingua dello stesso idioma, qualunque sia la regione o la scrittura (<code>zh-Hant</code> dà <code>zh</code>);</li><li><code>*</code> dà <code>fallback</code>, e così un header mancante o vuoto, tag che non sono nessuna delle lingue e qualità non valide, che vengono saltati;</li><li>vengono letti al massimo i primi 64 tag.</li></ul><p>Lo usano il server generato da <code>xd new --ssr --i18n</code> e <code>xd preview</code> per reindirizzare <code>/</code> a <code>/&lt;locale&gt;/</code>.</p>",
+    "usage": {
+      "redirecting": {
+        "title": "Reindirizzare la radice a una lingua",
+        "body": "<p>La risposta dipende dall’header, quindi porta <code>Vary: Accept-Language</code>.</p>"
+      }
+    }
+  },
+  "matchLocale": {
+    "summary": "Trova la lingua di un sito che risponde a un tag di lingua.",
+    "description": "<p>Quella scritta allo stesso modo, in qualsiasi caso e con <code>_</code> letto come <code>-</code>, altrimenti la prima della stessa lingua, qualunque sia la regione. È la regola di <a href=\"/it/reference/api/common/negotiateLocale\"><code>negotiateLocale()</code></a> per un tag invece che per un header: usala per il valore di un cookie o di un’impostazione.</p>",
+    "members": {
+      "tag": "<p>La lingua chiesta, un tag BCP 47.</p>",
+      "locales": "<p>Le lingue del sito.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "Cercare un tag",
+        "body": "<p><code>undefined</code> quando il sito non ha quella lingua: la lingua predefinita la scegli tu.</p>"
+      }
+    }
+  },
+  "getTextDirection": {
+    "summary": "Dice in quale direzione si scrive una lingua.",
+    "description": "<p>Per il <code>dir</code> di un documento: <code>rtl</code> per arabo, ebraico, persiano e le altre scritte da destra a sinistra. Lancia un <code>RangeError</code> per ciò che non è un tag di lingua.</p>",
+    "members": {
+      "tag": "<p>La lingua, un tag BCP 47.</p>"
+    },
+    "usage": {
+      "matching": {
+        "title": "La direzione di una lingua",
+        "body": "<p>La regione non la cambia; la scrittura indicata nel tag sì.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Restituisce il percorso di un URL, o del target di una richiesta HTTP, con la sua query string: risolto rispetto a qualsiasi base, resta sull’origine della base.",
     "description": "<p>Un URL che inizia con barre o barre rovesciate è un percorso, il cui primo segmento non viene mai letto come host: <code>//evil.com/x</code> dà <code>/evil.com/x</code>. Ogni altro URL viene analizzato come lo analizza il browser:</p><ul><li>l’origine e il frammento vengono scartati;</li><li>le tabulazioni e gli a capo vengono rimossi;</li><li>le barre rovesciate vengono lette come barre;</li><li>i segmenti con i punti vengono risolti.</li></ul><p>Il risultato inizia sempre con una sola barra, perché un percorso che inizia con <code>//</code> verrebbe letto come un URL di un’altra origine, e un URL che non si può analizzare dà <code>/</code>. I server del rendering lato server danno così a <code>render(url)</code> il percorso di ogni richiesta.</p>",
@@ -173,7 +210,7 @@
   },
   "RenderedPage": {
     "summary": "Una pagina renderizzata da un server: il suo HTML, con lo status della risposta, l'URL verso cui reindirizza, il suo titolo, la sua lingua e i link e i meta del suo head.",
-    "description": "<p>La restituisce <code>render(url, request)</code> dell'entry server di un'applicazione, oppure il solo HTML come stringa, cioè una pagina che risponde 200. <code>renderPage</code> di <code>@xaendar/ssr</code> la costruisce da ciò che la pagina imposta mentre viene renderizzata, router compreso:</p><ul><li><code>html</code>: scritto al posto dell'outlet del template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: lo status della risposta, 200 se omesso;</li><li><code>location</code>: l'URL verso cui va un reindirizzamento (uno status da 300 a 399), inviato come header <code>Location</code>;</li><li><code>headers</code>: header della risposta, per nome, inviati con la pagina o il reindirizzamento (vincono il <code>Content-Type</code> e il <code>Location</code> del server); ogni <code>Set-Cookie</code> a sé, in un array, l’unico nome ripetuto; <code>xd prerender</code> li registra, senza <code>Set-Cookie</code>, per il server dell’applicazione;</li><li><code>title</code>: scritto al posto del <code>&lt;title&gt;</code> del template;</li><li><code>lang</code>: scritto come <code>lang</code> dell'<code>&lt;html&gt;</code> del template;</li><li><code>dir</code>: scritto come <code>dir</code> dell'<code>&lt;html&gt;</code> del template;</li><li><code>links</code>: ognuno, un <a href=\"/it/reference/api/common/PageLink\"><code>PageLink</code></a>, al posto degli elementi <code>&lt;link&gt;</code> del template con lo stesso <code>rel</code> e <code>hreflang</code>;</li><li><code>meta</code>: ognuno, un <a href=\"/it/reference/api/common/PageMeta\"><code>PageMeta</code></a>, al posto degli elementi <code>&lt;meta&gt;</code> del template con lo stesso <code>name</code> o <code>property</code>.;</li><li><code>jsonLd</code>: i dati strutturati della pagina, ogni valore scritto come <code>&lt;script type=\"application/ld+json\"&gt;</code> al posto di quelli dell’head del template.</li></ul><p>La leggono il dev server, il <code>server.ts</code> generato da <code>xd new --ssr</code> e <code>xd prerender</code>.</p>"
+    "description": "<p>La restituisce <code>render(url, request)</code> dell'entry server di un'applicazione, oppure il solo HTML come stringa, cioè una pagina che risponde 200. <code>renderPage</code> di <code>@xaendar/ssr</code> la costruisce da ciò che la pagina imposta mentre viene renderizzata, router compreso:</p><ul><li><code>html</code>: scritto al posto dell'outlet del template, <code>&lt;!--xd-ssr--&gt;</code>;</li><li><code>status</code>: lo status della risposta, 200 se omesso;</li><li><code>location</code>: l'URL verso cui va un reindirizzamento (uno status da 300 a 399), inviato come header <code>Location</code>;</li><li><code>headers</code>: header della risposta, per nome, inviati con la pagina o il reindirizzamento (vincono il <code>Content-Type</code> e il <code>Location</code> del server); ogni <code>Set-Cookie</code> a sé, in un array, l’unico nome ripetuto; <code>xd prerender</code> li registra, senza <code>Set-Cookie</code>, per il server dell’applicazione;</li><li><code>title</code>: scritto al posto del <code>&lt;title&gt;</code> del template;</li><li><code>lang</code>: scritto come <code>lang</code> dell'<code>&lt;html&gt;</code> del template;</li><li><code>dir</code>: scritto come <code>dir</code> dell'<code>&lt;html&gt;</code> del template;</li><li><code>links</code>: ognuno, un <a href=\"/it/reference/api/common/PageLink\"><code>PageLink</code></a>, al posto degli elementi <code>&lt;link&gt;</code> del template con lo stesso <code>rel</code> e <code>hreflang</code>;</li><li><code>meta</code>: ognuno, un <a href=\"/it/reference/api/common/PageMeta\"><code>PageMeta</code></a>, al posto degli elementi <code>&lt;meta&gt;</code> del template con lo stesso <code>name</code> o <code>property</code>.;</li><li><code>jsonLd</code>: i dati strutturati della pagina, ogni valore scritto come <code>&lt;script type=\"application/ld+json\"&gt;</code> al posto di quelli dell’head del template.</li><li><code>stream</code>: le parti che seguono l’HTML, quando <code>renderToStream</code> di <code>@xaendar/ssr</code> renderizza una pagina che attende dei dati: le invia <a href=\"/it/reference/api/common/streamPageTemplate\"><code>streamPageTemplate()</code></a>, e un server che le ignora lascia quei dati al browser.</li></ul><p>La leggono il dev server, il <code>server.ts</code> generato da <code>xd new --ssr</code> e <code>xd prerender</code>.</p>"
   },
   "PageLink": {
     "summary": "Un <code>&lt;link&gt;</code> dell'head di una pagina: sostituisce i link del template con lo stesso <code>rel</code> e <code>hreflang</code>.",
@@ -210,7 +247,7 @@
   },
   "toPageRequest": {
     "summary": "Crea la <code>Request</code> Fetch di una pagina renderizzata da un server Node, dal suo path e dagli header della richiesta ricevuta.",
-    "description": "<p>Una <code>GET</code> senza body sull'host indicato dal client (il suo header <code>Host</code>, in HTTP/2 il suo <code>:authority</code>, <code>localhost</code> se manca o non è un host), su <code>https:</code> quando <code>secure</code> dice che la connessione è cifrata (<code>request.socket.encrypted</code>, per default il suo <code>:scheme</code> di HTTP/2), altrimenti <code>http:</code>: un server dietro un proxy legge <code>x-forwarded-proto</code> dagli header. Un header ripetuto tiene ogni valore, gli pseudo-header di HTTP/2 sono esclusi dagli header. Il <code>server.ts</code> scritto da <code>xd new --ssr</code> e il dev server la passano a <code>render(url, request)</code>, così le guard e i preload di <code>@xaendar/router</code> leggono i cookie e gli header della richiesta. L'host arriva dal client: non costruirci mai un link di cui fidarsi.</p>"
+    "description": "<p>Una <code>GET</code> senza body sull'host indicato dal client (il suo header <code>Host</code>, in HTTP/2 il suo <code>:authority</code>, <code>localhost</code> se manca o non è un host), su <code>https:</code> quando <code>secure</code> dice che la connessione è cifrata (<code>request.socket.encrypted</code>, per default il suo <code>:scheme</code> di HTTP/2), altrimenti <code>http:</code>: un server dietro un proxy legge <code>x-forwarded-proto</code> dagli header. Un header ripetuto tiene ogni valore, gli pseudo-header di HTTP/2 sono esclusi dagli header. Il <code>server.ts</code> scritto da <code>xd new --ssr</code> e il dev server la passano a <code>render(url, request)</code>, così le guard e i preload di <code>@xaendar/router</code> leggono i cookie e gli header della richiesta. L'host arriva dal client: non costruirci mai un link di cui fidarsi. Il signal, annullato quando il visitatore se ne va (<code>response.once('close', …)</code>), diventa quello della richiesta: <code>renderPage()</code> abbandona allora la pagina e annulla le sue richieste.</p>"
   },
   "isRedirectPage": {
     "summary": "Dice se una pagina reindirizza: il suo status va da 300 a 399 e indica l'URL di destinazione.",
@@ -223,6 +260,29 @@
       "serving": {
         "title": "Rispondere con la pagina di render",
         "body": "<p>Un reindirizzamento risponde con il suo status e la sua <code>Location</code>, ogni altra pagina con il suo status, scritta nel template.</p>"
+      }
+    }
+  },
+  "streamPageTemplate": {
+    "summary": "Scrive una pagina nel template dell’applicazione come <code>fillPageTemplate</code>, seguita dalle sue parti man mano che sono pronte.",
+    "description": "<p>Per una pagina che dà <a href=\"/it/reference/api/ssr/renderToStream\"><code>renderToStream()</code></a> di <code>@xaendar/ssr</code>. Lo stream dà i byte del documento, in UTF-8: fino alla fine del body con la pagina al posto dell’outlet, poi ogni parte, poi la fine del documento. Una pagina senza <code>stream</code> viene scritta subito, esattamente come la scrive <a href=\"/it/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a>. Annullare lo stream, come quando il client se ne va, termina il rendering della pagina.</p><p>Con delle parti, gli script module del template vengono scritti dopo la pagina come <code>async</code>, con il preload di ogni URL dove si trovava lo script: altrimenti un browser li eseguirebbe dopo aver letto l’ultima parte. Quelli che dichiarano <code>async</code> o <code>defer</code> restano come sono: scrivi <code>defer</code> su uno script che deve attendere tutto il documento.</p>",
+    "usage": {
+      "serving": {
+        "title": "Inviare una pagina mentre viene renderizzata",
+        "body": "<p>In Node <code>Readable.fromWeb()</code> la trasforma in uno stream di Node, che <code>pipeline()</code> annulla quando il visitatore se ne va. Sulla Fetch API passala a una <code>Response</code>.</p>"
+      }
+    }
+  },
+  "getEarlyHints": {
+    "summary": "Legge, dal template di un’applicazione, i file che ogni pagina carica, come header <code>Link</code> di una risposta <code>103 Early Hints</code>.",
+    "description": "<p>Sono i fogli di stile, gli script modulo e i preload (<code>preload</code>, <code>modulepreload</code>) del template, nel loro ordine, ognuno una volta. Quelli con un URL relativo restano fuori, perché un browser li risolve rispetto all’URL della richiesta e non al <code>&lt;base href&gt;</code>, e così i fogli di stile con un <code>media</code>. Il template è lo stesso per ogni richiesta: leggili una volta, all’avvio del server.</p>",
+    "members": {
+      "template": "<p>L’HTML del template, <code>index.html</code> una volta compilato.</p>"
+    },
+    "usage": {
+      "hints": {
+        "title": "Inviare gli early hints",
+        "body": "<p>Il browser carica i file mentre il server sta ancora renderizzando la pagina. Dietro un proxy che parla HTTP/2 o HTTP/3 con il browser e inoltra il <code>103</code>; altrove vengono ignorati, o presi male da un vecchio client.</p>"
       }
     }
   },

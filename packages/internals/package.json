@@ -1,16 +1,23 @@
 {
   "name": "@xaendar/internals",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Logic shared by the Xaendar packages: not a public API, it changes with them without notice",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "internals"
+  ],
+  "homepage": "https://xaendar.eu/en/overview",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/internals"
   },
-  "description": "Logic shared by the Xaendar packages: not a public API, it changes with them without notice",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
-    "target": "browser"
+    "target": "browser",
+    "install": false
   }
 }

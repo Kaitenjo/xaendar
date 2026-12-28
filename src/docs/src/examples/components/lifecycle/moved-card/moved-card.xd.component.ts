@@ -1,6 +1,5 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { signal } from '@xaendar/core/signals';
+import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/core';
+import { signal } from '@xaendar/reactivity';
 import { CounterCardComponent } from './counter-card.xd.component';
 import { log } from './moved-card.log';
 

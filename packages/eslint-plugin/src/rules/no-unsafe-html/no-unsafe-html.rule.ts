@@ -1,0 +1,92 @@
+import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
+import { findVariable } from '@typescript-eslint/utils/ast-utils';
+import { getParserServices } from '@typescript-eslint/utils/eslint-utils';
+import type { RuleServices } from '../../types/rule-services.type';
+import { createRule } from '../../utils/create-rule/create-rule.utils';
+import { getHtmlValue } from '../../utils/html-values/html-values.utils';
+import { getXaendarImport } from '../../utils/reactive-functions/reactive-functions.utils';
+import { getConstituents, unwrap } from '../../utils/signal-types/signal-types.utils';
+
+/**
+ * The types whose values hold no HTML, or HTML that was checked.
+ */
+const SAFE_TYPES = /^(?:bigint|boolean|false|number|SafeHtml|true|TrustedHTML|-?[\d.]+)$/;
+
+/**
+ * What the name of a function giving clean HTML says: `sanitizeHtml`, `DOMPurify.sanitize`, `escapeHtml`.
+ */
+const SANITIZER = /(?:sanitize|escape)\w*$/i;
+
+/**
+ * Reports HTML the page is given as it is, written by nobody knows whom: `innerHTML` and the like, and `trustHtml`, given
+ * a value that is not a constant of the code nor the result of a sanitizer.
+ */
+export const noUnsafeHtml = createRule({
+  name: 'no-unsafe-html',
+  meta: {
+    type: 'problem',
+    docs: { description: 'Disallow writing HTML that is not constant without sanitizing it' },
+    messages: {
+      html: 'This text becomes HTML as it is: one written by a user, or read from a server, can run its code in the page. Use a template, the directive @@innerHtml, or sanitizeHtml() of @xaendar/directives.',
+      trust: 'trustHtml() leaves the text as it is, whatever it holds: give it only HTML written in the code or already checked. @@innerHtml sanitizes any other by itself.'
+    },
+    schema: []
+  },
+  defaultOptions: [],
+  create(context) {
+    const services: RuleServices = { sourceCode: context.sourceCode, types: getParserServices(context) };
+
+    /**
+     * Checks the HTML a node writes.
+     *
+     * @param node - The node.
+     */
+    const check = (node: TSESTree.AssignmentExpression | TSESTree.CallExpression): void => {
+      const trusted = node.type === AST_NODE_TYPES.CallExpression && getXaendarImport(node.callee, services) === 'trustHtml';
+      const value = trusted ? node.arguments[0] : getHtmlValue(node);
+      if (value && !isSafe(value, services)) {
+        context.report({ node: value, messageId: trusted ? 'trust' : 'html' });
+      }
+    };
+
+    return { AssignmentExpression: check, CallExpression: check };
+  }
+});
+
+/**
+ * Tells whether a text is written in the code, or cleaned by it.
+ *
+ * @param node - The expression of the text.
+ * @param services - The source and the types.
+ * @returns `false` when the text may hold anything.
+ */
+function isSafe(node: TSESTree.Node, services: RuleServices): boolean {
+  const value = unwrap(node);
+  switch (value.type) {
+    case AST_NODE_TYPES.Literal:
+      return true;
+    case AST_NODE_TYPES.TemplateLiteral:
+      return value.expressions.every(part => isSafe(part, services));
+    case AST_NODE_TYPES.BinaryExpression:
+      return isSafe(value.left, services) && isSafe(value.right, services);
+    case AST_NODE_TYPES.LogicalExpression:
+      return isSafe(value.left, services) && isSafe(value.right, services);
+    case AST_NODE_TYPES.ConditionalExpression:
+      return isSafe(value.consequent, services) && isSafe(value.alternate, services);
+    case AST_NODE_TYPES.CallExpression:
+      if (SANITIZER.test(services.sourceCode.getText(value.callee))) {
+        return true;
+      }
+
+      break;
+    case AST_NODE_TYPES.Identifier: {
+      const definition = findVariable(services.sourceCode.getScope(value), value)?.defs[0]?.node;
+      if (definition?.type === AST_NODE_TYPES.VariableDeclarator && definition.parent.kind === 'const' && definition.init && definition.id.type === AST_NODE_TYPES.Identifier && isSafe(definition.init, services)) {
+        return true;
+      }
+    }
+  }
+
+  const { program } = services.types;
+  return getConstituents(services.types.getTypeAtLocation(value)).every(type => SAFE_TYPES.test(program.getTypeChecker().typeToString(type)));
+}

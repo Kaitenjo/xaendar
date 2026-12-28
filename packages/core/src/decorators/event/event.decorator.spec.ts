@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
+import { effect, signal } from '@xaendar/reactivity';
+import { loadSignals } from '@xaendar/signals';
 import { ClassAccessorDecoratorValue } from '@xaendar/types';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { INTERNAL_EVENTS } from '../../costants';
 import { EventOptions } from '../../models';
 import { Output } from '../../models/output/output';
@@ -51,6 +53,8 @@ function lastEvent(listener: ReturnType<typeof vi.fn>): CustomEvent {
 }
 
 describe('Event decorator', () => {
+  beforeAll(() => loadSignals());
+
   it('throws for symbol names', () => {
     expect(() => setup(Symbol('clicked'))).toThrow('Symbol properties are not supported as event names');
   });
@@ -124,6 +128,24 @@ describe('Event decorator', () => {
     dispatch(5);
 
     expect(lastEvent(listener).detail).toBe(5);
+  });
+
+  it('dispatches untracked: an effect depends on the value it dispatches, not on the signals the listeners read', async () => {
+    const { dispatch, listener } = setup<number>();
+    const filter = signal(''), page = signal(1);
+    listener.mockImplementation(() => filter());
+    const dispose = effect(() => dispatch(page()));
+    expect(listener).toHaveBeenCalledOnce();
+
+    filter.set('a');
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledOnce();
+
+    page.set(2);
+    await Promise.resolve();
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(lastEvent(listener).detail).toBe(2);
+    dispose();
   });
 
   it('applies the default options', () => {

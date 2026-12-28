@@ -1,6 +1,8 @@
 # Signals
 
-## `@xaendar/core/signals`
+## `@xaendar/reactivity`
+
+`signal`, `computed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled`, the `from…` functions, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) come from `@xaendar/reactivity`, with the components of Xaendar and without. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) come from `@xaendar/core`; `@xaendar/core/signals` does not exist any more. Without components (a page without a framework, a custom element written by hand, a package for any framework): `npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal (a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`), keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`. Keep every `@xaendar/*` package at one version, two copies do not work together. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
 
 ### signal (function)
 
@@ -38,11 +40,11 @@ Runs a function without tracking the signals it reads.
 ### resource (function)
 
 ```ts
-resource<V, P>(params: () => P | undefined, loader: ({ params, abortSignal }) => V | PromiseLike<V>, { owner?, defaultValue?, equals?, key? }?): Resource<V | undefined>
+resource<V, P>(params: () => P | undefined, loader: ({ params, abortSignal }) => V | PromiseLike<V>, { owner?, defaultValue?, equals?, key?, stream? }?): Resource<V | undefined>
 // with defaultValue: Resource<V>
 ```
 
-An asynchronous value read as a signal (Angular's `resource`). `params` runs tracked: each new value calls `loader` untracked with it and an `AbortSignal`, aborting the previous run; what an aborted or superseded run gives is dropped. `undefined` params load nothing (`idle`). A loader returning a value at once resolves at once, no `loading`. `owner: this` (a component or directive, in a field initializer) runs it through `this.effect`: loads once connected, inputs set, before `onInit`; aborted and disposed when destroyed; suspended, it keeps loading. Without `owner` it loads at once and lives until `[Symbol.dispose]()`. On the server (`@xaendar/ssr`) the resource of a component starts with it, before `onInit`, the component written once its first run settled; `key` (a string or `params => string | undefined`, naming the data; `undefined`, read by the server once the params are loaded, transfers nothing for them) writes the value, or the error's message, into the page, and the browser's first run under that key takes it without calling the loader while its component hydrates the server's HTML (a component created in the browser loads its own; no params comparison: one key per data, a key given with other values on a page is not transferred); without owner, or owned by a directive, it stays `idle` there. `equals` compares params (default `Object.is`): equal params never load again by themselves, an error included (retried by `reload()` or other params). The loader context holds no value (so the type of `V` comes from the loader): during a `reload()` the resource keeps its value, which the loader may read from it; for new params it holds the default one. A run interrupted without a result (owner destroyed, `[Symbol.dispose]()`) gives back the status before it (`idle` for new params). The getter shares a prototype, one `Signal.State` per resource: a binding reading the value reruns when the status changes too (the DOM is written only when the text differs).
+An asynchronous value read as a signal (Angular's `resource`). `params` runs tracked: each new value calls `loader` untracked with it and an `AbortSignal`, aborting the previous run; what an aborted or superseded run gives is dropped. `undefined` params load nothing (`idle`). A loader returning a value at once resolves at once, no `loading`. `owner: this` (a component or directive, in a field initializer) runs it through `this.effect`: loads once connected, inputs set, before `onInit`; aborted and disposed when destroyed; suspended, it keeps loading. Without `owner` it loads at once and lives until `[Symbol.dispose]()`. On the server (`@xaendar/ssr`) the resource of a component starts with it, before `onInit`, the component written once its first run settled; `key` (a string or `params => string | undefined`, naming the data; `undefined`, read by the server once the params are loaded, transfers nothing for them) writes the value, or the error's message, into the page, and the browser's first run under that key takes it without calling the loader while its component hydrates the server's HTML (a component created in the browser loads its own; no params comparison: one key per data, a key given with other values on a page is not transferred); without owner, or owned by a directive, it stays `idle` there. `stream: true` (with a `key`) lets a page of `renderToStream()` leave without it: its `@await` shows `@loading`, then the content the page brings, the browser's loader never called unless the page ends without the value; every other rendering waits ([../ssr.md](../ssr.md), Streaming). `equals` compares params (default `Object.is`): equal params never load again by themselves, an error included (retried by `reload()` or other params). The loader context holds no value (so the type of `V` comes from the loader): during a `reload()` the resource keeps its value, which the loader may read from it; for new params it holds the default one. A run interrupted without a result (owner destroyed, `[Symbol.dispose]()`) gives back the status before it (`idle` for new params). The getter shares a prototype, one `Signal.State` per resource: a binding reading the value reruns when the status changes too (the DOM is written only when the text differs).
 
 ### Resource, ReadonlyResource (type)
 
@@ -52,7 +54,36 @@ interface Resource<V> extends ReadonlyResource<V> { reload(): boolean; set(value
 ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'
 ```
 
-`loading` resets the value to the default; `reloading` (`reload()`, same params) keeps it; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code. Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `ResourceOwner` (`{ effect(fn, options?) }`).
+`loading` resets the value to the default; `reloading` (`reload()`, same params) keeps it; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code. Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
+
+### watch (function)
+
+```ts
+watch<T>(source: () => T, callback: (value: T, previous: T, onCleanup: (fn: () => void) => void) => void, { owner?, immediate?, equals? }?): () => void
+watch([a, b], ([a, b], [previousA, previousB], onCleanup) => …, options?): () => void
+```
+
+An effect with explicit sources: only the source is tracked, the callback reads any signal without depending on it. It runs in a microtask after a change (not when the value is back to the previous one), with the first value too when `immediate: true` (`previous` is then `T | undefined`). `onCleanup` runs before the next call and when the watch stops. In a component or directive pass `{ owner: this }`; without an owner call what it returns. Nothing on the server. To derive a state use `computed`, not a `watch` writing a signal.
+
+### debounced, throttled (function)
+
+```ts
+debounced<T>(source: () => T, delay: number): Computed<T>
+throttled<T>(source: () => T, interval: number): Computed<T>
+```
+
+A signal following another one (or a function reading signals) once it has not changed for `delay` ms, or at most once per `interval` ms (first change at once, last one never lost). A search: `resource(() => this._query() || undefined, …)` with `_query = debounced(this.text, 300)`.
+
+### fromEvent, fromObservable, fromAsyncIterable, fromExternal (function)
+
+```ts
+fromEvent(target | () => target, type | types[], read?: () => T): Computed<T> // without read: the last event, undefined at first
+fromObservable(source | () => source | undefined, { initial? }?): Computed<T | Initial> // RxJS or native Observable, no dependency
+fromAsyncIterable(({ abortSignal }) => AsyncIterable<T> | undefined, { initial? }?): Computed<T | Initial>
+fromExternal(subscribe: (changed: () => void) => (() => void) | void, read: () => T): Computed<T> // stores of other libraries, ResizeObserver…
+```
+
+These and `debounced`/`throttled` follow their source only while something live reads them (a binding of a component in the page, an effect), from a microtask after the first read: no `owner`, no unsubscribing, nothing on the server. Unread, `read` functions give the current value, `debounced`/`throttled` the one of their source, the others the last one received. `source` functions are tracked: another observable or iteration when a signal they read changes, the previous one closed. Reading throws the source's error (`@try` in a template) until another value comes. Pass `() => window` (never called on the server) and guard what `read` uses, which does run there: `fromEvent(() => window, 'resize', () => globalThis.innerWidth ?? 0)`. `read` must return another value after a change: an object mutated in place tells nobody. To RxJS: `new Observable(s => watch(sig, v => s.next(v), { immediate: true }))`. For one asynchronous value use `resource`.
 
 ### Signal (type)
 

@@ -1,5 +1,4 @@
 import type { Span } from '../../../types/span.type';
-import type { I18nMarker } from '../i18n-marker.type';
 import type { ASTNodeWithSpan } from '../ast-node-with-span.type';
 import { ASTNode } from '../ast.type';
 import { ASTNodeType } from '../node.enum';
@@ -49,23 +48,10 @@ export type ElementNode = ASTNodeWithSpan<{
    */
   isSpan?: Span;
   /**
-   * The marker of the message the content of the element is, `<h1 i18n="meaning|description@@id">` (see
-   * {@link I18nMarker}): its text and its interpolations, and the elements nested in it. The `i18n` attribute is not
-   * among {@link attributes}: it marks the message, and is not written into the DOM. `undefined` when the element
-   * is not marked.
+   * What the extensions took from the element while it was parsed (see `ExtensionElement`), by the name of the extension:
+   * data only that extension reads, which `getElementData` types. Left out when none took anything.
    */
-  i18n?: I18nMarker;
-  /**
-   * The markers of the messages the attributes of the element are, `<button i18n.title="…" title="Close">`: each
-   * names the static attribute whose value is the message. The `i18n.<attribute>` attributes are not among
-   * {@link attributes}. `undefined` when no attribute is marked.
-   */
-  i18nAttributes?: (I18nMarker & {
-    /**
-     * The name of the attribute marked, as the `i18n.` attribute writes it (`title` of `i18n.title`).
-     */
-    readonly attribute: string;
-  })[];
+  extensions?: Record<string, unknown>;
   /**
    * The type arguments the element declares for the generic class of its web component, e.g. `string` and `number` in `<my-list(string, number)>`.
    */

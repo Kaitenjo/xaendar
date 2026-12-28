@@ -1,6 +1,28 @@
 import type { SourceFile } from '../../../../core/sources/source-files.utils';
 
 /**
+ * The snippet of a `server.ts` sending early hints, shown by the page tools/ssr/deployment and the API reference of
+ * common.
+ */
+export const EARLY_HINTS: SourceFile = {
+  name: 'server.ts',
+  lang: 'ts',
+  code: `import { getEarlyHints } from '@xaendar/common';
+
+// Once, as the server starts: every page loads them
+const hints = getEarlyHints(template);
+
+const server = createServer(async (request, response) => {
+  // Only for a page a browser opens, before rendering it
+  if (hints.length && request.headers['sec-fetch-mode'] === 'navigate') {
+    response.writeEarlyHints({ link: hints });
+  }
+
+  // …
+});`
+};
+
+/**
  * The snippet `vite.config.ts` of a project rendering on the server without the CLI, shown by the page
  * tools/ssr/deployment and the API reference of build-tools.
  */

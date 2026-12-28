@@ -6,7 +6,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { signal } = await import('@xaendar/core/signals');
+const { signal } = await import('@xaendar/reactivity');
 const { ComponentFieldTarget } = await import('./component-field-target.model');
 
 type Bridge = ConstructorParameters<typeof ComponentFieldTarget>[0];

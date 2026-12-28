@@ -1,6 +1,5 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { signal } from '@xaendar/core/signals';
+import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/core';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Logs what a query holds before the render, after it, and right after a change of the template.

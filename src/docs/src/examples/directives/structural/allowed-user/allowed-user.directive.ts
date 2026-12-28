@@ -1,5 +1,4 @@
-import { Directive, Property, StructuralDirective } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { Directive, Property, StructuralDirective, type InputSignal } from '@xaendar/core';
 import { canSeeAdminPanel } from './permissions';
 
 /**

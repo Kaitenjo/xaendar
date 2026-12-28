@@ -16,7 +16,7 @@ loadSignals();
 loadServerDom();
 
 // Then the modules, loaded on demand: a static import would be evaluated before the two calls above
-const { renderPage } = await import('@xaendar/ssr');
+const { renderPage, renderToStream } = await import('@xaendar/ssr');
 const { MyAppRootComponent } = await import('./my-app-root/my-app-root.xd.component');
 
 /**
@@ -29,10 +29,12 @@ const RENDER_TIMEOUT = 10_000;
  * redirect and the title of the response.
  *
  * @param url - The path of the page, with its query string (\`/products/42?ref=mail\`), which the router renders.
+ * @param request - The request answered: none when \`xd prerender\` renders the page.
  * @returns The page: its HTML, its status, its redirect and its title.
  */
 export function render(url: string, request?: Request): Promise<RenderedPage> {
-  return renderPage(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+  // xd prerender, which makes no request, writes whole pages
+  return (request ? renderToStream : renderPage)(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
 }`
 };
 
@@ -70,7 +72,7 @@ export const BROWSER_GLOBALS: SourceFile = {
   name: 'theme-toggle.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Switches the theme of the page, which the browser remembers.
@@ -106,8 +108,7 @@ export class ThemeToggleComponent extends CustomElement {
 export const SERVER_DIRECTIVE: SourceFile = {
   name: 'sr-label.directive.ts',
   lang: 'ts',
-  code: `import { CustomDirective, Directive, HostAttribute, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+  code: `import { CustomDirective, Directive, HostAttribute, Property, type InputSignal } from '@xaendar/core';
 
 /**
  * Gives an element the label screen readers announce. Applied to a native element, it runs on the server too:

@@ -1,0 +1,112 @@
+import { _EVENT_CONTRACT_KEY, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS, _STREAM_EVENT, type _StreamSwap } from '@xaendar/core';
+import { writeNonceAttribute } from '../escape/escape.util';
+
+/**
+ * The key of the property of `window` holding the function the script of each part of a streamed page calls (see
+ * {@link createSwap}): a symbol of the global registry, which no other property can clash with.
+ */
+const SWAP_KEY = 'xaendar.swapPart';
+
+/**
+ * Creates the function the script of each part of a streamed page calls, once the parser read the part. It is written
+ * into the HTML, with the first part, as the text of this function, so it reads nothing outside of it, and it needs no
+ * runtime, which may not be there yet.
+ *
+ * It looks for the marker of the `@await` the part belongs to in every shadow root of the page. Found, the component
+ * holding it is not hydrated: the nodes of the `@loading` give their place to the ones of the part, the marker tells the
+ * branch shown, the `<style>` of the part goes first in the shadow root, where the hydration reads it, and the event
+ * contract, if it still records, records the events of the part too. Not found, the component is hydrated already, or
+ * gone: the part waits in the document for the runtime, which adopts it as the value of the resources arrives (see
+ * `insertPart` of core). The event it dispatches tells the runtime both.
+ *
+ * @param kind - The marker of an `@await`.
+ * @param eventName - The event to dispatch.
+ * @param styleAttribute - The attribute of the `<style>` of the inline styles.
+ * @param contractKey - The key of the property of `window` holding the event contract.
+ * @returns The function.
+ */
+export function createSwap(kind: string, eventName: string, styleAttribute: string, contractKey: typeof _EVENT_CONTRACT_KEY): (script: Element, id: string, selected: string, names: string[]) => void {
+  const find = (root: Node, data: string): Comment | undefined => {
+    // The elements and the comments
+    const walker = document.createTreeWalker(root, 129);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType === 8) {
+        if ((node as Comment).data === data) {
+          return node as Comment;
+        }
+      } else if ((node as Element).shadowRoot) {
+        const found = find((node as Element).shadowRoot!, data);
+        if (found) {
+          return found;
+        }
+      }
+    }
+
+    return undefined;
+  };
+
+  return (script, id, selected, names) => {
+    const template = script.previousElementSibling as HTMLTemplateElement;
+    const marker = id ? find(document.body, `${kind}:1:${id}`) : undefined;
+    let detail: _StreamSwap | undefined;
+    if (marker) {
+      const removed = new Array<ChildNode>();
+      let depth = 0;
+      for (let node = marker.nextSibling; node; node = node.nextSibling) {
+        const data = node.nodeType === 8 ? (node as Comment).data : '';
+        if (data === `/${kind}`) {
+          if (!depth) {
+            break;
+          }
+
+          depth--;
+        } else if (data === kind || data.startsWith(`${kind}:`)) {
+          depth++;
+        }
+
+        removed.push(node);
+      }
+
+      const root = marker.getRootNode() as ShadowRoot;
+      const { content } = template;
+      const style = content.firstElementChild;
+      if (style?.localName === 'style' && style.hasAttribute(styleAttribute)) {
+        root.prepend(style);
+      }
+
+      const added = Array.from(content.childNodes);
+      for (let i = 0; i < removed.length; i++) {
+        removed[i].remove();
+      }
+
+      marker.data = selected ? `${kind}:${selected}` : kind;
+      marker.after(content);
+      window[contractKey]?.add(names, added);
+      detail = { marker, removed, added };
+    }
+
+    document.dispatchEvent(new CustomEvent(eventName, { detail }));
+    script.remove();
+    // The runtime adopts the part, if ever, in the microtasks following the event
+    id && setTimeout(() => template.remove());
+  };
+}
+
+/**
+ * Writes the script of a part of a streamed page (see {@link createSwap}), following its `<template>`, if any.
+ *
+ * @param id - The number of the part, an empty string for one holding only values.
+ * @param selected - The index of the branch it holds, an empty string for none.
+ * @param events - The events the components of the part listen to that the event contract does not record yet.
+ * @param first - Whether it is the first part of the page, which brings the function the others call.
+ * @param nonce - The nonce of the `Content-Security-Policy` of the response, if any.
+ * @returns The script.
+ */
+export function writeSwapScript(id: string, selected: string, events: readonly string[], first: boolean, nonce: string | undefined): string {
+  const key = `window[Symbol.for(${JSON.stringify(SWAP_KEY)})]`;
+  const swap = first
+    ? `(${key}=(${createSwap.toString()})(${JSON.stringify([_SSR_MARKERS.await, _STREAM_EVENT, _SERVER_STYLE_ATTRIBUTE]).slice(1, -1)},Symbol.for(${JSON.stringify(_EVENT_CONTRACT_KEY.description)})))`
+    : key;
+  const args = JSON.stringify([id, selected, events]).slice(1, -1).replaceAll('<', '\\u003c');
+  return `<script${writeNonceAttribute(nonce)}>${swap}(document.currentScript,${args})</script>`;
+}

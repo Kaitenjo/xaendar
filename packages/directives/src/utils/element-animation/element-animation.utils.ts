@@ -13,7 +13,7 @@ import { enterClass, playClass, prefersReducedMotion } from '../css-animation/cs
  * @param motion - What tells whether the element ignores the setting of the system.
  * @returns `true` when the motion is to be reduced for the element.
  */
-function reducesMotion(motion: MotionSource): boolean {
+export function reducesMotion(motion: MotionSource): boolean {
   return prefersReducedMotion() && !motion.ignoreReducedMotion();
 }
 

@@ -1,0 +1,68 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.tools.devtools.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.tools.devtools.title') }
+</h1>
+<p @@htmlTranslation(key="pages.tools.devtools.lead") class="lead" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.devtools.open.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.devtools.open.p1") />
+<p @@htmlTranslation(key="pages.tools.devtools.open.p2") />
+<docs-callout @@htmlTranslation(key="pages.tools.devtools.open.callout.body") kind="tip"
+  heading="{i18n.translations().pages.tools.devtools.open.callout.heading}" />
+<docs-code snippet="tools/devtools-off.json" filename="xaendar.json" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.devtools.components.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.devtools.components.p1") />
+<p @@htmlTranslation(key="pages.tools.devtools.components.p2") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.devtools.components.li1") />
+  <li @@htmlTranslation(key="pages.tools.devtools.components.li2") />
+  <li @@htmlTranslation(key="pages.tools.devtools.components.li3") />
+</ul>
+<p @@htmlTranslation(key="pages.tools.devtools.components.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.devtools.updates.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.devtools.updates.p1") />
+<p @@htmlTranslation(key="pages.tools.devtools.updates.p2") />
+<docs-callout @@htmlTranslation(key="pages.tools.devtools.updates.callout.body") kind="tip"
+  heading="{i18n.translations().pages.tools.devtools.updates.callout.heading}" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.devtools.hydration.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.devtools.hydration.p1") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.devtools.extension.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.devtools.extension.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.tools.devtools.extension.li1") />
+  <li @@htmlTranslation(key="pages.tools.devtools.extension.li2") />
+</ul>
+<p @@htmlTranslation(key="pages.tools.devtools.extension.p2") />
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.tools.devtools.edgeCases.title') }
+  </h2>
+  <docs-callout @@htmlTranslation(key="pages.tools.devtools.edgeCases.callout1.body") kind="edge"
+    heading="{i18n.translations().pages.tools.devtools.edgeCases.callout1.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.devtools.edgeCases.callout2.body") kind="edge"
+    heading="{i18n.translations().pages.tools.devtools.edgeCases.callout2.heading}" />
+  <docs-callout @@htmlTranslation(key="pages.tools.devtools.edgeCases.callout3.body") kind="edge"
+    heading="{i18n.translations().pages.tools.devtools.edgeCases.callout3.heading}" />
+</section>

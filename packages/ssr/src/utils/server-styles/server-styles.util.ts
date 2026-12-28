@@ -51,7 +51,8 @@ export function addStyleRule(styles: ServerStyles, text: string): number | undef
  * Writes the `<style>` of a tree, holding the rules of the inline styles of its elements, with the nonce of the
  * `Content-Security-Policy` of the response. The one of a page, written right before its root in a document that may
  * hold other roots, each numbering its rules from 0, holds a mark of its rules (see {@link markOf}) and matches only the
- * element right after a `<style>` holding it: the rules of a root never style another.
+ * element right after a `<style>` holding it: the rules of a root never style another. The one of a part of a streamed page
+ * holds the number of the part, as the attributes of its elements do (see `ServerStyles.part`).
  *
  * @param styles - The inline styles of the tree.
  * @param nonce - The nonce, if any.
@@ -59,19 +60,31 @@ export function addStyleRule(styles: ServerStyles, text: string): number | undef
  * @returns The `<style>`, an empty string when no element of the tree has an inline style.
  */
 export function writeStyleElement(styles: ServerStyles, nonce: string | undefined, page?: boolean): string {
-  const { blocks } = styles;
+  const { blocks, part } = styles;
   if (!blocks?.size) {
     return '';
   }
 
-  const mark = page ? markOf(blocks.keys()) : '';
+  const mark = page ? markOf(blocks.keys()) : part ?? '';
   const scope = page ? `style[${_SERVER_STYLE_ATTRIBUTE}="${mark}"]+` : '';
   let css = '';
   for (const [block, index] of blocks) {
-    css = `${css}${scope}:is([${_SERVER_STYLE_ATTRIBUTE}="${index}"],${NEVER_MATCHING}){${block}}`;
+    css = `${css}${scope}:is([${_SERVER_STYLE_ATTRIBUTE}="${toStyleAttribute(styles, index)}"],${NEVER_MATCHING}){${block}}`;
   }
 
   return `<style ${_SERVER_STYLE_ATTRIBUTE}="${mark}"${writeNonceAttribute(nonce)}>${escapeRawText(css, 'style')}</style>`;
+}
+
+/**
+ * Gives the value of the `data-xd-style` attribute of an element: the index of its rule, after the number of the part of
+ * a streamed page holding it, if any.
+ *
+ * @param styles - The inline styles of the tree.
+ * @param index - The index of the rule.
+ * @returns The value.
+ */
+export function toStyleAttribute({ part }: ServerStyles, index: number): string {
+  return part === undefined ? `${index}` : `${part}.${index}`;
 }
 
 /**

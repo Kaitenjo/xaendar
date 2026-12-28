@@ -1,11 +1,11 @@
-import type { Output } from '@xaendar/core';
+import type { InputSignal, Output } from '@xaendar/core';
 import { _DEV_MODE, CustomDirective, Directive, Event, Property } from '@xaendar/core';
-import { type InputSignal, untracked } from '@xaendar/core/signals';
+import { untracked } from '@xaendar/reactivity';
+import { TemplateContentCheck } from '../../models/template-content-check/template-content-check.model';
 import type { HtmlContent } from '../../types/html-content.type';
 import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
 import type { HtmlSanitizer } from '../../types/html-sanitizer.type';
-import { TemplateContentCheck } from '../../models/template-content-check/template-content-check.model';
 import { releaseHtml, renderHtml } from '../../utils/inner-html/inner-html.utils';
 
 /**

@@ -244,6 +244,31 @@ describe('newCommand()', () => {
     expect(buildStructure).toHaveBeenCalledWith({ name: 'my-app', style: 'css', rendering });
   });
 
+  it.each([
+    [['--i18n'], CLIENT_RENDERING],
+    [['--i18n', '--ssr'], SERVER_RENDERING],
+    [['--i18n', '--ssr', '--routing'], ROUTED_SERVER_RENDERING]
+  ])('translates the project with %j', async (flags, rendering) => {
+    const command = newCommand();
+
+    await command.parseAsync(['my-app', ...flags], { from: 'user' });
+
+    expect(buildStructure).toHaveBeenCalledWith({ name: 'my-app', style: 'css', rendering, i18n: 'build' });
+  });
+
+  it.each(['build', 'runtime'])('translates the project in the mode --i18n names, %s', async mode => {
+    await newCommand().parseAsync(['my-app', '--i18n', mode], { from: 'user' });
+
+    expect(buildStructure).toHaveBeenCalledWith({ name: 'my-app', style: 'css', rendering: CLIENT_RENDERING, i18n: mode });
+  });
+
+  it('refuses any other mode, such as the name of the project written after the option', async () => {
+    const command = newCommand().exitOverride().configureOutput({ writeErr: () => undefined });
+
+    await expect(command.parseAsync(['--i18n', 'my-app'], { from: 'user' })).rejects.toThrow('write the name of the project before the option: xd new my-app --i18n.');
+    expect(buildStructure).not.toHaveBeenCalled();
+  });
+
   it('writes file entries returned by buildStructure to disk', async () => {
     vi.mocked(buildStructure).mockReturnValue([
       { type: 'file', name: 'package.json', content: '{}' }

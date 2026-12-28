@@ -1,4 +1,4 @@
-import { formatTemplate, type TemplateFormatOptions } from '@xaendar/compiler';
+import { type ExtensionRegistry, formatTemplate, type TemplateFormatOptions } from '@xaendar/compiler';
 import type { TemplateFormatting } from '../types/template-formatting.type';
 
 /**
@@ -9,9 +9,10 @@ import type { TemplateFormatting } from '../types/template-formatting.type';
  *
  * @param source - The current source of the template.
  * @param options - How to format it.
+ * @param registry - The compiler extensions of the project, which tell how the blocks they add are laid out.
  * @returns The change, `undefined` if the template is already formatted or its layout cannot be read.
  */
-export function getTemplateFormatting(source: string, options: TemplateFormatOptions): TemplateFormatting | undefined {
-  const formatted = formatTemplate(source, options);
+export function getTemplateFormatting(source: string, options: TemplateFormatOptions, registry?: ExtensionRegistry): TemplateFormatting | undefined {
+  const formatted = formatTemplate(source, options, registry);
   return formatted === undefined || formatted === source ? undefined : { span: { start: 0, end: source.length }, newText: formatted };
 }

@@ -1,0 +1,15 @@
+{
+  "name": "@acme/shout",
+  "version": "1.0.0",
+  "type": "module",
+  "xaendar": {
+    "compilerExtension": "./dist/compiler.js"
+  },
+  "peerDependencies": {
+    "@xaendar/compiler": "^1.5.0"
+  },
+  "devDependencies": {
+    "@xaendar/compiler": "^1.5.0",
+    "@xaendar/ssr-compiler": "^1.5.0"
+  }
+}

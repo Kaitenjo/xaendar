@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { ExpressionScanner } from '../../../models/expression-scanner/expression-scanner.model';
 import { LOADING_PARAMETERS, PLACEHOLDER_PARAMETERS } from '../../../parser/utils/block-parameters/block-parameters.utils';
 import { DEFER_TRIGGER_KEYWORDS, HYDRATE_TRIGGER_KEYWORDS } from '../../../parser/utils/triggers/triggers.utils';
@@ -39,11 +40,12 @@ const WHEN = /^(prefetch\s+)?when\s/;
  *
  * @param source - The source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The extensions, whose keywords and lexer states the template may use.
  * @returns The names that can be written there, `undefined` if the offset is not on the name of a trigger or of a
  *   parameter.
  */
-export function getTriggerContext(source: string, offset: number): TriggerContext | undefined {
-  const written = findWrittenParts(source, offset);
+export function getTriggerContext(source: string, offset: number, registry?: ExtensionRegistry): TriggerContext | undefined {
+  const written = findWrittenParts(source, offset, registry);
   if (!written) {
     return undefined;
   }
@@ -140,13 +142,14 @@ export function isTriggerExpression(text: string): boolean {
  *
  * @param source - The source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The extensions.
  * @returns The keyword of the block and the parts, the last one as written up to the offset, `undefined` when the offset
  *   is not between the parentheses of a `@defer`, a `@hydrate`, a `@placeholder` or a `@loading` (but the one of an
  *   `@await`, which takes no parameters).
  */
-function findWrittenParts(source: string, offset: number): { block: TokenType, parts: string[] } | undefined {
+function findWrittenParts(source: string, offset: number, registry?: ExtensionRegistry): { block: TokenType, parts: string[] } | undefined {
   const before = source.slice(0, offset);
-  const lexer = new Lexer(before);
+  const lexer = new Lexer(before, registry);
   // The text before the cursor may end inside the construct being written: read it as far as it goes
   const { tokens, error } = lexer.tokenizeTolerant();
   if (error) {

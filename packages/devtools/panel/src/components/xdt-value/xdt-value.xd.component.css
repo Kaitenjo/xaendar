@@ -1,0 +1,121 @@
+:host {
+  display: block;
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-height: 20px;
+  padding-left: calc(var(--depth) * 14px);
+}
+
+.arrow {
+  flex: none;
+  width: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+}
+
+button.arrow {
+  cursor: pointer;
+}
+
+.arrow--open {
+  rotate: 90deg;
+}
+
+.name {
+  flex: none;
+}
+
+.value {
+  overflow: hidden;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value--string {
+  color: var(--string);
+}
+
+.value--number,
+.value--bigint {
+  color: var(--number);
+}
+
+.value--boolean,
+.value--symbol,
+.value--function {
+  color: var(--keyword);
+}
+
+.value--null,
+.value--undefined {
+  color: var(--muted);
+}
+
+.value--error {
+  color: var(--error);
+}
+
+.value--editable {
+  border-bottom: 1px dashed var(--line);
+  cursor: text;
+}
+
+.value--editable:hover {
+  border-color: var(--accent);
+}
+
+.field {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  border: 1px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.field[aria-invalid='true'] {
+  border-color: var(--error);
+}
+
+.hint {
+  flex: none;
+  color: var(--error);
+}
+
+.log {
+  flex: none;
+  margin-left: auto;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 11px system-ui, sans-serif;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.row:hover .log,
+.log:focus-visible {
+  opacity: 1;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}

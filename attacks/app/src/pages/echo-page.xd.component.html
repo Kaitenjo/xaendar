@@ -1,0 +1,14 @@
+@import { InnerHtmlDirective } from "@xaendar/directives"
+@import { ChildBox } from "./child-box.xd.component"
+
+<p>{ text() }</p>
+<a id="href" href="{ text() }" title="{ text() }" class="{ text() }" style="{ text() }">x</a>
+<textarea>{ text() }</textarea>
+<img id="src" src="{ text() }" srcset="{ text() }" alt="{ text() }" />
+<form id="action" action="{ text() }"><button id="formaction" formaction="{ text() }">b</button></form>
+<svg><title>{ text() }</title><a id="xlink" xlink:href="{ text() }"><text>{ text() }</text></a></svg>
+<xmp>{ text() }{ text() }</xmp>
+<noscript>{ text() }</noscript>
+<div @@innerHtml(html="{ text() }")></div>
+<div style.color="{ text() }" style.background="{ text() }">y</div>
+<child-box text="{ text() }" />

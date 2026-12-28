@@ -1,0 +1,27 @@
+@import { SharedElementDirective } from '@xaendar/directives'
+@import { ButtonComponent } from '../../../shared/button/button.xd.component.ts'
+
+<div class="stage">
+  @if (opened()) {
+    <div @@sharedElement(name="{`color-${opened()}`}")
+      class="color color--opened"
+      style.background-color="{opened()}">
+      { opened() }
+    </div>
+    <ex-button (click)="open(null)">Back to the palette</ex-button>
+  } @else {
+    <ul>
+      @for (color of colors; track color) {
+        <li>
+          <button @@sharedElement(name="{`color-${color}`}")
+            type="button"
+            class="color"
+            style.background-color="{color}"
+            (click)="open(color)">
+            { color }
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</div>

@@ -1,17 +1,26 @@
 {
   "name": "@xaendar/ssr-compiler",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Compiler of the Xaendar templates for the server: turns them into functions writing HTML, which @xaendar/ssr runs",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "compiler",
+    "ssr",
+    "templates"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/ssr/overview",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/ssr-compiler"
   },
-  "description": "A library for transpiling Xaendar Templates into JavaScript code rendering them to HTML on the server",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
-    "target": "node"
+    "target": "node",
+    "install": false
   },
   "dependencies": {
     "@xaendar/common": "1.5.2",

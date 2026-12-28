@@ -3,6 +3,9 @@ import { parseTemplate } from '../../compile/compile';
 import { getTemplateSpan } from '../../parser/utils/expression-validator/expression-validator';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import { walkTemplate } from './template-walker.utils';
+import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
+import { defineExtension } from '../../extension/utils/define-extension/define-extension.utils';
+import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
 
 const component = { type: 'component', selector: 'my-child', className: 'Child' } as ComponentOrDirectiveMetadata;
 const directive = { type: 'directive', selector: 'tooltip', className: 'Tooltip' } as ComponentOrDirectiveMetadata;
@@ -370,5 +373,49 @@ describe('walkTemplate', () => {
     walkTemplate(parseTemplate('@switch (mode) { @case (1) { } }'), [], { switchCase: node => cases.push(node.condition!.join()) });
 
     expect(cases).toEqual(['1']);
+  });
+});
+
+describe('walkTemplate the nodes of an extension hold', () => {
+  const noop = () => [];
+  /**
+   * An extension whose block opens a scope with an expression of its own, which reads the variable the scope declares.
+   */
+  const scoped = defineExtension({
+    name: 'scoped',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'scoped' }] },
+    typeCheck: { scoped: noop },
+    clientGenerator: { scoped: async () => undefined },
+    walk: { scoped: node => ({ expressions: [], scopes: [{ nodes: node.children, variables: [{ name: 'own', role: 'the value of the @scoped' }], expressions: node.parameters.map(({ expression, span }) => ({ expression, span })) }] }) }
+  });
+  const registry = createRegistry([fakeExtension, scoped]);
+
+  it('invokes the callback of the node, and the expression callbacks for what it evaluates, then walks its scopes with the variables it declares', () => {
+    const nodes = new Array<string>();
+    const expressions = new Array<[string, string[]]>();
+    walkTemplate(parseTemplate('@shout (a()) { {loud} } @other { {b} } @bang 1;', registry), [], {
+      extensionNode: node => nodes.push(node.kind),
+      expression: (expression, variables) => expressions.push([getTemplateSpan(expression) ? `${getTemplateSpan(expression)!.start}` : '', [...variables]])
+    }, false, registry);
+
+    expect(nodes).toEqual(['shout', 'bang']);
+    // The text, then the interpolation of the content, which reads loud, and the one of the branch, which does not
+    expect(expressions.map(([, variables]) => variables)).toEqual([[], ['loud'], []]);
+  });
+
+  it('gives the expressions of a scope the variables it declares', () => {
+    const seen = new Array<string[]>();
+    walkTemplate(parseTemplate('@scoped (own) { }', registry), [], { expression: (_expression, variables) => seen.push([...variables]) }, false, registry);
+
+    expect(seen).toEqual([['own']]);
+  });
+
+  it('reads a node as the generic parser writes it without a registry, and walks nothing the callbacks do not ask for', () => {
+    const expressions = new Array<number>();
+    walkTemplate(parseTemplate('@shout (a) { {b} }', registry), [], { expression: (_expression, variables) => expressions.push(variables.size) });
+    walkTemplate(parseTemplate('@shout (a) { }', registry), [], {}, false, registry);
+
+    expect(expressions).toEqual([0, 0]);
   });
 });

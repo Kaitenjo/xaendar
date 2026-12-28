@@ -1,5 +1,5 @@
-import { _assertPortable, CustomDirective, Directive, Property } from '@xaendar/core';
-import { InputSignal, untracked } from '@xaendar/core/signals';
+import { _assertPortable, CustomDirective, Directive, Property, type InputSignal } from '@xaendar/core';
+import { untracked } from '@xaendar/reactivity';
 import type { OpenPortal } from '../../types/open-portal.type';
 import { closePortal, movePortal, openPortal, resolvePortalTarget, resumePortal, suspendPortal } from '../../utils/portal/portal.utils';
 

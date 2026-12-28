@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { effect } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import type { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
@@ -10,7 +11,6 @@ import { EMPTY_LAYOUT, _scope } from '../../utils/context/context.util';
 import { _setElementRef } from '../../utils/element-refs/element-refs.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
-import { effect } from '../effect/effect';
 import type { QueryDefinition } from '../types/query-definition.type';
 import type { QueryMatcher } from '../types/query-matcher.type';
 import type { QueryScope } from '../types/query-scope.type';

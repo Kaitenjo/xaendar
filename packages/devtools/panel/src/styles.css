@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(#ffffff, #1b1e27);
+  --raised: light-dark(#f3f4f8, #232733);
+  --line: light-dark(#dcdfe8, #343a4a);
+  --text: light-dark(#1d2130, #e4e7f0);
+  --muted: light-dark(#5c6377, #9aa3b8);
+  --accent: light-dark(#3a56d4, #8ea2ff);
+  --selected: light-dark(#dfe5ff, #2d3659);
+  --string: light-dark(#a3340f, #ffb086);
+  --number: light-dark(#1c5fb8, #8cc4ff);
+  --keyword: light-dark(#7a2bb8, #d5a6ff);
+  --error: light-dark(#b3261e, #ff9a92);
+  --warning: light-dark(#8a5300, #ffc56b);
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--surface);
+  color: var(--text);
+  font: 13px/1.5 system-ui, sans-serif;
+}

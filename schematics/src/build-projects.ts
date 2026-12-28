@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { TsConfigJson } from 'type-fest';
 import { build as viteBuild } from 'vite';
 import { buildExtensionProject } from './lib/build-extension.js';
+import { assertPackageMetadata, completePublishedPackage } from './lib/published-package.js';
 import { XaendarPackageJson } from './types/xaendar-package-json.type.js';
 
 const projectsPath = '../packages';
@@ -71,6 +72,13 @@ function buildProjects(projects: Map<string, Record<string, string>>): void {
 function buildProject(projectName: string): void {
   const projectPath = resolve(projectsPath, projectName);
   const pkg = getPackageJson(projectName);
+  try {
+    assertPackageMetadata(projectName, pkg);
+  } catch (err) {
+    console.error(`❌ @xaendar/${projectName} fallito:`, (err as Error).message);
+    process.exitCode = 1;
+    return;
+  }
 
   // Skip packages that are not meant to be built independently
   if (pkg.xaendar?.build === false) {
@@ -99,7 +107,7 @@ function buildProject(projectName: string): void {
     process.exitCode = 1;
   };
 
-  let buildPromise: Promise<void> | ReturnType<typeof viteBuild>;
+  let buildPromise: Promise<void>;
 
   try {
     if (pkg.xaendar?.library) {
@@ -109,7 +117,7 @@ function buildProject(projectName: string): void {
 
     switch (target) {
       case 'browser':
-        buildPromise = buildBrowser(projectPath);
+        buildPromise = buildBrowser(projectPath, pkg.xaendar?.panel);
         break;
       case 'node':
         buildPromise = buildNode(projectName, projectPath, pkg);
@@ -128,17 +136,23 @@ function buildProject(projectName: string): void {
 /**
  * Builds a browser package using Vite.
  */
-function buildBrowser(projectPath: string): ReturnType<typeof viteBuild> {
-  return viteBuild({
+async function buildBrowser(projectPath: string, panel?: string): Promise<void> {
+  await viteBuild({
     root: projectPath,
     configFile: resolve(projectPath, 'vite.config.ts'),
   });
+  // Once the package is built, which empties its folder
+  if (panel) {
+    await runCliBuild(resolve(projectsPath, '..'), resolve(projectPath, panel));
+  }
 }
 
 /**
  * Builds a Node package using tsup.
  *
  * - Entry point: `xaendar.entry` from package.json, defaults to `src/public-api.ts`.
+ * - Secondary entries: `xaendar.entries`, each a path of the `exports` of its own (`@xaendar/compiler/extension`), sharing
+ *   with the main one the chunks of the code both import, so that a module is evaluated once.
  * - Output: `dist/@xaendar/{projectName}` in the workspace root.
  * - If `noExternal` is set, all dependencies are bundled inline (self-contained executable).
  * - Declaration files are emitted unless `xaendar.dts` is explicitly `false`.
@@ -173,9 +187,12 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
     };
   }
 
+  const secondaryEntries = Object.entries(pkg.xaendar?.entries ?? {}).map(([path, module]) => ({ path, name: path.replace(/^\.\//, ''), module }));
+
   await tsupBuild({
     entry: {
-      [projectName]: entryPath
+      [projectName]: entryPath,
+      ...Object.fromEntries(secondaryEntries.map(({ name, module }) => [name, resolve(projectPath, module).replace(/\\/g, '/')]))
     },
     minify: true,
     outDir: distDir,
@@ -187,10 +204,16 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
     external: Object.keys(Object.assign({}, pkg.dependencies, pkg.peerDependencies)),
     tsconfig: resolve(projectsPath, '../tsconfig.json')
   });
-  return writePackageJsonForNodeProject(projectName, pkg, { types, outDir });
+  const entries = Object.fromEntries(secondaryEntries.map(({ path, name }) => [path, {
+    ...(dts ? { types: `./dist/${name}.d.ts` } : {}),
+    import: `./dist/${name}.js`,
+    require: `./dist/${name}.js`
+  }]));
+  return writePackageJsonForNodeProject(projectName, pkg, { types, outDir, entries });
 }
 
-function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string }): void {
+function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string, entries: Record<string, object> }): void {
+  const { compilerExtension, signals } = pkg.xaendar ?? {};
   const executable = pkg.xaendar?.executable === true;
   let bin: Record<string, unknown> = {};
   if (executable) {
@@ -216,13 +239,16 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
         ...options.types,
         import: `./dist/${projectName}.js`,
         require: `./dist/${projectName}.js`
-      }
+      },
+      ...options.entries
     },
     main: `./dist/${projectName}.js`,
     ...options.types,
     dependencies: pkg.dependencies,
     peerDependencies: pkg.peerDependencies,
-    peerDependenciesMeta: pkg.peerDependenciesMeta
+    peerDependenciesMeta: pkg.peerDependenciesMeta,
+    // What the package provides the compiler, as the browser packages write it (see `vite-config.ts`)
+    ...((compilerExtension || signals) && { xaendar: { compilerExtension, signals } })
   };
 
   mkdirSync(options.outDir, { recursive: true });
@@ -309,32 +335,6 @@ function markComplete(projectName: string): void {
       }
     }
   });
-}
-
-/**
- * Gives the built package what every published package carries, whichever tool built it (Vite, tsup, `xd build`):
- * the license and the author of its `package.json`, the version of Node of the root `package.json`, which the packages
- * need (the CLI, the build, the compiler, the rendering on the server), and the `LICENSE` file of the repository.
- *
- * @param projectName - The folder name of the project (e.g. `"compiler"`).
- * @param pkg - The `package.json` of the project.
- * @throws If the root `package.json` declares no version of Node, or a file cannot be read or written.
- */
-function completePublishedPackage(projectName: string, pkg: XaendarPackageJson): void {
-  const root: XaendarPackageJson = JSON.parse(readFileSync(resolve(projectsPath, '../package.json'), 'utf-8'));
-  const node = root.engines?.node;
-  if (!node) {
-    throw new Error('The root package.json declares no engines.node');
-  }
-
-  const outDir = resolve(projectsPath, '../dist/@xaendar', projectName);
-  const packageJsonPath = resolve(outDir, 'package.json');
-  const distPkg: XaendarPackageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
-  distPkg.author = pkg.author;
-  distPkg.license = pkg.license;
-  distPkg.engines = { node };
-  writeFileSync(packageJsonPath, JSON.stringify(distPkg, null, 2), 'utf-8');
-  copyFileSync(resolve(projectsPath, '../LICENSE'), resolve(outDir, 'LICENSE'));
 }
 
 /**

@@ -1,0 +1,86 @@
+@import { translate as t } from '../../../core/i18n/i18n.utils.ts'
+@import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { ActivityLogComponent } from '../../../examples/directives/virtual-rows/activity-log/activity-log.xd.component.ts'
+@import { PeopleListComponent } from '../../../examples/directives/virtual-rows/people-list/people-list.xd.component.ts'
+@import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
+@import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
+@import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
+@import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
+
+<span class="eyebrow">
+  { t(i18n.translations(), 'pages.directives.virtualRows.eyebrow') }
+</span>
+<h1>
+  { t(i18n.translations(), 'pages.directives.virtualRows.title') }
+</h1>
+<p @@htmlTranslation(key="pages.directives.virtualRows.lead") class="lead" />
+<docs-code snippet="directives/animations-install.sh" />
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.virtualRows.fixed.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.virtualRows.fixed.p1") />
+<docs-example name="directives/virtual-rows/people-list" heading="{i18n.translations().pages.directives.virtualRows.fixed.example1}">
+  <ex-people-list />
+</docs-example>
+<ul>
+  <li @@htmlTranslation(key="pages.directives.virtualRows.fixed.li1") />
+  <li @@htmlTranslation(key="pages.directives.virtualRows.fixed.li2") />
+  <li @@htmlTranslation(key="pages.directives.virtualRows.fixed.li3") />
+  <li @@htmlTranslation(key="pages.directives.virtualRows.fixed.li4") />
+</ul>
+<p @@htmlTranslation(key="pages.directives.virtualRows.fixed.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.virtualRows.measured.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.virtualRows.measured.p1") />
+<docs-example name="directives/virtual-rows/activity-log" heading="{i18n.translations().pages.directives.virtualRows.measured.example1}">
+  <ex-activity-log />
+</docs-example>
+<p @@htmlTranslation(key="pages.directives.virtualRows.measured.p2") />
+<p @@htmlTranslation(key="pages.directives.virtualRows.measured.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.virtualRows.options.title') }
+</h2>
+<ul>
+  <li @@htmlTranslation(key="pages.directives.virtualRows.options.li1") />
+  <li @@htmlTranslation(key="pages.directives.virtualRows.options.li2") />
+  <li @@htmlTranslation(key="pages.directives.virtualRows.options.li3") />
+  <li @@htmlTranslation(key="pages.directives.virtualRows.options.li4") />
+  <li @@htmlTranslation(key="pages.directives.virtualRows.options.li5") />
+</ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.virtualRows.table.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.virtualRows.table.p1") />
+<docs-code snippet="directives/virtual-rows-table.html" />
+<p @@htmlTranslation(key="pages.directives.virtualRows.table.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.virtualRows.css.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.virtualRows.css.p1") />
+<docs-code snippet="directives/content-visibility.css" />
+
+<section class="edge-cases">
+  <h2>
+    { t(i18n.translations(), 'pages.directives.virtualRows.edgeCases.title') }
+  </h2>
+  <docs-callout kind="edge">
+    <docs-callout-item @@htmlTranslation(key="pages.directives.virtualRows.edgeCases.callout1.body")
+      heading="{i18n.translations().pages.directives.virtualRows.edgeCases.callout1.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.directives.virtualRows.edgeCases.callout2.body")
+      heading="{i18n.translations().pages.directives.virtualRows.edgeCases.callout2.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.directives.virtualRows.edgeCases.callout3.body")
+      heading="{i18n.translations().pages.directives.virtualRows.edgeCases.callout3.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.directives.virtualRows.edgeCases.callout4.body")
+      heading="{i18n.translations().pages.directives.virtualRows.edgeCases.callout4.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.directives.virtualRows.edgeCases.callout5.body")
+      heading="{i18n.translations().pages.directives.virtualRows.edgeCases.callout5.heading}" />
+    <docs-callout-item @@htmlTranslation(key="pages.directives.virtualRows.edgeCases.callout6.body")
+      heading="{i18n.translations().pages.directives.virtualRows.edgeCases.callout6.heading}" />
+  </docs-callout>
+</section>

@@ -20,4 +20,11 @@ describe('xaendarJson()', () => {
 
     expect(result.ssr).toEqual({ entry: 'src/entry-server', prerender: ['/'] });
   });
+
+  it('declares the languages of a project with i18n, none otherwise', () => {
+    const i18n = { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } };
+
+    expect(JSON.parse(xaendarJson('my-app', 'css', CLIENT_RENDERING, i18n)).i18n).toEqual(i18n);
+    expect(xaendarJson('my-app', 'css', CLIENT_RENDERING)).not.toContain('i18n');
+  });
 });

@@ -1,15 +1,22 @@
 {
   "name": "@xaendar/common",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Small utilities the Xaendar packages and applications share: collections, objects, arrays, strings, same-origin paths",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "utilities",
+    "collections"
+  ],
+  "homepage": "https://xaendar.eu/en/reference/api",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/common"
   },
-  "description": "A library containing common classes and utilities",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "xaendar": {
     "target": "browser"
   },

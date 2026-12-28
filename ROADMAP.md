@@ -21,7 +21,7 @@ true: tick an item, or update its notes, in the same branch that implements it.
 So that no session proposes it again: components and directives (host directives, structural directives, scoped
 registries, customized built-ins), signals (TC39 polyfill, `computed` writable, models, queries), a compiled template
 language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusable templates, `@import lazy`), DI
-(`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`,
+(`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
 hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
 the Vite plugin with HMR, `buildLibrary` (with JSX/Vue element types and its own manifest), the `xd` CLI, the language
@@ -36,22 +36,26 @@ destroys).
 | 1 | [Router](#1-router) | Angular, Vue, React (React Router), Stencil (router), Lit (`@lit-labs/router`) | P0 | ☑ |
 | 2 | [Async data: `resource` and HTTP](#2-async-data-resource-and-http) | Angular (`resource`, `httpResource`, `HttpClient`), React (`use`, Suspense), Lit (`Task`), Vue (Suspense) | P0 | ☑ |
 | 3 | [Component testing utilities](#3-component-testing-utilities) | Angular (`TestBed`, harnesses), React/Vue (Testing Library), Lit/FAST (`@open-wc/testing`), Stencil (`newSpecPage`, e2e) | P0 | ☑ |
-| 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☐ |
-| 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☐ |
-| 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☐ |
-| 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☐ |
-| 8 | [Global error handling](#8-global-error-handling) | Angular (`ErrorHandler`), Vue (`app.config.errorHandler`), React (`onUncaughtError`) | P1 | ☐ |
-| 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☐ |
-| 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☐ |
-| 11 | [Component dev kit: overlay, virtual scroll, drag and drop](#11-component-dev-kit-overlay-virtual-scroll-drag-and-drop) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☐ |
-| 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☐ |
-| 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☐ |
-| 14 | [Server functions and full-stack meta-framework](#14-server-functions-and-full-stack-meta-framework) | React (Server Functions, Next.js), Vue (Nuxt), Angular (Analog), Lit/Stencil (none) | P3 | ☐ |
-| 15 | [Migrations and `xd update`](#15-migrations-and-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☐ |
-| 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☐ |
-| 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☐ |
-| 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☐ |
-| 19 | [UI component library](#19-ui-component-library) | Angular Material, FAST (Fluent UI), Stencil (Ionic), Lit (Material Web, Shoelace/Web Awesome) | P3 | ☐ |
+| 4 | [Internationalization](#4-internationalization) | Angular (`@angular/localize`), Vue (vue-i18n), Lit (`@lit/localize`), FAST | P1 | ☑ |
+| 5 | [Interop: Custom Elements Manifest and framework wrappers](#5-interop-custom-elements-manifest-and-framework-wrappers) | Stencil (output targets), Lit/FAST (CEM analyzer) | P1 | ☑ |
+| 6 | [Streaming SSR](#6-streaming-ssr) | React (`renderToPipeableStream`), Vue, Angular (incremental hydration), Lit SSR (iterables) | P1 | ☑ |
+| 7 | [Devtools](#7-devtools) | React, Vue, Angular DevTools | P1 | ☑ |
+| 9 | [Signal utilities](#9-signal-utilities) | Angular (`linkedSignal`, `toSignal`), Vue (`watch`, `shallowRef`), Lit (`@lit-labs/signals`) | P2 | ☑ |
+| 10 | [Transitions: View Transitions and list animations](#10-transitions-view-transitions-and-list-animations) | Vue (`<Transition>`, `<TransitionGroup>`), Angular (`animate.enter`/`leave`), React (`<ViewTransition>`) | P2 | ☑ |
+| 11 | [Component dev kit: overlays and virtual lists](#11-component-dev-kit-overlays-and-virtual-lists) | Angular CDK, Lit (`@lit-labs/virtualizer`), FAST | P2 | ☑ |
+| 12 | [Design tokens and theming](#12-design-tokens-and-theming) | FAST (`DesignToken`), Stencil/Lit (CSS parts and properties) | P2 | ☑ |
+| 13 | [Keep-alive of views](#13-keep-alive-of-views) | Vue (`<KeepAlive>`), Angular (`RouteReuseStrategy`), React (`<Activity>`) | P3 | ☑ |
+| 15 | [`xd update`](#15-xd-update) | Angular (`ng update` schematics), Stencil | P2 | ☑ |
+| 16 | [Lint rules](#16-lint-rules) | Angular (`angular-eslint`), React (hooks, compiler), Vue (`eslint-plugin-vue`), Lit (`eslint-plugin-lit`) | P2 | ☑ |
+| 17 | [Storybook and documentation tooling](#17-storybook-and-documentation-tooling) | every peer (Storybook framework packages) | P3 | ☑ |
+| 18 | [PWA and service worker](#18-pwa-and-service-worker) | Angular (`@angular/service-worker`), Vue/React (through Vite PWA) | P3 | ☑ |
+
+Item 8 (a global error handler) was dropped by the owner after an analysis found it superfluous, items 14 (server
+functions and a full-stack meta-framework) and 19 (a UI component library) by the owner's choice: do not propose them
+again. The other items keep their numbers.
+
+The backend of an application may be written in any language: Xaendar ties itself to no technology of the server, nor to
+a format describing its API (OpenAPI). Keeping the types of the two sides aligned is up to the project.
 
 P0: what an application meets at once and would otherwise rewrite by hand. P1: expected by teams choosing a framework.
 P2: quality of life and ecosystem. P3: large, optional, or better left to the ecosystem.
@@ -145,7 +149,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      ☑ `rel=preload` and the other attributes of a link, ☑ absolute URLs without writing the origin: `origin` and `url`); ☑ the history as signals
      (`canGoBack(router)` within the base, `back(router, fallback)`).
    - **Out of the runtime.** ☑ Checking the table (`checkRoutes` of `@xaendar/router/testing`: routes no path reaches after a
-     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; a lint rule with item 16); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
+     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; the build and the dev server
+     warn of the same in a `defineRoutes` table, through the compiler extension of the router); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
      routing in `xd new` (`--routing`); ☑ a redirect manifest for the host (`ssr.redirects`) and a sitemap (`ssr.sitemap`) from `xd prerender`; ☑ a testing harness over
      `FakeNavigation` (`startRouter`: the routes mounted with their providers, navigating and waiting; `guardContext` for the spec of a
      guard); ☑ a recipe for the language prefix (the Router guide of the site, the Routing patterns of the plugin: no helper, a
@@ -162,7 +167,9 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      `xd new --routing`), `navigate`, `href`, `prefetch`, `back`, `isActive` and the `to` of `@@routerLink` and
      `@@prefetch` refuse a target no route matches (`RouteTarget`), and `RouteParams<Path>` types the `params` of the
      guards, preloads and titles typed with the path of their route. The compiler checks a static value as its literal
-     and infers a `const` type parameter from it, nothing of the router in it.
+     and infers a `const` type parameter from it, nothing of the router in it: the readable error with the closest path, the
+     completion of the paths, hover and go to definition come from the compiler extension of `@xaendar/router`
+     (`@xaendar/router/compiler`, item 4).
    - ☑ `providers` of a route: `withRouteProviders()` gives each route declaring `providers` an injector out of the
      DOM (`createInjector` of `@xaendar/di`), linked to the outlet showing it (`provideOn`) and read by its guards and
      preloads (`canMatch` the routes above only); its values live while the route stays matched and are disposed of
@@ -179,7 +186,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 
 ## 2. Async data: `resource` and HTTP
 
-**Today.** `resource()` in `@xaendar/core/signals`, the `@await` block, the server waiting for the resources of each
+**Today.** `resource()` in `@xaendar/reactivity`, the `@await` block, the server waiting for the resources of each
 component and transferring them, `whenStable` waiting for them, and `@xaendar/http` (steps below).
 
 **Missing.** A `resource(params, loader)` signal: re-runs the loader when the signals of `params` change, aborts the
@@ -193,7 +200,7 @@ interceptors provided through DI.
 - Today the server awaits only the root initializers, the components waiting for their injectors and the async
   structural directives; effects never run there (components are never connected), and the transfer state is
   serialized before any component code runs. `core` does not depend on `di`.
-- `resource(params, loader, { owner, key, equals, defaultValue })` in `@xaendar/core/signals`: a callable getter as
+- `resource(params, loader, { owner, key, equals, defaultValue })` in `@xaendar/reactivity`: a callable getter as
   `signal` (`user()` is the value, `T | undefined`), its methods on one shared prototype (`status()`, `error()`,
   `isLoading()`, `hasValue()`, `reload()`, `set()`, `update()`, `asReadonly()`, `[Symbol.dispose]()`), one node per
   resource (a version `Signal.State` with plain fields beside it). `resource` and `Resource` join the compiler's
@@ -230,7 +237,7 @@ interceptors provided through DI.
   resource narrowed in it. N.B. Changed while implementing it: a value `undefined` (`idle` without a
   `defaultValue`) selects nothing instead of the content, which the narrowing through `hasValue()` could not type. `@loading (after; minimum)`
   refused at first. `@try` does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
-- `@xaendar/http` (peers `core` and `di`, as `router-directives`): `provideHttp(...features)`,
+- `@xaendar/http` (peers `di` and `reactivity`; `core` at first, before the signals had their own package): `provideHttp(...features)`,
   `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
   guards'), `httpResource(request, options)` giving a `resource`. On the server it forwards the cookies of the request
   to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
@@ -290,9 +297,10 @@ happy-dom, node and browser environments in one `vite.config.ts`; forcing a dela
 
 ## 4. Internationalization
 
-**Today.** Nothing in the packages (the docs site has its own `i18n/*.json`).
+**Today.** Done: `@xaendar/i18n`, its compiler extension, `xd extract-i18n` and `xd import-i18n`, a build per locale or one
+build changing language in place. The docs site keeps its own `i18n/*.json`.
 
-**Missing.** Messages marked in templates (an `i18n` attribute or a `@t` block) and in code, ICU plurals and selects,
+**What was missing.** Messages marked in templates (an `i18n` attribute or a `@t` block) and in code, ICU plurals and selects,
 extraction to XLIFF/JSON from the compiler, build-time locale bundles (one build per locale, zero runtime) and/or a
 runtime mode with a locale signal, formatting pipes for numbers, dates, currencies and lists over `Intl`, `dir`/`lang`
 handled with SSR, type-checking of the parameters of each message by the language service.
@@ -319,23 +327,23 @@ handled with SSR, type-checking of the parameters of each message by the languag
 - `xaendar.json`: `i18n: { sourceLocale, locales: { it: 'locale/messages.it.json' }, missing }`. The server writes
   `lang`/`dir` of `<html>`; prerender and `server.ts` serve each locale.
 
-**Steps.** (Steps 1 and 2 are done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the `i18n` attributes in the compiler. The guide page waits for step 9.)
+**Steps.** (All done: `@xaendar/i18n` with `locale`, `setLocale` and the formatters, its API page and the plugin reference; the compiler extensions, with the `i18n` attributes in the extension of `@xaendar/i18n`, and the guide Writing a compiler extension; the build-time translation of the templates and of `msg` in code; `xd extract-i18n` and `xd import-i18n`, with the `i18n` section of `xaendar.json`; one build per locale, with `xd start --locale`, `lang`/`dir`, prerender, `server.ts`, `xd preview` and `xd new --i18n`; the language service, the guide Internationalization, the API page of `@xaendar/i18n/compiler`, the error entries and the plugin of step 9; and the runtime mode.)
 
 1. ~~`@xaendar/i18n` with the formatters and the `locale` signal~~ (useful before any translation).
-2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~
-3. Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
+2. ~~compiler: `i18n` and `i18n.<attribute>` parsed and validated, `extractMessages` (text format, placeholders, ids)~~ (done in the compiler, moved into `@xaendar/i18n/compiler` by step 3(d))
+3. ~~Extensible compiler (see below): extensions registering their own lexer, parser, type-check and client and server
    generator behavior, found in the dependencies of the project; the `i18n` attribute of step 2 moves into the
-   extension of `@xaendar/i18n`.
-4. compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
-   generators writing the source message.
-5. compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.
-6. `xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).
-7. One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
-   prerender and `server.ts` per locale, `xd new --i18n`.
-8. Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
-   server (URL prefix or `Accept-Language`) and its catalog transferred before hydration.
-9. Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
-   the plugin.
+   extension of `@xaendar/i18n`.~~ (done: parts (a) to (e) below, with the guide Writing a compiler extension)
+4. ~~compiler extension of `@xaendar/i18n`: `@plural`, `@select` parsed, type-checked, their ids and placeholders; both
+   generators writing the source message.~~ (done, see "Step 4: done" below)
+5. ~~compiler and ssr-compiler writing the message of a catalog; `msg` replaced by build-tools.~~ (done: (a) the templates, (b) `msg` in code, see "Step 5 (a)" and "Step 5 (b): done" below)
+6. ~~`xd extract-i18n`: JSON and XLIFF 2.0, the checks of the translations (`findConflictingMessages`).~~ (done, see "Step 6: done" below)
+7. ~~One build per locale (`dist/<locale>`, base `/<locale>/`), `xd start --locale`, `lang`/`dir` on the server,
+   prerender and `server.ts` per locale, `xd new --i18n`.~~ (done, see "Step 7: done" below)
+8. ~~Runtime mode: bindings reading `locale`, precompiled catalogs loaded lazily, the locale of each request on the
+   server (URL prefix or `Accept-Language`) and its catalog loaded before hydration.~~ (done, see "Step 8: done" below)
+9. ~~Language service (completions, diagnostics of placeholders, hover with the id), the guide page and the API pages,
+   the plugin.~~ (done, see "Step 9: done" below)
 
 **Step 3: the extensible compiler (decided with the owner).** Whoever does not use `@xaendar/i18n` gets none of its
 syntax: no `@plural`, no `@select`, `i18n` an ordinary attribute name. So the compiler takes extensions, and the
@@ -387,9 +395,240 @@ all its stages.
   `build-tools`, the CLI and `language-core`; (c) the editor surfaces and the loading in the language server;
   (d) the `i18n` extension: `i18n` and `i18n.<attribute>` and `extractMessages` move out of the core into
   `@xaendar/i18n`, `compiler` keeps no i18n rule; (e) the rules, the plugin and the guide of writing an extension.
+  **(a) done:** `ExtensionRegistry` (`createRegistry`, `defineExtension`, `EXTENSION_API_VERSION`) is an optional last
+  argument of `Lexer`, `Parser`, `TypeChecker`, `Generator`, `ServerGenerator`, `compile`, `compileServer`,
+  `parseTemplate`, `typeCheckTemplate(Tolerant)`, `getServerDependencies`, `getTemplateUsage`, `walkTemplate` and the
+  helpers of the editor (`getKeywordContext` with `extensions` proposals, `formatTemplate`, the contexts of
+  expressions, bindings and triggers). An extension declares blocks with branches the generic lexer and parser read
+  (`ExtensionNode`, one `TokenType.EXTENSION` and `ASTNodeType.Extension` marker, the extension and kind carried as
+  strings) or its own lexer states and parser functions; `getNodeScopes` reads what an extension node holds for every
+  walk; the helpers of its generated code are imported (`runtimeImports`). The `@xaendar/compiler/extension` and
+  `@xaendar/compiler/testing` (`compileWith`, `fakeExtension`) entries exist. Left to the next parts: attribute
+  prefixes (`i18n.` of part d), discovery, the loading in the tools and the editor surfaces beyond the keyword proposals
+  and the layout.
+  **(b) done:** a package provides an extension with `"xaendar": { "compilerExtension": "./compiler.js" }` in its
+  `package.json` and `xaendar.json` lists more (`compilerExtensions`: package names or paths from its folder).
+  `findCompilerExtensionEntries` finds them without loading (the editor reads it for free), `loadCompilerExtensions`
+  (cached by a fingerprint of name, version, file and mtime, the listed ones first, then the dependencies by name, a
+  name twice an error naming both) loads them and builds the registry; a changed extension takes a new process. The
+  Vite plugin loads them in its `config` hook (`XaendarPluginOptions.compilerExtensions`, filled by the CLI, also for
+  `buildLibrary`) and gives the registry to every compilation, type-check, analysis of static components and manifest;
+  a project with none compiles as before. `language-core` takes the registry as an optional parameter of its analyses
+  and reads the list with `readCompilerExtensions`, but loads nothing: the language server loads them since part (c).
+  A library's templates needing an extension on the consumer's side are out of scope.
+  **(c) done:** the language server loads the extensions of the project of each template (`ProjectExtensions`: the
+  folder of the nearest `package.json` with the list of the nearest `xaendar.json`, `loadCompilerExtensions`, one
+  registry per project, none global) before analyzing it, and gives it to every analysis, completion and the formatting;
+  a failing load is logged and the project goes on without them. The bundle keeps the dynamic `import()` of the module
+  of an extension (checked on `server.cjs` and on the server of the VS Code extension with a real ESM module). The server
+  watches `package.json`, `package-lock.json`, `xaendar.json` and the modules of the extensions: a change drops the
+  loads and validates the open templates again; a module changed since it was loaded is warned once ("reload the
+  window"). The editor surfaces: the keywords of the extensions in the completions, and `editor.hover`,
+  `editor.definition` and `editor.semanticTokens` (new in `ExtensionEditor`), each wrapped so that a throwing one is
+  logged once and skipped. Left to (d) and (e): the `i18n` extension, the rules of writing an extension, the plugin and
+  the guide.
+  **(d) done:** the `i18n` attribute is out of the compiler, which keeps no i18n rule, no `ElementNode.i18n` and no
+  `public-api.ts` export of it: `i18n` is again an ordinary attribute, and the name an input may have, for whoever does
+  not install `@xaendar/i18n`. The API grew by one table, `CompilerExtension.element` (`ExtensionElement`): `names`
+  reserves attribute names (read in lower case by the parser, unique among the extensions and the compiler's), `attributes`
+  takes them out of the attributes of an element once all are read and returns the data it keeps, stored in
+  `ElementNode.extensions[<extension>]` (`getElementData<T>`), and `content` checks the content of the elements that kept
+  data once their children are parsed. `@xaendar/i18n/compiler` (built to `dist/compiler.js`, declared by
+  `"xaendar": { "compilerExtension": "./dist/compiler.js" }`, an optional peer of `@xaendar/compiler`) holds `i18nExtension`
+  (`defineExtension`, default export), `extractMessages(ast, registry?)`, `findConflictingMessages` and the types of the
+  messages, with the code and the specs of step 2 moved there; the generated code, the messages and the errors are the
+  same when the extension is registered, for the browser and the server. The editor adds nothing for `i18n` (no keyword
+  of the core ever listed it). Left to (e): the rules of writing an extension, the guide, and the plugin skills.
+  **(e) done:** the guide Writing a compiler extension (`tools/compiler-extensions`, en and it, in the Tools section of the
+  site): what an extension is, the files of a working one (`compiler.ts`, the three stage functions of a block, a block with
+  a lexer state of its own, an element attribute, the spec, the `package.json` and `xaendar.json` that declare it), the
+  editor hooks, loading and its errors, testing and publishing, with a table of every field of `CompilerExtension`. Its
+  example is executed: the files live in `src/docs/src/snippets/tools/compiler-extension` and `packages/ssr-compiler/src/guide`
+  imports their spec (the site resolves no `@xaendar/compiler` alias), so the page cannot drift from the compiler. No API
+  pages: `@xaendar/compiler` is not a documented package, so the page is the reference of `@xaendar/compiler/extension` and
+  `/testing`; `compilerExtensions` is in the API pages of `xaendarPlugin`, `XaendarPluginOptions` and `buildLibrary`, in the
+  CLI and build guides and in the language service one. The Claude plugin has `references/compiler-extensions.md`, the
+  errors of loading in `errors/build.md`, `@xaendar/i18n/compiler` in `api/i18n.md` and a check of the reviewer. The rules
+  (`compiler.md` is the one describing extensions; the others link to it) and the changelog (one fragment for the mechanism,
+  one for the `i18n` attribute) are updated. The i18n guide page, the i18n entries of the error
+  encyclopedia of the site and the API page of `@xaendar/i18n/compiler` were left for step 9, which did them.
+  **After (e), done:** extensions that add no syntax: `directives` (the arguments of the directives of a package: `check`,
+  `editor`, on the TypeScript project of the host), `checkModule` (the scripts of the project) and the signals of a package
+  (`signalModules`, or `xaendar.signals` of its `package.json`), with `checkWith` and `checkModuleWith` for their specs.
+  `@xaendar/router/compiler` uses the first two for its links and its table, `@xaendar/http` declares `httpResource`.
 
-**Step 2: done.** The parser takes `i18n` and `i18n.<attribute>` out of the attributes into `ElementNode.i18n` and
-`ElementNode.i18nAttributes` (`I18nMarker`: meaning, description, id, span), validated (written once, static, not in a
+**Step 6: done.** `xd extract-i18n [--format json|xliff] [--check] [--clean]` and `xd import-i18n <file.xlf>... [--locale <tag>]`
+in `@xaendar/cli`, and the `i18n` section of `xaendar.json`: `sourceLocale` (required), `locales` (language → catalog, a
+`.json` path inside the project, valid tags different from the source, one file each), `source` (default
+`locale/messages.<sourceLocale>.json`), `missing` (`'error' | 'warning' | 'ignore'`, default `'warning'`), unknown keys
+rejected by `validateXaendarConfig`; `readI18nConfig(dir)` reads it resolved (step 7 reads it too). The catalogs are JSON
+objects id → message in the format of the catalogs, sorted by id. The extraction reads the files of `tsconfig.json`:
+the `templateUrl` of each component (with the extensions of the project) and the modules importing `@xaendar/i18n`; an
+error of a template or a module, or an id used by different messages, is printed with its file and line and nothing is
+written (a catalog missing messages would drop translations). It then writes the source catalog and checks each language
+(invalid translations are always errors, missing ones follow `missing`, unused ones are warnings, `--clean` removes them),
+`--check` writes nothing and fails on any file out of date (for CI), `--format xliff` writes a `<catalog>.xlf` (XLIFF 2.0:
+`toXliff`/`fromXliff` of `@xaendar/i18n/compiler`, `{name}` as `<ph>`, elements as `<pc>`, a plural or a select as a unit
+`xd:icu`, the meaning, description and places as notes) per language for the translators, and `import-i18n` merges them
+back after `checkTranslation`. The CLI loads the `@xaendar/i18n/compiler` the project installed (optional peer, no static
+dependency). Docs: the CLI page of the site (en/it), the rules of `cli` and `i18n`, the plugin (`SKILL.md`, `api/i18n.md`,
+`errors/build.md`) and a changelog fragment. Left out: the error entries of the site and the i18n guide (done in step 9), the
+JSON schema of `xaendar.json` (never written: see step 9) and the language-core readers of the section (step 9 reads it in `@xaendar/i18n/compiler`).
+
+**Step 7: done.** A project with an `i18n` section in `xaendar.json` builds one bundle per locale (the source one and every
+key of `locales`). `xd build` plans them (`planLocaleBuilds`): the common folder of Vite's `outDir` and `ssr.outDir`
+(`dist`) holds `dist/<locale>/<the layout of dist today>` (`client`, `server`), each built through the plugin with
+`i18n: { locale, catalog, missing }` (the catalog read as `extract-i18n` reads it, a missing file being empty) and the Vite
+`base` `<base>/<locale>/`, one after the other, stopping at the first error, `●  it: building into … / ✔  it built` for
+each, `dist/i18n.json` (`sourceLocale`, `locales`, `base`) written last; `--locale <tag>` (any case) builds one. A project
+without the section builds as before, byte for byte. The router reads the `<base href>` of the page, not Vite's `base`
+(and `renderPage` the `base` of its option on the server): the plugin writes `<base href>`, `lang` and `dir` into the
+`index.html` of each build (`transformIndexHtml`) and defines `__XAENDAR_I18N__` (`{ locale, dir, base }`), which
+`renderPage` defaults its `base`, `lang` and `dir` from and `locale` of `@xaendar/i18n` reads first (the server has no
+`document`), so `formatNumber` agrees on the server and in the browser. `dir` is `new Intl.Locale(tag).getTextInfo?.().direction
+?? textInfo?.direction`, else a table of the right-to-left scripts and languages. `xd start [--locale <tag>]` develops in
+one locale (the source one by default), at `/`, with no prefix (documented); `--locale` without the section is an error.
+`xd prerender` prerenders each locale into `dist/<locale>`, each in a process of its own (`xd prerender --locale <tag>`):
+two server bundles cannot share the server DOM, whose registry throws on a tag defined twice; its pages are rendered at
+`/<locale>/…`, written without the prefix, named with it in `prerendered.json`. `xd preview` and the `server.ts` of `xd new
+--ssr --i18n` serve each locale under its prefix: `/` redirects (302, `Vary: Accept-Language`) to the locale of
+`negotiateLocale` (new in `@xaendar/common`: the language subtag and exact tags, q-values, ties in header order, `*` and
+anything unreadable the `sourceLocale`), `/it` to `/it/` (308), anything outside of a locale is a 404; `server.ts` imports
+each locale's server bundle on its first request and keeps it, in a worker thread of its own for the same reason, and
+keeps everything else of the generated server (files, prerendered pages, headers, the 500 fallback). `xd new --i18n`
+(with `--ssr` and `--routing`) writes the section (`en`, `it`), `@xaendar/i18n`, the two empty catalogs and a root template
+with an `i18n` heading and a `@plural`. Docs: the CLI and SSR deployment pages of the site (en/it), the API of
+`negotiateLocale`, the rules of `cli`, `build-tools`, `i18n`, `ssr` and `common`, the plugin and a changelog fragment.
+Left out: `hreflang` alternates and a sitemap per locale, the i18n guide and the site's error entries (done in step 9), the
+runtime mode (8: a build per locale means a `locale` that never changes once loaded), `_redirects` of the whole site (each
+locale writes its own, in its client folder), the dev server serving several prefixes.
+
+**Step 9: done.** The language service, the guide, the API page, the error entries and the plugin of item 4.
+
+- *Extension API (generic, `compiler.md`).* Three gaps forced additions to `CompilerExtension.editor`, none naming i18n:
+  `element` (`hover`, `definition`, `semanticTokens` for the elements holding the data `element.attributes` took, which
+  are no extension nodes), `attributes` (names while an attribute is typed on any element, values between the quotes of
+  one: `{ name, detail?, insert?, retrigger? }`) and `diagnostics` (`{ span, message, severity }` of a template that
+  compiles); the contexts carry the `registry`; the lexer helpers `getTagAttributes` and `getAttributeValueContext`
+  serve the completions. `language-core` asks them (`askExtensionElements`, `getExtensionDiagnostics`,
+  `getTemplateAttributeValueCompletions`) and the language server gives them the error reporter; neither knows i18n.
+- *Language service of the messages* (all in `@xaendar/i18n/compiler`): completions of `i18n`, `i18n.<attribute>` (for the
+  static attributes of the element) and the syntax of the value, the branches of `@plural`/`@select` still offered once;
+  hover (id, message, meaning, description, placeholders, the translation in each language read from the catalogs,
+  cached by mtime, omitted when unreadable); definition (the key of the id in the catalogs); semantic tokens
+  (`decorator` for the markers and the block keywords); diagnostics (a message with no translation as `missing` says,
+  only with the section and the catalog; an invalid translation with its problem, column and language; two messages of
+  the template with one id; a warning when an explicit id's text differs from the source catalog). The conflicts are
+  limited to the open template and the source catalog: the other templates are not parsed per keystroke
+  (`xd extract-i18n` reports them). The catalogs are read when a template is validated, never watched: a change to a
+  catalog shows at the next validation.
+- *The `i18n` section for the editor*: `readProjectI18n` in `@xaendar/i18n/compiler`, a minimal copy of the CLI's
+  validation (the CLI loads the package, language-core cannot depend on the CLI), with an agreement spec in the CLI
+  that runs both over every kind of mistake. No JSON schema of `xaendar.json`: the repository has no schema mechanism
+  for it (`$schema` is only accepted), so none was added.
+- *Guide* `tools/internationalization` (en, it): why and when, the markers, plurals and selects, `msg`, the formatters
+  and `locale`, the workflow, missing and invalid translations, `xd start --locale` and `xd new --i18n`, serving per
+  locale, the editor, the limits, and a note for extension authors. Its files are in
+  `src/docs/src/snippets/tools/internationalization` and `packages/cli/src/guide/internationalization-guide.spec.ts`
+  builds a project from them (`xd extract-i18n`, its output, the XLIFF, the translated templates).
+- *Error encyclopedia*: 43 entries (the `i18n` errors of the parser, the type check, the transform, `msg`, the plugin and
+  the CLI), each with its page, the guide (the encyclopedia points to a page, with no anchors).
+- *API pages*: `@xaendar/i18n` was complete (`pluralCategory`, `MsgOptions`, `FormatOptions`; the symbols link to the guide);
+  `@xaendar/i18n/compiler` is documented as a package of its own (`api.data.ts`, `i18n-compiler.data.ts`, its exports
+  except the default one), as `@xaendar/router/testing` is, since it is the public surface tools read messages with;
+  `@xaendar/compiler/extension` and `/testing` stay documented by the guide Writing a compiler extension (`compiler` is not
+  a documented package); `negotiateLocale` has its page in `@xaendar/common`.
+- *Plugin*: `references/i18n.md` (workflow, syntax, configuration, editor, limits), linked from `SKILL.md`, whose i18n
+  bits now point to it; the reviewer checks the pitfalls of a project with i18n; `server.cjs` rebuilt.
+
+**Step 8: done.** The runtime mode, one build and one server process for every language. The decisions:
+
+- `"mode": "runtime"` and `"url": "prefix" | "none"` of the `i18n` section choose it; the build per locale stays the default,
+  its output unchanged. Marking, catalogs and checks are the same in both.
+- The texts of the source language stay in the code; each other catalog is compiled at build time (`compileCatalog`, no
+  parser in the browser) into a module loaded when its language is shown. The application starts with `startI18n(catalogs)`
+  of `virtual:xaendar-i18n`, awaited before its modules are imported, and `setLocale` loads a catalog, then changes the
+  signal, `lang` and `dir` together.
+- An attribute and a `msg` become a call reading the message; the content of an element, a `@plural` and a `@select` become
+  nodes a template can write, so that the generators, the hydration and the analyses know nothing of messages. The elements
+  of a message are kept and moved when the language changes, as long as their parent stays the same.
+- The server reads the locale of the page it renders (`RenderOptions.locale`, an `AsyncLocalStorage`), not the shared signal.
+- With a prefix, the bases of the languages are one application of the router (`withBases()`, `switchBase()`), changed in
+  place; with `"none"`, the server reads the `locale` cookie, else `Accept-Language`, and `Vary` says so.
+
+The limits left open:
+
+- An element whose parent differs between two languages is created again; a ref declared in a message is readable only in its
+  element; without `moveBefore` an input that is moved loses the focus.
+- The values preloaded by a route stay in the old language when only the base changes (`router.refresh()`).
+- A text computed once (`msg` in a field of an instance) does not follow the language, and only the ones evaluated when a
+  module is loaded are reported.
+- With `ssr.staticComponents` a component showing a message or reading the locale is interactive.
+- `hreflang` alternates are not written, in either mode; a build per locale has a sitemap and a `_redirects` for each.
+- With `"url": "none"` only the source language is prerendered.
+
+**Step 4: done.** `@xaendar/i18n/compiler` adds the blocks `@plural` and `@select`, which are one message each, their
+branches the forms of the text, and which exist only for a project depending on the package (without it they are an
+"Unknown flow-control keyword"). `@plural (count, 'meaning|description@@id') { @case (0) {…} @one {…} @other {…} }`:
+`@case (<number>)` repeatable (integer or decimal, no duplicates), `@zero @one @two @few @many` once each, `@other` required;
+`@select (user.gender) { @case ('female') {…} @other {…} }`: `@case ('<key>')` repeatable (letters, digits, `_`, `-`),
+`@other` required. The branches are written in any order; the canonical order, which the catalogs and the generated code
+use, is the cases as written, then zero, one, two, few, many, other. A branch is a message (text, interpolations and
+unmarked elements; no block, `@let`, `@render`, `<template>`, `i18n` element, nor another `@plural`/`@select`), whose
+edge whitespace is trimmed. The selector is checked as `number | null | undefined` (`string | null | undefined` for a
+`@select`), a `@case` of a text no value of a union can be is a TypeScript error mapped onto it. Rendering, in the browser
+and on the server alike: `null` and `undefined` render nothing (a `@select` too); a `@plural` renders the first `@case` whose
+number is `===` the value, else the branch of `pluralCategory(value)` (the `locale` signal, so it follows `setLocale`) if the
+block writes that category, else `@other`; a `@select` the `@case` whose key is `===` the value, else `@other`. The block is
+rendered as a `@switch` (`_switch`, same markers, adopted on hydration, an unchanged branch never recreated). Extraction:
+`extractMessages` gives one `I18nMessage` (`kind: 'plural' | 'select'`) per block, its text in ICU MessageFormat:
+`{cart_count, plural, =0 {…} one {…} other {{cart_count} items, <1>{cart_total}</1>}}`, the selector the first placeholder
+(named as an interpolation), the elements numbered from 1 through the whole message in canonical order, the id the `@@id`
+of the second parameter else the digest of the meaning and the text. Left to the steps after: a `#` is plain text in a
+branch (never the count: step 5 writes `{count}`); hover, definition and semantic tokens of the blocks were left for step 9, which did them (the
+completions, the snippets and the formatting were done). The compiler API grew for it (see `compiler.md`): blocks of branches
+(`body: 'branches'`, `@case` declared as a branch), branches shared by several blocks, editor contexts `{ inside }`,
+`kinds` on runtime imports, `describeBranch` for extension nodes. Keywords are global to a registry, so another extension
+cannot declare `@one`, `@other`, `@few`…
+
+**Step 5 (a): done.** A template compiles with a catalog for one locale (build-time translation); step 5 stays open for (b),
+`msg` in code. The compiler extension API got `CompilerExtension.transform(ast, context)`, run by `compile` and
+`compileServer` (never by the type check or the editor) after parsing, on a fresh uncached parse, only for an extension
+whose name is a key of the new `extensionOptions` of `CompileOptions` (and of `compileServer`, and `compileWith`), with
+`context = { options, source, registry, report(warning) }` and the warnings going to `onWarning`; an error is a
+`[Transform]` error with the span. `@xaendar/i18n/compiler` gives the option `{ locale, catalog?, missing? }`
+(`I18nCatalogOptions`), the parser of the format of the catalogs (`parseMessage`) and `checkTranslation(source,
+translation)`, and its transform rewrites the marked messages: the children of an `i18n` element, the value of an
+`i18n.<attribute>`, the branches of a `@plural`/`@select` (a translation of `ru` writes `few` and `many`), the placeholders
+and the elements being copies of the original nodes (span included). Every `@plural` of the build reads its categories of the
+`locale` of the build (`_pluralCategory(value, { locale: 'ru' })`), the same code for the browser and the server. A
+translation may drop `=N` labels and select keys of the source but never add one, writes the placeholders of the source
+(each element `<N>` once, in the source's form), and is always an error when invalid; a message with no translation (or an
+empty one) follows `missing` (`'warning'` by default). `build-tools` takes the option `i18n` of the plugin
+(`extensionOptions['@xaendar/i18n']`; an error without the package) and shows the warnings once, from the browser's compile.
+Left to the steps after: `msg` in code (5b), `xd extract-i18n` and the `i18n` section of `xaendar.json` (6), the builds per
+locale, `lang`/`dir`, prerender and `server.ts` per locale (7).
+
+**Step 5 (b): done.** `msg` marks the messages of the code. `@xaendar/i18n` exports `msg` (the tag of a template literal, the
+text with the values written in; ``msg({ id, meaning, description })`…` `` gives the tag with the options, `MsgOptions`),
+which never reads the `locale` signal and is tree-shakeable. The compiler extension API got
+`CompilerExtension.transformModule(module, context)`, `module = { code, fileName }`, `context = { options, typescript,
+report(warning) }`, returning `{ code, map? }` or `undefined`: the host gives `typescript`, so an extension never imports it.
+`@xaendar/i18n/compiler` reads the `msg` of a module (`extractCodeMessages(code, fileName, typescript)`, `kind: 'code'`:
+imported by name, alias or namespace, shadowing checked, the options static texts, the same format of the catalogs and the same
+ids as the templates, the whitespace taken as written) and its `transformModule` replaces each with the translation of the
+catalog: a template literal when the placeholders keep the order of the source, else an arrow function called at once so that
+every expression is evaluated once, in the order written; a source map by `magic-string`. A missing translation follows
+`missing`. `build-tools` runs the module transforms of the extensions given options on the `.ts`/`.js` modules of the
+project (the warnings from the browser's environment only), composing the map with the one of the component transform
+(`@jridgewell/remapping`). Plurals and selects in code are not messages: code writes `pluralCategory`. Left to the steps
+after: `xd extract-i18n` (6, which reads the code with `extractCodeMessages` and reports its errors with the file and the
+line), the builds per locale (7).
+
+**Step 2: done.** (Written for the compiler; step 3(d) moved all of it into the extension of `@xaendar/i18n`
+(`@xaendar/i18n/compiler`): the compiler has none of it, the data of the markers is `ElementNode.extensions['@xaendar/i18n']`.)
+The parser takes `i18n` and `i18n.<attribute>` out of the attributes into the markers of the element (`I18nMarker`:
+meaning, description, id, span), validated (written once, static, not in a
 branch, not on a `<template>`, in lower case; content with text and only text, interpolations and unmarked elements
 without structural directives; the attribute of `i18n.x` written statically with a value), so the generated code and the
 type-check are those of the template without the markers. `extractMessages(ast)` gives each message its text in the
@@ -399,116 +638,172 @@ nested elements), its placeholder table and its id (the `@@id`, else a digest of
 
 ## 5. Interop: Custom Elements Manifest and framework wrappers
 
-**Today.** `buildLibrary` writes its own manifest (`schemaVersion: 1`, read by the compiler) and JSX/Vue element types.
+**Done.** `xd build` writes `custom-elements.json` beside `xaendar-manifest.json`, and with `"wrappers": ["angular", "vue"]`
+the wrappers of the elements for Angular and Vue; `interop/` checks them in an application of each framework, in CI.
 
-**Missing.** The standard `custom-elements.json` (CEM schema) beside it, which Storybook, VS Code's custom data, IDEs,
-`web-component-analyzer` and design-system docs read; wrappers generated per framework as Stencil's output targets do
-(React components with typed props and events, Angular standalone components with `ngModel` support through
-`ControlValueAccessor`, Vue components with `v-model`), and a guide for SSR of Xaendar components inside Next/Nuxt/
-Angular SSR.
+**Decided with the owner (2026-12-23).** Both manifests stay: `xaendar-manifest.json` holds what the compiler and the
+editor need (aliases, generics, directives, content templates), which the Custom Elements Manifest has no place for, and
+`custom-elements.json` is what the other tools read. Wrappers for Angular and Vue only: React 19 renders custom elements,
+with their properties and events, on its own.
 
-**Steps.** CEM writer in `build-tools` from the library analysis, then one generator per framework behind options of
-`buildLibrary`, each with an example app in CI.
+**Design.**
+
+- Off by default, published in the package of the library (`<library>/angular`, `<library>/vue`), one module per element:
+  an application loads the elements whose wrapper it imports.
+- Angular: a standalone directive matching the tag, written in the format of the published libraries of Angular, so the
+  build needs no Angular. Typed templates, `[(value)]` on the models, `ngModel` and `formControl` on `value` or `checked`.
+- Vue: a component with typed props and events, `v-model` on the models.
+- On a server the wrappers write the tag with its children and load no class: Angular SSR and Nuxt need nothing more, and
+  the page *Using Xaendar with other frameworks* holds the recipe of Next.js.
+
+**Left.** Rendering the shadow root of the components on the server of another framework.
 
 ## 6. Streaming SSR
 
-**Today.** `renderToString` returns the whole page once rendered.
+**Today.** `renderToStream` (`@xaendar/ssr`) sends the page without waiting for the resources declared with `stream`,
+the `@await`s listing them following it out of order in the same response, each put in place by a script before the
+runtime is there, adopted by the component once hydrated. `streamPageTemplate` (`@xaendar/common`) writes the bytes of
+the document, for Node and for the Fetch API; the generated entry and servers and `xd start` stream.
 
-**Missing.** `renderToStream` (a `ReadableStream` for the web and Node), the shell flushed first, `@defer`/pending
-resource blocks streamed later with their placeholder replaced in place (out-of-order streaming), hydration of each
-chunk as it arrives, early hints and preload of the modules a page needs.
+**Design.**
 
-**Depends on** item 2 for the data the blocks wait for.
+- Opt in per resource, never per block: a page keeps waiting for what decides its status, its head or its main content.
+- The parts are the `@await`s, whose `@loading` is the placeholder: `@defer` loads modules, not data, and stays as it is.
+- The browser never loads a value the server is loading: an empty entry in the transfer state makes the resource wait
+  for its part, and the end of the page makes it load what never came.
+- `renderPage` and `xd prerender` write whole pages.
+- The head preloads the modules of the components rendered, known from the build of the browser, but the ones of a
+  `@hydrate`. Early hints are a helper (`getEarlyHints`), never sent by the generated servers: they need HTTP/2 up to the
+  browser.
 
 ## 7. Devtools
 
-**Today.** Nothing beyond the browser's own tools.
+**Done.** `@xaendar/devtools`: the panel `xd start` adds to the page, which is a browser extension too, to load from the
+package. Left: publishing it on the stores of Chrome and Firefox.
 
-**Missing.** A browser extension (or an overlay in development) showing the component tree through shadow roots, the
-inputs, models and signals of a selected element with their values, the dependency graph of a signal, the effects
-that ran on an update and why, DI providers, hydration state and mismatches, and a profiler of render times. Needs a
-development-only hook in `core` (guarded by `DEV_MODE`, so production code holds none of it).
+**Decided with the owner (2026-12-23).** A panel in the page first, added by `xd start` with nothing to install, then a
+browser extension showing the same panel. The first version holds the component tree with the members of the selected
+element (written from the panel), the graph and the updates of the signals, the providers of `@xaendar/di`, the
+hydration and the render times.
 
-## 8. Global error handling
+**Design.**
 
-**Today.** `reportError` rethrows in a microtask; `@try` catches errors of its content.
+- What reads the application lives with it: `@xaendar/core/devtools` and `@xaendar/di/devtools`, entries sharing the
+  state of their package, no public API. The runtime calls the devtools through one object, under `DEV_MODE`: a build
+  for production holds none of it. The writes of the signals need no hook: the agent wraps `Signal.State.prototype.set`
+  while it records.
+- `@xaendar/devtools` holds the **agent** (in the page: walks the DOM through the shadow roots, answers the panel,
+  records; it imports neither `core` nor `di`: the module of the dev server gives it how to load the copies of the project,
+  which it does once a panel connects, never before the application calls `loadSignals()`)
+  and the **panel**, an application of its own in an `<iframe>`, so that neither its components nor its signals are the
+  ones of the page inspected. They exchange plain messages: the extension relays the same ones.
+- With the panel closed the page pays nothing but the read of the hook: the tree is walked and the updates recorded
+  only while a panel listens. The mismatches of the hydration, which happen before it opens, are always kept.
+- `build-tools` adds the agent to the pages of the dev server and serves the panel; `"devtools": false` in `xaendar.json`
+  turns it off.
 
-**Missing.** A configurable handler (`provideErrorHandler` or an option of the bootstrap) receiving every error of
-effects, event listeners, lifecycle hooks and hydration, with the component that threw; a server equivalent in
-`renderToString`; source of the template binding in the dev message.
+**Steps.** ☑ 1 `@xaendar/core/devtools`; ☑ 2 `@xaendar/di/devtools`; ☑ 3 the agent and its messages; ☑ 4 the panel;
+☑ 5 `xd start`, the names of the signals of a module, the option; ☑ 6 the browser extension; ☑ 7 docs, plugin, a check in
+real browsers (Chrome; Firefox only through the linter of its add-ons).
 
 ## 9. Signal utilities
 
-**Today.** `signal`, `computed` (writable too), `effect`, `untracked`, inputs, models, queries.
+**Done, in `@xaendar/reactivity`**, so that they serve without components:
 
-**Missing, to evaluate one by one:** `linkedSignal` (a writable state reset when a source changes; `computed`
-writable may already cover it, document it if so), `watch`/`effect` with explicit sources and old value, debounced
-and throttled signals, conversions from and to `Promise`, `AsyncIterable`, `EventTarget` and Observables
-(`toSignal`, `fromEvent`), a small store pattern or helper for shared state with devtools support.
+- ☑ `watch(source | sources, callback, { owner, immediate, equals })`: explicit sources, the previous value, `onCleanup`.
+- ☑ `debounced` and `throttled` signals.
+- ☑ Conversions: `fromEvent` (`EventTarget`), `fromObservable` (RxJS or the native ones, without a dependency),
+  `fromAsyncIterable` (generators, streams), `fromExternal` (the stores of other libraries, `ResizeObserver`).
+- They follow their source only while something live reads them (`watched`/`unwatched` of the TC39 signals): no owner to
+  give, no leak when a component leaves the page, nothing on the server.
+
+**Left out, already covered:** `linkedSignal` (a writable `computed`), a signal of a `Promise` (`resource`), a store helper
+(a module exporting signals, which the devtools name), `toObservable` (three lines over `watch`, in the guide).
 
 ## 10. Transitions: View Transitions and list animations
 
-**Today.** `@@animation` for elements entering and leaving.
+**Done, in `@xaendar/directives`.**
+- `move` of `@@animation`: the rows of a `@for` slide to their new place (FLIP), with a class or a function, told by a hook
+  of core right before the rows change (`_observeRows`), so a list without it measures nothing.
+- `@@sharedElement(name)`: an element of a view becomes the one of the next view with the same name, in a view transition
+  of the document or of the router. The browsers ignore a `view-transition-name` declared in a shadow root, so a rule of
+  the document names the elements through `::part()`.
+- `@if`/`@switch` changes need no wrapper: `document.startViewTransition(() => signal.set(…))` already finds the new view
+  rendered. The Animations page explains it.
 
-**Missing.** The View Transitions API wrapped for `@if`/`@switch` changes (the navigations of the router have them: item 1)
-(`document.startViewTransition`, `view-transition-name` per element), FLIP animations of `@for` rows that move
-(`<TransitionGroup>` move class), cross-fade of shared elements.
+**Left out.** Animating the size of the rows, and the elements beside an `@if` that takes or leaves room.
 
-## 11. Component dev kit: overlay, virtual scroll, drag and drop
+## 11. Component dev kit: overlays and virtual lists
 
-**Today.** `@@portal`, `@@focusTrap`, `@@rovingFocus`.
+**Done.** `virtualRows` with `@@virtualRows` (fixed and measured rows, tables, `scrollTo`, the first rows from the server)
+and `openDialog` (a component in a modal `<dialog>`, answering with its `closed` event), in `@xaendar/directives` beside
+`@@portal`, `@@focusTrap` and `@@rovingFocus`: no package of its own. Menus and tooltips are the platform's, `popover` with
+CSS anchor positioning: the Portals and overlays page explains it.
 
-**Missing.** Overlay positioning on the Popover API and CSS anchor positioning (with fallback), a dialog service,
-virtual scrolling of `@for` (fixed and measured row heights, SSR of the first window), drag and drop with keyboard
-support, `@@clickOutside`, live announcer (`aria-live`), media-query and resize signals, a11y utilities. A
-`@xaendar/cdk` package, unstyled.
+**Left out.** Drag and drop, dropped by the owner. A directive placing overlays and `@@clickOutside`, which the platform
+covers in every current browser. Signals of media queries, made with `fromExternal`. Virtual grids of cards and
+horizontal lists.
 
 ## 12. Design tokens and theming
 
-**Today.** The `patterns/theming` page; styles through shadow DOM, `part`, CSS custom properties.
+**Done.** Tokens are CSS, not TypeScript: `tokens` of `xaendar.json` lists their stylesheets, which every page links, with
+`light-dark()` kept as written so that a `color-scheme` on any element chooses the colors below it. The custom properties
+of the whole project are checked, five warnings and no error, and the editor completes, describes, finds and corrects
+them, in the stylesheets too. A library publishes its own (`tokens` in `libs`): `tokens.css`, `xaendar-manifest.json` and
+`custom-elements.json`. No code reaches the browser. The page and the check are `@xaendar/design-tokens`, a package of its
+own, for any project built by Vite. The Theming page explains the themes.
 
-**Missing.** A typed design-token API (tokens defined in TS, emitted as CSS custom properties, overridable per subtree
-and per color scheme), adoptable shared stylesheets for a design system, documentation of `::part` and `exportparts`
-conventions.
+**Left out.** Tokens declared in TypeScript, which would weigh on the page. A palette or a scale of spaces. The
+import from Figma. The type of the values, circular references, unused tokens, the names read by code
+(`getPropertyValue`) or built at run time. The editor outside a Xaendar project: it reads `xaendar.json`.
 
 ## 13. Keep-alive of views
 
-**Today.** A component removed with the DOM APIs is suspended and resumes once inserted again (`suspendScope`/
-`resumeScope` of `utils/context`, `onDisconnect`/`onConnect`): its effects stop watching the signals, its global
-listeners and triggers leave, its DOM and state stay. Keep-alive can reuse that walk for the scope of a branch.
+**Done.** The page of a route declaring `keepAlive: true`, with `withKeepAlive({ max })`, is taken out of the document
+with the DOM APIs when it is left: suspended (`onDisconnect`), not destroyed, and shown again by the next navigation to
+it with its state, its inner scroll and its nested pages. `dropKeptPages(router)` destroys them. `keepAlive` of
+`@@componentOutlet` does the same for the components chosen by class (tabs). None of it is in the bundle of an
+application not using it.
 
-**Missing.** Keeping the DOM and state of a branch of `@if`/`@switch` or of a route while hidden instead of destroying
-it, with `onActivate`/`onDeactivate` hooks and a cache limit.
+**Left out.** A syntax for `@if`/`@switch`: the attribute `hidden` keeps a section. `onActivate`/`onDeactivate`:
+`onConnect`/`onDisconnect` are them. The state of iframes, the focus, anything across a reload of the document.
 
-## 14. Server functions and full-stack meta-framework
+## 15. `xd update`
 
-**Missing.** Functions written beside a component and called from the browser through a generated endpoint, file-based
-routing over the router of item 1, server middleware and API routes, adapters for deploy targets (Node, Cloudflare,
-Vercel, Netlify; the docs already run on Cloudflare with `wrangler.jsonc`). Large: decide first whether it belongs to
-Xaendar or to a separate project.
+**Done.** `npx @xaendar/cli@latest update` sets the `@xaendar/*` packages of a project and of its libraries to the same
+version and installs them with its package manager.
 
-## 15. Migrations and `xd update`
-
-**Missing.** `xd update` updating the `@xaendar/*` packages together and running code migrations written per release
-(TypeScript AST transforms over components and templates), so that breaking changes ship with their fix.
+**Left out.** Code migrations, dropped by the owner: the projects using Xaendar are updated by hand.
 
 ## 16. Lint rules
 
-**Missing.** `@xaendar/eslint-plugin`: signals read outside reactive contexts, effects writing their own sources,
-`@for` without `track`, missing `untracked`, unsafe `innerHTML`, template rules the compiler does not already report.
+**Done**, in two places:
+
+- The templates, in the compiler and the language service, so that the build and the editor report them without ESLint:
+  a signal or a function left without its call (error), a `{ }` beside a text in an attribute, a listener only reading a
+  signal, `track $index` on rows with a field (warnings).
+- The TypeScript code, in `@xaendar/eslint-plugin`: `no-signal-mutation`, `no-read-after-await`, `no-write-in-computed`,
+  `no-self-write`, `no-read-in-field`, `no-uncalled-signal`, `require-untracked`, `no-unsafe-html`.
+
+Left out on purpose: `@for` without `track` (it tracks the item itself), an effect bringing a signal it reads back into
+its limits, ESLint in the projects of `xd new`. Still missing: accessibility rules for the templates, an item of its own.
 
 ## 17. Storybook and documentation tooling
 
-**Missing.** A Storybook framework package (`@xaendar/storybook`) using the Vite plugin and the CEM of item 5 for
-controls and docs; an API documentation generator for libraries.
+**Done.** `@xaendar/storybook`, the framework package of Storybook, and `xd add storybook`: stories in TypeScript next
+to the components, their `args` checked against the inputs; the components compiled as `xd start` does, with the design
+tokens and the libraries of the workspace; an input changed from the panel on the component already on the screen; the
+events logged with their value; a page of reference read from the sources as `custom-elements.json` is.
+
+**Left out.** An API documentation generator for libraries: the reference page is one, and `custom-elements.json` is
+there for the others. A playground compiling templates in the page: it needs the compiler in the browser.
 
 ## 18. PWA and service worker
 
-**Missing.** `xd add pwa`: web app manifest, service worker with precaching of the build's modules (the lazy chunks
-included), update prompt signal.
+**Done.** `@xaendar/pwa`, a package of its own any project built by Vite can use, and `xd add pwa`: a service worker
+written by the build (no Workbox) storing its files, the lazy chunks included, a store telling the page of a new
+version, the web app manifest linked and checked, an offline page for the applications rendered on the server, one
+worker per language, `"remove": true` to give it up.
 
-## 19. UI component library
-
-**Missing.** A set of accessible, themable components (button, input, select, dialog, menu, tabs, table, toast) built
-on items 11 and 12, shipped as a Xaendar library through `buildLibrary`, also usable from other frameworks through
-item 5. Largest item: only after the CDK and tokens.
+**Left out.** Storing the answers of an API or the pages of a server, which may hold the data of a user; sending push
+notifications and background sync, for the `src/service-worker.ts` of the project; making the icons.

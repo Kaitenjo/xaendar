@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "i18n",
+    "compiler"
+  ],
+  "en": "Security: a catalog cannot put a dangerous URL into a page. In a build with one language per folder the translation of a marked URL (`i18n.href`, `i18n.src`) was written without a check: the build now fails for one running code (`javascript:`) or, for an attribute loading a resource such as the `src` of an `<iframe>`, one of another origin than the template writes. `i18n.` on an attribute the browser runs or applies (`onclick`, `srcdoc`, the `sandbox` of an `<iframe>`) is an error.",
+  "it": "Sicurezza: un catalogo non può mettere in una pagina un URL pericoloso. In una build con una lingua per cartella la traduzione di un URL marcato (`i18n.href`, `i18n.src`) era scritta senza controlli: ora la build fallisce per uno che esegue codice (`javascript:`) o, per un attributo che carica una risorsa come il `src` di un `<iframe>`, per uno di un'origine diversa da quella che scrive il template. `i18n.` su un attributo che il browser esegue o applica (`onclick`, `srcdoc`, il `sandbox` di un `<iframe>`) è un errore."
+}

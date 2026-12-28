@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, HostAttribute, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, HostAttribute, Property, type InputSignal } from '@xaendar/core';
 import type { ElementClasses } from '../../types/element-classes.type';
 import { toClassString } from '../../utils/element-classes/element-classes.utils';
 

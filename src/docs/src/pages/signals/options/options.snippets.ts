@@ -6,7 +6,7 @@ import type { SourceFile } from '../../../core/sources/source-files.utils';
 export const TYPES: SourceFile = {
   name: 'types.ts',
   lang: 'ts',
-  code: `// @xaendar/core/signals
+  code: `// @xaendar/reactivity
 /**
  * The type returned by signal().
  */

@@ -1,9 +1,13 @@
-import type { PackageLibrary, SecurityOptions } from '@xaendar/compiler';
+import type { LoadedCompilerExtensions, PackageLibrary, SecurityOptions } from '@xaendar/compiler';
 import type { CompilerOptions } from 'typescript';
 import type { Environment, Logger, ViteDevServer } from 'vite';
 import type { NodeCompilerHost } from '../models/node-compiler-host/node-compiler-host.model';
 import type { TypeCheckQueue } from '../models/type-check-queue/type-check-queue.model';
+import type { LocaleHtmlOptions } from '../utils/locale-html/locale-html.utils';
+import type { I18nBuildOptions } from './i18n-build-options.type';
+import type { I18nRuntimeState } from './i18n-runtime-state.type';
 import type { LibraryBuild } from './library-build.type';
+import type { ModuleCheck } from './module-check.type';
 import type { XaendarPluginStrategy } from './plugin-strategy.type';
 import type { StaticComponents } from './static-components.type';
 import type { TemplateTypeCheck } from './template-type-check.type';
@@ -58,6 +62,12 @@ export type XaendarPluginState = {
    */
   isBuild: boolean;
   /**
+   * The templates and the stylesheets of the components the dev server transformed, the only files the `load` hook reads
+   * there: anyone reaching the server writes the id of a module, whose path would otherwise be any file of the machine.
+   * A path is never taken out, so that a page loading while its component is transformed again finds it.
+   */
+  moduleFiles?: Set<string>;
+  /**
    * Whether the plugin serves the specs of Vitest: the browser (happy-dom, browser mode) then registers on each class
    * of a component rendering on the server its render of the server too (see the `transform` hook), so that a spec
    * renders it into HTML and hydrates that HTML. Set once the Vite config is resolved.
@@ -89,6 +99,45 @@ export type XaendarPluginState = {
    * when it depends on none.
    */
   packageLibraries?: readonly PackageLibrary[];
+  /**
+   * The compiler extensions the project lists in its `xaendar.json`, as the options give them.
+   */
+  compilerExtensionNames?: readonly string[];
+  /**
+   * The compiler extensions of the project, loaded when Vite is configured (the ones it lists, then the ones of the
+   * packages it depends on), `undefined` before. Every call of the compiler gets their registry (`extensions.registry`,
+   * the empty one when the project has none).
+   */
+  extensions?: LoadedCompilerExtensions;
+  /**
+   * What the compiler extensions said of the modules they check (`CompilerExtension.checkModule`), by path, `undefined` while
+   * none was checked: a version of a module is checked once, for all the environments.
+   */
+  moduleChecks?: Map<string, ModuleCheck>;
+  /**
+   * The options of the compiler extensions for every compilation, by the name of the extension (`CompileOptions.extensionOptions`),
+   * `undefined` when none is given: the `i18n` option of the plugin is the one of `@xaendar/i18n`.
+   */
+  extensionOptions?: Readonly<Record<string, unknown>>;
+  /**
+   * The `i18n` option of the plugin for a build in one locale, `undefined` for a build in no locale or holding every one
+   * (`mode: 'runtime'`, see `i18nRuntime`).
+   */
+  i18n?: I18nBuildOptions;
+  /**
+   * The locales and the catalogs of a build holding them all, set when Vite is configured from the `i18n` option with
+   * `mode: 'runtime'`, `undefined` for any other.
+   */
+  i18nRuntime?: I18nRuntimeState;
+  /**
+   * What the page of a build in one locale gets (`lang`, `dir` and, below the root, `<base href>`), set when Vite is
+   * configured from the `i18n` option and the `base` of the configuration; `undefined` without the option.
+   */
+  localeHtml?: LocaleHtmlOptions;
+  /**
+   * Whether the pages get the devtools, settled when Vite is configured: only a dev server adds them.
+   */
+  devtools?: boolean;
   /**
    * What the build found out about the components of a project rendering on the server, `undefined` anywhere else.
    */

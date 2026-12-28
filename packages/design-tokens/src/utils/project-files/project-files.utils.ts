@@ -1,0 +1,40 @@
+import { readdirSync } from 'node:fs';
+import { resolvePosixPath } from '../path/path.utils';
+
+/**
+ * The files holding custom properties: the stylesheets, the templates and the scripts, but the tests and the declarations.
+ */
+const FILE = /(?<!\.d|\.spec|\.test)\.(?:css|scss|sass|less|html|vue|svelte|astro|[cm]?[jt]sx?)$/;
+
+/**
+ * The folders never read: what is installed, built, or hidden.
+ */
+const SKIPPED = /^(?:\.|(?:node_modules|dist|coverage)$)/;
+
+/**
+ * Tells whether a file can hold custom properties, by its name.
+ *
+ * @param path - The path of the file.
+ * @returns `true` when it can.
+ */
+export function isVariablesFile(path: string): boolean {
+  return FILE.test(path);
+}
+
+/**
+ * Lists the files of a project which can hold custom properties.
+ *
+ * @param dir - The folder of the project, absolute.
+ * @param exclude - The folders left out, absolute.
+ * @returns The paths of the files.
+ */
+export function listProjectFiles(dir: string, exclude: ReadonlySet<string>): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const path = resolvePosixPath(dir, entry.name);
+    if (entry.isDirectory()) {
+      return SKIPPED.test(entry.name) || exclude.has(path) ? [] : listProjectFiles(path, exclude);
+    }
+
+    return isVariablesFile(entry.name) ? [path] : [];
+  });
+}

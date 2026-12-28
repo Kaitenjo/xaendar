@@ -6,8 +6,8 @@ import type { SourceFile } from '../../../core/sources/source-files.utils';
 export const TRUSTED_URLS: SourceFile = {
   name: 'place-map.xd.component.ts',
   lang: 'ts',
-  code: `import { CustomElement, Property, trustResourceUrl, trustUrl, WebComponent, type SafeResourceUrl } from '@xaendar/core';
-import { computed, type InputSignal } from '@xaendar/core/signals';
+  code: `import { CustomElement, Property, trustResourceUrl, trustUrl, WebComponent, type InputSignal, type SafeResourceUrl } from '@xaendar/core';
+import { computed } from '@xaendar/reactivity';
 
 /**
  * Shows a place on the map the company serves from its own domain, with a link printing the page.

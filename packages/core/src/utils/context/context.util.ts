@@ -1,13 +1,13 @@
+import type { _Effect as Effect } from '@xaendar/reactivity';
+import { _runBinding } from '@xaendar/reactivity';
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, LEAVE_HANDLER, PARENT, PARENT_NODE } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
-import { _runBinding } from '../../models/effect/effect';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { Binding } from '../../types/binding.type';
 import type { Cleanup } from '../../types/cleanup.type';
 import type { Container } from '../../types/container.type';
 import type { _Context } from '../../types/context.type';
 import type { _DeclarationKind } from '../../types/declaration-kind.type';
-import type { Effect } from '../../types/effect.type';
 import type { Branch } from '../../types/if/branch.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
@@ -19,6 +19,7 @@ import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
+import { _rowsObserver } from '../rows-observer/rows-observer.util';
 import { captureContext, isInTryScope } from '../try-scope/try-scope.util';
 
 /**
@@ -1368,6 +1369,11 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
   }
 
   if (removed.parentNode === parentNode) {
+    // The rows beside it take its place: not when all of them go with the scope holding them
+    if (!held) {
+      _rowsObserver(parentNode)?.rowsChange(true);
+    }
+
     _removeNode(parentNode, removed);
   }
 }

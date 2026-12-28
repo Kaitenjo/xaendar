@@ -1,4 +1,4 @@
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Elapsed seconds. The interval only runs while something depends on the signal.

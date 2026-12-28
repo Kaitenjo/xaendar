@@ -73,6 +73,12 @@ export class State<T = any> {
    */
   #sinks: SmallSet<Computed<unknown> | Watcher>;
   /**
+   * The value of `GLOBAL_STATE.version` at the last change of value.
+   *
+   * @internalSlot
+   */
+  #changedAt: number;
+  /**
    * Returns a snapshot of the current sinks set for introspection.
    *
    * @param symbol - Private access symbol; rejects calls from outside the library.
@@ -99,6 +105,19 @@ export class State<T = any> {
   }
 
   /**
+   * Tells whether the value changed after a version of the State values, for a `Computed` that nothing watched meanwhile.
+   *
+   * @param version - The value of `GLOBAL_STATE.version` to compare with.
+   * @param symbol - Private access symbol; rejects calls from outside the library.
+   * @returns `true` if it did.
+   * @internal
+   */
+  public changedSince(version: number, symbol: symbol): boolean {
+    assertPrivateContext(symbol);
+    return this.#changedAt > version;
+  }
+
+  /**
    * Creates a new `State` signal.
    *
    * @param initialValue - The initial value of the signal.
@@ -115,6 +134,7 @@ export class State<T = any> {
     this.#watched = options?.watched;
     this.#unwatched = options?.unwatched;
     this.#sinks = emptySmallSet();
+    this.#changedAt = 0;
   }
 
   /**
@@ -168,7 +188,7 @@ export class State<T = any> {
 
     if (!this.#equals.call(this, this.#value, newValue)) {
       this.#value = newValue;
-      GLOBAL_STATE.version++;
+      this.#changedAt = ++GLOBAL_STATE.version;
       // A Watcher whose notify throws does not keep the next sinks from being told: its exception is thrown afterwards
       forEachSettled(this.#sinks, markSinkDirty, undefined);
     }

@@ -1,6 +1,8 @@
-import { type ASTNode, ASTNodeType, type ContextCache, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
-import { getExportPartsWarnings, getTemplateWarnings } from '@xaendar/language-core';
-import { dirname } from 'node:path';
+import { type ASTNode, ASTNodeType, type ContextCache, type ExtensionWarning, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
+import { getExportPartsWarnings, getTemplateLintWarnings, getTemplateWarnings } from '@xaendar/language-core';
+import { dirname, resolve } from 'node:path';
+import { RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
+import { RELOAD_MODULE_CODE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-module';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { setFailedStyleModule } from '../../registry/style-registry/style-registry';
 import type { LoadHook } from '../../types/load-hook.type';
@@ -8,6 +10,8 @@ import type { XaendarPluginStrategy } from '../../types/plugin-strategy.type';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
 import { TemplateModuleRequest } from '../../types/template-module-request.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { generateDevtoolsModule } from '../../utils/devtools/devtools.utils';
+import { generateI18nModule } from '../../utils/i18n-module/i18n-module.utils';
 import { findWorkspaceLibrary, markClientOnly } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { describeTemplateWarning, extractImportedComponentPaths, getImportOrExtract, getMetadataOrExtract, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from '../plugin-utils/plugin.utils';
 import { compileStyle } from '../style/compile-style';
@@ -29,21 +33,49 @@ import { minifyCss } from '../style/minify-css/minify-css.utils';
  * The warnings of a template about what the server cannot read are reported to the terminal, from the environment of
  * the server, and the names of its `exportparts` its components do not expose (see `getExportPartsWarnings`), from the
  * one of the browser: once per template.
+ *
+ * It also writes the modules of the locales of an application holding them all (see `generateI18nModule`), and the one the
+ * pages of the dev server load first (see `RELOAD_MODULE_CODE`).
  */
 export function createLoadHook(state: XaendarPluginState): LoadHook {
   return async function load(this, id) {
     // The modules the specs of the browser import for the server (see the transform hook) are compiled for it
     const style = parseStyleModuleId(id);
     if (style) {
+      assertModuleFile(this, style.stylePath);
       return loadStyleModule(this, id, style.stylePath, state.strategies[style.server ? 'server' : this.environment.config.consumer]);
     }
 
     const request = parseTemplateModuleId(id);
     if (request) {
+      assertModuleFile(this, request.templatePath);
       return loadTemplateModule(this, request, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
     }
 
-    return null;
+    if (id === RESOLVED_DEVTOOLS_MODULE) {
+      const { base, root } = this.environment.config;
+      const code = generateDevtoolsModule(base, !!await this.resolve('@xaendar/di/devtools', resolve(root, 'index.html')));
+      return { code, map: { mappings: '' }, moduleType: 'js' };
+    }
+
+    const code = id === RESOLVED_RELOAD_MODULE ? RELOAD_MODULE_CODE : state.i18nRuntime && generateI18nModule(id, state.i18nRuntime);
+    return code === undefined ? null : { code, map: { mappings: '' }, moduleType: 'js' };
+}
+
+/**
+ * Refuses, in the dev server, a file which is neither the template nor a stylesheet of a component it transformed: the id
+ * of a module comes from the request of a browser, and Vite checks no path of a virtual module (`server.fs`), so the
+ * module of any file of the machine, a `.env` or a key, would be written with its content, and a stylesheet naming a
+ * plugin of Less would run it.
+ *
+ * @param context - The context of the hook.
+ * @param path - The path the id of the module holds.
+ * @throws The error of `context.error` when no component of the project uses the file.
+ */
+function assertModuleFile(context: ThisParameterType<LoadHook>, path: string): void {
+  if (!state.isBuild && !state.moduleFiles?.has(path)) {
+    context.error(`${path} is neither the template nor a stylesheet of a component of the project: the development server does not read it`);
+  }
 }
 
 /**
@@ -132,10 +164,12 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
       }
     }
 
+    // Without extensions no registry is given, as when the plugin is not configured yet: the compilation is the one of a project without any
+    const extensions = state.extensions?.registry;
     const cache: ContextCache = {
       getOrInsert: (classNameOrSelector, path) => getMetadataOrExtract(classNameOrSelector, path, state.compilerOptions),
       // The server renders the components of a library that does not render there as an application does with its build
-      getImport: async (imported, local, baseDir, path) => markClientOnly(await getImportOrExtract(imported, local, baseDir, path, state.compilerOptions), state.libraries),
+      getImport: async (imported, local, baseDir, path) => markClientOnly(await getImportOrExtract(imported, local, baseDir, path, state.compilerOptions, extensions), state.libraries),
       set: registerMetadata
     };
     // A template of a library of the workspace is compiled with the options of the library
@@ -146,7 +180,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
     let compiledFunctions: string;
     let dependencies: readonly string[];
     try {
-      nodes = parseTemplate(templateSource);
+      nodes = parseTemplate(templateSource, extensions);
       /*
         The modules the template imports are imported by its module too, so the bundler keeps them in the chunk graph
         of the template: the files declaring the components and the directives, also the ones imported through a
@@ -159,22 +193,24 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, request:
       }
 
       dependencies = modules.imported;
-      compiledFunctions = await strategy.compile(templateSource, { signals, templateDir, shadowingMembers, customElements, cache, islands: state.staticComponents?.islands.get(templatePath) });
+      // The translations are compiled by both environments, the warnings about them are the ones of the browser
+      const onWarning = strategy.server ? undefined : (warning: ExtensionWarning) => context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warning)}`);
+      compiledFunctions = await strategy.compile(templateSource, { signals, templateDir, shadowingMembers, customElements, extensions, extensionOptions: state.extensionOptions, onWarning, cache, islands: state.staticComponents?.islands.get(templatePath) });
       if (strategy.filterDependencies) {
-        dependencies = await strategy.filterDependencies(templateSource, dependencies, { templateDir, cache });
+        dependencies = await strategy.filterDependencies(templateSource, dependencies, { templateDir, extensions, cache });
       }
     } catch (err) {
       return context.error(`Failed to compile template - ${templatePath}\n${err}`);
     }
 
     if (strategy.server) {
-      const warnings = getTemplateWarnings(nodes, shadowingMembers);
+      const warnings = getTemplateWarnings(nodes, shadowingMembers, extensions);
       for (let i = 0; i < warnings.length; i++) {
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
       }
     } else {
       const { metadatas } = await resolveTemplateImports(nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import), templateDir, cache);
-      const warnings = getExportPartsWarnings(nodes, metadatas);
+      const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions).concat(getTemplateLintWarnings(nodes, extensions));
       for (let i = 0; i < warnings.length; i++) {
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
       }

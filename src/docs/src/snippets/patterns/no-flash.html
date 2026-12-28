@@ -1,17 +1,12 @@
-<!-- index.html: runs before the first paint, so the page never shows the wrong theme -->
+<!-- index.html: the browser picks the colors before the first paint -->
+<meta name="color-scheme" content="light dark" />
 <script>
-  var theme;
   try {
-    theme = localStorage.getItem('theme');
-  } catch (error) {
-    theme = null;
+    const theme = localStorage.getItem('theme');
+    if (theme === 'light' || theme === 'dark') {
+      document.querySelector('meta[name="color-scheme"]').content = theme;
+    }
+  } catch {
+    // Storage may be unavailable: the theme of the system applies
   }
-  if (theme !== 'light' && theme !== 'dark') {
-    theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-  }
-  document.documentElement.dataset.theme = theme;
 </script>
-<style>
-  :root[data-theme='light'] { --bg: #ffffff; --text: #191b26; }
-  :root[data-theme='dark'] { --bg: #0f1018; --text: #e8e9f2; }
-</style>

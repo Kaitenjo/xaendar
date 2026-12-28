@@ -1,8 +1,8 @@
 import { COMPONENT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
-import { _bindSite } from '../../signals/effect/effect';
-import type { BindingHost } from '../../types/binding-host.type';
+import { _bindSite } from '../../signals/binding/binding';
 import type { SharedAttributes } from '../../types/attributes/shared-attributes.type';
+import type { BindingHost } from '../../types/binding-host.type';
 import type { _Context } from '../../types/context.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { RenderElementConditionalBinding } from '../../types/render-element-conditional-binding.type';

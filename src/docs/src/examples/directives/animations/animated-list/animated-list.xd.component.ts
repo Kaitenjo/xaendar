@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * An item of the list.
@@ -16,7 +16,8 @@ type Task = {
 };
 
 /**
- * A list whose rows fade in when added and fade out when removed, with the classes of a stylesheet.
+ * A list whose rows fade in when added, fade out when removed and slide to their new place, with the classes of a
+ * stylesheet.
  */
 @WebComponent({
   selector: 'ex-animated-list',

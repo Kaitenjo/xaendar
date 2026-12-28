@@ -6,7 +6,7 @@ import type { SourceFile } from '../../../core/sources/source-files.utils';
 export const EFFECT_API: SourceFile = {
   name: 'effect-api.ts',
   lang: 'ts',
-  code: `import { effect } from '@xaendar/core/signals';
+  code: `import { effect } from '@xaendar/reactivity';
 
 /**
  * Stops the effect for good when called.
@@ -23,7 +23,7 @@ dispose();`
 };
 
 /**
- * The snippet `infinite-loop.ts`, shown by the API reference of core-signals and the page signals/effects.
+ * The snippet `infinite-loop.ts`, shown by the API reference of reactivity and the page signals/effects.
  */
 export const INFINITE_LOOP: SourceFile = {
   name: 'infinite-loop.ts',

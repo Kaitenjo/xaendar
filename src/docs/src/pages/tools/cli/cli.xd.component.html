@@ -24,23 +24,75 @@
 <docs-code snippet="tools/xaendar-json.json" />
 <p @@htmlTranslation(key="pages.tools.cli.xdNew.p4") />
 <p @@htmlTranslation(key="pages.tools.cli.xdNew.p5") />
+<p @@htmlTranslation(key="pages.tools.cli.xdNew.p6") />
+<p @@htmlTranslation(key="pages.tools.cli.xdNew.p7") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdStartAndXd.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p1") />
 <p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p7") />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p3") />
+<docs-code snippet="tools/i18n-build-layout.txt" />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p4") />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p5") />
+<p @@htmlTranslation(key="pages.tools.cli.xdStartAndXd.p6") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdPrerender.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p1") />
 <p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p3") />
+<p @@htmlTranslation(key="pages.tools.cli.xdPrerender.p4") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdTest.title') }
 </h2>
 <p @@htmlTranslation(key="pages.tools.cli.xdTest.p1") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdExtractI18n.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p1") />
+<docs-code snippet="tools/xaendar-json-i18n.json" filename="xaendar.json" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p3") />
+<docs-code snippet="tools/i18n-catalog.json" filename="locale/messages.en.json" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p4") />
+<docs-code snippet="tools/extract-i18n-output.txt" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p5") />
+<docs-code snippet="tools/extract-i18n-command.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdExtractI18n.p6") />
+<docs-code snippet="tools/xliff-example.xlf" filename="locale/messages.it.xlf" />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdImportI18n.title') }
+</h2>
+<docs-code snippet="tools/import-i18n-command.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdImportI18n.p1") />
+<p @@htmlTranslation(key="pages.tools.cli.xdImportI18n.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdUpdate.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.cli.xdUpdate.p1") />
+<docs-code snippet="tools/update-command.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdUpdate.p2") />
+<p @@htmlTranslation(key="pages.tools.cli.xdUpdate.p3") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdAddPwa.title') }
+</h2>
+<docs-code snippet="tools/pwa-add.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdAddPwa.p1") />
+
+<h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdAddStorybook.title') }
+</h2>
+<docs-code snippet="tools/storybook-add.sh" />
+<p @@htmlTranslation(key="pages.tools.cli.xdAddStorybook.p1") />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.cli.xdComponent.title') }
@@ -108,7 +160,8 @@
           <code>-p, --path</code>,
           <code>-s, --style</code>,
           <code>--ssr</code>,
-          <code>--routing</code>
+          <code>--routing</code>,
+          <code>--i18n</code>
         </td>
         <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td2") />
       </tr>
@@ -117,10 +170,10 @@
           <code>xd start</code>,
           <code>xd s</code>
         </td>
-        <td>—</td>
         <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td3') }
+          <code>--locale</code>
         </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td3") />
       </tr>
       <tr>
         <td>
@@ -128,21 +181,20 @@
           <code>xd b</code>
         </td>
         <td>
-          <code>--static-report</code>
+          <code>--static-report</code>,
+          <code>--locale</code>
         </td>
-        <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td4') }
-        </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td4") />
       </tr>
       <tr>
         <td>
           <code>xd prerender</code>,
           <code>xd p</code>
         </td>
-        <td>—</td>
         <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td9') }
+          <code>--locale</code>
         </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td9") />
       </tr>
       <tr>
         <td>
@@ -151,9 +203,7 @@
         <td>
           <code>-p, --port</code>
         </td>
-        <td>
-          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td14') }
-        </td>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td14") />
       </tr>
       <tr>
         <td>
@@ -193,6 +243,49 @@
         </td>
         <td>
           { t(i18n.translations(), 'pages.tools.cli.commandSummary.td13') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td15") />
+        <td>
+          <code>--format</code>,
+          <code>--check</code>,
+          <code>--clean</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td16') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td17") />
+        <td>
+          <code>--locale</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td18') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td19") />
+        <td>
+          <code>--dry-run</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td20') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td21") />
+        <td>—</td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td22') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td23") />
+        <td>—</td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td24') }
         </td>
       </tr>
       <tr>

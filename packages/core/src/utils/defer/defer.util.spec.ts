@@ -21,7 +21,7 @@ const { _renderElement } = await import('../render-element/render-element.util')
 const { _renderLiteralText } = await import('../render-text/render-text.util');
 const { getDeferBlocks, setDeferBlockBehavior } = await import('../defer-testing/defer-testing.util');
 const { _defer } = await import('./defer.util');
-const { effect, signal } = await import('../../signals');
+const { effect, signal } = await import('@xaendar/reactivity');
 
 type Context = _Context;
 

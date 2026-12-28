@@ -23,8 +23,10 @@ const EVENTS_LIMIT = 256;
  *   handle them twice once replayed.
  * - `submit` is the one decision that cannot wait for the runtime: the browser would leave the page. It is prevented only
  *   when a node of its path listens to it in a template, marked by the attribute `_SUBMIT_ATTRIBUTE`, so that a plain form
- *   of a static part of the page keeps working.
+ *   of a static part of the page keeps working. The attribute is read with the method of `Element`, whose name a field of
+ *   the form may have: the form would give the field in its place.
  * - More than one root of the page in a document share the contract, the first one creating it.
+ * - The parts of a streamed page add their nodes to it, with the events only their components listen to (see `createSwap`).
  *
  * @param root - The element of the root of the page, whose shadow roots the parser has already attached.
  * @param key - The key of the property of `window` holding the contract.
@@ -33,7 +35,20 @@ const EVENTS_LIMIT = 256;
  * @param limit - The most events to keep.
  */
 export function eventContract(root: Element, key: typeof _EVENT_CONTRACT_KEY, names: readonly string[], submitAttribute: string, limit: number): void {
-  const contract = window[key] ??= { events: [], stops: [] };
+  let recorded = names;
+  const contract = window[key] ??= {
+    events: [],
+    stops: [],
+    add: (added, nodes) => {
+      recorded = [...recorded, ...added];
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i].nodeType === 1) {
+          listen(nodes[i]);
+          visit(nodes[i] as Element);
+        }
+      }
+    }
+  };
   const record = (event: Event) => {
     const { events } = contract;
     const path = event.composedPath();
@@ -41,15 +56,16 @@ export function eventContract(root: Element, key: typeof _EVENT_CONTRACT_KEY, na
       events.push({ event, target: path[0], path });
     }
 
-    if (event.type === 'submit' && path.some(node => (node as Element).hasAttribute?.(submitAttribute))) {
+    if (event.type === 'submit' && path.some(node => node instanceof Element && Element.prototype.hasAttribute.call(node, submitAttribute))) {
       event.preventDefault();
     }
   };
 
   const listen = (target: EventTarget) => {
-    for (let i = 0; i < names.length; i++) {
-      target.addEventListener(names[i], record, true);
-      contract.stops.push(() => target.removeEventListener(names[i], record, true));
+    for (let i = 0; i < recorded.length; i++) {
+      const name = recorded[i];
+      target.addEventListener(name, record, true);
+      contract.stops.push(() => target.removeEventListener(name, record, true));
     }
   };
 

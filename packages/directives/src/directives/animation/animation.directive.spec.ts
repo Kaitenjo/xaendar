@@ -24,6 +24,7 @@ vi.mock('../../utils/element-animation/element-animation.utils', () => ({
 const core = await import('@xaendar/core');
 const { _resolveDirective, _setInput, CustomDirective } = core;
 const { enterElement, leaveElement } = await import('../../utils/element-animation/element-animation.utils');
+const { RowMotion } = await import('../../models/row-motion/row-motion.model');
 const { AnimationDirective } = await import('./animation.directive');
 
 /**
@@ -91,5 +92,21 @@ describe('AnimationDirective', () => {
 
     expect(handlers.has(element)).toBe(false);
     expect(enterElement).toHaveBeenCalledExactlyOnceWith(element, 'fade-in', directive);
+  });
+
+  it('follows the element among the rows beside it from when it is rendered until it is removed, only with a move', () => {
+    const list = document.createElement('ul');
+    const { directive, element } = apply({ move: 'slide' });
+    const other = apply({ enter: 'fade-in' });
+    list.append(element, other.element);
+
+    other.directive.afterRender();
+    expect(core._rowsObserver(list)).toBeUndefined();
+    directive.afterRender();
+    expect(core._rowsObserver(list)).toBeInstanceOf(RowMotion);
+
+    other.directive.onDestroy();
+    directive.onDestroy();
+    expect(core._rowsObserver(list)).toBeUndefined();
   });
 });

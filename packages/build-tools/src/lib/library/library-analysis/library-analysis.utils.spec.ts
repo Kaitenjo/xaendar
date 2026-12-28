@@ -54,6 +54,12 @@ describe('createLibraryProgram()', () => {
     expect(options).toMatchObject({ noEmit: false, declaration: true, emitDeclarationOnly: true, declarationMap: false, sourceMap: false, rootDir: `${library.root}/src`, outDir: '/out' });
   });
 
+  it('leaves out the stories of the components, no part of the package', () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export const a = 1;\n', 'src/card/card.stories.ts': 'export default {};\n' });
+
+    expect(createLibraryProgram(library, '/out').getRootFileNames()).toEqual([`${library.root}/src/public-api.ts`]);
+  });
+
   it('leaves out the options sending the declarations elsewhere, writing the files of an incremental build or of the source maps', () => {
     const library = writeLibrary({
       'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext', declaration: true, declarationDir: './types', sourceMap: true, inlineSources: true, mapRoot: './maps', sourceRoot: './src', composite: true, incremental: true, tsBuildInfoFile: './build.tsbuildinfo' }, include: ['**/*.ts'] }),
@@ -147,6 +153,7 @@ describe('analyzeLibrary()', () => {
   it.each([
     ['./jsx', 'a file the build writes'],
     ['./vue', 'a file the build writes'],
+    ['./custom-elements.json', 'a file the build writes'],
     ['./package.json', 'a file the build writes'],
     ['./xaendar-manifest.json', 'a file the build writes'],
     ['./card/card.xd.component', 'the module of a component or of a directive']
@@ -155,6 +162,15 @@ describe('analyzeLibrary()', () => {
     const withEntries = Object.assign({}, library, { entries: { [path]: `${library.root}/src/testing/index.ts` } });
 
     await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(`The secondary entry ${path} of @acme/ui takes the path of the exports its package gives to ${owner}: choose another path.`);
+  });
+
+  it('reserves the path ./angular only for the wrappers of a library writing them', async () => {
+    const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'src/angular/index.ts': 'export {};\n' });
+    const own = Object.assign({}, library, { entries: { './angular': `${library.root}/src/angular/index.ts` } });
+    const written = Object.assign({}, own, { wrappers: ['angular'] });
+
+    expect((await analyzeLibrary(own, createLibraryProgram(own, '/out'))).secondaryEntries).toHaveProperty(['./angular']);
+    await expect(analyzeLibrary(written, createLibraryProgram(written, '/out'))).rejects.toThrow('The secondary entry ./angular of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.');
   });
 
   it('throws on a secondary entry whose module is missing or is not a file of the program', async () => {

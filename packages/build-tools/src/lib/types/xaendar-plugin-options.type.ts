@@ -1,5 +1,7 @@
 import type { CompileOptions } from '@xaendar/compiler';
 import type { BuildLibraryOptions } from './build-library-options.type';
+import type { I18nBuildOptions } from './i18n-build-options.type';
+import type { I18nRuntimeOptions } from './i18n-runtime-options.type';
 import type { XaendarLibraryOptions } from './xaendar-library-options.type';
 
 /**
@@ -25,6 +27,29 @@ export type XaendarPluginOptions = {
    * them, for every component it renders: the libraries declare none.
    */
   readonly security?: CompileOptions['security'];
+  /**
+   * The compiler extensions the project lists in its `xaendar.json` (`compilerExtensions`): names of packages, or paths of
+   * files starting with `.` (`./tools/compiler-extension.js`), resolved from the directory Vite is launched from, where
+   * the file is. They are loaded first, in the order they are written, before the ones of the packages the project depends
+   * on (see `loadCompilerExtensions` of `@xaendar/compiler`). Defaults to none.
+   */
+  readonly compilerExtensions?: readonly string[];
+  /**
+   * Compiles the templates in one locale (see `I18nBuildOptions`): every message they mark with `i18n`, `i18n.<attribute>`,
+   * `@plural` and `@select` is written as the catalog translates it, and the `@plural` blocks select the plural category
+   * of the locale of the build. It needs `@xaendar/i18n`, whose compiler extension does it: the build fails without it.
+   * The type-check and the editor read the templates as they are written. It also makes the build one of a language: the
+   * `index.html` gets the `lang` and the `dir` of the locale on `<html>` and, when Vite's `base` is not `/`, a
+   * `<base href>` (the router reads it), and the code reads the locale of the build (`locale` of `@xaendar/i18n`, the
+   * `lang`, `dir` and `base` of the pages the server renders). Defaults to none: the templates keep their own texts.
+   *
+   * With `mode: 'runtime'` (see `I18nRuntimeOptions`) the build holds every locale instead: the messages are looked up while
+   * the application runs, which imports the locales from `virtual:xaendar-i18n` (`I18nCatalogs` of `@xaendar/i18n`), each
+   * catalog in a chunk of its own. Unless `url` is `'none'` the build writes an `index.html` per locale
+   * (`it/index.html`, with its `lang`, `dir`, `<base href>` and the preload of its catalog), and the dev server serves each
+   * one below its path.
+   */
+  readonly i18n?: I18nBuildOptions | I18nRuntimeOptions;
   /**
    * The stylesheets of the project (`.css`, `.scss`, `.sass` or `.less`), absolute or relative to the root of Vite: every
    * component of the project rendering a template adopts them, in their order, before its own. The components of the
@@ -58,6 +83,12 @@ export type XaendarPluginOptions = {
     readonly origin?: string;
   };
   /**
+   * Whether the dev server adds the devtools to its pages: the button opening their panel, and the names of the signals
+   * the modules of the project declare. A build never holds them. Defaults to `false`; `xd start` turns it on, unless
+   * `xaendar.json` says `"devtools": false`.
+   */
+  readonly devtools?: boolean;
+  /**
    * Whether the build tells what keeps each interactive component in the bundle of the browser, besides listing the
    * static ones, when it finds them (`ssr.staticComponents`). Defaults to `false`.
    */
@@ -73,5 +104,5 @@ export type XaendarPluginOptions = {
    * the server, without an entry rendering pages. The libraries of the workspace it depends on are read from their
    * builds.
    */
-  readonly library?: XaendarLibraryOptions & Pick<BuildLibraryOptions, 'dependencies'>;
+  readonly library?: XaendarLibraryOptions & Pick<BuildLibraryOptions, 'dependencies' | 'compilerExtensions'>;
 };

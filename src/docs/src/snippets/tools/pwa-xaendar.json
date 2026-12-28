@@ -1,0 +1,6 @@
+{
+  "pwa": {
+    "serverPaths": ["auth/**", "reports/*.pdf"],
+    "exclude": ["videos/**"]
+  }
+}

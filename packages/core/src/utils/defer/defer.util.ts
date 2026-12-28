@@ -1,6 +1,6 @@
+import { untracked } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _SSR_MARKERS, COMPONENT, CONTENT, LAYOUT, POSITION } from '../../costants';
-import { untracked } from '../../signals/untracked';
 import type { _Context } from '../../types/context.type';
 import type { DeferBlock } from '../../types/defer-block.type';
 import type { DeferRun } from '../../types/defer-run.type';

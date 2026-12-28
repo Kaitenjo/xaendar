@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
 import type { HtmlSanitizeReport } from '@xaendar/directives';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A comment written in HTML, rendered sanitized, with what the sanitizer removed from it.

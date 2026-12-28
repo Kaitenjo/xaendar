@@ -11,7 +11,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
-const { resource, signal } = await import('@xaendar/core/signals');
+const { resource, signal } = await import('@xaendar/reactivity');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { renderFixture, stripMarkers } = await import('@xaendar/ssr/testing');
 const { CustomElement } = core;

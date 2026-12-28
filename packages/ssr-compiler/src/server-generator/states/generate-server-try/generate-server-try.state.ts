@@ -26,7 +26,7 @@ export function generateServerTry(node: TryNode, parent: ServerParent, index: st
   const catchContext = new GeneratorContext(generatorContext);
   // As on the client, an error its content does not read is neither declared nor kept
   let precode: string | undefined;
-  if (readsName(node.catch.children, name)) {
+  if (readsName(node.catch.children, name, generatorContext.registry)) {
     catchContext.addIdentifier(name, 'value');
     precode = `context[${catchContext.addressOf(name)!.slot}] = error;`;
   }

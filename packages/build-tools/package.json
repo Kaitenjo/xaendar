@@ -1,30 +1,47 @@
 {
   "name": "@xaendar/build-tools",
   "version": "1.5.2",
-  "type": "module",
-  "author": "Kaitenjo",
-  "license": "MIT",
+  "description": "Vite plugin compiling the templates and the styles of Xaendar components, with type-checking, and the build of the component libraries",
+  "keywords": [
+    "xaendar",
+    "web-components",
+    "vite-plugin",
+    "build",
+    "components-library"
+  ],
+  "homepage": "https://xaendar.eu/en/tools/build",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Kaitenjo/xaendar.git",
     "directory": "packages/build-tools"
   },
-  "description": "A library containing build tools for Xaendar framework",
+  "license": "MIT",
+  "author": "Kaitenjo",
+  "type": "module",
   "exports": {
     ".": "./src/public-api.ts"
   },
+  "xaendar": {
+    "target": "node",
+    "dts": true,
+    "install": "npm install --save-dev @xaendar/build-tools"
+  },
   "dependencies": {
+    "@jridgewell/remapping": "^2.3.5",
     "@xaendar/common": "1.5.2",
     "@xaendar/compiler": "1.5.2",
+    "@xaendar/design-tokens": "1.5.2",
+    "@xaendar/devtools": "1.5.2",
     "@xaendar/language-core": "1.5.2",
     "@xaendar/ssr-compiler": "1.5.2",
+    "@xaendar/types": "1.5.2",
     "lightningcss": "1.33.0",
     "magic-string": "^1.4.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2",
-    "@xaendar/types": "1.5.2"
+    "vite": "^8.4.2"
   },
   "peerDependencies": {
+    "@xaendar/internals": "1.5.2",
     "less": "^4.9.1",
     "sass": "^1.105.2"
   },
@@ -35,9 +52,5 @@
     "sass": {
       "optional": true
     }
-  },
-  "xaendar": {
-    "target": "node",
-    "dts": true
   }
 }

@@ -9,11 +9,11 @@
   },
   "dependencies": {
     "@xaendar-demo/qty-picker": "file:../qty-picker",
-    "svelte": "^5.46.4"
+    "svelte": "^5.63.0"
   },
   "devDependencies": {
-    "@sveltejs/vite-plugin-svelte": "^7.3.1",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

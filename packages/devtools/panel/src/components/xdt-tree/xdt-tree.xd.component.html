@@ -1,0 +1,25 @@
+<input class="search" type="search" placeholder="Search a component or a directive" aria-label="Search a component or a directive"
+  (input)="onSearch($event)" />
+<div class="list" role="tree" tabindex="0" aria-label="Components"
+  aria-activedescendant="{store.node() ? `node-${store.node()?.id}` : null}" (keydown)="onKeydown($event)" (mouseleave)="highlight()">
+  @for (row of rows(); track row.node.id) {
+    <div class="row" id="{`node-${row.node.id}`}" role="treeitem" style.--depth="{row.node.depth}"
+      aria-level="{row.node.depth + 1}" aria-selected="{String(store.node()?.id === row.node.id)}"
+      aria-expanded="{row.parent ? String(row.open) : null}"
+      (click)="store.send({ type: 'select', id: row.node.id })" (mouseenter)="highlight(row.node.id)">
+      <span class="arrow" class.arrow--open="{row.open}" (click)="toggle(row.node.id)">{ row.parent ? '▸' : '' }</span>
+      <span class="{`name name--${row.node.kind}`}">{ row.node.name }</span>
+      @for (directive of row.node.directives; track $index) {
+        <span class="directive">{ `@@${directive}` }</span>
+      }
+      @if (row.node.state && row.node.state !== 'rendered') {
+        <span class="state">{ row.node.state }</span>
+      }
+    </div>
+  } @empty {
+    <p class="empty">{ search() ? 'Nothing matches.' : 'The page holds no component.' }</p>
+  }
+  @if (store.more()) {
+    <p class="empty">{ store.more() } more elements are not shown.</p>
+  }
+</div>

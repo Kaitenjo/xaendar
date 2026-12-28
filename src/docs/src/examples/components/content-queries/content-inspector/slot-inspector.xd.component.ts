@@ -1,6 +1,5 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { computed } from '@xaendar/core/signals';
+import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/core';
+import { computed } from '@xaendar/reactivity';
 
 /**
  * Runs content queries with different options on the content passed to it, and lists what each one finds.

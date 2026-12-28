@@ -15,10 +15,11 @@ const definitions = new WeakMap<object, ServerRenderDefinition>();
  * @param render - The function rendering its template on the server.
  * @param css - The CSS of its stylesheets, in their order, `undefined` for a file without rules: they are written in one
  *   `<style>` of its shadow root, which the browser replaces with the stylesheets it adopts.
+ * @param modules - The URLs of the files the browser loads to hydrate the component, if the build knows them.
  */
-export function _defineServerRender(klass: object, render: ServerRenderFunction, css?: string | ReadonlyArray<string | undefined>): void {
+export function _defineServerRender(klass: object, render: ServerRenderFunction, css?: string | ReadonlyArray<string | undefined>, modules?: readonly string[]): void {
   const text = typeof css === 'string' || css === undefined ? css : css.filter(part => part !== undefined).join('\n');
-  definitions.set(klass, text ? { render, css: text } : { render });
+  definitions.set(klass, { render, ...text && { css: text }, ...modules && { modules } });
   // A customized built-in element attaches its shadow root only when it has a template, which core would not know of
   _markTemplate(klass);
 }

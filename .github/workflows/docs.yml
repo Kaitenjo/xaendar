@@ -18,11 +18,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy the documentation
+  # Runs the packages of the site and of the comparison, which never see the token of Cloudflare
+  build:
+    name: Build the documentation
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    environment: release
     # Deploys only from main
     if: github.ref == 'refs/heads/main'
     permissions:
@@ -32,6 +32,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: main
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -58,6 +59,32 @@ jobs:
         working-directory: src/docs
         run: npm run prerender
 
+      # The folder src/docs of the job below, with what Wrangler reads alone
+      - uses: actions/upload-artifact@v6
+        with:
+          name: docs
+          path: |
+            src/docs/wrangler.jsonc
+            src/docs/dist/client
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy the documentation
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    # Deploys only from main
+    if: github.ref == 'refs/heads/main'
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: docs
+          path: docs
+
       # Wrangler 4: the action installs Wrangler 3 by default, which refuses a Worker of static assets only (no `main`).
       # An exact version: the one holding the token of Cloudflare is never whatever is the latest
       - name: Deploy
@@ -66,5 +93,5 @@ jobs:
           wranglerVersion: '4.171.0'
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: src/docs
+          workingDirectory: docs
           command: deploy

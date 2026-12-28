@@ -7,7 +7,7 @@
 </div>
 <ul class="tasks">
   @for (task of tasks(); track task.id) {
-    <li @@animation(enter="fade-in" leave="fade-out")>
+    <li @@animation(enter="fade-in" leave="fade-out" move="slide")>
       <span>{ task.label }</span>
       <ex-button aria-label="{`Remove ${task.label}`}" (click)="complete(task.id)">Done</ex-button>
     </li>

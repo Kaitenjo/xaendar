@@ -10,7 +10,7 @@ Helps Claude Code write applications with Xaendar.
 | `/xaendar:check [folder]` | Runs `xd build` and reports the template, stylesheet and type errors of the project. |
 | `/xaendar:test [target]` | Writes and runs the specs with `xd test`: mounting with `createFixture`, inputs, outputs, providers, waiting for the effects. |
 | `xaendar-reviewer` agent | Reviews components, templates, directives and stores for constructs that compile but misbehave, and for the code conventions. |
-| `xaendar` LSP server | Runs `@xaendar/language-server` on `.xd.component.html` files: diagnostics, completions, hover, go to definition, code actions on imports and formatting. |
+| `xaendar` LSP server | Runs `@xaendar/language-server` on `.xd.component.html` files, and on the stylesheets for the design tokens: diagnostics, completions, hover, go to definition, code actions on imports and formatting. |
 
 ## Install
 
@@ -31,7 +31,7 @@ The catalog is the single file `.claude-plugin/marketplace.json`, read from its 
 
 The server is bundled in `server/server.cjs` by `npm run build:claude-plugin` from the repository root. Rebuild it after every change to `packages/language-server`, `language-core` or `compiler`, and commit the result: a marketplace installation gets only what is in git.
 
-TypeScript is not bundled: a bundled copy would look for its `lib.*.d.ts` files next to the bundle and would not find them. The server loads the project's own, resolved as Node resolves it from the project folder, which `.lsp.json` gives in `XAENDAR_PROJECT_DIR`: in its `node_modules` or in the ones of the folders above it, such as the root of a workspace hoisting it. The project must have `typescript` installed, or the server stops with `Xaendar: TypeScript cannot be found from <folder>: install typescript in the project.`
+TypeScript is not bundled: a bundled copy would look for its `lib.*.d.ts` files next to the bundle and would not find them. The server loads the project's own, resolved as Node resolves it from the project folder, which `.lsp.json` gives in `XAENDAR_PROJECT_DIR`: in its `node_modules` or in the ones of the folders above it, such as the root of a workspace hoisting it. The project must have `typescript` installed, or the server stops with `Xaendar: TypeScript cannot be found from <folder>: install typescript in the project.` So the server runs code of the project (its TypeScript, and the compiler extensions its packages and its `xaendar.json` name): use the plugin in the folders you trust.
 
 ## Updating the references
 
@@ -44,6 +44,8 @@ The references follow the documentation site:
 | `skills/xaendar/references/template-syntax.md` | the Template syntax cheat sheet and the Templates guides |
 | `skills/xaendar/references/patterns.md`, `ssr.md` | the Patterns section (its Server-side rendering pages in `ssr.md`), the Inner HTML and Component outlet pages of the Directives section, Using DOM APIs, Creating components in code, Selectors and registration |
 | `skills/xaendar/references/angular.md` | the Coming from Angular page |
+| `skills/xaendar/references/i18n.md` | the Internationalization page (`src/docs/src/pages/tools/internationalization`, its texts `pages.tools.internationalization` in `src/docs/src/i18n/en.json`, its example in `src/docs/src/snippets/tools/internationalization`), the `xd extract-i18n`/`import-i18n` parts of the CLI page and `.claude/rules/packages/i18n.md` |
+| `skills/xaendar/references/compiler-extensions.md` | the Writing a compiler extension page (`src/docs/src/pages/tools/compiler-extensions`, its texts `pages.tools.compilerExtensions` in `src/docs/src/i18n/en.json`, its example in `src/docs/src/snippets/tools/compiler-extension`) and the Extensions section of `.claude/rules/packages/compiler.md` |
 | `skills/test/SKILL.md`, and the guide parts of `skills/xaendar/references/api/testing.md` | the Testing guide (`src/docs/src/pages/tools/testing`, its texts `pages.tools.testing` in `src/docs/src/i18n/en.json`), with the API pages of `@xaendar/core/testing`, `@xaendar/router/testing` and `@xaendar/ssr/testing` |
 
 Update them, and the skills using what changed, when the framework or the docs change.

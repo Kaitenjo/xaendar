@@ -12,8 +12,8 @@
     }
   </section>
   <section>
-    <h5>track $index</h5>
-    @for (person of people(); track $index) {
+    <h5>track ($index)</h5>
+    @for (person of people(); track ($index)) {
       <label>
         { person.name }
         <input type="text" placeholder="{`Notes on ${person.name}`}" />

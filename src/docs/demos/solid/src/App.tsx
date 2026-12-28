@@ -1,35 +1,20 @@
+import type { JSX } from '@solidjs/web';
 import { createSignal } from 'solid-js';
-import type { JSX } from 'solid-js';
 
-declare module 'solid-js' {
+declare module '@solidjs/web/jsx-runtime' {
   namespace JSX {
     interface IntrinsicElements {
       /**
-       * The Xaendar element, declared so TSX accepts its tag.
+       * The Xaendar element, declared so TSX accepts its tag, its input and its event.
        */
-      'ex-qty-picker': HTMLAttributes<HTMLElement>;
-    }
-
-    interface ExplicitProperties {
-      /**
-       * The input of the Xaendar element, declared so `prop:value` is typed.
-       */
-      value: number;
-    }
-
-    interface CustomEvents {
-      /**
-       * The event of the Xaendar element, declared so `on:changed` is typed. It does not bubble, and `on:`
-       * adds a real listener on the element itself.
-       */
-      changed: CustomEvent<number>;
+      'ex-qty-picker': HTMLAttributes<HTMLElement> & { 'prop:value'?: number, onChanged?: EventHandler<HTMLElement, CustomEvent<number>> };
     }
   }
 }
 
 /**
- * Drives the Xaendar element from Solid: `prop:value` assigns the quantity to its input, and `on:changed` reads
- * the quantity it proposes back.
+ * Drives the Xaendar element from Solid: `prop:value` assigns the quantity to its input, and `onChanged` reads the
+ * quantity it proposes back: Solid adds the listener on the element itself, for the name of the event in lower case.
  *
  * @returns The panel to render.
  */
@@ -38,11 +23,11 @@ export function App(): JSX.Element {
 
   return (
     <div class="panel">
-      <ex-qty-picker prop:value={quantity()} on:changed={event => setQuantity(event.detail)} />
+      <ex-qty-picker prop:value={quantity()} onChanged={event => setQuantity(event.detail)} />
       <p>
         Solid state: <strong>{quantity()}</strong>
       </p>
-      <button type="button" onClick={() => setQuantity(quantity() + 5)}>
+      <button type="button" onClick={() => setQuantity(value => value + 5)}>
         +5 from Solid
       </button>
     </div>

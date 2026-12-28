@@ -9,6 +9,10 @@ export type RecordedEvents = {
    */
   events: Array<{ event: Event, target: EventTarget }>,
   /**
+   * Records the events on elements added to the content too, by a part of a streamed page.
+   */
+  add: (elements: readonly Element[]) => void,
+  /**
    * Stops recording the events.
    */
   stop: NoArgsVoidFunction

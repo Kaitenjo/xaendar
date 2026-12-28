@@ -1,0 +1,11 @@
+{
+  "type": "fix",
+  "packages": [
+    "http",
+    "ssr",
+    "common",
+    "cli"
+  ],
+  "en": "Security: a visitor can no longer stop the server of a project rendering on the server. A request a component started without waiting for it (`onInit() { this.http.json('api/cart').then(…) }`) was rejected when the page ended first, or was left, and Node ends the process for a rejection nobody handles. The requests of `HttpClient` a page leaves behind now never settle, the rejection of an `async onInit` is written on the console, and the generated `server.ts` reports any other instead of stopping. Add `process.on('unhandledRejection', error => console.error(error));` to a `server.ts` you already have.",
+  "it": "Sicurezza: un visitatore non può più fermare il server di un progetto che renderizza sul server. Una richiesta avviata da un componente senza aspettarla (`onInit() { this.http.json('api/cart').then(…) }`) veniva rifiutata quando la pagina finiva prima, o veniva abbandonata, e Node termina il processo per un rifiuto che nessuno gestisce. Ora le richieste di `HttpClient` che una pagina si lascia dietro non si risolvono mai, il rifiuto di un `async onInit` viene scritto in console, e il `server.ts` generato segnala ogni altro invece di fermarsi. Aggiungi `process.on('unhandledRejection', error => console.error(error));` a un `server.ts` che hai già."
+}

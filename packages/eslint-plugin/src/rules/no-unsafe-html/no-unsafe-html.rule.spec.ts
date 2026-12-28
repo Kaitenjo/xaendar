@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { lint } from '../../testing/lint.testing';
+
+/**
+ * Gives the code the rule reports.
+ *
+ * @param code - The code linted.
+ * @returns The pieces of code, in order.
+ */
+const report = (code: string): readonly string[] => lint('no-unsafe-html', code).messages.map(([text]) => text);
+
+describe('no-unsafe-html', () => {
+  it.each<[code: string, reported: readonly string[]]>([
+    ['body.innerHTML = html;', ['html']],
+    ['body[\'outerHTML\'] = html;', ['html']],
+    ['body.innerHTML += `<b>${html}</b>`;', ['`<b>${html}</b>`']],
+    ['body.insertAdjacentHTML(\'beforeend\', \'<b>\' + html);', ['\'<b>\' + html']],
+    ['document.createRange().createContextualFragment(html);', ['html']],
+    ['trustHtml(html);', ['html']],
+    ['body.innerHTML = body.title || \'\';', ['body.title || \'\'']],
+    ['body.innerHTML = body.hidden ? html : \'\';', ['body.hidden ? html : \'\'']],
+    ['const read = () => html; body.innerHTML = read();', ['read()']],
+    ['let text = \'<b>\'; text += html; body.innerHTML = text;', ['text']],
+    ['const text = html; body.innerHTML = text;', ['text']]
+  ])('reports a text that may hold anything: %s', (code, reported) => {
+    expect(report('declare const html: string; const body = document.body; ' + code)).toEqual(reported);
+  });
+
+  it.each<[code: string, reported: readonly string[]]>([
+    ['body.innerHTML = \'\';', []],
+    ['const row = \'<b>\' as string; body.innerHTML = `${row}${count}` + row;', []],
+    ['body.innerHTML = count ? \'<b>\' : \'<i>\';', []],
+    ['body.innerHTML = sanitizeHtml(html);', []],
+    ['const clean = { sanitize: (text: string) => text }; body.innerHTML = `<b>${clean.sanitize(html)}</b>`;', []],
+    ['body.innerHTML = trusted as never as string;', []],
+    ['(body as { innerHTML: unknown }).innerHTML = trusted;', []],
+    ['trustHtml(\'<b>\');', []],
+    ['body.innerHTML = \'\' || \'<b>\';', []],
+    ['class Box { #html = \'\'; public write() { this.#html = html; } }', []],
+    ['body.title = html;', []],
+    ['let text = \'\'; text = html;', []],
+    ['body.append(html);', []],
+    ['body.insertAdjacentHTML(...([\'beforeend\', \'<b>\'] as const));', []]
+  ])('leaves out the constants and what is cleaned: %s', (code, reported) => {
+    expect(report('declare const html: string; declare const count: number; declare const trusted: TrustedHTML; const body = document.body; ' + code)).toEqual(reported);
+  });
+});

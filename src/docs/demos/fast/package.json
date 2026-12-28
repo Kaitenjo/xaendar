@@ -8,11 +8,11 @@
     "start": "vite"
   },
   "dependencies": {
-    "@microsoft/fast-element": "^2.10.5",
+    "@microsoft/fast-element": "^3.1.4",
     "@xaendar-demo/qty-picker": "file:../qty-picker"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
   }
 }

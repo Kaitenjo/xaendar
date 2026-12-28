@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const REGISTRY = vi.hoisted(() => ({ isEmpty: false, key: 'ext' }));
+
+vi.mock('@xaendar/compiler', () => ({
+  loadCompilerExtensions: vi.fn(async () => ({ registry: REGISTRY }))
+}));
+
 vi.mock('vite', () => ({
   build: vi.fn()
 }));
@@ -33,6 +39,17 @@ vi.mock('../library-build-config/library-build-config.utils', () => ({
   createLibraryBuildConfig: vi.fn((_library, _plugins, _analysis, _outDir, _external, server: boolean) => ({ server }))
 }));
 
+vi.mock('../library-custom-elements/library-custom-elements.utils', () => ({
+  CUSTOM_ELEMENTS_MANIFEST: 'custom-elements.json',
+  createCustomElementsManifest: vi.fn()
+}));
+
+vi.mock('../library-wrappers/library-wrappers.utils', () => ({
+  addWrappersToPackageJson: vi.fn(),
+  collectElementWrappers: vi.fn(),
+  writeLibraryWrappers: vi.fn()
+}));
+
 vi.mock('../library-declarations/library-declarations.utils', () => ({
   checkLibraryDeclarations: vi.fn(),
   emitLibraryDeclarations: vi.fn()
@@ -48,6 +65,14 @@ vi.mock('../library-package/library-package.utils', () => ({
   createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' }))
 }));
 
+vi.mock('../library-tokens/library-tokens.utils', () => ({
+  LIBRARY_TOKENS: 'tokens.css',
+  addTokensToElements: vi.fn(),
+  addTokensToPackageJson: vi.fn(),
+  readLibraryTokens: vi.fn()
+}));
+
+import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
@@ -56,9 +81,12 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
+import { createCustomElementsManifest } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
+import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 import { buildLibrary } from './build-library';
 
 /**
@@ -106,7 +134,8 @@ describe('buildLibrary()', () => {
     expect(readFile).toHaveBeenCalledWith(`${ROOT}/package.json`, 'utf-8');
     expect(createLibraryProgram).toHaveBeenCalledWith(library, OUT_DIR);
     expect(analyzeLibrary).toHaveBeenCalledWith(library, PROGRAM);
-    expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0');
+    expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0', REGISTRY);
+    expect(loadCompilerExtensions).toHaveBeenCalledExactlyOnceWith(ROOT, { compilerExtensions: undefined, configDir: '/ws' });
     expect(createLibraryBuildConfig).toHaveBeenCalledExactlyOnceWith(library, plugins, ANALYSIS, OUT_DIR, EXTERNAL, false);
     expect(build).toHaveBeenCalledExactlyOnceWith({ server: false });
     const xaendarPackages = vi.mocked(createExternalMatcher).mock.calls[0][1];
@@ -180,6 +209,59 @@ describe('buildLibrary()', () => {
     expect(disposeLanguageService).toHaveBeenCalledOnce();
     expect(createLibraryProgram).toHaveBeenCalledWith(expect.objectContaining({ name: 'charts', dependencies: { '@acme/ui': '/ws/dist/ui' } }), resolvePosixPath('/ws/dist/charts'));
     expect(createLibraryBuildConfig).toHaveBeenCalledWith(expect.objectContaining({ dependencies: { '@acme/ui': '/ws/dist/ui' } }), undefined, ANALYSIS, resolvePosixPath('/ws/dist/charts'), EXTERNAL, false);
+  });
+
+  it('writes the Custom Elements Manifest of its elements when the library defines some, described before the builds', async () => {
+    vi.mocked(createCustomElementsManifest).mockReturnValueOnce({ schemaVersion: '2.1.0', modules: [] });
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    expect(createCustomElementsManifest).toHaveBeenCalledExactlyOnceWith(ANALYSIS, PROGRAM, REGISTRY);
+    expect(vi.mocked(createCustomElementsManifest).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(build).mock.invocationCallOrder[0]);
+    expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/custom-elements.json`, '{\n  "schemaVersion": "2.1.0",\n  "modules": []\n}\n', 'utf-8');
+
+    vi.mocked(writeFile).mockClear();
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    expect(vi.mocked(writeFile).mock.calls.map(([path]) => path)).not.toContain(`${OUT_DIR}/custom-elements.json`);
+  });
+
+  it('writes the design tokens of the library, listed in its manifests, read before the builds', async () => {
+    const options = { name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' };
+    const tokens = [{ name: '--ui-accent', value: 'red' }];
+    const manifest = { schemaVersion: '2.1.0' as const, modules: [] };
+    vi.mocked(readLibraryTokens).mockResolvedValueOnce({ css: ':root { --ui-accent: red }\n', tokens }).mockResolvedValueOnce({ css: '', tokens });
+    vi.mocked(createCustomElementsManifest).mockReturnValueOnce(manifest);
+    await buildLibrary(options);
+
+    expect(vi.mocked(readLibraryTokens).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(build).mock.invocationCallOrder[0]);
+    expect(addTokensToElements).toHaveBeenCalledExactlyOnceWith(manifest, ANALYSIS, tokens);
+    expect(addTokensToPackageJson).toHaveBeenCalledOnce();
+    expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/tokens.css`, ':root { --ui-accent: red }\n', 'utf-8');
+    expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/xaendar-manifest.json`, `${JSON.stringify({ schemaVersion: 1, tokens }, null, 2)}\n`, 'utf-8');
+
+    // A library of directives defines no element
+    await buildLibrary(options);
+    expect(addTokensToElements).toHaveBeenCalledOnce();
+  });
+
+  it('writes the wrappers of its elements for the frameworks the library lists', async () => {
+    const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', module: 'card/card', type: 'Card' }];
+    const manifest = { schemaVersion: '2.1.0' as const, modules: [] };
+    const options = { name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' };
+    vi.mocked(collectLibraryElements).mockReturnValueOnce(elements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
+    vi.mocked(createCustomElementsManifest).mockReturnValueOnce(manifest).mockReturnValueOnce(undefined).mockReturnValueOnce(manifest);
+    vi.mocked(collectElementWrappers).mockReturnValueOnce([]);
+
+    await buildLibrary({ ...options, wrappers: ['vue'] });
+    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest);
+    expect(writeLibraryWrappers).toHaveBeenCalledExactlyOnceWith(OUT_DIR, [], ['vue']);
+    expect(addWrappersToPackageJson).toHaveBeenCalledExactlyOnceWith(vi.mocked(createLibraryPackageJson).mock.results.at(-1)!.value, [], ['vue']);
+    // They load the signals
+    expect(vi.mocked(createLibraryPackageJson).mock.lastCall![4]).toContain('@xaendar/signals');
+
+    // No element to wrap, no framework
+    await buildLibrary({ ...options, wrappers: ['vue'] });
+    await buildLibrary({ ...options, wrappers: [] });
+    expect(writeLibraryWrappers).toHaveBeenCalledOnce();
   });
 
   it('writes the declarations typing its elements when the library defines some', async () => {

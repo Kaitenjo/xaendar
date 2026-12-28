@@ -10,7 +10,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { effect, signal } = await import('../../signals');
+const { effect, signal } = await import('@xaendar/reactivity');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 const { _scope, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, ELEMENT_LAYOUT, addCleanup, clear, trackNode } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');

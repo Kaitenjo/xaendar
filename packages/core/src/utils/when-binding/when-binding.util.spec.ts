@@ -7,7 +7,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { signal } = await import('../../signals/signal/signal');
+const { signal } = await import('@xaendar/reactivity');
 const { _scope, EMPTY_LAYOUT, refresh } = await import('../context/context.util');
 const { bindWhen, unbindWhen } = await import('./when-binding.util');
 

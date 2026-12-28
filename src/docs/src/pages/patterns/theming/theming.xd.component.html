@@ -1,11 +1,12 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { ColorSchemesComponent } from '../../../examples/patterns/theming/color-schemes/color-schemes.xd.component.ts'
 @import { ThemePreviewComponent } from '../../../examples/patterns/theming/theme-preview/theme-preview.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { THEME_STORE } from './theming.snippets.ts'
+@import { THEME_SERVER, THEME_STORE } from './theming.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.theming.eyebrow') }
@@ -26,18 +27,39 @@
 <p @@htmlTranslation(key="pages.patterns.theming.tokensAndParts.p2") />
 
 <h2>
+  { t(i18n.translations(), 'pages.patterns.theming.lightAndDark.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.theming.lightAndDark.p1") />
+<docs-code snippet="patterns/theme-tokens.css" />
+<docs-example name="patterns/theming/color-schemes"
+  heading="{i18n.translations().pages.patterns.theming.lightAndDark.example1}">
+  <ex-color-schemes />
+</docs-example>
+<p @@htmlTranslation(key="pages.patterns.theming.lightAndDark.p2") />
+
+<h2>
   { t(i18n.translations(), 'pages.patterns.theming.aThemeForThe.title') }
 </h2>
 <p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p1") />
-<docs-code snippet="{THEME_STORE}" />
-<p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p2") />
 <docs-code snippet="patterns/no-flash.html" />
+<p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p2") />
+<docs-code snippet="{THEME_STORE}" />
+<p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p3") />
+<docs-code snippet="{THEME_SERVER}" />
+<p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p4") />
 
 <section class="edge-cases">
   <h2>
     { t(i18n.translations(), 'pages.patterns.theming.edgeCases.title') }
   </h2>
   <docs-callout kind="edge">
+    <docs-callout-item heading="{i18n.translations().pages.patterns.theming.edgeCases.callout3.heading}">
+      <p @@htmlTranslation(key="pages.patterns.theming.edgeCases.callout3.p1") />
+      <docs-code snippet="patterns/theme-derived.css" />
+    </docs-callout-item>
+    <docs-callout-item heading="{i18n.translations().pages.patterns.theming.edgeCases.callout4.heading}">
+      <p @@htmlTranslation(key="pages.patterns.theming.edgeCases.callout4.p1") />
+    </docs-callout-item>
     <docs-callout-item heading="{i18n.translations().pages.patterns.theming.edgeCases.callout1.heading}">
       <p @@htmlTranslation(key="pages.patterns.theming.edgeCases.callout1.p1") />
       <docs-code snippet="patterns/root-in-component.css" />
@@ -74,6 +96,12 @@
         <td @@htmlTranslation(key="pages.patterns.theming.summary.td3") />
         <td>
           { t(i18n.translations(), 'pages.patterns.theming.summary.td4') }
+        </td>
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.patterns.theming.summary.td8") />
+        <td>
+          { t(i18n.translations(), 'pages.patterns.theming.summary.td9') }
         </td>
       </tr>
       <tr>

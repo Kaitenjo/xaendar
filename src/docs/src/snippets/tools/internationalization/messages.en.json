@@ -1,0 +1,9 @@
+{
+  "1lbjp8jyabq": "Read the <1>terms</1> before you go.",
+  "23vgz0d1u9z": "{user_name} has {user_unread} unread messages",
+  "cart.items": "{cart_count, plural, =0 {Your cart is empty} one {One item, <1>{cart_total}</1>} other {{cart_count} items, <2>{cart_total}</2>}}",
+  "form.saved": "Saved",
+  "home.title": "Hello, {user_name}!",
+  "sri56fzxhb": "Close the dialog",
+  "wid1jfmfod": "{user_gender, select, female {She is online} male {He is online} other {They are online}}"
+}

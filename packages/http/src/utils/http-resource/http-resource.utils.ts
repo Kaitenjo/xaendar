@@ -1,5 +1,5 @@
-import { resource, type Resource, type ResourceOwner } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
+import { resource, type EffectOwner, type Resource } from '@xaendar/reactivity';
 import { HttpClient, SEND } from '../../models/http-client/http-client.model';
 import { HttpError } from '../../models/http-error/http-error.model';
 import type { HttpRequest } from '../../types/http-request.type';
@@ -15,7 +15,7 @@ import { readJson } from '../response/response.utils';
 const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
 
 /**
- * Creates a resource loading a request (see `resource()` of `@xaendar/core/signals`): sent again whenever the signals
+ * Creates a resource loading a request (see `resource()` of `@xaendar/reactivity`): sent again whenever the signals
  * `request` reads give another request (another method, URL, query, headers or body), the previous one aborted;
  * `undefined` loads nothing. The value is the JSON of the response, or what `parse` reads; a status out of 200-299 is an
  * `HttpError`, in `error()`.
@@ -32,8 +32,9 @@ const UNTRANSFERABLE = /* @__PURE__ */ new WeakSet<PreparedRequest>();
  * @returns The resource.
  * @example
  * ```ts
- * readonly userId = input.required<string>();
- * readonly user = httpResource<User>(() => `api/users/${this.userId()}`, { owner: this });
+ * @Property({ required: true })
+ * accessor userId!: InputSignal<string>;
+ * readonly user = httpResource<User>(() => `api/users/${encodeURIComponent(this.userId())}`, { owner: this });
  * readonly results = httpResource<Product[]>(() => ({ url: 'api/search', params: { q: this.query() } }), { owner: this, defaultValue: [] });
  * ```
  */
@@ -83,7 +84,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 
       throw error;
     }
-  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, key: (transfer ?? !parse) ? keyOf : undefined });
+  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, stream: options?.stream, key: (transfer ?? !parse) ? keyOf : undefined });
 }
 
 /**
@@ -137,7 +138,7 @@ function digest(text: string): string {
  * @param owner - The owner of the resource.
  * @returns The owner when it is a node (a component), the element of a directive, else the document of the browser.
  */
-function nodeOf(owner: ResourceOwner | undefined): Node {
+function nodeOf(owner: EffectOwner | undefined): Node {
   if (owner && 'nodeType' in owner) {
     return owner as unknown as Node;
   }

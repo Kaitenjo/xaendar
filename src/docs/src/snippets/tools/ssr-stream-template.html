@@ -1,0 +1,15 @@
+@await (product) {
+  <h1>{ product().name }</h1>
+}
+<section>
+  <h2>Reviews</h2>
+  @await (reviews) {
+    @for (review of reviews(); track review.id) {
+      <p>{ review.text }</p>
+    }
+  } @loading {
+    <p>Loading the reviews…</p>
+  } @error {
+    <p>The reviews could not be loaded.</p>
+  }
+</section>

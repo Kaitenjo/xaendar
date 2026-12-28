@@ -9,7 +9,7 @@
       "DOM.Iterable"
     ],
     "jsx": "preserve",
-    "jsxImportSource": "solid-js",
+    "jsxImportSource": "@solidjs/web",
     "isolatedModules": true,
     "moduleDetection": "force",
     "strict": true,

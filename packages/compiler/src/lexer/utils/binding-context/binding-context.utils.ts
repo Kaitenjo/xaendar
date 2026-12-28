@@ -1,4 +1,6 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { Lexer } from '../../lexer/lexer';
+import type { LexerStateName } from '../../types/lexer-state-name.type';
 import type { BindingContext } from '../../types/binding-context.type';
 import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
@@ -25,10 +27,11 @@ const NAME_END = /[\s(){}"'=<>/@*]/;
  *
  * @param source - The source of the template.
  * @param offset - The offset in the template.
+ * @param registry - The extensions, whose keywords and lexer states the template may use.
  * @returns The binding being written, `undefined` if the offset is not on the name of an attribute or event of an opening tag,
  *   or the tag is a `<template>` declaring a template, whose attributes describe it to the component reading it.
  */
-export function getBindingContext(source: string, offset: number): BindingContext | undefined {
+export function getBindingContext(source: string, offset: number, registry?: ExtensionRegistry): BindingContext | undefined {
   const before = source.slice(0, offset);
   const start = findNameStart(before);
   /*
@@ -39,7 +42,7 @@ export function getBindingContext(source: string, offset: number): BindingContex
     return undefined;
   }
 
-  const lexer = new Lexer(before);
+  const lexer = new Lexer(before, registry);
   // The text before the cursor may end inside the construct being written: read it as far as it goes
   const { tokens, error } = lexer.tokenizeTolerant();
   if (error) {
@@ -95,7 +98,7 @@ function findNameStart(text: string): number {
  * @param state - The state the lexer ended in.
  * @returns The kind of the name, `undefined` if the state is not on a binding name.
  */
-function getBindingKind(state: LexerState): Exclude<BindingContext['kind'], 'twoWay'> | undefined {
+function getBindingKind(state: LexerStateName): Exclude<BindingContext['kind'], 'twoWay'> | undefined {
   switch (state) {
     case LexerState.TAG_BODY:
     case LexerState.DIRECTIVE_BODY:

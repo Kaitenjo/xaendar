@@ -1,4 +1,5 @@
 import type { LibraryManifestDeclaration } from './library-manifest-declaration.type';
+import type { LibraryManifestToken } from './library-manifest-token.type';
 
 /**
  * The manifest of a library compiled by `xd build` (`xaendar-manifest.json` at the root of its package, which the
@@ -43,4 +44,9 @@ export type LibraryManifest = {
    * selectors of the directives after `@@`: an application cannot define them again.
    */
   readonly selectors: readonly string[];
+  /**
+   * The design tokens of the library, which the `tokens.css` of its package declares: an application lists that file
+   * among its own `tokens`. Absent when the library has none.
+   */
+  readonly tokens?: readonly LibraryManifestToken[];
 };

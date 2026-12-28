@@ -1,4 +1,4 @@
-import { type ASTNode, forEachExpressionChild, getTemplateSpan, isBrowserOnlyGlobal, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, type ExtensionRegistry, forEachExpressionChild, getTemplateSpan, isBrowserOnlyGlobal, walkTemplate } from '@xaendar/compiler';
 import { type Expression, type Identifier, isIdentifier, isPropertyAccessExpression, isPropertyAssignment, isTypeOfExpression, type Node } from 'typescript';
 import type { TemplateWarning } from '../types/template-warning.type';
 
@@ -9,9 +9,10 @@ import type { TemplateWarning } from '../types/template-warning.type';
  *
  * @param ast - The top-level nodes of the template.
  * @param shadowingMembers - The members of the component named like a global identifier, which they shadow.
+ * @param registry - The compiler extensions, which tell what the nodes of an extension hold.
  * @returns A warning on each read, in the order of the template.
  */
-export function getTemplateWarnings(ast: readonly ASTNode[], shadowingMembers: readonly string[]): TemplateWarning[] {
+export function getTemplateWarnings(ast: readonly ASTNode[], shadowingMembers: readonly string[], registry?: ExtensionRegistry): TemplateWarning[] {
   const warnings = new Array<TemplateWarning>();
   const declared = new Set(shadowingMembers);
 
@@ -33,7 +34,7 @@ export function getTemplateWarnings(ast: readonly ASTNode[], shadowingMembers: r
         }
       }
     }
-  }, true);
+  }, true, registry);
   return warnings;
 }
 

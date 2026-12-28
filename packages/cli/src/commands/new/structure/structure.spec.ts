@@ -83,12 +83,103 @@ describe('buildStructure()', () => {
     expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'server.ts', 'src']);
     expect(children?.map((entry) => entry.name)).toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'my-app-root', 'styles.css', 'entry-server.ts']);
     expect(content('server.ts')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
-    expect(content('entry-server.ts', children)).toContain('renderPage(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
+    expect(content('entry-server.ts', children)).toContain('(request ? renderToStream : renderPage)(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
     expect(content('package.json')).toContain('"@xaendar/ssr": "^1.2.3"');
     expect(content('xaendar.json')).toContain('"entry": "src/entry-server",');
     expect(content('vite.config.ts')).toContain('../dist/client');
     expect(content('tsconfig.json')).toContain('"include": ["src/**/*.ts", "server.ts"],');
     expect(content('index.html', children)).toContain('<!--xd-ssr-->');
+  });
+
+  describe('of a project with i18n', () => {
+    /**
+     * Builds the structure of a project with i18n.
+     *
+     * @param rendering - Where it renders its pages.
+     * @param mode - How it speaks its languages.
+     * @returns Its entries, its folder `src` and a reader of the files.
+     */
+    function build(rendering: typeof CLIENT_RENDERING, mode: 'build' | 'runtime' = 'build') {
+      vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
+      const entries = buildStructure({ name: 'my-app', style: 'css', rendering, i18n: mode });
+      const srcEntry = entries.find((entry) => entry.name === 'src');
+      const children: Entry[] = srcEntry && 'children' in srcEntry ? srcEntry.children ?? [] : [];
+      const content = (name: string, list: Entry[] = entries) => (list.find((entry) => entry.name === name) as { content: string }).content;
+      return { entries, children, content };
+    }
+
+    it('declares its languages and depends on @xaendar/i18n, whose compiler extension builds each of them', () => {
+      const { content } = build(CLIENT_RENDERING);
+
+      expect(JSON.parse(content('xaendar.json')).i18n).toEqual({ sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } });
+      expect(content('package.json')).toContain('"@xaendar/i18n": "^1.2.3"');
+    });
+
+    it('holds the empty catalog of each language, and a root template marking messages', () => {
+      const { entries, children } = build(CLIENT_RENDERING);
+
+      expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'locale', 'src']);
+      expect(entries.find((entry) => entry.name === 'locale')).toEqual({
+        type: 'directory',
+        name: 'locale',
+        children: [
+          { type: 'file', name: 'messages.en.json', content: '{}\n' },
+          { type: 'file', name: 'messages.it.json', content: '{}\n' }
+        ]
+      });
+      const template = children.find((entry) => entry.name === 'my-app-root/my-app-root.xd.component.html') as { content: string };
+      expect(template.content).toContain('<h1 i18n="Title of the welcome page">Welcome to Xaendar!</h1>');
+      expect(template.content).toContain('@plural (unread');
+      expect(template.content).not.toContain('xd-router-outlet');
+    });
+
+    it('keeps the outlet of the router in the root template', () => {
+      const { children, content } = build(ROUTED_CLIENT_RENDERING);
+
+      expect(content('my-app-root/my-app-root.xd.component.html', children)).toContain('<xd-router-outlet />');
+    });
+
+    it('serves each language under its prefix when it renders on the server', () => {
+      const { entries, content } = build(ROUTED_SERVER_RENDERING);
+
+      expect(content('server.ts')).toContain('negotiateLocale');
+      expect(content('server.ts')).toContain('const DIST = resolve(import.meta.dirname, \'dist\');');
+      expect(content('server.ts')).toContain('const FALLBACK = \'<my-app-root></my-app-root>\';');
+      expect(entries.filter((entry) => entry.name === 'server.ts')).toHaveLength(1);
+    });
+
+    describe('in the mode runtime', () => {
+      it('starts every language in bootstrap.ts, entry-server.ts and server.ts, and changes it in the root component', () => {
+        const { entries, children, content } = build(ROUTED_SERVER_RENDERING, 'runtime');
+
+        expect(JSON.parse(content('xaendar.json')).i18n).toMatchObject({ mode: 'runtime', url: 'prefix' });
+        expect(content('server.ts')).toContain('const prefixed = manifest.url === \'prefix\';');
+        expect(content('bootstrap.ts', children)).toContain('withBases(catalogs.bases!, setLocale)');
+        expect(content('entry-server.ts', children)).toContain('withBases(catalogs.bases!)');
+        expect(content('my-app-root/my-app-root.xd.component.html', children)).toContain('(click)="choose(language.tag)"');
+        expect(content('my-app-root/my-app-root.xd.component.html', children)).toContain('<xd-router-outlet />');
+        expect(content('my-app-root/my-app-root.xd.component.ts', children)).toContain('switchBase(this.router, tag)');
+        expect(entries.filter(entry => entry.name === 'server.ts')).toHaveLength(1);
+        expect(children.filter(entry => entry.name === 'entry-server.ts')).toHaveLength(1);
+      });
+
+      it('remembers the language chosen in a project without a router, whose URLs do not tell it', () => {
+        const { children, content } = build(CLIENT_RENDERING, 'runtime');
+
+        expect(JSON.parse(content('xaendar.json')).i18n).toMatchObject({ mode: 'runtime', url: 'none' });
+        expect(content('bootstrap.ts', children)).toContain('localStorage.getItem(\'locale\')');
+        expect(content('my-app-root/my-app-root.xd.component.ts', children)).toContain('localStorage.setItem(\'locale\', tag)');
+        expect(children.some(entry => entry.name === 'entry-server.ts')).toBe(false);
+      });
+    });
+
+    it('leaves the server of a project without i18n as it is', () => {
+      vi.mocked(readFileSync).mockReturnValue(JSON.stringify({ version: '1.2.3' }));
+      const entries = buildStructure({ name: 'my-app', style: 'css', rendering: SERVER_RENDERING });
+
+      expect((entries.find((entry) => entry.name === 'server.ts') as { content: string }).content).not.toContain('negotiateLocale');
+      expect(entries.some((entry) => entry.name === 'locale')).toBe(false);
+    });
   });
 
   it('adds the library to the project of a new workspace, which renders its example component', () => {
@@ -183,7 +274,7 @@ describe('buildStructure()', () => {
     ]);
     expect((children.find(entry => entry.name === 'entry-server.ts') as { content: string }).content).toContain('export { routes };');
     expect(Object.keys(JSON.parse((entries[0] as { content: string }).content).dependencies))
-      .toEqual(['@xaendar/common', '@xaendar/core', '@xaendar/di', '@xaendar/router', '@xaendar/signals', '@xaendar/ssr', '@xaendar/types']);
+      .toEqual(['@xaendar/common', '@xaendar/core', '@xaendar/di', '@xaendar/reactivity', '@xaendar/router', '@xaendar/signals', '@xaendar/ssr', '@xaendar/types']);
     expect(JSON.parse((entries[1] as { content: string }).content)).toMatchObject({ customElements: ['xd-router-outlet'], ssr: { entry: 'src/entry-server', prerender: true } });
     expect(entries.map(entry => entry.name)).toContain('server.ts');
   });

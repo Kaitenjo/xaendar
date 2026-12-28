@@ -42,7 +42,7 @@ export function generateServerAwait(node: AwaitNode, parent: ServerParent, index
     const errorContext = new GeneratorContext(generatorContext);
     // As on the client, an error its content does not read is neither declared nor kept
     let precode: string | undefined;
-    if (readsName(error.children, name)) {
+    if (readsName(error.children, name, generatorContext.registry)) {
       errorContext.addIdentifier(name, 'variable');
       precode = `context[${errorContext.addressOf(name)!.slot}] = error;`;
     }

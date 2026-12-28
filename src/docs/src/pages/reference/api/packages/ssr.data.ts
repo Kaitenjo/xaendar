@@ -1,5 +1,6 @@
 import { CSP_NONCE } from '../../../tools/ssr/hydration/hydration.snippets';
 import { ENTRY_SERVER, RENDER_INPUTS } from '../../../tools/ssr/overview/overview.snippets';
+import { STREAM_COMPONENT, STREAM_ENTRY } from '../../../tools/ssr/streaming/streaming.snippets';
 import { TRANSFER_STATE_ENTRY } from '../../../tools/ssr/transfer-state/transfer-state.snippets';
 import type { ApiPackage } from '../api.data';
 import { RENDER_PAGE, SERVER_PAGE } from './ssr.snippets';
@@ -35,6 +36,34 @@ export const SSR_API: ApiPackage = {
         { key: 'entry', snippets: [RENDER_PAGE] }
       ],
       guides: ['tools/ssr/overview', 'tools/ssr/deployment']
+    },
+    {
+      name: 'renderToStream',
+      kind: 'function',
+      signature: 'function renderToStream<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage>',
+      members: [
+        {
+          name: 'component',
+          group: 'parameters',
+          signature: 'component: Constructor<Component>'
+        },
+        {
+          name: 'inputs',
+          group: 'parameters',
+          signature: 'inputs?: RenderInputs<Component>'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: RenderOptions'
+        }
+      ],
+      usage: [
+        { key: 'entry', snippets: [STREAM_ENTRY] },
+        { key: 'resource', snippets: [STREAM_COMPONENT, 'tools/ssr-stream-template.html'] },
+        { key: 'output', snippets: ['tools/ssr-stream-output.html'] }
+      ],
+      guides: ['tools/ssr/streaming', 'templates/await']
     },
     {
       name: 'renderToString',
@@ -82,7 +111,7 @@ export const SSR_API: ApiPackage = {
     {
       name: 'RenderOptions',
       kind: 'type',
-      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n  readonly request?: Request;\n};',
+      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly locale?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n  readonly request?: Request;\n};',
       members: [
         {
           name: 'url',
@@ -94,6 +123,11 @@ export const SSR_API: ApiPackage = {
           name: 'base',
           group: 'properties',
           signature: 'readonly base?: string'
+        },
+        {
+          name: 'locale',
+          group: 'properties',
+          signature: 'readonly locale?: string'
         },
         {
           name: 'state',

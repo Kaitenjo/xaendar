@@ -2,7 +2,7 @@
 name: test
 description: Write and run the specs of a Xaendar project with xd test (Vitest in happy-dom or in Chromium browser mode, with the Xaendar plugins and the Signal polyfill installed), and its end-to-end tests with Playwright. Use when adding, fixing or running tests of components, directives or stores, or when a spec fails with "does not seem to have a Render Function".
 argument-hint: component, directive or spec file
-allowed-tools: Bash(npx xd test*), Bash(npx xd build*), Read, Grep, Glob
+allowed-tools: Bash(npx --no xd test*), Bash(npx --no xd build*), Read, Grep, Glob
 ---
 
 # Test a Xaendar project
@@ -156,6 +156,6 @@ For layout, real `ElementInternals`, the Navigation API, customized built-ins or
 
 ## Running
 
-1. From the project folder: `npx xd test 2>&1`.
-2. Template errors are printed as `Xaendar:` blocks above the results (on stderr): a spec failing with `<Class> does not seem to have a Render Function`, or with a `TypeError` thrown from `virtual:xaendar-template`, has one. Grep `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/references/errors/` for their text and fix them; `npx xd build 2>&1` also reports the type errors of the whole project.
+1. From the project folder: `npx --no xd test 2>&1`.
+2. Template errors are printed as `Xaendar:` blocks above the results (on stderr): a spec failing with `<Class> does not seem to have a Render Function`, or with a `TypeError` thrown from `virtual:xaendar-template`, has one. Grep `${CLAUDE_PLUGIN_ROOT}/skills/xaendar/references/errors/` for their text and fix them; `npx --no xd build 2>&1` also reports the type errors of the whole project.
 3. Report the passed and failed specs, each failure with `file:line` and its cause, and what you fixed.

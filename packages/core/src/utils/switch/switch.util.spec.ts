@@ -15,7 +15,7 @@ const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, mountNode, refresh, update } 
 const { _switch } = await import('./switch.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _SSR_MARKERS } = await import('../../costants');
-const { computed, signal } = await import('../../signals');
+const { computed, signal } = await import('@xaendar/reactivity');
 
 type Context = _Context;
 type Case = { readonly condition: readonly unknown[] | null, readonly block: BlockConfig['branches'][number]['block'] };

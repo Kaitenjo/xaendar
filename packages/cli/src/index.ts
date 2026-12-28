@@ -2,14 +2,19 @@
 import { program } from 'commander';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { addCommand } from './commands/add/add.command';
 import { buildCommand } from './commands/build/build.command';
+import { extractI18nCommand } from './commands/extract-i18n/extract-i18n.command';
 import { generateCommand } from './commands/generate/generate.command';
+import { importI18nCommand } from './commands/import-i18n/import-i18n.command';
 import { newCommand } from './commands/new/new.command';
 import { previewCommand } from './commands/preview/preview.command';
 import { prerenderCommand } from './commands/prerender/prerender.command';
 import { startCommand } from './commands/start/start.command';
 import { testCommand } from './commands/test/test.command';
+import { updateCommand } from './commands/update/update.command';
+import { findProjectCli } from './utils/project-cli/project-cli.utils';
 
 const version = JSON.parse(readFileSync(resolve(import.meta.filename, '..', '../package.json'), 'utf-8')).version;
 
@@ -26,6 +31,9 @@ program.addCommand(buildCommand());
 program.addCommand(prerenderCommand());
 program.addCommand(previewCommand());
 program.addCommand(testCommand());
+program.addCommand(extractI18nCommand());
+program.addCommand(importI18nCommand());
+program.addCommand(updateCommand());
 
 /**
  * The system calls of the file system a failure names (`syscall`): the ones taking a path, and the ones of the working
@@ -69,11 +77,18 @@ function isFileSystemFailure(error: unknown): error is NodeJS.ErrnoException {
 }
 
 /*
+  The CLI of the project runs the command when it has one of its own (see `findProjectCli`): its module reads the same
+  arguments. But for `update`, which the one of the project, to be replaced, may not have or do as the new one does.
+*/
+const projectCli = process.argv[2] === 'update' ? undefined : findProjectCli(import.meta.filename);
+const command = projectCli ? import(pathToFileURL(projectCli).href) : program.parseAsync();
+
+/*
   A failure of the file system (a folder the user may not write in, a file a command reads that is missing, a path
   leading through a file, a full disk) is an error of the command, printed as the other ones: its stack tells the user
   nothing. Any other error is a defect, thrown with its stack.
 */
-program.parseAsync().catch((error: unknown) => {
+command.catch((error: unknown) => {
   if (!isFileSystemFailure(error)) {
     throw error;
   }

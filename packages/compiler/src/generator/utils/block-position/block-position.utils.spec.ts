@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../../compile/compile';
 import { appendBlockPosition, getContentAnchor, isLastRenderedChild, rendersBlock } from './block-position.utils';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
+import { fakeExtension } from '../../../testing/fake-extension/fake-extension.constant';
 
 describe('isLastRenderedChild', () => {
   it('is true for the last node, and for a node followed only by declarations rendering nothing', () => {
@@ -51,5 +53,11 @@ describe('rendersBlock', () => {
 
   it('is false for nodes rendering only elements, texts and declarations', () => {
     expect(rendersBlock(parseTemplate('<p><b>{ a }</b></p>text@let b = 1;'))).toBe(false);
+  });
+});
+
+describe('rendersBlock with the nodes of an extension', () => {
+  it('is true for a node of an extension, which may take a container of the scope as a block does', () => {
+    expect(rendersBlock(parseTemplate('<p>text</p>@bang 1;', createRegistry([fakeExtension])))).toBe(true);
   });
 });

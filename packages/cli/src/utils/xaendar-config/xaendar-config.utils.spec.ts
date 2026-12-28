@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enterProject, findXaendarConfigPath, isWorkspace, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
+import { enterProject, findXaendarConfigPath, hasStorybook, isWorkspace, readI18nConfig, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
 
 /**
  * Temporary project directory the configuration is read from.
@@ -110,6 +110,19 @@ describe('enterProject()', () => {
   });
 });
 
+describe('hasStorybook()', () => {
+  it('tells whether the project holding a folder has a .storybook', () => {
+    const project = mkdtempSync(join(tmpdir(), 'xaendar-storybook-'));
+    mkdirSync(join(project, 'src'));
+    expect(hasStorybook(join(project, 'src'))).toBe(false);
+    mkdirSync(join(project, '.storybook'));
+    expect(hasStorybook(join(project, 'src'))).toBe(false);
+    writeFileSync(join(project, 'xaendar.json'), '{}');
+    expect(hasStorybook(join(project, 'src'))).toBe(true);
+    rmSync(project, { recursive: true, force: true });
+  });
+});
+
 describe('isWorkspace()', () => {
   it('tells a project declaring a library in its libs, as a workspace', () => {
     expect(isWorkspace({ libs: { '@acme/ui': { root: 'libraries/ui' } } })).toBe(true);
@@ -165,5 +178,37 @@ describe('resolveSsrPaths()', () => {
       entry: resolve(projectDir, 'src\\server\\render'),
       outDir: resolve(projectDir, 'build/ssr')
     });
+  });
+});
+
+describe('readI18nConfig()', () => {
+  it('reads the section of the project holding a folder, with the tags canonical, the paths absolute and the defaults filled in', () => {
+    mkdirSync(join(projectDir, 'src'));
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ i18n: { sourceLocale: 'en-us', locales: { it: 'locale/messages.it.json', 'pt-br': 'locale/pt.json' } } }));
+
+    const config = readI18nConfig(join(projectDir, 'src'));
+
+    expect(config).toEqual({
+      dir: projectDir,
+      sourceLocale: 'en-US',
+      source: join(projectDir, 'locale/messages.en-US.json'),
+      locales: { it: join(projectDir, 'locale/messages.it.json'), 'pt-BR': join(projectDir, 'locale/pt.json') },
+      missing: 'warning',
+      mode: 'build',
+      url: 'prefix'
+    });
+    expect(Object.keys(config!.locales)).toEqual(['it', 'pt-BR']);
+  });
+
+  it('keeps the source and the way a missing translation is reported the file gives', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ i18n: { sourceLocale: 'en', source: 'i18n/source.json', missing: 'error' } }));
+
+    expect(readI18nConfig(projectDir)).toEqual({ dir: projectDir, sourceLocale: 'en', source: join(projectDir, 'i18n/source.json'), locales: {}, missing: 'error', mode: 'build', url: 'prefix' });
+  });
+
+  it('reads nothing without the section, or without a xaendar.json', () => {
+    expect(readI18nConfig(projectDir)).toBeUndefined();
+    writeFileSync(join(projectDir, 'xaendar.json'), '{}');
+    expect(readI18nConfig(projectDir)).toBeUndefined();
   });
 });

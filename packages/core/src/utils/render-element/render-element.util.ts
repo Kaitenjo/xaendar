@@ -1,20 +1,19 @@
+import type { _Effect as Effect } from '@xaendar/reactivity';
+import { _createEffect as createEffect, _queueUpdate as queueUpdate, untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, MAX_BLOCK_RENDERS, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { AppliedDirective } from '../../models/applied-directive/applied-directive';
 import { AttributeUnbinding } from '../../models/attribute-unbinding/attribute-unbinding';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
-import { createEffect } from '../../models/effect/effect';
 import { StructuralDirective } from '../../models/structural-directive/structural-directive';
 import { TemplateListener } from '../../models/template-listener/template-listener';
-import { _bindSite } from '../../signals/effect/effect';
+import { _bindSite } from '../../signals/binding/binding';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { SettableInputSignal } from '../../signals/types/settable-input-signal.type';
-import { untracked } from '../../signals/untracked';
 import type { BindingHost } from '../../types/binding-host.type';
 import type { ConditionalBindingRun } from '../../types/conditional-binding-run.type';
 import type { _Context } from '../../types/context.type';
-import type { Effect } from '../../types/effect.type';
 import type { ElementBinding } from '../../types/element-binding.type';
 import type { ElementDirectives } from '../../types/element-directives.type';
 import type { NodeBlock } from '../../types/node-block.type';
@@ -39,16 +38,15 @@ import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } f
 import { _setContentTemplates } from '../content-templates/content-templates.util';
 import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, swapNodeStrategy, trackNode } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
-import { queueUpdate } from '../effect-queue/effect-queue.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
-import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _updateText } from '../render-text/render-text.util';
+import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
 import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
 import { TEMPLATE_CONTENT_POLICY, toTrustedHtml } from '../trusted-html/trusted-html.util';
-import { writeAttribute } from '../write-attribute/write-attribute.util';
 import { connectChild } from '../try-scope/try-scope.util';
+import { writeAttribute } from '../write-attribute/write-attribute.util';
 
 /**
  * Whether a conditional binding is clearing the branch it no longer applies, its element staying (see

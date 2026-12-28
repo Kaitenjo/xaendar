@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { computed, signal, untracked } from '@xaendar/core/signals';
 import { Inject } from '@xaendar/di';
+import { computed, signal, untracked } from '@xaendar/reactivity';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { RouterService } from '../../core/router/router.service';
 import type { NavGroup, NavSection } from '../../core/routes/routes';

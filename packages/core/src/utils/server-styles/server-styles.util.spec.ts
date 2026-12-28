@@ -53,6 +53,36 @@ describe('server styles', () => {
     });
   });
 
+  describe('the parts of a streamed page', () => {
+    /**
+     * The `<style>` of a part, whose rules are the ones of the elements holding its number.
+     */
+    const partStyle = (part: number, block: string) => `<style data-xd-style="${part}">:is([data-xd-style="${part}.0"],#a#b#c#d#e){${block}}</style>`;
+
+    it('moves the rules of a part to its elements alone, the ones of the root left to its <style>', () => {
+      const root = shadowRoot(`${partStyle(1, 'width: 1px;')}${partStyle(12, 'width: 12px;')}${serverStyle('color: red;')}<p data-xd-style="0"></p><b data-xd-style="1.0"></b><i data-xd-style="12.0"></i>`);
+      const styles = root.querySelectorAll('style');
+
+      adoptServerStyles(root, styles[0]);
+      expect(root.querySelector('b')!.getAttribute('style')).toBe('width: 1px;');
+      expect(root.querySelector('i')!.hasAttribute('style')).toBe(false);
+      adoptServerStyles(root, styles[1]);
+      adoptServerStyles(root, styles[2]);
+
+      expect([root.querySelector('i')!.getAttribute('style'), root.querySelector('p')!.getAttribute('style')]).toEqual(['width: 12px;', 'color: red;']);
+    });
+
+    it('finds the rule of a component a static one renders in the <style> of its part, or in the one of the root', () => {
+      const root = shadowRoot(`${partStyle(1, 'gap: 1px;')}${partStyle(2, 'gap: 2px;')}${serverStyle('gap: 3px;')}<x-a data-xd-style="2.0"></x-a><x-b data-xd-style="0"></x-b><x-c data-xd-style="4.0"></x-c>`);
+      const [first, second] = [root.querySelector('x-a')!, root.querySelector('x-b')!];
+
+      adoptHostServerStyle(first);
+      adoptHostServerStyle(second);
+
+      expect([first.outerHTML, second.outerHTML]).toEqual(['<x-a style="gap: 2px;"></x-a>', '<x-b style="gap: 3px;"></x-b>']);
+    });
+  });
+
   describe('adoptHostServerStyle', () => {
     it('moves the declarations of the rule of the root of a page from the <style> right before it', () => {
       document.body.innerHTML = `<style>p{}</style>${serverStyle('display: grid;')}<x-root data-xd-style="0"></x-root>`;

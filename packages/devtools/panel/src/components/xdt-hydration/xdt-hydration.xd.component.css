@@ -1,0 +1,53 @@
+:host {
+  display: block;
+  overflow: auto;
+  height: 100%;
+  padding: 8px 12px 24px;
+}
+
+h2 {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+p {
+  margin: 0;
+}
+
+.badge {
+  padding: 0 5px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--muted);
+  font: 11px/1.5 system-ui, sans-serif;
+}
+
+.line {
+  font: 12px/1.7 var(--mono);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+b {
+  color: var(--accent);
+  font-weight: 400;
+}
+
+button {
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 12px var(--mono);
+  cursor: pointer;
+}
+
+button:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+}

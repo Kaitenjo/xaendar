@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
+import { _createEffect as createEffect } from '@xaendar/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
-import { createEffect } from '../../models/effect/effect';
 import type { _ComponentRuntime } from '../../types/component-runtime.type';
-import { EMPTY_LAYOUT, _scope } from '../context/context.util';
 import { createComponent } from '../component-creation/component-creation.util';
+import { EMPTY_LAYOUT, _scope } from '../context/context.util';
 import { registerLeave } from '../leave/leave.util';
 import { onLeave } from '../on-leave/on-leave.util';
 import { _defineRender } from '../render-registry/render-registry.util';
@@ -40,6 +40,21 @@ describe('component runtime', () => {
     if (previous) {
       _setComponentRuntime(previous);
       previous = undefined;
+    }
+  });
+
+  it.each([
+    [true, 'function'],
+    [false, 'undefined']
+  ])('adopts the resources of the server only in an application rendered on it: %s', async (hydration, type) => {
+    vi.stubGlobal('__XAENDAR_HYDRATION__', hydration);
+    vi.resetModules();
+    try {
+      const runtime = (await import('./component-runtime.util'))._getComponentRuntime();
+      expect(typeof runtime.adoptResource).toBe(type);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
     }
   });
 

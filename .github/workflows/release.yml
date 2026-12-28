@@ -106,13 +106,10 @@ jobs:
           fetch-depth: 0
 
       # No registry-url: it would set NODE_AUTH_TOKEN to the token of GitHub, which npm would try instead of OIDC
+      # Without the cache of npm either: this job publishes, and takes nothing another job may have written there
       - uses: actions/setup-node@v7
         with:
           node-version: 26
-          cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            src/docs/package-lock.json
 
       # Trusted publishing needs npm 11.5.1 or later, the engines of package.json npm 12. An exact version: the npm
       # publishing through OIDC is never whatever is the latest at that minute

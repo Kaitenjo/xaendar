@@ -1,4 +1,4 @@
-import type { ReadonlyResource } from '../../signals/types/resource.type';
+import type { ReadonlyResource } from '@xaendar/reactivity';
 import type { BindingSite } from '../binding-site.type';
 import type { BlockPosition } from '../block-position.type';
 import type { Branch } from '../if/branch.type';

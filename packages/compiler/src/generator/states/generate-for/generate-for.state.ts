@@ -76,7 +76,7 @@ export async function generateFor(node: ForNode, parentNode: string, index: stri
     Only the variables the body reads are declared for each item, as values: the item and the implicit variables,
     updated when the row is reused for a new item with the same key or at another index
   */
-  const read = getReadForVariables(node);
+  const read = getReadForVariables(node, generatorContext.registry);
   const readNames = read.map(variable => variable === 'item' ? node.itemAlias! : resolveImplicit(node, variable));
   for (let i = 0; i < readNames.length; i++) {
     forContext.addIdentifier(readNames[i], 'variable');

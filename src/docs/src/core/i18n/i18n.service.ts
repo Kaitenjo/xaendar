@@ -1,5 +1,5 @@
-import { computed } from '@xaendar/core/signals';
 import { inject } from '@xaendar/di';
+import { computed } from '@xaendar/reactivity';
 import { RouterService } from '../router/router.service';
 import { LANGS } from './lang.utils';
 import { messagesOf, type Messages } from './messages';

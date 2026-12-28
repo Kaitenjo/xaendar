@@ -1,8 +1,9 @@
 import { validateHeaderName, validateHeaderValue } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
 import { pathToFileURL } from 'node:url';
 import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
-import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { describe, expect, it, vi } from 'vitest';
 import { serverTs } from './server-ts';
 
@@ -66,10 +67,31 @@ type FakeResponse = {
   body?: string | Buffer;
   headersSent: boolean;
   statusMessage: string;
+  /**
+   * The headers set before `writeHead`, which its own replace.
+   */
+  defaults: Record<string, string>;
+  /**
+   * Closes the response, as its visitor leaving does.
+   */
+  close?: () => void;
+  /**
+   * Whether its visitor left.
+   */
+  destroyed?: boolean;
+  setHeader(name: string, value: string): void;
+  getHeaderNames(): string[];
+  removeHeader(name: string): void;
+  once(event: 'close', listener: () => void): void;
   writeHead(status: number, headers?: Record<string, string | string[]>): FakeResponse;
   end(body?: string | Buffer): void;
   destroy(): void;
 };
+
+/**
+ * Records what the servers listen to on their process.
+ */
+const PROCESS_ON = vi.fn();
 
 /**
  * Creates a response refusing a status out of range or a header holding a line break, as Node does.
@@ -80,6 +102,17 @@ function createResponse(): FakeResponse {
   const response: FakeResponse = {
     headersSent: false,
     statusMessage: '',
+    defaults: {},
+    setHeader(name, value) {
+      response.defaults[name] = value;
+    },
+    getHeaderNames: () => Object.keys(response.defaults),
+    removeHeader(name) {
+      delete response.defaults[name];
+    },
+    once(_event, listener) {
+      response.close = listener;
+    },
     writeHead(status, headers = {}) {
       if (status < 100 || status > 999) {
         throw new RangeError(`Invalid status code: ${status}`);
@@ -104,6 +137,37 @@ function createResponse(): FakeResponse {
 }
 
 /**
+ * Pipes a stream into the response, as `pipeline` of Node does.
+ *
+ * @param source - The stream.
+ * @param response - The response.
+ * @returns A promise resolving once the stream is read to its end.
+ */
+async function pipeline(source: Readable, response: FakeResponse): Promise<void> {
+  const chunks = new Array<string>();
+  for await (const chunk of source) {
+    chunks.push(new TextDecoder().decode(chunk));
+  }
+
+  response.end(chunks.join(''));
+}
+
+/**
+ * Creates the stream of the parts following a page.
+ *
+ * @param parts - The parts: an error makes the stream fail.
+ * @returns The stream.
+ */
+function streamOf(...parts: (string | Error)[]): ReadableStream<string> {
+  return new ReadableStream({
+    pull: controller => {
+      const part = parts.shift();
+      part === undefined ? controller.close() : part instanceof Error ? controller.error(part) : controller.enqueue(part);
+    }
+  });
+}
+
+/**
  * Runs the whole generated server, as Node runs it once the project is built, on files given in place of the ones of
  * the project, and gives its handler of the requests.
  *
@@ -115,7 +179,7 @@ function createResponse(): FakeResponse {
 async function startServer(
   files: Record<string, string | Error>,
   render: (url: string, request?: Request) => Promise<string | RenderedPage> = async url => `<p>${url}</p>`
-): Promise<(url: string) => Promise<FakeResponse>> {
+): Promise<(url: string, prepare?: (response: FakeResponse) => void) => Promise<FakeResponse>> {
   const { outputText } = transpileModule(serverTs('my-app-root'), { compilerOptions: { target: ScriptTarget.ES2022, module: ModuleKind.ESNext } });
   // The module as the body of a function: its imports given as parameters, the handler returned rather than listening
   const body = outputText
@@ -124,7 +188,7 @@ async function startServer(
     .replaceAll('import.meta.url', 'APP_URL')
     .replace('await import(SERVER_ENTRY)', 'await importEntry(SERVER_ENTRY)')
     .replace('createServer(', 'return (')
-    .replace(/\)\.listen\(.+\n$/, ');\n');
+    .replace(/\)\.setTimeout\(60_000\)\.listen\(.+\n$/, ');\n');
   const contents = new Map(Object.entries(files).map(([path, content]) => [resolve(APP_DIR, path), content]));
   const readFile = async (path: string, encoding?: 'utf-8'): Promise<string | Buffer> => {
     const content = contents.get(path);
@@ -139,12 +203,16 @@ async function startServer(
     return encoding ? content : Buffer.from(content);
   };
   const imports = {
+    process: { env: {}, on: PROCESS_ON },
     APP_DIR,
     APP_URL: pathToFileURL(join(APP_DIR, 'server.ts')).href,
     importEntry: async () => ({ render }),
     readFile,
     fillPageTemplate,
     isRedirectPage,
+    streamPageTemplate,
+    Readable,
+    pipeline,
     toPageRequest,
     toRenderedPage,
     toSameOriginPath,
@@ -158,8 +226,9 @@ async function startServer(
   };
   const AsyncFunction = (async () => undefined).constructor as new (...parameters: string[]) => (...values: unknown[]) => Promise<unknown>;
   const handler = await new AsyncFunction(...Object.keys(imports), body)(...Object.values(imports)) as (request: unknown, response: FakeResponse) => Promise<void>;
-  return async url => {
+  return async (url, prepare) => {
     const response = createResponse();
+    prepare?.(response);
     await handler({ url, headers: { host: 'localhost' } }, response);
     return response;
   };
@@ -176,6 +245,52 @@ function fileSystemError(code: string): Error {
 }
 
 describe('serverTs()', () => {
+  it('aborts the page of a visitor leaving, answering and reporting nothing', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    let leave: () => void;
+    const answer = await startServer({ 'dist/client/index.html': TEMPLATE }, async (_url, request) => {
+      leave();
+      throw request!.signal.reason;
+    });
+    const response = await answer('/a', response => {
+      leave = () => response.close!();
+    });
+
+    expect(response.status).toBeUndefined();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('renders no page for a visitor who left while the files were read', async () => {
+    const render = vi.fn(async () => '');
+    const answer = await startServer({ 'dist/client/index.html': TEMPLATE }, render);
+    const response = await answer('/a', response => {
+      response.destroyed = true;
+    });
+
+    expect(response.status).toBeUndefined();
+    expect(render).not.toHaveBeenCalled();
+  });
+
+  it('keeps running after a rejection nothing handles, reporting it', async () => {
+    PROCESS_ON.mockClear();
+    await startServer({ 'dist/client/index.html': TEMPLATE, 'dist/client/app.js': 'x' });
+    const [event, report] = PROCESS_ON.mock.calls[0];
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    report('refused');
+
+    expect(event).toBe('unhandledRejection');
+    expect(error).toHaveBeenCalledWith('refused');
+    error.mockRestore();
+  });
+
+  it('keeps a rendered page out of the shared caches, and has the browser read every file as its type', async () => {
+    const answer = await startServer({ 'dist/client/index.html': TEMPLATE, 'dist/client/app.js': 'x' });
+
+    expect((await answer('/a')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-cache' });
+    expect((await answer('/app.js')).defaults).toEqual({ 'X-Content-Type-Options': 'nosniff' });
+  });
+
   it('renders the pages with the entry built for the server, in place of the outlet of the index.html of the build', () => {
     const content = serverTs('my-app-root');
 
@@ -236,7 +351,7 @@ describe('serverTs()', () => {
       const sendPage = vi.fn().mockImplementationOnce(() => {
         throw refused;
       });
-      const response = { headersSent, statusMessage: 'Found', destroy: vi.fn() };
+      const response = { headersSent, statusMessage: 'Found', destroy: vi.fn(), getHeaderNames: () => ['set-cookie'], removeHeader: vi.fn() };
       const answerPage = new Function('sendPage', 'FALLBACK', `${outputText}\nreturn answerPage;`)(sendPage, '<my-app-root></my-app-root>') as (response: unknown, page: RenderedPage) => void;
       answerPage(response, { html: '', status: 302, location: '/a\r\nb' });
       return { sendPage, response };
@@ -246,11 +361,12 @@ describe('serverTs()', () => {
     expect(fallback.sendPage).toHaveBeenLastCalledWith(fallback.response, { html: '<my-app-root></my-app-root>', status: 500 });
     expect(fallback.response.destroy).not.toHaveBeenCalled();
     expect(fallback.response).toHaveProperty('statusMessage', '');
+    expect(fallback.response.removeHeader).toHaveBeenCalledWith('set-cookie');
     const sent = answer(true);
     expect(sent.sendPage).toHaveBeenCalledTimes(1);
     expect(sent.response.destroy).toHaveBeenCalled();
     expect(error).toHaveBeenCalledWith(refused);
-    expect(serverTs('my-app-root')).toContain('\n  answerPage(response, page);\n}).listen(');
+    expect(serverTs('my-app-root')).toContain('\n  answerPage(response, page);\n  // Closes');
     error.mockRestore();
   });
 
@@ -267,14 +383,14 @@ describe('serverTs()', () => {
   it('renders the path of the request with its query string, on the origin of any base it is resolved against', () => {
     const content = serverTs('my-app-root');
 
-    expect(content).toContain('import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from \'@xaendar/common\';');
+    expect(content).toContain('import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from \'@xaendar/common\';');
     expect(content).toContain([
       '  const url = toSameOriginPath(request.url ?? \'/\');',
       '  // A page xd prerender wrote, at the exact path and query string of its route',
       '  const written = prerendered.get(url);'
     ].join('\n'));
     expect(content).toContain('  const { pathname } = new URL(url, \'http://localhost\');');
-    expect(content).toContain('page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));');
+    expect(content).toContain('page = toRenderedPage(await render(url, toPageRequest(url, request.headers, undefined, left.signal)));');
   });
 
   it('falls back to the root component without content, which the browser renders, with a 500', () => {
@@ -288,7 +404,7 @@ describe('serverTs()', () => {
     expect(content).toContain('const content = await readBuildFile(pathname);');
     expect(content).toContain('if (extension !== \'.html\' && Object.hasOwn(CONTENT_TYPES, extension)) {\n    response.writeHead(404).end();');
     expect(content).toContain('\'.html\': \'text/html; charset=utf-8\'');
-    expect(content).toContain('}).listen(port, () => console.log(`Listening on http://localhost:${port}`));');
+    expect(content).toContain('}).setTimeout(60_000).listen(port, () => console.log(`Listening on http://localhost:${port}`));');
   });
 
   it('reads the files of the build, a dot in their path or not, never index.html, a folder or a path that cannot be decoded', async () => {
@@ -356,6 +472,19 @@ describe('serverTs()', () => {
       // A build of Vite alone, or of an older CLI
       const alone = await startServer({ 'dist/client/index.html': '<body><!--xd-ssr--></body>' });
       expect((await alone('/about')).body).toBe('<body><p>/about</p></body>');
+    });
+
+    it('sends the parts of a page as they are ready, after its headers, a page failing meanwhile or left ending there', async () => {
+      const request = await startServer({ 'dist/client/index.html': '<body><!--xd-ssr--></body>' }, async url => ({
+        html: '<p></p>', status: 203, headers: { 'X-A': 'b' }, stream: url === '/' ? streamOf('<i>1</i>', '<i>2</i>') : streamOf('<i>1</i>', new Error('left'))
+      }));
+
+      const page = await request('/');
+      expect([page.status, page.headers]).toEqual([203, { 'X-A': 'b', 'Content-Type': 'text/html; charset=utf-8' }]);
+      await vi.waitFor(() => expect(page.body).toBe('<body><p></p><i>1</i><i>2</i></body>'));
+      const left = await request('/left');
+      await new Promise(resolve => setTimeout(resolve, 5));
+      expect([left.status, left.body]).toEqual([203, undefined]);
     });
 
     it('does not start when the template cannot be read but for a missing copy', async () => {

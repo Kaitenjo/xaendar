@@ -1,3 +1,4 @@
+import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { Declaration } from './declaration.type';
 import type { Level } from './level.type';
 import type { RenderSite } from './render-site.type';
@@ -28,5 +29,8 @@ export type OrderCheck = {
   /**
    * The errors found so far, `undefined` while there are none.
    */
-  errors?: Error[];
+  errors?: Error[];  /**
+   * The extensions, which tell what the nodes of an extension hold.
+   */
+  readonly registry?: ExtensionRegistry;
 };

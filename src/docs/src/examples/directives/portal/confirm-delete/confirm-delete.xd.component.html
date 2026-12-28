@@ -1,0 +1,10 @@
+<ul>
+  @for (file of files(); track file) {
+    <li>
+      { file }
+      <button (click)="delete(file)">Delete</button>
+    </li>
+  } @empty {
+    <li>No files left</li>
+  }
+</ul>

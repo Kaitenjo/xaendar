@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readCustomElements, readSecurity, readSsr, readStrictEvents } from './xaendar-config.utils';
+import { findCompilerExtensionsProject, listTokenFiles, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents, readTokens } from './xaendar-config.utils';
 
 let root: string;
 let counter = 0;
@@ -168,5 +168,103 @@ describe('readStrictEvents()', () => {
 
     expect(readStrictEvents(join(dir, 'libraries', 'ui'))).toBe(false);
     expect(readStrictEvents(join(dir, 'libraries', 'charts'))).toBe(true);
+  });
+});
+
+describe('listTokenFiles()', () => {
+  it('reads the stylesheet a library of the workspace publishes from its sources, and knows the ones of every library', () => {
+    const libs = { '@acme/ui': { root: './libraries/ui', tokens: ['src/base.css', 'src/dark.css'] }, '@acme/charts': { root: 'libraries/charts', tokens: ['tokens.scss'] }, '@acme/none': { root: 'libraries/none' } };
+
+    expect(listTokenFiles({ tokens: ['@other/kit/tokens.css', '@acme/ui/tokens.css', 'src/tokens.css'], libs })).toEqual({
+      linked: ['@other/kit/tokens.css', 'libraries/ui/src/base.css', 'libraries/ui/src/dark.css', 'src/tokens.css'],
+      known: ['@other/kit/tokens.css', 'libraries/ui/src/base.css', 'libraries/ui/src/dark.css', 'src/tokens.css', 'libraries/charts/tokens.scss']
+    });
+  });
+
+  it('leaves out what is not written yet', () => {
+    expect(listTokenFiles({ libs: { a: null, b: { tokens: ['a.css'] }, c: { root: 'c', tokens: 'a.css' } } as never })).toEqual({ linked: [], known: [] });
+  });
+});
+
+describe('readTokens()', () => {
+  it('reads the list of the nearest xaendar.json with its folder, for the libraries of a workspace too', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'libraries/ui', tokens: ['src/ui.css'] } } }));
+    mkdirSync(join(dir, 'libraries', 'ui'), { recursive: true });
+
+    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css', 'libraries/ui/src/ui.css'], dir });
+  });
+
+  it.each([{}, { tokens: [] }, { tokens: 'src/tokens.css' }, { tokens: [1] }])('returns undefined for %j', config => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify(config));
+
+    expect(readTokens(dir)).toBeUndefined();
+    expect(readTokens(freshDir())).toBeUndefined();
+  });
+});
+
+describe('readCompilerExtensions()', () => {
+  it('reads the list of the nearest xaendar.json with the folder of the file, walking up parent directories, and loads nothing', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n', './tools/extension.js'] }));
+    const nested = join(dir, 'src', 'app');
+    mkdirSync(nested, { recursive: true });
+
+    expect(readCompilerExtensions(nested)).toEqual({ compilerExtensions: ['@acme/i18n', './tools/extension.js'], configDir: dir });
+  });
+
+  it('reads the list of a workspace for its libraries too', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n'], libs: { ui: { root: 'libraries/ui' } } }));
+    mkdirSync(join(dir, 'libraries', 'ui'), { recursive: true });
+
+    expect(readCompilerExtensions(join(dir, 'libraries', 'ui'))).toEqual({ compilerExtensions: ['@acme/i18n'], configDir: dir });
+  });
+
+  it('returns undefined without a readable file, without the field, or when it is not a list of strings', () => {
+    const malformed = freshDir();
+    writeFileSync(join(malformed, 'xaendar.json'), '{');
+    const withoutField = freshDir();
+    writeFileSync(join(withoutField, 'xaendar.json'), JSON.stringify({ ssr: {} }));
+    const notStrings = freshDir();
+    writeFileSync(join(notStrings, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n', 3] }));
+    const notList = freshDir();
+    writeFileSync(join(notList, 'xaendar.json'), JSON.stringify({ compilerExtensions: '@acme/i18n' }));
+
+    expect(readCompilerExtensions(freshDir())).toBeUndefined();
+    expect(readCompilerExtensions(malformed)).toBeUndefined();
+    expect(readCompilerExtensions(withoutField)).toBeUndefined();
+    expect(readCompilerExtensions(notStrings)).toBeUndefined();
+    expect(readCompilerExtensions(notList)).toBeUndefined();
+  });
+});
+
+describe('findCompilerExtensionsProject()', () => {
+  it('finds the folder of the nearest package.json, with the list of the nearest xaendar.json', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['./tools/extension.js'] }));
+    const app = join(dir, 'apps', 'web');
+    mkdirSync(join(app, 'src'), { recursive: true });
+    writeFileSync(join(app, 'package.json'), '{}');
+
+    expect(findCompilerExtensionsProject(join(app, 'src'))).toEqual({ projectDir: app, options: { compilerExtensions: ['./tools/extension.js'], configDir: dir } });
+  });
+
+  it('gives no list to a project whose xaendar.json lists none', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'package.json'), '{}');
+    writeFileSync(join(dir, 'xaendar.json'), '{}');
+
+    expect(findCompilerExtensionsProject(dir)).toEqual({ projectDir: dir, options: {} });
+  });
+
+  it('falls back on the folder of the xaendar.json without a package.json, and finds none without either', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ compilerExtensions: ['@acme/i18n'] }));
+    mkdirSync(join(dir, 'src'));
+
+    expect(findCompilerExtensionsProject(join(dir, 'src'))).toEqual({ projectDir: dir, options: { compilerExtensions: ['@acme/i18n'], configDir: dir } });
+    expect(findCompilerExtensionsProject(freshDir())).toBeUndefined();
   });
 });

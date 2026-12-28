@@ -1,6 +1,7 @@
 import { describeUnsafeAttribute, describeUnsafeElementAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
+import { collectDirectiveArguments, findDirectiveEntries } from '../../../extension/utils/directive-arguments/directive-arguments.utils';
 import { resolveExpression, ROOT_NODE, toStringLiteral } from '../../../generator/utils/generator/generator.utils';
 import { getTemplateSpan, parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
 import { ASTNodeType } from '../../../parser/types/node.enum';
@@ -37,7 +38,7 @@ import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { castExpression } from '../../utils/cast/cast.utils';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
 import { indentLines, line, mapped, mappedSegments, plain } from '../../utils/line-builder/line-builder.utils';
-import { mappedCaseValue, mappedExpression, mappedInterpolation } from '../../utils/mapped-expression/mapped-expression.utils';
+import { mappedCaseValue, mappedExpression, mappedInterpolation, mappedRenderedValue } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
 import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
@@ -487,6 +488,12 @@ function typeCheckDirectives(directives: (DirectiveNode | StructuralDirectiveNod
       throw new Error(`${owner} selector is not associated to any Directive imported in the template`, { cause: span });
     }
 
+    // Before the checks below, one of which may stop the node: the editor asks the extensions about its arguments all the same
+    const entries = findDirectiveEntries(declaredMetadata, context.importNodes, context.registry);
+    if (entries) {
+      context.recordDirectiveArguments(collectDirectiveArguments(directive, element.tagName, declaredMetadata, entries));
+    }
+
     assertTypeArguments(typeArguments, declaredMetadata, owner);
     const { metadata, declarations } = instantiateTypeParameters(declaredMetadata, typeArguments, attributes, directive.selectorSpan, context);
     assertDirectiveProperties(attributes, metadata, owner);
@@ -877,7 +884,7 @@ function getAlwaysBoundAttributes(conditionalBindings: ConditionalBindingNode[])
  * Type-checks attributes bound to component or directive properties, checking each value
  * `satisfies` the property's declared type. Expression values are checked
  * against the resolved expression, literal values as a `string`. Attributes
- * that don't match a property are ignored, unless they are the name of the property of an input declaring an alias.
+ * that don't match a property are written into the element, checked as on a native one, unless they are the name of the property of an input declaring an alias.
  * An attribute written with `attr.` is never a property: its expression is checked as on a native element.
  *
  * A property is an input, so it always needs a value: the form without one (`<my-el label>`), which is only valid
@@ -901,7 +908,7 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
     if (attribute !== undefined) {
       assertSafeBinding(attributes[i], element, context);
       if (typeof value !== 'string') {
-        lines.push(line(mappedInterpolation(value, context, ';')));
+        lines.push(line(mappedRenderedValue(value, context)));
       }
 
       continue;
@@ -913,6 +920,9 @@ function typeCheckComponentAttributes(attributes: AttributeNode[], metadata: Com
       assertNotAliasedProperty(attributes[i], metadata);
       // Not an input: the value is written into the attribute of the element
       assertSafeBinding(attributes[i], element, context);
+      if (typeof value === 'object') {
+        lines.push(line(mappedRenderedValue(value, context)));
+      }
     } else if (property.attribute !== undefined && typeof value !== 'object') {
       // A static value goes into the attribute writing the input, which the component converts as any HTML
       continue;
@@ -1138,7 +1148,7 @@ function typeCheckNativeAttributes(attributes: AttributeNode[], element: Element
 
     assertSafeBinding(attributes[i], element, context);
     if (typeof value !== 'string') {
-      lines.push(line(mappedInterpolation(value, context, ';')));
+      lines.push(line(mappedRenderedValue(value, context)));
     }
   };
 
@@ -1157,8 +1167,7 @@ function typeCheckClassBindings(classBindings: ReadonlyArray<ClassBindingNode | 
   const lines = new Array<Line>();
 
   for (let i = 0; i < classBindings.length; i++) {
-    const { value } = classBindings[i];
-    lines.push(line(mappedInterpolation(value, context, ';')));
+    lines.push(line(mappedRenderedValue(classBindings[i].value, context, 'condition')));
   }
 
   return lines;
@@ -1353,6 +1362,7 @@ function typeCheckEvent(event: EventNode, eventType: string, context: TypeCheckC
     call = `${call}${separator}${argument}`;
   }
 
+  context.recordRenderedValue({ start: span.start, role: 'listener' });
   const callLine = line(mappedSegments(`${call});`, span, segments));
 
   return readsOwnEvent || passesEvent(parameters)

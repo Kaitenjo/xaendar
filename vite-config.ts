@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 import { PackageJson } from 'type-fest';
 import ts from 'typescript';
 import { PluginOption, UserConfig } from 'vite';
@@ -27,6 +27,21 @@ export type ViteConfigOptions = {
    * package extends in other modules, `protected` rather than `private`, which are no part of its API.
    */
   stripInternal?: boolean,
+  /**
+   * Whether the sources the package imports from a Node package of the repository (the compiler, reached through its
+   * `extension` entry) are type-checked with the types of Node, which they use: the package itself stays a browser one.
+   */
+  nodeTypes?: boolean,
+  /**
+   * The modules left out of the bundle besides the packages of the repository: the ones of Node and of the peers of an entry for Node.
+   */
+  external?: (string | RegExp)[],
+  /**
+   * A declaration file of the package (path relative to its directory) declaring the modules an application imports without
+   * a package of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
+   * entry, which reference it.
+   */
+  ambientDeclarations?: string,
 }
 
 /**
@@ -53,7 +68,6 @@ export default function getViteConfig(name: string, dirName: string, options?: V
   const removedGlobalFiles = fileName === 'xaendar-signals' ? typeCheckFiles : [...typeCheckFiles, resolve(dirName, '../signals/src/globals.d.ts').replace(/\\/g, '/')];
   const plugins: PluginOption[] = [
     createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints),
-    createCopyReadmePlugin(dirName, outDir),
     dts({
       exclude: [`**/packages/${fileName.split('-')[1]}/**/*.spec.ts`],
       include: [
@@ -62,7 +76,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         ...typeCheckFiles
       ],
       bundleTypes: true,
-      compilerOptions: options?.stripInternal ? { stripInternal: true } : undefined,
+      compilerOptions: options?.stripInternal || options?.nodeTypes ? { ...(options.stripInternal && { stripInternal: true }), ...(options.nodeTypes && { types: ['node'] }) } : undefined,
       outDirs: distDir,
       root: resolve(dirName, 'src'),
       afterDiagnostic(diagnostics) {
@@ -78,7 +92,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         const dts = readdirSync(distDir, { recursive: true, encoding: 'utf-8' }).filter(entry => entry.endsWith('.d.ts')).map((entry) => join(distDir, entry));
         for (const filePath of dts) {
           const content = readFileSync(filePath, 'utf-8');
-          // An import of another package's sources becomes one of its entry point: `@xaendar/core`, `@xaendar/core/signals`
+          // An import of another package's sources becomes one of its entry point: `@xaendar/core`, `@xaendar/core/testing`
           const result = content.replace(sourceImportRegex, (match, quote, path) => {
             const specifier = entryPoints.get(path);
             return specifier ? `from ${quote}${specifier}${quote}` : match;
@@ -126,6 +140,12 @@ export default function getViteConfig(name: string, dirName: string, options?: V
             removeGlobalDeclarations(filePath, blocks);
           }
         }
+
+        if (options?.ambientDeclarations) {
+          const file = basename(options.ambientDeclarations);
+          copyFileSync(resolve(dirName, options.ambientDeclarations), join(distDir, file));
+          writeFileSync(mainPath, `/// <reference path="./${file}" />\n${readFileSync(mainPath, 'utf-8').replace(/^\/\/\/ <reference path=.*\r?\n/gm, '')}`);
+        }
       }
     })
   ];
@@ -148,14 +168,19 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         external: [
           '@xaendar/common',
           '@xaendar/compiler',
+          '@xaendar/compiler/extension',
           '@xaendar/core',
-          '@xaendar/core/signals',
+          '@xaendar/core/devtools',
           '@xaendar/core/testing',
           '@xaendar/di',
+          '@xaendar/di/devtools',
           '@xaendar/internals',
+          '@xaendar/reactivity',
           '@xaendar/signals',
           '@xaendar/types',
-          'typescript'
+          'magic-string',
+          'typescript',
+          ...(options?.external ?? [])
         ]
       },
       minify: false,
@@ -219,6 +244,17 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
 
       if (peerDependencies && Object.keys(peerDependencies).length) {
         distPkg.peerDependencies = peerDependencies;
+        // A peer a package needs only for one of its entries (the compiler of `@xaendar/i18n/compiler`) is optional
+        if (pkg.peerDependenciesMeta) {
+          distPkg.peerDependenciesMeta = pkg.peerDependenciesMeta;
+        }
+      }
+
+      // What the package provides the compiler, which finds it from there (see `findCompilerExtensionEntries`): the module of
+      // its extension, a path of the published package (`./dist/compiler.js`), and the signals it exports
+      const { compilerExtension, signals } = (pkg as { xaendar?: { compilerExtension?: string, signals?: object } }).xaendar ?? {};
+      if (compilerExtension || signals) {
+        distPkg.xaendar = { compilerExtension, signals };
       }
 
       if (dependencies && Object.keys(dependencies).length) {
@@ -227,25 +263,6 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
 
       mkdirSync(outDir, { recursive: true });
       writeFileSync(join(outDir, 'package.json'), JSON.stringify(distPkg, null, 2));
-    }
-  };
-}
-
-/**
- * Creates the plugin that copies package `README.md` to the output folder.
- *
- * @param dirName Absolute path of the current package directory.
- * @param outDir Output root directory for the package.
- * @returns A Vite plugin that copies `README.md` if present.
- */
-function createCopyReadmePlugin(dirName: string, outDir: string): PluginOption {
-  return {
-    name: 'copy-readme',
-    writeBundle() {
-      const readmePath = resolve(dirName, 'README.md');
-      if (existsSync(readmePath)) {
-        copyFileSync(readmePath, resolve(outDir, 'README.md'));
-      }
     }
   };
 }
@@ -274,7 +291,7 @@ type Declaration = {
 
 /**
  * Reads the entry points of the packages from the aliases of the root `tsconfig.json`: the specifier of each one by the
- * path of its source under `packages/`, without extension (`core/src/signals/index` gives `@xaendar/core/signals`), as
+ * path of its source under `packages/`, without extension (`core/src/testing/index` gives `@xaendar/core/testing`), as
  * the declarations of another package import it once bundled.
  *
  * @param tsconfigPath Path of the root `tsconfig.json`.
@@ -302,7 +319,7 @@ function readEntryPoints(tsconfigPath: string): Map<string, string> {
  *
  * @param mainPath Path of the declaration file importing.
  * @param secondaryPath Path of the declaration file of the entry point imported.
- * @param specifier The module specifier of the entry point imported (for example, `@xaendar/core/signals`).
+ * @param specifier The module specifier of the entry point imported (for example, `@xaendar/core/testing`).
  */
 function importFromEntryPoint(mainPath: string, secondaryPath: string, specifier: string): void {
   const content = readFileSync(mainPath, 'utf-8');

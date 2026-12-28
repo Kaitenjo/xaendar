@@ -1,7 +1,6 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
-import { computed, signal, untracked } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
+import { computed, signal, untracked } from '@xaendar/reactivity';
 import { I18nService } from '../../core/i18n/i18n.service';
 import type { SourceFile } from '../../core/sources/source-files.utils';
 import { loadExampleFiles } from '../../core/sources/sources';

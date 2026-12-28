@@ -114,6 +114,16 @@ describe('eventContract', () => {
     expect(contract.events).toHaveLength(2);
   });
 
+  it('prevents the submission of a form holding a field named as a method of an element', () => {
+    const { root, nested } = createRoot('<form data-xd-submit=""></form>');
+    run(root);
+    const form = nested.querySelector('form')!;
+    Object.defineProperty(form, 'hasAttribute', { value: document.createElement('input') });
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    form.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
   it('prevents the submission of a form inside an element listening to submit', () => {
     const { root, nested } = createRoot('<div data-xd-submit=""><form></form></div>');
     run(root);

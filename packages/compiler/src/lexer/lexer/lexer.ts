@@ -1,5 +1,6 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
+import type { ExtensionRegistry } from '../../extension/registry/extension-registry.model';
 import { BYTE_ORDER_MARK, CR, LF, SPACE } from '../../costants/chars.constant';
 import { TemplateError } from '../../models/template-error/template-error.model';
 import { Span } from '../../types/span.type';
@@ -30,6 +31,7 @@ import { lexTemplateDeclaration } from '../states/lex-template-declaration/lex-t
 import { lexText } from '../states/lex-text/lex-text.state';
 import { endOfFile, LexerCursor } from '../types/lexer-cursor/lexer-cursor.model';
 import { LexerState } from '../types/lexer-state.enum';
+import type { LexerStateName } from '../types/lexer-state-name.type';
 import type { LexerTolerantResult } from '../types/lexer-tolerant-result.type';
 import type { TokenWithOptionalSpan } from '../types/token-with-optional-span.type';
 import { Token } from '../types/token.type';
@@ -44,7 +46,7 @@ import { LexerTransitionFunction } from '../types/transition-function/transition
  * does the path of an `@import`: the tokens of its names are emitted, which the parser reads as a statement followed
  * by its path.
  */
-const UNANNOUNCED_STATES: ReadonlySet<LexerState> = new Set([
+const UNANNOUNCED_STATES: ReadonlySet<LexerStateName> = new Set([
   LexerState.TAG_OPEN_NAME,
   LexerState.TAG_CLOSE,
   LexerState.INTERPOLATION,
@@ -68,14 +70,14 @@ export class Lexer {
   /**
    * Current lexer state.
    */
-  private _state = LexerState.TEXT;
+  private _state: LexerStateName = LexerState.TEXT;
   /**
    * State stack used to support nested states (e.g. interpolations), from the outermost.
    *
    * N.B. Deliberate, for speed: a plain array, handed to the transition functions as it is. A `Stack` would copy it
    * on every read of its values, once per transition. Do not hand out copies.
    */
-  private readonly _stack = new Array<LexerState>();
+  private readonly _stack = new Array<LexerStateName>();
   /**
    * Accumulated list of tokens emitted during tokenization.
    */
@@ -88,7 +90,7 @@ export class Lexer {
   /**
    * Maps each lexer state to its corresponding transition function.
    */
-  private readonly _states: Dictionary<LexerState, LexerTransitionFunction> = {
+  private readonly _states: Dictionary<string, LexerTransitionFunction> = {
     [LexerState.TEXT]: lexText,
     [LexerState.TAG_OPEN_NAME]: lexTagOpenName,
     [LexerState.TAG_BODY]: lexTagBody,
@@ -123,7 +125,7 @@ export class Lexer {
    *
    * @returns The current state.
    */
-  public get state(): LexerState {
+  public get state(): LexerStateName {
     return this._state;
   }
 
@@ -132,7 +134,7 @@ export class Lexer {
    *
    * @returns The opening states.
    */
-  public get history(): readonly LexerState[] {
+  public get history(): readonly LexerStateName[] {
     return this._stack;
   }
 
@@ -141,9 +143,17 @@ export class Lexer {
    *
    * @param _input - The full template text to tokenise. A byte order mark starting it is passed over: it tells the
    *   encoding of the file, which whoever read the file left there, and is no content of the template.
+   * @param _registry - The extensions, whose keywords and lexer states are read besides the ones of the compiler. Without
+   *   one, or with one holding none, the lexer reads what it always did.
    */
-  constructor(private readonly _input: string) {
+  constructor(private readonly _input: string, private readonly _registry?: ExtensionRegistry) {
     this._cursor = new LexerCursor(this._input);
+    if (_registry && !_registry.isEmpty) {
+      for (const [name, state] of _registry.lexerStates) {
+        this._states[name] = state;
+      }
+    }
+
     /*
       N.B. Do not leave it to the text: U+FEFF is no whitespace laying out a template (see `isAsciiWhitespace`), so a
       template saved with a byte order mark would render it, and could not start with an @import
@@ -210,12 +220,20 @@ export class Lexer {
       of the tokens per transition made the tokenization quadratic (seconds for a large template). Do not copy them
     */
     const context: LexerTransitionFunctionContext = { history: this._stack, tokens: this._tokens };
+    if (this._registry && !this._registry.isEmpty) {
+      context.registry = this._registry;
+    }
+
 
     while (!eof) {
       try {
         stateStartIndex = cursor.currentChar.index + 1;
         const transitionFunction = this._states[this._state];
-        const { state, tokens, popState, pushState } = transitionFunction!(cursor, context);
+        if (!transitionFunction) {
+          throw `Unknown lexer state "${this._state}": a lexer state of an extension is named as the qualified name of the state, e.g. state: '@acme/fake:count'`;
+        }
+
+        const { state, tokens, popState, pushState } = transitionFunction(cursor, context);
 
         if (tokens?.length) {
           const stateEndIndex = cursor.currentChar.index + 1;

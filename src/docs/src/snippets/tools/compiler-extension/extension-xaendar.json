@@ -1,0 +1,4 @@
+{
+  "name": "my-app",
+  "compilerExtensions": ["@acme/shout", "./tools/audit.js"]
+}

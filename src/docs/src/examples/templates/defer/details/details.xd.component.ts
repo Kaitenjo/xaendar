@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Details rendered once they are requested, by the `when` trigger of a `@defer`: they stay when the request is withdrawn,

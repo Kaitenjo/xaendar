@@ -137,5 +137,10 @@ export enum ASTNodeType {
    * A block rendering its content once the resources it lists hold their values, with what it renders while one loads
    * and when one is in error, `@await (user, posts) { … } @loading { … } @error (error) { … }`.
    */
-  Await
+  Await,
+  /**
+   * A node of a compiler extension, which tells the extension and the kind of the node (see `ExtensionNode`): the
+   * extensions name their nodes with strings, so that this enum stays as it is.
+   */
+  Extension
 }

@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER, MAX_BLOCK_RENDERS } from '../../costants';
-import type { _Context } from '../../types/context.type';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
+import type { _Context } from '../../types/context.type';
 import type { ForConfig } from '../../types/for-config.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
@@ -24,9 +24,10 @@ const { _read, _scope, clear, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, markL
 const forModule = await import('./for.util');
 const { _for, _iterationVariables } = forModule;
 const { _if } = await import('../if/if.util');
-const { _bindEffect } = await import('../../signals/effect/effect');
-const { signal } = await import('../../signals');
+const { _bindEffect } = await import('../../signals/binding/binding');
+const { signal } = await import('@xaendar/reactivity');
 const { _assertPortable, _creatingRow } = await import('../portable/portable.util');
+const { _observeRows } = await import('../rows-observer/rows-observer.util');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
@@ -242,6 +243,27 @@ describe('_for with rows writing its items', () => {
     expect(texts()).toEqual(['a', 'b']);
     expect(forFn).toHaveBeenCalledTimes(2);
     expect(items).toHaveBeenCalledTimes(4);
+  });
+
+  it('renders once the items built at each read, whose keys are the ones rendered, and again when their keys change', async () => {
+    const names = signal(['a']);
+    const parent = document.createElement('ul');
+    const forFn = vi.fn((parentNode: HTMLElement, parentContext: Context, list: unknown[], index: number, reference: Node | null) => {
+      const itemContext = itemScope(parentContext);
+      renderItem(parentNode, itemContext, (list[index] as { name: string }).name, reference);
+      if (names().length === 2) {
+        names.set(['a', 'b', 'c']);
+      }
+
+      return itemContext;
+    });
+    _for(parent, createRoot(), null, { items: () => names().map(name => ({ name })), track: (_context, item) => (item as { name: string }).name, block: forFn, slot: HEADER });
+    expect(forFn).toHaveBeenCalledTimes(1);
+
+    names.set(['a', 'b']);
+    await flush();
+    expect(Array.from(parent.querySelectorAll('li')).map(li => li.textContent)).toEqual(['a', 'b', 'c']);
+    expect(forFn).toHaveBeenCalledTimes(3);
   });
 
   it('throws once its rows keep changing its items', () => {
@@ -1095,6 +1117,44 @@ describe('_for with rows leaving', () => {
     expect(texts()).toEqual(['c', 'a', 'd']);
   });
 
+  it('tells the observer of the rows before it changes them, and before a row that waited to leave is removed', async () => {
+    const { parent, texts, change } = setup(['a', 'b', 'c'], { body: leavingItem });
+    const seen = new Array<[left: boolean, texts: Array<string | null>]>();
+    _observeRows(parent, { rowsChange: left => seen.push([left, texts()]) });
+
+    await change(['a', 'b', 'c']);
+    expect(seen).toEqual([]);
+
+    await change(['c', 'a']);
+    expect(seen).toEqual([[false, ['a', 'b', 'c']]]);
+
+    await exit('b');
+    expect(seen.slice(1)).toEqual([[true, ['b', 'c', 'a']]]);
+    expect(texts()).toEqual(['c', 'a']);
+  });
+
+  it('tells the observer of the rows before it replaces the @empty', async () => {
+    const { parent, change } = setup([], { empty: renderEmpty });
+    const observer = { rowsChange: vi.fn() };
+    _observeRows(parent, observer);
+
+    await change(['a']);
+
+    expect(observer.rowsChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('tells no observer of the rows of the one leaving with the scope holding them', async () => {
+    const { parent, context, change } = setup(['a', 'b'], { body: leavingItem });
+    const observer = { rowsChange: vi.fn() };
+    await change(['a']);
+    _observeRows(parent, observer);
+
+    clear(context);
+
+    expect(observer.rowsChange).not.toHaveBeenCalled();
+    expect(parent.querySelectorAll('li')).toHaveLength(0);
+  });
+
   it('leaves where it is a node leaving between the nodes of a row it moves', async () => {
     const twoItems: Body = (parentNode, itemContext, text, reference) => {
       renderItem(parentNode, itemContext, `${text}1`, reference);
@@ -1358,7 +1418,7 @@ describe('_for with @@portal in its rows', () => {
     const production = await import('./for.util');
     const portable = await import('../portable/portable.util');
     const context = await import('../context/context.util');
-    const signals = await import('../../signals');
+    const signals = await import('@xaendar/reactivity');
     const parent = document.createElement('ul');
     const items = signals.signal(['a']);
     const marks = new Array<Node | null>();

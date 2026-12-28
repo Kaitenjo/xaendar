@@ -219,6 +219,14 @@ describe('validateExpression', () => {
       expect(getTemplateSpan(validateExpression('user').node)).toBeUndefined();
     });
 
+    it('gives the span of a node another copy of the compiler validated, as the one of the language server for an extension', async () => {
+      vi.resetModules();
+      const copy = await import('./expression-validator');
+
+      expect(copy.getTemplateSpan).not.toBe(getTemplateSpan);
+      expect(copy.getTemplateSpan(validateExpression('user', 10).node)).toEqual({ start: 10, end: 14 });
+    });
+
     it('carries the span of the disallowed node as the cause of the error', () => {
       const error = capture(() => validateExpression('a = 1', 4));
 

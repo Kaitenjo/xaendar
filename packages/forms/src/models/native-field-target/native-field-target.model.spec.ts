@@ -6,7 +6,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { effect } = await import('@xaendar/core/signals');
+const { effect } = await import('@xaendar/reactivity');
 const { NativeFieldTarget } = await import('./native-field-target.model');
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));

@@ -18,6 +18,7 @@ import type { ElseIfToken } from './tokens/else-if-token.type';
 import type { ElseToken } from './tokens/else-token.type';
 import type { EmptyToken } from './tokens/empty-token.type';
 import type { ErrorToken } from './tokens/error-token.type';
+import type { ExtensionToken } from './tokens/extension-token.type';
 import type { EventHandlerToken } from './tokens/event-handler-token.type';
 import type { EventParAmeterToken } from './tokens/event-parameter-token.type';
 import type { EventToken } from './tokens/event-token.type';
@@ -90,4 +91,5 @@ export type TokenWithOptionalSpan =
   | MaybeTokenWithSpan<LoadingToken>
   | MaybeTokenWithSpan<CastToken>
   | MaybeTokenWithSpan<ErrorToken>
-  | MaybeTokenWithSpan<EmptyToken>;
+  | MaybeTokenWithSpan<EmptyToken>
+  | MaybeTokenWithSpan<ExtensionToken>;

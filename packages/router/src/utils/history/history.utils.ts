@@ -16,10 +16,8 @@ function previous(router: Router): Navigation | undefined {
     return undefined;
   }
 
-  // the entries are of this origin: only the base tells the pages of the application from the others
-  const base = router.href('/');
-  const { pathname } = new URL(url);
-  return pathname.startsWith(base) || `${pathname}/` === base ? navigation : undefined;
+  // the router alone knows the bases of the application (`withBases()` gives it several)
+  return router['_pathOf'](new URL(url)) === undefined ? undefined : navigation;
 }
 
 /**

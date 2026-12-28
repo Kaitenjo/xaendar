@@ -1,4 +1,4 @@
-import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, isReactiveExport, readLibraryMetadata, readScopeExport, resolveExportedClass } from '@xaendar/compiler';
+import { type ComponentMetadata, type ComponentOrDirectiveMetadata, type ContextCache, type DirectiveMetadata, type ExtensionRegistry, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, isReactiveExport, readLibraryMetadata, readScopeExport, resolveExportedClass } from '@xaendar/compiler';
 import { type CompilerOptions, createSourceFile, ScriptTarget } from 'typescript';
 import { readDocument } from '../language-service/language-service';
 import type { MetadataEntry } from '../types/metadata-entry.type';
@@ -77,10 +77,11 @@ export class TemplateMetadataCache implements ContextCache {
    * @param local - The name the template imports it as, which names a component or a directive exported as default.
    * @param baseDir - The directory of the template.
    * @param path - The path of the module, as written in the `@import`.
+   * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
    * @returns The metadata of the component or of the directive, or the imported symbol.
    * @throws If the module cannot be resolved or read, or the manifest of its library cannot be read.
    */
-  public async getImport(imported: string, local: string, baseDir: string, path: string): Promise<ComponentOrDirectiveMetadata | ImportedSymbol> {
+  public async getImport(imported: string, local: string, baseDir: string, path: string, registry?: ExtensionRegistry): Promise<ComponentOrDirectiveMetadata | ImportedSymbol> {
     const resolved = resolveModule(baseDir, path, this._compilerOptions);
     const library = resolved && imported !== '*' ? readLibraryMetadata(resolved.fileName, imported) : undefined;
     if (library) {
@@ -97,7 +98,7 @@ export class TemplateMetadataCache implements ContextCache {
       return metadata;
     }
 
-    const symbol: ImportedSymbol = { type: 'symbol', modulePath: resolved.fileName, reactive: imported === '*' || isReactiveExport(resolved.fileName, imported, this._compilerOptions) };
+    const symbol: ImportedSymbol = { type: 'symbol', modulePath: resolved.fileName, reactive: imported === '*' || isReactiveExport(resolved.fileName, imported, this._compilerOptions, registry) };
     if (resolved.external) {
       symbol.importPath = path;
     }

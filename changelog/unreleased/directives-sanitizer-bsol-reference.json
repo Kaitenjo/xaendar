@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "Security: `@@innerHtml` and `sanitizeHtml`, with options keeping an `<iframe>`, an `<embed>`, an `<object>` or a `<link>`, remove a URL reaching another origin through the reference `&bsol;` (`/&bsol;evil.com`), which `trustedOrigins` took for a relative one. The default options, which remove those elements, were not affected.",
+  "it": "Sicurezza: `@@innerHtml` e `sanitizeHtml`, con opzioni che tengono un `<iframe>`, un `<embed>`, un `<object>` o un `<link>`, rimuovono un URL che raggiunge un'altra origine con il riferimento `&bsol;` (`/&bsol;evil.com`), che `trustedOrigins` prendeva per relativo. Le opzioni predefinite, che rimuovono quegli elementi, non erano interessate."
+}

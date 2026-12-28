@@ -1,7 +1,6 @@
-import { CustomDirective, Directive, HostAttribute, HostListener, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, HostAttribute, HostListener, Property, type InputSignal } from '@xaendar/core';
 import { inject } from '@xaendar/di';
-import { type QueryHandling, type QueryInput, Router, type RouteTarget } from '@xaendar/router';
+import { Router, type QueryHandling, type QueryInput, type RouteTarget } from '@xaendar/router';
 import { RouterLink } from '../../models/router-link/router-link.model';
 
 /**

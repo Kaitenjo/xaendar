@@ -22,12 +22,17 @@ const SERVER_FOLDER = 'server';
 
 /**
  * The paths of the `exports` of the package of a library the build gives to files of its own, which a secondary entry
- * cannot take.
+ * cannot take. `./angular` is one too with the wrappers for Angular.
  */
-const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './xaendar-manifest.json']);
+const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './package.json', './custom-elements.json', './xaendar-manifest.json']);
 
 /**
- * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, with its options,
+ * The stories of the components, for Storybook: no part of the package, as its specs.
+ */
+const STORIES_RE = /\.stories\.tsx?$/;
+
+/**
+ * Creates the TypeScript program of a library: the files of the `tsconfig.json` of its folder, its stories left out, with its options,
  * emitting only the declarations of its sources into the folder of its build, where they keep their paths relative to
  * the folder of the entry, as the modules of the build do: the options sending them elsewhere (`declarationDir`, `outFile`)
  * or writing a file of the incremental build (`composite`, `incremental`) are left out. The libraries of the workspace it
@@ -39,7 +44,7 @@ const RESERVED_PATHS: ReadonlySet<string> = new Set(['./jsx', './vue', './packag
  */
 export function createLibraryProgram(library: LibraryBuild, outDir: string): Program {
   const { options, fileNames } = loadTsConfig(library.root);
-  return createProgram(fileNames, Object.assign({}, withLibraryDependencies(options, library.dependencies), {
+  return createProgram(fileNames.filter(fileName => !STORIES_RE.test(fileName)), Object.assign({}, withLibraryDependencies(options, library.dependencies), {
     noEmit: false,
     declaration: true,
     emitDeclarationOnly: true,
@@ -149,7 +154,8 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
  * @param modules - The modules declaring a component or a directive, mapped to their name.
  * @returns The secondary entries, by the path of the `exports` of the package they take.
  * @throws If a secondary entry takes the path of the module of a component or of a directive, or one the package gives
- *   to a file of its own (`./jsx`, `./vue`, `./package.json`, `./xaendar-manifest.json`), if its module is missing or is
+ *   to a file of its own (`./jsx`, `./vue`, `./angular`, `./package.json`, the
+ *   manifests), if its module is missing or is
  *   not a file of the program, or is outside of the folder of the entry, or, when the library renders on the server, in
  *   its folder `server`, which the build for the server empties.
  */
@@ -164,8 +170,9 @@ function collectSecondaryEntries(library: WorkspaceLibrary, program: Program, ba
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i];
     const fileName = library.entries[path];
-    if (RESERVED_PATHS.has(path) || modulePaths.has(path)) {
-      throw new Error(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${RESERVED_PATHS.has(path) ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
+    const isReserved = RESERVED_PATHS.has(path) || (path === './angular' && library.wrappers?.includes('angular'));
+    if (isReserved || modulePaths.has(path)) {
+      throw new Error(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${isReserved ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
     }
 
     const sourceFile = program.getSourceFile(fileName);
@@ -234,7 +241,7 @@ function toEntryName(base: string, fileName: string): string {
  * @param fileName - The path of the file.
  * @returns The metadata, keyed by class name, `undefined` when the file has no decorator of either.
  */
-async function extractDeclarations(program: Program, fileName: string): Promise<Map<string, ComponentOrDirectiveMetadata> | undefined> {
+export async function extractDeclarations(program: Program, fileName: string): Promise<Map<string, ComponentOrDirectiveMetadata> | undefined> {
   const text = program.getSourceFile(fileName)?.text;
   if (!text || !DECLARATION_DECORATOR.test(text)) {
     return undefined;

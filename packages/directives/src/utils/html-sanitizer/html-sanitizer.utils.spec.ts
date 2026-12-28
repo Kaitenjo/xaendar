@@ -123,6 +123,19 @@ describe('sanitizeHtml', () => {
     expect(sanitizeHtml(html)).toBe(html);
   });
 
+  it('gives what a target opens no access to the window of the application', () => {
+    expect(sanitizeHtml('<a href="https://x" target="docs">a</a>')).toBe('<a href="https://x" target="docs" rel="noopener">a</a>');
+    expect(sanitizeHtml('<a rel="Opener nofollow" target="docs">a</a>')).toBe('<a rel="nofollow noopener" target="docs">a</a>');
+    expect(sanitizeHtml('<a rel="NoOpener" target=" _blank">a</a>')).toBe('<a rel="NoOpener" target=" _blank">a</a>');
+    expect(sanitizeHtml('<a target="_blank" rel="opener">a</a>')).toBe('<a target="_blank" rel="">a</a>');
+    for (const target of ['_blank', '_SELF', '_parent', '_top', '']) {
+      expect(sanitizeHtml(`<a target="${target}">a</a>`)).toBe(`<a target="${target}">a</a>`);
+    }
+
+    expect(sanitizeHtml('<a target="docs" rel="author">a</a>', { removeAttributes: ['rel'] })).toBe('<a target="docs" rel="noopener">a</a>');
+    expect(sanitizeHtml('<a target="docs">a</a>', { removeAttributes: ['target'] })).toBe('<a>a</a>');
+  });
+
   it('removes by default the forms, the SVG, the custom elements, id, name, style and data-*', () => {
     expect(sanitizeHtml('<form><input name="q"><button>Go</button></form><svg><circle r="1"/></svg><x-card id="a" style="color:red" data-id="1">c</x-card>')).toBe('Goc');
   });

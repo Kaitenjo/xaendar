@@ -1,5 +1,4 @@
-import { CustomDirective, Directive, Property } from '@xaendar/core';
-import type { InputSignal } from '@xaendar/core/signals';
+import { CustomDirective, Directive, Property, type InputSignal } from '@xaendar/core';
 
 /**
  * Shows a tooltip above the element while the pointer is over it or while it has the focus.

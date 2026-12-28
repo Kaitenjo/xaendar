@@ -1,11 +1,22 @@
 {
   "name": "xaendar",
   "version": "1.5.2",
-  "author": "Kaitenjo",
+  "private": true,
+  "description": "Declarative Web Components with fine-grained reactivity: the monorepo of the @xaendar packages",
+  "homepage": "https://xaendar.eu",
+  "bugs": {
+    "url": "https://github.com/Kaitenjo/xaendar/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kaitenjo/xaendar.git"
+  },
   "license": "MIT",
+  "author": "Kaitenjo",
   "type": "module",
   "scripts": {
     "build:claude-plugin": "npm run build:schematics && npm run build-claude-plugin --prefix schematics",
+    "build:devtools": "npm run build --prefix packages/devtools/panel",
     "build:docs": "npm run build --prefix src/docs",
     "build:projects": "npm run build-projects --prefix schematics",
     "build:schematics": "npm run build --prefix schematics",
@@ -31,6 +42,8 @@
     "test": "vitest run",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest run --coverage",
+    "test:interop": "node interop/verify.mjs",
+    "test:attacks": "node attacks/verify.mjs",
     "typecheck:projects": "npm run typecheck-projects --prefix schematics",
     "typecheck:specs": "node schematics/src/typecheck-specs.ts",
     "update:version": "npm run update-version --prefix schematics",
@@ -38,6 +51,7 @@
   },
   "dependencies": {
     "@babel/core": "^8.1.7",
+    "@jridgewell/remapping": "^2.3.5",
     "@rolldown/plugin-babel": "^0.3.2",
     "commander": "^15.1.0",
     "entities": "^9.0.0",
@@ -54,10 +68,13 @@
     "@babel/plugin-proposal-decorators": "^8.1.7",
     "@eslint/js": "^10.0.1",
     "@microsoft/api-extractor": "^7.61.0",
+    "@storybook/builder-vite": "^11.1.0",
     "@types/convert-source-map": "^2.0.3",
     "@types/less": "^3.0.8",
     "@types/node": "^26.6.12",
     "@types/vscode": "^1.150.0",
+    "@typescript-eslint/parser": "^8.75.0",
+    "@typescript-eslint/utils": "^8.75.0",
     "@vitest/coverage-v8": "^5.1.2",
     "@vscode/vsce": "4.1.1",
     "depcheck": "^1.4.7",
@@ -68,6 +85,7 @@
     "nodemon": "^3.1.14",
     "rimraf": "^6.1.4",
     "sass": "^1.109.0",
+    "storybook": "^11.1.0",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",
     "type-fest": "^6.0.3",

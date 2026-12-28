@@ -6,7 +6,8 @@ import { toBlockFunction } from '../../utils/server-code/server-code.utils';
 
 /**
  * Generates the code rendering a `@hydrate` block on the server: its content, between the markers the browser finds it
- * by, whatever its triggers. The browser leaves it as it is until a trigger fires, then adopts its nodes.
+ * by, whatever its triggers, through `_ssrHydrate`, which keeps its modules out of the ones the page preloads. The browser
+ * leaves it as it is until a trigger fires, then adopts its nodes.
  *
  * @param node - The hydrate node.
  * @param parent - Where the block is rendered.
@@ -19,7 +20,7 @@ import { toBlockFunction } from '../../utils/server-code/server-code.utils';
  */
 export function generateServerHydrate(node: HydrateNode, parent: ServerParent, index: string, generatorContext: GeneratorContext, _generateChildren?: unknown, last = false): ServerTransitionResult {
   const key = getBlockIdentifier('hydrate', parent.id, index);
-  const pieces: ServerTransitionResult['pieces'] = [{ html: `<!--${SSR_MARKERS.hydrate}-->` }, { statement: `${key}.call(this, out, context);` }];
+  const pieces: ServerTransitionResult['pieces'] = [{ html: `<!--${SSR_MARKERS.hydrate}-->` }, { statement: `_ssrHydrate(out, context, ${key});` }];
   if (!last) {
     pieces.push({ html: `<!--/${SSR_MARKERS.hydrate}-->` });
   }

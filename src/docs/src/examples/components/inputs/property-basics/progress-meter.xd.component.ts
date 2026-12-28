@@ -1,6 +1,5 @@
-import { CustomElement, Property, WebComponent } from '@xaendar/core';
-import type { Aliased, InputSignal } from '@xaendar/core/signals';
-import { computed } from '@xaendar/core/signals';
+import { CustomElement, Property, WebComponent, type Aliased, type InputSignal } from '@xaendar/core';
+import { computed } from '@xaendar/reactivity';
 
 /**
  * A progress meter configured by three inputs.

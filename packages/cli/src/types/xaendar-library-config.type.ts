@@ -36,4 +36,14 @@ export type XaendarLibraryConfig = {
    * Whether its templates warn about the events their elements do not declare. Defaults to the one of the workspace.
    */
   strictEvents?: boolean;
+  /**
+   * The frameworks its build writes the wrappers of its elements for (`["angular", "vue"]`): Angular directives, exported
+   * by `<library>/angular`, and Vue components, exported by `<library>/vue`. Defaults to none.
+   */
+  wrappers?: ('angular' | 'vue')[];
+  /**
+   * The stylesheets of its design tokens, relative to its folder (`["src/tokens.css"]`): its build publishes them as
+   * `<library>/tokens.css`, which an application lists in its `tokens`. Defaults to none.
+   */
+  tokens?: string[];
 };

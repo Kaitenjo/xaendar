@@ -1,0 +1,110 @@
+import { loadSignals } from '@xaendar/signals';
+import { describe, expect, it, vi } from 'vitest';
+import { effect } from '../effect/effect';
+import { signal } from '../signal/signal';
+import { fromAsyncIterable } from './from-async-iterable';
+
+loadSignals();
+
+/**
+ * Lets the queued microtasks run.
+ */
+const settled = (): Promise<void> => new Promise(resolve => setTimeout(resolve));
+
+/**
+ * Records what a signal gives, its errors included.
+ */
+function record(read: () => unknown): { values: unknown[], dispose: () => void } {
+  const values: unknown[] = [];
+  const dispose = effect(() => {
+    try {
+      values.push(read());
+    } catch (error) {
+      values.push(error);
+    }
+  });
+  return { values, dispose };
+}
+
+describe('fromAsyncIterable', () => {
+  it('gives each value while something reads it, then closes the iterable', async () => {
+    const closed = vi.fn();
+    const controllers: ReadableStreamDefaultController<number>[] = [];
+    const source = vi.fn(() => new ReadableStream<number>({ start: controller => void controllers.push(controller), cancel: closed }));
+    const value = fromAsyncIterable(source, { initial: 0 });
+    expect(value()).toBe(0);
+    expect(source).not.toHaveBeenCalled();
+
+    const { values, dispose } = record(value);
+    await settled();
+    controllers[0].enqueue(1);
+    await settled();
+    controllers[0].enqueue(2);
+    await settled();
+    expect(values).toEqual([0, 1, 2]);
+
+    dispose();
+    await settled();
+    expect(value()).toBe(2);
+  });
+
+  it('starts another iteration when a signal its function reads changes, the previous one aborted', async () => {
+    const symbol = signal('a');
+    const signals: AbortSignal[] = [];
+    const { values, dispose } = record(fromAsyncIterable(({ abortSignal }) => {
+      const name = symbol();
+      signals.push(abortSignal);
+      return name === '' ? undefined : (async function* () {
+        yield `${name}1`;
+        await settled();
+        yield `${name}2`;
+      })();
+    }));
+    await settled();
+    symbol.set('b');
+    await settled();
+    await settled();
+    await settled();
+    symbol.set('');
+    await settled();
+    expect(values).toEqual([undefined, 'a1', 'b1', 'b2']);
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true, true, false]);
+    dispose();
+  });
+
+  it('throws the error of the iteration, never the one of an iteration that is over', async () => {
+    const error = new Error('offline');
+    const { values, dispose } = record(fromAsyncIterable(async function* () {
+      yield 1;
+      throw error;
+    }));
+    await settled();
+    expect(values).toEqual([undefined, 1, error]);
+    dispose();
+    await settled();
+
+    const refusal = vi.fn(() => Promise.reject(new Error('already closed')));
+    const aborted = record(fromAsyncIterable(({ abortSignal }) => ({
+      [Symbol.asyncIterator]: () => ({
+        next: () => new Promise<IteratorResult<number>>((_resolve, reject) => abortSignal.addEventListener('abort', () => reject(abortSignal.reason))),
+        return: refusal
+      })
+    })));
+    await settled();
+    aborted.dispose();
+    await settled();
+    expect(refusal).toHaveBeenCalledOnce();
+    expect(aborted.values).toEqual([undefined]);
+  });
+
+  it('accepts an iterator without `return`', async () => {
+    let calls = 0;
+    const { values, dispose } = record(fromAsyncIterable(() => ({
+      [Symbol.asyncIterator]: () => ({ next: () => calls++ ? new Promise<IteratorResult<number>>(() => {}) : Promise.resolve({ done: false, value: 1 }) })
+    })));
+    await settled();
+    dispose();
+    await settled();
+    expect(values).toEqual([undefined, 1]);
+  });
+});

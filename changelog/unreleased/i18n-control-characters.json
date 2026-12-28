@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "i18n",
+    "cli"
+  ],
+  "en": "Security: `xd import-i18n` refuses an XLIFF holding a control character, which XML forbids, and the problems the CLI prints write the ones of a catalog as escapes: a translator could have the terminal run commands, such as forging its output.",
+  "it": "Sicurezza: `xd import-i18n` rifiuta un XLIFF con un carattere di controllo, che XML vieta, e i problemi che la CLI stampa scrivono come escape quelli di un catalogo: un traduttore poteva far eseguire comandi al terminale, per esempio per falsificarne l'output."
+}

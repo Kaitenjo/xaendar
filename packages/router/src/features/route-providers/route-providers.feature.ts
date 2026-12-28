@@ -144,14 +144,14 @@ function routeProviding(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Disposes of the injectors of the routes the page shown does not match, and forgets the values kept for a move in
+     * Disposes of the injectors of the routes neither the page shown nor a page kept (`withKeepAlive()`) matches, and forgets the values kept for a move in
      * the history their preloads read from them (see `withPreloadCache()`).
      */
-    private _prune(): void {
+    protected override _prune(): void {
       const { records } = this._state.get().match;
       const left: Injector[] = [];
       for (const [record, injector] of this._injectors) {
-        if (!records.includes(record)) {
+        if (!records.includes(record) && !this._holds?.(record)) {
           this._injectors.delete(record);
           this._forget?.(record);
           left.push(injector);
@@ -163,7 +163,7 @@ function routeProviding(Base: typeof Router): typeof Router {
   };
 }
 
-const ROUTE_PROVIDERS: RouterFeature = { order: 11, extend: routeProviding };
+const ROUTE_PROVIDERS: RouterFeature = { order: 12, extend: routeProviding };
 
 /**
  * Gives the routes their `providers`: values provided to the element of a route, to the routes nested in it and to
@@ -175,7 +175,7 @@ const ROUTE_PROVIDERS: RouterFeature = { order: 11, extend: routeProviding };
  * is shown, after the page left is destroyed, a route's before the ones of the routes above it. A route without element
  * shares its values between the routes nested in it. With `withPreloadCache()`, the values kept for a move in the
  * history by a route and the routes nested in it are preloaded again once its values are disposed of. `canMatch` guards read the values of the routes above theirs only; an error page reads the ones of the route
- * declaring it. Nothing is transferred from the server: each page rendered there gets its own values, disposed of with
+ * declaring it. With `withKeepAlive()`, the values a page kept reads live as long as it is kept. Nothing is transferred from the server: each page rendered there gets its own values, disposed of with
  * it. The initializers of the class of a page run before the outlet adopts the element the server rendered, so they
  * never read the values of its route.
  *

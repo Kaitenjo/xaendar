@@ -6,15 +6,12 @@
   border-radius: 8px;
 }
 
-.trigger {
-  anchor-name: --actions;
-}
-
+/* The button opening a popover is its anchor: nothing to name */
 .menu {
-  position-anchor: --actions;
-  top: anchor(bottom);
-  left: anchor(left);
-  margin: 0.25rem 0 0;
+  inset: auto;
+  margin: 0.25rem 0;
+  position-area: block-end span-inline-end;
+  position-try-fallbacks: flip-block;
   padding: 0.25rem;
   border: 1px solid #cbd5e1;
   border-radius: 6px;

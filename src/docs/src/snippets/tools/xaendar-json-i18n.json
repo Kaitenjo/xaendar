@@ -1,0 +1,11 @@
+{
+  "i18n": {
+    "sourceLocale": "en",
+    "locales": {
+      "it": "locale/messages.it.json",
+      "pt-BR": "locale/messages.pt-BR.json"
+    },
+    "source": "locale/messages.en.json",
+    "missing": "warning"
+  }
+}

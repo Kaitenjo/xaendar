@@ -1,4 +1,4 @@
-import { NODE } from '../node/node.symbol';
+import { _NODE as NODE } from '@xaendar/reactivity';
 import { InputSignalOptions } from '../types/input-signal.options.type';
 import { InputSignal } from '../types/input-signal.type';
 import { INITIAL_VALUE, INPUT_SIGNAL_INSTANCE_SYMBOL, TRANSFORM } from './input-instance.symbol';

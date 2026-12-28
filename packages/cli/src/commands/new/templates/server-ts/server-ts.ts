@@ -28,10 +28,13 @@ import { SSR_OUTLET } from '../../../../utils/xaendar-config/xaendar-config.util
  * @returns The formatted TypeScript source string.
  */
 export function serverTs(componentName: string): string {
-  return `import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+  return `import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { readFile } from 'node:fs/promises';
 import { createServer, type ServerResponse } from 'node:http';
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 /**
  * The folder of the build of the browser, whose files are served as they are.
@@ -79,6 +82,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.json': 'application/json',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
   '.webp': 'image/webp',
   '.woff2': 'font/woff2'
 };
@@ -171,6 +175,7 @@ function fileKey(path: string): string {
 /**
  * Answers a page, with the headers its routes give: a redirect with its status and its \`Location\`, any other page with its status, 200 by default, its
  * HTML in place of \`${SSR_OUTLET}\` and its title in place of the one of the template, or the document \`xd prerender\` wrote.
+ * The parts of a page \`renderToStream\` renders follow it.
  *
  * @param response - The response.
  * @param page - The page.
@@ -183,7 +188,13 @@ function sendPage(response: ServerResponse, page: RenderedPage, document?: strin
   }
 
   response.writeHead(page.status ?? 200, { ...headersBut(page, 'content-type'), 'Content-Type': 'text/html; charset=utf-8' });
-  response.end(document ?? fillPageTemplate(template, '${SSR_OUTLET}', page));
+  if (document !== undefined || !page.stream) {
+    response.end(document ?? fillPageTemplate(template, '${SSR_OUTLET}', page));
+    return;
+  }
+
+  // The parts of the page follow it as they are ready. A visitor leaving ends the rendering, and is no error of the server
+  pipeline(Readable.fromWeb(streamPageTemplate(template, '${SSR_OUTLET}', page) as NodeReadableStream), response).catch(() => undefined);
 }
 
 /**
@@ -218,13 +229,22 @@ function answerPage(response: ServerResponse, page: RenderedPage, document?: str
       return;
     }
 
-    // The status refused left its reason phrase on the response, which the 500 would be sent with
+    // The status refused left its reason phrase on the response, and the headers before the refused one, which the 500 would be sent with
     response.statusMessage = '';
+    response.getHeaderNames().forEach(name => response.removeHeader(name));
     sendPage(response, { html: FALLBACK, status: 500 });
   }
 }
 
+/**
+ * Reports a rejection nothing handles, such as the one of a promise a component forgets, where Node would end the process:
+ * the page of one visitor never stops the server for the others.
+ */
+process.on('unhandledRejection', error => console.error(error));
+
 createServer(async (request, response) => {
+  // The browser reads a file as the type the server gives it, never as a script it looks like
+  response.setHeader('X-Content-Type-Options', 'nosniff');
   // The path with its query string, on the origin of any base it is resolved against
   const url = toSameOriginPath(request.url ?? '/');
   // A page xd prerender wrote, at the exact path and query string of its route
@@ -251,15 +271,30 @@ createServer(async (request, response) => {
     return;
   }
 
+  // A visitor who left while the files were read: their response tells it no more
+  if (response.destroyed) {
+    return;
+  }
+
+  // The page of this visitor alone, which their cookies may change, unless its route gives another Cache-Control
+  response.setHeader('Cache-Control', 'private, no-cache');
+  // A visitor leaving aborts the page and its requests
+  const left = new AbortController();
+  response.once('close', () => left.abort());
   let page: RenderedPage;
   try {
-    page = toRenderedPage(await render(url, toPageRequest(url, request.headers)));
+    page = toRenderedPage(await render(url, toPageRequest(url, request.headers, undefined, left.signal)));
   } catch (error) {
+    if (left.signal.aborted) {
+      return;
+    }
+
     console.error(error);
     page = { html: FALLBACK, status: 500 };
   }
 
   answerPage(response, page);
-}).listen(port, () => console.log(\`Listening on http://localhost:\${port}\`));
+  // Closes a connection nothing crosses for a minute, or two while a page is left to send: a visitor never reading it would have the server hold it for good
+}).setTimeout(60_000).listen(port, () => console.log(\`Listening on http://localhost:\${port}\`));
 `;
 }

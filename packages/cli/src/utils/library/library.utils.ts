@@ -256,6 +256,6 @@ function isInside(dir: string, root: string): boolean {
  * @param text - The content the file had.
  * @returns The text of the file.
  */
-function toJson(value: unknown, text: string): string {
+export function toJson(value: unknown, text: string): string {
   return `${JSON.stringify(value, null, 2)}${text.endsWith('\n') ? '\n' : ''}`;
 }

@@ -1,6 +1,6 @@
-# Template errors: lexer and parser
+# Template errors: lexer, parser and transform
 
-Messages prefixed `[Lexer]` and `[Parser]`.
+Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 ## Lexer
 
@@ -528,53 +528,93 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 ### `[Parser] <h1> is marked with i18n but holds no text: a message is a text, which interpolations and elements may be written in, e.g. <h1 i18n>Hello, { name() }!</h1>`
 
-- **Cause:** An element with the `i18n` attribute whose content holds no text with a character other than whitespace: it is empty, or holds only interpolations and elements without text.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). An element with the `i18n` attribute whose content holds no text with a character other than whitespace: it is empty, or holds only interpolations and elements without text.
 - **Fix:** Write the text of the message, with the interpolations and the elements inside it, or remove `i18n`. To translate an attribute write `i18n.title` instead.
 
 ### `[Parser] A message holds only text, interpolations and elements: a block, a @let, a @render or a <template> cannot be written inside <p>, marked with i18n. Mark the content of each branch apart, e.g. @if (done()) { <span i18n>Done</span> }`
 
-- **Cause:** An element with `i18n` holding, at any depth, a block (`@if`, `@for`, `@switch`, `@defer`…), a `@let`, a `@render` or a `<template>`: the translation of the message could not move it.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). An element with `i18n` holding, at any depth, a block (`@if`, `@for`, `@switch`, `@defer`…), a `@let`, a `@render` or a `<template>`: the translation of the message could not move it.
 - **Fix:** Mark the content of each branch with `i18n` apart, or write the text in the message and the block around the element.
 
 ### `[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only`
 
-- **Cause:** An element nested in a message carrying `i18n` or `i18n.<attribute>`. A nested element with a structural directive is rejected too (`<b> cannot apply a structural directive inside the message of <p>`).
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). An element nested in a message carrying `i18n` or `i18n.<attribute>`. A nested element with a structural directive is rejected too (`<b> cannot apply a structural directive inside the message of <p>`).
 - **Fix:** Mark the outer element only, or mark each element apart.
 
 ### `[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title="…", the text of the message, e.g. <button i18n.title title="Close">`
 
-- **Cause:** `i18n.<attribute>` on an element that writes no static attribute with that name, or writes it bound to an expression or without a value (`… whose value is bound to an expression`, `… whose value is missing`). A branch of a conditional binding does not count.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n.<attribute>` on an element that writes no static attribute with that name, or writes it bound to an expression or without a value (`… whose value is bound to an expression`, `… whose value is missing`). A branch of a conditional binding does not count.
 - **Fix:** Write the attribute statically with its text, `title="Close"`.
+
+### `[Parser] i18n.onclick marks the attribute onclick of <button>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone`
+
+- **Cause:** With @xaendar/i18n installed. The marked attribute is one the browser runs or applies: an event handler (onclick), srcdoc, the sandbox or allow of an <iframe>, the content of a <meta http-equiv="refresh">. On a custom element any name may be marked, as the one of an input.
+- **Fix:** Remove the marker. To translate a text the handler shows, use msg in a listener of the component.
 
 ### `[Parser] "a b" is not a valid id of a message: write the id after @@ with letters, digits and _ . : - only, e.g. i18n="Greeting of the home page@@home.greeting"`
 
-- **Cause:** The text after the last `@@` of the value of `i18n` holds a character other than letters, digits, `_`, `.`, `:` and `-`.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). The text after the last `@@` of the value of `i18n` holds a character other than letters, digits, `_`, `.`, `:` and `-`.
 - **Fix:** Use an id made of those characters, or leave it out: the id is then a hash of the text.
 
 ### `[Parser] Attribute "i18n" is written more than once on <h1>`
 
-- **Cause:** `i18n` (or the same `i18n.<attribute>`, in any case) written twice on an element.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` (or the same `i18n.<attribute>`, in any case) written twice on an element.
 - **Fix:** Write each marker once, with the whole value `meaning|description@@id`.
 
 ### `[Parser] i18n on <h1> must be static, e.g. i18n="description@@id": the message is the text of the template, a bound value is not known when it is compiled`
 
-- **Cause:** The value of `i18n` or `i18n.<attribute>` is bound to an expression (`i18n="{ x }"`).
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). The value of `i18n` or `i18n.<attribute>` is bound to an expression (`i18n="{ x }"`).
 - **Fix:** Write the value as a static text.
 
 ### `[Parser] i18n of <h1> cannot be written by a branch: a message is written as a static attribute of the element, e.g. <h1 i18n="description">`
 
-- **Cause:** `i18n` or `i18n.<attribute>` inside a conditional binding of the tag (`<h1 @if (a()) { i18n }>`, nested ones too).
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` or `i18n.<attribute>` inside a conditional binding of the tag (`<h1 @if (a()) { i18n }>`, nested ones too).
 - **Fix:** Write it among the attributes of the tag, outside the conditional bindings.
 
 ### `[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>`
 
-- **Cause:** `i18n` or `i18n.<attribute>` on a `<template>`, a standard one or one declaring a template.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` or `i18n.<attribute>` on a `<template>`, a standard one or one declaring a template.
 - **Fix:** Mark the elements in its content.
 
 ### `[Parser] "I18N" is read by the parser of the browser in lower case, and a template names i18n so: write i18n`
 
-- **Cause:** `i18n` or `i18n.<attribute>` written with upper-case letters, as `class`, `style`, `part` and `attr.` are.
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `i18n`; without the package it is an ordinary attribute). `i18n` or `i18n.<attribute>` written with upper-case letters, as `class`, `style`, `part` and `attr.` are.
 - **Fix:** Write it in lower case.
+
+### `[Parser] A @plural needs its @other: write @other { … } between its braces`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A `@plural` or a `@select` with no `@other`, the form of any value the other branches do not cover. A `@one` and the other branches follow the same rule: each is written once (`A @plural declares its @one once: write it once, or merge the two`).
+- **Fix:** Write `@other { … }` among the branches.
+
+### `[Parser] A @case of a @plural takes a number written as it is, an integer or a decimal: write @case (0) { … }. To select on a text, write a @select`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). The `@case` of a `@plural` holds a text, a name, a sign or any expression: the message writes it as `=0`. A `@case` of a `@select` holding a number is the same mistake the other way (`A @case of a @select takes a key written as a text between quotes: write @case ('female') { … }. To select on a number, write a @plural`), and one with two values is an error (`A @case of a @plural takes one value: write @case (0) { … }, one @case for each value`).
+- **Fix:** Write one number, or one quoted key, per `@case`; a `@plural` selects on a number, a `@select` on a text.
+
+### `[Parser] "a b" is not a valid key of a @select: the message of the catalogs writes it as it is, so write letters, digits, _ and - only, e.g. @case ('female') { … }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). The key of a `@case` of a `@select` holds a character other than letters, digits, `_` and `-`.
+- **Fix:** Write a key of these characters, and map the value to it in the component.
+
+### `[Parser] @case (1.0) is written twice in this @plural: write it once, as the first one is the one that is rendered`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). Two `@case` of a `@plural` with the same number (`1` and `1.0` are one), or of a `@select` with the same key.
+- **Fix:** Keep one of them.
+
+### `[Parser] The second parameter of a @plural is the i18n value of its message, a text between quotes: write @plural (count, 'cart items|shown in the header@@cart.header') { … }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A second parameter that is not a string literal (a name, a template literal, a concatenation), as the value of `i18n` is static. A third parameter is an error too (`@plural takes the value it selects on and, optionally, the i18n value of its message`). An invalid id is the error of `i18n` (`"a b" is not a valid id of a message`).
+- **Fix:** Write the value between quotes, `meaning|description@@id`, each part optional.
+
+### `[Parser] A @select has no @one: its branches are @case, @other, e.g. @select (value) { @case … }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A branch the block does not declare: a plural category (`@zero`, `@one`, `@two`, `@few`, `@many`) in a `@select`. Between the braces of a `@plural` or a `@select` only its branches are written, each with its own braces (`A @plural holds only its branches (…) between its braces, each one with its own braces: a text, an element or another block cannot be written there`); a branch outside its block is `@one must be written between the braces of a @plural, which declares it`, and a `@case` stacked on another one (`@case (1) @case (2) { }`, valid in a `@switch`) `@case needs its own braces`.
+- **Fix:** Use the branches of the block, each one with its braces: one `@case` per value.
+
+### `[Parser] A message holds only text, interpolations and elements: a @plural cannot be written inside a branch of a @plural. A @plural is a message of its own, its branches holding the whole text: write it around the elements, e.g. @plural (count()) { @one { One <b>item</b> } @other { { count() } <b>items</b> } }`
+
+- **Cause:** With `@xaendar/i18n` installed (its compiler extension reads `@plural` and `@select`; without the package they are an unknown keyword). A `@plural` or a `@select` inside the content of an element marked with `i18n`, or inside a branch of another one; or a block, a `@let`, a `@render` or a `<template>` inside a branch (`… cannot be written inside a branch of a @plural. Write it around the @plural instead`), or an element marked with `i18n` or applying a structural directive (`<b> cannot be marked with i18n inside the message of a @plural`).
+- **Fix:** Write the whole text in each branch, the elements inside it, and the condition around the block.
 
 ### `[Generator] <my-list> cannot receive the template "row" as content: a structural directive is applied to it, whose content is a scope of its own. Apply the directive to an element wrapping it`
 
@@ -810,3 +850,37 @@ Messages prefixed `[Lexer]` and `[Parser]`.
 
 - **Cause:** An empty type argument between two commas: <Row,, number>.
 - **Fix:** Remove the extra comma, or write the type.
+
+## Transform
+
+`[Transform]` messages come from the transform of a compiler extension (`transform(ast, context)`, run by the build before the code is written: `@xaendar/i18n` translating the messages of a template, when the `i18n` option of the plugin is given). Each ends with the part of the template it is about (`----> <text>`), and a warning of an extension (a message with no translation, by default) is shown by Vite with the template and the position instead of failing the build.
+
+### `[Transform] No translation of the message "greeting" in the catalog of "it": Add "greeting": "Hello, {INTERPOLATION}!" to it, translated`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin (`{ locale: 'it', catalog, missing: 'error' }`). A message marked with `i18n`, `i18n.<attribute>`, `@plural` or `@select` has no entry (or an empty one) in `catalog`, and `missing` is `'error'`. With `'warning'` (the default) the build goes on, the text of the template stays, and the same message is a warning (`No translation of the message "greeting" in the catalog of "it": its text stays the one of the template. Add …`); with `'ignore'` nothing is said.
+- **Fix:** Add the id with its translation to the catalog (the text to translate is in the message, in the format of the catalogs), or set `missing` to `'warning'` or `'ignore'`.
+
+### `[Transform] The translation of the message "greeting" in the catalog of "it" is not valid: - <problem> (column 5) …`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The translation of a message is checked against the message of the template (`checkTranslation` of `@xaendar/i18n/compiler`), and the error lists every problem, then the message and its translation. It is always an error, whatever `missing` says. The translation must: be written in the format of the catalogs (escapes `\\ \{ \} \<`, `{name}`, `<N>…</N>`, `<N/>`; `#` is plain text, the count is `{count}`); write exactly the placeholders of the message (`{name}` of an interpolation: none added, none left out, one may be written twice) and each element `<N>` once, in the form of the message (`<N/>` only for an element with no content), in any order; be a text when the message is a text, and when it is a `@plural` or `@select` exactly one `{selector, plural, …}` / `{selector, select, …}` with the same selector and `other {…}`; use for a `@plural` the labels `=N` of the message (it may drop some, not add one) and the categories `zero`, `one`, `two`, `few`, `many`, `other` (a language may use more than the template, `few` and `many` for Russian), for a `@select` the keys of the message (dropped or not, never added) and `other`. An element of a `@plural` or `@select` is written at least once in the whole message and at most once in each branch. An attribute (`i18n.title`) has no placeholder.
+- **Fix:** Correct what each problem says, and keep the placeholders and the elements of the message: a translation moves them, it never adds or drops one.
+
+### `[Transform] The translation of the message "help" in the catalog of "it" gives the attribute href of <a> a URL running code, or loading a resource from an origin the message does not: javascript:…`
+
+- **Cause:** With @xaendar/i18n installed. The translation of a marked URL runs code (javascript:), or it gives an attribute loading a resource into the page (the src of an <iframe>, the href of a <link>) a page of another origin than the message. The catalogs come back from the translators, so the build does not trust their URLs.
+- **Fix:** Correct the URL in the catalog: a path of the site, or a page of the origin the template writes.
+
+### `[Transform] The translation of the message "greeting" is a text in the catalog of "it": write it as one, "greeting": "Hello"`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The catalog holds a value that is not a string for the id (a number, an object).
+- **Fix:** Write the translation as a text.
+
+### `[Transform] @xaendar/i18n reads no option "lang": its options are locale, catalog, missing, as in { locale: 'it', catalog: { greeting: 'Ciao, {INTERPOLATION}!' }, missing: 'warning' }`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. The options are not an object (`The options of @xaendar/i18n are an object: write …`), name an option it does not read, give a `locale` that is no BCP 47 tag (`The locale of @xaendar/i18n is a BCP 47 tag, a text such as 'it' or 'pt-BR'`), a `catalog` that is no object of texts by id (`The catalog of @xaendar/i18n is an object holding the translation of each message by its id`) or a `missing` other than `'error'`, `'warning'` and `'ignore'`. For a build holding every language the options are `mode`, `sourceLocale`, `catalogs`, `missing`: a `mode` other than `'runtime'` (`The mode of @xaendar/i18n is 'runtime', for a build holding every locale`) and `catalogs` that are no translations by locale (`The catalogs of @xaendar/i18n are an object holding, by locale, …`) are refused alike.
+- **Fix:** Write the options as the message shows.
+
+### `[Transform] The element ref #terms is declared by an element of a message, which a build holding every locale renders again when the language needs it: only the element and what it holds can read terms. Write the element out of the message to read it elsewhere`
+
+- **Cause:** With "mode": "runtime". A ref (#terms) on an element inside an i18n element is read outside of that element: the build in one language writes the element once, the runtime mode may create it again when the language changes.
+- **Fix:** Take the element out of the message, or read the ref only in the element and in what it holds.

@@ -1,0 +1,6 @@
+$ xd extract-i18n
+locale/messages.it.json: warning: No translation of "23vgz0d1u9z": {user_name} has {user_unread} unread messages
+locale/messages.it.json: warning: No translation of "form.saved": Saved
+7 messages in 2 templates and 1 modules
+Wrote locale/messages.en.json
+it: 5 translated, 2 missing, 0 invalid, 0 unused

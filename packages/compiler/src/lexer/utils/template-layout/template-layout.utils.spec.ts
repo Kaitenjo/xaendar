@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutAtom } from '../../types/template-layout/layout-atom.type';
 import { parseTemplateLayout } from './template-layout.utils';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
+import { LexerState } from '../../types/lexer-state.enum';
 
 /**
  * The atom of an element.
@@ -519,3 +521,69 @@ describe('parseTemplateLayout', () => {
     expect(parseTemplateLayout(source)).toBeUndefined();
   });
 });
+
+describe('parseTemplateLayout with extensions', () => {
+  const noop = () => [];
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: {
+      blocks: [
+        { keyword: 'own', state: 'own', branches: [{ keyword: 'tail' }] },
+        { keyword: 'mine', parameters: 'optional', branches: [{ keyword: 'end', parameters: 'optional' }, { keyword: 'cond', parameters: 'required' }] }
+      ],
+      states: { own: () => ({ state: LexerState.TEXT }) }
+    },
+    parser: { own: () => ({}) as never },
+    typeCheck: { own: noop, mine: noop },
+    clientGenerator: { own: async () => undefined, mine: async () => undefined },
+    editor: { layout: { own: {} } }
+  }]);
+
+  it('reads the block of an extension as the ones of the compiler, with the parameters and the branches the extension declares', () => {
+    const [block] = parseTemplateLayout('@mine { a } @end (b) { c } @cond (d) { e }', registry) as Array<Extract<LayoutAtom, { kind: 'block' }>>;
+
+    expect(block.keyword).toBe('mine');
+    expect(block.branches.map(({ keyword, condition }) => [keyword, condition])).toEqual([['mine', undefined], ['end', 'b'], ['cond', 'd']]);
+    expect(parseTemplateLayout('@mine (a) { } @end { }', registry)).toBeDefined();
+  });
+
+  it('requires the parameters the extension requires, and rejects the keywords it does not declare', () => {
+    expect(parseTemplateLayout('@mine { } @cond { }', registry)).toBeUndefined();
+    expect(parseTemplateLayout('@mine { } @unknown { }', registry)).toBeUndefined();
+    expect(parseTemplateLayout('@mine { }', undefined)).toBeUndefined();
+  });
+
+  it('reads the layout an extension describes for a block reading its own lexer state, with no parameters and no branch by default', () => {
+    expect(parseTemplateLayout('@own { a }', registry)).toBeUndefined();
+    expect(parseTemplateLayout('@own (b) { a }', registry)).toBeDefined();
+  });
+});
+
+describe('parseTemplateLayout with a block of an extension holding only its branches', () => {
+  const noop = () => [];
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'pick', body: 'branches', branches: [{ keyword: 'case', parameters: 'required', repeatable: true }, { keyword: 'few' }, { keyword: 'rest' }] }] },
+    typeCheck: { pick: noop },
+    clientGenerator: { pick: async () => undefined }
+  }]);
+  const read = (source: string) => parseTemplateLayout(source, registry) as Array<Extract<LayoutAtom, { kind: 'block' }>> | undefined;
+
+  it('reads the parameters as the expression of the block and the branches, with their comments, as the cases of a @switch', () => {
+    const [block] = read('@pick (n, \'a\') {\n  @case (1) { one } <!-- a --> @few { f }\n  @rest { r }\n  <!-- end -->\n}')!;
+
+    expect(block).toMatchObject({ keyword: 'pick', expression: 'n, \'a\'', trailingComments: [{ kind: 'comment', value: '<!-- end -->' }] });
+    expect(block.branches.map(({ keyword, condition, comments }) => [keyword, condition, comments?.map(({ value }) => value)])).toEqual([['case', '1', undefined], ['few', undefined, ['<!-- a -->']], ['rest', undefined, undefined]]);
+  });
+
+  it('rejects what a branch of the block is not, in the cases of a @switch too', () => {
+    expect(read('@pick (n) { @case { } }')).toBeUndefined();
+    expect(read('@pick (n) { @default { } }')).toBeUndefined();
+    expect(read('@pick (n) { text }')).toBeUndefined();
+    expect(read('@pick { @few { } }')).toBeUndefined();
+    expect(read('@pick (n) { @few { }')).toBeUndefined();
+  });
+});
+

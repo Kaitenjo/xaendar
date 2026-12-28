@@ -15,9 +15,9 @@ describe('RouterService', { timeout: 30_000 }, () => {
   });
 
   it('reads the language and the page from the path, the home page and the pages of no language included', async () => {
-    docs = await startDocs('/it/reference/api/core/signals/signal');
+    docs = await startDocs('/it/reference/api/reactivity/signal');
     expect(docs.router.lang()).toBe('it');
-    expect(docs.router.path()).toBe('reference/api/core/signals/signal');
+    expect(docs.router.path()).toBe('reference/api/reactivity/signal');
     expect(docs.router.navPath()).toBe('reference/api');
     expect(docs.router.href('signals/computed')).toBe('/it/signals/computed');
     expect(docs.router.href('', 'en')).toBe('/en');
@@ -63,15 +63,15 @@ describe('RouterService', { timeout: 30_000 }, () => {
 
   it('follows the path of the document when the router cannot run, each navigation loading its page', async () => {
     docs = await startDocs('/en');
-    history.replaceState(null, '', '/it/reference/api/core/signals/signal');
+    history.replaceState(null, '', '/it/reference/api/reactivity/signal');
     docs.router.followLocation();
     expect(docs.router.lang()).toBe('it');
-    expect(docs.router.path()).toBe('reference/api/core/signals/signal');
+    expect(docs.router.path()).toBe('reference/api/reactivity/signal');
     expect(docs.router.navPath()).toBe('reference/api');
 
     const assign = vi.spyOn(location, 'assign').mockImplementation(() => undefined);
     expect(await docs.router.switchLang('en')).toBe('done');
-    expect(assign).toHaveBeenCalledExactlyOnceWith('/en/reference/api/core/signals/signal');
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/en/reference/api/reactivity/signal');
     expect(docs.navigation.currentEntry!.url).toBe(new URL('/en', location.origin).href);
     history.replaceState(null, '', '/');
   });

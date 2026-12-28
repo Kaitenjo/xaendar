@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A panel keeping the focus while it is open: `@@focusTrap` sends the Tab key round its fields and buttons, the field a

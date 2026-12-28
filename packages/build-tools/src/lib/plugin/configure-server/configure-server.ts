@@ -1,8 +1,11 @@
-import { fillPageTemplate, isRedirectPage, type RenderedPage, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { clearComponentMembersCache } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { readFile } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import type { Connect, HookHandler, Plugin, ViteDevServer } from 'vite';
 import { DEV_SERVER } from '../../costants/dev-server';
 import { SSR_OUTLET } from '../../costants/ssr-outlet';
@@ -12,7 +15,10 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import { clearStyleRegistry } from '../../registry/style-registry/style-registry';
 import { clearTemplateRegistry } from '../../registry/template-registry/template-registry';
 import { clearTransformRegistry } from '../../registry/transform-registry/transform-registry';
+import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { createPanelMiddleware } from '../../utils/devtools/devtools.utils';
+import { chooseRequestLocale, createLocaleMiddleware } from '../../utils/locale-requests/locale-requests.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 
 /**
@@ -22,6 +28,9 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
  *
  * When the plugin renders on the server, it adds the middleware rendering each page (see {@link renderPage}), after
  * the ones of Vite, so that it only receives the requests no other middleware serves.
+ *
+ * In an application holding every locale it watches the catalogs, which are outside of the root of Vite, and, when the URLs
+ * tell the locale, leads each page to the path of one before (see `createLocaleMiddleware`).
  *
  * @param state - The shared plugin state, whose logger and server are set on configure and reset on close, unless
  *   another server was configured meanwhile.
@@ -52,9 +61,26 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
       }
     });
 
-    const ssr = state.ssr;
-    return ssr 
-      ? () => server.middlewares.use((request, response, next) => renderPage(server, ssr.entry, request, response, next)) 
+    if (state.devtools) {
+      server.middlewares.use(createPanelMiddleware(server));
+    }
+
+    const { ssr, i18nRuntime } = state;
+    if (i18nRuntime) {
+      server.watcher.add([...i18nRuntime.files]);
+    }
+
+    const bases = i18nRuntime?.bases;
+    return ssr || bases
+      ? () => {
+        if (bases) {
+          server.middlewares.use(createLocaleMiddleware({ ...i18nRuntime!, bases }));
+        }
+
+        if (ssr) {
+          server.middlewares.use((request, response, next) => renderPage(server, ssr.entry, i18nRuntime, request, response, next));
+        }
+      }
       : undefined;
   };
 }
@@ -63,7 +89,7 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * Renders a page on the server, as the server of the application does in production: the `index.html` of the root of
  * Vite, transformed by the plugins, with the HTML `render(url)` of the entry returns in place of `<!--xd-ssr-->` and
  * its title in place of the one of the template, answered with its status (a `RenderedPage` of `@xaendar/common`, or the
- * HTML alone, answered 200); a redirect (a 3xx status with a `location`) is answered with its `Location` and no body. `url`
+ * HTML alone, answered 200), followed by the parts it streams, if any; a redirect (a 3xx status with a `location`) is answered with its `Location` and no body. `url`
  * being the path of the request with its query string, which keeps the origin of any base it is resolved against (see
  * `toSameOriginPath` of `@xaendar/common`). The entry is loaded through the server module graph of Vite, so that it and
  * the components it renders follow the changes of their files. A request not asking for HTML is left to the next
@@ -72,13 +98,17 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * The entry is evaluated again once one of its modules changes, while the others keep their state: the mark
  * {@link DEV_SERVER} tells it to the packages keeping one an entry sets once, as `provideRoot` of `@xaendar/di` does.
  *
+ * In an application holding every locale, `render` is given the locale of the page and the path it is served from too (see
+ * `chooseRequestLocale`), and the answer varies with the headers the locale is read from.
+ *
  * @param server - The dev server.
  * @param entry - The module rendering a page, absolute or relative to the root of Vite.
+ * @param runtime - The locales of an application holding them all.
  * @param request - The request.
  * @param response - The response.
  * @param next - Hands the request, or an error, to the next middleware.
  */
-async function renderPage(server: ViteDevServer, entry: string, request: Connect.IncomingMessage, response: ServerResponse, next: Connect.NextFunction): Promise<void> {
+async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRuntimeState | undefined, request: Connect.IncomingMessage, response: ServerResponse, next: Connect.NextFunction): Promise<void> {
   if (request.method !== 'GET' || !request.headers.accept?.includes('text/html')) {
     next();
     return;
@@ -87,13 +117,20 @@ async function renderPage(server: ViteDevServer, entry: string, request: Connect
   try {
     (globalThis as Record<symbol, unknown>)[DEV_SERVER] = true;
     const url = toSameOriginPath(request.originalUrl ?? request.url!);
-    const template = await server.transformIndexHtml(url, await readFile(resolvePosixPath(server.config.root, 'index.html'), 'utf-8'));
-    const render: ((url: string, request?: Request) => Promise<string | RenderedPage>) | undefined = (await server.ssrLoadModule(resolvePosixPath(server.config.root, entry))).render;
+    const html = await readFile(resolvePosixPath(server.config.root, 'index.html'), 'utf-8');
+    // Below the path of a locale the page is still the one of the root: Vite then makes its relative URLs ones of the root
+    const template = await (runtime ? server.transformIndexHtml('/index.html', html, url) : server.transformIndexHtml(url, html));
+    const render: ((url: string, request?: Request, options?: { readonly locale: string, readonly base?: string }) => Promise<string | RenderedPage>) | undefined = (await server.ssrLoadModule(resolvePosixPath(server.config.root, entry))).render;
     if (!render) {
       throw new Error(`${entry} does not export render(url): export the function rendering a page on the server`);
     }
 
-    const page = toRenderedPage(await render(url, toPageRequest(url, request.headers, (request.socket as { readonly encrypted?: boolean }).encrypted === true)));
+    const pageRequest = toPageRequest(url, request.headers, (request.socket as { readonly encrypted?: boolean }).encrypted === true);
+    const page = toRenderedPage(await (runtime ? render(url, pageRequest, chooseRequestLocale(runtime, url, request.headers)) : render(url, pageRequest)));
+    if (runtime && !runtime.bases) {
+      response.setHeader('Vary', 'Cookie, Accept-Language');
+    }
+
     for (const [name, value] of Object.entries(page.headers ?? {})) {
       response.setHeader(name, value);
     }
@@ -107,7 +144,13 @@ async function renderPage(server: ViteDevServer, entry: string, request: Connect
 
     response.statusCode = page.status ?? 200;
     response.setHeader('Content-Type', 'text/html');
-    response.end(fillPageTemplate(template, SSR_OUTLET, page));
+    if (!page.stream) {
+      response.end(fillPageTemplate(template, SSR_OUTLET, page));
+      return;
+    }
+
+    // The parts of the page follow it as they are ready. The browser leaving ends the rendering, and is no error of the page
+    pipeline(Readable.fromWeb(streamPageTemplate(template, SSR_OUTLET, page) as NodeReadableStream), response).catch(() => undefined);
   } catch (error) {
     if (error instanceof Error) {
       server.ssrFixStacktrace(error);

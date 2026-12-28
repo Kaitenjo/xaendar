@@ -8,14 +8,24 @@ The built-in directives, imported by the templates (`@import { AnimationDirectiv
 ### AnimationDirective (`@@animation`)
 
 ```html
-<li @@animation(enter="fade-in" leave="fade-out")>…</li>
+<li @@animation(enter="fade-in" leave="fade-out" move="slide")>…</li>
 <section @@animation(enter="{slideIn}" leave="{slideOut}")>…</section>
 ```
 
-`enter` and `leave` are each a CSS class or a function (`ElementAnimation`), `''` by default (no animation on that side); `ignoreReducedMotion="{true}"` animates even with `prefers-reduced-motion: reduce`, which otherwise disables both.
+`enter` and `leave` are each a CSS class or a function (`ElementAnimation`), `move` too (`ElementMove`), `''` by default (no animation); `ignoreReducedMotion="{true}"` animates even with `prefers-reduced-motion: reduce`, which otherwise disables them all.
 
 - `enter`: once the element is rendered, applies the class and removes it when the CSS animations or transitions it runs on the element itself end (`@keyframes` run at once; a transition needs `@starting-style`), or calls the function with the element. On the server the class is written into the HTML (the browser runs the animation on load) and the hydration does not restart it, only removes the class at its end; a function runs at the hydration.
 - `leave`: through `onLeave`, registered only when `leave` holds an animation as the directive starts, and gone with the directive (applied by a conditional binding that stops applying it, the element leaves at once): makes the element `inert`, applies the class and waits for the end of its CSS animations or transitions on the element itself, the ones the browser runs (a declared transition whose property the class does not change counts for nothing; at most their CSS times plus a margin), or waits for the promise of the function (`element.animate(…).finished`). Leaves at once without animations. While both branches are in the DOM the layout grows: take the leaving one out of the flow in CSS (`.stage > [inert] { position: absolute; inset: 0 }`). Its `id` and positional selectors (`:first-child`, `+`, `:nth-child`) still see it until it is removed.
+- `move`: on the element at the top of a `@for` row, slides it from its old place when the rows are reordered, added or removed, or when one that waited to leave is gone. The class declares only `transition: translate <time>`; the function gets the element, already in its new place, and `{ x, y }` (where it was, from where it is) and returns the `Animation` it starts, cancelled when the row moves again. Place only, not size; nothing for the other changes of the page. Read as the directive starts. For the rows to close up while one leaves, take it out of the flow: `ul { position: relative }`, `ul > [inert] { position: absolute; inset-inline: 0 }`.
+
+### ElementMove (type)
+
+```ts
+type ElementMove = string | ((element: HTMLElement, offset: MoveOffset) => Animation | void)
+type MoveOffset = { readonly x: number; readonly y: number }
+```
+
+The `move` of `@@animation`: a CSS class, or a function animating the row from `offset`: `(row, { x, y }) => row.animate({ translate: [`${x}px ${y}px`, '0px 0px'] }, 250)`.
 
 ### ElementAnimation (type)
 
@@ -24,6 +34,59 @@ type ElementAnimation = string | ((element: HTMLElement) => Promise<unknown> | v
 ```
 
 The `enter` and the `leave` of `@@animation`: a CSS class, or a function animating the element.
+
+### SharedElementDirective (`@@sharedElement`)
+
+```html
+<img @@sharedElement(name="{`photo-${photo.id}`}") src="{photo.thumbnail}" alt="">
+<!-- in the detail, another component -->
+<img @@sharedElement(name="{`photo-${id()}`}") src="{photo().url}" alt="">
+```
+
+Gives the element a name for the view transitions of the document: the browser moves and resizes the element of the old view into the one of the new view with the same name. Browsers ignore a `view-transition-name` declared in a shadow root (stylesheet or `style`): never write it in a component. It animates nothing by itself: change the signal in `document.startViewTransition(() => this.opened.set(id))` (enough for a plain fade of an `@if`/`@switch` too, the blocks render before the browser reads the new view), or navigate with `withViewTransitions()`.
+
+- `name`: any text or number; `null`, `undefined`, `''`: no name. Once among the elements shown together, else the browser skips the transition (console error): a list staying beside the detail gives `null` to the item it opened. Name what moves, not every row of a long list.
+- Styled by the document's stylesheet, not the component's: `::view-transition-group(*.xd-shared-element)` for all, `::view-transition-group(photo-3)` for one; add `animation: none` for `prefers-reduced-motion: reduce`.
+- Adds the part `xd-shared-element` to the element and to the `exportparts` of the hosts around it: an `exportparts` bound to an expression must list it.
+
+### VirtualRowsDirective (`@@virtualRows`) and `virtualRows`
+
+Lists of thousands of rows: only the ones in view are rendered.
+
+```ts
+import { virtualRows } from '@xaendar/directives';
+
+public readonly users = signal<readonly User[]>([]);
+public readonly rows = virtualRows(() => this.users(), { size: 40 });
+```
+```html
+@import { VirtualRowsDirective } from '@xaendar/directives'
+
+<ul @@virtualRows(rows="{rows}") aria-label="Users">
+  @for (user of rows(); track user.id) {
+    <li aria-setsize="{rows.total()}" aria-posinset="{rows.start() + $index + 1}">{ user.name }</li>
+  }
+</ul>
+```
+
+- `virtualRows(items, options)`: in the component, never in the template (a `#ref` is the element, not the directive). `rows` is passed uncalled to the directive, called in the `@for`.
+- Options: `size` (px, the gap after the row included: exact, or expected with `measure`), `measure: true` (rows of different heights, measured as they are shown), `track` (with `measure`, the key of the `@for` when items are replaced by new objects), `overscan` (5), `initial` (20: the rows of the server).
+- `rows.start()`, `rows.total()`, `rows.scrollTo(index, { block?: 'start' | 'center' | 'end' | 'nearest', behavior? })`: also right after adding an item; with `measure` it always jumps, and the row stays in its place while the rows around it change height, until the user scrolls (a chat stays at its last message).
+- On the element holding the rows (`<ul>`, `<tbody>`, `<div>`), one element per row and nothing else inside. It scrolls by itself, or the nearest scrolling element around it does, or the page. One column, vertical. Its `::before` and `::after` are taken.
+- Do not combine with `enter`/`leave`/`move` of `@@animation` on the rows (they run at each scroll). The search of the browser does not find the rows out of view. Below a few hundred rows prefer CSS alone: `content-visibility: auto; contain-intrinsic-size: auto 40px`.
+
+### `openDialog`
+
+```ts
+import { openDialog } from '@xaendar/directives';
+
+// ConfirmDialog declares: @Event() public accessor closed!: Output<boolean>;
+const confirmed = await openDialog(ConfirmDialog, { owner: this, label: 'Delete the file', properties: [{ file: () => this.file() }] });
+```
+
+Shows a component in a modal `<dialog>` of the browser (focus kept inside and given back, Escape, inert page) and resolves with the detail of its `closed` event, typed, or `undefined` when it is dismissed or its `owner` destroyed. Options: the ones of `createComponent` but `target`, plus `label` (`aria-label`), `dialogClass`, `closedBy` (`'any'` for a click outside too, `'none'`). The document's stylesheet styles the `<dialog>` and its `::backdrop`; an exit transition (`allow-discrete`) is waited for. In an event handler, never on the server. A dialog already in the template needs none of this: `<dialog #confirm>` with `confirm.showModal()`.
+
+Menus and tooltips need no directive: `popover` with `popovertarget`, placed with CSS alone, since the button is the anchor: `inset: auto; margin: 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block`.
 
 ### ClassDirective (`@@class`)
 
@@ -58,9 +121,10 @@ The `value` of `@@class` and of `@@style`.
 
 <div @@componentOutlet(component="{card()}") />
 <div @@componentOutlet(component="{card()}" options="{cardOptions}") />
+<div @@componentOutlet(component="{tab()}" keepAlive="{true}") />
 ```
 
-Angular's `ngComponentOutlet`: creates the component of the class `component` (required, a class decorated with `@WebComponent`, usually the value of a signal) with `createComponent` and appends it to its element, after its content, or to the `target` of `options` (`CreateComponentOptionsWithOptionalTarget`, the element of the directive then staying empty). When the class or the `options` object changes, the component is destroyed and created again; the directive destroys it when it is destroyed. `null` or `undefined` (a class loaded lazily, not arrived yet) create nothing and destroy the component created. Keep `options` in a field of the class and bind what changes through the getters of its `properties`: an object literal in the template, or a `computed` returning a new object, recreates the component at every run. The classes it creates are imported by the TypeScript module giving them to the template, which never names them.
+Angular's `ngComponentOutlet`: creates the component of the class `component` (required, a class decorated with `@WebComponent`, usually the value of a signal) with `createComponent` and appends it to its element, after its content, or to the `target` of `options` (`CreateComponentOptionsWithOptionalTarget`, the element of the directive then staying empty). When the class or the `options` object changes, the component is destroyed and created again; the directive destroys it when it is destroyed. `null` or `undefined` (a class loaded lazily, not arrived yet) create nothing and destroy the component created. Keep `options` in a field of the class and bind what changes through the getters of its `properties`: an object literal in the template, or a `computed` returning a new object, recreates the component at every run. With `keepAlive` (`false` by default) the component left when the class changes is set aside with its state and scroll, one per class, and shown again when its class comes back (`onDisconnect`/`onConnect`): tabs, wizard steps. A new `options` object, `keepAlive` turned off and the end of the directive destroy them (`onDestroy`). The classes it creates are imported by the TypeScript module giving them to the template, which never names them.
 
 ### PortalDirective (`@@portal`)
 
@@ -131,7 +195,7 @@ Renders an HTML as the content of its element (Angular's `[innerHTML]`), replaci
 sanitizeHtml(html: string, options?: HtmlSanitizerOptions): string
 ```
 
-The sanitizer of `@@innerHtml` (Angular's `DomSanitizer.sanitize(SecurityContext.HTML, …)`), without DOM: the same result on the server and in the browser. Keeps by default what Angular keeps: text-level and block elements, lists, tables, media (`img`, `picture`, `audio`, `video`, `source`, `track`), with their presentational attributes, `class`, `title`, `lang`, the URLs and `aria-*`. Removes forms, SVG, MathML, custom elements, comments, `id`, `name`, `style`, `data-*` and `on*`. A removed element leaves its content, except `script`, `style`, `template`, `noscript`, `iframe`, `noembed`, `noframes`, `object` and `plaintext`, removed with it. URLs (`href`, `src`, every URL of `srcset` and `ping`, `action`, `poster`, `xlink:href`, …) are decoded as the browser does and kept when relative, of an allowed scheme, or `data:` image/audio/video in base64; otherwise the attribute is removed. The output is well formed: texts and values encoded, every element closed, end tags without start tag dropped, implied ends (`li`, `p`, cells) written.
+The sanitizer of `@@innerHtml` (Angular's `DomSanitizer.sanitize(SecurityContext.HTML, …)`), without DOM: the same result on the server and in the browser. Keeps by default what Angular keeps: text-level and block elements, lists, tables, media (`img`, `picture`, `audio`, `video`, `source`, `track`), with their presentational attributes, `class`, `title`, `lang`, the URLs and `aria-*`. Removes forms, SVG, MathML, custom elements, comments, `id`, `name`, `style`, `data-*` and `on*`. A `target` naming a window gets `rel="noopener"` and `rel` loses `opener`, so that the page opened cannot reach the application. A removed element leaves its content, except `script`, `style`, `template`, `noscript`, `iframe`, `noembed`, `noframes`, `object` and `plaintext`, removed with it. URLs (`href`, `src`, every URL of `srcset` and `ping`, `action`, `poster`, `xlink:href`, …) are decoded as the browser does and kept when relative, of an allowed scheme, or `data:` image/audio/video in base64; otherwise the attribute is removed. The output is well formed: texts and values encoded, every element closed, end tags without start tag dropped, implied ends (`li`, `p`, cells) written.
 
 ### HtmlSanitizerOptions (type)
 

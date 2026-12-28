@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getKeywordContext } from './keyword-context.utils';
+import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
 
 /**
  * Returns the keyword context at the end of a template, as `keywords@start-end`.
@@ -161,3 +162,77 @@ describe('getKeywordContext', () => {
     expect(contextOf(template)).toBeUndefined();
   });
 });
+
+describe('getKeywordContext with extensions', () => {
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: { blocks: [{ keyword: 'mine', parameters: 'none' }, { keyword: 'bind', parameters: 'none' }] },
+    typeCheck: { mine: () => [], bind: () => [] },
+    clientGenerator: { mine: async () => undefined, bind: async () => undefined },
+    editor: { keywords: [{ keyword: 'bind', context: 'binding' }] }
+  }]);
+
+  it('proposes the keywords of the blocks an extension declares in the content, and the ones it gives for the bindings of a tag', () => {
+    const content = getKeywordContext('<p></p>\n@', 9, registry);
+    const binding = getKeywordContext('<p @', 4, registry);
+
+    expect(content?.extensions).toEqual([{ extension: 'x', keyword: 'mine', context: 'content' }]);
+    expect(binding?.extensions).toEqual([{ extension: 'x', keyword: 'bind', context: 'binding' }]);
+  });
+
+  it('proposes none for an extension without keywords, nor without extensions', () => {
+    expect(getKeywordContext('<p></p>\n@', 9, createRegistry([{ name: 'y', apiVersion: 1 }]))).toEqual({ keywords: expect.any(Array), span: { start: 8, end: 9 } });
+    expect(getKeywordContext('<p></p>\n@', 9)?.extensions).toBeUndefined();
+  });
+});
+
+describe('getKeywordContext in a block of an extension holding only its branches', () => {
+  const noop = () => [];
+  const registry = createRegistry([{
+    name: 'x',
+    apiVersion: 1,
+    lexer: {
+      blocks: [
+        { keyword: 'pick', body: 'branches', branches: [{ keyword: 'case', parameters: 'required', repeatable: true }, { keyword: 'few' }, { keyword: 'rest', required: true }] },
+        { keyword: 'choose', body: 'branches', branches: [{ keyword: 'rest', required: true }] },
+        { keyword: 'alone', body: 'branches', branches: [{ keyword: 'final', kind: 'closing' }] },
+        { keyword: 'tail', branches: [{ keyword: 'end' }] }
+      ]
+    },
+    typeCheck: { pick: noop, choose: noop, alone: noop, tail: noop },
+    clientGenerator: { pick: async () => undefined, choose: async () => undefined, alone: async () => undefined, tail: async () => undefined },
+    editor: { keywords: [{ keyword: 'few', context: { inside: 'pick' }, detail: 'A few' }] }
+  }]);
+  const keywordsOf = (template: string) => {
+    const context = getKeywordContext(template, template.length, registry);
+    return context && { keywords: context.keywords, extensions: context.extensions?.map(({ keyword }) => keyword) };
+  };
+
+  it('proposes the branches the block declares, the case of the compiler among them, and no other keyword', () => {
+    expect(keywordsOf('@pick (n) {\n  @')).toEqual({ keywords: ['case'], extensions: ['few', 'rest'] });
+    expect(keywordsOf('@choose (n) {\n  @')).toEqual({ keywords: [], extensions: ['rest'] });
+    expect(keywordsOf('<p>@pick (n) { @case (1) { x } @')).toEqual({ keywords: ['case'], extensions: ['few', 'rest'] });
+  });
+
+  it('does not propose the branches written, but for the ones that repeat, nor the ones written inside another branch', () => {
+    expect(keywordsOf('@pick (n) { @few { } @case (1) { @if (a) { } } @')).toEqual({ keywords: ['case'], extensions: ['rest'] });
+    expect(keywordsOf('@pick (n) { @few { @rest { } } @')).toEqual({ keywords: ['case'], extensions: ['rest'] });
+    expect(keywordsOf('@choose (n) { @rest { } @')).toBeUndefined();
+    // A branch keeps its own kind, which is the one written
+    expect(keywordsOf('@alone (n) { @')).toEqual({ keywords: [], extensions: ['final'] });
+    expect(keywordsOf('@alone (n) { @final { } @')).toBeUndefined();
+  });
+
+  it('proposes the keywords of the content in the content of a branch, and after a block the extension declares', () => {
+    expect(getKeywordContext('@pick (n) { @rest { @', 21, registry)?.keywords).toContain('if');
+    expect(getKeywordContext('@pick (n) { @few { x } @', 24, registry)?.extensions?.map(({ keyword }) => keyword)).toEqual(['rest']);
+    expect(getKeywordContext('@tail (n) { } @', 15, registry)?.extensions?.map(({ keyword }) => keyword)).toEqual(['pick', 'choose', 'alone', 'tail', 'end']);
+    expect(getKeywordContext('@pick (n) { @rest { } }\n@', 25, registry)?.extensions?.map(({ keyword }) => keyword)).toEqual(['pick', 'choose', 'alone', 'tail']);
+  });
+
+  it('proposes nothing in a block of a registry holding no extension', () => {
+    expect(getKeywordContext('@pick (n) { @', 13)).toBeUndefined();
+  });
+});
+

@@ -1,8 +1,7 @@
-import { CustomElement, Query, WebComponent } from '@xaendar/core';
-import { signal } from '@xaendar/core/signals';
-import type { QuerySignal } from '@xaendar/core/signals';
-import { FormFieldDirective } from '@xaendar/forms';
+import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/core';
 import type { FormError } from '@xaendar/forms';
+import { FormFieldDirective } from '@xaendar/forms';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * A native form holding a component and a native field: the browser reads their values, checks their validity and

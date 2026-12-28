@@ -229,4 +229,86 @@ describe('ComponentOutlet', () => {
     expect(() => directive.onDestroy()).not.toThrow();
     expect(refs).toHaveLength(0);
   });
+
+  describe('keepAlive', () => {
+    /**
+     * Mounts what the spy of `createComponent` created, as `createComponent` does.
+     *
+     * @param inputs - The inputs of the directive.
+     */
+    function mount(inputs: Record<string, unknown>) {
+      const applied = apply(Object.assign({ component: FirstComponent, keepAlive: true }, inputs));
+      applied.createComponent.mockImplementation((_component, options) => {
+        const ref = { element: document.createElement('span'), destroy: vi.fn() };
+        applied.refs.push(ref);
+        ((options as { target?: Element }).target ?? applied.element).append(ref.element);
+
+        return ref as never;
+      });
+      document.body.append(applied.element);
+      applied.directive.onInit();
+
+      return applied;
+    }
+
+    it('keeps the component left, and shows it again with its scroll when its class comes back', async () => {
+      const { directive, element, createComponent, refs } = mount({});
+      const first = refs[0].element;
+      first.scrollTop = 40;
+
+      setInput(directive, 'component', SecondComponent);
+      await flush();
+      expect([...element.children]).toEqual([refs[1].element]);
+      first.scrollTop = 0;
+
+      setInput(directive, 'component', FirstComponent);
+      await flush();
+      expect([...element.children]).toEqual([first]);
+      expect(first.scrollTop).toBe(40);
+      expect(createComponent).toHaveBeenCalledTimes(2);
+      expect(refs[0].destroy).not.toHaveBeenCalled();
+      expect(refs[1].destroy).not.toHaveBeenCalled();
+    });
+
+    it('keeps it without a class too, giving it back to the target of its options', async () => {
+      const target = document.createElement('section');
+      const { directive, refs } = mount({ options: { target } });
+      setInput(directive, 'component', null);
+      await flush();
+      expect(target.childNodes).toHaveLength(0);
+
+      setInput(directive, 'component', FirstComponent);
+      await flush();
+      expect([...target.children]).toEqual([refs[0].element]);
+    });
+
+    it('destroys the components kept when the options change and with the directive', async () => {
+      const { directive, refs } = mount({});
+      setInput(directive, 'component', SecondComponent);
+      await flush();
+      setInput(directive, 'options', {});
+      await flush();
+      expect(refs.map(({ destroy }) => destroy.mock.calls.length)).toEqual([1, 1, 0]);
+
+      setInput(directive, 'component', FirstComponent);
+      await flush();
+      directive.onDestroy();
+      expect(refs.map(({ destroy }) => destroy.mock.calls.length)).toEqual([1, 1, 1, 1]);
+    });
+
+    it('destroys the components kept once it is turned off, the one shown staying', async () => {
+      const { directive, element, refs } = mount({});
+      setInput(directive, 'component', SecondComponent);
+      await flush();
+      setInput(directive, 'keepAlive', false);
+      await flush();
+      expect(refs[0].destroy).toHaveBeenCalledOnce();
+      expect(refs[1].destroy).not.toHaveBeenCalled();
+
+      setInput(directive, 'keepAlive', true);
+      await flush();
+      expect([...element.children]).toEqual([refs[1].element]);
+      expect(refs).toHaveLength(2);
+    });
+  });
 });

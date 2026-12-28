@@ -1,5 +1,5 @@
+import type { _NODE as NODE } from '@xaendar/reactivity';
 import type { MODEL_CHANGE, MODEL_HOST } from '../../signals/model/model-instance.symbol';
-import type { NODE } from '../../signals/node/node.symbol';
 import type { ModelSignal } from '../../signals/types/model-signal.type';
 import type { EventHost } from '../event/event-host.type';
 import type { ModelChange } from './model-change.type';

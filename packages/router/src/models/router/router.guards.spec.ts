@@ -187,9 +187,38 @@ describe('Router guards', () => {
       expect(calls).toEqual(['admin', 'users']);
       calls.length = 0;
       await router.navigate('/admin/users/2');
-      expect(calls).toEqual([]);
+      expect(calls).toEqual(['users']);
+      calls.length = 0;
       expect(await router.navigate('/admin/logs')).toBe('blocked');
       expect(calls).toEqual(['logs']);
+    });
+
+    it('calls the guards of a route shown again with other parameters, and of the routes below it', async () => {
+      const calls: string[] = [];
+      const guard = (name: string): CanActivate => ({ params }) => (calls.push(name), params.id !== '3');
+      const leave = vi.fn<CanDeactivate>(() => true);
+      const router = await start([{ path: 'org', component: AdminPage, canActivate: [guard('org')], children: [
+        { path: ':id', component: UserPage, canActivate: [guard('id')], canDeactivate: [leave], children: [
+          { path: 'posts', component: UserPage, canActivate: [guard('posts')] }
+        ] }
+      ] }], '/org/1/posts');
+      const views = router[VIEWS]();
+      calls.length = 0;
+      expect(await router.navigate('/org/2/posts')).toBe('done');
+      expect(calls).toEqual(['id', 'posts']);
+      expect(router[VIEWS]()).toEqual(views);
+      expect(await router.navigate('/org/3/posts')).toBe('blocked');
+      expect(router.path()).toBe('/org/2/posts');
+      expect(leave).not.toHaveBeenCalled();
+    });
+
+    it('calls the guards, and the preloads, of a route shown again whose ** matches another rest', async () => {
+      const guard = vi.fn<CanActivate>(({ params }) => params['**'] !== 'secret');
+      const router = await start([{ path: 'docs/**', component: UserPage, canActivate: [guard], preload: { page: ({ params }) => params['**'] } }], '/docs/a');
+      expect(await router.navigate('/docs/a/b')).toBe('done');
+      expect(router.preloaded()).toEqual({ page: 'a/b' });
+      expect(await router.navigate('/docs/secret')).toBe('blocked');
+      expect(guard).toHaveBeenCalledTimes(3);
     });
 
     it('calls no guard for a change of the query or the fragment', async () => {

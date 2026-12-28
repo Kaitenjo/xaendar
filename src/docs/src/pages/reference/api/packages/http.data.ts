@@ -14,16 +14,17 @@ export const HTTP_API: ApiPackage = {
 function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<Value>): Resource<Value | undefined>;`,
       members: [
         { name: 'request', group: 'parameters', signature: 'request: () => string | HttpRequest | undefined', snippets: [SEARCH] },
-        { name: 'owner', group: 'options', signature: 'readonly owner?: ResourceOwner' },
+        { name: 'owner', group: 'options', signature: 'readonly owner?: EffectOwner' },
         { name: 'defaultValue', group: 'options', signature: 'readonly defaultValue?: NoInfer<Value>' },
         { name: 'parse', group: 'options', signature: 'readonly parse?: (response: Response) => Value | PromiseLike<Value>' },
-        { name: 'transfer', group: 'options', signature: 'readonly transfer?: boolean' }
+        { name: 'transfer', group: 'options', signature: 'readonly transfer?: boolean' },
+        { name: 'stream', group: 'options', signature: 'readonly stream?: boolean' }
       ],
       usage: [
         { key: 'component', snippets: [USER_CARD, 'api/http/user-card.xd.component.html'] },
         { key: 'server' }
       ],
-      guides: ['patterns/async-data', 'templates/await']
+      guides: ['patterns/async-data', 'templates/await', 'tools/ssr/streaming']
     },
     {
       name: 'HttpClient',
@@ -138,10 +139,11 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       name: 'HttpResourceOptions',
       kind: 'type',
       signature: `type HttpResourceOptions<Value> = {
-  readonly owner?: ResourceOwner;
+  readonly owner?: EffectOwner;
   readonly defaultValue?: NoInfer<Value>;
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   readonly transfer?: boolean;
+  readonly stream?: boolean;
 };`,
       guides: ['patterns/async-data']
     },

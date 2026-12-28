@@ -1,6 +1,6 @@
+import { untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
-import { untracked } from '../../signals';
-import { _bindSite } from '../../signals/effect/effect';
+import { _bindSite } from '../../signals/binding/binding';
 import type { _Context } from '../../types/context.type';
 import type { ForConfig } from '../../types/for-config.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
@@ -13,6 +13,7 @@ import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { _creatingRow } from '../portable/portable.util';
+import { _rowsObserver } from '../rows-observer/rows-observer.util';
 
 /**
  * The block a `@for` opened, read by its first run, which adopts the items of the server (see `renderItems`).
@@ -107,13 +108,7 @@ export function _runFor(context: _Context, _target: unknown, config: ForConfig):
   let value = config.items.call(component, context);
   let items = _forItems(value);
   for (let renders = 1; ; renders++) {
-    // The track expression reads the item, the index and the implicit variables as the body does: as values
-    const count = items.length;
-    const newKeys = new Array<string | number>(count);
-    for (let i = 0; i < count; i++) {
-      newKeys[i] = config.track.call(component, context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
-    }
-
+    const newKeys = readKeys(config, context, items);
     const rendered = items;
     untracked(() => context[container + CONTENT] ? updateItems(context, config, container, rendered, newKeys) : renderItems(context, config, container, rendered, newKeys));
     /*
@@ -132,10 +127,38 @@ export function _runFor(context: _Context, _target: unknown, config: ForConfig):
       return;
     }
 
+    /*
+      Items built at each read (a method returning new objects) differ from the ones rendered though nothing changed: they
+      differ from the ones of another read as well. Their keys tell then whether there is something to render: without
+      this check such a @for would render until it throws
+    */
+    if (sameItems(newKeys, readKeys(config, context, items)) && !sameItems(items, _forItems(untracked(() => config.items.call(component, context))))) {
+      return;
+    }
+
     if (renders === MAX_BLOCK_RENDERS) {
       throw new Error(DEV_MODE ? `A @for rendered ${MAX_BLOCK_RENDERS} times in a row: its rows keep changing its items` : '@for: endless renders');
     }
   }
+}
+
+/**
+ * Reads the key of each item. The track expression reads the item, the index and the implicit variables as the body does:
+ * as values.
+ *
+ * @param config - The `@for`.
+ * @param context - The context holding it.
+ * @param items - The items.
+ * @returns The keys.
+ */
+function readKeys(config: ForConfig, context: _Context, items: readonly unknown[]): Array<string | number> {
+  const count = items.length;
+  const keys = new Array<string | number>(count);
+  for (let i = 0; i < count; i++) {
+    keys[i] = config.track.call(context[COMPONENT], context, items[i], i, i === 0, i === count - 1, i % 2 === 0, i % 2 !== 0, count);
+  }
+
+  return keys;
 }
 
 /**
@@ -244,6 +267,12 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
   const parentNode = blockParent(position) as HTMLElement;
   const { variables } = config;
   const shownKeys = parentContext[container + KEYS] as Array<string | number> | null;
+  const observer = _rowsObserver(parentNode);
+  // Told while every row is still where it was: the same keys destroy, create and move none
+  if (observer && !(shownKeys && sameItems(shownKeys, newKeys))) {
+    observer.rowsChange(false);
+  }
+
   // The @empty shown: its scope is in place of the rows
   if (!shownKeys) {
     if (!items.length) {
