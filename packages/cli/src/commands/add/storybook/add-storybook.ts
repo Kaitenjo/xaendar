@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-import { resolveConfig } from 'vite';
 import { addPackages, createProjectWriter, pinPackages } from '../../../utils/project-writer/project-writer.utils';
 import { enterProject, readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { storybookMainTs } from '../templates/storybook-main-ts/storybook-main-ts';
@@ -40,6 +39,8 @@ export async function addStorybook(): Promise<void> {
     process.exit(1);
   }
 
+  // Imported here alone: the other packages xd add sets up need no Vite
+  const { resolveConfig } = await import('vite');
   const { root } = await resolveConfig({}, 'build');
   const toPath = (path: string): string => relative(dir, path).split(sep).join('/');
   const writer = createProjectWriter(dir);

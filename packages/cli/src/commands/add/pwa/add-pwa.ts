@@ -1,6 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { resolveConfig } from 'vite';
 import type { XaendarConfig } from '../../../types/xaendar-config.type';
 import { toJson } from '../../../utils/library/library.utils';
 import { addPackages, createProjectWriter, pinPackages } from '../../../utils/project-writer/project-writer.utils';
@@ -35,6 +34,8 @@ export async function addPwa(): Promise<void> {
     process.exit(1);
   }
 
+  // Imported here alone: the other packages xd add sets up need no Vite
+  const { resolveConfig } = await import('vite');
   const { root, publicDir } = await resolveConfig({}, 'build');
   const { name = 'app' }: { name?: string } = JSON.parse(readFileSync(resolve(project.dir, 'package.json'), 'utf-8'));
   const writer = createProjectWriter(project.dir);

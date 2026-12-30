@@ -1,4 +1,3 @@
-import { findCompilerExtensionEntry, importExtensionModule } from '@xaendar/compiler';
 import type { I18nTools } from '../../types/i18n-tools.type';
 
 /**
@@ -30,6 +29,8 @@ export class I18nCommandError extends Error {
  * @throws An {@link I18nCommandError} when the package is not installed or its module cannot be imported.
  */
 export async function loadI18nTools(dir: string): Promise<I18nTools> {
+  // Imported here alone: `xd new` and `xd generate` read this module too, and need no compiler
+  const { findCompilerExtensionEntry, importExtensionModule } = await import('@xaendar/compiler');
   let entry: ReturnType<typeof findCompilerExtensionEntry>;
   try {
     entry = findCompilerExtensionEntry(dir, '@xaendar/i18n');

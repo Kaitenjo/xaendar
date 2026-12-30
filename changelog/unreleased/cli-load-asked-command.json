@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["cli"],
+  "en": "`xd` starts sooner and with less memory: it loads only the command asked, not the tools of all of them. `xd --version`, `xd new` and `xd generate` no longer wait for Vite and Vitest.",
+  "it": "`xd` parte prima e usa meno memoria: carica solo il comando richiesto, non gli strumenti di tutti. `xd --version`, `xd new` e `xd generate` non aspettano più Vite e Vitest."
+}
