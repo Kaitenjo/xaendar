@@ -83,9 +83,9 @@ describe('fillPageTemplate()', () => {
     expect(fillPageTemplate(template, OUTLET, { html, title: 'Shop' })).toBe(`<html><head><title>Shop</title></head><body>${html}</body></html>`);
   });
 
-  it('writes the title before the end of the head when the template has none, nowhere without a head', () => {
+  it('writes the title before the end of the head when the template has none, first without a head', () => {
     expect(fillPageTemplate(`<html><head></HEAD ><body>${OUTLET}</body></html>`, OUTLET, { html: '', title: 'Shop' })).toBe('<html><head><title>Shop</title></HEAD ><body></body></html>');
-    expect(fillPageTemplate(OUTLET, OUTLET, { html: 'x', title: 'Shop' })).toBe('x');
+    expect(fillPageTemplate(OUTLET, OUTLET, { html: 'x', title: 'Shop' })).toBe('<title>Shop</title>x');
   });
 });
 
@@ -119,8 +119,8 @@ describe('fillPageTemplate() head', () => {
       .toBe(`<html dir="rtl" class="a"><head></head><body></body></html>`);
   });
 
-  it('leaves a template without html element as it is', () => {
-    expect(fillPageTemplate(`<p>${OUTLET}</p>`, OUTLET, { html: 'x', lang: 'it', links: [{ rel: 'canonical', href: '/a' }] })).toBe('<p>x</p>');
+  it('writes no lang into a template without html element', () => {
+    expect(fillPageTemplate(`<p>${OUTLET}</p>`, OUTLET, { html: 'x', lang: 'it', links: [{ rel: 'canonical', href: '/a' }] })).toBe('<link rel="canonical" href="/a"><p>x</p>');
   });
 
   it('replaces the links and metas with the same keys, removes the others with them and adds the rest before the end of the head', () => {
@@ -178,9 +178,24 @@ describe('fillPageTemplate() head', () => {
         + `<link rel="canonical" href="/a"><meta name="description" content="d"></head><body><link rel="canonical" href="/b"></body></html>`);
   });
 
-  it('writes the links and metas left nowhere without a head, and ignores a link without rel', () => {
+  it('writes the links and metas left after the last element of the head when the template leaves out </head>, before the first one of the body', () => {
+    const page = { html: '', title: 'New', links: [{ rel: 'canonical', href: '/a' }], meta: [{ name: 'description', content: 'D' }], jsonLd: [{ name: 'N' }] };
+    const added = '<link rel="canonical" href="/a"><meta name="description" content="D"><script type="application/ld+json">{"name":"N"}</script>';
+    const start = '<!doctype html><html lang="en"><meta charset="utf-8"><title>';
+    expect(fillPageTemplate(`${start}Old</title>\n<body>${OUTLET}</body></html>`, OUTLET, page)).toBe(`${start}New</title>${added}\n<body></body></html>`);
+    expect(fillPageTemplate(`${start}Old</title><script src="/a.js"></script >\n text <div>${OUTLET}</div><link rel="canonical" href="/body">`, OUTLET, page))
+      .toBe(`${start}New</title><script src="/a.js"></script >${added}\n text <div></div><link rel="canonical" href="/body">`);
+    expect(fillPageTemplate(`<!doctype html><body>${OUTLET}`, OUTLET, { ...page, links: [], meta: [], jsonLd: [] })).toBe('<!doctype html><title>New</title><body>');
+  });
+
+  it('writes the head before the page when nothing opens the body before it, not after the scripts the template holds after it', () => {
+    expect(fillPageTemplate(`<!doctype html><title>Old</title>${OUTLET}<script src="/a.js"></script>`, OUTLET, { html: '<x-page></x-page>', title: 'New', links: [{ rel: 'canonical', href: '/a' }] }))
+      .toBe('<!doctype html><title>New</title><link rel="canonical" href="/a"><x-page></x-page><script src="/a.js"></script>');
+  });
+
+  it('ignores a link without rel', () => {
     expect(fillPageTemplate(`<link href="/x">${OUTLET}`, OUTLET, { html: '', links: [{ rel: 'canonical', href: '/a' }], meta: [] }))
-      .toBe('<link href="/x">');
+      .toBe('<link href="/x"><link rel="canonical" href="/a">');
   });
 
   it('writes into the real end of the head, never into a script, a comment or a noscript', () => {
@@ -192,12 +207,12 @@ describe('fillPageTemplate() head', () => {
       .toBe('<html><head><script>"</head>"</script><title>B</title></head><body></body></html>');
   });
 
-  it('writes nothing past a comment left open, and a title without end tag up to the end', () => {
-    expect(fillPageTemplate(`<html><head><meta charset="utf-8">${OUTLET}<!-- open`, OUTLET, { html: 'x', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
-      .toBe('<html><head><meta charset="utf-8">x<!-- open');
-    expect(fillPageTemplate(`<html><head>${OUTLET}<title>A`, OUTLET, { html: '', title: 'B' })).toBe('<html><head><title>B</title>');
+  it('writes before a comment left open, and a title without end tag up to the end', () => {
+    expect(fillPageTemplate(`<html><head><meta charset="utf-8"><!-- open ${OUTLET}`, OUTLET, { html: 'x', title: 'B', links: [{ rel: 'canonical', href: '/a' }] }))
+      .toBe('<html><head><meta charset="utf-8"><title>B</title><link rel="canonical" href="/a"><!-- open x');
+    expect(fillPageTemplate(`<html><head><title>A${OUTLET}`, OUTLET, { html: 'x', title: 'B' })).toBe('<html><head><title>B</title>x');
     expect(fillPageTemplate(`<html><head><meta name="description" content="Old"><body><meta name="description" content="Body">${OUTLET}`, OUTLET, { html: '', meta: [{ name: 'description', content: 'New' }, { name: 'author', content: 'A' }] }))
-      .toBe('<html><head><meta name="description" content="New"><body><meta name="description" content="Body">');
+      .toBe('<html><head><meta name="description" content="New"><meta name="author" content="A"><body><meta name="description" content="Body">');
   });
 
   it('leaves out what data hold as null, with the link or the meta it is the value of', () => {
@@ -278,10 +293,10 @@ describe('streamPageTemplate()', () => {
 
   it('never takes for the end of the body the one a script or a comment holds, and leaves in place what follows it', async () => {
     const open = '<body><!--xd-ssr--><script>write("</body>")</script><!-- </body> -->';
-    expect(await readAll(streamPageTemplate(open, '<!--xd-ssr-->', page(['one'])))).toEqual([open.replace('<!--xd-ssr-->', () => '<x-page>$&</x-page>'), 'one', '']);
-    expect(await readAll(streamPageTemplate('<!--xd-ssr--></body>', '<!--xd-ssr-->', page(['one'])))).toEqual(['<x-page>$&</x-page>', 'one', '</body>']);
+    expect(await readAll(streamPageTemplate(open, '<!--xd-ssr-->', page(['one'])))).toEqual([`<title>Page</title>${open.replace('<!--xd-ssr-->', () => '<x-page>$&</x-page>')}`, 'one', '']);
+    expect(await readAll(streamPageTemplate('<!--xd-ssr--></body>', '<!--xd-ssr-->', page(['one'])))).toEqual(['<title>Page</title><x-page>$&</x-page>', 'one', '</body>']);
     expect(await readAll(streamPageTemplate('<body><!--xd-ssr--></body><script type="module">a()</script><script type="module" src="/b.js"></script></html>', '<!--xd-ssr-->', page(['one'])))).toEqual([
-      '<body><x-page>$&</x-page><script async type="module">a()</script><script async type="module" src="/b.js"></script>',
+      '<title>Page</title><body><x-page>$&</x-page><script async type="module">a()</script><script async type="module" src="/b.js"></script>',
       'one',
       '</body><link rel="modulepreload" href="/b.js"></html>'
     ]);
@@ -309,7 +324,7 @@ describe('streamPageTemplate()', () => {
   });
 
   it('takes a script left open up to the end of the template', async () => {
-    expect(await readAll(streamPageTemplate('<!--xd-ssr--><script type="module">start()', '<!--xd-ssr-->', page([])))).toEqual(['<x-page>$&</x-page><script async type="module">start()', '']);
+    expect(await readAll(streamPageTemplate('<!--xd-ssr--><script type="module">start()', '<!--xd-ssr-->', page([])))).toEqual(['<title>Page</title><x-page>$&</x-page><script async type="module">start()', '']);
   });
 
   it('ends the rendering of the page once cancelled', async () => {

@@ -174,6 +174,12 @@ type Edit = {
 };
 
 /**
+ * The elements a browser reads into the head of a page without `</head>`, with the ones around it: the first other one
+ * opens the body.
+ */
+const HEAD_ELEMENTS = new Set(['!doctype', 'html', 'head', 'base', 'link', 'meta', 'noscript', 'script', 'style', 'title']);
+
+/**
  * The end tag of the head, at the index it is looked for: `</head` followed by whitespace, `/` or `>`.
  */
 const HEAD_END_TAG = /<\/head[\s/>]/iy;
@@ -245,14 +251,14 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
 }
 
 /**
- * Writes a page into the template of the application: its title in place of the first `<title>` of the template (or
- * before the end of its head when it has none, left as it is without a head), its language as the `lang` of the
- * `<html>`, its links and metas in place of the ones of the template with the same keys (`rel` and `hreflang`, `name`,
- * `property`) or before the end of its head, then its HTML in place of the outlet. The head is written first, so that
- * an element of the page (the `<title>` of an SVG) is never taken for one of the document, its elements are read as the
- * HTML parser reads them (see {@link scanElements}), and the HTML is inserted as it is, whatever `$` patterns it holds.
- * Throws when the template holds no outlet, removed with its comments by an HTML minifier for example: the page would be
- * written nowhere, without notice.
+ * Writes a page into the template of the application: its title in place of the first `<title>` of the template (or at
+ * the end of its head when it has none), its language as the `lang` of the `<html>`, its links and metas in place of the
+ * ones of the template with the same keys (`rel` and `hreflang`, `name`, `property`) or at the end of its head, which is
+ * after its last element when the template leaves out `</head>`, and its HTML in place of the outlet. The head is looked
+ * for before the outlet, so that an element of the page (the `<title>` of an SVG) is never taken for one of the document,
+ * its elements are read as the HTML parser reads them (see {@link scanElements}), and the HTML is inserted as it is,
+ * whatever `$` patterns it holds. Throws when the template holds no outlet, removed with its comments by an HTML
+ * minifier for example: the page would be written nowhere, without notice.
  *
  * @param template - The HTML of the template, `index.html` once built.
  * @param outlet - The comment the page is written in place of (`<!--xd-ssr-->`).
@@ -260,20 +266,22 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
  * @returns The HTML of the document.
  */
 export function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string {
-  if (!template.includes(outlet)) {
+  const index = template.indexOf(outlet);
+  if (index === -1) {
     throw new Error(`The template of the page holds no ${outlet}: write it where the page renders its root component, and keep the comments of the page if it is minified`);
   }
 
-  let document = template;
+  // The page opens the body: a head without `</head>` ends before it, whatever element the template holds after it
+  let start = template.slice(0, index);
   if (page.title != null) {
-    document = writeTitle(document, `<title>${escapeText(page.title)}</title>`);
+    start = writeTitle(start, `<title>${escapeText(page.title)}</title>`);
   }
 
   if (page.lang != null || page.dir != null || page.links?.length || page.meta?.length || page.jsonLd) {
-    document = writeHead(document, page);
+    start = writeHead(start, page);
   }
 
-  return document.replace(outlet, () => page.html);
+  return `${start}${page.html}${template.slice(index + outlet.length)}`;
 }
 
 /**
@@ -357,12 +365,13 @@ function takeModuleScripts(template: string): { readonly document: string, reado
   let bodyLength = -1;
   let scripts = '';
   let from = 0;
-  for (const { name, attributes, start, end, text } of elements) {
+  for (const element of elements) {
+    const { name, attributes, start } = element;
     if (name !== 'script' || attributes.get('type')?.value.trim().toLowerCase() !== 'module' || attributes.has('async') || attributes.has('defer')) {
       continue;
     }
 
-    const close = template.indexOf('>', end + text!.length) + 1 || template.length;
+    const close = closeOf(template, element);
     const preload = attributes.has('src')
       ? `<link rel="modulepreload" href="${attributes.get('src')!.value.replaceAll('"', '&quot;')}"${PRELOAD_ATTRIBUTES.map(attribute => attributes.has(attribute) ? ` ${template.slice(attributes.get(attribute)!.start, attributes.get(attribute)!.end)}` : '').join('')}>`
       : '';
@@ -401,9 +410,9 @@ function findBodyEnd(template: string, elements: readonly ScannedElement[]): num
 
 /**
  * Writes the language, the links and the metas of a page into a template (see {@link fillPageTemplate}): the elements
- * of its head are the ones before its `<body>`. Each link or meta of the page takes the place of the first element of
- * the template with its key not taken yet, the others with that key being removed; the ones left are written before
- * `</head>`, or nowhere without a head.
+ * of its head are the ones {@link readHead} gives. Each link or meta of the page takes the place of the first element of
+ * the template with its key not taken yet, the others with that key being removed; the ones left are written at the end
+ * of the head.
  *
  * @param template - The template.
  * @param page - The page.
@@ -462,8 +471,7 @@ function writeHead(template: string, page: RenderedPage): string {
     // the structured data of the template is the one of another page: all of it goes, its end tags included
     for (const element of head) {
       if (element.name === 'script' && element.attributes.get('type')?.value.trim().toLowerCase() === JSON_LD) {
-        const close = template.indexOf('>', element.end + element.text!.length);
-        edits.push({ start: element.start, end: close === -1 ? template.length : close + 1, text: '' });
+        edits.push({ start: element.start, end: closeOf(template, element), text: '' });
       }
     }
 
@@ -476,7 +484,7 @@ function writeHead(template: string, page: RenderedPage): string {
     }
   }
 
-  if (added.length && headEnd !== -1) {
+  if (added.length) {
     edits.push({ start: headEnd, end: headEnd, text: added.join('') });
   }
 
@@ -490,8 +498,7 @@ function writeHead(template: string, page: RenderedPage): string {
 }
 
 /**
- * Writes the title of a page into a template, in place of the `<title>` of its head, else before its `</head>`, else
- * nowhere.
+ * Writes the title of a page into a template, in place of the `<title>` of its head, else at the end of its head.
  *
  * @param template - The template.
  * @param title - The `<title>` element of the page.
@@ -501,21 +508,20 @@ function writeTitle(template: string, title: string): string {
   const { head, end } = readHead(template);
   const element = head.find(candidate => candidate.name === 'title');
   if (element) {
-    // Its text runs up to its end tag, or to the end of the template without one
-    const close = template.indexOf('>', element.end + element.text!.length);
-    return `${template.slice(0, element.start)}${title}${template.slice(close === -1 ? template.length : close + 1)}`;
+    return `${template.slice(0, element.start)}${title}${template.slice(closeOf(template, element))}`;
   }
 
-  return end === -1 ? template : `${template.slice(0, end)}${title}${template.slice(end)}`;
+  return `${template.slice(0, end)}${title}${template.slice(end)}`;
 }
 
 /**
  * Reads the head of a template as a browser running scripts parses it (a `<noscript>` holding text, see
- * {@link scanElements}): its elements, the ones before its `</head>` (else before its `<body>`, else all), and the index
- * of that end tag, looked for between the elements only, never in a comment or in the text of a `<script>`.
+ * {@link scanElements}): its elements, the ones before its `</head>`, and the index of that end tag, looked for between
+ * the elements only, never in a comment or in the text of a `<script>`. Without the end tag, which HTML lets a page
+ * leave out, the head holds the elements before the first one of the body, and ends after the last of them.
  *
  * @param template - The template.
- * @returns The elements of the head and the index of its end tag, `-1` without one.
+ * @returns The elements of the head, with the doctype and the `<html>`, and the index of its end.
  */
 function readHead(template: string): { readonly head: readonly ScannedElement[], readonly end: number } {
   const elements = scanElements(template, { scripting: true });
@@ -527,8 +533,22 @@ function readHead(template: string): { readonly head: readonly ScannedElement[],
     }
   }
 
-  const body = elements.findIndex(element => element.name === 'body');
-  return { head: body === -1 ? elements : elements.slice(0, body), end: -1 };
+  const body = elements.findIndex(element => !HEAD_ELEMENTS.has(element.name));
+  const head = body === -1 ? elements : elements.slice(0, body);
+  const last = head[head.length - 1];
+  return { head, end: last ? closeOf(template, last) : 0 };
+}
+
+/**
+ * Gives the index after an element of the head: after its end tag for one holding text, whose text runs up to the end of
+ * the template without one, else after its start tag.
+ *
+ * @param template - The template.
+ * @param element - The element.
+ * @returns The index.
+ */
+function closeOf(template: string, { end, text }: ScannedElement): number {
+  return text === undefined ? end : template.indexOf('>', end + text.length) + 1 || template.length;
 }
 
 /**

@@ -408,9 +408,9 @@ describe('prerenderCommand()', () => {
       await prerenderCommand().parseAsync([], { from: 'user' });
 
       const read = (...path: string[]) => readFileSync(join(projectDir, 'dist', 'client', ...path), 'utf-8');
-      expect(read('index.html')).toBe('<body><app-root>/</app-root></body>');
-      expect(read('users', 'a b', 'index.html')).toBe('<body><app-root>/users/a%20b</app-root></body>');
-      expect(read('users', '1', 'index.html')).toBe('<body><app-root>/users/1</app-root></body>');
+      expect(read('index.html')).toBe('<title>/</title><body><app-root>/</app-root></body>');
+      expect(read('users', 'a b', 'index.html')).toBe('<title>/users/a%20b</title><body><app-root>/users/a%20b</app-root></body>');
+      expect(read('users', '1', 'index.html')).toBe('<title>/users/1</title><body><app-root>/users/1</app-root></body>');
       expect(read('old', 'index.html')).toContain('<meta http-equiv="refresh" content="0; url=/about">');
       expect(read('404.html')).toBe('<body><missing-page></missing-page></body>');
       expect(existsSync(join(projectDir, 'dist', 'client', 'posts'))).toBe(false);
