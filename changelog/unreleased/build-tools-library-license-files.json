@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "cli"
+  ],
+  "en": "The package of a library built by `xd build` holds its license whatever its name (`LICENSE.txt`, `LICENCE`, `LICENSE-MIT`, `COPYING.LESSER`), its `NOTICE` and its changelog too, and a library without a license takes the one of the workspace: only `README.md`, `LICENSE` and `LICENSE.md` were copied.",
+  "it": "Il pacchetto di una libreria compilata da `xd build` contiene la sua licenza qualunque ne sia il nome (`LICENSE.txt`, `LICENCE`, `LICENSE-MIT`, `COPYING.LESSER`), e anche il suo `NOTICE` e il suo changelog; una libreria senza licenza prende quella del workspace. Venivano copiati solo `README.md`, `LICENSE` e `LICENSE.md`."
+}

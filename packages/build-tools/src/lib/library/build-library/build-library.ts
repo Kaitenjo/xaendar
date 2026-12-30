@@ -1,7 +1,6 @@
 import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
-import { existsSync } from 'node:fs';
-import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
@@ -17,13 +16,9 @@ import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes }
 import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
+import { copyLibraryTexts } from '../library-texts/library-texts.utils';
 import { addTokensToElements, addTokensToPackageJson, LIBRARY_TOKENS, readLibraryTokens } from '../library-tokens/library-tokens.utils';
 import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
-
-/**
- * The files of the folder of a library copied into its package, when it has them.
- */
-const PACKAGE_FILES = ['README.md', 'LICENSE', 'LICENSE.md'];
 
 /**
  * The builds of libraries started, each one starting once the one before is over, whether it failed or not.
@@ -48,7 +43,8 @@ let queue: Promise<unknown> = Promise.resolve();
  * - `xaendar-manifest.json`, describing the components and the directives it exports (see `LibraryManifest`);
  * - with `tokens`, `tokens.css`, the design tokens of the library, which an application lists among its own;
  * - its `package.json` (see `createLibraryPackageJson`), its `workspace:` ranges written as versions (see
- *   `resolveWorkspaceRanges`; the ones left are a warning), and the `README.md` and the license of the library.
+ *   `resolveWorkspaceRanges`; the ones left are a warning), and the README, the license, the notices and the changelog of
+ *   the library (see `copyLibraryTexts`).
  *
  * Each library is compiled on its own: the components and the directives an earlier build registered, as another
  * library of the workspace compiled from its sources, are forgotten first, and so is the program type-checking its
@@ -142,12 +138,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   }
 
   await writeFile(`${outDir}/package.json`, `${JSON.stringify(result, null, 2)}\n`, 'utf-8');
-  for (let i = 0; i < PACKAGE_FILES.length; i++) {
-    const file = `${library.root}/${PACKAGE_FILES[i]}`;
-    if (existsSync(file)) {
-      await copyFile(file, `${outDir}/${PACKAGE_FILES[i]}`);
-    }
-  }
+  await copyLibraryTexts(library.root, process.cwd(), outDir);
 }
 
 /**

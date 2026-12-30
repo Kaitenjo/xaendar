@@ -16,7 +16,6 @@ vi.mock('node:fs', () => ({
 }));
 
 vi.mock('node:fs/promises', () => ({
-  copyFile: vi.fn(),
   readdir: vi.fn(),
   readFile: vi.fn(),
   writeFile: vi.fn()
@@ -76,6 +75,10 @@ vi.mock('../library-ranges/library-ranges.utils', () => ({
   resolveWorkspaceRanges: vi.fn(() => [])
 }));
 
+vi.mock('../library-texts/library-texts.utils', () => ({
+  copyLibraryTexts: vi.fn()
+}));
+
 vi.mock('../library-tokens/library-tokens.utils', () => ({
   LIBRARY_TOKENS: 'tokens.css',
   addTokensToElements: vi.fn(),
@@ -86,7 +89,7 @@ vi.mock('../library-tokens/library-tokens.utils', () => ({
 import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
-import { copyFile, readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
@@ -98,6 +101,7 @@ import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes }
 import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
+import { copyLibraryTexts } from '../library-texts/library-texts.utils';
 import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
 import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 import { buildLibrary } from './build-library';
@@ -145,11 +149,11 @@ beforeEach(() => {
   vi.mocked(createLibraryProgram).mockReturnValue(PROGRAM as never);
   vi.mocked(analyzeLibrary).mockResolvedValue(ANALYSIS as never);
   vi.mocked(createExternalMatcher).mockReturnValue(EXTERNAL);
-  vi.mocked(existsSync).mockImplementation(path => path === `${ROOT}/README.md`);
+  vi.mocked(existsSync).mockReturnValue(false);
 });
 
 describe('buildLibrary()', () => {
-  it('builds the library for the browser, emits its declarations, then writes its manifest, its package.json and its README', async () => {
+  it('builds the library for the browser, emits its declarations, then writes its manifest, its package.json and its texts', async () => {
     const plugins = [{ name: 'babel' }];
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', plugins, xaendarVersion: '1.2.0' });
@@ -170,7 +174,7 @@ describe('buildLibrary()', () => {
     expect(vi.mocked(createLibraryPackageJson).mock.calls[0][4]).toBe(xaendarPackages);
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/xaendar-manifest.json`, '{\n  "schemaVersion": 1\n}\n', 'utf-8');
     expect(writeFile).toHaveBeenCalledWith(`${OUT_DIR}/package.json`, '{\n  "name": "@acme/ui"\n}\n', 'utf-8');
-    expect(copyFile).toHaveBeenCalledExactlyOnceWith(`${ROOT}/README.md`, `${OUT_DIR}/README.md`);
+    expect(copyLibraryTexts).toHaveBeenCalledExactlyOnceWith(ROOT, WORKSPACE, OUT_DIR);
   });
 
   it('refuses a folder of the package the build would empty holding the library or the workspace, or outside the workspace', async () => {
