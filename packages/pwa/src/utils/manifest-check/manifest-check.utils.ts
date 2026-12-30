@@ -52,6 +52,11 @@ export function checkManifest(manifest: AppManifest, dir: string, path: string, 
   }
 
   for (const { src } of icons) {
+    if (!src) {
+      problems.push('one of its icons has no "src"');
+      continue;
+    }
+
     const file = findIcon(src, path, base);
     if (file !== undefined && !existsSync(join(dir, file))) {
       problems.push(`its icon "${src}" does not exist: add it to the public folder`);

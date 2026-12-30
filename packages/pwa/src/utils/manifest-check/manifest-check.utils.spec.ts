@@ -32,6 +32,7 @@ describe('checkManifest', () => {
       'it has no icon of 512x512 pixels',
       'its icon "gone.png" does not exist: add it to the public folder'
     ]);
+    expect(checkManifest({ name: 'App', start_url: '.', display: 'standalone', icons: [{ sizes: 'any' }] }, dir, 'manifest.webmanifest', '/')).toEqual(['one of its icons has no "src"']);
   });
 
   it('counts only the icons browsers show as they are', () => {
