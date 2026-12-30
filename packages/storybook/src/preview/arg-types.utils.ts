@@ -11,9 +11,9 @@ const SIMPLE_KINDS = new Set(['boolean', 'number', 'string', 'function']);
 
 /**
  * The type whose values Storybook takes from the address of the page as they are, while it would leave out the ones another type
- * does not allow, or turn them into an object.
+ * does not allow, or turn them into an object. Without values, since it refuses the ones an empty list does not hold.
  */
-const ANY_TYPE = { name: 'enum', value: [] };
+const ANY_TYPE = { name: 'enum' };
 
 /**
  * Gives Storybook everything a component has, grouped as its reference shows it: the inputs, with a control, then the
@@ -45,7 +45,7 @@ export function extractArgTypes(component: Constructor<CustomElement>): StrictAr
       name,
       description: writeDescription(description, deprecated),
       type: { ...toStorybookType(input), required: required === true } as InputType['type'],
-      ...(kind === 'date' && { control: 'date' }),
+      ...(kind === 'date' && { control: { type: 'date' } }),
       ...(options && { options }),
       table: toTable('inputs', type, value)
     };
@@ -109,6 +109,10 @@ function toStorybookType({ kind, options }: ComponentInputDescription): { name: 
 
   if (kind === 'array') {
     return { name: 'array', value: ANY_TYPE };
+  }
+
+  if (kind === 'date') {
+    return ANY_TYPE;
   }
 
   return SIMPLE_KINDS.has(kind) ? { name: kind } : { name: 'object', value: {} };

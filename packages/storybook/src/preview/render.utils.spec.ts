@@ -24,7 +24,8 @@ vi.mock('virtual:xaendar-component-descriptions', () => ({
         { name: 'label', kind: 'string', required: true },
         { name: 'max-value', kind: 'number' },
         { name: 'value', kind: 'number', model: 'valueChange' },
-        { name: 'format', kind: 'function' }
+        { name: 'format', kind: 'function' },
+        { name: 'day', kind: 'date' }
       ],
       events: [{ name: 'valueChange' }, { name: 'closed' }],
       methods: []
@@ -60,6 +61,8 @@ class Card extends CustomElement {
   public accessor value!: ModelSignal<number>;
   @Property<InputSignal<(value: number) => string>>(String)
   public accessor format!: InputSignal<(value: number) => string>;
+  @Property<InputSignal<Date | undefined>>()
+  public accessor day!: InputSignal<Date | undefined>;
   @EventDecorator()
   public accessor closed!: Output<{ by: string }>;
   public destroyed = 0;
@@ -143,6 +146,23 @@ describe('render()', () => {
     expect(canvas.firstElementChild).toBe(card);
     expect(card.destroyed).toBe(0);
     expect(text()).toBe('Apples 3/5');
+  });
+
+  it('gives an input holding a date the one chosen in its control, which is in milliseconds', async () => {
+    const day = new Date(5);
+    await show(Card, { label: 'Pears', day });
+    const card = canvas.firstElementChild as Card;
+
+    expect(card.day()).toBe(day);
+
+    await show(Card, { label: 'Pears', day: 7 });
+    const chosen = card.day();
+
+    expect(chosen).toEqual(new Date(7));
+
+    await show(Card, { label: 'Apples', day: 7 });
+
+    expect(card.day()).toBe(chosen);
   });
 
   it('keeps the component within what the decorators render again', async () => {

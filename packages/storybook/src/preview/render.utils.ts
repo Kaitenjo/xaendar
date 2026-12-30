@@ -1,5 +1,5 @@
 import { createComponent, type CustomElement } from '@xaendar/core';
-import { signal, type Signal } from '@xaendar/reactivity';
+import { computed, signal, type Signal } from '@xaendar/reactivity';
 import type { Constructor } from '@xaendar/types';
 import { action } from 'storybook/actions';
 import { UPDATE_STORY_ARGS } from 'storybook/internal/core-events';
@@ -118,10 +118,11 @@ function mount(component: Constructor<CustomElement>, args: Args, storyId: strin
     }
   }
 
+  const dates = new Set(inputs.filter(({ kind }) => kind === 'date').map(({ name }) => name));
   const models = new Map(inputs.map(({ name, model }) => [model, name]));
   const bound = new Set([...inputNames, ...eventNames, ...Object.keys(args)]);
   for (const name of bound) {
-    const value = (): unknown => current()[name];
+    const value = dates.has(name) ? readDate(current, name) : (): unknown => current()[name];
     // A name the sources do not describe: a native event, or what a host directive of a compiled library exposes
     if (!eventNames.has(name) && (inputNames.has(name) || typeof args[name] !== 'function')) {
       // An arg taken away leaves its input to its default value
@@ -160,6 +161,21 @@ function mount(component: Constructor<CustomElement>, args: Args, storyId: strin
       destroy();
     }
   };
+}
+
+/**
+ * Reads the arg of an input holding a date: the control of Storybook gives the milliseconds of the date chosen in it.
+ *
+ * @param args - The args of the story.
+ * @param name - The name of the arg.
+ * @returns What reads the date, the same one until the arg changes.
+ */
+function readDate(args: Signal<Args>, name: string): () => unknown {
+  const arg = computed<unknown>(() => args()[name]);
+  return computed<unknown>(() => {
+    const value = arg();
+    return typeof value === 'number' ? new Date(value) : value;
+  });
 }
 
 /**

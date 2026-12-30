@@ -52,10 +52,14 @@ describe('extractArgTypes()', () => {
     expect(extractArgTypes(Card)).toMatchObject({
       label: { name: 'label', description: 'The label.', type: { name: 'string', required: true }, table: { category: 'inputs', type: { summary: 'string' } } },
       size: { type: { name: 'enum', value: ['s', 'l'], required: false }, options: ['s', 'l'], description: '**Deprecated.**', table: { defaultValue: { summary: '\'s\'' } } },
-      day: { type: { name: 'object' }, control: 'date' },
+      day: { type: { name: 'enum', required: false }, control: { type: 'date' } },
       row: { type: { name: 'object', value: {} }, table: { category: 'inputs' } },
-      items: { type: { name: 'array', value: { name: 'enum', value: [] }, required: false } }
+      items: { type: { name: 'array', value: { name: 'enum' }, required: false } }
     });
+  });
+
+  it('leaves a date its value, as Storybook refuses the ones an enum does not list', () => {
+    expect(extractArgTypes(Card)!['day']!.type).not.toHaveProperty('value');
   });
 
   it('shows the rest of the component, a slot apart from the input of the same name', () => {
