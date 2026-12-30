@@ -6323,7 +6323,7 @@
         "lead": "The devtools show what a running application is made of: the tree of its components, their signals and the effects reading them, what each update ran and cost, the providers of the dependency injection and the hydration. <code>xd start</code> adds them to the page: there is nothing to install.",
         "open": {
           "title": "Opening the panel",
-          "p1": "Click the <strong>Xd</strong> button at the bottom right of a page served by <code>xd start</code>, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>. The panel opens at the bottom of the page; drag its upper edge to resize it. It is still open after a reload.",
+          "p1": "Click the <strong>Xd</strong> button at the bottom right of a page served by <code>xd start</code>, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>. The panel opens at the bottom of the page; drag its upper edge to resize it. It is still open after a reload, and stays usable while the application shows a modal dialog; in Firefox and Safari it loads again when the dialog opens and when it closes, losing the updates recorded.",
           "p2": "The panel is an application of its own in a frame, so its components and its signals are not the ones of the page. While it is closed the page is neither read nor measured.",
           "callout": {
             "heading": "In development only",

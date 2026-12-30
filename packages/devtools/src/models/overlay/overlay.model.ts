@@ -2,6 +2,7 @@ import type { AgentHost } from '../../types/agent-host.type';
 import type { AgentMessage } from '../../types/agent-message.type';
 import type { Envelope } from '../../types/envelope.type';
 import type { PanelMessage } from '../../types/panel-message.type';
+import { createHost, DialogFollower } from '../dialog-follower/dialog-follower.model';
 
 /**
  * Where the panel of the page remembers whether it is open and how tall it is.
@@ -17,7 +18,7 @@ const MIN_HEIGHT = 120;
  * The styles of the devtools in the page, in a shadow root the styles of the application do not reach.
  */
 const STYLES = `
-:host { all: initial; }
+:host { all: initial !important; }
 button { position: fixed; right: 12px; bottom: 12px; z-index: 2147483646; width: 36px; height: 36px; padding: 0; border: 1px solid #ffffff40; border-radius: 50%; background: #1f2330; color: #8ea2ff; font: 700 13px/1 system-ui, sans-serif; cursor: pointer; opacity: .6; }
 button:hover, button:focus-visible { opacity: 1; }
 section { position: fixed; inset: auto 0 0; z-index: 2147483646; background: #1f2330; box-shadow: 0 -2px 16px #0005; }
@@ -56,7 +57,11 @@ export type OverlayListener = {
  * extension writes the ones of its panel: never from another window, such as a page holding this one in a frame.
  */
 export class Overlay implements AgentHost {
-  public readonly element = document.createElement('div');
+  public readonly element = createHost();
+  /**
+   * Keeps the devtools usable while the application shows a modal dialog.
+   */
+  private readonly _follower = new DialogFollower(this.element);
   /**
    * The button.
    */
@@ -73,6 +78,10 @@ export class Overlay implements AgentHost {
    * The frame of the panel, `undefined` while it is closed.
    */
   private _frame: HTMLIFrameElement | undefined;
+  /**
+   * The window of the panel of the page, `undefined` until it connects: another one once the frame is loaded again.
+   */
+  private _framed: Window | undefined;
   /**
    * The windows whose panel is connected.
    */
@@ -108,7 +117,7 @@ export class Overlay implements AgentHost {
    * Adds the devtools to the page, their panel open when it was before.
    */
   public start(): void {
-    document.documentElement.append(this.element);
+    this._follower.start();
     addEventListener('message', event => this._onMessage(event));
     addEventListener('keydown', event => {
       if (event.altKey && event.shiftKey && event.code === 'KeyX') {
@@ -129,7 +138,11 @@ export class Overlay implements AgentHost {
    */
   public toggle(): void {
     if (this._frame) {
-      this._leave(this._frame.contentWindow!);
+      if (this._framed) {
+        this._leave(this._framed);
+      }
+
+      this._framed = undefined;
       this._frame.remove();
       this._frame = undefined;
     } else {
@@ -140,6 +153,7 @@ export class Overlay implements AgentHost {
       this._setHeight(readState().height ?? innerHeight * .4);
     }
 
+    this._follower.place();
     this._panel.hidden = !this._frame;
     this._button.hidden = !!this._frame;
     writeState({ open: !!this._frame });
@@ -229,10 +243,27 @@ export class Overlay implements AgentHost {
     } else {
       if (message.type === 'connect') {
         this._connected.add(source as Window);
+        if (source !== window) {
+          this._reconnect(source as Window);
+        }
       }
 
       this._listener.receive(message);
     }
+  }
+
+  /**
+   * Remembers the window of the panel of the page, forgetting the one it had before the frame was loaded again: the agent
+   * is not told, so that the element selected and the recording stay.
+   *
+   * @param panel - The window.
+   */
+  private _reconnect(panel: Window): void {
+    if (this._framed && this._framed !== panel) {
+      this._connected.delete(this._framed);
+    }
+
+    this._framed = panel;
   }
 
   /**

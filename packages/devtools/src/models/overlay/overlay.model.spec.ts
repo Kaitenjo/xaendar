@@ -4,6 +4,7 @@ import type { PanelMessage } from '../../types/panel-message.type';
 import { Overlay } from './overlay.model';
 
 const listener = { receive: vi.fn(), select: vi.fn() };
+const { showModal } = HTMLDialogElement.prototype;
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
 let overlay: Overlay;
@@ -55,6 +56,7 @@ beforeEach(() => {
 
 afterEach(() => {
   controller.abort();
+  HTMLDialogElement.prototype.showModal = showModal;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.clearAllMocks();
@@ -146,6 +148,25 @@ describe('Overlay', () => {
     tell(frameWindow(), { type: 'close' });
     expect(panel.hidden).toBe(true);
     expect(listener.receive).toHaveBeenCalledExactlyOnceWith({ type: 'disconnect' });
+  });
+
+  it('keeps the agent connected when the frame of the panel is loaded again, in a window of its own', () => {
+    button.click();
+    button.click();
+    button.click();
+    const first = frameWindow();
+    tell(first, { type: 'connect' });
+    windows.delete(panel.querySelector('iframe')!);
+    const second = frameWindow();
+    const inFirst = vi.spyOn(first, 'postMessage').mockReturnValue();
+    const inSecond = vi.spyOn(second, 'postMessage').mockReturnValue();
+    tell(second, { type: 'connect' });
+    overlay.post({ type: 'ready' });
+    expect([inFirst.mock.calls.length, inSecond.mock.calls.length]).toEqual([0, 1]);
+    expect(listener.receive.mock.calls).toEqual([[{ type: 'connect' }], [{ type: 'connect' }]]);
+
+    button.click();
+    expect(listener.receive).toHaveBeenLastCalledWith({ type: 'disconnect' });
   });
 
   it('shows where an element is, its name above it at the bottom of the window', () => {

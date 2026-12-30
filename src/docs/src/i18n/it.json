@@ -6323,7 +6323,7 @@
         "lead": "I devtools mostrano di cosa è fatta un’applicazione in esecuzione: l’albero dei componenti, i loro signal e gli effetti che li leggono, cosa ha eseguito e quanto è costato ogni aggiornamento, i provider della dependency injection e l’idratazione. Li aggiunge alla pagina <code>xd start</code>: non c’è niente da installare.",
         "open": {
           "title": "Aprire il pannello",
-          "p1": "Fai clic sul pulsante <strong>Xd</strong> in basso a destra in una pagina servita da <code>xd start</code>, o premi <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>. Il pannello si apre in fondo alla pagina; trascina il suo bordo superiore per ridimensionarlo. Dopo un ricaricamento è ancora aperto.",
+          "p1": "Fai clic sul pulsante <strong>Xd</strong> in basso a destra in una pagina servita da <code>xd start</code>, o premi <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>. Il pannello si apre in fondo alla pagina; trascina il suo bordo superiore per ridimensionarlo. Dopo un ricaricamento è ancora aperto, e si può usare anche mentre l’applicazione mostra un dialogo modale; in Firefox e Safari si ricarica quando il dialogo si apre e quando si chiude, e perde gli aggiornamenti registrati.",
           "p2": "Il pannello è un’applicazione a sé, in un frame: i suoi componenti e i suoi signal non sono quelli della pagina. Finché è chiuso la pagina non viene né letta né misurata.",
           "callout": {
             "heading": "Solo in sviluppo",
