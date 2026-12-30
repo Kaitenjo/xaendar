@@ -6,7 +6,7 @@ import { DOCUMENT } from '../../tokens/document.token';
 import type { HttpRequest } from '../../types/http-request.type';
 import type { HttpResourceOptions } from '../../types/http-resource-options.type';
 import type { ServerPage } from '../../types/server-page.type';
-import { SERVER } from '../build-flags/build-flags.utils';
+import { HYDRATION, SERVER } from '../build-flags/build-flags.utils';
 import { reportFailure } from '../report-failure/report-failure.utils';
 import { prepareRequest, sameRequest, type PreparedRequest } from '../request/request.utils';
 import { readJson } from '../response/response.utils';
@@ -121,7 +121,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 
       throw error;
     }
-  }, { owner, defaultValue, equals: sameRequest, stream: options?.stream, key: transfer ?? (!parse || name !== undefined) ? params => keyOf(params, mark) : undefined });
+  }, { owner, defaultValue, equals: sameRequest, stream: options?.stream, key: HYDRATION && (transfer ?? (!parse || name !== undefined)) ? params => keyOf(params, mark) : undefined });
 }
 
 /**

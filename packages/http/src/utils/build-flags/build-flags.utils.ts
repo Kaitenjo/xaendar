@@ -6,6 +6,12 @@
 declare const __XAENDAR_SERVER__: boolean | undefined;
 
 /**
+ * Whether the project renders on the server, written by the plugin of `@xaendar/build-tools`: `false` without `ssr` in
+ * its `xaendar.json`.
+ */
+declare const __XAENDAR_HYDRATION__: boolean | undefined;
+
+/**
  * Whether the application runs in development, written by the plugin of `@xaendar/build-tools`: `true` in its dev
  * server, `false` in a build for production.
  */
@@ -25,6 +31,12 @@ declare const __XAENDAR_ORIGIN__: string | undefined;
  * the conditions, so that the bundler drops what it guards.
  */
 export const SERVER = typeof __XAENDAR_SERVER__ !== 'boolean' || __XAENDAR_SERVER__;
+
+/**
+ * Whether the server may write the value of a request into the page: without, the bundle of the browser leaves out what
+ * names it there. Where nothing defines {@link __XAENDAR_HYDRATION__}, it is `true`.
+ */
+export const HYDRATION = typeof __XAENDAR_HYDRATION__ !== 'boolean' || __XAENDAR_HYDRATION__;
 
 /**
  * Whether the application is built for development (any mode but `production`): the server resolves relative URLs

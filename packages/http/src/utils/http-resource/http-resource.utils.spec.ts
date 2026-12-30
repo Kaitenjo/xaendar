@@ -27,10 +27,13 @@ vi.mock('@xaendar/reactivity', async importOriginal => {
 });
 
 // The flags of the build read through getters
-const flags = vi.hoisted(() => ({ server: true }));
+const flags = vi.hoisted(() => ({ server: true, hydration: true }));
 vi.mock('../build-flags/build-flags.utils', () => ({
   get SERVER() {
     return flags.server;
+  },
+  get HYDRATION() {
+    return flags.hydration;
   },
   DEV: false,
   SITE_ORIGIN: 'https://shop.example'
@@ -116,7 +119,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   fetched.length = 0;
   created.length = 0;
-  flags.server = true;
+  Object.assign(flags, { server: true, hydration: true });
 });
 
 describe('httpResource', () => {
@@ -205,6 +208,14 @@ describe('httpResource', () => {
     await settle();
     expect(keyOf(0)).toBe('http:GET api/items?page=2');
     expect(keyOf(1)).toBeUndefined();
+  });
+
+  it('names no value in an application that does not render on the server', () => {
+    flags.hydration = false;
+    const owner = ownerOf(documentOf());
+    httpResource(() => 'a', { owner });
+    httpResource(() => 'a', { owner, transfer: true });
+    expect(created.map(({ options }) => options.key)).toEqual([undefined, undefined]);
   });
 
   it('tells the resource whether its value may follow the page', async () => {

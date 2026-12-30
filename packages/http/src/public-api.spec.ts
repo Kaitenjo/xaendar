@@ -17,14 +17,14 @@ const CLIENT_CODE = ['_whilePage', 'baseURI', 'isLoading'];
 
 /**
  * Bundles a module importing the given exports of the package as the plugin of `@xaendar/build-tools` bundles an
- * application, for the browser or the server, without comments, which may name what the code left out.
+ * application, for the browser or the server, rendering on the server or not, without comments, which may name what the code left out.
  */
-async function bundle(code: string, server = false): Promise<string> {
+async function bundle(code: string, server = false, hydration = true): Promise<string> {
   const entry = resolve(import.meta.dirname, 'public-api.ts').replaceAll('\\', '/');
   const output = await build({
     configFile: false,
     logLevel: 'silent',
-    define: { __XAENDAR_SERVER__: String(server), __XAENDAR_HYDRATION__: 'true', __XAENDAR_DEV__: 'false' },
+    define: { __XAENDAR_SERVER__: String(server), __XAENDAR_HYDRATION__: String(hydration), __XAENDAR_DEV__: 'false' },
     resolve: { tsconfigPaths: true },
     plugins: [{
       name: 'entry',
@@ -61,6 +61,12 @@ console.log(httpResource, provideHttp(withInterceptors([]), withServerOrigin('ht
     expect(found(browser, SERVER_CODE)).toEqual([]);
     expect(browser).toContain('baseURI');
     expect(found(await bundle(application, true), SERVER_CODE)).toEqual(SERVER_CODE);
+  });
+
+  it('names the values transferred by the server only for an application rendering there', async () => {
+    const transfer = ['http:GET ', 'digest', 'Math.imul'];
+    expect(found(await bundle(application, false, false), transfer)).toEqual([]);
+    expect(found(await bundle(application), transfer)).toEqual(transfer);
   });
 
   it('holds neither the client nor the resources for an application importing the features only', async () => {
