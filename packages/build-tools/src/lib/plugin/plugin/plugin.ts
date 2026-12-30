@@ -1,4 +1,4 @@
-import { loadTsConfig } from '@xaendar/language-core';
+import { loadTsConfig, type TsConfig } from '@xaendar/language-core';
 import { resolve } from 'node:path';
 import { styleText } from 'node:util';
 import type { Logger, Plugin } from 'vite';
@@ -100,7 +100,16 @@ import { createWatchChangeHook } from '../watch-change/watch-change';
 export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
   const host = new NodeCompilerHost;
   // The project tsconfig is resolved from the directory Vite is launched from, the one of a library from its folder.
-  const tsConfig = loadTsConfig(options.library ? resolve(options.library.root) : process.cwd());
+  const tsConfigDir = options.library ? resolve(options.library.root) : process.cwd();
+  let tsConfig: TsConfig | undefined;
+  const readTsConfig = (): TsConfig => {
+    if (!tsConfig) {
+      const { options: compilerOptions, ...project } = loadTsConfig(tsConfigDir);
+      tsConfig = { ...project, options: withLibraryDependencies(compilerOptions, options.library?.dependencies) };
+    }
+
+    return tsConfig;
+  };
   const libraries = resolveWorkspaceLibraries(options.library ? [options.library] : options.libraries, process.cwd());
   // A build holding every locale is made for none
   const localeBuild = options.i18n?.mode === undefined ? options.i18n : undefined;
@@ -116,8 +125,13 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
 
   const state: XaendarPluginState = {
     host,
-    compilerOptions: withLibraryDependencies(tsConfig.options, options.library?.dependencies),
-    projectFileNames: tsConfig.fileNames,
+    // Read again once forgotten (see the `watchChange` hook), when something asks for them: once for many files created
+    get compilerOptions() {
+      return readTsConfig().options;
+    },
+    get projectFileNames() {
+      return readTsConfig().fileNames;
+    },
     customElements: options.customElements ?? [],
     strictEvents: options.strictEvents ?? true,
     security: options.security ?? {},
@@ -163,7 +177,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
       transformIndexHtml: createTransformIndexHtmlHook(state),
       generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
       buildEnd: createBuildEndHook(state),
-      watchChange: createWatchChangeHook(state),
+      watchChange: createWatchChangeHook(state, () => tsConfig = undefined),
       hotUpdate: createHotUpdateHook(state),
       configureServer: createConfigureServerHook(state),
     }

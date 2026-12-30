@@ -31,7 +31,7 @@ export type XaendarPluginState = {
    * Project files matched by the project tsconfig, added to the type-check
    * Program so ambient declarations (e.g. `globals.d.ts`) are visible.
    */
-  projectFileNames: readonly string[];
+  readonly projectFileNames: readonly string[];
   /**
    * Patterns of the tag names of the custom elements of other libraries, used by templates like native elements.
    */

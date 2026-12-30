@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readProjectI18n } from '../../../../i18n/src/compiler/utils/project-i18n/project-i18n.utils';
 import { validateXaendarConfig } from '../xaendar-config-validation/xaendar-config-validation.utils';
 import { resolveI18nConfig } from './i18n-config.utils';
@@ -9,7 +9,7 @@ import { resolveI18nConfig } from './i18n-config.utils';
 /**
  * The sections of an `i18n` field, of every kind of mistake the CLI refuses and of the right ones. `readProjectI18n` of
  * `@xaendar/i18n/compiler` (which the editor uses, and which cannot import the CLI) must read what `xd` reads, and nothing where
- * `xd` exits: this keeps the two apart copies of the rules in step.
+ * `xd` fails: this keeps the two apart copies of the rules in step.
  */
 const SECTIONS: readonly unknown[] = [
   { sourceLocale: 'en' },
@@ -53,17 +53,6 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
-});
-
-beforeEach(() => {
-  vi.spyOn(process, 'exit').mockImplementation(() => {
-    throw new Error('process.exit');
-  });
-  vi.spyOn(console, 'error').mockImplementation(() => undefined);
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
 });
 
 describe('the i18n section of xaendar.json for the CLI and for the editor', () => {

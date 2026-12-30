@@ -1,23 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { validateXaendarConfig } from './xaendar-config-validation.utils';
 
 const PATH = '/projects/shop/xaendar.json';
-
-/**
- * The spy of `console.error`, silenced.
- */
-let error: MockInstance<typeof console.error>;
-
-beforeEach(() => {
-  vi.spyOn(process, 'exit').mockImplementation(() => {
-    throw new Error('process.exit');
-  });
-  error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe('validateXaendarConfig()', () => {
   it('returns a configuration whose fields hold values of their types, leaving the fields no command reads as they are', () => {
@@ -43,7 +27,6 @@ describe('validateXaendarConfig()', () => {
     expect(validateXaendarConfig({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} }, PATH)).toEqual({ ssr: { entry: 'src/entry-server' }, libs: {}, generate: {} });
     expect(validateXaendarConfig({ i18n: { sourceLocale: 'en' } }, PATH)).toEqual({ i18n: { sourceLocale: 'en' } });
     expect(validateXaendarConfig({ i18n: { sourceLocale: 'en', locales: {}, missing: 'ignore' } }, PATH)).toEqual({ i18n: { sourceLocale: 'en', locales: {}, missing: 'ignore' } });
-    expect(error).not.toHaveBeenCalled();
   });
 
   it('accepts a service worker with the default options', () => {
@@ -114,18 +97,16 @@ describe('validateXaendarConfig()', () => {
     [{ i18n: { sourceLocale: 'en', source: '../messages.json' } }, 'Invalid i18n.source', 'a path inside the folder of the project, as "locale/messages.en.json", not "../messages.json"'],
     [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json', fr: './locale/../locale/messages.it.json' } } }, 'Invalid i18n.locales["fr"]', 'a file of its own, "./locale/../locale/messages.it.json" is the one of i18n.locales["it"]'],
     [{ i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.en.json' } } }, 'Invalid i18n.locales["it"]', 'a file of its own, "locale/messages.en.json" is the one of i18n.source']
-  ])('exits on %j, a field holding a value of another type, or one its field does not take', (config, problem, expected) => {
-    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
-    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  ${problem} in ${PATH}: expected ${expected}.`);
+  ])('rejects %j, a field holding a value of another type, or one its field does not take', (config, problem, expected) => {
+    expect(() => validateXaendarConfig(config, PATH)).toThrow(new Error(`${problem} in ${PATH}: expected ${expected}.`));
   });
 
   it.each([
     [{ ssr: {} }, 'ssr.entry', 'the path of a module, without its extension'],
     [{ i18n: {} }, 'i18n.sourceLocale', 'a BCP 47 language tag, as "en" or "pt-BR"'],
     [{ libs: { '@acme/ui': { entry: 'src/index.ts' } } }, 'libs["@acme/ui"].root', 'a string that is not empty']
-  ])('exits on %j, missing a field it requires', (config, field, expected) => {
-    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
-    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Missing ${field} in ${PATH}: expected ${expected}.`);
+  ])('rejects %j, missing a field it requires', (config, field, expected) => {
+    expect(() => validateXaendarConfig(config, PATH)).toThrow(new Error(`Missing ${field} in ${PATH}: expected ${expected}.`));
   });
 
   it.each([
@@ -139,7 +120,6 @@ describe('validateXaendarConfig()', () => {
     const config = { libs: { '@acme/ui': Object.assign({ root: 'libraries/ui', entries }, entry && { entry }) } };
 
     expect(validateXaendarConfig(config, PATH)).toBe(config);
-    expect(error).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -152,17 +132,13 @@ describe('validateXaendarConfig()', () => {
     [undefined, './testing.mjs', 'src/testing.ts', 'src/testing.mjs.ts or src/testing.mjs/index.ts', '@acme/ui/testing.mjs'],
     [undefined, './testing.cjs', 'src/testing.ts', 'src/testing.cjs.ts or src/testing.cjs/index.ts', '@acme/ui/testing.cjs'],
     [undefined, './testing.json', 'src/testing.ts', 'src/testing.json.ts or src/testing.json/index.ts', '@acme/ui/testing.json']
-  ])('exits, with the entry %j, on the secondary entry %j whose module %j TypeScript does not find by its path, naming the modules it finds', (entry, exportPath, module, modules, specifier) => {
+  ])('rejects, with the entry %j, the secondary entry %j whose module %j TypeScript does not find by its path, naming the modules it finds', (entry, exportPath, module, modules, specifier) => {
     const config = { libs: { '@acme/ui': Object.assign({ root: 'libraries/ui', entries: { [exportPath]: module } }, entry && { entry }) } };
 
-    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
-    expect(error).toHaveBeenCalledExactlyOnceWith(
-      `✖  Invalid libs["@acme/ui"].entries["${exportPath}"] in ${PATH}: expected ${modules}, where the paths of tsconfig.json lead ${specifier} in the projects of the workspace.`
-    );
+    expect(() => validateXaendarConfig(config, PATH)).toThrow(new Error(`Invalid libs["@acme/ui"].entries["${exportPath}"] in ${PATH}: expected ${modules}, where the paths of tsconfig.json lead ${specifier} in the projects of the workspace.`));
   });
 
-  it.each([[null], [[]], ['shop']])('exits on %j, which is not an object', config => {
-    expect(() => validateXaendarConfig(config, PATH)).toThrow('process.exit');
-    expect(error).toHaveBeenCalledExactlyOnceWith(`✖  Invalid ${PATH}: expected an object.`);
+  it.each([[null], [[]], ['shop']])('rejects %j, which is not an object', config => {
+    expect(() => validateXaendarConfig(config, PATH)).toThrow(new Error(`Invalid ${PATH}: expected an object.`));
   });
 });

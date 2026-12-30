@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools", "cli"],
+  "en": "`xd start` follows the configuration of the project while it runs: it restarts by itself once `xaendar.json` changes (a tag added to `customElements`, a library added by `xd add library`), checks the types with the options `tsconfig.json` has now, and sees a `.d.ts` file created meanwhile, whose declarations were reported as missing until it was stopped and started again.",
+  "it": "`xd start` segue la configurazione del progetto mentre gira: si riavvia da solo quando `xaendar.json` cambia (un tag aggiunto a `customElements`, una libreria aggiunta da `xd add library`), controlla i tipi con le opzioni che `tsconfig.json` ha in quel momento, e vede un file `.d.ts` creato nel frattempo, le cui dichiarazioni risultavano mancanti finché non lo si fermava e riavviava."
+}

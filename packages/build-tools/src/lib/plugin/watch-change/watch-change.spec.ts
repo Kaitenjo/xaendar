@@ -155,8 +155,16 @@ describe('handleStyleDelete()', () => {
 });
 
 describe('createWatchChangeHook()', () => {
+  it('has the configuration of TypeScript read again, whatever file changed', () => {
+    const forgetTsConfig = vi.fn();
+
+    createWatchChangeHook(createState(), forgetTsConfig).call({} as PluginContext, '/project/src/foo.xd.component.html', { event: 'update' });
+
+    expect(forgetTsConfig).toHaveBeenCalledOnce();
+  });
+
   it.each(['create', 'update', 'delete'] as const)('tells the type-check and the metadata to read the disk again after a %s', event => {
-    const hook = createWatchChangeHook(createState());
+    const hook = createWatchChangeHook(createState(), vi.fn());
     vi.mocked(findComponentsForImport).mockReturnValue(undefined);
     vi.mocked(findComponentPathsForStyleDependency).mockReturnValue(undefined);
 
@@ -167,7 +175,7 @@ describe('createWatchChangeHook()', () => {
   });
 
   it.each(['create', 'update', 'delete'] as const)('forgets the metadata the file declares after a %s, which the templates importing it read again', event => {
-    const hook = createWatchChangeHook(createState());
+    const hook = createWatchChangeHook(createState(), vi.fn());
     vi.mocked(findComponentsForImport).mockReturnValue(undefined);
     vi.mocked(findComponentPathsForStyleDependency).mockReturnValue(undefined);
 
@@ -177,7 +185,7 @@ describe('createWatchChangeHook()', () => {
   });
 
   it('forgets the metadata of the files depending on the file, whose classes inherit from its classes', () => {
-    const hook = createWatchChangeHook(createState());
+    const hook = createWatchChangeHook(createState(), vi.fn());
     vi.mocked(findComponentPathsForDependency).mockReturnValue(new Set(['/src/child.xd.component.ts', '/src/tip.directive.ts']));
 
     hook.call({} as PluginContext, '/src/base.ts', { event: 'update' });
@@ -188,7 +196,7 @@ describe('createWatchChangeHook()', () => {
 
   it('ignores change events other than "delete"', () => {
     const state = createState();
-    const hook = createWatchChangeHook(state);
+    const hook = createWatchChangeHook(state, vi.fn());
     vi.mocked(findComponentsForImport).mockReturnValue(undefined);
 
     hook.call({} as PluginContext, '/src/foo.xd.component.ts', { event: 'create' });
@@ -198,7 +206,7 @@ describe('createWatchChangeHook()', () => {
 
   it('dispatches to the TS-delete handler for component TS files', () => {
     const state = createState();
-    const hook = createWatchChangeHook(state);
+    const hook = createWatchChangeHook(state, vi.fn());
     vi.mocked(findComponentsForImport).mockReturnValue(undefined);
 
     hook.call({} as PluginContext, '/src/foo.xd.component.ts', { event: 'delete' });
@@ -208,7 +216,7 @@ describe('createWatchChangeHook()', () => {
 
   it('dispatches to the HTML-delete handler for component template files', () => {
     const state = createState();
-    const hook = createWatchChangeHook(state);
+    const hook = createWatchChangeHook(state, vi.fn());
     vi.mocked(findComponentPathsForTemplate).mockReturnValue(undefined);
 
     hook.call({} as PluginContext, '/src/foo.xd.component.html', { event: 'delete' });
@@ -220,7 +228,7 @@ describe('createWatchChangeHook()', () => {
   it('checks again what has type errors, forgetting the ones of the file and of the components of a template', () => {
     const calls = new Array<string>();
     const typeCheckQueue = { recheck: () => calls.push('recheck'), forget: (path: string) => calls.push(path) } as unknown as XaendarPluginState['typeCheckQueue'];
-    const hook = createWatchChangeHook({ ...createState(), typeCheckQueue });
+    const hook = createWatchChangeHook({ ...createState(), typeCheckQueue }, vi.fn());
 
     vi.mocked(findComponentPathsForTemplate).mockReturnValue(new Set(['/src/foo.xd.component.ts']));
     hook.call({} as PluginContext, '/src/foo.xd.component.html', { event: 'update' });
@@ -232,7 +240,7 @@ describe('createWatchChangeHook()', () => {
 
   it('dispatches to the style-delete handler for any other deleted file', () => {
     const state = createState();
-    const hook = createWatchChangeHook(state);
+    const hook = createWatchChangeHook(state, vi.fn());
     vi.mocked(findComponentPathsForStyleDependency).mockReturnValue(undefined);
 
     hook.call({} as PluginContext, '/src/foo.css', { event: 'delete' });

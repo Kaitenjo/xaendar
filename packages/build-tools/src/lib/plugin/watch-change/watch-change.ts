@@ -20,11 +20,16 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
  * compiled again, and dispatches deleted files to the handler tearing down the
  * registries for their kind (component TS file, template HTML file, or stylesheet).
  *
+ * The configuration of TypeScript is read again after any change, as the real files are: Vite reports no change of a
+ * folder outside of its root that the `include` of the `tsconfig.json` names (a `types` one next to the sources).
+ *
  * @param state - The shared plugin state, forwarded to the component TS file handler.
+ * @param forgetTsConfig - Forgets the options and the files of the `tsconfig.json`, read again at their next use.
  * @returns The `watchChange` hook handler.
  */
-export function createWatchChangeHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['watchChange']>> {
+export function createWatchChangeHook(state: XaendarPluginState, forgetTsConfig: () => void): NonNullable<HookHandler<Plugin['watchChange']>> {
   return function watchChange(path, change) {
+    forgetTsConfig();
     invalidateRealFiles();
     invalidateDeclarationFiles();
     clearMetadataForFile(path);

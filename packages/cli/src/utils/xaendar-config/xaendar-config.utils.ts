@@ -38,12 +38,27 @@ export function readXaendarConfig(): XaendarConfig | undefined {
  * @returns The configuration.
  */
 function readConfigFile(path: string): XaendarConfig {
+  try {
+    return checkXaendarConfig(path);
+  } catch (error) {
+    console.error(`✖  ${(error as Error).message}`);
+    process.exit(1);
+  }
+}
+
+/**
+ * Reads a `xaendar.json`, checked by `validateXaendarConfig`, for what goes on running when it is wrong.
+ *
+ * @param path - The path of the file.
+ * @returns The configuration.
+ * @throws An error naming the file, when it cannot be read as JSON, or a field holds a value of another type.
+ */
+export function checkXaendarConfig(path: string): XaendarConfig {
   let config: unknown;
   try {
     config = JSON.parse(readFileSync(path, 'utf-8'));
   } catch (error) {
-    console.error(`✖  Cannot read ${path}: ${(error as Error).message}`);
-    process.exit(1);
+    throw new Error(`Cannot read ${path}: ${(error as Error).message}`, { cause: error });
   }
 
   return validateXaendarConfig(config, path);

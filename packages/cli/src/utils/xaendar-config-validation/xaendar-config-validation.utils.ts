@@ -201,11 +201,10 @@ const XAENDAR_CONFIG: ConfigRule = {
  * empty. The fields no command reads are left as they are. The module of each secondary entry of a library is the one
  * the paths of `tsconfig.json` lead its import to (see {@link checkSecondaryEntries}).
  *
- * Exits the process with code `1` at the first field that does not, naming it and the file.
- *
  * @param config - The content of the file, as `JSON.parse` reads it.
  * @param path - The path of the file.
  * @returns The configuration.
+ * @throws At the first field that does not, naming it and the file.
  */
 export function validateXaendarConfig(config: unknown, path: string): XaendarConfig {
   checkField(config, XAENDAR_CONFIG, '', path);
@@ -223,10 +222,9 @@ export function validateXaendarConfig(config: unknown, path: string): XaendarCon
  * the alias of the dev server would find any other module, but neither the type check nor the editor would. A path that
  * is not one of the `exports` is left to the Xaendar plugin, which refuses it.
  *
- * Exits the process with code `1` at the first module that is not, naming the modules it may be.
- *
  * @param config - The content of the file, its fields of their types.
  * @param path - The path of the file.
+ * @throws At the first module that is not, naming the modules it may be.
  */
 function checkSecondaryEntries({ libs = {} }: XaendarConfig, path: string): void {
   const names = Object.keys(libs);
@@ -246,7 +244,7 @@ function checkSecondaryEntries({ libs = {} }: XaendarConfig, path: string): void
       if (!modules.includes(resolve(libraryRoot, entries[exportPaths[j]]))) {
         const files = modules.map(module => relative(libraryRoot, module).replaceAll('\\', '/'));
         const field = `libs[${JSON.stringify(names[i])}].entries[${JSON.stringify(exportPaths[j])}]`;
-        exitOnField('Invalid', field, `${files.slice(0, -1).join(', ')} or ${files.at(-1)}, where the paths of tsconfig.json lead ${names[i]}${exportPaths[j].slice(1)} in the projects of the workspace`, path);
+        rejectField('Invalid', field, `${files.slice(0, -1).join(', ')} or ${files.at(-1)}, where the paths of tsconfig.json lead ${names[i]}${exportPaths[j].slice(1)} in the projects of the workspace`, path);
       }
     }
   }
@@ -257,15 +255,14 @@ function checkSecondaryEntries({ libs = {} }: XaendarConfig, path: string): void
  * and written once, none is the source language, and the catalogs are different files inside the folder of the project (see
  * `findI18nConfigProblem`).
  *
- * Exits the process with code `1` at the first field that is not right, naming it and the file.
- *
  * @param config - The content of the file, its fields of their types.
  * @param path - The path of the file.
+ * @throws At the first field that is not right, naming it and the file.
  */
 function checkI18n({ i18n }: XaendarConfig, path: string): void {
   const problem = i18n && findI18nConfigProblem(i18n, dirname(path));
   if (problem) {
-    exitOnField('Invalid', problem.field, problem.expected, path);
+    rejectField('Invalid', problem.field, problem.expected, path);
   }
 }
 
@@ -280,7 +277,7 @@ function checkI18n({ i18n }: XaendarConfig, path: string): void {
 function checkField(value: unknown, rule: ConfigRule, field: string, path: string): void {
   if (rule.kind === 'value') {
     if (!rule.test(value)) {
-      exitOnField('Invalid', field, rule.expected, path);
+      rejectField('Invalid', field, rule.expected, path);
     }
 
     return;
@@ -292,7 +289,7 @@ function checkField(value: unknown, rule: ConfigRule, field: string, path: strin
   }
 
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    exitOnField('Invalid', field, orBoolean ? 'true, false or an object' : 'an object', path);
+    rejectField('Invalid', field, orBoolean ? 'true, false or an object' : 'an object', path);
   }
 
   const object = value as Record<string, unknown>;
@@ -307,7 +304,7 @@ function checkField(value: unknown, rule: ConfigRule, field: string, path: strin
   if (rule.closed) {
     const unknown = Object.keys(object).find(key => !Object.hasOwn(rule.fields, key));
     if (unknown !== undefined) {
-      exitOnField('Invalid', [field, unknown].filter(Boolean).join('.'), `one of ${Object.keys(rule.fields).join(', ')}`, path);
+      rejectField('Invalid', [field, unknown].filter(Boolean).join('.'), `one of ${Object.keys(rule.fields).join(', ')}`, path);
     }
   }
 
@@ -317,20 +314,21 @@ function checkField(value: unknown, rule: ConfigRule, field: string, path: strin
     if (Object.hasOwn(object, key)) {
       checkField(object[key], fieldRule, child, path);
     } else if (fieldRule.kind === 'value' && fieldRule.required) {
-      exitOnField('Missing', child, fieldRule.expected, path);
+      rejectField('Missing', child, fieldRule.expected, path);
     }
   }
 }
 
 /**
- * Prints the error of a field of `xaendar.json` and exits the process with code `1`.
+ * Throws the error of a field of `xaendar.json`, whose message names the file and the field: a command prints it and ends,
+ * the dev server running goes on without the change.
  *
  * @param problem - Whether the field holds a value of another type, or is missing.
  * @param field - The path of the field, empty for the content of the file.
  * @param expected - What the field holds.
  * @param path - The path of the file.
+ * @throws The error.
  */
-function exitOnField(problem: 'Invalid' | 'Missing', field: string, expected: string, path: string): never {
-  console.error(field ? `✖  ${problem} ${field} in ${path}: expected ${expected}.` : `✖  Invalid ${path}: expected ${expected}.`);
-  process.exit(1);
+function rejectField(problem: 'Invalid' | 'Missing', field: string, expected: string, path: string): never {
+  throw new Error(field ? `${problem} ${field} in ${path}: expected ${expected}.` : `Invalid ${path}: expected ${expected}.`);
 }

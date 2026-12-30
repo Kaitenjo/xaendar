@@ -67,7 +67,7 @@ describe('startCommand()', () => {
     await command.parseAsync([], { from: 'user' });
 
     expect(createServer).toHaveBeenCalledTimes(1);
-    expect(createServer).toHaveBeenCalledWith({ plugins: PLUGINS });
+    expect(createServer).toHaveBeenCalledWith({ plugins: [...PLUGINS, expect.objectContaining({ name: 'xaendar:restart' })] });
     expect(createPlugins).toHaveBeenCalledExactlyOnceWith(undefined, undefined, true);
     expect(calls).toEqual(['listen', 'printUrls']);
   });

@@ -146,8 +146,8 @@ describe('xaendarPlugin()', () => {
     const stateArg = vi.mocked(createTransformHook).mock.calls[0][0];
 
     expect(stateArg.host).toBeInstanceOf(NodeCompilerHost);
-    expect(loadTsConfig).toHaveBeenCalledWith(process.cwd());
     expect(stateArg.compilerOptions).toEqual({ target: 99 });
+    expect(loadTsConfig).toHaveBeenCalledWith(process.cwd());
     expect(stateArg.projectFileNames).toEqual(['/project/src/globals.d.ts']);
     expect(vi.mocked(createLoadHook).mock.calls[0][0]).toBe(stateArg);
     expect(vi.mocked(createWatchChangeHook).mock.calls[0][0]).toBe(stateArg);
@@ -155,6 +155,22 @@ describe('xaendarPlugin()', () => {
     expect(vi.mocked(createConfigResolvedHook).mock.calls[0][0]).toBe(stateArg);
     expect(vi.mocked(createBuildEndHook).mock.calls[0][0]).toBe(stateArg);
     expect(vi.mocked(createHotUpdateHook).mock.calls[0][0]).toBe(stateArg);
+  });
+
+  it('reads the configuration of TypeScript again once the watchChange hook forgets it, when a hook asks for it', () => {
+    xaendarPlugin();
+    const state = vi.mocked(createTransformHook).mock.calls[0][0];
+    const forgetTsConfig = vi.mocked(createWatchChangeHook).mock.calls[0][1];
+    expect(state.compilerOptions).toBe(state.compilerOptions);
+    vi.mocked(loadTsConfig).mockClear().mockReturnValue({ options: { strict: true }, fileNames: ['/project/src/build-info.d.ts'], configPath: '/project/tsconfig.json' });
+
+    forgetTsConfig();
+    forgetTsConfig();
+
+    expect(loadTsConfig).not.toHaveBeenCalled();
+    expect(state.compilerOptions).toEqual({ strict: true });
+    expect(state.projectFileNames).toEqual(['/project/src/build-info.d.ts']);
+    expect(loadTsConfig).toHaveBeenCalledTimes(1);
   });
 
   it('logs through the logger of the dev server, or the console, and reports the components as asked', () => {
@@ -253,7 +269,8 @@ describe('xaendarPlugin()', () => {
     xaendarPlugin();
 
     const [rendering, browserOnly, project] = vi.mocked(createTransformHook).mock.calls.map(call => call[0]);
-    expect(loadTsConfig).toHaveBeenNthCalledWith(1, resolve('/ws/libraries/ui'));
+    expect(rendering.compilerOptions).toEqual({ target: 99 });
+    expect(loadTsConfig).toHaveBeenCalledExactlyOnceWith(resolve('/ws/libraries/ui'));
     expect(rendering.libraries).toEqual([expect.objectContaining({ name: '@acme/ui', ssr: true })]);
     expect(rendering.library).toEqual(Object.assign({ dependencies: undefined }, rendering.libraries![0]));
     expect(browserOnly.library).toEqual(expect.objectContaining({ name: 'charts', dependencies: { '@acme/ui': '/ws/dist/ui' } }));
