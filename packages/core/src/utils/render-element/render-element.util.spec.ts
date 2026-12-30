@@ -615,6 +615,32 @@ describe('the render functions the compiler chooses', () => {
     expect(text.data).toBe('client');
   });
 
+  it('renders the children the element lists, adopting them with the separators the server writes', async () => {
+    const parent = document.createElement('div');
+    const label = signal('one');
+    const config: RenderElement = {
+      tagName: 'p',
+      children: ['a', { value: () => label() }, 'b', { tagName: 'b', statics: ['class', 'x'], children: [{ tagName: 'i', text: 'c' }] }, 'd']
+    };
+    _renderPlainElement(parent, createRoot(), null, config);
+    expect(parent.innerHTML).toBe('<p>aoneb<b class="x"><i>c</i></b>d</p>');
+    label.set('two');
+    await flush();
+    expect(parent.innerHTML).toBe('<p>atwob<b class="x"><i>c</i></b>d</p>');
+
+    const server = document.createElement('section');
+    server.innerHTML = '<p>a<!---->two<!---->b<b class="x"><i>c</i></b>d</p>';
+    const nodes = Array.from(server.firstChild!.childNodes).filter(node => node.nodeType !== Node.COMMENT_NODE).concat(server.querySelector('i')!);
+    const warn = vi.spyOn(console, 'warn');
+    _renderPlainElement(server, _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host')), null, config);
+    expect(server.innerHTML).toBe('<p>atwob<b class="x"><i>c</i></b>d</p>');
+    expect(Array.from(server.firstChild!.childNodes).concat(server.querySelector('i')!)).toEqual(nodes);
+    expect(warn).not.toHaveBeenCalled();
+    label.set('three');
+    await flush();
+    expect(server.textContent).toBe('athreebcd');
+  });
+
   it('writes the static attributes of the element before its bindings, leaving alone the ones an adopted element holds', () => {
     const parent = document.createElement('div');
     _renderPlainElement(parent, createRoot(), null, { tagName: 'button', statics: ['type', 'button', 'class', 'a  b'], attributes: [attributeOf('title', 'x')] });

@@ -33,9 +33,14 @@ import { deferLateAttributes, orderLateAttributes } from '../../utils/late-attri
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
 import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
 import { readScopeReference } from '../../utils/scope-reference/scope-reference.utils';
-import { getTextSeparators } from '../../utils/text-separators/text-separators.utils';
+import { getTextSeparators, readsContentAsText } from '../../utils/text-separators/text-separators.utils';
 import { declareTextBinding } from '../generate-text-and-interpolation/generate-text-and-interpolation.state';
 import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.utils';
+
+/**
+ * The functions the nodes of an element need, by name (see `GeneratorTransitionFunctionReturnType`).
+ */
+type FunctionsToProcess = NonNullable<GeneratorTransitionFunctionReturnType['functionsToProcess']>;
 
 /**
  * Generates code for an HTML element node: creates the DOM element, sets attributes,
@@ -45,17 +50,18 @@ import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.uti
  * The element is described by a constant of the module (`td0$element`, see `RenderElement` of the runtime), which
  * the function of the runtime chosen from what it holds receives (see `getRenderFunction`): its tag, its static
  * attributes when no other source writes them (`statics`, names and values), its other attributes, its listeners, its
- * conditional bindings, its directives, the function rendering its children, or the text it holds alone (`text`), and
- * its element ref. Every expression it holds is a function of the module, named
- * after the element and the role of the expression (`tr0$class`, `td0$on_click`), which the runtime calls with the
- * component and the context: nothing of it is created at each render. The lists the element does not declare are left
+ * conditional bindings, its directives, its children, and its element ref. Every expression it holds is a function of the
+ * module, named after the element and the role of the expression (`tr0$class`, `td0$on_click`), which the runtime calls
+ * with the component and the context: nothing of it is created at each render. The lists the element does not declare are left
  * out, and so is the namespace of an HTML element: an SVG or a MathML one, which the compiler knows from its place in the
  * template, names its namespace, so that the runtime creates it there wherever it is rendered, in a block, in a template
  * declared in an `<svg>` and rendered elsewhere, or in the HTML of a `<foreignObject>`.
  *
- * The children are rendered by the runtime through the function the constant names, since an element applying
- * structural directives is created, and created again, by the runtime only while they allow it: it receives the context
- * the children are rendered in, whose strategy gets their nodes, created or adopted from the HTML rendered on the server.
+ * The children are rendered by the runtime, since an element applying structural directives is created, and created
+ * again, by the runtime only while they allow it: from their descriptions, for a text held alone (`text`) and for texts,
+ * interpolations and plain elements (see `listChildren`), otherwise through the function the constant names, which
+ * receives the context the children are rendered in, whose strategy gets their nodes, created or adopted from the HTML
+ * rendered on the server.
  * A standard `<template>` element has no function of the children: its constant holds the HTML of its static content
  * (`content`), which the runtime assigns to the `innerHTML` of a `<template>` it creates.
  * Its `class` and its `style` are described one each (see `mapStyling`), merged key by key with the other sources writing
@@ -77,6 +83,25 @@ import { appendUrlCheck, getUrlCheck } from '../../utils/url-check/url-check.uti
  * @returns The generated code and the function rendering the children, if any.
  */
 export async function generateElement(node: ElementNode, parentNode: string, index: string, generatorContext: GeneratorContext, anchor: string | null, _separated = false, last = false): Promise<GeneratorTransitionFunctionReturnType> {
+  const functionsToProcess: FunctionsToProcess = new Map();
+  const { description, render } = await describeElement(node, parentNode, index, generatorContext, last, functionsToProcess);
+  const element = generatorContext.declareConstant(`${getElementIdentifier(node, parentNode, index)}$element`, description);
+  return { code: [`${render}(${parentNode}, context, ${anchor}, ${element});`], functionsToProcess };
+}
+
+/**
+ * Describes an element: the object its constant holds, or the item of the list of the children of its parent (see
+ * {@link generateElement}, {@link listChildren}).
+ *
+ * @param node - The element.
+ * @param parentNode - Variable name of its parent.
+ * @param index - The position of the element among its siblings.
+ * @param generatorContext - Current render scope context.
+ * @param last - Whether the element is the last node of its parent.
+ * @param functionsToProcess - Receives the functions rendering its children, or the ones of the elements inside it.
+ * @returns The code of the description, and the name of the function of the runtime rendering it.
+ */
+async function describeElement(node: ElementNode, parentNode: string, index: string, generatorContext: GeneratorContext, last: boolean, functionsToProcess: FunctionsToProcess): Promise<{ description: string; render: string }> {
   const tagName = node.tagName;
   // The name its component is looked up by: the `is` of a customized built-in element, the tag name of any other element
   const selector = getElementSelector(node);
@@ -108,14 +133,12 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   const structuralConditionalBindings = await mapStructuralConditionalBindings(node.conditionalBindings, owner);
   // The children of a standard <template> are its static content, written as HTML
   const hasChildren = node.content === undefined && !!node.children.length;
-  const retVal: GeneratorTransitionFunctionReturnType = {
-    code: [],
-    functionsToProcess: new Map()
-  };
-
   const namespace = getElementNamespace(tagName, generatorContext.namespace);
   const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
   const text = hasChildren ? describeOnlyText(node, nodeName, structural, childrenNamespace, generatorContext) : undefined;
+  const listed = hasChildren && text === undefined && !structural && isListable(node, childrenNamespace, generatorContext)
+    ? await listChildren(node, nodeName, getChildrenContext(generatorContext, childrenNamespace), functionsToProcess)
+    : undefined;
   const members = [`tagName: '${tagName}'`];
   // An element of a scope is created by the registry of the scope, which decides its class
   if (node.scope !== undefined) {
@@ -149,6 +172,8 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
 
   if (text !== undefined) {
     members.push(`text: ${text}`);
+  } else if (listed) {
+    members.push(`children: ${toArrayLiteral(listed)}`);
   } else if (hasChildren) {
     members.push(`children: ${nodeName}Children`);
   }
@@ -176,15 +201,12 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
     appendContainer(members, generatorContext);
   }
 
-  const element = generatorContext.declareConstant(`${nodeName}$element`, toObjectLiteral(members));
   const merged = !!(shared?.length || styling);
   const directed = !!(directives.length || conditionalBindings.length);
   const contents = node.content !== undefined || !!templates?.length;
   const render = structural ? '_renderStructuralElement' : getRenderFunction(contents, merged, directed, isCustomElement, !!node.ref);
-  retVal.code.push(`${render}(${parentNode}, context, ${anchor}, ${element});`);
-
-  if (hasChildren && text === undefined) {
-    retVal.functionsToProcess!.set(`${nodeName}Children`, {
+  if (hasChildren && text === undefined && !listed) {
+    functionsToProcess.set(`${nodeName}Children`, {
       fn: {
         node,
         parentNode: nodeName,
@@ -195,14 +217,86 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
           directive is applied to rendering a block opens a runtime scope even without names, which holds the container of
           the block (see `allocateContainer`)
         */
-        context: structural || childrenNamespace !== generatorContext.namespace ? new GeneratorContext(elementOwner.generatorContext, childrenNamespace, structural && rendersBlock(node.children) ? 'scope' : 'declarations') : generatorContext
+        context: structural ? new GeneratorContext(elementOwner.generatorContext, childrenNamespace, rendersBlock(node.children) ? 'scope' : 'declarations') : getChildrenContext(generatorContext, childrenNamespace)
       },
       // The function takes the context of the element instead, when it renders the children in it (see `Generator`)
       args: [nodeName, 'parentContext']
     });
   }
 
-  return retVal;
+  return { description: toObjectLiteral(members), render };
+}
+
+/**
+ * Gives the context generating the children of an element applying no structural directive: the one of the element,
+ * unless it opens a namespace, whose elements name it.
+ *
+ * @param generatorContext - The context of the element.
+ * @param childrenNamespace - The namespace of its children.
+ * @returns The context.
+ */
+function getChildrenContext(generatorContext: GeneratorContext, childrenNamespace: ElementNamespace): GeneratorContext {
+  return childrenNamespace === generatorContext.namespace ? generatorContext : new GeneratorContext(generatorContext, childrenNamespace, 'declarations');
+}
+
+/**
+ * Tells whether the children of an element are described as a list (see {@link listChildren}): texts, interpolations and
+ * elements `_renderPlainElement` renders whatever their bindings, which hold no ref, directive, conditional binding nor
+ * static content, and are no component. The runtime tells by itself the texts the server separates (see
+ * `getTextSeparators`), but in an element whose content the parser reads as text, where it separates none.
+ *
+ * @param node - The element.
+ * @param childrenNamespace - The namespace of its children.
+ * @param generatorContext - The context of the element, telling the custom elements of other libraries.
+ * @returns `true` when they are.
+ */
+function isListable({ tagName, children }: ElementNode, childrenNamespace: ElementNamespace, generatorContext: GeneratorContext): boolean {
+  return (childrenNamespace !== 'html' || !readsContentAsText(tagName)) && children.every(child => {
+    if (child.type === ASTNodeType.Text || child.type === ASTNodeType.Interpolation) {
+      return true;
+    }
+
+    if (child.type !== ASTNodeType.Element || child.ref || child.content !== undefined || child.directives.length || child.conditionalBindings.length || child.structuralDirectives.length) {
+      return false;
+    }
+
+    const selector = getElementSelector(child);
+    return !isCustomElementSelector(selector) || generatorContext.isForeignElement(selector);
+  });
+}
+
+/**
+ * Describes the children of an element as a list, which the constant of the element holds and the runtime walks (see
+ * `RenderElement.children`): a static text as its literal, an interpolation as its binding (see `declareTextBinding`),
+ * an element as its description, whose own children are a list too when they can be.
+ *
+ * N.B. Deliberate, for the size of the bundles: a function rendering the children costs its code, a call and a constant
+ * per child, and most elements of a template hold nothing else. Do not generate one where a list is enough.
+ *
+ * @param node - The element, whose children can be listed (see {@link isListable}).
+ * @param nodeName - The name of the element, which its children are named after.
+ * @param context - The context of the children.
+ * @param functionsToProcess - Receives the functions rendering the children of the elements listed.
+ * @returns The code of the items.
+ */
+async function listChildren({ children }: ElementNode, nodeName: string, context: GeneratorContext, functionsToProcess: FunctionsToProcess): Promise<string[]> {
+  const items = new Array<string>();
+  // The nodes of the list are inside the element: no scope tracks them
+  const { tracksNodes } = context;
+  context.tracksNodes = false;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.type === ASTNodeType.Text) {
+      items.push(toStringLiteral(child.value));
+    } else if (child.type === ASTNodeType.Interpolation) {
+      items.push(declareTextBinding(child, nodeName, i.toString(), context));
+    } else {
+      items.push((await describeElement(child as ElementNode, nodeName, i.toString(), context, false, functionsToProcess)).description);
+    }
+  }
+
+  context.tracksNodes = tracksNodes;
+  return items;
 }
 
 /**

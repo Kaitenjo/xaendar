@@ -23,6 +23,7 @@ import type { RenderConditionalBinding } from '../../types/render-conditional-bi
 import type { RenderElementAttributeTemplateValue } from '../../types/render-element-attribute-template-value.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { _RenderElementBinding } from '../../types/render-element-binding.type';
+import type { RenderElementChild } from '../../types/render-element-child.type';
 import type { RenderElementConditionalBinding } from '../../types/render-element-conditional-binding.type';
 import type { RenderElementDirective } from '../../types/render-element-directive.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
@@ -41,7 +42,7 @@ import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
 import { prepareHostMerge } from '../host-merge/host-merge.util';
-import { _updateText } from '../render-text/render-text.util';
+import { _renderLiteralText, _renderText, _updateText } from '../render-text/render-text.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
 import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
@@ -381,18 +382,18 @@ function applyPendingDirectives(binding: ElementBinding): void {
  * @param element - The element.
  * @param context - The context the element is rendered in.
  * @param nodeStrategy - The strategy the element was got with.
- * @param children - Renders the children.
+ * @param children - Renders the children, or lists them.
  * @throws The error of the render of the children.
  */
-function renderElementChildren(element: Element, context: _Context, nodeStrategy: NodeStrategy, children: RenderChildren): void {
+function renderElementChildren(element: Element, context: _Context, nodeStrategy: NodeStrategy, children: RenderChildren | readonly RenderElementChild[]): void {
   const childrenStrategy = nodeStrategy.children(element);
   let ownContext: _Context | undefined;
   if (childrenStrategy === nodeStrategy) {
-    ownContext = children(element, context);
+    ownContext = renderChildren(element, context, children);
   } else {
     swapNodeStrategy(context, childrenStrategy);
     try {
-      ownContext = children(element, context);
+      ownContext = renderChildren(element, context, children);
     } finally {
       swapNodeStrategy(context, nodeStrategy);
     }
@@ -404,6 +405,38 @@ function renderElementChildren(element: Element, context: _Context, nodeStrategy
   if (ownContext) {
     context[containerSlot(context)] = ownContext;
   }
+}
+
+/**
+ * Renders the children of an element with the function its description names, or from the list it holds (see
+ * `RenderElement.children`), as that function would: the server writes `<!---->` before an interpolation, and before a
+ * text following one (see `getTextSeparators` of the compiler).
+ *
+ * @param element - The element.
+ * @param context - The context its children are rendered in.
+ * @param children - The function rendering them, or their list.
+ * @returns The context the function creates for them, if any.
+ */
+function renderChildren(element: Element, context: _Context, children: RenderChildren | readonly RenderElementChild[]): _Context | undefined {
+  if (typeof children === 'function') {
+    return children(element, context);
+  }
+
+  let followsText = false;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (typeof child === 'string') {
+      _renderLiteralText(element as HTMLElement, context, child, null, followsText);
+    } else if ('value' in child) {
+      _renderText(element as HTMLElement, context, child, null, true);
+    } else {
+      renderElement(element, context, null, child, undefined, null, null);
+    }
+
+    followsText = typeof child === 'string' || 'value' in child;
+  }
+
+  return undefined;
 }
 
 /**

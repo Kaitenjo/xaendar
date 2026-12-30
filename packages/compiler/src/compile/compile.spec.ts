@@ -266,13 +266,15 @@ describe('compile', () => {
   ])('keeps the space between %s, and drops the whitespace holding a line break', async (_name, first, second) => {
     const javascript = await compile(`<p>${first} ${second}</p>\n<p>\n  ${first}\n  ${second}\n</p>`, { signals: [], cache: createCache() });
 
-    expect(javascript.match(/_renderLiteralText\([^)]*' '/g)).toHaveLength(1);
+    // In the list of the children of the element, or in the function rendering them
+    expect(javascript.match(/' '/g)).toHaveLength(1);
   });
 
   it('keeps the whitespace inside a <pre> as it is written, but the line break after its tag', async () => {
     const javascript = await compile('<pre>\n<b>a</b>\n  <i>b</i>\n</pre>\n<p>\n<b>c</b>\n</p>', { signals: [], cache: createCache() });
 
-    expect(Array.from(javascript.matchAll(/_renderLiteralText\(\w+, \w+, '([^']*)'/g), ([, text]) => text)).toEqual(['\\n  ', '\\n']);
+    expect(javascript).toContain('children: [{ tagName: \'b\', text: \'a\' }, \'\\n  \', { tagName: \'i\', text: \'b\' }, \'\\n\']');
+    expect(javascript).toContain('children: [{ tagName: \'b\', text: \'c\' }]');
   });
 
   it('keeps the line breaks of a text and decodes the character references of texts and static attribute values', async () => {
@@ -308,7 +310,7 @@ describe('compile', () => {
     const { javascript, typescript } = await compile(template, { baseDir: '/base', signals: ['count'], cache: createCache() });
 
     expect(javascript).toContain('function p0$title(context) {\n  return ({count: this.count});\n}');
-    expect(javascript).toContain('_renderText(p0, context, p0$text0$binding, null, true);');
+    expect(javascript).toContain('children: [p0$text0$binding, \' \', p0$text2$binding]');
     expect(javascript).toContain('function p0$text0(context) {\n  return ({count: this.count});\n}');
     expect(javascript).toContain('function p0$text2(context) {\n  return ({ a: this.count }.a);\n}');
     expect(javascript).toContain('function if1$condition(context) {\n  return ({ count: this.count }.count);\n}');

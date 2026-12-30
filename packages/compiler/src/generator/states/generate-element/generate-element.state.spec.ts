@@ -169,7 +169,31 @@ describe('generateElement', () => {
     expect(result.functionsToProcess?.size).toBe(0);
     expectValidJavascript(result);
     expect((await run('<textarea>{ name }</textarea>')).functionsToProcess?.size).toBe(1);
-    expect((await run('<svg>{ name }</svg>')).functionsToProcess?.size).toBe(1);
+    expect((await run('<svg>{ name }</svg>')).constants.at(-1)).toBe('const svg0$element = { tagName: \'svg\', namespace: 1, children: [svg0$text0$binding] };');
+  });
+
+  it('lists the texts, the interpolations and the plain elements an element holds, and theirs, naming no slot', async () => {
+    const context = new GeneratorContext(cache);
+    context.tracksNodes = true;
+    const result = await run('<div>a { name }<b title="{ name }">c<i (click)="go()"></i></b><hr /></div>', context);
+
+    expect(result.functionsToProcess?.size).toBe(0);
+    expectValidJavascript(result);
+    expect(result.constants.at(-1)!.replace(/\s+/g, ' ')).toBe('const div0$element = { tagName: \'div\', children: [ \'a \', div0$text1$binding, { tagName: \'b\', attributes: [div0__b2$title$binding], children: [\'c\', { tagName: \'i\', events: [{ name: \'click\', handler: div0__b2__i1$on_click }] }] }, { tagName: \'hr\' } ], slot: 5 };');
+    expect(context.tracksNodes).toBe(true);
+  });
+
+  it('keeps a function for the children it cannot list, the elements inside them listed all the same', async () => {
+    for (const child of ['<my-el></my-el>', '<b #bold></b>', '<b @@tip()></b>', '<b *visible></b>', '<b @if (x) { title="a" }></b>', '<template><i></i></template>', '@if (x) { a }', '<button is="my-el"></button>']) {
+      const context = new GeneratorContext(cacheWith({}));
+      context.addIdentifier('bold');
+      const { constants, functionsToProcess } = await run(`<div><p>${child}</p></div>`, context);
+      expect(constants.at(-1)).toBe('const div0$element = { tagName: \'div\', children: [{ tagName: \'p\', children: div0__p0Children }] };');
+      expect(Array.from(functionsToProcess!.keys())).toEqual(['div0__p0Children']);
+    }
+
+    expect((await run('<div *visible><b></b></div>')).functionsToProcess?.size).toBe(1);
+    expect((await run('<textarea>a{ name }</textarea>')).functionsToProcess?.size).toBe(1);
   });
 
   it('generates a standard <template> without content as a bare element', async () => {
@@ -571,7 +595,7 @@ describe('generateElement', () => {
   });
 
   it('names the function rendering the children in the constant of the element, and queues it', async () => {
-    const { code, constants, functionsToProcess } = await run('<div><span></span></div>');
+    const { code, constants, functionsToProcess } = await run('<div><x-b></x-b></div>');
 
     expect(code).toEqual(['_renderPlainElement(root, context, null, div0$element);']);
     expect(constants).toEqual(['const div0$element = { tagName: \'div\', children: div0Children };']);
@@ -584,7 +608,7 @@ describe('generateElement', () => {
   it('declares the element ref naming the element after its children, rendering them in the scope of the element', async () => {
     const context = new GeneratorContext(cache);
     context.addIdentifier('panel');
-    const { constants, functionsToProcess } = await run('<div #panel><span></span></div>', context);
+    const { constants, functionsToProcess } = await run('<div #panel><x-b></x-b></div>', context);
 
     expect(constants).toEqual(['const div0$element = { tagName: \'div\', children: div0Children, ref: \'panel\', refSlot: 5 };']);
     expect(functionsToProcess?.get('div0Children')?.fn.context).toBe(context);
@@ -620,9 +644,9 @@ describe('generateElement', () => {
   });
 
   it.each([
-    ['an <svg>', '<svg><g /></svg>', 'svg0Children', new GeneratorContext(cache), 'svg'],
-    ['a <math>', '<math><mi /></math>', 'math0Children', new GeneratorContext(cache), 'mathml'],
-    ['a <foreignObject>', '<foreignObject><div /></foreignObject>', 'foreignObject0Children', new GeneratorContext(cache, 'svg'), 'html']
+    ['an <svg>', '<svg><g *visible /></svg>', 'svg0Children', new GeneratorContext(cache), 'svg'],
+    ['a <math>', '<math><mi *visible /></math>', 'math0Children', new GeneratorContext(cache), 'mathml'],
+    ['a <foreignObject>', '<foreignObject><div *visible /></foreignObject>', 'foreignObject0Children', new GeneratorContext(cache, 'svg'), 'html']
   ])('renders the children of %s in a context of their namespace', async (_description, template, key, context, namespace) => {
     const { functionsToProcess } = await run(template, context);
     const childrenContext = functionsToProcess?.get(key)?.fn.context;
@@ -632,7 +656,7 @@ describe('generateElement', () => {
 
   it('renders the children of an element keeping the namespace of its scope in the same context', async () => {
     const context = new GeneratorContext(cache, 'svg');
-    const { functionsToProcess } = await run('<g><circle /></g>', context);
+    const { functionsToProcess } = await run('<g><circle *visible /></g>', context);
     expect(functionsToProcess?.get('g0Children')?.fn.context).toBe(context);
   });
 
@@ -640,7 +664,7 @@ describe('generateElement', () => {
     ['svg', 1],
     ['math', 2]
   ])('names the namespace %s opens in its constant, with no code changing how the elements are created', async (tag, namespace) => {
-    const { code, functionsToProcess, constants } = await run(`<${tag}><a></a></${tag}>`);
+    const { code, functionsToProcess, constants } = await run(`<${tag}><a *visible></a></${tag}>`);
     expect(code).toEqual([`_renderPlainElement(root, context, null, ${tag}0$element);`]);
     expect(constants).toEqual([`const ${tag}0$element = { tagName: '${tag}', namespace: ${namespace}, children: ${tag}0Children };`]);
     expect(functionsToProcess?.get(`${tag}0Children`)?.fn.precode).toBeUndefined();
@@ -656,7 +680,7 @@ describe('generateElement', () => {
   });
 
   it('creates the children of a foreignObject as HTML elements, keeping the foreignObject in the namespace of its parent', async () => {
-    const { code, functionsToProcess, constants } = await run('<foreignObject><div></div></foreignObject>', new GeneratorContext(cache, 'svg'));
+    const { code, functionsToProcess, constants } = await run('<foreignObject><div *visible></div></foreignObject>', new GeneratorContext(cache, 'svg'));
     expect(code).toEqual(['_renderPlainElement(root, context, null, foreignObject0$element);']);
     expect(constants).toEqual(['const foreignObject0$element = { tagName: \'foreignObject\', namespace: 1, children: foreignObject0Children };']);
     expect(functionsToProcess?.get('foreignObject0Children')?.fn.precode).toBeUndefined();

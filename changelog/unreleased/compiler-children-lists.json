@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler", "core"],
+  "en": "Smaller compiled templates: an element holding only texts, interpolations and plain elements lists them in its description, instead of a function creating them one by one. 13% less compressed code for a set of 30 components; an application with almost no templates grows by about 0.1 KB.",
+  "it": "Template compilati più piccoli: un elemento che contiene solo testi, interpolazioni ed elementi semplici li elenca nella sua descrizione, invece di una funzione che li crea uno per uno. 13% di codice compresso in meno per un insieme di 30 componenti; un'applicazione quasi senza template cresce di circa 0,1 KB di runtime."
+}

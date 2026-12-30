@@ -14,8 +14,9 @@ const RENDERS_NOTHING: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.Import, A
  * Tells which of a list of sibling nodes the HTML rendered on the server separates from what precedes them with a
  * `<!---->`: each interpolation, so that the browser finds an empty one too, and a text, or a `@render`, following one
  * of them, which the parser would join into one text node. The server writes the separators, the browser adopts the
- * nodes around them: both generators read them from here, so that they agree. A `@render` calling an expression is
- * between the markers of its block, which separate it already.
+ * nodes around them: both generators read them from here, so that they agree, and the runtime applies the same rule to
+ * the children an element lists (`renderChildren` of core). A `@render` calling an expression is between the markers
+ * of its block, which separate it already.
  *
  * No node is separated where the parser reads the content of the element as text, where a comment would be text too:
  * the raw text elements of HTML, such as `<style>`, and the escapable ones, `<textarea>` and `<title>`.

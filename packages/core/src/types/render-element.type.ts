@@ -3,6 +3,7 @@ import type { ElementScope } from './element-scope/element-scope.type';
 import type { RenderChildren } from './render-children.type';
 import type { _RenderElementBinding } from './render-element-binding.type';
 import type { RenderElementConditionalBinding } from './render-element-conditional-binding.type';
+import type { RenderElementChild } from './render-element-child.type';
 import type { RenderElementDirective } from './render-element-directive.type';
 import type { RenderElementEvent } from './render-element-event.type';
 import type { RenderElementNamespace } from './render-element-namespace.type';
@@ -75,9 +76,13 @@ export type RenderElement = BlockPosition & {
    */
   readonly structuralConditionalBindings?: readonly RenderElementStructuralDirectiveConditionalBinding[];
   /**
-   * Renders the children of the element, each time the element is created.
+   * The children of the element, rendered each time the element is created: a list, for an element holding only texts,
+   * interpolations and plain elements, otherwise the function rendering them.
+   *
+   * N.B. Deliberate, for the size of the bundles: a list instead of a function of the module, whose calls and whose
+   * constants, one per child, weigh more.
    */
-  readonly children?: RenderChildren;
+  readonly children?: RenderChildren | readonly RenderElementChild[];
   /**
    * The text the element holds alone, written by the compiler in place of `children` for an element whose only child is
    * a static text (`<button>Apply</button>`), or an interpolation the server separates with `<!---->`

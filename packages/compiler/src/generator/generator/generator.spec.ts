@@ -24,7 +24,7 @@ describe('Generator', () => {
 
   it('gives the elements different names when their tag names and indexes would write the same one', async () => {
     // x-a1 at the index 0 and x-a at the index 10 both wrote x_a10, and shared the function of their children
-    const code = await generate(`<x-a1><b></b></x-a1>${'<i></i>'.repeat(9)}<x-a><b></b></x-a>`);
+    const code = await generate(`<x-a1><x-b></x-b></x-a1>${'<i></i>'.repeat(9)}<x-a><x-b></x-b></x-a>`);
 
     expect(code).toContain('function x_a1$0Children(');
     expect(code).toContain('function x_a10Children(');
@@ -50,7 +50,7 @@ describe('Generator', () => {
   });
 
   it('names the elements with valid identifiers and writes their tag names as they are, whatever characters a tag name can hold', async () => {
-    const code = await generate('<a-b.c><x.y><b></b></x.y></a-b.c><p=q&é>{ v() }</p=q&é>');
+    const code = await generate('<a-b.c><x.y><x-b></x-b></x.y><x-b></x-b></a-b.c><p=q&é>{ v() }</p=q&é>');
 
     expect(code).toContain('const a_b$oc0$element = { tagName: \'a-b.c\', children: a_b$oc0Children };');
     expect(code).toContain('function a_b$oc0__x$oy0Children(a_b$oc0__x$oy0, context) {');
@@ -257,17 +257,13 @@ describe('Generator', () => {
     });
 
     it('renders the children of an <svg>, a <math> and a <foreignObject> in the context of the element, their elements naming their namespace', async () => {
-      const code = await generate('<svg><g><circle /></g><foreignObject><p /></foreignObject></svg><math><mi><mn /></mi></math>');
+      const code = await generate('<svg><g><circle #dot /></g><foreignObject><p /></foreignObject></svg><math><mi><mn /></mi></math>');
 
-      expect(code).toContain('function svg0Children(svg0, context) {');
       expect(code).toContain('function svg0__g0Children(svg0__g0, context) {');
-      expect(code).toContain('function svg0__foreignObject1Children(svg0__foreignObject1, context) {');
-      expect(code).toContain('function math1Children(math1, context) {');
-      expect(code).toContain('const svg0$element = { tagName: \'svg\', namespace: 1, children: svg0Children };');
-      expect(code).toContain('const svg0__g0__circle0$element = { tagName: \'circle\', namespace: 1 };');
-      expect(code).toContain('const svg0__foreignObject1$element = { tagName: \'foreignObject\', namespace: 1, children: svg0__foreignObject1Children };');
-      expect(code).toContain('const svg0__foreignObject1__p0$element = { tagName: \'p\' };');
-      expect(code).toContain('const math1__mi0$element = { tagName: \'mi\', namespace: 2, children: math1__mi0Children };');
+      expect(code).toContain('const svg0__g0__circle0$element = { tagName: \'circle\', namespace: 1, ref: \'dot\', refSlot: 5 };');
+      expect(code).toContain('{ tagName: \'g\', namespace: 1, children: svg0__g0Children }');
+      expect(code).toContain('{ tagName: \'foreignObject\', namespace: 1, children: [{ tagName: \'p\' }] }');
+      expect(code).toContain('{ tagName: \'mi\', namespace: 2, children: [{ tagName: \'mn\' }] }');
       expect(code).not.toContain('createElement');
       // Only render creates a context
       expect(code.match(/_scope\(/g)).toHaveLength(1);
@@ -277,8 +273,7 @@ describe('Generator', () => {
     it('renders the children of a <template> of an <svg>, an element of that namespace without content', async () => {
       const code = await generate('<svg><template><g>{ label }</g></template></svg>', ['label']);
 
-      expect(code).toContain('const svg0__template0$element = { tagName: \'template\', namespace: 1, children: svg0__template0Children };');
-      expect(code).toContain('const svg0__template0__g0$element = { tagName: \'g\', namespace: 1, text: svg0__template0__g0$text0$binding };');
+      expect(code).toMatch(/\{\s+tagName: 'template',\s+namespace: 1,\s+children: \[\{ tagName: 'g', namespace: 1, text: svg0__template0__g0\$text0\$binding \}\]\s+\}/);
       expect(code).not.toContain('content:');
     });
 
@@ -315,7 +310,7 @@ describe('Generator', () => {
         '  context[6] = params[1];',
         `  _renderPlainElement(template_row_${start}, context, anchor, template_row_${start}__p0$element);`
       ].join('\n'));
-      expect(code).toContain(`_renderText(template_row_${start}__p0, context, template_row_${start}__p0$text0$binding, null, true);`);
+      expect(code).toMatch(/children: \[\s*template_row_\d+__p0\$text0\$binding,\s*' ',\s*template_row_\d+__p0\$text2\$binding\s*\]/);
       expect(code).toContain('function render0$args(context) {\n  return [this.name(), 1];\n}');
       expect(code).not.toContain('Parameters');
     });
@@ -418,7 +413,7 @@ describe('Generator', () => {
   });
 
   it('generates the helper functions for nested nodes', async () => {
-    const code = await generate('<div><span></span></div>@if (a) { <b></b> }@for (i of items; track i) { <li></li> }');
+    const code = await generate('<div><x-b></x-b></div>@if (a) { <b></b> }@for (i of items; track i) { <li></li> }');
 
     expect(code).toContain('div0Children(div0, context) {');
     expect(code).toContain('if1(if1, context, anchor) {');
@@ -432,7 +427,7 @@ describe('Generator', () => {
   });
 
   it('references the module-level functions rendering the blocks as they are, without binding them to the component', async () => {
-    const code = await generate('<div><span></span></div>@if (a) { <b></b> }@for (i of items; track i) { <li></li> }');
+    const code = await generate('<div><x-b></x-b></div>@if (a) { <b></b> }@for (i of items; track i) { <li></li> }');
 
     expect(code).toContain('function div0Children(div0, context) {');
     expect(code).toContain('const div0$element = { tagName: \'div\', children: div0Children };');
@@ -551,12 +546,12 @@ describe('Generator', () => {
     expect(code).toContain('const else1__b0$element = { tagName: \'b\', text: \'z\', slot: 0 };');
   });
 
-  it('writes the static text an element holds alone into its constant, a function rendering the children of the others', async () => {
+  it('writes the static text an element holds alone, and the list of its children, into its constant, unless a structural directive is applied to it', async () => {
     const code = await generate('<button>Apply</button><p>a{ v() }</p><b *visible>x</b>');
 
     expect(code).toContain('const button0$element = { tagName: \'button\', text: \'Apply\' };');
     expect(code).not.toContain('button0Children');
-    expect(code).toContain('function p1Children(p1, context) {');
+    expect(code).toContain('const p1$element = { tagName: \'p\', children: [\'a\', p1$text1$binding] };');
     expect(code).toContain('_renderLiteralText(b2, context, \'x\', null);');
   });
 
@@ -689,7 +684,7 @@ describe('Generator', () => {
   });
 
   it('passes to the runtime the texts and the @render the server separates from what precedes them, where it does', async () => {
-    const code = await generate('<p>a{ x }b</p><textarea>c{ x }</textarea>@if (a) {d{ x }}<template t() />e@render t()');
+    const code = await generate('<p>a{ x }b<b #bold></b></p><textarea>c{ x }</textarea>@if (a) {d{ x }}<template t() />e@render t()');
 
     expect(code).toContain('_renderLiteralText(p0, context, \'a\', null);');
     expect(code).toContain('_renderText(p0, context, p0$text1$binding, null, true);');
