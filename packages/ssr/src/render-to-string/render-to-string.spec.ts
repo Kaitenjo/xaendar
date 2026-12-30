@@ -1180,7 +1180,7 @@ describe('renderToString', () => {
       _defineDirective(selector, Directive);
     };
     directiveOf('wide', { width: ['style.width.px', 20], color: ['style.color', 'blue'], on: ['class.on', true], kind: ['class', 'wide'] });
-    directiveOf('narrow', { width: ['style.width.px', 5], gap: ['style', 'gap: 2px'] });
+    directiveOf('narrow', { width: ['style.width.px', 5], gap: ['style', 'gap: 2px; margin: 2px'] });
 
     /**
      * A component whose element merges the class and the style of its template and of two directives.
@@ -1189,9 +1189,10 @@ describe('renderToString', () => {
       public off = null;
     }
     customElements.define('merged-card', MergedElement);
-    _defineServerRender(MergedElement, await compile('<p class="a" style="color: red" class.on="{ off }" @@wide @@narrow></p>', [], [], []));
+    _defineServerRender(MergedElement, await compile('<p class="a" style="color: red; margin-top: 1px" class.on="{ off }" @@wide @@narrow></p>', [], [], []));
 
-    expect(await renderToString(MergedElement)).toBe(`<merged-card><template shadowrootmode="open">${serverStyle('', 'color: red; width: 5px; gap: 2px;')}<p class="a wide on" data-xd-style="0"></p></template></merged-card>`);
+    // The weakest source first: the browser reads the declarations in order, a shorthand before the longhand winning over it
+    expect(await renderToString(MergedElement)).toBe(`<merged-card><template shadowrootmode="open">${serverStyle('', 'gap: 2px; margin: 2px; width: 5px; color: red; margin-top: 1px;')}<p class="a wide on" data-xd-style="0"></p></template></merged-card>`);
   });
 
   it('checks a URL running code as the security of the project asks, on the elements written inline and by the runtime alike', async () => {
@@ -1294,7 +1295,7 @@ describe('renderToString', () => {
         // Marked by its rules, matching only the root right after it: another root of the document numbers its rules from 0 too
         '<style data-xd-style="pbqmljr">style[data-xd-style="pbqmljr"]+:is([data-xd-style="0"],#a#b#c#d#e){display: grid;}</style>',
         '<hosted-root data-xd-style="0"><template shadowrootmode="open">',
-        serverStyle('', 'width: 2px; color: red;'),
+        serverStyle('', 'color: red; width: 2px;'),
         `<hosted-child data-xd-style="0"><template shadowrootmode="open">${serverStyle('', 'gap: 1px;')}<i data-xd-style="0"></i></template></hosted-child>`,
         '</template></hosted-root>'
       ].join(''));

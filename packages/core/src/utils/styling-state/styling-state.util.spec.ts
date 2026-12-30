@@ -296,6 +296,33 @@ describe('sharesNewKey', () => {
     addHostRun(host);
     expect(sharesNewKey(singleRecord, 'style', styling, null, null, null, ['top', '2px'])).toBe(true);
   });
+
+  it('tells a shorthand and one of its longhands of another source, whichever each has', () => {
+    const element = document.createElement('div');
+    const record = ensureElementSources(element);
+    const styling = templateOf('style');
+    const host = hostOf(element, 'style', 2, 0);
+    host.values = ['margin-top: 1px'];
+    addHostRun(host);
+
+    expect(sharesNewKey(record, 'style', styling, null, null, ['margin', '2px'], null)).toBe(true);
+    expect(sharesNewKey(record, 'style', styling, null, null, null, ['margin-left', '2px', 'padding', '1px'])).toBe(false);
+    host.values = ['margin: 1px'];
+    expect(sharesNewKey(record, 'style', styling, null, null, ['margin-top', '2px'], null)).toBe(true);
+  });
+
+  it('takes any two properties for sharing a longhand on the server, which has no document to tell it', () => {
+    const element = document.createElement('div');
+    const record = ensureElementSources(element);
+    const host = hostOf(element, 'style', 2, 0);
+    host.values = ['border-top: 0'];
+    addHostRun(host);
+    vi.stubGlobal('document', undefined);
+    const shares = sharesNewKey(record, 'style', templateOf('style'), null, null, ['border-top-width', '2px'], null);
+    vi.unstubAllGlobals();
+
+    expect(shares).toBe(true);
+  });
 });
 
 describe('applyDirectStyling', () => {
@@ -355,6 +382,94 @@ describe('applyDirectStyling', () => {
   });
 });
 
+describe('a shorthand and its longhands on the same element', () => {
+  /**
+   * The four margins of an element, from the top.
+   */
+  const marginsOf = (element: Element) => ['top', 'right', 'bottom', 'left'].map(side => styleOf(element).getPropertyValue(`margin-${side}`));
+
+  it('keeps the longhand bound alone when the string changes the shorthand, and the shorthand when the longhand goes', () => {
+    const element = document.createElement('div');
+    writeStylingAttribute(element, 'style', ['margin-top', '5px'], ['margin', '1px']);
+
+    applyDirectStyling(element, 'style', ['margin-top', '5px'], ['margin', '1px'], ['margin-top', '5px'], ['margin', '2px']);
+    expect(marginsOf(element)).toEqual(['5px', '2px', '2px', '2px']);
+    applyDirectStyling(element, 'style', ['margin-top', '5px'], ['margin', '2px'], ['margin-top', '6px'], ['margin', '2px']);
+    expect(marginsOf(element)).toEqual(['6px', '2px', '2px', '2px']);
+    applyDirectStyling(element, 'style', ['margin-top', '6px'], ['margin', '2px'], null, ['margin', '2px']);
+    expect(marginsOf(element)).toEqual(['2px', '2px', '2px', '2px']);
+  });
+
+  it('keeps the longhands when the shorthand goes, and every other one when the shorthand is written again', () => {
+    const element = document.createElement('div');
+    const keys = ['margin-left', '7px'];
+    writeStylingAttribute(element, 'style', ['margin-top', '5px', ...keys], ['margin', '1px', 'color', 'red']);
+
+    applyDirectStyling(element, 'style', ['margin-top', '5px', ...keys], ['margin', '1px', 'color', 'red'], keys, ['margin', '1px', 'color', 'red']);
+    expect(marginsOf(element)).toEqual(['1px', '1px', '1px', '7px']);
+    applyDirectStyling(element, 'style', keys, ['margin', '1px', 'color', 'red'], keys, ['color', 'red']);
+    expect(marginsOf(element)).toEqual(['', '', '', '7px']);
+    expect(styleOf(element).getPropertyValue('color')).toBe('red');
+  });
+
+  it('writes nothing more for the properties sharing no longhand', () => {
+    const element = document.createElement('div');
+    writeStylingAttribute(element, 'style', ['left', '1px', 'top', '1px'], null);
+    const setProperty = vi.spyOn(element.style, 'setProperty');
+
+    applyDirectStyling(element, 'style', ['left', '1px', 'top', '1px'], null, ['left', '2px', 'top', '1px'], null);
+    expect(setProperty.mock.calls.map(([key]) => key)).toEqual(['left']);
+  });
+
+  it('asks the browser nothing about the custom properties, whose names have no end', () => {
+    const element = document.createElement('div');
+    const createElement = vi.spyOn(document, 'createElement');
+
+    applyDirectStyling(element, 'style', null, null, null, ['--row-1', '1px', '--row-2', '2px']);
+    expect(createElement).not.toHaveBeenCalled();
+    createElement.mockRestore();
+  });
+
+  it.each(permutations(['template', 'directive', 'component']))('ends with the strongest source of each longhand, the sources applied in the order %s, %s, %s', (...order) => {
+    const element = document.createElement('div');
+    createStylingState(element, 'style');
+    const sources: Record<string, [source: _RenderStyling | HostStylingRun, string: string | null, ...keys: unknown[]]> = {
+      template: [templateOf('style', ['margin-top']), 'margin-left: 9px', '1px'],
+      directive: [hostOf(element, 'style', 1, 0), 'margin: 2px'],
+      component: [hostOf(element, 'style', 2, 0, ['margin-bottom']), null, '3px']
+    };
+    order.forEach(name => set(element, ...sources[name]));
+    expect(marginsOf(element)).toEqual(['1px', '2px', '2px', '9px']);
+
+    set(element, sources.directive[0], 'margin: 4px');
+    expect(marginsOf(element)).toEqual(['1px', '4px', '4px', '9px']);
+    set(element, sources.template[0], null, null);
+    expect(marginsOf(element)).toEqual(['4px', '4px', '4px', '4px']);
+    set(element, sources.directive[0], null);
+    expect(marginsOf(element)).toEqual(['', '', '3px', '']);
+  });
+
+  it('writes the declarations from the weakest source on the server, which applies the template first', () => {
+    const element = document.createElement('div');
+    createStylingState(element, 'style');
+    const component = hostOf(element, 'style', 2, 0);
+    const properties = new Map<string, string>();
+    vi.spyOn(element, 'style', 'get').mockReturnValue({
+      getPropertyValue: (key: string) => properties.get(key) ?? '',
+      getPropertyPriority: () => '',
+      setProperty: (key: string, value: string) => void properties.set(key, value),
+      removeProperty: (key: string) => void properties.delete(key)
+    } as unknown as CSSStyleDeclaration);
+    vi.stubGlobal('document', undefined);
+
+    set(element, templateOf('style', ['margin-top']), 'color: red; --gap: 1px', '1px');
+    set(element, component, 'top: 0; margin: 2px');
+    vi.unstubAllGlobals();
+
+    expect(Array.from(properties)).toEqual([['--gap', '1px'], ['top', '0'], ['margin', '2px'], ['color', 'red'], ['margin-top', '1px']]);
+  });
+});
+
 describe('writeStylingAttribute', () => {
   it('writes the whole attribute of the resolved opinions', () => {
     const element = document.createElement('div');
@@ -383,9 +498,27 @@ describe('writeStylingAttribute', () => {
     const setProperty = vi.spyOn(element.style, 'setProperty');
     writeStylingAttribute(element, 'style', ['color', 'red', ...values.flatMap((value, i) => [`--k${i}`, value]), 'width', '1px'], null);
 
-    expect(setProperty.mock.calls.map(([key, value]) => [key, value])).toEqual(values.map((value, i) => [`--k${i}`, value]));
+    // The declarations after the first one are set alone too, in order
+    expect(setProperty.mock.calls.map(([key, value]) => [key, value])).toEqual([...values.map((value, i) => [`--k${i}`, value]), ['width', '1px']]);
     expect(element.style.getPropertyValue('color')).toBe('red');
     expect(element.style.getPropertyValue('width')).toBe('1px');
+  });
+
+  it('keeps a longhand written after its shorthand, whose value is set alone', () => {
+    const element = document.createElement('div');
+    writeStylingAttribute(element, 'style', ['margin-top', '5px'], ['margin', 'calc(1px + 1px)']);
+
+    expect(element.style.getPropertyValue('margin-top')).toBe('5px');
+    expect(element.style.getPropertyValue('margin-left')).toBe('calc(1px + 1px)');
+  });
+
+  it('gives a key bound alone its place after the string, which holds its shorthand after it, or its longhand', () => {
+    const [longhand, shorthand] = [document.createElement('div'), document.createElement('div')];
+    writeStylingAttribute(longhand, 'style', ['margin-top', '5px'], ['margin-top', '1px', 'margin', '2px']);
+    writeStylingAttribute(shorthand, 'style', ['margin', '5px'], ['margin', '1px', 'margin-top', '2px']);
+
+    expect(longhand.style.margin).toBe('5px 2px 2px');
+    expect(shorthand.style.margin).toBe('5px');
   });
 
   it('writes nothing without opinions present', () => {

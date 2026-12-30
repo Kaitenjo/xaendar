@@ -9,6 +9,7 @@ import type { StylingState } from '../../types/styling/styling-state.type';
 import type { StylingViews } from '../../types/styling/styling-views.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
 import { ensureElementSources, getElementSources } from '../element-sources/element-sources.util';
+import { SERVER } from '../server-flag/server-flag.util';
 import { entrySize, findEntry, insertEntry, removeEntry, tierOf } from '../source-rank/source-rank.util';
 import { hostKeys, hostString, templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
 
@@ -22,6 +23,11 @@ const TOKEN_SEPARATOR = /[\t\n\f\r ]+/;
  * quote, a bracket or a comment left open, an escape.
  */
 const OPEN_IN_TEXT = /[;"'([{\\]|\/\*/;
+
+/**
+ * The longhands each property bound so far writes, by its name (see {@link longhandsOf}).
+ */
+const longhands = new Map<string, readonly string[]>();
 
 /**
  * Gives the state merging the sources of an attribute of an element, if two of them had an opinion on the same key.
@@ -137,8 +143,9 @@ export function keptValues(slot: TemplateStyling | _RenderStyling): unknown {
 
 /**
  * Tells whether a change of the opinions of a source makes it share a key with another source of the attribute, which
- * writes it directly too: then the state merging them must be created. Only a key the source had no opinion on can be
- * shared, since sources writing directly have disjoint keys.
+ * writes it directly too, a shorthand and one of its longhands included (`margin` and `margin-top`): then the state
+ * merging them must be created. Only a key the source had no opinion on can be shared, since sources writing directly
+ * have disjoint keys.
  *
  * @param record - The sources of the element.
  * @param attribute - The attribute.
@@ -159,7 +166,7 @@ export function sharesNewKey(record: ElementSources, attribute: StylingAttribute
   const template = templateOf(slot);
   if (template && template !== owner) {
     const values = keptValues(slot as TemplateStyling | _RenderStyling);
-    if (hasAnyKey(added, templateKeys(template, values), templateString(template, values))) {
+    if (sharesAnyKey(attribute, added, templateKeys(template, values), templateString(template, values))) {
       return true;
     }
   }
@@ -255,7 +262,7 @@ export function removeStylingSource(element: Element, attribute: StylingAttribut
  * opinions the source had to the ones it has, the keys bound one by one winning over the string. A key the source no
  * longer has an opinion on is removed only when it was present by its opinion, so that a key written by other code
  * stays. Each key is written only when the element does not hold its value already, as an element adopted from the HTML
- * of the server does.
+ * of the server does. A shorthand and its longhands end as a new element has them (see {@link settleShorthands}).
  *
  * @param element - The element.
  * @param attribute - The attribute.
@@ -265,13 +272,23 @@ export function removeStylingSource(element: Element, attribute: StylingAttribut
  * @param string - The opinions it has from its string.
  */
 export function applyDirectStyling(element: Element, attribute: StylingAttribute, previousKeys: StylingOpinions | null, previousString: StylingOpinions | null, keys: StylingOpinions | null, string: StylingOpinions | null): void {
+  let count = 0;
+  let changed: string[] | undefined;
   forEachKey(previousKeys, previousString, keys, string, key => {
     const previous = resolveOpinion(previousKeys, previousString, key);
     const value = resolveOpinion(keys, string, key);
+    count++;
     if (previous !== value) {
       writeKey(element, attribute, key, value, isPresent(previous));
+      if (attribute === 'style') {
+        changed ? changed.push(key) : changed = [key];
+      }
     }
   });
+
+  if (changed && count > 1) {
+    settleShorthands(element, changed, [string, keys], key => resolveOpinion(keys, string, key));
+  }
 }
 
 /**
@@ -283,7 +300,8 @@ export function applyDirectStyling(element: Element, attribute: StylingAttribute
  * user, and joined into the text of the attribute a `;` would end its declaration and add others (`red; position:
  * fixed; inset: 0`), which `setProperty` rejects along with the value, while a quote, a bracket or a comment left open
  * (`"Open Sans`, `calc(10px`), which `setProperty` closes, would take the declarations after it. Do not write such a
- * value into the text of the attribute.
+ * value into the text of the attribute. The declarations after it are set alone too, in order: one of them may be a
+ * longhand of the property (`margin: var(--gap); margin-top: 0`).
  *
  * @param element - The element, without the attribute.
  * @param attribute - The attribute.
@@ -293,19 +311,27 @@ export function applyDirectStyling(element: Element, attribute: StylingAttribute
 export function writeStylingAttribute(element: Element, attribute: StylingAttribute, keys: StylingOpinions | null, string: StylingOpinions | null): void {
   let text = '';
   // Keys and values set alone, rarely any
-  let separate = null as string[] | null;
-  forEachKey(null, null, keys, string, key => {
-    const value = resolveOpinion(keys, string, key);
-    if (value === true) {
-      text = text ? `${text} ${key}` : key;
-    } else if (typeof value === 'string') {
-      if (OPEN_IN_TEXT.test(value)) {
+  let separate: string[] | undefined;
+  const lists = [string, keys];
+  for (let i = 0; i < lists.length; i++) {
+    const list = lists[i];
+    for (let j = 0; list && j < list.length; j += 2) {
+      const key = list[j] as string;
+      const value = list[j + 1];
+      // A key of the string bound alone too takes its value and its place there: the string may hold its shorthand after it
+      if (!value || !i && findOpinion(keys, key) !== undefined) {
+        continue;
+      }
+
+      if (value === true) {
+        text = text ? `${text} ${key}` : key;
+      } else if (separate || OPEN_IN_TEXT.test(value)) {
         separate ? separate.push(key, value) : separate = [key, value];
       } else {
         text = text ? `${text} ${key}: ${value};` : `${key}: ${value};`;
       }
     }
-  });
+  }
 
   if (text) {
     writeStylingText(element, attribute, text);
@@ -371,7 +397,7 @@ function templateOf(slot: StylingSlot | undefined): _RenderStyling | undefined {
  * @returns `true` when the run has an opinion on one of them.
  */
 function sharesWithHost(host: HostStylingRun, attribute: StylingAttribute, owner: unknown, keys: readonly string[]): boolean {
-  return host !== owner && host.attribute === attribute && hasAnyKey(keys, hostKeys(host, host.values), hostString(host, host.values));
+  return host !== owner && host.attribute === attribute && sharesAnyKey(attribute, keys, hostKeys(host, host.values), hostString(host, host.values));
 }
 
 /**
@@ -395,16 +421,17 @@ function addedKeys(previousKeys: StylingOpinions | null, previousString: Styling
 }
 
 /**
- * Tells whether a source has an opinion on one of some keys.
+ * Tells whether a source has an opinion on one of some keys, or on a property writing some of the longhands of one.
  *
+ * @param attribute - The attribute.
  * @param keys - The keys.
  * @param opinions - The opinions of the source on the keys bound one by one.
  * @param string - The opinions of the source from its string.
  * @returns `true` when it has one.
  */
-function hasAnyKey(keys: readonly string[], opinions: StylingOpinions | null, string: StylingOpinions | null): boolean {
+function sharesAnyKey(attribute: StylingAttribute, keys: readonly string[], opinions: StylingOpinions | null, string: StylingOpinions | null): boolean {
   for (let i = 0; i < keys.length; i++) {
-    if (resolveOpinion(opinions, string, keys[i]) !== undefined) {
+    if (resolveOpinion(opinions, string, keys[i]) !== undefined || attribute === 'style' && (overlapsAny(keys[i], opinions, 2) || overlapsAny(keys[i], string, 2))) {
       return true;
     }
   }
@@ -434,10 +461,141 @@ function applyChange(element: Element, attribute: StylingAttribute, state: Styli
     position += 3;
   }
 
+  const changed = new Array<string>();
   forEachKey(previousKeys, previousString, keys, string, key => {
     const previous = resolveViews(views, position, previousKeys, previousString, key);
     writeKey(element, attribute, key, resolveViews(views, position, keys, string, key), isPresent(previous));
+    changed.push(key);
   });
+
+  if (attribute === 'style') {
+    views[position + 1] = keys;
+    views[position + 2] = string;
+    settleShorthands(element, changed, weakestFirst(views), key => resolveViews(views, position, keys, string, key));
+  }
+}
+
+/**
+ * Gives the opinions of the sources of a state from the weakest to the strongest: the ones {@link resolveViews} reads,
+ * in the opposite order.
+ *
+ * @param views - The opinions of the sources (see `StylingViews`).
+ * @returns The lists of opinions, `null` for a source without any.
+ */
+function weakestFirst(views: StylingViews): Array<StylingOpinions | null> {
+  const lists = new Array<StylingOpinions | null>();
+  let end = views.length;
+  while (end) {
+    let start = end - 3;
+    while (start && views[start - 3] === views[start]) {
+      start -= 3;
+    }
+
+    // In each level the strings, then the keys bound one by one
+    for (let offset = 2; offset; offset--) {
+      for (let i = end - 3; i >= start; i -= 3) {
+        lists.push(views[i + offset] as StylingOpinions | null);
+      }
+    }
+
+    end = start;
+  }
+
+  return lists;
+}
+
+/**
+ * Writes again the properties that a change of others of the same element wrote over or removed: a shorthand writes all
+ * of its longhands (`margin` the four sides), and removing a longhand takes its side from the shorthand. The style is
+ * then the one of a new element, where the properties are written from the weakest opinion to the strongest.
+ *
+ * On the server, which knows no longhand and applies the template first, though the strongest, each property is moved
+ * after the weaker ones: the browser reads the text of the declarations in order.
+ *
+ * @param element - The element.
+ * @param changed - The properties written or removed.
+ * @param lists - The opinions of the sources, from the weakest.
+ * @param resolve - Gives the value of a property by the opinions of all of them.
+ */
+function settleShorthands(element: Element, changed: readonly string[], lists: ReadonlyArray<StylingOpinions | null>, resolve: (key: string) => string | boolean | undefined): void {
+  // What the properties read next must be written over: the ones removed, then the weaker ones written so far
+  const written = changed.filter(key => resolve(key) === undefined);
+  for (let i = 0; i < lists.length; i++) {
+    const list = lists[i];
+    for (let j = 0; list && j < list.length; j += 2) {
+      const key = list[j] as string;
+      if (overlapsAny(key, written, 1)) {
+        if (!knowsLonghands()) {
+          (element as HTMLElement).style.removeProperty(key);
+        }
+
+        writeKey(element, 'style', key, resolve(key), false);
+        written.push(key);
+      } else if (changed.includes(key)) {
+        written.push(key);
+      }
+    }
+  }
+}
+
+/**
+ * Tells whether the runtime can ask the DOM what a property writes (see {@link longhandsOf}): the one of the server
+ * cannot tell.
+ *
+ * @returns `true` in a browser.
+ */
+function knowsLonghands(): boolean {
+  return !SERVER || typeof document !== 'undefined';
+}
+
+/**
+ * Tells whether a property writes a longhand that another one of a list writes too.
+ *
+ * @param key - The property.
+ * @param list - The list, holding the other properties.
+ * @param step - The distance between two properties of the list: 2 when their values follow them, as in the opinions.
+ * @returns `true` when it does: a property does not overlap itself.
+ */
+function overlapsAny(key: string, list: ReadonlyArray<string | boolean> | null, step: number): boolean {
+  const names = longhandsOf(key);
+  if (list && names.length) {
+    for (let i = 0; i < list.length; i += step) {
+      if (list[i] !== key && longhandsOf(list[i] as string).some(name => names.includes(name))) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Gives the longhands a property writes, as the browser expands it: the four sides for `margin`, itself for
+ * `margin-top`. On the server, where nothing tells them, every property gives the same one, since any two may share it.
+ *
+ * @param key - The property.
+ * @returns The names of the longhands: none for a custom property, which no other one writes and whose names, any
+ *   number of them, are not kept, nor for a name the browser does not know.
+ */
+function longhandsOf(key: string): readonly string[] {
+  if (key.startsWith('--')) {
+    return [];
+  }
+
+  if (!knowsLonghands()) {
+    return [''];
+  }
+
+  let names = longhands.get(key);
+  if (!names) {
+    const { style } = document.createElement('i');
+    // The one value every property takes
+    style.setProperty(key, 'inherit');
+    names = Array.from(style);
+    longhands.set(key, names);
+  }
+
+  return names;
 }
 
 /**
@@ -556,7 +714,8 @@ function writeKey(element: Element, attribute: StylingAttribute, key: string, va
     if (style.getPropertyValue(key) !== text || style.getPropertyPriority(key) !== priority) {
       style.setProperty(key, text, priority);
     }
-  } else if (written && style.getPropertyValue(key)) {
+  } else {
+    // Removed without reading it first: only a key with a value before the change comes here without one
     style.removeProperty(key);
   }
 }

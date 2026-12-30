@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "A shorthand and one of its longhands bound on the same element (`style=\"{ box() }\"` giving a `margin`, with `style.margin-top`) no longer erase each other when one of them changes, whichever source writes them: the template, a directive or the component.",
+  "it": "Una proprietà abbreviata e una di quelle che riassume, legate sullo stesso elemento (`style=\"{ box() }\"` che dà un `margin`, con `style.margin-top`), non si cancellano più a vicenda quando una delle due cambia, qualunque sia la sorgente che le scrive: il template, una direttiva o il componente."
+}
