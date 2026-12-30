@@ -202,6 +202,12 @@ export const DISPOSED = Symbol.for('xaendar.disposed');
 export const DEV_SERVER = Symbol.for('xaendar.devServer');
 
 /**
+ * The key under which, in development, `globalThis` holds the copies of this package giving providers on the page (see
+ * {@link markCopy}).
+ */
+const COPIES = Symbol.for('xaendar.diCopies');
+
+/**
  * The key of the node a lookup goes on from in place of the parent of an element, on the elements `@xaendar/directives`
  * adds elsewhere in the page to show what a component renders or opens: the holder of a `@@portal` (the place of the
  * element in its template), the dialog of `openDialog` (its owner). On `globalThis` it is `true` once an element holds it
@@ -526,7 +532,7 @@ export function inject(first: Node | Injector | Token<unknown>, second?: Token<u
   }
 
   if (!creator) {
-    throw new Error(!DEV_MODE ? `inject(${nameOf(first)}): no provider creating` : `inject(${nameOf(first)}) is called while no provider creates a value: call it in a factory, or in the constructor or a field initializer of a class a provider creates; an element injects with @Inject, or with inject(element, token) once connected`);
+    throw new Error(!DEV_MODE ? `inject(${nameOf(first)}): no provider creating` : `inject(${nameOf(first)}) is called while no provider creates a value: call it in a factory, or in the constructor or a field initializer of a class a provider creates; an element injects with @Inject, or with inject(element, token) once connected${otherCopy()}`);
   }
 
   return lookup(creator, first, toFlags(second as InjectOptions | undefined));
@@ -707,9 +713,36 @@ export function waitForInitializers(): InitializerProvider<'class'> {
  * creates an initializer. Only where {@link SERVER} says the server may run this code.
  */
 function installStart(): void {
+  if (DEV_MODE) {
+    markCopy();
+  }
+
   if (SERVER) {
     installHook(CONNECTED, connected);
   }
+}
+
+/**
+ * Records, in development, that this copy of the package gives providers on the page, so that another one can tell why it
+ * does not find them (see {@link otherCopy}). Called by what declares something, never when the module is evaluated. Not
+ * on the dev server, where each evaluation of this module would be taken for a copy.
+ */
+function markCopy(): void {
+  const holder = globalThis as Record<symbol, Set<unknown> | undefined>;
+  if (!holder[DEV_SERVER]) {
+    (holder[COPIES] ??= new Set()).add(inject);
+  }
+}
+
+/**
+ * Tells, at the end of an error of development, that another copy of the package gives providers on the page, which this
+ * one cannot see: the error would otherwise blame the code of the application.
+ *
+ * @returns The sentence, empty when there is no other copy.
+ */
+function otherCopy(): string {
+  const copies = [...(globalThis as Record<symbol, Set<unknown> | undefined>)[COPIES] ?? []];
+  return copies.some(copy => copy !== inject) ? '. Two copies of @xaendar/di run on this page, and neither sees the providers of the other: an application holds one, with the packages of Xaendar at the same version (npm ls @xaendar/di shows them)' : '';
 }
 
 /**
@@ -1145,7 +1178,7 @@ export function defineClassProviders(target: CustomElementConstructor, providers
  */
 function checkStarting(owner: string, starting: object | null): void {
   if (!starting) {
-    throw new TypeError(`${owner} is given an initializer nothing starts: create it with provideInitializer(), or with provideRootInitializer() for the root alone, of the same copy of @xaendar/di`);
+    throw new TypeError(`${owner} is given an initializer nothing starts: create it with provideInitializer(), or with provideRootInitializer() for the root alone, of the same copy of @xaendar/di${otherCopy()}`);
   }
 }
 
@@ -1155,6 +1188,10 @@ function checkStarting(owner: string, starting: object | null): void {
  * @param target - The class.
  */
 export function defineRootClass(target: object): void {
+  if (DEV_MODE) {
+    markCopy();
+  }
+
   ROOT_CLASSES.add(target);
 }
 
@@ -2087,7 +2124,7 @@ function notFound(node: InjectionNode, token: Token<unknown>, flags: number): un
 
   const pending = DEV_MODE ? findUndefinedAncestor(node) : undefined;
   const hint = pending ? `: <${pending}>, above it, is not defined yet, and once it is the value can be injected with inject(node, token)` : '';
-  throw new Error(`No provider of ${nameOf(token)} for ${describe(node)}${hint}`);
+  throw new Error(`No provider of ${nameOf(token)} for ${describe(node)}${hint}${DEV_MODE ? otherCopy() : ''}`);
 }
 
 /**
@@ -2286,6 +2323,7 @@ function mergeProviders(current: readonly GivenProvider[] | null, given: readonl
 
   const merged = current ? current.concat(providers) : providers;
   if (DEV_MODE) {
+    markCopy();
     checkMultiple(merged);
   }
 

@@ -24,11 +24,10 @@
     "target": "browser",
     "compilerExtension": "./dist/compiler.js"
   },
-  "dependencies": {
-    "@xaendar/di": "1.5.2"
-  },
+  "dependencies": {},
   "peerDependencies": {
     "@xaendar/compiler": "1.5.2",
+    "@xaendar/di": "1.5.2",
     "@xaendar/signals": "1.5.2"
   },
   "peerDependenciesMeta": {

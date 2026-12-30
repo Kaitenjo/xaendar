@@ -201,6 +201,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** In development, the token given to `@Inject`, or the one of a provider of `@xaendar/di`, is `undefined`: the file of a component exports the token, and a child of its template imports it back, so the child is evaluated before the token exists. With `xd start` the same mistake may show as `ReferenceError: Cannot access 'PRODUCT_ID' before initialization`.
 - **Fix:** Declare the token in a file of its own (`product-id.token.ts`), which both import.
 
+### `No provider of Router for <xd-router-outlet>. Two copies of @xaendar/di run on this page, and neither sees the providers of the other: …`
+
+- **Cause:** In development, the values are given with one copy of `@xaendar/di` and injected with another: two versions installed, one of them inside the folder of another package, or a library with the package bundled in it. The same sentence ends `inject(Router) is called while no provider creates a value` and `provideRoot() is given an initializer nothing starts`. A build for production has the same problem and leaves the sentence out.
+- **Fix:** `npm ls @xaendar/di` shows the copies: put every `@xaendar/*` package at the same version (`xd update`), and list `@xaendar/di` among the `peerDependencies` of a library, out of its bundle.
+
 ### `<x-counter> injected CartService before <x-page>, which provides it, was defined: it did not get its value, and keeps the one found further up, or none` (warning)
 
 - **Cause:** In development, `inject`/`@Inject` of `@xaendar/di` looked the token up while an ancestor written in the HTML of the page, whose class provides it, was not defined yet: the value came from further up (the root), or the injection was optional. ES modules define the inner element first when the module of the ancestor imports it.

@@ -1374,7 +1374,8 @@ describe('provideInitializer', () => {
     vi.resetModules();
     const other = await import('./injector.utils');
     const define = (): void => other.defineClassProviders(class Page extends HTMLElement {}, [provideInitializer(() => undefined)]);
-    expect(define).toThrow(new TypeError('Page is given an initializer nothing starts: create it with provideInitializer(), or with provideRootInitializer() for the root alone, of the same copy of @xaendar/di'));
+    expect(define).toThrow(TypeError);
+    expect(define).toThrow('Page is given an initializer nothing starts: create it with provideInitializer(), or with provideRootInitializer() for the root alone, of the same copy of @xaendar/di. Two copies of @xaendar/di run on this page');
     expect(() => other.provideRoot([{ initializer: () => undefined } as never])).toThrow('provideRoot() is given an initializer nothing starts');
     devMode.value = false;
     expect(define).not.toThrow();
@@ -1946,6 +1947,60 @@ describe('a provider of another shape', () => {
   it('is told to the root and to an injector out of the DOM too', () => {
     expect(() => provideRoot([{ token: API_URL } as never])).toThrow(TypeError);
     expect(() => createInjector([{ token: API_URL } as never], document)).toThrow(TypeError);
+  });
+});
+
+describe('two copies of the package on a page', () => {
+  const COPIES = Symbol.for('xaendar.diCopies');
+  const holder = globalThis as Record<symbol, unknown>;
+  const twoCopies = /Two copies of @xaendar\/di run on this page, and neither sees the providers of the other: .+ \(npm ls @xaendar\/di shows them\)$/;
+
+  /**
+   * Evaluates the package again, as a second copy installed beside the first one is.
+   */
+  async function anotherCopy(): Promise<typeof import('./injector.utils')> {
+    vi.resetModules();
+    return import('./injector.utils');
+  }
+
+  beforeEach(() => {
+    delete holder[COPIES];
+  });
+
+  afterEach(() => {
+    delete holder[COPIES];
+    delete holder[DEV_SERVER];
+    resetRoot();
+    document.body.replaceChildren();
+  });
+
+  it('is told by the errors of the one that does not find what the other gives', async () => {
+    const other = await anotherCopy();
+    class Service {}
+    provideRoot([Service]);
+    expect(() => other.inject(document.body, Service)).toThrow(twoCopies);
+    expect(() => other.inject(Service)).toThrow(twoCopies);
+    expect(() => inject(document.body, Counter)).toThrow(/^No provider of Counter for <body>$/);
+  });
+
+  it('is told to the one given the initializer or the class of the root of the other', async () => {
+    const other = await anotherCopy();
+    const third = await anotherCopy();
+    class Service {}
+    other.defineRootClass(Service);
+    expect(() => inject(document.body, Service)).toThrow(twoCopies);
+
+    delete holder[COPIES];
+    const initializer = other.provideRootInitializer(() => undefined);
+    expect(() => third.provideRoot([initializer as never])).toThrow(twoCopies);
+  });
+
+  it('is not told on the dev server, which evaluates the package again', async () => {
+    holder[DEV_SERVER] = true;
+    const other = await anotherCopy();
+    class Service {}
+    provideRoot([Service]);
+    expect(() => other.inject(document.body, Service)).toThrow(/^No provider of Service for <body>$/);
   });
 });
 
