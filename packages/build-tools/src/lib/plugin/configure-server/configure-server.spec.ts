@@ -108,6 +108,18 @@ describe('createConfigureServerHook()', () => {
     expect(use).toHaveBeenCalledExactlyOnceWith(expect.any(Function));
   });
 
+  it('watches the sources of the libraries of the workspace, where a file may be created', () => {
+    const add = vi.fn();
+    const libraries = [
+      { name: '@acme/ui', root: '/project/libs/ui', entry: '/project/libs/ui/src/public-api.ts', ssr: false, customElements: [] },
+      { name: '@acme/forms', root: '/project/libs/forms', entry: '/project/libs/forms/index.ts', ssr: false, customElements: [] }
+    ];
+    const server = { config: { logger: {} }, httpServer: null, watcher: { add } } as unknown as ViteDevServer;
+    createConfigureServerHook({ ...createState(), libraries }).call({} as unknown as MinimalPluginContextWithoutEnvironment, server);
+
+    expect(add).toHaveBeenCalledExactlyOnceWith(['/project/libs/ui/src', '/project/libs/forms']);
+  });
+
   it('does nothing else when there is no httpServer (e.g. middleware mode)', () => {
     const state = createState();
     const hook = createConfigureServerHook(state);

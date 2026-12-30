@@ -3,6 +3,7 @@ import { clearComponentMembersCache } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { readFile } from 'node:fs/promises';
 import type { ServerResponse } from 'node:http';
+import { dirname } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -31,7 +32,9 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
  * When the plugin renders on the server, it adds the middleware rendering each page (see {@link renderPage}), after
  * the ones of Vite, so that it only receives the requests no other middleware serves.
  *
- * It watches the catalogs of the application, which are outside of the root of Vite. In one holding every locale whose URLs
+ * It watches the catalogs of the application and the sources of the libraries of the workspace (the folders of their
+ * entries), which are outside of the root of Vite: it would watch the files of a library it read alone, never one created
+ * later, as the template a class already names. In an application holding every locale whose URLs
  * tell it, it leads each page to the path of one before (see `createLocaleMiddleware`).
  *
  * @param state - The shared plugin state, whose logger and server are set on configure and reset on close, unless
@@ -67,10 +70,14 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
       server.middlewares.use(createPanelMiddleware(server));
     }
 
-    const { ssr, i18nRuntime } = state;
+    const { ssr, i18nRuntime, libraries } = state;
     const catalogs = i18nRuntime ?? state.i18nLocale;
     if (catalogs) {
       server.watcher.add([...catalogs.files]);
+    }
+
+    if (libraries) {
+      server.watcher.add(libraries.map(({ entry }) => dirname(entry)));
     }
 
     const bases = i18nRuntime?.bases;

@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "In a workspace, `xd start` sees a template or a stylesheet created in a library after the class naming it: the component appears at once, as in the application, instead of staying empty until its class is saved again.",
+  "it": "In un workspace `xd start` vede un template o un foglio di stile creato in una libreria dopo la classe che lo nomina: il componente compare subito, come nell'applicazione, invece di restare vuoto finché la classe non viene salvata di nuovo."
+}
