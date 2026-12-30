@@ -11,26 +11,24 @@ import type { ProjectRendering } from '../../types/project-rendering.type';
  * The `types` give the modules what Vite adds to them: `import.meta.env`, and the imports of stylesheets, images and other
  * assets. The libraries of a workspace get them too, since their `tsconfig.json` extends this one.
  *
- * The rendering of the project adds its own types after them, and the files outside of `src` it type-checks: for a project
- * rendering its pages on the server, the types of Node and `server.ts`. No `rootDir` is set, since nothing is emitted
- * (`noEmit`) and it would reject those files; neither are `outDir`, `sourceMap` nor `declaration`, the last of which would refuse
- * the types a declaration cannot name, as the one inferred for a mixin of components.
+ * It holds the options alone, no file: the ones of the application, which the build type-checks, are in `tsconfig.app.json`,
+ * the specs and the configuration of Vite in `tsconfig.spec.json`. Both extend it, as the libraries do, and it refers to them,
+ * so that the editor and ESLint find the project of each file, as in the projects Vite creates. In one project the types of
+ * Vitest and of Node, which only those files need, would reach the components too.
  *
- * @param rendering - The rendering of the project, with the types it needs and the files it includes.
+ * The rendering of the project adds its own types after them: the ones of Node for a project rendering its pages on the
+ * server. No `rootDir` is set, since nothing is emitted (`noEmit`) and it would reject the files outside of `src`; neither are
+ * `outDir`, `sourceMap` nor `declaration`, the last of which would refuse the types a declaration cannot name, as the one
+ * inferred for a mixin of components.
+ *
+ * @param rendering - The rendering of the project, with the types it needs.
  * @returns The formatted JSON string.
  */
-export function tsconfigJson(rendering: Pick<ProjectRendering, 'types' | 'include'>): string {
+export function tsconfigJson(rendering: Pick<ProjectRendering, 'types'>): string {
   let types = '"vite/client"';
   if (rendering.types?.length) {
     for (let i = 0; i < rendering.types.length; i++) {
       types = `${types}, ${JSON.stringify(rendering.types[i])}`;
-    }
-  }
-
-  let include = '"src/**/*.ts"';
-  if (rendering.include?.length) {
-    for (let i = 0; i < rendering.include.length; i++) {
-      include = `${include}, ${JSON.stringify(rendering.include[i])}`;
     }
   }
 
@@ -53,11 +51,10 @@ export function tsconfigJson(rendering: Pick<ProjectRendering, 'types' | 'includ
     },
     "types": [${types}]
   },
-  "include": [${include}],
-  "exclude": [
-    "dist",
-    "node_modules",
-    "**/*.spec.ts"
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.spec.json" }
   ]
 }`;
 }

@@ -3,7 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, type InlineConfig, resolveConfig, type ViteDevServer } from 'vite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { tsconfigAppJson } from '../../commands/new/templates/tsconfig-app-json/tsconfig-app-json';
 import { tsconfigJson } from '../../commands/new/templates/tsconfig-json/tsconfig-json';
+import { tsconfigSpecJson } from '../../commands/new/templates/tsconfig-spec-json/tsconfig-spec-json';
 import { createTsconfigPathsPlugin } from './tsconfig-paths-plugin.utils';
 
 let projectDir: string;
@@ -20,6 +22,8 @@ beforeEach(() => {
   projectDir = realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-tsconfig-paths-')));
   mkdirSync(join(projectDir, 'src', 'core'), { recursive: true });
   writeFileSync(join(projectDir, 'tsconfig.json'), tsconfigJson({}));
+  writeFileSync(join(projectDir, 'tsconfig.app.json'), tsconfigAppJson({}));
+  writeFileSync(join(projectDir, 'tsconfig.spec.json'), tsconfigSpecJson());
   writeFileSync(join(projectDir, 'src', 'core', 'name.ts'), 'export const NAME = \'shop\';');
   writeFileSync(join(projectDir, 'src', 'main.ts'), 'export { NAME } from \'@/core/name\';');
 });
@@ -38,7 +42,14 @@ describe('createTsconfigPathsPlugin()', () => {
     expect(await server.ssrLoadModule('/main.ts')).toMatchObject({ NAME: 'shop' });
   });
 
-  it('follows the paths in the specs too, which the tsconfig.json of a new project leaves out', async () => {
+  it.each([
+    ['a new project', undefined],
+    ['a project whose tsconfig.json leaves them out', { compilerOptions: { paths: { '@/*': ['./src/*'] } }, include: ['src/**/*.ts'], exclude: ['**/*.spec.ts'] }]
+  ])('follows the paths in the specs of %s', async (_, tsconfig) => {
+    if (tsconfig) {
+      writeFileSync(join(projectDir, 'tsconfig.json'), JSON.stringify(tsconfig));
+    }
+
     server = await createServer(configOf({ server: { middlewareMode: true, ws: false }, optimizeDeps: { noDiscovery: true } }));
     const resolve = async (id: string, importer: string) => (await server!.environments.ssr.pluginContainer.resolveId(id, join(projectDir, 'src', importer)))?.id;
 

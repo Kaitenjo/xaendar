@@ -35,7 +35,7 @@ const rules = {
  * // eslint.config.js
  * import xaendar from '@xaendar/eslint-plugin';
  *
- * export default [xaendar.configs.recommended];
+ * export default [{ ignores: ['dist/'] }, xaendar.configs.recommended];
  * ```
  */
 export const plugin: ESLint.Plugin & { readonly configs: { readonly recommended: Linter.Config } } = {

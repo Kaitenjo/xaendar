@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "In a project of `xd new` or `xd generate library` the editor and ESLint find the options and the `paths` of the specs and of `vite.config.ts`, so that `npx eslint .` no longer stops at them: `tsconfig.json` holds the options and refers to two new files, `tsconfig.app.json` with the files of the application and `tsconfig.spec.json` with the others. `tsc --build` checks them both. For a project you have already, the ESLint page of the documentation shows the three files.",
+  "it": "In un progetto di `xd new` o `xd generate library` l'editor ed ESLint trovano le opzioni e i `paths` delle spec e di `vite.config.ts`, e `npx eslint .` non si ferma più su di essi: `tsconfig.json` contiene le opzioni e rimanda a due nuovi file, `tsconfig.app.json` con i file dell'applicazione e `tsconfig.spec.json` con gli altri. `tsc --build` li controlla entrambi. Per un progetto che hai già, la pagina ESLint della documentazione mostra i tre file."
+}

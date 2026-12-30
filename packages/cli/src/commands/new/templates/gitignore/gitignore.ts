@@ -3,9 +3,9 @@
  *
  * It leaves out of Git what the commands of the project write and can write again: the installed packages, the builds
  * (`dist`: the application, its client and server builds with server-side rendering, and the libraries of a
- * workspace), the coverage of `xd test --coverage` and the screenshots of the specs failing in a browser (`.vitest`).
- * It also leaves out the local environment files, which may hold secrets, the logs of npm and the files editors and
- * systems create.
+ * workspace), what `tsc --build` keeps from a type-check to the next, the coverage of the specs and the screenshots of the
+ * ones failing in a browser (`.vitest`). It also leaves out the local environment files, which may hold secrets, the logs
+ * of npm and the files editors and systems create.
  *
  * @returns The content of the `.gitignore`.
  */
@@ -15,6 +15,9 @@ node_modules/
 
 # Builds: the application, its client and server, the libraries
 dist/
+
+# Type-check: what tsc --build keeps
+*.tsbuildinfo
 
 # Tests: the coverage, the screenshots of the specs that failed in a browser
 coverage/

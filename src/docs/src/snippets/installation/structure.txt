@@ -1,7 +1,9 @@
 my-app/
 ├── package.json        scripts: start (xd start), build (xd build), test (xd test)
 ├── xaendar.json        project settings read by the CLI
-├── tsconfig.json       also used to type-check the templates
+├── tsconfig.json       the options of TypeScript, also used to type-check the templates
+├── tsconfig.app.json   the files of the application, which the build type-checks
+├── tsconfig.spec.json  the specs and vite.config.ts, for the editor and ESLint
 ├── vite.config.ts      plain Vite config: the CLI adds the Xaendar plugins
 ├── .gitignore          node_modules, dist, coverage, .vitest, .env
 └── src/

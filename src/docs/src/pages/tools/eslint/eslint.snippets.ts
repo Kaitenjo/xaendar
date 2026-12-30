@@ -8,7 +8,7 @@ export const CONFIG: SourceFile = {
   lang: 'ts',
   code: `import xaendar from '@xaendar/eslint-plugin';
 
-export default [xaendar.configs.recommended];`
+export default [{ ignores: ['dist/'] }, xaendar.configs.recommended];`
 };
 
 /**

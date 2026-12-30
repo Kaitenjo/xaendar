@@ -24,7 +24,7 @@ describe('buildStructure()', () => {
 
     const entries = buildStructure({ name: 'my-app', style: 'scss', rendering: CLIENT_RENDERING });
 
-    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'src']);
+    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.spec.json', '.gitignore', 'src']);
 
     const packageJsonEntry = entries.find((entry) => entry.name === 'package.json');
     expect(packageJsonEntry?.type).toBe('file');
@@ -81,14 +81,14 @@ describe('buildStructure()', () => {
     const children = srcEntry && 'children' in srcEntry ? srcEntry.children : undefined;
     const content = (name: string, list = entries) => (list.find((entry) => entry.name === name) as { content: string }).content;
 
-    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'server.ts', 'src']);
+    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.spec.json', '.gitignore', 'server.ts', 'src']);
     expect(children?.map((entry) => entry.name)).toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'my-app-root', 'styles.css', 'entry-server.ts']);
     expect(content('server.ts')).toContain('fallback: \'<my-app-root></my-app-root>\'');
     expect(content('entry-server.ts', children)).toContain('(request ? renderToStream : renderPage)(MyAppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) })');
     expect(content('package.json')).toContain('"@xaendar/ssr": "1.2.3"');
     expect(content('xaendar.json')).toContain('"entry": "src/entry-server",');
     expect(content('vite.config.ts')).toContain('../dist/client');
-    expect(content('tsconfig.json')).toContain('"include": ["src/**/*.ts", "server.ts"],');
+    expect(JSON.parse(content('tsconfig.app.json')).include).toEqual(['src/**/*.ts', 'server.ts']);
     expect(content('index.html', children)).toContain('<!--xd-ssr-->');
   });
 
@@ -119,7 +119,7 @@ describe('buildStructure()', () => {
     it('holds the empty catalog of each language, and a root template marking messages', () => {
       const { entries, children } = build(CLIENT_RENDERING);
 
-      expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'locale', 'src']);
+      expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.spec.json', '.gitignore', 'locale', 'src']);
       expect(entries.find((entry) => entry.name === 'locale')).toEqual({
         type: 'directory',
         name: 'locale',
@@ -187,7 +187,7 @@ describe('buildStructure()', () => {
     const children = srcEntry && 'children' in srcEntry ? srcEntry.children : undefined;
     const content = (name: string, list = entries) => (list.find((entry) => entry.name === name) as { content: string }).content;
 
-    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', '.gitignore', 'src', 'libraries']);
+    expect(entries.map((entry) => entry.name)).toEqual(['package.json', 'xaendar.json', 'vite.config.ts', 'tsconfig.json', 'tsconfig.app.json', 'tsconfig.spec.json', '.gitignore', 'src', 'libraries']);
     expect(JSON.parse(content('xaendar.json')).libs).toEqual({ '@acme/ui': { root: 'libraries/ui', ssr: true } });
     expect(JSON.parse(content('tsconfig.json')).compilerOptions.paths['@acme/ui']).toEqual(['./libraries/ui/src/public-api.ts']);
     expect(children?.map((entry) => entry.name)).toEqual(['index.html', 'main.ts', 'bootstrap.ts', 'ui-root', 'styles.css', 'ui-root/ui-root.xd.component.html']);

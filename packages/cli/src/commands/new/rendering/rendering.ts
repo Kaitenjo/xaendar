@@ -21,7 +21,7 @@ export const CLIENT_RENDERING: ProjectRendering = {
  * A project rendering its pages on the server too: `index.html` holds `<!--xd-ssr-->`, the application of the browser
  * is built into `dist/client`, next to the build of the server, and the project gets `@xaendar/ssr`, its entry
  * (`src/entry-server.ts`), its server (`server.ts`, which needs `@xaendar/common` and the types of Node, and which
- * `tsconfig.json` includes next to `src`) and the scripts running the server and rendering the routes into HTML files.
+ * `tsconfig.app.json` includes next to `src`) and the scripts running the server and rendering the routes into HTML files.
  */
 export const SERVER_RENDERING: ProjectRendering = {
   outDir: '../dist/client',

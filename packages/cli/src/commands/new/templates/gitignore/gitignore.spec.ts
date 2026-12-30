@@ -5,7 +5,7 @@ describe('gitignore()', () => {
   it('leaves out the installed packages, the builds and what the tests write', () => {
     const lines = gitignore().split('\n');
 
-    expect(lines).toEqual(expect.arrayContaining(['node_modules/', 'dist/', 'coverage/', '.vitest/']));
+    expect(lines).toEqual(expect.arrayContaining(['node_modules/', 'dist/', '*.tsbuildinfo', 'coverage/', '.vitest/']));
   });
 
   it('leaves out the local environment files but their example', () => {

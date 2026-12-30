@@ -18,7 +18,9 @@ import { runtimeEntryServerTs } from '../templates/runtime-entry-server-ts/runti
 import { runtimeRootHtml } from '../templates/runtime-root-html/runtime-root-html';
 import { runtimeRootTs } from '../templates/runtime-root-ts/runtime-root-ts';
 import { styles } from '../templates/styles/styles';
+import { tsconfigAppJson } from '../templates/tsconfig-app-json/tsconfig-app-json';
 import { tsconfigJson } from '../templates/tsconfig-json/tsconfig-json';
+import { tsconfigSpecJson } from '../templates/tsconfig-spec-json/tsconfig-spec-json';
 import { viteConfigTs } from '../templates/vite-config-ts/vite-config-ts';
 import { xaendarJson } from '../templates/xaendar-json/xaendar-json';
 import type { ProjectContext } from '../types/project-context.type';
@@ -143,6 +145,16 @@ export function buildStructure(context: ProjectContext): Entry[] {
       type: 'file',
       name: 'tsconfig.json',
       content: tsconfig,
+    },
+    {
+      type: 'file',
+      name: 'tsconfig.app.json',
+      content: tsconfigAppJson(rendering),
+    },
+    {
+      type: 'file',
+      name: 'tsconfig.spec.json',
+      content: tsconfigSpecJson(),
     },
     {
       type: 'file',

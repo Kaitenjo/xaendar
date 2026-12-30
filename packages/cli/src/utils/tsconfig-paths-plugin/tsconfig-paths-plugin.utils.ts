@@ -11,8 +11,8 @@ const SPEC_RE = /\.(?:spec|test)\.[cm]?tsx?(?:\?|$)/;
  * the configuration says otherwise: the type-check and the editor, which writes them in the imports it adds, follow them, and
  * so does a build, while the dev server and the specs would not find the module.
  *
- * Vite follows them only in the modules `tsconfig.json` holds, and the one of a new project leaves the specs out: what it does not
- * find for a spec is resolved again as a module next to it would import it.
+ * Vite follows them only in the modules `tsconfig.json`, or a project it refers to, holds. Without a `tsconfig.spec.json` that is
+ * no project for the specs: what it does not find for one is resolved again as a module next to it would import it.
  *
  * @returns The plugin.
  */

@@ -1,0 +1,19 @@
+tsconfig.json          in place of "include" and "exclude"
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.spec.json" }
+  ]
+
+tsconfig.app.json
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*.ts"],
+  "exclude": ["dist", "node_modules", "**/*.spec.ts"]
+}
+
+tsconfig.spec.json
+{
+  "extends": "./tsconfig.json",
+  "include": ["vite.config.ts", "src/**/*.spec.ts", "libraries/*/src/**/*.spec.ts"]
+}

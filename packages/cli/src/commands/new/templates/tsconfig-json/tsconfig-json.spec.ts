@@ -8,18 +8,19 @@ describe('tsconfigJson()', () => {
     expect(() => JSON.parse(tsconfigJson(SERVER_RENDERING))).not.toThrow();
   });
 
-  it('targets bundler module resolution and excludes spec files', () => {
-    const result = JSON.parse(tsconfigJson(CLIENT_RENDERING));
+  it('targets bundler module resolution, with the types of Vite alone for a project rendering in the browser only', () => {
+    const { compilerOptions } = JSON.parse(tsconfigJson(CLIENT_RENDERING));
 
-    expect(result.compilerOptions.moduleResolution).toBe('bundler');
-    expect(result.exclude).toContain('**/*.spec.ts');
+    expect(compilerOptions.moduleResolution).toBe('bundler');
+    expect(compilerOptions.types).toEqual(['vite/client']);
   });
 
-  it('includes only the files of src, with the types of Vite alone, for a project rendering in the browser only', () => {
+  it('holds no file, only the projects of the application and of the specs', () => {
     const result = JSON.parse(tsconfigJson(CLIENT_RENDERING));
 
-    expect(result.include).toEqual(['src/**/*.ts']);
-    expect(result.compilerOptions.types).toEqual(['vite/client']);
+    expect(result.files).toEqual([]);
+    expect(result).not.toHaveProperty('include');
+    expect(result.references).toEqual([{ path: './tsconfig.app.json' }, { path: './tsconfig.spec.json' }]);
   });
 
   it('sets no rootDir, which would reject the files included outside of src', () => {
@@ -33,11 +34,8 @@ describe('tsconfigJson()', () => {
     expect(compilerOptions).not.toHaveProperty(option);
   });
 
-  it('adds the types of Node and the server for a project rendering on the server', () => {
-    const result = JSON.parse(tsconfigJson(SERVER_RENDERING));
-
-    expect(result.compilerOptions.types).toEqual(['vite/client', 'node']);
-    expect(result.include).toEqual(['src/**/*.ts', 'server.ts']);
+  it('adds the types of Node for a project rendering on the server', () => {
+    expect(JSON.parse(tsconfigJson(SERVER_RENDERING)).compilerOptions.types).toEqual(['vite/client', 'node']);
   });
 
   it('writes the types of the rendering after the ones of Vite, in their order', () => {
@@ -50,9 +48,5 @@ describe('tsconfigJson()', () => {
       '    "types": ["vite/client", "node", "web"]',
       '  },'
     ].join('\n'));
-  });
-
-  it('includes each file of the rendering after the ones of src, in its order', () => {
-    expect(tsconfigJson({ include: ['server.ts', 'scripts/*.ts'] })).toContain('"include": ["src/**/*.ts", "server.ts", "scripts/*.ts"],');
   });
 });
