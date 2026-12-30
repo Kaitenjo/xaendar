@@ -1,7 +1,7 @@
 {
   "Stack": {
     "summary": "Uno stack LIFO (last in, first out) i cui elementi si possono leggere anche senza toglierli.",
-    "description": "<p>Uno <code>Stack</code> tiene i suoi elementi nell’ordine in cui sono stati inseriti: <code>push</code> ne aggiunge uno in cima, <code>pop</code> toglie quello in cima. <code>at</code> ne legge uno e lo lascia al suo posto: <code>stack.at(-1)</code> è la cima.</p><p>Lo stack cambia solo con <code>push</code> e <code>pop</code>. Non si può iterare né espandere con lo spread, né leggere con <code>stack[0]</code>: cicla su <code>values</code>, una copia dei suoi elementi.</p><p>Xaendar lo usa dove un’operazione annidata, una volta finita, deve ripristinare lo stato che ha interrotto: gli stati del lexer del compilatore e le computazioni in corso nel runtime dei signal.</p>",
+    "description": "<p>Uno <code>Stack</code> tiene i suoi elementi nell’ordine in cui sono stati inseriti: <code>push</code> ne aggiunge uno in cima, <code>pop</code> toglie quello in cima. <code>at</code> ne legge uno e lo lascia al suo posto: <code>stack.at(-1)</code> è la cima.</p><p>Lo stack cambia solo con <code>push</code> e <code>pop</code>. Non si può iterare né espandere con lo spread: cicla su <code>values</code>, una copia dei suoi elementi.</p><p>È adatto alle operazioni annidate una nell’altra, dove la fine di una riporta allo stato che aveva interrotto.</p>",
     "members": {
       "length": "<p>Il numero di elementi nello stack.</p>",
       "values": "<p>Una copia degli elementi, dal fondo alla cima: modificarla non modifica lo stack. Ogni lettura crea una nuova copia.</p>",

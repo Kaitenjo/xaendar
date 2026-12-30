@@ -1,7 +1,7 @@
 {
   "Stack": {
     "summary": "A last-in, first-out stack whose elements can also be read without popping them.",
-    "description": "<p>A <code>Stack</code> keeps its elements in the order they were pushed: <code>push</code> adds one on top, <code>pop</code> removes the one on top. <code>at</code> reads one and leaves it there: <code>stack.at(-1)</code> is the top.</p><p>The stack changes only through <code>push</code> and <code>pop</code>. It cannot be iterated or spread, nor read as <code>stack[0]</code>: loop on <code>values</code>, a copy of its elements.</p><p>Xaendar uses it where a nested operation, once it ends, must restore the state it interrupted: the states of the lexer of the compiler, and the computations in progress in the signals runtime.</p>",
+    "description": "<p>A <code>Stack</code> keeps its elements in the order they were pushed: <code>push</code> adds one on top, <code>pop</code> removes the one on top. <code>at</code> reads one and leaves it there: <code>stack.at(-1)</code> is the top.</p><p>The stack changes only through <code>push</code> and <code>pop</code>. It cannot be iterated or spread: loop on <code>values</code>, a copy of its elements.</p><p>It fits operations nested in one another, where the end of one goes back to the state it interrupted.</p>",
     "members": {
       "length": "<p>The number of elements in the stack.</p>",
       "values": "<p>A copy of the elements, from the bottom to the top: changing it does not change the stack. Every read makes a new copy.</p>",
