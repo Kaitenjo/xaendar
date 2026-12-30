@@ -38,6 +38,7 @@ beforeEach(() => {
     'package.json': '{ "name": "shop", "scripts": { "start": "xd start" }, "devDependencies": { "vite": "^8.4.2" } }\n',
     'vite.config.mjs': "export default { root: 'src' };",
     'src/styles.scss': '',
+    'tsconfig.json': '{ "compilerOptions": { "paths": { "@/*": ["./src/*"] } }, "include": ["src/**/*.ts"] }',
     '.gitignore': gitignore()
   });
   process.chdir(join(dir, 'src'));
@@ -56,6 +57,7 @@ describe('xd add storybook', () => {
     await add();
     expect(read('.storybook/main.ts')).toContain("framework: '@xaendar/storybook',\n  stories: ['../src/**/*.stories.ts'],\n  addons: ['@storybook/addon-docs']");
     expect(read('.storybook/preview.ts')).toContain("/// <reference types=\"vite/client\" />\nimport type { Preview } from '@xaendar/storybook';\nimport '../src/styles.scss';\n\nconst preview: Preview = {");
+    expect(JSON.parse(read('.storybook/tsconfig.json'))).toEqual({ extends: '../tsconfig.json', include: ['**/*.ts'] });
     expect(read('.gitignore')).toBe(`${gitignore()}\n# Storybook\nstorybook-static/\n`);
     const packageJson = JSON.parse(read('package.json'));
     expect(packageJson.scripts).toEqual({ 'build-storybook': 'storybook build', start: 'xd start', storybook: 'storybook dev -p 6006' });
@@ -63,7 +65,7 @@ describe('xd add storybook', () => {
       ['@storybook/addon-docs', '^11.1.0'], ['@xaendar/storybook', '1.2.3'], ['storybook', '^11.1.0'], ['vite', '^8.4.2']
     ]);
     expect(installPackages).toHaveBeenCalledWith('npm', dir);
-    expect(log[0]).toBe(`✔  Storybook added:\n   ${join('.storybook/main.ts')}\n   ${join('.storybook/preview.ts')}\n   .gitignore\n   package.json`);
+    expect(log[0]).toBe(`✔  Storybook added:\n   ${join('.storybook/main.ts')}\n   ${join('.storybook/preview.ts')}\n   .storybook/tsconfig.json\n   .gitignore\n   package.json`);
   });
 
   it('shows the stories of the libraries of a workspace, and leaves what the project has', async () => {
@@ -87,6 +89,7 @@ describe('xd add storybook', () => {
 
   it('tells a failed installation, in a project without a .gitignore', async () => {
     rmSync(join(dir, '.gitignore'));
+    rmSync(join(dir, 'tsconfig.json'));
     vi.mocked(installPackages).mockResolvedValue(false);
     await add();
     expect(log).toContain('✖  npm install failed: run it again to install @storybook/addon-docs, @xaendar/storybook, storybook.');

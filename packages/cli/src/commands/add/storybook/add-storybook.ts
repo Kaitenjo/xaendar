@@ -5,6 +5,7 @@ import { addPackages, createProjectWriter, pinPackages } from '../../../utils/pr
 import { enterProject, readProjectStyle } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { storybookMainTs } from '../templates/storybook-main-ts/storybook-main-ts';
 import { storybookPreviewTs } from '../templates/storybook-preview-ts/storybook-preview-ts';
+import { storybookTsconfigJson } from '../templates/storybook-tsconfig-json/storybook-tsconfig-json';
 
 /**
  * The version of Storybook `@xaendar/storybook` is written for.
@@ -47,6 +48,10 @@ export async function addStorybook(): Promise<void> {
   writer.write(join(folder, 'main.ts'), storybookMainTs([toPath(root) || 'src', ...libraries]));
   const styles = join(root, `styles.${readProjectStyle(dir)}`);
   writer.write(join(folder, 'preview.ts'), storybookPreviewTs(existsSync(styles) ? toPath(styles) : undefined));
+  if (existsSync(join(dir, 'tsconfig.json'))) {
+    writer.write(join(folder, 'tsconfig.json'), storybookTsconfigJson());
+  }
+
   const gitignorePath = resolve(dir, '.gitignore');
   const gitignore = existsSync(gitignorePath) ? readFileSync(gitignorePath, 'utf-8') : undefined;
   if (gitignore !== undefined && !gitignore.includes('storybook-static')) {
