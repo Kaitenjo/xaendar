@@ -21,13 +21,15 @@ export function isShared(page: ServerPage): boolean {
 
 /**
  * Keeps for its visitor a page about to hold what the API gives them alone: the answer to their cookies, a cookie it
- * sets. A guard, or an initializer of the root, asks before the page has the `Cache-Control` of its route, and what they
- * keep in a service may show anywhere in the page: one letting a cache keep it is then replaced by `no-store`.
+ * sets, a text in their language. A guard, or an initializer of the root, asks before the page has the `Cache-Control`
+ * of its route, and what they keep in a service may show anywhere in the page: one letting a cache keep it is then
+ * replaced by `no-store`.
  *
  * @param page - The page, not shared.
  * @param url - The URL of the request, for the warning in development.
+ * @param remedy - What to give the request for the page to stay in the caches, for the warning too.
  */
-export function keepForVisitor(page: ServerPage, url: string): void {
+export function keepForVisitor(page: ServerPage, url: string, remedy = 'credentials: \'omit\' if its answer is the same for everyone'): void {
   page.beforeSend ??= () => {
     const sharing = sharingHeader(page);
     if (sharing === undefined) {
@@ -35,7 +37,7 @@ export function keepForVisitor(page: ServerPage, url: string): void {
     }
 
     if (DEV) {
-      console.warn(`@xaendar/http: ${new URL(page.request!.url).pathname} is sent with Cache-Control: no-store in place of ${sharing}: ${page.headers![sharing]}, since a guard or an initializer requested ${url} for its visitor, whose answer a cache would give to others. Give the request credentials: 'omit' if its answer is the same for everyone, or send it from a component`);
+      console.warn(`@xaendar/http: ${new URL(page.request!.url).pathname} is sent with Cache-Control: no-store in place of ${sharing}: ${page.headers![sharing]}, since a guard or an initializer requested ${url} for its visitor, whose answer a cache would give to others. Give the request ${remedy}, or send it from a component`);
     }
 
     const headers: ServerPage['headers'] = { 'cache-control': 'no-store' };

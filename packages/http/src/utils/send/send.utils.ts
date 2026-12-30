@@ -3,7 +3,7 @@ import type { HttpScope } from '../../types/http-scope.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { DEV, SERVER, SITE_ORIGIN } from '../build-flags/build-flags.utils';
 import { credentialsOf } from '../credentials/credentials.utils';
-import { isTransferable, type ReachedRequest } from '../is-transferable/is-transferable.utils';
+import { isTransferable, varies, type ReachedRequest } from '../is-transferable/is-transferable.utils';
 import { addCookies } from '../page-cookies/page-cookies.utils';
 import type { PreparedRequest } from '../request/request.utils';
 import { pageOf } from '../server-page/server-page.utils';
@@ -129,6 +129,10 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
       }
 
       const response = await fetch(reaching);
+      if (follows && language && varies(response, 'accept-language')) {
+        keepForVisitor(page, reaching.url, 'an Accept-Language header of its own');
+      }
+
       if (response.headers.has('set-cookie')) {
         // Where the redirects led, no URL for a response the code made
         const from = new URL(response.url || reaching.url);

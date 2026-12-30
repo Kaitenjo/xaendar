@@ -422,6 +422,28 @@ describe('HttpClient on the server', () => {
     expect(guest.beforeSend).toBeUndefined();
   });
 
+  it('keeps from the caches a page whose guard got an answer in the language of the visitor', async () => {
+    const page = pageOf({ language: 'it' });
+    const client = await clientOf({ [PAGE]: page }, withServerOrigin('http://internal:8080'));
+    await client.fetch('api/rates');
+    answer = () => new Response('{}', { headers: { Vary: 'Origin, Accept-Language' } });
+    await client.fetch({ url: 'api/greeting', headers: { 'Accept-Language': 'en' } });
+    // A crawler names no language: the answer is the one of anyone
+    const crawler = pageOf();
+    await (await clientOf({ [PAGE]: crawler }, withServerOrigin('http://internal:8080'))).fetch('api/greeting');
+    expect([page.beforeSend, crawler.beforeSend]).toEqual([undefined, undefined]);
+
+    flags.dev = true;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const again = await clientOf({ [PAGE]: page }, withServerOrigin('http://internal:8080'));
+    await again.fetch({ url: 'api/greeting', credentials: 'omit' });
+    page.headers = { 'cache-control': 'public' };
+    page.beforeSend!();
+    expect(page.headers).toEqual({ 'cache-control': 'no-store' });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('requested http://internal:8080/api/greeting for its visitor, whose answer a cache would give to others. Give the request an Accept-Language header of its own, or send it from a component'));
+    warn.mockRestore();
+  });
+
   it('gives the page the cookies the site sets, and the requests that follow', async () => {
     const page = pageOf({ cookie: 'refresh=1; theme=dark' });
     flags.origin = 'https://shop.example.com';

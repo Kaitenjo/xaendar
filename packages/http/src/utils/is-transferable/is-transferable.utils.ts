@@ -81,7 +81,7 @@ function isPersonal(response: Response): boolean {
  * @param header - The name of the header, in lower case.
  * @returns `true` when another value of the header may get another response.
  */
-function varies(response: Response, header: string): boolean {
+export function varies(response: Response, header: string): boolean {
   for (const name of (response.headers.get('vary') ?? '').split(',')) {
     const varying = name.trim().toLowerCase();
     if (varying === header || varying === '*') {
