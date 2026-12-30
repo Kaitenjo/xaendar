@@ -32,6 +32,10 @@ describe('getEarlyHints', () => {
     expect(getEarlyHints(template)).toEqual([]);
   });
 
+  it('encodes the characters out of ASCII, which a header cannot carry, leaving the ones already encoded', () => {
+    expect(getEarlyHints('<link rel="stylesheet" href="/città večer%20\u{1F600}.css?a=è&amp;b=1">')).toEqual(['</citt%C3%A0%20ve%C4%8Der%20%F0%9F%98%80.css?a=%C3%A8&b=1>; rel=preload; as=style']);
+  });
+
   it('encodes the characters that would end the header', () => {
     expect(getEarlyHints('<link rel="stylesheet" href="/a b>, </c">')).toEqual(['</a%20b%3E,%20%3C/c>; rel=preload; as=style']);
   });

@@ -7,9 +7,10 @@ import { scanElements, type ScannedElement } from '../html/scan-elements.util';
 const ABSOLUTE_URL = /^(?:\/|https?:)/i;
 
 /**
- * Characters which would end the URL of a `Link` header, or the header: written encoded.
+ * Characters which would end the URL of a `Link` header, or the header, and the ones a header cannot carry, out of
+ * ASCII: written encoded, as the browser asks for them.
  */
-const UNSAFE_CHARACTERS = /[<>\s]/g;
+const UNSAFE_CHARACTERS = /[<>]|[^\x21-\x7e]+/gu;
 
 /**
  * Reads, from the template of an application, the files every page of it loads, as the `Link` headers of an answer
