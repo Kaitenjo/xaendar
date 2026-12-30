@@ -27,6 +27,11 @@ export function createDescriptionsPlugin(): Plugin {
       return id === resolvedId ? `export default ${JSON.stringify(await describe())};` : undefined;
     },
     hotUpdate({ file, modules }) {
+      // A virtual module, as the list of the stories Storybook updates by itself, is no source of the project
+      if (file.startsWith('\0')) {
+        return;
+      }
+
       const { hot, moduleGraph } = this.environment;
       const module = /\.(ts|html)$/.test(file) && moduleGraph.getModuleById(resolvedId);
       if (module) {

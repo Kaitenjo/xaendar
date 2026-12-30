@@ -72,6 +72,7 @@ describe('createDescriptionsPlugin()', () => {
     expect(update('/src/intro.mdx', 'js')).toBeUndefined();
     expect(update('/src/styles.css', 'css')).toBeUndefined();
     expect(update('/src/unused.ts')).toBeUndefined();
+    expect(update('\0virtual:/@storybook/builder-vite/storybook-stories.js', 'js')).toBeUndefined();
     expect(environment.moduleGraph.invalidateModule).not.toHaveBeenCalled();
     expect(environment.hot.send).not.toHaveBeenCalled();
   });
