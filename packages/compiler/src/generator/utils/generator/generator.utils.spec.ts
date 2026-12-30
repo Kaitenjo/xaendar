@@ -130,6 +130,13 @@ describe('resolveExpression', () => {
     expect(resolve('window.name!.length')).toEqual({ expression: 'window.name.length' });
   });
 
+  it('keeps the number a member of is read apart from its dot', () => {
+    expect(resolve('1!.toFixed(2)')).toEqual({ expression: '(1).toFixed(2)' });
+    expect(resolve('(1!).toFixed(size)')).toEqual({ expression: '(1).toFixed(this.size)' });
+    expect(resolve('1!! + size')).toEqual({ expression: '(1) + this.size' });
+    expect(resolve('1!!.toFixed(2)')).toEqual({ expression: '(1).toFixed(2)' });
+  });
+
   it('keeps the non-null assertion when asked to', () => {
     const context = new GeneratorContext(cache);
     context.addSignalClassField('user');

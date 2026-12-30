@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler", "ssr-compiler"],
+  "en": "A member read from a number written with the non-null assertion (`{ 1!.toFixed(2) }`) works: the generated code was not valid JavaScript.",
+  "it": "Un membro letto da un numero scritto con l'asserzione non-null (`{ 1!.toFixed(2) }`) funziona: il codice generato non era JavaScript valido."
+}

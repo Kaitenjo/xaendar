@@ -1,7 +1,7 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
-import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
+import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isNumericLiteral, isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
 import { getRuntimeHelper } from '../../../extension/utils/runtime-call/runtime-call.utils';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
@@ -336,6 +336,12 @@ function emitResolvedNode(node: Node, parent: Node, generatorContext: CompilerCo
     code, they are dropped and the value they apply to is emitted
   */
   if (!options.preserveTypeScript && (isNonNullExpression(node) || isAsExpression(node))) {
+    // `1!.toFixed()`: without parentheses, the dot would be the one of the number
+    if (isNumericLiteral(node.expression) && parent && (isPropertyAccessExpression(parent) || isNonNullExpression(parent))) {
+      const expression = `(${node.expression.text})`;
+      return { expression, segments: segmentOf(expression, span) };
+    }
+
     return emitNode(node.expression, node, generatorContext, options);
   }
 
