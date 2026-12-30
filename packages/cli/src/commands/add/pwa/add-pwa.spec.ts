@@ -75,6 +75,31 @@ describe('xd add pwa', () => {
     expect(read('src/bootstrap.ts')).toContain("import { routes } from './app.routes';\nimport './pwa';\n");
   });
 
+  it.each([
+    [
+      'without semicolons, one following in a loop',
+      "import './shop/shop.xd.component'\nimport { setup } from './setup'\n\nfor (let i = 0; i < 3; i++) {\n  setup(i)\n}\n",
+      "import './shop/shop.xd.component'\nimport { setup } from './setup'\nimport './pwa'\n\nfor (let i = 0; i < 3; i++) {\n  setup(i)\n}\n"
+    ],
+    [
+      'with double quotes, over several lines, a comment beside the last one',
+      'import {\n  setup\n} from "./setup"; // The settings; first\n// import "./pwa";\nsetup(1);\n',
+      'import {\n  setup\n} from "./setup"; // The settings; first\nimport "./pwa";\n// import "./pwa";\nsetup(1);\n'
+    ],
+    ['which imports it already when it is ready', "import './shop/shop.xd.component';\nawait import('./pwa');\n", "import './shop/shop.xd.component';\nawait import('./pwa');\n"]
+  ])('writes the import after the ones of a module %s', async (_, before, after) => {
+    write({ 'src/bootstrap.ts': before });
+    await add();
+    expect(read('src/bootstrap.ts')).toBe(after);
+  });
+
+  it('asks to import it by hand from a module without imports', async () => {
+    write({ 'src/bootstrap.ts': "document.title = 'Shop';\n" });
+    await add();
+    expect(read('src/bootstrap.ts')).toBe("document.title = 'Shop';\n");
+    expect(log.some(line => line.includes("Import './pwa' from the module starting the application"))).toBe(true);
+  });
+
   it('leaves what the project has', async () => {
     write({
       'public/manifest.webmanifest': '{}', 'src/pwa.ts': 'export {};', 'src/bootstrap.ts': "import './pwa';\nimport './shop/shop.xd.component';",

@@ -52,7 +52,7 @@ export async function addPwa(): Promise<void> {
   }
 
   create(resolve(root, 'pwa.ts'), pwaTs());
-  const imported = importPwa(resolve(root, 'bootstrap.ts'), write);
+  const imported = await importPwa(resolve(root, 'bootstrap.ts'), write);
   const installed = await addPackages(project.dir, writer, { dependencies: pinPackages(['@xaendar/pwa']) });
   console.log(`${installed ? '✔  Service worker and web app manifest added' : '●  Files written'}:\n${written.map(path => `   ${path}`).join('\n')}`);
   if (!imported) {
@@ -64,24 +64,36 @@ export async function addPwa(): Promise<void> {
 }
 
 /**
- * Imports `pwa.ts` from the module starting the application, after its other imports.
+ * Imports `pwa.ts` from the module starting the application, after its other imports, written as the last of them: with its
+ * quotes, and a semicolon if it has one.
  *
  * @param path - The path of the module.
  * @param write - Writes a file.
- * @returns Whether the module imports it, `false` for a project without that module, or with no import in it.
+ * @returns A promise of whether the module imports it, `false` for a project without that module, or with no import in it.
  */
-function importPwa(path: string, write: (path: string, content: string) => void): boolean {
-  const text = existsSync(path) ? readFileSync(path, 'utf-8') : '';
-  if (/['"]\.\/pwa['"]/.test(text)) {
+async function importPwa(path: string, write: (path: string, content: string) => void): Promise<boolean> {
+  if (!existsSync(path)) {
+    return false;
+  }
+
+  // Imported here alone, as Vite is
+  const { default: typescript } = await import('typescript');
+  const text = readFileSync(path, 'utf-8');
+  // The import() of a module too
+  if (typescript.preProcessFile(text, true, true).importedFiles.some(({ fileName }) => /^\.\/pwa(?:\.ts)?$/.test(fileName))) {
     return true;
   }
 
-  const last = Array.from(text.matchAll(/^import\s[^;]*;/gm)).at(-1);
+  // Read as TypeScript does: only it tells where an import without a semicolon ends
+  const last = typescript.createSourceFile(path, text, typescript.ScriptTarget.Latest, true).statements.findLast(typescript.isImportDeclaration);
   if (!last) {
     return false;
   }
 
-  const end = last.index + last[0].length;
-  write(path, `${text.slice(0, end)}\nimport './pwa';${text.slice(end)}`);
+  // A comment beside the import stays with it
+  const end = typescript.getTrailingCommentRanges(text, last.end)?.at(-1)?.end ?? last.end;
+  const quote = last.moduleSpecifier.getText()[0];
+  const semicolon = text[last.end - 1] === ';' ? ';' : '';
+  write(path, `${text.slice(0, end)}\nimport ${quote}./pwa${quote}${semicolon}${text.slice(end)}`);
   return true;
 }
