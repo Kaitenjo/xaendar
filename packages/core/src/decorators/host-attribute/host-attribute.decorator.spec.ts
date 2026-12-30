@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { HostAttribute } from './host-attribute.decorator';
+import { checkHostUrl } from '../../utils/url-check/url-check.util';
+import { _HostAttribute, _HostStyling, _HostUrlAttribute, HostAttribute } from './host-attribute.decorator';
 
 // `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -17,9 +18,9 @@ vi.mock('../../utils/dev-mode/dev-mode.util', async importOriginal => ({ ...awai
 /**
  * Applies `@HostAttribute(name)` to a member, as the decorators of a class do, storing the binding in `metadata`.
  */
-function decorate(name: string, metadata: DecoratorMetadataObject = {}, member = 'value', isStatic = false): WebComponentMetadata {
+function decorate(name: string, metadata: DecoratorMetadataObject = {}, member = 'value', isStatic = false, decorator: (name: string) => unknown = HostAttribute): WebComponentMetadata {
   const context = { kind: 'field', name: member, private: member.startsWith('#'), static: isStatic, metadata, access: { get: (owner: Record<string, unknown>) => owner[member] } };
-  (HostAttribute(name) as unknown as (value: undefined, context: unknown) => void)(undefined, context);
+  (decorator(name) as (value: undefined, context: unknown) => void)(undefined, context);
 
   return metadata as WebComponentMetadata;
 }
@@ -28,8 +29,20 @@ describe('HostAttribute decorator', () => {
   it('stores an attribute binding, reading the decorated member', () => {
     const [binding] = decorate('aria-label')[INTERNAL_HOST_ATTRIBUTES]!;
 
-    expect(binding).toEqual({ name: 'aria-label', kind: 'attribute', member: 'value', read: expect.any(Function) });
+    expect(binding).toEqual({ name: 'aria-label', kind: 'attribute', member: 'value', read: expect.any(Function), check: checkHostUrl });
     expect(binding.read({ value: 'Close' } as never)).toBe('Close');
+  });
+
+  it('stores the same binding through the function holding only what a name needs, checking the URLs of the ones that may hold any', () => {
+    const bindingOf = (name: string, decorator: (name: string) => unknown) => decorate(name, {}, 'value', false, decorator)[INTERNAL_HOST_ATTRIBUTES]![0];
+
+    expect(bindingOf('href', _HostUrlAttribute)).toEqual({ ...bindingOf('href', HostAttribute), read: expect.any(Function) });
+    expect(bindingOf('role', _HostAttribute)).toEqual({ name: 'role', kind: 'attribute', member: 'value', read: expect.any(Function) });
+    for (const name of ['class', 'part', 'class.on', 'part.tab', 'style.width.px']) {
+      expect(bindingOf(name, _HostStyling)).toEqual({ ...bindingOf(name, HostAttribute), read: expect.any(Function) });
+    }
+
+    expect(() => _HostAttribute('onclick')).toThrow('@HostAttribute(\'onclick\')');
   });
 
   it('stores a class binding for a name starting with class.', () => {

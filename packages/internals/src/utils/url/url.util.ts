@@ -1,7 +1,7 @@
 /**
  * The attributes holding a single URL, of HTML and of SVG: the ones the browser loads or opens.
  */
-const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
+export const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
   'action', 'background', 'cite', 'codebase', 'data', 'dynsrc', 'formaction', 'href', 'icon', 'itemtype', 'longdesc',
   'lowsrc', 'manifest', 'poster', 'src', 'xlink:href'
 ]);
@@ -9,7 +9,7 @@ const URL_ATTRIBUTES: ReadonlySet<string> = new Set([
 /**
  * The attributes holding a list of images, each with its URL (`srcset`).
  */
-const IMAGE_LIST_ATTRIBUTES: ReadonlySet<string> = new Set(['imagesrcset', 'srcset']);
+export const IMAGE_LIST_ATTRIBUTES: ReadonlySet<string> = new Set(['imagesrcset', 'srcset']);
 
 /**
  * The attributes whose URL the browser shows as an image, an audio, a video or their captions, unless they load a
@@ -25,7 +25,7 @@ const MEDIA_ATTRIBUTES: ReadonlySet<string> = new Set(['background', 'imagesrcse
  * N.B. Deliberate: `code` is here only, not in {@link URL_ATTRIBUTES}: the browser loads it for an `<embed>` alone, as
  * its `src`, and many custom elements name `code` an attribute holding source code.
  */
-const RESOURCE_URL_ATTRIBUTES: ReadonlyMap<string, readonly string[]> = new Map([
+export const RESOURCE_URL_ATTRIBUTES: ReadonlyMap<string, readonly string[]> = new Map([
   ['base', ['href']],
   ['embed', ['code', 'src']],
   ['frame', ['src']],

@@ -8,7 +8,6 @@ import { resolveHostDirectives } from '../host-directive-hooks/host-directive-ho
 import { prepareWaitingElement } from '../host-merge/host-merge.util';
 import { SECURITY } from '../security/security.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
-import { checkHostUrl } from '../url-check/url-check.util';
 import { _attributeValue, writeAttribute, writeAttributeText } from '../write-attribute/write-attribute.util';
 
 /**
@@ -50,17 +49,19 @@ export function registerHostAttributes(run: HostAttributeRun): void {
 
 /**
  * Computes the value of a host attribute of a run, reading the member of its owner (a member holding a signal or any
- * function is called), checks the URLs it holds (see `checkHostUrl`), and writes it: through the state of the attribute,
- * when the element has one, otherwise directly (see `writeAttribute`). The callback of the effect of the property.
+ * function is called), checks the URLs it holds (see `HostAttributeBinding.check`), and writes it: through the state of
+ * the attribute, when the element has one, otherwise directly (see `writeAttribute`). The callback of the effect of the
+ * property.
  *
  * @param run - The run.
  * @param index - The index of the property among the ones of the run.
  */
 export function applyHostAttribute(run: HostAttributeRun, index: number): void {
   const { host, element, bindings } = run;
-  const { name, read } = bindings[index];
+  const { name, read, check } = bindings[index];
   const member = read(host);
-  const value = checkHostUrl(element, name, typeof member === 'function' ? member() : member);
+  const given = typeof member === 'function' ? member() : member;
+  const value = check ? check(element, name, given) : given;
   const previous = runValue(run.values, bindings.length, index);
   setRunValue(run, index, value);
   const state = getAttributeState(element, name);

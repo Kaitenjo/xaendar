@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { checkHostUrl } from '../../utils/url-check/url-check.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -39,7 +40,7 @@ describe('Reflected decorator', () => {
     const element = {};
     const [binding] = metadata[INTERNAL_HOST_ATTRIBUTES]!;
 
-    expect(binding).toEqual({ name: 'show-value', kind: 'attribute', member: 'showValue', read: expect.any(Function) });
+    expect(binding).toEqual({ name: 'show-value', kind: 'attribute', member: 'showValue', read: expect.any(Function), check: checkHostUrl });
     expect(binding.read(element as never)).toBe(read(element));
   });
 

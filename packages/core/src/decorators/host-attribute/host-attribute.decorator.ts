@@ -4,11 +4,14 @@ import type { HostAttributeBinding } from '../../types/host/host-attribute-bindi
 import type { HostAttributeDecorator } from '../../types/host/host-attribute-decorator.type';
 import type { HostAttributeMemberContext } from '../../types/host/host-attribute-member-context.type';
 import type { HostAttributeValue } from '../../types/host/host-attribute-value.type';
+import type { StyleParser } from '../../types/styling/style-parser.type';
 import { _prepareAttributes } from '../../utils/attribute-binding/attribute-binding.util';
+import { namesStyling } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { _addHostMetadata, _bindHostAttributes, _bindHostStyling, _identifyMember } from '../../utils/host-bindings/host-bindings.util';
 import { installHostMerge } from '../../utils/host-merge/host-merge.util';
 import { SECURITY } from '../../utils/security/security.util';
 import { _prepareStyling } from '../../utils/styling-binding/styling-binding.util';
+import { checkHostUrl } from '../../utils/url-check/url-check.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
 /**
@@ -103,23 +106,49 @@ const STYLE_PROPERTY_RE = /^(-?[a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
  * ```
  */
 export function HostAttribute<const Name extends string>(name: Name): HostAttributeDecorator<HostAttributeValue<Name>> {
-  const binding = toBinding(name);
-  return (_value: unknown, context: HostAttributeMemberContext): void => {
-    if (binding.kind === 'attribute') {
-      addAttribute(name, context, binding);
-      return;
-    }
+  return namesStyling(name) ? decorateStyling(name, name === 'style' ? parseStyleDeclarations : undefined) : _HostUrlAttribute(name);
+}
 
-    checkMember(name, context);
-    const member = _identifyMember(context);
-    if (DEV_MODE && context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(other => bindsAlike(other, binding) && other.member !== member)) {
-      throw new Error(`@HostAttribute('${name}') on ${String(context.name)} binds ${describe(binding)}, which another member binds already`);
-    }
+/**
+ * `@HostAttribute` for an attribute holding no URL on any element, by itself.
+ *
+ * N.B. Deliberate, for the size of the bundles: `HostAttribute` links everything a name may bind, the merge of the
+ * styling, the parser of CSS and the checks of the URLs included. The CLI, compiling a decorator given a literal name,
+ * writes in place of it the function holding only what the name needs (`linkDecoratorForms`): this one,
+ * {@link _HostUrlAttribute} or {@link _HostStyling}. Do not call one of them from another decorator with a name it does
+ * not check: this one writes a URL as it is.
+ *
+ * @param name - The name of the attribute.
+ * @returns The decorator.
+ * @throws As `HostAttribute`.
+ */
+export function _HostAttribute<const Name extends string>(name: Name): HostAttributeDecorator<HostAttributeValue<Name>> {
+  const binding = toAttributeBinding(name);
+  return (_value, context) => addAttribute(name, context, binding);
+}
 
-    _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
-    context.metadata[INTERNAL_BIND_HOST_STYLING] = _bindHostStyling;
-    installHostMerge('styling', _prepareStyling);
-  };
+/**
+ * `@HostAttribute` for an attribute, whose URLs it checks if it holds any, by itself (see {@link _HostAttribute}).
+ *
+ * @param name - The name of the attribute.
+ * @returns The decorator.
+ * @throws As `HostAttribute`.
+ */
+export function _HostUrlAttribute<const Name extends string>(name: Name): HostAttributeDecorator<HostAttributeValue<Name>> {
+  const binding = toAttributeBinding(name, checkHostUrl);
+  return (_value, context) => addAttribute(name, context, binding);
+}
+
+/**
+ * `@HostAttribute` for the string of `class` or of `part`, a class, a part or a property of `style`, by itself (see
+ * {@link _HostAttribute}): not for the string of `style`, whose parser it leaves out.
+ *
+ * @param name - The name, as given to `@HostAttribute`.
+ * @returns The decorator.
+ * @throws As `HostAttribute`.
+ */
+export function _HostStyling<const Name extends string>(name: Name): HostAttributeDecorator<HostAttributeValue<Name>> {
+  return decorateStyling(name);
 }
 
 /**
@@ -136,7 +165,32 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
  *   of `xaendar.json` is on, or the accessor is static.
  */
 export function _reflectAttribute(name: string, context: HostAttributeMemberContext): void {
-  addAttribute(name, context, toAttributeBinding(name));
+  addAttribute(name, context, toAttributeBinding(name, checkHostUrl));
+}
+
+/**
+ * Creates the decorator binding the string, or a key, of `class`, `style` or `part`: it adds the binding to the metadata
+ * of the class, with the function binding the styling of its host (see `_bindHost`), and installs what merges it with
+ * the styling of the templates (see `installHostMerge`).
+ *
+ * @param name - The name given to `@HostAttribute`.
+ * @param parse - The parser of the declarations, for the string of `style`.
+ * @returns The decorator.
+ * @throws If the name binds nothing valid.
+ */
+function decorateStyling(name: string, parse?: StyleParser): HostAttributeDecorator<never> {
+  const binding = toStylingBinding(name, parse);
+  return (_value: unknown, context: HostAttributeMemberContext): void => {
+    checkMember(name, context);
+    const member = _identifyMember(context);
+    if (DEV_MODE && context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(other => bindsAlike(other, binding) && other.member !== member)) {
+      throw new Error(`@HostAttribute('${name}') on ${String(context.name)} binds ${describe(binding)}, which another member binds already`);
+    }
+
+    _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
+    context.metadata[INTERNAL_BIND_HOST_STYLING] = _bindHostStyling;
+    installHostMerge('styling', _prepareStyling);
+  };
 }
 
 /**
@@ -170,23 +224,23 @@ function checkMember(name: string, context: HostAttributeMemberContext): void {
 }
 
 /**
- * Reads what the name given to `@HostAttribute` binds: an attribute, the string or a class of `class`, the string or a
+ * Reads what a name of the styling given to `@HostAttribute` binds: the string or a class of `class`, the string or a
  * property of `style`, the string or a part of `part`.
  *
  * @param name - The name given to `@HostAttribute`.
+ * @param parse - The parser of the declarations, for the string of `style`.
  * @returns The binding, without the member reading it.
- * @throws If the name is empty, `class.` is followed by no class, `style.` by no style property or by an unknown unit,
- *   `part.` by no part or by a name `exportparts` could not forward, or
- *   it names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of `xaendar.json` asks.
+ * @throws If `class.` is followed by no class, `style.` by no style property or by an unknown unit, `part.` by no part
+ *   or by a name `exportparts` could not forward.
  */
-function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
+function toStylingBinding(name: string, parse: StyleParser | undefined): Omit<HostAttributeBinding, 'member' | 'read'> {
   switch (name) {
     case 'class':
     case 'part':
       return { name: '', kind: name };
 
     case 'style':
-      return { name: '', kind: name, parse: parseStyleDeclarations };
+      return { name: '', kind: name, parse };
   }
 
   if (name.startsWith(CLASS_PREFIX)) {
@@ -202,31 +256,28 @@ function toBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> 
     return toStyleBinding(name, name.slice(STYLE_PREFIX.length));
   }
 
-  if (name.startsWith(PART_PREFIX)) {
-    const part = name.slice(PART_PREFIX.length);
-    if (DEV_MODE && !part) {
-      throw new Error(`@HostAttribute('${name}') names no part`);
-    }
-
-    if (DEV_MODE && !PART_NAME_RE.test(part)) {
-      throw new Error(`@HostAttribute('${name}') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`);
-    }
-
-    return { name: part, kind: 'part' };
+  const part = name.slice(PART_PREFIX.length);
+  if (DEV_MODE && !part) {
+    throw new Error(`@HostAttribute('${name}') names no part`);
   }
 
-  return toAttributeBinding(name);
+  if (DEV_MODE && !PART_NAME_RE.test(part)) {
+    throw new Error(`@HostAttribute('${name}') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`);
+  }
+
+  return { name: part, kind: 'part' };
 }
 
 /**
  * Reads the binding of an attribute given to `@HostAttribute`.
  *
  * @param name - The name of the attribute.
+ * @param check - What checks the URLs the attribute may hold (see `HostAttributeBinding.check`).
  * @returns The binding, without the member reading it.
  * @throws If the name is empty, or names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of
  *   `xaendar.json` asks.
  */
-function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'member' | 'read'> {
+function toAttributeBinding(name: string, check?: HostAttributeBinding['check']): Omit<HostAttributeBinding, 'member' | 'read'> {
   if (DEV_MODE && !name) {
     throw new Error(`@HostAttribute('${name}') names no attribute`);
   }
@@ -236,7 +287,7 @@ function toAttributeBinding(name: string): Omit<HostAttributeBinding, 'member' |
     throw new Error(`@HostAttribute('${name}') ${unsafe}, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`);
   }
 
-  return { name, kind: 'attribute' };
+  return { name, kind: 'attribute', check };
 }
 
 /**

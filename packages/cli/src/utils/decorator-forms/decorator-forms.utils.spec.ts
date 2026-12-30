@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { transformAsync } from '@babel/core';
+import { IMAGE_LIST_ATTRIBUTES, RESOURCE_URL_ATTRIBUTES, URL_ATTRIBUTES } from '@xaendar/internals';
 import { describe, expect, it, vi } from 'vitest';
 import { linkDecoratorForms } from './decorator-forms.utils';
 
@@ -54,6 +55,31 @@ class Card {
   })
   accessor second: unknown;
 }`);
+  });
+
+  it('writes the export of HostAttribute the literal name needs, which core exports, checking every name that may hold URLs', async () => {
+    const formOf = async (argument: string) => /@(\w+)\(/.exec(await link(`import { HostAttribute } from '@xaendar/core';\nclass Card {\n  @HostAttribute(${argument}) accessor a;\n}`))![1];
+    const urls = [...URL_ATTRIBUTES, ...IMAGE_LIST_ATTRIBUTES, 'ping', 'HREF', ...[...RESOURCE_URL_ATTRIBUTES.values()].flat()];
+    for (const name of urls) {
+      expect(await formOf(`'${name}'`)).toBe('_HostUrlAttribute');
+    }
+
+    for (const name of ['role', 'aria-checked', 'data-src', 'title', 'classes', 'partial']) {
+      expect(await formOf(`'${name}'`)).toBe('_HostAttribute');
+    }
+
+    for (const name of ['class', 'part', 'class.on', 'part.tab', 'style.width.px', 'style.--accent']) {
+      expect(await formOf(`'${name}'`)).toBe('_HostStyling');
+    }
+
+    for (const argument of ['\'style\'', 'NAME', '`role`', '']) {
+      expect(await formOf(argument)).toBe('HostAttribute');
+    }
+
+    expect(await link('import { HostAttribute } from \'@xaendar/core\';\nuse(HostAttribute);')).toContain('use(HostAttribute)');
+    for (const form of ['_HostAttribute', '_HostStyling', '_HostUrlAttribute']) {
+      expect(core[form]).toBeTypeOf('function');
+    }
   });
 
   it('leaves the decorator whole when a module uses it in any other way, or takes it from elsewhere', async () => {

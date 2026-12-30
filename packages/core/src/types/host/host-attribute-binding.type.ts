@@ -26,6 +26,15 @@ export type HostAttributeBinding = {
    */
   readonly parse?: StyleParser,
   /**
+   * Checks the value of an attribute that may hold URLs (`checkHostUrl`), which it gives back, `null` for a URL left out.
+   * Left out for an attribute holding none on any element, so that only a host binding a URL links the checks.
+   *
+   * @param element - The host element.
+   * @param name - The name of the attribute.
+   * @param value - The value the member gives.
+   */
+  readonly check?: (element: Element, name: string, value: unknown) => unknown,
+  /**
    * What identifies the member decorated, its name or, private, a symbol of its own: a subclass decorating its override
    * alike replaces the binding of its parent, which would read the override too.
    */

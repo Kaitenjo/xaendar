@@ -1,7 +1,7 @@
 export * from './attribute/attribute.decorator';
 export * from './directive/directive.decorator';
 export * from './event/event.decorator';
-export { HostAttribute } from './host-attribute/host-attribute.decorator';
+export { _HostAttribute, _HostStyling, _HostUrlAttribute, HostAttribute } from './host-attribute/host-attribute.decorator';
 export * from './host-listener/host-listener.decorator';
 export * from './model/model.decorator';
 export * from './property/property.decorator';

@@ -12,17 +12,31 @@ const CORE_MODULE = '@xaendar/core';
 const QUERY_FORMS = ['required', 'all', 'ref', 'refRequired', 'refAll', 'content', 'contentRequired', 'contentAll', 'contentTemplate', 'contentTemplateRequired', 'contentTemplateAll'];
 
 /**
+ * The names of the attributes holding URLs, on some element at least, which `@HostAttribute` checks: the ones
+ * `holdsUrls` and `isResourceUrlAttribute` of `@xaendar/internals` tell, as a spec verifies, which this module does not
+ * import, being loaded by a configuration of Vitest that resolves no package (see `createBabelPlugin`).
+ */
+const URL_ATTRIBUTE = /^(?:action|background|cite|code|codebase|data|dynsrc|formaction|href|icon|imagesrcset|itemtype|longdesc|lowsrc|manifest|ping|poster|src|srcset|xlink:href)$/i;
+
+/**
+ * The names given to `@HostAttribute` binding the string or a key of `class`, `style` or `part`.
+ */
+const STYLING_NAME = /^(?:class|part|style)(?:\.|$)/;
+
+/**
  * The decorators `@xaendar/core` exports by parts too, with what tells the part a use of them needs: `undefined` for a
  * use only the whole decorator stands for, as passing it to a function.
  */
 const DECORATORS: ReadonlyMap<string, (reference: NodePath) => DecoratorForm | undefined> = new Map([
-  ['Query', findQueryForm]
+  ['Query', findQueryForm],
+  ['HostAttribute', findHostAttributeForm]
 ]);
 
 /**
  * The Babel plugin writing, in place of a decorator of `@xaendar/core`, the export holding only what the use of it needs
- * (`_QueryRef('field')` for `Query.ref('field')`): a decorator with several forms is one function holding them all, from
- * which a bundler drops none, so an application using one of them would bundle the others.
+ * (`_QueryRef('field')` for `Query.ref('field')`, `_HostAttribute('role')` for `HostAttribute('role')`): a decorator with
+ * several forms is one function holding them all, from which a bundler drops none, so an application using one of them
+ * would bundle the others.
  *
  * It follows the imports of the module, whatever name they give the decorator. A decorator reached any other way, or used
  * in a way it does not know, stays the whole one: only the bundle is bigger.
@@ -99,4 +113,26 @@ function findQueryForm(reference: NodePath): DecoratorForm | undefined {
 
   const { name } = parent.property;
   return QUERY_FORMS.includes(name) ? { name: `_Query${name[0].toUpperCase()}${name.slice(1)}`, path: parentPath! } : undefined;
+}
+
+/**
+ * Tells the form of `HostAttribute` a reference to it uses, by the name it is given.
+ *
+ * @param reference - The reference.
+ * @returns The form, `undefined` when it uses `HostAttribute` in any other way, with a name that is no literal, or with
+ *   `style`, whose declarations only the whole one parses.
+ */
+function findHostAttributeForm(reference: NodePath): DecoratorForm | undefined {
+  const { node, parent } = reference;
+  const argument = parent.type === 'CallExpression' && parent.callee === node ? parent.arguments[0] : undefined;
+  if (argument?.type !== 'StringLiteral' || argument.value === 'style') {
+    return undefined;
+  }
+
+  const { value } = argument;
+  if (STYLING_NAME.test(value)) {
+    return { name: '_HostStyling', path: reference };
+  }
+
+  return { name: URL_ATTRIBUTE.test(value) ? '_HostUrlAttribute' : '_HostAttribute', path: reference };
 }

@@ -218,6 +218,17 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(['CustomElement', 'WebComponent', 'HostAttribute', 'HostListener']), HOST_STYLING_AND_LISTENERS_CODE)).toEqual(HOST_STYLING_AND_LISTENERS_CODE);
   });
 
+  it('leaves the styling, the parser of CSS and the URL checks out of an application whose host attributes need none, through the exports the CLI writes', async () => {
+    const styling = HOST_STYLING_AND_LISTENERS_CODE.slice(0, 2).concat('_prepareStyling', 'toCssPropertyName');
+    const urls = ['checkHostUrl', 'holdsUnsafeUrl', 'isUntrustedResourceUrl'];
+    const names = styling.concat(urls, 'parseStyleDeclarations');
+    const exports = ['CustomElement', 'WebComponent', '_renderPlainElement', '_scope'];
+    expect(found(await bundle(exports.concat('_HostAttribute')), names)).toEqual([]);
+    expect(found(await bundle(exports.concat('_HostUrlAttribute')), names)).toEqual(urls);
+    expect(found(await bundle(exports.concat('_HostStyling')), names)).toEqual(styling);
+    expect(found(await bundle(exports.concat('HostAttribute')), names)).toEqual(names);
+  });
+
   it('leaves the structural directives, the refs, the content templates, the shared attributes and the static content out of an application whose templates hold none', async () => {
     const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderDirectiveElement'];
     expect(found(await bundle(exports), BOUND_ELEMENT_CODE)).toEqual([]);

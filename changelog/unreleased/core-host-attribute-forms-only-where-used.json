@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "cli"],
+  "en": "Smaller bundles: an application whose `@HostAttribute`s write attributes (`role`, `aria-checked`) no longer holds the parser of CSS and the code of the host styling: about 10 KB less, 3.4 KB compressed. One binding classes, parts or style properties leaves the parser out, and one whose attributes hold no URL, using no `@Reflected`, the URL checks. Same for the libraries built with the CLI.",
+  "it": "Bundle più piccoli: un'applicazione i cui `@HostAttribute` scrivono attributi (`role`, `aria-checked`) non contiene più il lettore del CSS e il codice degli stili dell'host: circa 10 KB in meno, 3,4 KB compressi. Una che lega classi, parti o proprietà di stile lascia fuori il lettore, e una i cui attributi non contengono URL, senza `@Reflected`, i controlli degli URL. Lo stesso vale per le librerie compilate con la CLI."
+}
