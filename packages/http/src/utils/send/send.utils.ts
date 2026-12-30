@@ -26,6 +26,17 @@ const DEV_SERVER = Symbol.for('xaendar.devServer');
 const PAGE_REQUEST = 'x-xaendar-page';
 
 /**
+ * What the abort of a request goes through, held as long as the response, or the signal given to `fetch`, is.
+ *
+ * N.B. Deliberate: a request holds the signals it follows weakly, and nothing else holds the ones between the signal of
+ * the caller and `fetch` (the requests the interceptors copied, the signal joining them): in the engine of Safari and in
+ * Node 22 and 24 a garbage collection would lose the abort, leaving who waits for the answer without any. By the signal
+ * on the server alone, where nothing else holds the response whose body an interceptor gives in one of its own. Never by
+ * listening to the signal of the caller, which may last as long as the application and would hold every request.
+ */
+const HELD = new WeakMap<object, readonly unknown[]>();
+
+/**
  * What {@link send} gives: the response, and on the server whether its value may be written into the
  * page.
  */
@@ -55,7 +66,7 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
   const page = SERVER ? pageOf(document) : undefined;
   const { origin: serverOrigin, cookieOrigins } = http.options;
   let url: URL;
-  let aborted = signal;
+  const signals = signal ? [signal] : [];
   // On the server: the origin the browser loads the page from, the one relative URLs are resolved against (the same
   // without withServerOrigin), the languages of the visitor of the page
   let loaded: string | undefined;
@@ -69,24 +80,38 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
     own = serverOrigin ?? devOrigin ?? SITE_ORIGIN;
     url = serverUrl(request.url, page, own, loaded);
     language = page.request?.headers.get('accept-language');
-    const signals = [http.over!];
-    if (signal) {
-      signals.push(signal);
-    }
-
+    signals.push(http.over!);
     if (page.signal) {
       signals.push(page.signal);
     }
-
-    aborted = signals.length === 1 ? signals[0] : AbortSignal.any(signals);
   } else {
     url = new URL(request.url, document.baseURI);
   }
 
+  const joined = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
   // `duplex` required by fetch for a body that is a stream, ignored for any other
-  const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted, duplex: 'half' } as RequestInit);
+  const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: joined, duplex: 'half' } as RequestInit);
   // An interceptor may call `next` again: the answer it gives may hold what any of them received
   const reached: ReachedRequest[] = [];
+  const held: unknown[] = [signals, joined, sent];
+  /**
+   * Calls `fetch` with a signal following the ones the request is aborted by and the one of the `Request`, to which an
+   * interceptor may have given its own.
+   *
+   * N.B. The referrer and its policy are given again: called with options, `fetch` takes the ones of the page in place of
+   * the ones of the `Request`, and an interceptor asking for `no-referrer` would send the address of the page.
+   */
+  const fetchHeld = async (reaching: Request): Promise<Response> => {
+    const following = signals.length > 0 ? AbortSignal.any([reaching.signal, ...signals]) : reaching.signal;
+    held.push(reaching, following);
+    if (SERVER) {
+      HELD.set(following, held);
+    }
+
+    const response = await fetch(reaching, { signal: following, referrer: reaching.referrer, referrerPolicy: reaching.referrerPolicy });
+    HELD.set(response, held);
+    return response;
+  };
   // N.B. Every step is async: what one throws rejects the `next` of the interceptor before it, whose `finally` runs
   const last: HttpNext = async reaching => {
     if (SERVER && page) {
@@ -125,10 +150,11 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
           headers.set('accept-language', language);
         }
 
+        held.push(reaching);
         reaching = new Request(reaching, { headers });
       }
 
-      const response = await fetch(reaching);
+      const response = await fetchHeld(reaching);
       if (follows && language && varies(response, 'accept-language')) {
         keepForVisitor(page, reaching.url, 'an Accept-Language header of its own');
       }
@@ -149,7 +175,7 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
       return response;
     }
 
-    return fetch(reaching);
+    return fetchHeld(reaching);
   };
 
   const isCredentialed = SERVER && page ? (intercepted: Request): boolean => {
@@ -157,7 +183,7 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
     const { credentialed, due } = credentialsOf(intercepted, page, own, loaded, cookieOrigins);
     return credentialed || due;
   } : undefined;
-  const response = await (intercept ? intercept(last, isCredentialed) : last)(sent);
+  const response = await (intercept ? intercept(last, held, isCredentialed) : last)(sent);
   return { response, transferable: SERVER && page ? () => reached.every(one => isTransferable(page, response, one)) : undefined };
 }
 

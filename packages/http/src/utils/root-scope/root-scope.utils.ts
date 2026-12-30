@@ -21,14 +21,17 @@ export function rootScope(document: Document): HttpScope {
     document,
     options,
     over: controller?.signal,
-    intercept(last, credentialedOnServer) {
+    intercept(last, held, credentialedOnServer) {
       let next = last;
       for (let i = interceptors.length - 1; i >= 0; i--) {
         const interceptor = interceptors[i];
         const after = next;
         // N.B. Async, as the last step: what an interceptor throws rejects the `next` of the one before it, whose
         // `finally` runs
-        next = async request => interceptor(request, after, { inject: injectRoot, credentialed: credentialedOnServer ? credentialedOnServer(request) : isCredentialed(request, document) });
+        next = async request => {
+          held.push(request);
+          return interceptor(request, after, { inject: injectRoot, credentialed: credentialedOnServer ? credentialedOnServer(request) : isCredentialed(request, document) });
+        };
       }
 
       return next;

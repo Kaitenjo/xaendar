@@ -6,9 +6,9 @@ import * as publicApi from './public-api';
 
 /**
  * What the client keeps only to send the requests of a page rendered on the server: its page, the origin of the site,
- * the cookies forwarded, the signals of the page, the requests not transferred.
+ * the cookies forwarded, the requests not transferred.
  */
-const SERVER_CODE = ['xaendar.page', 'origin of the site', 'cookieOrigins.includes', 'forwardsTo', 'AbortSignal.any', 'TRANSFERABLE.get', 'failed while the server', 'isTransferable'];
+const SERVER_CODE = ['xaendar.page', 'origin of the site', 'cookieOrigins.includes', 'forwardsTo', 'TRANSFERABLE.get', 'failed while the server', 'isTransferable'];
 
 /**
  * What the client and the resources are made of, whatever name the bundler gives their classes.

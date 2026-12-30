@@ -118,7 +118,7 @@
   },
   "HttpInterceptor": {
     "summary": "Una funzione per cui passa ogni richiesta dell'<code>HttpClient</code>.",
-    "description": "<p>Riceve la <code>Request</code>, il passo successivo e il suo <a href=\"/it/reference/api/http/HttpContext\">contesto</a>: <code>inject</code>, che inietta i valori della root del documento, e <code>credentialed</code>, se la richiesta porta delle credenziali. Dà una risposta: quella di <code>next(request)</code>, di <code>next</code> chiamato con una nuova <code>Request</code> costruita da quella data (una <code>Request</code> non si può modificare), modificata, o una sua. Riceve le richieste verso ogni origine: uno che aggiunge un token controlla dove va la richiesta.</p>",
+    "description": "<p>Riceve la <code>Request</code>, il passo successivo e il suo <a href=\"/it/reference/api/http/HttpContext\">contesto</a>: <code>inject</code>, che inietta i valori della root del documento, e <code>credentialed</code>, se la richiesta porta delle credenziali. Dà una risposta: quella di <code>next(request)</code>, di <code>next</code> chiamato con una nuova <code>Request</code> costruita da quella data (una <code>Request</code> non si può modificare), modificata, o una sua. Un <code>AbortSignal</code> dato a quella nuova <code>Request</code>, come <code>AbortSignal.timeout(5000)</code>, la interrompe insieme a quello di chi l'ha chiesta, che nessun interceptor può togliere. Riceve le richieste verso ogni origine: uno che aggiunge un token controlla dove va la richiesta.</p>",
     "usage": {
       "token": {
         "title": "Aggiungere un token",

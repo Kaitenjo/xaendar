@@ -118,7 +118,7 @@
   },
   "HttpInterceptor": {
     "summary": "A function every request of the <code>HttpClient</code> goes through.",
-    "description": "<p>It receives the <code>Request</code>, the next step and its <a href=\"/en/reference/api/http/HttpContext\">context</a>: <code>inject</code>, which injects the values of the root of the document, and <code>credentialed</code>, whether the request goes with credentials. It gives a response: the one of <code>next(request)</code>, of <code>next</code> called with a new <code>Request</code> built from the one given (a <code>Request</code> cannot be changed), changed, or one of its own. It receives the requests to every origin: one adding a token checks where the request goes.</p>",
+    "description": "<p>It receives the <code>Request</code>, the next step and its <a href=\"/en/reference/api/http/HttpContext\">context</a>: <code>inject</code>, which injects the values of the root of the document, and <code>credentialed</code>, whether the request goes with credentials. It gives a response: the one of <code>next(request)</code>, of <code>next</code> called with a new <code>Request</code> built from the one given (a <code>Request</code> cannot be changed), changed, or one of its own. An <code>AbortSignal</code> given to that new <code>Request</code>, such as <code>AbortSignal.timeout(5000)</code>, aborts it beside the one of the caller, which no interceptor takes off. It receives the requests to every origin: one adding a token checks where the request goes.</p>",
     "usage": {
       "token": {
         "title": "Adding a token",

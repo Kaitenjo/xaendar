@@ -46,7 +46,8 @@ export type HttpContext = {
  * the request (a new `Request` from the one given), the response, or answers itself. It receives every request, the
  * ones to other origins too: one adding a token checks where the request goes, and one keeping the answers keeps them in a
  * class of the root, one per document, or leaves the credentialed requests out (see {@link HttpContext}), after the
- * interceptors adding credentials.
+ * interceptors adding credentials. A signal it gives the new `Request`, as `AbortSignal.timeout(5000)`, aborts it beside
+ * the one of the caller, which no interceptor takes off.
  *
  * @example
  * ```ts

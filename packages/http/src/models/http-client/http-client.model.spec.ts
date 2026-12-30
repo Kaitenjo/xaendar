@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { withForwardedCookies } from '../../features/with-forwarded-cookies/with-forwarded-cookies.feature';
@@ -177,6 +179,62 @@ describe('HttpClient in the browser', () => {
     void client.fetch('a', controller.signal);
     controller.abort();
     expect(fetched[0].signal.aborted).toBe(true);
+  });
+
+  it('gives fetch a signal following the one given and the ones the interceptors give their copies', async () => {
+    const limit = new AbortController();
+    const limited: HttpInterceptor = (request, next) => next(new Request(request, { signal: limit.signal }));
+    const copied: HttpInterceptor = (request, next) => next(new Request(request, { headers: { a: 'b' } }));
+    const client = await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([limited, copied]));
+    const given = new AbortController();
+    await client.fetch('a', given.signal);
+    await client.fetch('b');
+    const [first, second] = vi.mocked(fetch).mock.calls.map(([, init]) => init!.signal!);
+    expect([first.aborted, second.aborted]).toEqual([false, false]);
+    given.abort('left');
+    expect([first.reason, second.aborted]).toEqual(['left', false]);
+    limit.abort('late');
+    expect([first.reason, second.reason]).toEqual(['left', 'late']);
+  });
+
+  it('sends the referrer and the policy an interceptor gives the request', async () => {
+    const hidden: HttpInterceptor = (request, next) => next(new Request(request, { referrer: '', referrerPolicy: 'no-referrer' }));
+    await (await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([hidden]))).fetch('a');
+    // As fetch does with what it is called with
+    const { referrer, referrerPolicy } = new Request(...vi.mocked(fetch).mock.calls[0]);
+    expect([referrer, referrerPolicy]).toEqual(['', 'no-referrer']);
+  });
+
+  it.each([['the response in the browser', false], ['the signal given to fetch on the server', true]])('holds the requests the interceptors copied, which pass the abort on, as long as %s', async (_, server) => {
+    setFlagsFromString('--expose-gc');
+    const collect: () => void = runInNewContext('gc');
+    flags.server = server;
+    const copies = new Array<WeakRef<Request>>();
+    const copied: HttpInterceptor = (request, next) => {
+      const copy = new Request(request, { headers: { a: 'b' } });
+      copies.push(new WeakRef(copy));
+      return next(copy);
+    };
+    const holding = new Set<object>();
+    // N.B. Not the mock of the other specs, which holds what it is called with
+    vi.stubGlobal('fetch', async (_request: Request, init: RequestInit) => {
+      const response = new Response('{}');
+      holding.add(server ? init.signal! : response);
+      return response;
+    });
+    const client = await clientOf(server ? { [PAGE]: pageOf() } : { baseURI: 'https://shop.example/' }, withServerOrigin('http://internal:8080'), withInterceptors([copied, copied]));
+    // The signal of an application, which must not hold what it may abort
+    const long = new AbortController();
+    await client.fetch('a', long.signal);
+    const alive = async (): Promise<number> => {
+      await new Promise(resolve => setTimeout(resolve, 5));
+      collect();
+      return copies.filter(copy => copy.deref()).length;
+    };
+    expect(await alive()).toBe(2);
+    holding.clear();
+    await vi.waitFor(async () => expect(await alive()).toBe(0));
+    expect(long.signal.aborted).toBe(false);
   });
 
   it('sends each request through the interceptors, the first one called first, which inject from the root', async () => {
