@@ -67,6 +67,7 @@ export default defineConfig({
     alias: [
       { find: /^@xaendar\/common$/, replacement: path.resolve(monorepoRoot, 'packages/common/src/public-api.ts') },
       { find: /^@xaendar\/core$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/public-api.ts') },
+      { find: /^@xaendar\/core\/apply-decorators$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/apply-decorators/index.ts') },
       { find: /^@xaendar\/core\/devtools$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/devtools/index.ts') },
       { find: /^@xaendar\/core\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/core/src/testing/index.ts') },
       { find: /^@xaendar\/internals$/, replacement: path.resolve(monorepoRoot, 'packages/internals/src/public-api.ts') },

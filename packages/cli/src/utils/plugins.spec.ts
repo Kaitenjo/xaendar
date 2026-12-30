@@ -31,10 +31,10 @@ afterEach(() => {
 });
 
 describe('createPlugins()', () => {
-  it('creates the babel plugin and the plugin of its helpers, followed by the xaendar plugin and the plugins of the paths and of the cache', () => {
+  it('creates the babel plugin and the one of the decorators, followed by the xaendar plugin and the plugins of the paths and of the cache', () => {
     const plugins = createPlugins();
 
-    expect(plugins.flat(2).map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar:source', 'xaendar', 'xaendar:library-tokens', 'xaendar:tsconfig-paths', 'xaendar:cache']);
+    expect(plugins.flat(2).map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:decorator-helper', 'xaendar:source', 'xaendar', 'xaendar:library-tokens', 'xaendar:tsconfig-paths', 'xaendar:cache']);
     expect(xaendarPlugin).toHaveBeenCalledTimes(1);
   });
 
@@ -171,7 +171,7 @@ describe('createProjectPlugins()', () => {
       i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } }
     }));
 
-    expect(createProjectPlugins().flat(2).map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:babel-helpers', 'xaendar:source', 'xaendar', 'xaendar:library-tokens', 'xaendar-design-tokens', 'xaendar:tsconfig-paths']);
+    expect(createProjectPlugins().flat(2).map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:decorator-helper', 'xaendar:source', 'xaendar', 'xaendar:library-tokens', 'xaendar-design-tokens', 'xaendar:tsconfig-paths']);
     expect(xaendarPlugin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ customElements: ['sl-*'], ssr: undefined, devtools: undefined, i18n: expect.objectContaining({ locale: 'en' }) }));
   });
 });

@@ -3,6 +3,7 @@ import getViteConfig from '../../vite-config.js';
 
 export default defineConfig(getViteConfig('@xaendar/core', import.meta.dirname, { 
   secondaryEntryPoints: { 
+    'apply-decorators': 'src/apply-decorators/index.ts',
     devtools: 'src/devtools/index.ts',
     polyfills: 'src/polyfills/index.ts',
     testing: 'src/testing/index.ts'

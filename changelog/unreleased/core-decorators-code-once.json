@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "cli"],
+  "en": "An application downloads the code applying the decorators once and in a shorter version, about 0.7 kB less with gzip: each library built by `xd build`, `@xaendar/forms` and `@xaendar/directives` included, carried a copy of its own, up to 1.7 kB more each.",
+  "it": "Un'applicazione scarica una volta sola, e in una versione più corta, il codice che applica i decoratori, circa 0,7 kB in meno con gzip: ogni libreria compilata con `xd build`, comprese `@xaendar/forms` e `@xaendar/directives`, ne portava una copia sua, fino a 1,7 kB in più ciascuna."
+}

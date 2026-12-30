@@ -1,15 +1,16 @@
 import decorators from '@babel/plugin-proposal-decorators';
 import babel from '@rolldown/plugin-babel';
 import type { PluginOption } from 'vite';
-import { createBabelHelpersPlugin, importBabelHelpers } from '../babel-helpers/babel-helpers.utils';
 import { linkDecoratorForms } from '../decorator-forms/decorator-forms.utils';
+import { DECORATOR_HELPER_MODULE, importDecoratorHelper } from '../decorator-helper/decorator-helper.utils';
 
 /**
  * Creates the Babel plugin transpiling the decorators, which the Xaendar plugin needs before it (the build of a library
- * adds the Xaendar plugin by itself), followed by the plugin giving the transpiled modules the helpers of the
- * decorators, which they import from a single module (see {@link importBabelHelpers}). A decorator of `@xaendar/core`
- * with several forms becomes the export of the form used, so that a bundle holds no other (see
- * {@link linkDecoratorForms}).
+ * adds the Xaendar plugin by itself), followed by a plugin for the function applying the decorators, which the transpiled
+ * modules import from {@link DECORATOR_HELPER_MODULE} (see {@link importDecoratorHelper}): the dev server serves that small
+ * module as it is, since Vite, which optimizes the packages the sources import, would find it only once the page runs,
+ * and load the page again. A decorator of `@xaendar/core` with several forms becomes the
+ * export of the form used, so that a bundle holds no other (see {@link linkDecoratorForms}).
  *
  * The plugin of the decorators is the one of the CLI, given as it is and not by its name, which Babel would look for in the
  * project: a package manager letting a package reach only what it declares would give that one no `@babel/core`.
@@ -31,7 +32,7 @@ export function createBabelPlugin(): PluginOption {
                 decorators,
                 { version: '2023-11' }
               ],
-              importBabelHelpers
+              importDecoratorHelper
             ]
           }),
           rolldown: {
@@ -42,6 +43,9 @@ export function createBabelPlugin(): PluginOption {
         }
       ]
     }),
-    createBabelHelpersPlugin()
+    {
+      name: 'xaendar:decorator-helper',
+      config: () => ({ optimizeDeps: { exclude: [DECORATOR_HELPER_MODULE] } })
+    }
   ];
 }

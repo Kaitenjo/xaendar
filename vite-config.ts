@@ -170,6 +170,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           '@xaendar/compiler',
           '@xaendar/compiler/extension',
           '@xaendar/core',
+          '@xaendar/core/apply-decorators',
           '@xaendar/core/devtools',
           '@xaendar/core/testing',
           '@xaendar/di',
