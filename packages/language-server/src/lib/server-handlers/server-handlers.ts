@@ -245,21 +245,28 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Indexes the components of the workspace folders added, forgets the ones of the folders removed, and validates the
-   * open templates again.
+   * Indexes the components of the workspace folders added, forgets the ones of the folders removed that no folder still
+   * open holds, and validates the open templates again.
    *
    * @param event - The folders added and removed.
    */
   public async onDidChangeWorkspaceFolders({ added, removed }: WorkspaceFoldersChangeEvent): Promise<void> {
-    for (let i = 0; i < removed.length; i++) {
-      const folder = fromUri(removed[i].uri);
-      this._workspaceRoots = this._workspaceRoots.filter(root => root !== folder);
-      this._registry.removeFolder(folder);
+    const removedFolders = removed.map(({ uri }) => fromUri(uri));
+    const addedFolders = added.map(({ uri }) => fromUri(uri));
+    this._workspaceRoots = this._workspaceRoots.filter(root => !removedFolders.includes(root)).concat(addedFolders);
+
+    const foldersToIndex = new Set(addedFolders);
+    for (let i = 0; i < removedFolders.length; i++) {
+      const folder = removedFolders[i];
+      // A folder still open may hold it, whose components are its own too
+      if (!this._isIndexed(folder)) {
+        this._registry.removeFolder(folder);
+        // The ones still open inside it lost theirs
+        this._workspaceRoots.filter(root => isInside(root, folder)).forEach(root => foldersToIndex.add(root));
+      }
     }
 
-    for (let i = 0; i < added.length; i++) {
-      const folder = fromUri(added[i].uri);
-      this._workspaceRoots.push(folder);
+    for (const folder of foldersToIndex) {
       await this._registry.indexFolder(folder);
     }
 
@@ -961,7 +968,7 @@ export class XaendarLanguageServer {
    * @returns `true` if the index covers it.
    */
   private _isIndexed(path: string): boolean {
-    return this._workspaceRoots.some(root => relative(root, path).split(sep).every(segment => !segment.startsWith('.') && segment !== 'node_modules' && segment !== 'dist'));
+    return this._workspaceRoots.some(root => isInside(path, root) && relative(root, path).split(sep).every(segment => !segment.startsWith('.') && segment !== 'node_modules' && segment !== 'dist'));
   }
 
   /**
@@ -972,11 +979,7 @@ export class XaendarLanguageServer {
    * @returns `true` if it is opened; `false` for every project of a client that opened no folder.
    */
   private _isOpened(projectDir: string): boolean {
-    const project = normalizeFileName(projectDir).replace(/\/?$/, '/');
-    return this._workspaceRoots.some(folder => {
-      const root = normalizeFileName(folder).replace(/\/?$/, '/');
-      return project.startsWith(root) || root.startsWith(project);
-    });
+    return this._workspaceRoots.some(root => isInside(projectDir, root) || isInside(root, projectDir));
   }
 
   /**
@@ -1043,6 +1046,17 @@ export class XaendarLanguageServer {
  */
 async function isDirectory(path: string): Promise<boolean> {
   return stat(path).then(stats => stats.isDirectory(), () => false);
+}
+
+/**
+ * Tells whether a folder is another one or is inside it.
+ *
+ * @param folder - The path of the folder.
+ * @param parent - The path of the other one.
+ * @returns `true` if it is.
+ */
+function isInside(folder: string, parent: string): boolean {
+  return normalizeFileName(folder).replace(/\/?$/, '/').startsWith(normalizeFileName(parent).replace(/\/?$/, '/'));
 }
 
 /**

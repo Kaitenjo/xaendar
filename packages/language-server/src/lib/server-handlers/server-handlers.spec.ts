@@ -312,6 +312,20 @@ describe('XaendarLanguageServer', () => {
       expect(projects.handlers.trusts(pathOf('file:///downloads/app'))).toBe(true);
     });
 
+    it('keeps the components of a folder removed that another one still open holds, and of the ones open inside a folder removed', async () => {
+      const folder = (path: string) => ({ uri: `file:///${path}`, name: path });
+      const { server } = setup();
+      server.onInitialize({ workspaceFolders: [folder('mono'), folder('mono/packages/a'), folder('mono/packages/b')] } as never);
+
+      await server.onDidChangeWorkspaceFolders({ added: [], removed: [folder('mono/packages/a')] });
+      expect(registry.removeFolder).not.toHaveBeenCalled();
+      expect(registry.indexFolder).not.toHaveBeenCalled();
+
+      await server.onDidChangeWorkspaceFolders({ added: [folder('other')], removed: [folder('mono')] });
+      expect(registry.removeFolder).toHaveBeenCalledExactlyOnceWith(pathOf('file:///mono'));
+      expect(registry.indexFolder.mock.calls).toEqual([[pathOf('file:///other')], [pathOf('file:///mono/packages/b')]]);
+    });
+
     it('validates the open templates also when the indexing fails', async () => {
       const { server } = setup(template());
       vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
