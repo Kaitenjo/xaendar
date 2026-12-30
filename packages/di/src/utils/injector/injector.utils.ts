@@ -2260,8 +2260,37 @@ function checkOwners(): void {
  * @param read - Its accessor, `undefined` where the DOM has none.
  * @returns Its value.
  */
-function unshadowed(node: InjectionNode, name: 'nodeType' | 'parentNode', read: (() => unknown) | undefined): unknown {
-  return read && node instanceof NODE! ? read.call(node) : node[name];
+function unshadowed(node: InjectionNode, name: 'nodeType' | 'ownerDocument' | 'parentNode', read: (() => unknown) | undefined): unknown {
+  if (!read) {
+    return node[name];
+  }
+
+  return node instanceof NODE! ? read.call(node) : foreign(node, name, read);
+}
+
+/**
+ * Reads a property of a node which is no `Node` of this page (see {@link unshadowed}): a node created by the document of
+ * an iframe is one of its own window, read by the accessor of this page all the same, and named elements shadow its
+ * properties too. The property itself for an injector out of the DOM and a node of another DOM, which the accessor
+ * refuses or knows nothing of.
+ *
+ * @param node - The node.
+ * @param name - The property.
+ * @param read - The accessor of this page.
+ * @returns Its value.
+ */
+function foreign(node: InjectionNode, name: 'nodeType' | 'ownerDocument' | 'parentNode', read: () => unknown): unknown {
+  let value: unknown;
+  // An injector out of the DOM is told first: an accessor throwing at each lookup from one would cost much more
+  if (node.nodeType !== 0) {
+    try {
+      value = read.call(node);
+    } catch {
+      // No node of a page: its property is read below
+    }
+  }
+
+  return value === undefined ? node[name] : value;
 }
 
 /**
@@ -2270,7 +2299,7 @@ function unshadowed(node: InjectionNode, name: 'nodeType' | 'parentNode', read: 
  * @param name - The property.
  * @returns The accessor, `undefined` where the DOM has none.
  */
-function accessorOf(name: 'nodeType' | 'parentNode'): (() => unknown) | undefined {
+function accessorOf(name: 'nodeType' | 'ownerDocument' | 'parentNode'): (() => unknown) | undefined {
   return NODE && Object.getOwnPropertyDescriptor(NODE.prototype, name)?.get;
 }
 
@@ -2292,7 +2321,8 @@ function isDocument(node: InjectionNode): boolean {
  * @returns The root.
  */
 function rootOf(top: InjectionNode): InjectionNode {
-  return isDocument(top) ? top : top.ownerDocument ?? DETACHED_ROOT;
+  // Its accessor is found here, unlike the ones of the walk: only a tree out of its document gets this far
+  return isDocument(top) ? top : (unshadowed(top, 'ownerDocument', accessorOf('ownerDocument')) as InjectionNode | null | undefined) ?? DETACHED_ROOT;
 }
 
 /**

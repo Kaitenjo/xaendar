@@ -135,7 +135,7 @@ describe('inject from a node', () => {
     expect(() => inject(node, API_URL)).toThrow('<x-scoped>, above it, is not defined yet');
   });
 
-  it('finds no ancestor not defined without a registry', () => {
+  it('names an ancestor not defined where there is no registry', () => {
     vi.stubGlobal('customElements', undefined);
     try {
       const node = { parentNode: { localName: 'x-alone', parentNode: null } } as unknown as Node;
@@ -243,6 +243,49 @@ describe('providers', () => {
     } finally {
       delete (document as { parentNode?: unknown }).parentNode;
     }
+  });
+
+  it('reads the parent of a form of an iframe, no node of this page, when its control is named parentNode', () => {
+    const TOKEN = new DIToken<string>('TOKEN');
+    const page = connect([{ token: TOKEN, value: 'page' }]);
+    // A form of happy-dom reads its controls through its class, which this one is taken: an element stands for it
+    const form = page.appendChild(document.createElement('div'));
+    const input = form.appendChild(document.createElement('input'));
+    const prototype = Object.getPrototypeOf(form) as object;
+    // The window of an iframe has classes of its own, whose nodes the accessor of this page reads all the same
+    Object.setPrototypeOf(form, { localName: 'form', nodeType: 1 });
+    Object.defineProperty(form, 'parentNode', { value: input, configurable: true });
+    try {
+      expect(inject(input, TOKEN)).toBe('page');
+    } finally {
+      Object.setPrototypeOf(form, prototype);
+      delete (form as { parentNode?: unknown }).parentNode;
+    }
+  });
+
+  it('reads the properties of a node the accessors of this page refuse', () => {
+    const node = new Proxy({ parentNode: document.body }, {
+      get: (target, name) => {
+        if (typeof name === 'symbol' && name.description === 'parentNode') {
+          throw new TypeError('Illegal invocation');
+        }
+
+        return Reflect.get(target, name) as unknown;
+      }
+    }) as unknown as Node;
+    provideRoot([{ token: API_URL, value: '/root' }]);
+    expect(inject(node, API_URL)).toBe('/root');
+  });
+
+  it('gives a form out of its document, whose control is named ownerDocument, the root of the document', () => {
+    const factory = vi.fn(() => 'made');
+    const TOKEN = new DIToken<string>('TOKEN', { factory });
+    const form = document.createElement('form');
+    const input = form.appendChild(document.createElement('input'));
+    Object.defineProperty(form, 'ownerDocument', { value: input });
+    Object.defineProperty(form, 'isConnected', { value: input });
+    expect(inject(form, TOKEN)).toBe('made');
+    expect(factory).toHaveBeenCalledExactlyOnceWith(document);
   });
 
   it('reads what a form and a document are when their elements are named localName and nodeType', () => {
@@ -2042,6 +2085,7 @@ describe('a build for production', () => {
     devMode.value = false;
     const MANY = new DIToken<number>('MANY');
     expect(() => connect([{ token: MANY } as never])).not.toThrow();
+    expect(() => defineRootClass(class {})).not.toThrow();
     expect(() => connect([{ token: MANY, value: 1, multi: true }, { token: MANY, value: 2 }])).not.toThrow();
 
     const Defined = class extends HTMLElement {};
