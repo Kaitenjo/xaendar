@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Plugin } from 'vite';
@@ -7,7 +7,8 @@ import { core, staticDirs, viteFinal } from './index';
 
 vi.mock('@xaendar/cli/project', () => ({
   createProjectDescriber: () => async () => ({}),
-  createProjectPlugins: () => [{ name: 'xaendar' }]
+  createProjectPlugins: () => [{ name: 'xaendar' }],
+  findXaendarConfigPath: (from: string) => [join(from, 'xaendar.json'), join(from, '../xaendar.json')].find(path => existsSync(path))
 }));
 
 /**
@@ -20,12 +21,17 @@ let dir: string;
  */
 let options: { configDir: string };
 
+const cwd = process.cwd();
+
 beforeEach(() => {
   dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-storybook-')));
   options = { configDir: join(dir, '.storybook') };
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+  process.chdir(cwd);
   rmSync(dir, { recursive: true, force: true });
 });
 
@@ -38,8 +44,37 @@ const writeViteConfig = (config: object): void => writeFileSync(join(dir, 'vite.
 
 describe('core', () => {
   it('builds with Vite and renders with this package', () => {
-    expect(core.builder).toContain('builder-vite');
-    expect(core.renderer).toMatch(/^file:.*\/renderer\.js$/);
+    expect(core({ disableTelemetry: true } as object, options)).toEqual({
+      disableTelemetry: true,
+      builder: expect.stringContaining('builder-vite'),
+      renderer: expect.stringMatching(/^file:.*\/renderer\.js$/)
+    });
+  });
+
+  it('works in the folder of the project, whichever one the command runs in', () => {
+    vi.stubEnv('VITEST', undefined);
+    core(undefined, options);
+
+    expect(process.cwd()).toBe(dir);
+
+    // The configuration may be further within the project
+    mkdirSync(join(dir, 'config'));
+    writeFileSync(join(dir, 'xaendar.json'), '{}');
+    process.chdir(tmpdir());
+    core(undefined, { configDir: join(dir, 'config/storybook') });
+
+    expect(process.cwd()).toBe(dir);
+
+    const chdir = vi.spyOn(process, 'chdir');
+    core(undefined, options);
+
+    expect(chdir).not.toHaveBeenCalled();
+  });
+
+  it('leaves Vitest, which runs the other projects of a workspace too, in its folder', () => {
+    core(undefined, options);
+
+    expect(process.cwd()).toBe(cwd);
   });
 });
 
