@@ -42,7 +42,7 @@ vi.mock('../../registry/metadata-registry/metadata-registry', async (importOrigi
 
 import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
 import MagicString from 'magic-string';
-import { type CompilerOptions, createProgram, createSourceFile, Diagnostic, ModuleKind, ModuleResolutionKind, ScriptKind, ScriptTarget } from 'typescript';
+import { type CompilerOptions, createProgram, createSourceFile, Diagnostic, ModuleKind, ModuleResolutionKind, ScriptKind, ScriptTarget, type TypeChecker } from 'typescript';
 import { Span } from '../../../../../compiler/src/types/span.type';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { clearDependencyRegistry, findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
@@ -712,13 +712,15 @@ describe('describeTemplateWarning()', () => {
 });
 
 describe('describeDiagnostic()', () => {
+  // Asked only about the values of the type-check code, which the errors of these specs are not on
+  const checker = {} as TypeChecker;
   const templateSource = 'line one\nline two\nline three';
   const typeCheck: Pick<TypeCheckResult, 'mappingTable' | 'variableCalls'> = { mappingTable: new Map() };
 
   it('returns the raw message when the diagnostic has no source file', () => {
     const diagnostic = { messageText: 'Something went wrong', file: undefined, start: 5 } as unknown as Diagnostic;
 
-    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck)).toBe('Something went wrong');
+    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck, checker)).toBe('Something went wrong');
   });
 
   it('returns the raw message when the diagnostic has no start position', () => {
@@ -728,7 +730,7 @@ describe('describeDiagnostic()', () => {
       start: undefined
     } as unknown as Diagnostic;
 
-    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck)).toBe('Something went wrong');
+    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck, checker)).toBe('Something went wrong');
   });
 
   it('extracts the nested messageText when messageText is a diagnostic chain', () => {
@@ -738,7 +740,7 @@ describe('describeDiagnostic()', () => {
       start: 5
     } as unknown as Diagnostic;
 
-    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck)).toBe('Chained message');
+    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck, checker)).toBe('Chained message');
   });
 
   it('returns the raw message when the mapped body line is negative', () => {
@@ -748,7 +750,7 @@ describe('describeDiagnostic()', () => {
       start: 10
     } as unknown as Diagnostic;
 
-    expect(describeDiagnostic(templateSource, diagnostic, 5, typeCheck)).toBe('Something went wrong');
+    expect(describeDiagnostic(templateSource, diagnostic, 5, typeCheck, checker)).toBe('Something went wrong');
   });
 
   it('returns the raw message when the template span cannot be resolved', () => {
@@ -759,7 +761,7 @@ describe('describeDiagnostic()', () => {
       start: 10
     } as unknown as Diagnostic;
 
-    expect(describeDiagnostic(templateSource, diagnostic, 1, typeCheck)).toBe('Something went wrong');
+    expect(describeDiagnostic(templateSource, diagnostic, 1, typeCheck, checker)).toBe('Something went wrong');
   });
 
   it('formats the diagnostic with the resolved template position and source snippet', () => {
@@ -770,7 +772,7 @@ describe('describeDiagnostic()', () => {
       start: 10
     } as unknown as Diagnostic;
 
-    const result = describeDiagnostic(templateSource, diagnostic, 1, typeCheck);
+    const result = describeDiagnostic(templateSource, diagnostic, 1, typeCheck, checker);
 
     expect(result).toBe('[Ln 1, Col 1] - Something went wrong\n ---> line');
   });
@@ -784,7 +786,7 @@ describe('describeDiagnostic()', () => {
       length: 9
     } as unknown as Diagnostic;
 
-    const result = describeDiagnostic(templateSource, diagnostic, 1, typeCheck);
+    const result = describeDiagnostic(templateSource, diagnostic, 1, typeCheck, checker);
 
     expect(result).toBe('[Ln 1, Col 1] - \'line\' is possibly \'null\'.\n ---> line');
     expect(resolveTemplateSpan).toHaveBeenLastCalledWith(typeCheck.mappingTable, { line: 2, character: 3 }, 9);
@@ -799,14 +801,14 @@ describe('describeDiagnostic()', () => {
       start: 10
     } as unknown as Diagnostic;
 
-    const result = describeDiagnostic(templateSource, diagnostic, 1, { mappingTable: new Map(), variableCalls: [{ name: 'line', span: { start: 0, end: 4 } }] });
+    const result = describeDiagnostic(templateSource, diagnostic, 1, { mappingTable: new Map(), variableCalls: [{ name: 'line', span: { start: 0, end: 4 } }] }, checker);
 
     expect(result).toBe('[Ln 1, Col 1] - \'line\' is a template variable, not a signal: remove the parentheses and read it as line, since the variables of a template (@for, @let, parameters of a template) hold their values\n ---> line');
   });
 
   it('tells to call a signal left uncalled where its value is expected', () => {
     vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
-    const file = createSourceFile('shim.ts', '(root.line) satisfies number;', ScriptTarget.ESNext, true);
+    const file = createSourceFile('shim.ts', '(root.line);', ScriptTarget.ESNext, true);
     const diagnostic = {
       code: 1360,
       messageText: 'Type \'Signal_2<number>\' does not satisfy the expected type \'number\'.',
@@ -816,7 +818,7 @@ describe('describeDiagnostic()', () => {
       relatedInformation: [{ code: 6212, messageText: 'Did you mean to call this expression?', file, start: 0, length: 11 }]
     } as unknown as Diagnostic;
 
-    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck)).toBe('[Ln 1, Col 1] - \'line\' is a signal or a function, not the value expected here: call it to read its value, line().\n ---> line');
+    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck, checker)).toBe('[Ln 1, Col 1] - \'line\' is a signal or a function, not the value expected here: call it to read its value, line().\n ---> line');
   });
 
   it('names the values the cases of a @switch ending with @default never; leave uncovered', () => {
@@ -828,7 +830,7 @@ describe('describeDiagnostic()', () => {
       start: 10
     } as unknown as Diagnostic;
 
-    const result = describeDiagnostic(templateSource, diagnostic, 1, { mappingTable: new Map(), exhaustiveSwitches: [{ start: 0, end: 4 }] });
+    const result = describeDiagnostic(templateSource, diagnostic, 1, { mappingTable: new Map(), exhaustiveSwitches: [{ start: 0, end: 4 }] }, checker);
 
     expect(result).toBe('[Ln 1, Col 1] - @switch is not exhaustive: no @case covers "error". Add the missing @case, or replace @default never; with a @default branch.\n ---> line');
   });

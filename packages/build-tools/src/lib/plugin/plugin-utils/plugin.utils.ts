@@ -3,7 +3,7 @@ import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cur
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
-import { ClassDeclaration, ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
+import { ClassDeclaration, ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind, type TypeChecker } from 'typescript';
 import { LANG_JS_FLAG, RESOLVED_STYLE_MODULE_PREFIX, STYLE_MODULE_PREFIX, STYLE_PATH_PARAM } from '../../costants/style-module-prefix';
 import { SERVER_MODULE_FLAG } from '../../costants/server-module-flag';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX, TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
@@ -420,17 +420,18 @@ export function injectDevSource(code: MagicString, sourceFile: SourceFile, class
  * @param typeCheck - The type-check code of the template: the mapping from shim positions to template spans, and the
  *   calls of the variables of the template, whose error is told as such (see `describeVariableCall`), and its
  *   `@default never;`, whose error names the values left uncovered (see `describeExhaustiveSwitch`).
+ * @param checker - The type checker of the shim.
  * @returns The diagnostic message, prefixed with its template position and followed by the
  *   offending template snippet when the diagnostic can be mapped back to the template.
  */
-export function describeDiagnostic(templateSource: string, diagnostic: Diagnostic, bodyLineOffset: number, typeCheck: Pick<TypeCheckResult, 'mappingTable' | 'variableCalls' | 'exhaustiveSwitches'>): string {
+export function describeDiagnostic(templateSource: string, diagnostic: Diagnostic, bodyLineOffset: number, typeCheck: Pick<TypeCheckResult, 'mappingTable' | 'variableCalls' | 'exhaustiveSwitches'>, checker: TypeChecker): string {
   let message = typeof diagnostic.messageText === 'string' ? diagnostic.messageText : diagnostic.messageText.messageText;
   const templateSpan = locateDiagnostic(diagnostic, bodyLineOffset, typeCheck.mappingTable);
   if (!templateSpan) {
     return message;
   }
 
-  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeUncalledSignal(diagnostic) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? toTemplateMessage(message);
+  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeUncalledSignal(diagnostic, checker) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? toTemplateMessage(message);
   const templatePosition = new Cursor(templateSource).getPositionFromCharacterIndex(templateSpan.start);
   return `${templatePosition} - ${message}\n ---> ${slice(templateSource, templateSpan.start, templateSpan.end)}`;
 }

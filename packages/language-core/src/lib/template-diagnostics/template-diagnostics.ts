@@ -69,7 +69,7 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
         const message = flattenDiagnosticMessageText(diagnostic.messageText, '\n');
         return {
           span,
-          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeUncalledSignal(diagnostic) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
+          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeUncalledSignal(diagnostic, languageService.getProgram()!.getTypeChecker()) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
           category: diagnostic.category,
           code: diagnostic.code
         };

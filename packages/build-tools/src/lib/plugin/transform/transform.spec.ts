@@ -137,7 +137,7 @@ const SPAN = { start: 0, end: 0 };
 /**
  * Program of the mocked language service.
  */
-const PROGRAM = {};
+const PROGRAM = { getTypeChecker: () => undefined };
 
 /**
  * Builds the metadata of the `FooComponent` fixture, with optional overrides.

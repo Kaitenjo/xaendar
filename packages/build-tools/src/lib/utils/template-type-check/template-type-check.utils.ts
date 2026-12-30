@@ -63,7 +63,7 @@ export function reportTemplateDiagnostics(warn: VoidFunction<[message: string]>,
       continue;
     }
 
-    const description = describeDiagnostic(templateSource, diagnostic, bodyLineOffset, typeCheck);
+    const description = describeDiagnostic(templateSource, diagnostic, bodyLineOffset, typeCheck, languageService.getProgram()!.getTypeChecker());
     if (diagnostic.category === typescript.DiagnosticCategory.Warning) {
       warn(`${templatePath}\n${description}`);
     } else {

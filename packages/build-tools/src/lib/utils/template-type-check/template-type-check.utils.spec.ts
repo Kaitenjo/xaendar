@@ -38,7 +38,7 @@ const CHECK: TemplateTypeCheck = {
  * @param diagnostics - The diagnostics, named for the test.
  * @returns The language service.
  */
-const languageServiceWith = (...diagnostics: string[]) => ({ getSemanticDiagnostics: vi.fn(() => diagnostics) }) as unknown as LanguageService;
+const languageServiceWith = (...diagnostics: string[]) => ({ getSemanticDiagnostics: vi.fn(() => diagnostics), getProgram: () => ({ getTypeChecker: () => undefined }) }) as unknown as LanguageService;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -97,7 +97,7 @@ describe('reportTemplateDiagnostics', () => {
   it('adds what the extensions find in the arguments of their directives, replacing the type errors on them, and what they throw', () => {
     const warn = vi.fn();
     const state = { logError: vi.fn(), extensions: { extensions: [], registry: createRegistry([]), fingerprint: '', sources: [] } };
-    const program = {};
+    const program: object = { getTypeChecker: () => undefined };
     const checks: ExtensionDirectiveCheckFunction[] = [
       (_argument, { report, project, templatePath, source }) => {
         report({ message: `${templatePath} ${source} ${project.program === program}`, severity: 'warning' });
