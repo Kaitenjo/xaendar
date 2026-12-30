@@ -127,7 +127,7 @@ export class RouterLink {
    */
   public activeClasses(): string | null {
     const classes = this._inputs.activeClass();
-    return classes && this._isActive(this._inputs.exact()) ? classes : null;
+    return classes && this._isActive(false) ? classes : null;
   }
 
   /**
@@ -136,8 +136,7 @@ export class RouterLink {
    * @returns The value, `null` for none.
    */
   public ariaCurrent(): string | null {
-    const value = this._inputs.ariaCurrent();
-    return value !== null && this._isActive(true) ? value : null;
+    return this._isActive(true) ? this._inputs.ariaCurrent() : null;
   }
 
   /**
@@ -241,9 +240,11 @@ export class RouterLink {
   }
 
   /**
-   * Tells whether the target is active. A target of the current page (`?…`, `#…`) names no page: never active.
+   * Tells whether the target is active. A target of the current page (`?…`, `#…`) names no page: active only with
+   * `matchQuery`. Most links of a page are not active, and the signal of an input is created the first time it is read:
+   * the path is compared before `exact` and `matchQuery` are read.
    *
-   * @param exact - Whether only the target itself is active.
+   * @param exact - Whether only the target itself is active, whatever `exact` says.
    * @returns Whether it is active.
    */
   private _isActive(exact: boolean): boolean {
@@ -253,11 +254,15 @@ export class RouterLink {
     }
 
     const ofPage = /^[?#]/.test(to);
-    if (!this._inputs.matchQuery()) {
-      return !ofPage && this._router.isActive(to, { exact });
+    if (!ofPage && (!this._router.isActive(to, { exact }) || (!exact && this._inputs.exact() && !this._router.isActive(to, { exact: true })))) {
+      return false;
     }
 
-    const href = ofPage || this._router.isActive(to, { exact }) ? this._url(to) : null;
+    if (!this._inputs.matchQuery()) {
+      return !ofPage;
+    }
+
+    const href = this._url(to);
     if (href === null) {
       return false;
     }

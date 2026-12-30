@@ -93,6 +93,24 @@ describe('RouterLink', () => {
     expect(link(element('a'), { to: '/users/42', ariaCurrent: null }).ariaCurrent()).toBeNull();
   });
 
+  it('reads the inputs telling more of an active link only for a link whose path is the one shown', () => {
+    const read = (to: string): string[] => {
+      const names = new Array<string>();
+      const values: Record<string, unknown> = { to, activeClass: 'active', exact: false, matchQuery: false, ariaCurrent: 'page' };
+      const inputs = new Proxy({}, { get: (_, name: string) => () => {
+        names.push(name);
+        return values[name];
+      } }) as RouterLinkInputs;
+      const created = new RouterLink(inputs, router, element('a'));
+      created.activeClasses();
+      created.ariaCurrent();
+      return [...new Set(names)];
+    };
+    expect(read('/about')).toEqual(['activeClass', 'to']);
+    expect(read('/users')).toEqual(['activeClass', 'to', 'exact', 'matchQuery']);
+    expect(read('/users/42')).toEqual(['activeClass', 'to', 'exact', 'matchQuery', 'ariaCurrent']);
+  });
+
   it('compares the query and the fragment of the link too with matchQuery, the URL shown holding more', async () => {
     const active = (inputs: Parameters<typeof link>[1]): string | null => link(element('a'), { activeClass: 'active', matchQuery: true, ...inputs }).activeClasses();
     await router.navigate('/users/42?tab=posts&tag=a&tag=b&utm=x#top');
@@ -116,6 +134,12 @@ describe('RouterLink', () => {
     expect(active({})).toBeNull();
     expect(link(element('a'), { to: '?tab=posts', matchQuery: true }).ariaCurrent()).toBe('page');
     expect(link(element('a'), { to: '/users', query: { tab: 'posts' }, matchQuery: true }).ariaCurrent()).toBeNull();
+  });
+
+  it('never makes active with matchQuery a target the router refuses, though it reads as the path shown', async () => {
+    await router.navigate('/mailto:me');
+    expect(link(element('a'), { to: '/mailto:me', matchQuery: true }).ariaCurrent()).toBe('page');
+    expect(link(element('a'), { to: 'mailto:me', matchQuery: true }).ariaCurrent()).toBeNull();
   });
 
   it('takes a time growing with the length of the query with matchQuery, not with its square', async () => {
