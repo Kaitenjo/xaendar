@@ -474,7 +474,7 @@ function restorePreUpgradeInputs(element: CustomElement, instances: HostDirectiv
  * @returns The input signal.
  */
 function inputOf(instances: HostDirectives, { directive, property }: ExposedInput): SettableInputSignal {
-  return (instances.get(directive) as CustomDirective)[property] as SettableInputSignal;
+  return (instances.get(directive) as unknown as Record<string, SettableInputSignal>)[property];
 }
 
 /**

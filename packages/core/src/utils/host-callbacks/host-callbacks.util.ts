@@ -37,6 +37,11 @@ const FORM_CALLBACKS: Readonly<Record<FormCallbackName, (this: CustomElement, fi
 };
 
 /**
+ * The form callbacks a host directive declares, none of them known by `CustomDirective`.
+ */
+type FormCallbacks = { [Name in FormCallbackName]?: unknown };
+
+/**
  * Gives the class of a component the form callbacks its host directives declare, before it is defined, when the browser
  * reads it: the browser calls them on the element, and the component forwards them to every host directive declaring
  * them. A host directive declaring one makes the component form-associated, the static `formAssociated` the browser
@@ -53,7 +58,7 @@ export function _applyHostCallbacks(klass: object, { directives }: ResolvedHostD
   for (let i = 0; i < directives.length; i++) {
     const directive = directives[i].directive;
     for (const name in FORM_CALLBACKS) {
-      if (typeof directive.prototype[name] === 'function') {
+      if (typeof (directive.prototype as FormCallbacks)[name as FormCallbackName] === 'function') {
         retVal = true;
         if (!(name in prototype)) {
           Object.defineProperty(prototype, name, { configurable: true, writable: true, value: FORM_CALLBACKS[name as FormCallbackName] });
@@ -75,7 +80,7 @@ export function _applyHostCallbacks(klass: object, { directives }: ResolvedHostD
  */
 function forwardFormCallback(element: CustomElement, name: FormCallbackName, first: unknown, second: unknown): void {
   for (const directive of element.hostDirectives.values()) {
-    const callback = directive[name];
+    const callback = (directive as FormCallbacks)[name];
     if (typeof callback === 'function') {
       callback.call(directive, first, second);
     }

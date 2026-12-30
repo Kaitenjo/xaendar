@@ -23,13 +23,13 @@ let peekedDefault: unknown;
  * @param property - The name of the property of the input.
  * @returns The value.
  */
-export function _peekInput<Property extends string, Value>(owner: Readonly<Record<Property, InputSignal<Value>>>, property: Property): Value {
+export function _peekInput<Property extends string, Owner extends Readonly<Record<Property, InputSignal<unknown, unknown>>>>(owner: Owner, property: Property): ReturnType<Owner[Property]> {
   peekedOwner = owner;
   peekedProperty = property;
-  const input = owner[property] as InputSignal<Value> | undefined;
-  const value = input ? input() : peekedDefault as Value;
+  const input = owner[property] as Owner[Property] | undefined;
+  const value = input ? input() : peekedDefault;
   peekedOwner = peekedDefault = undefined;
-  return value;
+  return value as ReturnType<Owner[Property]>;
 }
 
 /**

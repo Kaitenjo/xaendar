@@ -14,16 +14,6 @@ import { endDirective, startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
 
 /**
- * Base class for custom directives: behaviors applied to an existing HTML element
- * from a template, without owning its content.
- *
- * The template runtime starts the directive via `DIRECTIVE_CONNECT` once its inputs
- * have been bound and tears it down via `DIRECTIVE_DISCONNECT` when its context is
- * destroyed. Subclasses may declare the optional `onInit`, `afterRender` and `onDestroy` hooks.
- * Effects created via {@link CustomDirective.effect} are disposed automatically
- * on disconnection.
- */
-/**
  * What applies the host directives, installed by the first component declaring some.
  */
 const HOST_DIRECTIVE_HOOKS: HostDirectiveHooks = {
@@ -33,6 +23,16 @@ const HOST_DIRECTIVE_HOOKS: HostDirectiveHooks = {
   applyCallbacks: _applyHostCallbacks
 };
 
+/**
+ * Base class for custom directives: behaviors applied to an existing HTML element
+ * from a template, without owning its content.
+ *
+ * The template runtime starts the directive via `DIRECTIVE_CONNECT` once its inputs
+ * have been bound and tears it down via `DIRECTIVE_DISCONNECT` when its context is
+ * destroyed. Subclasses may declare the optional `onInit`, `afterRender` and `onDestroy` hooks.
+ * Effects created via {@link CustomDirective.effect} are disposed automatically
+ * on disconnection.
+ */
 export abstract class CustomDirective<T extends Element = Element> {
   /**
    * Installs what applies the host directives to the components, which `@WebComponent` calls for a component declaring
@@ -43,10 +43,6 @@ export abstract class CustomDirective<T extends Element = Element> {
     _installHostDirectives(HOST_DIRECTIVE_HOOKS);
   }
 
-  /**
-   * Allows accessing the members of subclasses through an index signature.
-   */
-  [key: string]: unknown
   /**
    * The order of the directive among the ones of its element (see `DIRECTIVE_ORDER`), set by the runtime before
    * `DIRECTIVE_CONNECT`: of two directives writing the same key of `class` or `style`, the one with the greater order

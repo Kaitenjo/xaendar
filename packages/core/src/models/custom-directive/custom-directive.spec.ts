@@ -618,4 +618,25 @@ describe('CustomDirective', () => {
       expect(listener).not.toHaveBeenCalled();
     });
   });
+
+  describe('its type', () => {
+    it('knows the members the class declares, and no other', () => {
+      class LabelDirective extends CustomDirective {
+        public label = 'Name';
+
+        public onInit(): void {
+          // @ts-expect-error a member the class does not declare, read
+          expect(this.lable).toBeUndefined();
+          // @ts-expect-error a member the class does not declare, written
+          this.titel = this.label;
+        }
+      }
+
+      const directive = create(LabelDirective);
+      directive[DIRECTIVE_CONNECT](_scope(null, EMPTY_LAYOUT));
+      // @ts-expect-error a member the class does not declare, read from outside
+      expect(directive.lable).toBeUndefined();
+      expect(directive.label).toBe('Name');
+    });
+  });
 });

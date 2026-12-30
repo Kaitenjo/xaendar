@@ -1,0 +1,6 @@
+{
+  "type": "breaking",
+  "packages": ["core"],
+  "en": "TypeScript now reports in a directive a member it does not declare, as it does in a component: `this.disabeld`, or `field.touched` on a directive that has no such member, was accepted and gave `undefined`. Correct the names it reports; a member read by a name known only at run time (`this[name]`) needs a type of its own.",
+  "it": "TypeScript ora segnala in una direttiva un membro che la direttiva non dichiara, come fa in un componente: `this.disabeld`, o `field.touched` su una direttiva che non ha quel membro, veniva accettato e valeva `undefined`. Correggi i nomi che segnala; un membro letto con un nome noto solo a runtime (`this[name]`) ha bisogno di un tipo suo."
+}
