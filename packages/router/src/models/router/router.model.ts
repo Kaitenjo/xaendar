@@ -3,7 +3,7 @@ import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { DOT_SEGMENT, encodePath, fromRoot, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
-import { activeElement, autofocus, focusOn } from '../../utils/focus/focus.utils';
+import { activeElement, autofocus, focusOn, startFrom } from '../../utils/focus/focus.utils';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
@@ -1197,6 +1197,7 @@ export class Router {
    * Scrolls to the element of the fragment of the first URL, once an outlet shows the page holding it: the browser
    * looked for it when the document loaded, before the application rendered anything, and never in the shadow roots
    * of a page the server rendered. A reader who scrolled meanwhile, or a page the browser scrolled, stays where it is.
+   * Tab goes on from there, unless the page gave the focus to something.
    */
   public [ANCHOR](): void {
     const id = this._anchor;
@@ -1208,6 +1209,10 @@ export class Router {
           this._anchor = undefined;
           if (!scrollY) {
             target.scrollIntoView();
+            // until the document is loaded the browser goes there itself, but in a shadow root
+            if (activeElement() === document.body && (document.readyState === 'complete' || target.getRootNode() !== document)) {
+              startFrom(target);
+            }
           }
         }
       });

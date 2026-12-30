@@ -173,6 +173,30 @@ describe('RouterOutlet', () => {
       expect(scrollIntoView).toHaveBeenCalledTimes(1);
     });
 
+    it('makes Tab go on from its element, unless the page gave the focus to something or the browser goes there itself', async () => {
+      const { outlet } = await start('/about#our%20team');
+      await flush();
+      expect(outlet.firstElementChild!.shadowRoot!.getElementById('our team')!.getAttribute('tabindex')).toBe('-1');
+
+      for (const [loading, field, from] of [['complete', false, true], ['complete', true, false], ['interactive', false, false]] as const) {
+        disposeProviders(document);
+        resetRoot();
+        document.body.replaceChildren();
+        vi.spyOn(document, 'readyState', 'get').mockReturnValue(loading);
+        const heading = document.createElement('h2');
+        heading.id = 'light';
+        document.body.append(heading, document.createElement('input'));
+        if (field) {
+          document.querySelector('input')!.focus();
+        }
+
+        await start('/#light');
+        await flush();
+        expect(heading.hasAttribute('tabindex')).toBe(from);
+        expect(document.activeElement).toBe(field ? document.querySelector('input') : document.body);
+      }
+    });
+
     it('leaves a reader who scrolled where they are', async () => {
       const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
       vi.stubGlobal('scrollY', 120);

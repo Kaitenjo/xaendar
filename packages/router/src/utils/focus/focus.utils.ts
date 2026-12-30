@@ -24,18 +24,35 @@ export function activeElement(): Element | null {
  *
  * @param target - The element, none to give the focus back to the document, as the browser does for a page without
  *   `autofocus`: it never stays on the link followed, an element of the page left.
+ * @param focusVisible - Whether the element shows the focus ring, the browser deciding by default.
  */
-export function focusOn(target: Element | null | undefined): void {
+export function focusOn(target: Element | null | undefined, focusVisible?: boolean): void {
   if (target instanceof HTMLElement) {
     if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
       target.setAttribute('tabindex', '-1');
     }
 
-    target.focus({ preventScroll: true });
+    target.focus({ preventScroll: true, focusVisible });
     return;
   }
 
   (activeElement() as Partial<HTMLElement> | null)?.blur?.();
+}
+
+/**
+ * Makes Tab go on from an element, as the browser does from the one of the fragment of a document it loads: one that
+ * can take the focus takes it, another one too, without the focus ring the browser shows for none on a page just opened.
+ * Where the ring is there all the same (a Chromium without `focusVisible`), it only holds the focus for the time of the
+ * call, enough for Tab to go on from it.
+ *
+ * @param target - The element.
+ */
+export function startFrom(target: Element): void {
+  const held = target instanceof HTMLElement && target.tabIndex < 0 && !target.hasAttribute('tabindex');
+  focusOn(target, held ? false : undefined);
+  if (held && target.matches(':focus-visible')) {
+    target.blur();
+  }
 }
 
 /**

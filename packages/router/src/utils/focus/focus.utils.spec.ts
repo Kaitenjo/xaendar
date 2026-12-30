@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
-import { activeElement, autofocus, focusOn } from './focus.utils';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { activeElement, autofocus, focusOn, startFrom } from './focus.utils';
 
 /**
  * Appends a host whose open shadow root holds an element.
@@ -37,6 +37,34 @@ describe('focusOn()', () => {
       focusOn(target);
       expect(activeElement()).toBe(document.body);
     }
+  });
+});
+
+describe('startFrom()', () => {
+  it('gives the focus to an element, without its ring to one that cannot take it', () => {
+    const heading = document.createElement('h2');
+    const main = document.createElement('main');
+    main.tabIndex = -1;
+    const button = document.createElement('button');
+    for (const [target, focusVisible] of [[heading, false], [main, undefined], [button, undefined]] as const) {
+      document.body.append(target);
+      vi.spyOn(target, 'matches').mockReturnValue(focusVisible === undefined);
+      const focus = vi.spyOn(target, 'focus');
+      startFrom(target);
+      expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible }]]);
+      expect(activeElement()).toBe(target);
+    }
+  });
+
+  it('takes the focus back from an element showing the ring all the same', () => {
+    const heading = document.createElement('h2');
+    hostOf(heading);
+    vi.spyOn(heading, 'matches').mockImplementation(selector => selector === ':focus-visible');
+    const focused = vi.fn();
+    heading.addEventListener('focus', focused);
+    startFrom(heading);
+    expect(focused).toHaveBeenCalledOnce();
+    expect(activeElement()).toBe(document.body);
   });
 });
 
