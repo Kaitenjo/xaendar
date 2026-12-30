@@ -3,9 +3,8 @@ import { getParserServices } from '@typescript-eslint/utils/eslint-utils';
 import type { RuleServices } from '../../types/rule-services.type';
 import { createRule } from '../../utils/create-rule/create-rule.utils';
 import { getHtmlValue } from '../../utils/html-values/html-values.utils';
-import { getReactiveFunctions } from '../../utils/reactive-functions/reactive-functions.utils';
 import { getPropertyName } from '../../utils/signal-types/signal-types.utils';
-import { visitSynchronousCode } from '../../utils/synchronous-code/synchronous-code.utils';
+import { visitTrackedCode } from '../../utils/tracked-code/tracked-code.utils';
 
 /**
  * A name only a custom element has, or the tag of one.
@@ -15,7 +14,7 @@ const CUSTOM_ELEMENT = /^[a-z][^\s-]*-|<[a-z][^\s>/-]*-/;
 /**
  * Reports an effect calling `dispatchEvent` or creating a custom element with its reads tracked: the listeners, the
  * constructor and the callbacks of the element run at once, and the signals they read would run the effect again. The
- * `dispatch` of an output, the `set` of a model and `createComponent` already run them untracked.
+ * `dispatch` of an output, the `set` of a model and `createComponent` already run them untracked, and nothing is tracked after an `await`.
  */
 export const requireUntracked = createRule({
   name: 'require-untracked',
@@ -31,16 +30,12 @@ export const requireUntracked = createRule({
   defaultOptions: [],
   create(context) {
     const services: RuleServices = { sourceCode: context.sourceCode, types: getParserServices(context) };
-    return {
-      CallExpression(call) {
-        getReactiveFunctions(call, services).forEach(({ fn }) => visitSynchronousCode(fn.body, services, (node, tracked) => {
-          const messageId = tracked ? getProblem(node, services) : undefined;
-          if (messageId) {
-            context.report({ node, messageId });
-          }
-        }));
+    return visitTrackedCode(services, (node, { awaited }) => {
+      const messageId = awaited === 'always' ? undefined : getProblem(node, services);
+      if (messageId) {
+        context.report({ node, messageId });
       }
-    };
+    });
   }
 });
 

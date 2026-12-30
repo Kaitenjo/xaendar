@@ -21,6 +21,7 @@ describe('no-self-write', () => {
     ['class Panel extends CustomElement { public n = signal(0); constructor() { super(); this.effect(() => this.n.set(this.n()! + 1)); } }', ['this.n.set(this.n()! + 1)']],
     ['class Mark extends CustomDirective<HTMLElement> { public onInit() { this.effect(() => a.set(a() + 1)); } }', ['a.set(a() + 1)']],
     ['const owner = {} as EffectOwner; owner.effect(() => a.set(-a()));', ['a.set(-a())']],
+    ['effect(async () => { if (on()) { await 1; } a.set(a() + 1); });', ['a.set(a() + 1)']],
     ['run(() => a.set(a() + 1));', ['a.set(a() + 1)']],
     ['import { \'effect\' as quoted } from \'@xaendar/reactivity\'; quoted(() => a.set(a() + 1));', ['a.set(a() + 1)']]
   ])('reports a value built from the one the effect reads: %s', (code, reported) => {
@@ -31,6 +32,12 @@ describe('no-self-write', () => {
     ['effect(() => { if (a() > 9) { a.set(9); } });', []],
     ['effect(() => a.set(Math.min(a(), 9)));', []],
     ['effect(() => a.set(b() + 1));', []],
+    ['effect(async () => { const n = await b(); a.set(a() + n); });', []],
+    ['effect(async () => { a(); await 1; a.set(9); });', []],
+    ['effect(async () => { a(); await 1; a.update(() => 9); a.update(value => Math.min(value, 9)); a.update(Math.abs); a.update(() => { return 1; }); });', []],
+    ['effect(async () => { if (a() > 0) { await 1; a.set(a() - 1); } });', []],
+    ['effect(async () => { switch (a()) { case 0: return; } await 1; a.update(value => value - 1); });', []],
+    ['effect(async () => { await 1; a.update(value => value + 1); });', []],
     ['effect(() => untracked(() => a.set(a() + 1)));', []],
     ['effect(() => a.update(value => value + 1));', []],
     ['effect(() => rows[one].set(rows[one]() + 1));', []],
@@ -49,5 +56,17 @@ describe('no-self-write', () => {
     expect(lint('no-self-write', 'const a = signal(1); effect(() => a.set(a() * a()));').suggestions).toEqual(['const a = signal(1); effect(() => a.update(previous => previous * previous));']);
     expect(lint('no-self-write', 'const user = signal({ n: 1 }); effect(() => user.set({ ...user(), n: 2 }));').suggestions)
       .toEqual(['const user = signal({ n: 1 }); effect(() => user.update(previous => ({ ...previous, n: 2 })));']);
+  });
+
+  it.each<[code: string, reported: readonly string[]]>([
+    ['effect(async () => { const n = a(); await n; a.set(a() + 1); });', ['a.set(a() + 1)']],
+    ['effect(async () => { a(); if (b()) { await 1; } a.set(a() + 1); });', ['a.set(a() + 1)']],
+    ['effect(async () => { a(); await 1; a.update(value => value + 1); });', ['a.update(value => value + 1)']],
+    ['effect(async () => { a.set(a() + await b()); });', ['a.set(a() + await b())']]
+  ])('reports what the effect read before an await and writes after, which runs it without end: %s', (code, reported) => {
+    const { messages, suggestions } = lint('no-self-write', 'const a = signal(1), b = signal(1); ' + code);
+    expect(messages.map(([text]) => text)).toEqual(reported);
+    expect(messages[0][1]).toContain('without end');
+    expect(suggestions).toEqual([]);
   });
 });

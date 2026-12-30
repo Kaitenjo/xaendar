@@ -27,6 +27,7 @@ describe('no-read-after-await', () => {
   it.each<[code: string, reported: readonly string[]]>([
     ['effect(async () => { if (a()) { await 1; return; } b(); });', []],
     ['effect(async () => { a(); await 1; a(); });', []],
+    ['effect(() => { return; a(); });', []],
     ['effect(async () => { await fetch(String(a())); });', []],
     ['effect(async () => { while (a()) { await 1; } });', []],
     ['effect(async () => { await 1; untracked(() => b()); untracked(b); });', []],

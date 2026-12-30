@@ -2,17 +2,27 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { getParserServices } from '@typescript-eslint/utils/eslint-utils';
 import type { RuleServices } from '../../types/rule-services.type';
 import { createRule } from '../../utils/create-rule/create-rule.utils';
-import { getReactiveFunctions } from '../../utils/reactive-functions/reactive-functions.utils';
+import { isFunction } from '../../utils/reactive-functions/reactive-functions.utils';
 import { getRead, getSignalKey, getWrite, unwrap } from '../../utils/signal-types/signal-types.utils';
-import { visitSynchronousCode } from '../../utils/synchronous-code/synchronous-code.utils';
+import { visitTrackedCode } from '../../utils/tracked-code/tracked-code.utils';
+
+/**
+ * Tells whether a part of a new value is the previous one.
+ */
+type PreviousTest = (part: TSESTree.Node) => boolean;
 
 /**
  * Reports an effect adding to a signal it reads (`total.set(total() + price())`): it depends on the signal, so whoever
  * writes it makes the effect add once more, while its own write does not run it again. `update` reads the previous value
  * without depending on it.
  *
+ * After an `await` nothing is tracked, so the effect depends on the signal only when it read it before: there its own write,
+ * no more part of the run, starts it again, each time, and so does `update`.
+ *
  * N.B. Deliberate: only a value built from the previous one is reported. Bringing a signal back into its limits
- * (`if (page() > last()) page.set(last())`, `Math.min(page(), last())`) must depend on it, and gives the same value again.
+ * (`if (page() > last()) page.set(last())`, `Math.min(page(), last())`) must depend on it, and gives the same value again. Nor
+ * is a write after an `await` when a condition read the signal before it
+ * (`if (left() > 0) { await second(); left.set(left() - 1); }`): it can stop the effect.
  */
 export const noSelfWrite = createRule({
   name: 'no-self-write',
@@ -21,6 +31,7 @@ export const noSelfWrite = createRule({
     docs: { description: 'Disallow an effect writing a signal with a value built from the one it reads' },
     messages: {
       selfWrite: 'The effect reads {{signal}} to write it: any other change of the signal runs the effect, which changes it once more, while its own write does not. Write it with {{signal}}.update(…), which reads the previous value without depending on it.',
+      endless: 'The effect reads {{signal}} before an await and writes it after: that write runs the effect again, which writes it once more, without end. Read it before the await in untracked(() => …), or load the data with a resource.',
       useUpdate: 'Write it with update().'
     },
     hasSuggestions: true,
@@ -30,38 +41,53 @@ export const noSelfWrite = createRule({
   create(context) {
     const { sourceCode } = context;
     const services: RuleServices = { sourceCode, types: getParserServices(context) };
-    return {
-      CallExpression(call) {
-        getReactiveFunctions(call, services).forEach(({ fn, kind }) => kind === 'effect' && visitSynchronousCode(fn.body, services, (node, tracked) => {
-          const write = tracked ? getWrite(node, services) : undefined;
-          const key = write?.method === 'set' ? getSignalKey(write.signal, services) : undefined;
-          const value = (node as TSESTree.CallExpression).arguments?.[0];
-          if (key === undefined || !value) {
-            return;
-          }
-
-          const reads = getPreviousValues(value, key, services);
-          if (!reads.length) {
-            return;
-          }
-
-          const signal = sourceCode.getText(write!.signal);
-          context.report({
-            node,
-            messageId: 'selfWrite',
-            data: { signal },
-            suggest: [{
-              messageId: 'useUpdate',
-              fix(fixer) {
-                const start = value.range[0];
-                const text = reads.reduceRight((code, { range }) => `${code.slice(0, range[0] - start)}previous${code.slice(range[1] - start)}`, sourceCode.getText(value));
-                return fixer.replaceText(node, `${signal}.update(previous => ${value.type === AST_NODE_TYPES.ObjectExpression ? `(${text})` : text})`);
-              }
-            }]
-          });
-        }));
+    return visitTrackedCode(services, (node, { kind, awaited, read }) => {
+      const write = kind === 'effect' ? getWrite(node, services) : undefined;
+      const key = write && getSignalKey(write.signal, services);
+      if (!write || key === undefined) {
+        return;
       }
-    };
+
+      const { method } = write;
+      const [argument] = (node as TSESTree.CallExpression).arguments;
+      const before = awaited === 'never' ? undefined : read.get(key);
+      const endless = before !== undefined && !before.some(isCondition);
+      if (!argument || !endless && (awaited === 'always' || method === 'update')) {
+        return;
+      }
+
+      const update = method === 'update' && isFunction(argument) ? argument : undefined;
+      const parameter = update?.params[0];
+      const previous = parameter?.type === AST_NODE_TYPES.Identifier ? parameter.name : undefined;
+      const value = update?.body ?? argument;
+      const reads = getPreviousValues(value, part => {
+        const signal = getRead(part, services);
+        return signal ? getSignalKey(signal, services) === key : part.type === AST_NODE_TYPES.Identifier && part.name === previous;
+      });
+      if (!reads.length) {
+        return;
+      }
+
+      const signal = sourceCode.getText(write.signal);
+      if (endless) {
+        context.report({ node, messageId: 'endless', data: { signal } });
+        return;
+      }
+
+      context.report({
+        node,
+        messageId: 'selfWrite',
+        data: { signal },
+        suggest: [{
+          messageId: 'useUpdate',
+          fix(fixer) {
+            const start = value.range[0];
+            const text = reads.reduceRight((code, { range }) => `${code.slice(0, range[0] - start)}previous${code.slice(range[1] - start)}`, sourceCode.getText(value));
+            return fixer.replaceText(node, `${signal}.update(previous => ${value.type === AST_NODE_TYPES.ObjectExpression ? `(${text})` : text})`);
+          }
+        }]
+      });
+    });
   }
 });
 
@@ -70,23 +96,22 @@ export const noSelfWrite = createRule({
  * given to a function is left out, as the function may give the same value again.
  *
  * @param node - The new value.
- * @param key - The text naming the signal.
- * @param services - The source and the types.
+ * @param isPrevious - Tells a read of the signal.
  * @returns The reads, in the order they are written.
  */
-function getPreviousValues(node: TSESTree.Node, key: string, services: RuleServices): readonly TSESTree.Node[] {
+function getPreviousValues(node: TSESTree.Node, isPrevious: PreviousTest): readonly TSESTree.Node[] {
   const value = unwrap(node);
   switch (value.type) {
     case AST_NODE_TYPES.BinaryExpression:
-      return [value.left, value.right].flatMap(part => getParts(part, key, services));
+      return [value.left, value.right].flatMap(part => getParts(part, isPrevious));
     case AST_NODE_TYPES.UnaryExpression:
-      return getParts(value.argument, key, services);
+      return getParts(value.argument, isPrevious);
     case AST_NODE_TYPES.TemplateLiteral:
-      return value.expressions.flatMap(part => getParts(part, key, services));
+      return value.expressions.flatMap(part => getParts(part, isPrevious));
     case AST_NODE_TYPES.ArrayExpression:
-      return value.elements.flatMap(part => part ? getParts(part.type === AST_NODE_TYPES.SpreadElement ? part.argument : part, key, services) : []);
+      return value.elements.flatMap(part => part ? getParts(part.type === AST_NODE_TYPES.SpreadElement ? part.argument : part, isPrevious) : []);
     case AST_NODE_TYPES.ObjectExpression:
-      return value.properties.flatMap(part => getParts(part.type === AST_NODE_TYPES.SpreadElement ? part.argument : part.value, key, services));
+      return value.properties.flatMap(part => getParts(part.type === AST_NODE_TYPES.SpreadElement ? part.argument : part.value, isPrevious));
     default:
       return [];
   }
@@ -96,12 +121,27 @@ function getPreviousValues(node: TSESTree.Node, key: string, services: RuleServi
  * Finds the reads of a signal in a part of a new value.
  *
  * @param node - The part.
- * @param key - The text naming the signal.
- * @param services - The source and the types.
+ * @param isPrevious - Tells a read of the signal.
  * @returns The part itself when it reads the signal, the reads it is built from otherwise.
  */
-function getParts(node: TSESTree.Node, key: string, services: RuleServices): readonly TSESTree.Node[] {
+function getParts(node: TSESTree.Node, isPrevious: PreviousTest): readonly TSESTree.Node[] {
   const part = unwrap(node);
-  const signal = getRead(part, services);
-  return signal && getSignalKey(signal, services) === key ? [part] : getPreviousValues(part, key, services);
+  return isPrevious(part) ? [part] : getPreviousValues(part, isPrevious);
+}
+
+/**
+ * Tells whether a read decides what the code does next: it is in the condition of an `if`, of a loop or of a `switch`.
+ *
+ * @param read - The read of a signal.
+ * @returns `true` in a condition.
+ */
+function isCondition(read: TSESTree.Node): boolean {
+  for (let node: TSESTree.Node | undefined = read; node?.parent; node = node.parent) {
+    const parent: TSESTree.Node = node.parent;
+    if ('test' in parent && parent.test === node || 'discriminant' in parent && parent.discriminant === node) {
+      return true;
+    }
+  }
+
+  return false;
 }
