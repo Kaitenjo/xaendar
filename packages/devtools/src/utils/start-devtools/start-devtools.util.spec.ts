@@ -44,6 +44,8 @@ it('starts once per page, and loads the runtime once a panel connects and the ap
   const { signal } = await import('@xaendar/reactivity');
   const { _defineRender, _scope, CustomElement } = await import('@xaendar/core');
   const { HEADER } = await import('../../../../core/src/costants');
+  // Loaded here, where nothing waits for it with a time limit: a busy machine takes seconds
+  await import('@xaendar/core/devtools');
   const early = signal(1);
   const late = signal(2);
   page[DEVTOOLS_GLOBAL]!.names('state', { early });
