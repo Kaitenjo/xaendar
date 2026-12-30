@@ -8253,6 +8253,14 @@
       "cause": "xd add fuori da un progetto: nessuna cartella, da quella corrente in su, contiene uno xaendar.json.",
       "fix": "Vai nella cartella del progetto e lancialo di nuovo; se non ne hai uno, installa il pacchetto con npm."
     },
+    "✖  The packages of the project are not installed: run npm install in <path>, then the command again.": {
+      "cause": "xd add in un progetto i cui pacchetti non sono installati, come in un repository appena clonato: la versione da aggiungere è quella dei pacchetti che il progetto ha.",
+      "fix": "Installa i pacchetti del progetto, poi rilancia il comando."
+    },
+    "✖  This is xd 1.6.0, and the project has the version 1.5.2 of the packages of Xaendar, which work only with each other's same version: run the command with npx @xaendar/cli@1.5.2, or update the project first with npx @xaendar/cli@latest update.": {
+      "cause": "xd add eseguito da una CLI che non è quella del progetto, come quella globale, in un progetto con un’altra versione dei pacchetti: aggiungerebbe la propria.",
+      "fix": "Installa @xaendar/cli nel progetto, con la versione degli altri suoi pacchetti, oppure fai ciò che dice il messaggio."
+    },
     "✖  xd add does not know \"zod\": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.": {
       "cause": "xd add con un nome che non conosce: un pacchetto che il progetto ha fin dall’inizio, uno di altri o un nome scritto male.",
       "fix": "Scrivi uno dei nomi elencati nel messaggio. Gli altri pacchetti si installano con npm."

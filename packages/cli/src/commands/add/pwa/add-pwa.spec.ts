@@ -38,7 +38,9 @@ beforeEach(() => {
     'xaendar.json': '{ "name": "shop" }\n',
     'package.json': '{ "name": "shop", "dependencies": { "@xaendar/core": "^1.2.3", "zod": "^4.0.0" } }\n',
     'vite.config.mjs': "export default { root: 'src', publicDir: '../public' };",
-    'src/bootstrap.ts': bootstrapTs('shop')
+    'src/bootstrap.ts': bootstrapTs('shop'),
+    'node_modules/@xaendar/core/package.json': '{ "name": "@xaendar/core", "version": "1.2.3", "main": "core.js" }',
+    'node_modules/@xaendar/core/core.js': ''
   });
   process.chdir(join(dir, 'src'));
 });

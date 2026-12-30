@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "`xd add library` run by a CLI that is not the one of the project, such as a global one of another version, no longer writes its own version in the library: it stops, and says which command to run. In a project whose packages are not installed it asks to install them first.",
+  "it": "`xd add library` eseguito da una CLI che non è quella del progetto, come una globale di un'altra versione, non scrive più la propria versione nella libreria: si ferma e dice quale comando eseguire. In un progetto i cui pacchetti non sono installati chiede prima di installarli."
+}

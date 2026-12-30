@@ -3,6 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createDirectory } from '../../utils/directory/directory.utils';
 import { addLibraryPaths, addLibraryToConfig, getLibraryPaths, hasLibraryPaths, LIBRARIES_FOLDER, toWorkspaceLibrary } from '../../utils/library/library.utils';
+import { checkProjectVersion } from '../../utils/project-version/project-version.utils';
 import { createFiles } from '../../utils/scaffold/scaffold.utils';
 import { isWorkspace, readProject, readProjectStyle } from '../../utils/xaendar-config/xaendar-config.utils';
 import { buildLibraryStructure } from '../generate/library/library-structure/library-structure';
@@ -13,7 +14,8 @@ import { addStorybook } from './storybook/add-storybook';
 
 /**
  * Creates and returns the `add` command (alias `a`), adding building blocks to a project: a library, what a subcommand sets
- * up, or packages of Xaendar by their names (`xd add router http`, see {@link addProjectPackages}).
+ * up, or packages of Xaendar by their names (`xd add router http`, see {@link addProjectPackages}). Each writes the version of the
+ * CLI that runs, so the project must have it (see `checkProjectVersion`).
  *
  * @returns The configured `add` {@link Command} instance ready to be added to the root program.
  */
@@ -22,6 +24,13 @@ export function addCommand(): Command {
     .alias('a')
     .description('Add Xaendar building blocks to the project')
     .argument('[packages...]', `Packages to install with the version of the other ones: ${[...PROJECT_PACKAGES.keys()].join(', ')}`)
+    // Before the action of each subcommand too, which finds out by itself that it runs outside of a project
+    .hook('preAction', () => {
+      const project = readProject(process.cwd());
+      if (project) {
+        checkProjectVersion(project.dir);
+      }
+    })
     .action((names: string[], _options: object, command: Command) => names.length ? addProjectPackages(names) : command.help({ error: true }))
     .addCommand(
       new Command('library')

@@ -2094,6 +2094,16 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/cli'
   },
   {
+    phase: 'CLI',
+    message: '✖  The packages of the project are not installed: run npm install in <path>, then the command again.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  This is xd 1.6.0, and the project has the version 1.5.2 of the packages of Xaendar, which work only with each other\'s same version: run the command with npx @xaendar/cli@1.5.2, or update the project first with npx @xaendar/cli@latest update.',
+    page: 'tools/cli'
+  },
+  {
     phase: 'Build',
     message: '✖  xd add does not know "zod": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.',
     page: 'tools/cli'

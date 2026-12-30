@@ -806,6 +806,16 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd add outside of any project: no folder from the current one up holds an xaendar.json.
 - **Fix:** Go to the folder of the project and run it again; without one, install the package with npm.
 
+### `✖  The packages of the project are not installed: run npm install in <path>, then the command again.`
+
+- **Cause:** xd add in a project whose packages are not installed, as in a repository just cloned: the version to add is the one of the packages the project has.
+- **Fix:** Install the packages of the project, then run the command again.
+
+### `✖  This is xd 1.6.0, and the project has the version 1.5.2 of the packages of Xaendar, which work only with each other's same version: run the command with npx @xaendar/cli@1.5.2, or update the project first with npx @xaendar/cli@latest update.`
+
+- **Cause:** xd add run by a CLI that is not the one of the project, such as the global one, in a project with another version of the packages: it would add its own.
+- **Fix:** Install @xaendar/cli in the project, with the version of its other packages, or do what the message says.
+
 ### `✖  xd add does not know "zod": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.`
 
 - **Cause:** xd add with a name it does not know: a package the project has from the start, a package of someone else, or a mistyped one.

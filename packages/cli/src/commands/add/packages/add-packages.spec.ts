@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,6 +28,9 @@ beforeEach(() => {
   vi.spyOn(process, 'cwd').mockReturnValue(join(dir, 'src'));
   writeFileSync(join(dir, 'xaendar.json'), '{ "name": "shop" }');
   writeFileSync(join(dir, 'package.json'), packageJson);
+  mkdirSync(join(dir, 'node_modules/@xaendar/core'), { recursive: true });
+  writeFileSync(join(dir, 'node_modules/@xaendar/core/package.json'), '{ "name": "@xaendar/core", "version": "1.2.3", "main": "core.js" }');
+  writeFileSync(join(dir, 'node_modules/@xaendar/core/core.js'), '');
 });
 
 afterEach(() => {
@@ -49,6 +52,13 @@ describe('xd add <packages...>', () => {
       '●  package.json now asks for exactly 1.2.3 of every package of Xaendar, so that they change together: xd update moves them.',
       '✔  Added with the version of the other packages of Xaendar: @xaendar/router, @xaendar/di, @xaendar/http'
     ]);
+  });
+
+  it('writes nothing in a project with another version than the CLI', async () => {
+    writeFileSync(join(dir, 'node_modules/@xaendar/core/package.json'), '{ "name": "@xaendar/core", "version": "1.2.2", "main": "core.js" }');
+    await expect(add('router')).rejects.toThrow('process.exit');
+    expect(log[0]).toContain('This is xd 1.2.3, and the project has the version 1.2.2');
+    expect(readFileSync(join(dir, 'package.json'), 'utf-8')).toBe(packageJson);
   });
 
   it('installs nothing the project has', async () => {
