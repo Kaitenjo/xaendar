@@ -66,3 +66,16 @@ describe('getTemplateLintWarnings of the @for tracking an index', () => {
     expect(warn('@for (item of items(); track ($index)) { <input /> }\n@for (item of [1, 2]; track $index) { <input /> }\n@for (item of 3; track $index) { <input /> }')).toEqual([]);
   });
 });
+
+describe('getTemplateLintWarnings of the tags', () => {
+  it('warns about a tag of no element, wherever it is written', () => {
+    const message = '<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.';
+
+    expect(warn('<usercard />@if (a) { <p><usercard>x</usercard></p> }')).toEqual([['usercard', message], ['usercard', message]]);
+    expect(warn('<svg><cirle r="1" /></svg>')).toEqual([['cirle', expect.stringContaining('<cirle> is no element')]]);
+  });
+
+  it('says nothing of the native elements, nor of the ones with a hyphen', () => {
+    expect(warn('<user-card /><marquee>x</marquee><svg><clipPath id="a"><circle r="1" /></clipPath></svg><math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>')).toEqual([]);
+  });
+});

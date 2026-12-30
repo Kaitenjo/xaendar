@@ -1,4 +1,4 @@
-import { type ASTNode, type AttributeNode, type ExtensionRegistry, type ForNode, getTemplateSpan, validateExpression, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, type AttributeNode, type ElementNode, type ExtensionRegistry, type ForNode, getTemplateSpan, isNativeTag, validateExpression, walkTemplate } from '@xaendar/compiler';
 import { isArrayLiteralExpression, isIdentifier, isNumericLiteral } from 'typescript';
 import type { TemplateWarning } from '../types/template-warning.type';
 
@@ -18,7 +18,8 @@ const FIELDS: ReadonlySet<string> = new Set(['input', 'select', 'textarea']);
  * - a `{ expression }` beside a text in an attribute (`href="/users/{ id() }"`), written as it is: an attribute holds
  *   either a text or one expression;
  * - a `@for` tracking the index of rows which hold a field: adding, removing or sorting the items leaves what the user
- *   wrote in each row in its place, with another item. A `track ($index)` between parentheses is on purpose.
+ *   wrote in each row in its place, with another item. A `track ($index)` between parentheses is on purpose;
+ * - a tag of no element (`<usercard>`): the browser renders its content alone.
  *
  * @param ast - The top-level nodes of the template.
  * @param registry - The compiler extensions, which tell what the nodes of an extension hold.
@@ -28,9 +29,22 @@ export function getTemplateLintWarnings(ast: readonly ASTNode[], registry?: Exte
   const warnings = new Array<TemplateWarning>();
   walkTemplate(ast, [], {
     attribute: node => checkAttribute(node, warnings),
-    forBlock: node => checkTrack(node, registry, warnings)
+    forBlock: node => checkTrack(node, registry, warnings),
+    element: node => checkTag(node, warnings)
   }, false, registry);
   return warnings;
+}
+
+/**
+ * Warns about a tag of no element. One holding a hyphen is a component, or a custom element, which the compiler looks for.
+ *
+ * @param element - The element.
+ * @param warnings - The warnings, filled.
+ */
+function checkTag({ tagName, nameSpan }: ElementNode, warnings: TemplateWarning[]): void {
+  if (!tagName.includes('-') && !isNativeTag(tagName)) {
+    warnings.push({ span: nameSpan, message: `<${tagName}> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.` });
+  }
 }
 
 /**

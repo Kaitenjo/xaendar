@@ -6891,6 +6891,10 @@
       "cause": "Un avviso: un @for le cui righe contengono un campo usa come chiave $index, quindi ogni campo resta alla sua posizione mentre gli elementi si spostano.",
       "fix": "Usa come chiave un identificatore stabile dell’elemento. Se gli elementi non si spostano mai, scrivi l’indice tra parentesi, track ($index), e l’avviso sparisce."
     },
+    "<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.": {
+      "cause": "Un avviso: un tag senza trattino che non è un elemento, un nome scritto male o un componente scritto senza il suo selector. Il browser crea un elemento sconosciuto, che renderizza solo ciò che contiene.",
+      "fix": "Scrivi il selector del componente (<user-card>), dopo averlo importato, o il nome giusto dell’elemento."
+    },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "Uno <style> o uno <script> in un template, ovunque, anche in un <svg> o in un <template> standard.",
       "fix": "Sposta gli stili nello stylesheet del componente (styleUrl), il codice nella sua classe."

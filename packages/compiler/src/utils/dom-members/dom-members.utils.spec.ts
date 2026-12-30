@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { getHTMLElementMembers, getNativeClassMembers, getNativeClassOfTag, readDomLibrary, readInterfaceMembers } from './dom-members.utils';
+import { getHTMLElementMembers, getNativeClassMembers, getNativeClassOfTag, isNativeTag, readDomLibrary, readInterfaceMembers } from './dom-members.utils';
 
 describe('getHTMLElementMembers', () => {
   it('reads the members of HTMLElement and of the interfaces it extends from the DOM library', () => {
@@ -40,6 +40,18 @@ describe('getNativeClassOfTag', () => {
     expect(getNativeClassOfTag('h2')).toBe('HTMLHeadingElement');
     expect(getNativeClassOfTag('section')).toBe('HTMLElement');
     expect(getNativeClassOfTag('x-card')).toBeUndefined();
+  });
+});
+
+describe('isNativeTag', () => {
+  it('knows the elements of HTML, SVG and MathML, the obsolete ones included, in their case', () => {
+    for (const tag of ['div', 'slot', 'template', 'selectedcontent', 'acronym', 'marquee', 'circle', 'clipPath', 'foreignObject', 'math', 'mfrac']) {
+      expect([tag, isNativeTag(tag)]).toEqual([tag, true]);
+    }
+
+    for (const tag of ['usercard', 'buton', 'clippath', 'toString']) {
+      expect([tag, isNativeTag(tag)]).toEqual([tag, false]);
+    }
   });
 });
 

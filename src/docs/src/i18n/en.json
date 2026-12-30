@@ -6891,6 +6891,10 @@
       "cause": "A warning: a @for whose rows hold a field is tracked by $index, so that each field stays at its position while the items move.",
       "fix": "Track a stable key of the item. When the items never move, write the index between parentheses, track ($index), and the warning goes."
     },
+    "<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.": {
+      "cause": "A warning: a tag with no hyphen that is no element, a mistyped name or a component written without its selector. The browser creates an unknown element, which renders only what it holds.",
+      "fix": "Write the selector of the component (<user-card>), after importing it, or the right name of the element."
+    },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "A <style> or a <script> in a template, anywhere, in an <svg> or in a standard <template> too.",
       "fix": "Move the styles into the stylesheet of the component (styleUrl), the code into its class."

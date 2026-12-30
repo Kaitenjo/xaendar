@@ -1,5 +1,6 @@
 import { getOrInsertComputed } from '@xaendar/common';
 import { createSourceFile, getDefaultLibFilePath, type InterfaceDeclaration, isIdentifier, isInterfaceDeclaration, isPropertySignature, isStringLiteral, isTypeReferenceNode, ScriptTarget, sys } from 'typescript';
+import { HTML_ELEMENTS } from '../../costants/html-elements.constant';
 import type { DomInterface, DomLibrary } from '../../types/dom-library.type';
 
 /**
@@ -11,6 +12,11 @@ export const HTML_ELEMENT = 'HTMLElement';
  * The interface of the DOM library mapping the tag of each native HTML element to its class.
  */
 const TAG_NAME_MAP = 'HTMLElementTagNameMap';
+
+/**
+ * The interfaces of the DOM library whose members are the tags of the native elements.
+ */
+const TAG_NAME_MAPS: readonly string[] = [TAG_NAME_MAP, 'HTMLElementDeprecatedTagNameMap', 'SVGElementTagNameMap', 'MathMLElementTagNameMap'];
 
 /**
  * The DOM library of the TypeScript of the project, read once (see {@link getDomLibrary}).
@@ -68,6 +74,18 @@ export function getNativeClassMembers(name: string): ReadonlySet<string> {
  */
 export function getNativeClassOfTag(tagName: string): string | undefined {
   return getDomLibrary().tagClasses.get(tagName);
+}
+
+/**
+ * Tells whether a tag is the one of a native element of HTML, SVG or MathML, an obsolete one included, as the DOM library
+ * and the specification of HTML name them.
+ *
+ * @param tagName - The tag, in the case of its element.
+ * @returns `true` for a native element, and for any tag when the DOM library cannot be read.
+ */
+export function isNativeTag(tagName: string): boolean {
+  const { interfaces } = getDomLibrary();
+  return !interfaces.size || HTML_ELEMENTS.has(tagName) || TAG_NAME_MAPS.some(name => interfaces.get(name)?.members.includes(tagName));
 }
 
 /**

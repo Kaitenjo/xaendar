@@ -739,6 +739,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/for'
   },
   {
+    phase: 'TypeChecker',
+    message: '<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.',
+    page: 'components/registration'
+  },
+  {
     phase: 'Parser',
     message: '[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)',
     page: 'templates/binding'
