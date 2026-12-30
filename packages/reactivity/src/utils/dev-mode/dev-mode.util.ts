@@ -39,4 +39,4 @@ declare const __XAENDAR_DEV__: boolean | undefined;
  * constant into `false` in a build for production and drops the checks it guards, and the function with them; read
  * through the function alone, the checks stay in every bundle. Do not read it only through `readDevMode`.
  */
-export const DEV_MODE = typeof __XAENDAR_DEV__ === 'boolean' ? __XAENDAR_DEV__ : readDevMode();
+export const DEV_MODE = typeof __XAENDAR_DEV__ === 'boolean' ? __XAENDAR_DEV__ : /* @__PURE__ */ readDevMode();
