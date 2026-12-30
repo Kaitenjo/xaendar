@@ -88,6 +88,17 @@ describe('Attribute decorator', () => {
     expect(() => decorate([Attribute()], 'other', metadata)).toThrow('@Attribute on other decorates no input');
   });
 
+  it('keeps the value assigned to the property before the upgrade, which the input takes after it, leaving the input as it is', () => {
+    const metadata = {} as WebComponentMetadata;
+    const context = { kind: 'accessor', name: 'size', metadata, access: { get: () => undefined }, addInitializer: () => undefined };
+    Property(0)({ get: () => undefined, set: () => undefined } as never, context as never);
+    const { init } = Attribute()({} as never, context as never) as { init: (this: object, value: unknown) => unknown };
+    const element = { size: 7, hasAttribute: vi.fn(() => true) };
+
+    expect(init.call(element, 'initial')).toBe('initial');
+    expect(element.hasAttribute).toHaveBeenCalledExactlyOnceWith('size');
+  });
+
   it('rejects a directive, which hears no attribute, once an instance is created', () => {
     const { initializers } = decorate([Property(0), Attribute()], 'size');
     class Tint { }

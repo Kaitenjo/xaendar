@@ -20,6 +20,12 @@ import { _attributeValue } from '../write-attribute/write-attribute.util';
 const FRAMEWORK_CALLBACKS = new WeakSet<AttributeChangedCallback>();
 
 /**
+ * The attributes of the elements being upgraded whose text their input ignores, since its property was assigned while the
+ * element waited for its class (see {@link keepPreUpgradeValue}): empty but for those elements.
+ */
+const ignoredAttributes = new WeakMap<Element, Set<string>>();
+
+/**
  * The name of the attribute an input reflects on or is written by, `@Reflected` or `@Attribute`: the string given, in
  * lowercase, or the alias of the input, or the name of its property, in kebab-case. An HTML document writes
  * the name of an attribute in lowercase (`<x-a userId="7">` holds `userid`), and the browser tells the attributes a
@@ -112,6 +118,30 @@ export function _applyAttributeInputs(klass: object): void {
   const callback = declared ? wrapAttributeChanged(declared) : onAttributeChanged;
   FRAMEWORK_CALLBACKS.add(callback);
   Object.defineProperty(component.prototype, 'attributeChangedCallback', { configurable: true, writable: true, value: callback });
+}
+
+/**
+ * Keeps the value code assigned to the property of an input before the upgrade of its element, when the element holds the
+ * attribute of the input too: the browser calls `attributeChangedCallback` for the attributes already there once the
+ * element is constructed, after the input took the value of the property, which that text would replace, although it was
+ * in the HTML first. Called before the input takes the value, an own property of the element until then.
+ *
+ * @param element - The element of the component, being constructed.
+ * @param propertyKey - The name of the property of the input.
+ * @param name - The name of the attribute.
+ */
+export function keepPreUpgradeValue(element: Element, propertyKey: string, name: string): void {
+  if (!Object.hasOwn(element, propertyKey) || !element.hasAttribute(name)) {
+    return;
+  }
+
+  let names = ignoredAttributes.get(element);
+  if (!names) {
+    names = new Set();
+    ignoredAttributes.set(element, names);
+  }
+
+  names.add(name);
 }
 
 /**
@@ -265,7 +295,8 @@ function wrapAttributeChanged(declared: AttributeChangedCallback): AttributeChan
 /**
  * Writes the input an attribute of a component writes, as an assignment from outside, through its `transform` and its
  * `equals`: the converted text, or the default once the attribute is removed. An input reflected on the attribute is
- * left as it is when the attribute holds the reflection of its value, which is the reflection writing it.
+ * left as it is when the attribute holds the reflection of its value, which is the reflection writing it, and one whose
+ * property was assigned before the upgrade ignores the text the element is upgraded with (see {@link keepPreUpgradeValue}).
  *
  * @param element - The element of the component.
  * @param name - The name of the attribute.
@@ -273,7 +304,7 @@ function wrapAttributeChanged(declared: AttributeChangedCallback): AttributeChan
  */
 function writeAttributeInput(element: Element, name: string, value: string | null): void {
   const entry = getWebComponentMetadata(element.constructor)?.[INTERNAL_ATTRIBUTE_INPUTS]?.[name];
-  if (!entry) {
+  if (!entry || ignoredAttributes.get(element)?.delete(name)) {
     return;
   }
 

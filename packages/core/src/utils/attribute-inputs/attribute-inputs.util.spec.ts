@@ -8,7 +8,7 @@ import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { _Context } from '../../types/context.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { _applyAttributeInputs, _removeAttributeInput, _setAttributeInput, _setExpressionAttributeInput, _setReactiveAttributeInput, attributeNameOf, registerAttributeInput, toBooleanInput, toNumberInput, toStringInput } from './attribute-inputs.util';
+import { _applyAttributeInputs, _removeAttributeInput, _setAttributeInput, _setExpressionAttributeInput, _setReactiveAttributeInput, attributeNameOf, keepPreUpgradeValue, registerAttributeInput, toBooleanInput, toNumberInput, toStringInput } from './attribute-inputs.util';
 
 loadSignals();
 
@@ -168,6 +168,84 @@ describe('_applyAttributeInputs', () => {
     _applyAttributeInputs(klass);
 
     expect(Object.hasOwn(klass, 'observedAttributes')).toBe(false);
+  });
+});
+
+describe('keepPreUpgradeValue', () => {
+  /**
+   * Upgrades an element of a class with an input `size` as the browser does: its attribute is already there when it is
+   * constructed, and heard after it. `assigned` tells whether code assigned the property meanwhile.
+   */
+  function upgrade(attribute: string | null, assigned: boolean, base?: CustomElementConstructor): { element: Element, hear: (value: string | null) => void } {
+    const { name } = define({ size: 0 }, { size: { property: 'size' } }, base);
+    const element = document.createElement(name) as Element;
+    if (attribute !== null) {
+      element.setAttribute('size', attribute);
+    }
+
+    (element.size as unknown as { reset(symbol: symbol): void }).reset(INPUT_SIGNAL_SET_SYMBOL);
+    if (assigned) {
+      Object.defineProperty(element, 'size', { configurable: true, value: 7 });
+    }
+
+    keepPreUpgradeValue(element, 'size', 'size');
+    if (assigned) {
+      delete (element as Partial<Element>).size;
+      (element.size as unknown as { set(value: unknown, symbol: symbol): void }).set(7, INPUT_SIGNAL_SET_SYMBOL);
+    }
+
+    const component = element as unknown as { attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void };
+    return { element, hear: value => component.attributeChangedCallback('size', null, value) };
+  }
+
+  it('makes an input whose property was assigned ignore the attribute its element is upgraded with, and only it', () => {
+    const { element, hear } = upgrade('3', true);
+    hear('3');
+    expect(element.size()).toBe(7);
+
+    element.setAttribute('size', '4');
+    expect(element.size()).toBe(4);
+  });
+
+  it('ignores each of the attributes whose properties were assigned', () => {
+    const { name } = define({ size: 0, label: '' }, { size: { property: 'size' }, label: { property: 'label' } });
+    const element = document.createElement(name) as Element;
+    for (const attribute of ['size', 'label']) {
+      element.setAttribute(attribute, '3');
+      (element[attribute] as unknown as { set(value: unknown, symbol: symbol): void }).set('assigned', INPUT_SIGNAL_SET_SYMBOL);
+      Object.defineProperty(element, attribute, { configurable: true, value: 'assigned' });
+      keepPreUpgradeValue(element, attribute, attribute);
+      delete (element as Partial<Element>)[attribute];
+    }
+
+    const component = element as unknown as { attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null): void };
+    component.attributeChangedCallback('size', null, '3');
+    component.attributeChangedCallback('label', null, '3');
+
+    expect([element.size(), element.label()]).toEqual(['assigned', 'assigned']);
+  });
+
+  it('still calls the callback of the class for that attribute', () => {
+    const heard = vi.fn();
+    class Observing extends HTMLElement {
+      public attributeChangedCallback(_name: string, _oldValue: string | null, newValue: string | null): void {
+        heard(newValue, (this as unknown as Element).size());
+      }
+    }
+    const { hear } = upgrade('3', true, Observing);
+    heard.mockClear();
+    hear('3');
+
+    expect(heard).toHaveBeenCalledExactlyOnceWith('3', 7);
+  });
+
+  it('leaves the attribute to an input whose property was not assigned, or whose element does not hold it', () => {
+    const attribute = upgrade('3', false);
+    attribute.hear('3');
+    const property = upgrade(null, true);
+    property.element.setAttribute('size', '4');
+
+    expect([attribute.element.size(), property.element.size()]).toEqual([3, 4]);
   });
 });
 

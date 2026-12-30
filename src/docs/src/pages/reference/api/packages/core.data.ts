@@ -202,7 +202,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'Attribute',
       kind: 'decorator',
-      signature: 'function Attribute<Incoming = never>(option?: string | ((value: string) => Incoming)): <This extends CustomElement | CustomDirective | StructuralDirective, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, Value>) => void',
+      signature: 'function Attribute<Incoming = never>(option?: string | ((value: string) => Incoming)): <This extends CustomElement | CustomDirective | StructuralDirective, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, Value>) => Pick<ClassAccessorDecoratorResult<This, Value>, \'init\'>',
       members: [
         {
           name: 'option',

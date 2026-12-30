@@ -3,7 +3,7 @@ import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { BindingHost } from '../../types/binding-host.type';
 import type { AttributeAccessor } from '../../types/property/attribute-accessor.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { _applyAttributeInputs, attributeNameOf, namesStyling, registerAttributeInput } from '../../utils/attribute-inputs/attribute-inputs.util';
+import { _applyAttributeInputs, attributeNameOf, keepPreUpgradeValue, namesStyling, registerAttributeInput } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { inputOfAccessor } from '../../utils/input-registration/input-registration.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
@@ -16,8 +16,9 @@ import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
  * and converts its text into the value the input takes. Without a function the text is converted from the type of the
  * default value: a boolean is `true` while the attribute is present, whatever its text, a number is `Number(text)`, a
  * string the text itself; an input without such a default, or with a `transform`, needs the function. A removed
- * attribute resets the input to its default. Only a component reads it, as `observedAttributes`: the inputs of a
- * directive are bound by the templates.
+ * attribute resets the input to its default. The last write wins, the attribute or the property; a value assigned to the
+ * property while the element waits for its class wins over the attribute the element is upgraded with. Only a component
+ * reads it, as `observedAttributes`: the inputs of a directive are bound by the templates.
  *
  * @param option - The name of the attribute, or the function converting its text.
  * @returns The decorator of the accessor.
@@ -36,8 +37,8 @@ import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
  * accessor since: InputSignal<Date | null>;
  * ```
  */
-export function Attribute<Incoming = never>(option?: string | ((value: string) => Incoming)): <This extends BindingHost, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, AttributeAccessor<Value, Incoming>>) => void {
-  return (_target: unknown, context: ClassAccessorDecoratorContext<BindingHost, unknown>): void => {
+export function Attribute<Incoming = never>(option?: string | ((value: string) => Incoming)): <This extends BindingHost, Value extends InputSignal<unknown, unknown>>(target: ClassAccessorDecoratorTarget<This, Value>, context: ClassAccessorDecoratorContext<This, AttributeAccessor<Value, Incoming>>) => Pick<ClassAccessorDecoratorResult<This, AttributeAccessor<Value, Incoming>>, 'init'> {
+  return <This extends BindingHost, Value>(_target: unknown, context: ClassAccessorDecoratorContext<This, Value>): Pick<ClassAccessorDecoratorResult<This, Value>, 'init'> => {
     const input = inputOfAccessor(context, 'Attribute');
     const { property } = input;
     const name = attributeNameOf(option, property, input.alias);
@@ -55,5 +56,14 @@ export function Attribute<Incoming = never>(option?: string | ((value: string) =
         throw new Error(`@Attribute on ${property} of ${this.constructor.name} is written by the attribute "${name}": only a component hears its attributes, while the inputs of a directive are bound by the templates`);
       }
     });
+
+    return {
+      // Runs before the `init` of the @Property or @Model written below, which takes the own property away
+      init(this: This, value: Value): Value {
+        keepPreUpgradeValue(this as unknown as Element, property, name);
+
+        return value;
+      }
+    };
   };
 }

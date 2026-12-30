@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A value assigned to a property of an element whose class is not defined yet is kept when the HTML of the element holds the attribute of the same input (`@Attribute`): the component started again from the text of the attribute, written first.",
+  "it": "Un valore assegnato a una proprietà di un elemento la cui classe non è ancora definita resta anche quando l'HTML dell'elemento contiene l'attributo dello stesso input (`@Attribute`): il componente ripartiva dal testo dell'attributo, scritto prima."
+}
