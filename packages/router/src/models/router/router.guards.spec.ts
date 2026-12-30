@@ -555,14 +555,18 @@ describe('Router guards', () => {
       ]);
       await router.navigate('/users');
       signed = false;
-      void navigation.traverse(0).finished.catch(() => undefined);
+      void navigation.traverse(0).finished?.catch(() => undefined);
       await flush();
       await router.navigate('/users?a=1');
       loading.reject(error);
       await flush();
       expect(reported).not.toHaveBeenCalled();
+      signed = true;
+      await router.navigate('/');
+      await router.navigate('/users');
+      signed = false;
       load.mockRejectedValue(error);
-      void navigation.traverse(0).finished.catch(() => undefined);
+      void navigation.traverse(2).finished?.catch(() => undefined);
       await flush();
       expect(reported.mock.calls).toEqual([[error]]);
       expect(router.path()).toBe('/users');
@@ -803,6 +807,26 @@ describe('Router guards', () => {
       expect(reportError).not.toHaveBeenCalled();
     });
 
+    it('follows no redirect of a move the browser aborts for a link to another application', async () => {
+      const answer = deferred<GuardResult>();
+      let held = false;
+      const router = await start([
+        { path: '', component: HomePage, canActivate: [() => held ? answer.promise : true] },
+        { path: 'users', component: UserPage },
+        { path: 'login', component: AdminPage }
+      ]);
+      await router.navigate('/users');
+      held = true;
+      void navigation.traverse(0).finished?.catch(() => undefined);
+      await flush();
+      navigation.dispatch('mailto:someone@example.com', { navigationType: 'replace', canIntercept: false });
+      answer.resolve('/login');
+      await flush();
+      await flush();
+      expect(router.path()).toBe('/users');
+      expect(router.navigating()).toBeNull();
+    });
+
     it('ignores the last answer of a move guarded another navigation supersedes', async () => {
       const answer = deferred<GuardResult>();
       const routes: Route[] = [{ path: '', component: HomePage, canActivate: [() => answer.promise] }, { path: 'other', component: AdminPage }];
@@ -961,7 +985,135 @@ describe('Router guards', () => {
       expect(router.path()).toBe('/fast');
     });
 
-    it('ignores the error of a first navigation superseded, and a redirect cancelled', async () => {
+    it('starts on the page of a navigation superseding it, whatever its guards still wait for', async () => {
+      navigation = new FakeNavigation(`${ORIGIN}/slow`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      const answer = deferred<GuardResult>();
+      const started = provideRoot(provideRouter([
+        { path: 'slow', component: UserPage, canActivate: [() => new Promise(() => {})] },
+        { path: 'left', component: UserPage, canActivate: [() => new Promise(() => {})] },
+        { path: 'fast', component: HomePage, canActivate: [() => answer.promise] }
+      ], withGuards()));
+      const router = inject(document, Router);
+      let path: string | undefined;
+      void Promise.resolve(started).then(() => path = router.path());
+      follow('/left');
+      await flush();
+      follow('/fast');
+      await flush();
+      expect(path).toBeUndefined();
+      answer.resolve(true);
+      await started;
+      expect(path).toBe('/fast');
+    });
+
+    it('is guarded again and shown when the navigation superseding it shows nothing', async () => {
+      const reported = vi.fn();
+      vi.stubGlobal('reportError', reported);
+      const error = new Error('offline');
+      for (const last of [
+        { path: 'last', component: UserPage, canActivate: [async () => false] },
+        { path: 'last', load: () => Promise.reject(error), canActivate: [() => true] }
+      ]) {
+        navigation = new FakeNavigation(`${ORIGIN}/slow`);
+        (globalThis as { navigation?: unknown }).navigation = navigation;
+        const guard = vi.fn<CanActivate>(async () => true).mockImplementationOnce(({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
+        const started = provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [guard] }, last], withGuards()));
+        const router = inject(document, Router);
+        follow('/last');
+        await started;
+        await flush();
+        await flush();
+        expect(guard).toHaveBeenCalledTimes(2);
+        expect(guard.mock.lastCall![0].navigationType).toBe('initial');
+        expect(router.matches()).toHaveLength(1);
+        expect(router.path()).toBe('/slow');
+        expect(router.navigating()).toBeNull();
+        expect(navigation.currentEntry?.url).toBe(`${ORIGIN}/slow`);
+        disposeProviders(document);
+        resetRoot();
+      }
+
+      expect(reported.mock.calls).toEqual([[error]]);
+    });
+
+    it('starts showing nothing once its guards answered when a link leaves the application, and at once when it is disposed', async () => {
+      for (const leaves of [true, false]) {
+        navigation = new FakeNavigation(`${ORIGIN}/slow`);
+        (globalThis as { navigation?: unknown }).navigation = navigation;
+        const answer = deferred<GuardResult>();
+        const started = provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [() => answer.promise] }], withGuards()));
+        const router = inject(document, Router);
+        if (leaves) {
+          navigation.dispatch('https://example.com/', { navigationType: 'push', canIntercept: false });
+          await flush();
+          answer.reject(new Error('late'));
+        } else {
+          disposeProviders(document);
+        }
+
+        await expect(started).resolves.toBeUndefined();
+        expect(router.matches()).toEqual([]);
+        disposeProviders(document);
+        resetRoot();
+      }
+    });
+
+    it('is shown when a link followed while its classes load, or while the browser leaves the application, shows nothing', async () => {
+      const refusal = deferred<GuardResult>();
+      const loading = deferred<CustomElementConstructor>();
+      const refused: Route = { path: 'refused', component: UserPage, canActivate: [() => refusal.promise] };
+      navigation = new FakeNavigation(`${ORIGIN}/lazy`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      const shown = vi.fn();
+      void Promise.resolve(provideRoot(provideRouter([{ path: 'lazy', load: () => loading.promise, canActivate: [() => true] }, refused], withGuards()))).then(shown);
+      await flush();
+      follow('/refused');
+      loading.resolve(HomePage);
+      await flush();
+      expect(shown).not.toHaveBeenCalled();
+      refusal.resolve(false);
+      await flush();
+      expect(shown).toHaveBeenCalledOnce();
+      expect(inject(document, Router).path()).toBe('/lazy');
+
+      disposeProviders(document);
+      resetRoot();
+      navigation = new FakeNavigation(`${ORIGIN}/slow`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      const guard = vi.fn<CanActivate>(() => true).mockImplementationOnce(() => new Promise(() => {}));
+      const started = provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [guard] }, refused], withGuards()));
+      navigation.dispatch('https://example.com/', { navigationType: 'push', canIntercept: false });
+      await flush();
+      follow('/refused');
+      await started;
+      expect(guard).toHaveBeenCalledTimes(2);
+      expect(inject(document, Router).path()).toBe('/slow');
+      expect(inject(document, Router).matches()).toHaveLength(1);
+    });
+
+    it('goes on, as any navigation guarded, when a click leaves the document where it is', async () => {
+      const answer = deferred<GuardResult>();
+      navigation = new FakeNavigation(`${ORIGIN}/`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      const guard: CanActivate = () => answer.promise;
+      const started = provideRoot(provideRouter([{ path: '', component: HomePage, canActivate: [guard] }, { path: 'slow', component: UserPage, canActivate: [guard] }], withGuards()));
+      const router = inject(document, Router);
+      const stays = (): void => {
+        navigation.dispatch('mailto:someone@example.com', { navigationType: 'push', canIntercept: false });
+        navigation.dispatch(`${ORIGIN}/file.pdf`, { navigationType: 'push', downloadRequest: '' });
+      };
+      stays();
+      setTimeout(() => answer.resolve(true));
+      await started;
+      expect(router.matches()).toHaveLength(1);
+      const slow = router.navigate('/slow');
+      stays();
+      await expect(slow).resolves.toBe('done');
+      expect(router.path()).toBe('/slow');
+    });
+
+    it('ignores the error of a first navigation superseded, and shows the page of a redirect cancelled', async () => {
       const answer = deferred<GuardResult>();
       navigation = new FakeNavigation(`${ORIGIN}/slow`);
       (globalThis as { navigation?: unknown }).navigation = navigation;
@@ -977,7 +1129,8 @@ describe('Router guards', () => {
       (globalThis as { navigation?: unknown }).navigation = navigation;
       navigation.addEventListener('navigate', event => event.preventDefault());
       await provideRoot(provideRouter([{ path: '', redirectTo: '/home' }, { path: 'home', component: HomePage }], withGuards()));
-      expect(inject(document, Router).path()).toBe('/');
+      expect(inject(document, Router).path()).toBe('/home');
+      expect(inject(document, Router).matches()).toHaveLength(1);
     });
   });
 
@@ -1028,7 +1181,8 @@ describe('Router guards', () => {
     it('loads again a document left while its first page was guarded, which shows nothing', async () => {
       const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
       vi.spyOn(location, 'href', 'get').mockReturnValue(`${ORIGIN}/admin`);
-      void start([{ path: 'admin', component: AdminPage, canActivate: [() => new Promise<boolean>(() => {})] }], '/admin');
+      // the spec ends with the page still guarded: the router disposed, `start` finds none to give
+      void start([{ path: 'admin', component: AdminPage, canActivate: [() => new Promise<boolean>(() => {})] }], '/admin').catch(() => undefined);
       cached('pageshow', false);
       expect(reload).not.toHaveBeenCalled();
       cached('pageshow');

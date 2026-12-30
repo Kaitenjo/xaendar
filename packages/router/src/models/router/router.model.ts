@@ -1588,18 +1588,23 @@ export class Router {
       return;
     }
 
+    if (event.downloadRequest !== null || !event.destination.url.startsWith('http')) {
+      // a download and a link to another application (`mailto:`) leave the document where it is, and what its guards hold
+      this._leaving = false;
+      return;
+    }
+
     // a navigation supersedes the guarding running
     this._pending?.abort();
     this._pending = undefined;
-    // a download and a link to another application (`mailto:`) leave the document where it is
-    this._leaving = event.downloadRequest === null && event.destination.url.startsWith('http');
+    this._leaving = true;
     const loading = this._loading;
     if (event.navigationType === 'reload') {
       // not for another event: WebKit tells a document it shows again of the move back to it, before the reload `_load` asked for
       this._loading = false;
     }
 
-    if (loading || !event.canIntercept || event.downloadRequest !== null || event.formData) {
+    if (loading || !event.canIntercept || event.formData) {
       return;
     }
 

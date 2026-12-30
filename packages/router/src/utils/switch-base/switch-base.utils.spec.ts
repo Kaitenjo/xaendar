@@ -144,12 +144,13 @@ describe('switchBase()', () => {
           const router = inject(Router);
           switched = [switchBase(router, 'it'), switchBase(router, 'en')];
           resolve(Page);
+          // the router starts on the page of the last one, once entered
+          setTimeout(() => loadings.forEach(loading => loading.resolve()));
         });
       }
 
       return true;
     }] }], { base: '/en/', url: '/en/lazy?x=1', features: [withBases({ en: '/en/', it: '/it/' }, enter)] });
-    loadings.forEach(loading => loading.resolve());
     expect(await Promise.all(switched)).toEqual(['cancelled', 'done']);
     await app.settled();
     expect(entries(app)).toEqual(['/en/lazy?x=1']);

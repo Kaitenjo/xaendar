@@ -119,6 +119,11 @@ export function guarded(Base: typeof Router): typeof Router {
     };
 
     /**
+     * Tells the first URL, superseded, that no navigation is in progress any more (see `_waitForNext`).
+     */
+    private _over: (() => void) | undefined;
+
+    /**
      * Starts the router, following the document left and shown again when the table has guards.
      *
      * @param owner - The document.
@@ -143,6 +148,7 @@ export function guarded(Base: typeof Router): typeof Router {
       }
 
       super[Symbol.dispose]();
+      this._over?.();
     }
 
     /**
@@ -184,46 +190,102 @@ export function guarded(Base: typeof Router): typeof Router {
      * @param navigation - The Navigation API of the document.
      * @param url - The first URL.
      * @param data - The data of its history entry.
-     * @returns A promise fulfilled once shown, rejected with what a guard throws without error page.
+     * @returns A promise fulfilled once a page is shown, rejected with what a guard throws without error page; superseded,
+     *   once the navigation superseding it is over, whatever its guards still wait for, when it shows a page: when it
+     *   shows none (refused, failed), the first URL is shown, as in a table without guards.
      */
-    protected override _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
+    protected override async _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
       if (!this._guarded) {
         return super._first(navigation, url, data);
       }
 
-      const controller = this._pending = new AbortController();
-      const guarded = attempt(() => this._decide(startRun(this._state.get(), 'initial', false, controller.signal), url, data));
-      return Promise.resolve(guarded).then(
-        result => {
-          if (controller.signal.aborted) {
-            return undefined;
-          }
+      const { signal } = this._pending = new AbortController();
+      const guarded = attempt(() => this._decide(startRun(this._state.get(), 'initial', false, signal), url, data));
+      const superseded = new Promise<void>(resolve => {
+        signal.addEventListener('abort', () => resolve(), { once: true });
+      });
+      const answer = await Promise.race([superseded, Promise.resolve(guarded).then(result => ({ result }), (error: unknown) => ({ error }))]);
+      if (signal.aborted || !answer) {
+        await this._waitForNext(guarded);
+        if (this._isUnshown() && !this._leaving) {
+          const pending = this._begin(url, 'initial');
+          await this._first(navigation, url, data).finally(() => this._end(pending));
+        }
 
-          this._pending = undefined;
-          if (result === BLOCKED || !result.redirected) {
-            return this._commit(url, data, false, undefined, result === BLOCKED ? NOTHING : result);
-          }
+        return;
+      }
 
-          if (result.external) {
-            // the document is leaving: nothing is shown meanwhile
-            this._load(result.url.href, true);
-            return undefined;
-          }
+      this._pending = undefined;
+      if ('error' in answer) {
+        throw answer.error;
+      }
 
-          const finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) }), navigation);
-          return finished.then(ignore, (error: unknown) => {
-            if (!isCancellation(error)) {
-              throw error;
-            }
-          });
-        },
-        (error: unknown) => {
-          if (!controller.signal.aborted) {
-            this._pending = undefined;
+      const { result } = answer;
+      const shown = result === BLOCKED ? { ...NOTHING, url, data } : result;
+      if (result !== BLOCKED && result.redirected) {
+        if (result.external) {
+          // the document is leaving: nothing is shown meanwhile
+          this._load(result.url.href, true);
+          return;
+        }
+
+        await finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) }), navigation).catch((error: unknown) => {
+          // cancelled by a click leaving the document where it is too, its page is shown all the same
+          if (!isCancellation(error)) {
             throw error;
           }
+        });
+      }
+
+      while (this._isUnshown()) {
+        await this._commit(shown.url, shown.data, false, undefined, shown);
+        if (this._isUnshown()) {
+          // superseded while its classes were loading
+          await this._waitForNext(guarded);
         }
-      );
+      }
+    }
+
+    /**
+     * Tells whether the first page is still to show.
+     *
+     * @returns Whether it is: never once the router is disposed.
+     */
+    private _isUnshown(): boolean {
+      return !!this._navigation && this._state.get() === INITIAL_STATE;
+    }
+
+    /**
+     * Waits for the navigations superseding the first URL to be over, so that the application starts on the page they
+     * show. While the browser is leaving the application, for the guards to answer: nothing is shown meanwhile, and a
+     * redirect would stop it.
+     *
+     * @param guarded - What the guards of the first URL answer.
+     * @returns A promise fulfilled once none is in progress, or the router disposed.
+     */
+    private async _waitForNext(guarded: MaybeAsync<unknown>): Promise<void> {
+      let answered = false;
+      void Promise.resolve(guarded).catch(ignore).then(() => {
+        answered = true;
+        this._over?.();
+      });
+      while (this._overtaken() || (this._leaving && !answered && this._navigation)) {
+        await new Promise<void>(resolve => {
+          this._over = resolve;
+        });
+      }
+    }
+
+    /**
+     * Tells a navigation is over, to the first URL waiting for the one superseding it too.
+     *
+     * @param pending - The navigation.
+     */
+    protected override _end(pending: PendingNavigation): void {
+      super._end(pending);
+      if (!this._navigating.get()) {
+        this._over?.();
+      }
     }
 
     /**
@@ -339,6 +401,8 @@ export function guarded(Base: typeof Router): typeof Router {
         return;
       }
 
+      // aborted by the browser for a click that leaves the document where it is, which `_onNavigate` lets the others survive
+      signal.addEventListener('abort', () => controller.abort(), { once: true });
       // read in the next task (see `_show`): a rejection is not one nobody handles
       Promise.resolve(guarded).catch(ignore);
       this._intercept(event, url, () => this._guardInPlace(guarded, url, data, force, signal, controller, types).finally(end));
