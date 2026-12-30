@@ -1,6 +1,6 @@
 import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearMetadataForFile, clearMetadataRegistry, getLibrarySelectorOwner, getMetadata, getSelectorKey, getSelectorOwner, registerLibrarySelectors, registerMetadata, registerSelectors, releaseSelector } from './metadata-registry';
+import { clearMetadataForFile, clearMetadataRegistry, getLibrarySelectorOwner, getMetadata, getSelectorKey, getSelectorOwner, hasMetadata, registerLibrarySelectors, registerMetadata, registerSelectors, releaseSelector } from './metadata-registry';
 
 const FOO_PATH = '/src/foo/foo.xd.component.ts';
 const BAR_PATH = '/src/bar/bar.xd.component.ts';
@@ -47,6 +47,16 @@ describe('registerMetadata() / getMetadata()', () => {
     expect(getMetadata('SharedComponent')).toBeUndefined();
     expect(getMetadata('SharedComponent', FOO_PATH)).toBe(foo);
     expect(getMetadata('SharedComponent', BAR_PATH)).toBe(bar);
+  });
+
+  it('tells whether a file declares a component or a directive', () => {
+    registerMetadata('FooComponent', createMetadata('FooComponent', 'x-foo', FOO_PATH));
+
+    expect(hasMetadata(FOO_PATH)).toBe(true);
+    expect(hasMetadata(BAR_PATH)).toBe(false);
+
+    clearMetadataForFile(FOO_PATH);
+    expect(hasMetadata(FOO_PATH)).toBe(false);
   });
 
   it('ignores metadata without an owner file', () => {

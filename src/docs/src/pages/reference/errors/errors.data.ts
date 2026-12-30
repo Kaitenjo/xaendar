@@ -1580,6 +1580,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: '@acme/ui uses the components or the directives of @acme/kit, which its package.json does not declare: its package would hold a copy of them, which an application using @acme/kit too would define twice. Add @acme/kit to the peerDependencies or to the dependencies of @acme/ui',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'Build',
+    message: 'The package of @acme/ui holds a copy of the code of clsx, which its package.json does not declare: an application using it too loads it twice. Add it to the dependencies or to the peerDependencies of @acme/ui, unless the copy is meant',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'Build',
     message: '⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace',
     page: 'tools/cli'
   },

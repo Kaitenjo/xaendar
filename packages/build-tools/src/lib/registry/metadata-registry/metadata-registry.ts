@@ -127,6 +127,15 @@ export function getMetadata(classNameOrSelector: string, ownerFile?: string): Co
 }
 
 /**
+ * Tells whether a file declares a component or a directive the build compiled from its sources.
+ * @param filePath - The absolute path of the file.
+ * @returns `true` when the metadata of a class of the file is registered.
+ */
+export function hasMetadata(filePath: string): boolean {
+  return filePathToMetadataKeys.has(filePath);
+}
+
+/**
  * Retrieves the component owning a selector.
  * @param selector - The custom element selector
  * @returns The owner of the selector, or undefined if no component registered it

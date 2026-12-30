@@ -58,10 +58,10 @@ let queue: Promise<unknown> = Promise.resolve();
  *
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
- * @throws If the library cannot be read or compiled, or its declarations cannot be emitted, checked before anything is
- *   written, its folder of the package is not one the build may empty (see {@link assertSafeOutDir} and
- *   {@link assertPackageFolder}), or its
- *   `package.json` names another package (see {@link assertPackageName}).
+ * @throws If the library cannot be read or compiled, or uses the components of a package it does not declare, or its
+ *   declarations cannot be emitted, checked before anything is written, its folder of the package is not one the build may
+ *   empty (see {@link assertSafeOutDir} and {@link assertPackageFolder}), or its `package.json` names another package (see
+ *   {@link assertPackageName}).
  */
 export function buildLibrary(options: BuildLibraryOptions): Promise<void> {
   const result = queue.then(() => compileLibrary(options));

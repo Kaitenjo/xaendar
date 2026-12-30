@@ -3,6 +3,7 @@ import { xaendarPlugin } from '../../plugin/plugin/plugin';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
+import { createPackagesPlugin } from '../library-packages/library-packages.utils';
 import { addXaendarPackage } from '../xaendar-packages/xaendar-packages.utils';
 
 /**
@@ -32,7 +33,8 @@ export function createExternalMatcher(packageJson: LibraryPackageJson, xaendarPa
  * server, into the folder `server` of its build: an ES module for its entry, for each module declaring a
  * component or a directive and for the others its entries export from, named after their path (`card/card.xd.component.js`), the code they share in `chunks`.
  * Nothing is minified but the stylesheets, and nothing of the machine building it (the ids of the modules) is written.
- * The build fails on a stylesheet a module imports (see {@link createStylesheetsPlugin}).
+ * The build fails on a stylesheet a module imports (see {@link createStylesheetsPlugin}), and on the components of a
+ * package the library does not declare, checked once, for the browser (see {@link createPackagesPlugin}).
  *
  * @param library - The library.
  * @param plugins - The plugins running before the Xaendar plugin (Babel).
@@ -51,6 +53,10 @@ export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonl
   }
 
   allPlugins.push(...xaendarPlugin({ library }), createSideEffectsPlugin(analysis.modules), createStylesheetsPlugin(library));
+  if (!server) {
+    allPlugins.push(createPackagesPlugin(library));
+  }
+
   const config: InlineConfig = {
     configFile: false,
     root: library.root,

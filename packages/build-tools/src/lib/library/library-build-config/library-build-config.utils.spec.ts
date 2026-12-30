@@ -72,7 +72,7 @@ describe('createLibraryBuildConfig()', () => {
       }
     });
     expect(config.ssr).toBeUndefined();
-    expect(config.plugins?.map(plugin => (plugin as Plugin).name)).toEqual(['babel', 'xaendar:source', 'xaendar', 'xaendar:library-side-effects', 'xaendar:library-stylesheets']);
+    expect(config.plugins?.map(plugin => (plugin as Plugin).name)).toEqual(['babel', 'xaendar:source', 'xaendar', 'xaendar:library-side-effects', 'xaendar:library-stylesheets', 'xaendar:library-packages']);
     expect(xaendarPlugin).toHaveBeenCalledWith({ library: LIBRARY });
   });
 
@@ -85,7 +85,7 @@ describe('createLibraryBuildConfig()', () => {
   });
 
   it('marks the modules declaring a component or a directive as having side effects', () => {
-    const plugin = createLibraryBuildConfig(LIBRARY, [], ANALYSIS, '/ws/dist/ui', () => false, false).plugins!.at(-2) as Plugin;
+    const plugin = createLibraryBuildConfig(LIBRARY, [], ANALYSIS, '/ws/dist/ui', () => false, false).plugins!.at(-3) as Plugin;
     const transform = plugin.transform as (code: string, id: string) => unknown;
 
     expect(transform('code', '/ws/libraries/ui/src/card/card.xd.component.ts')).toEqual({ code: 'code', moduleSideEffects: true });
@@ -93,14 +93,14 @@ describe('createLibraryBuildConfig()', () => {
   });
 
   it.each(['/ws/libraries/ui/src/theme.css', '/ws/libraries/ui/src/card/card.module.css', '/ws/libraries/ui/src/theme.scss', '/ws/libraries/ui/src/theme.less'])('fails on the stylesheet %s a module imports, which no module of the package would load', id => {
-    const plugin = createLibraryBuildConfig(LIBRARY, [], ANALYSIS, '/ws/dist/ui', () => false, false).plugins!.at(-1) as Plugin;
+    const plugin = createLibraryBuildConfig(LIBRARY, [], ANALYSIS, '/ws/dist/ui', () => false, false).plugins!.at(-2) as Plugin;
     const transform = plugin.transform as (code: string, id: string) => unknown;
 
     expect(() => transform('', id)).toThrow(`${id} is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`);
   });
 
   it('builds a stylesheet imported with a query, a value of the module, and the stylesheets of the components', () => {
-    const plugin = createLibraryBuildConfig(LIBRARY, [], ANALYSIS, '/ws/dist/ui', () => false, false).plugins!.at(-1) as Plugin;
+    const plugin = createLibraryBuildConfig(LIBRARY, [], ANALYSIS, '/ws/dist/ui', () => false, false).plugins!.at(-2) as Plugin;
     const transform = plugin.transform as (code: string, id: string) => unknown;
 
     expect(transform('', '/ws/libraries/ui/src/theme.css?inline')).toBeUndefined();

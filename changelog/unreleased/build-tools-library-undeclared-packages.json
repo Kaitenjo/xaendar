@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "build-tools",
+    "cli"
+  ],
+  "en": "`xd build` stops on a library using the components or the directives of another one its `package.json` lists in `devDependencies` alone, or not at all: its package held a copy of them, and in an application using both libraries the elements could stay the ones of the copy, whatever the version installed. Add the other library to `peerDependencies` or to `dependencies`. The code of any other package copied for the same reason is a warning.",
+  "it": "`xd build` si ferma su una libreria che usa i componenti o le direttive di un'altra che il suo `package.json` elenca solo in `devDependencies`, o non elenca affatto: il pacchetto ne conteneva una copia e, in un'applicazione che usava entrambe le librerie, gli elementi potevano restare quelli della copia, qualunque fosse la versione installata. Aggiungi l'altra libreria a `peerDependencies` o a `dependencies`. Il codice di ogni altro pacchetto copiato per lo stesso motivo dà un avviso."
+}

@@ -159,6 +159,16 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** `xd build`, or `buildLibrary`, with the `outDir` of a library that is neither missing nor empty, and whose `package.json` does not name the library: a folder of sources, the build of the application, or the package of another library ("holds the package @acme/forms"). The build empties the folder, so it stops before writing anything.
 - **Fix:** Give the library a folder of its own, `dist/<folder>` by default. Delete the folder by hand when nothing in it is needed, as after the library is renamed.
 
+### `Error: @acme/ui uses the components or the directives of @acme/kit, which its package.json does not declare: its package would hold a copy of them, which an application using @acme/kit too would define twice. Add @acme/kit to the peerDependencies or to the dependencies of @acme/ui`
+
+- **Cause:** `xd build`, or `buildLibrary`, on a library importing a component or a directive of another library, installed or of the same workspace, which its `package.json` does not declare, or lists in `devDependencies` alone. In an application using both, the first definition of an element wins: updating `@acme/kit` could change nothing. Nothing is written.
+- **Fix:** Add the other library to the `peerDependencies` of the `package.json` of the library, so that the application chooses its version, or to its `dependencies`.
+
+### `The package of @acme/ui holds a copy of the code of clsx, which its package.json does not declare: an application using it too loads it twice. Add it to the dependencies or to the peerDependencies of @acme/ui, unless the copy is meant`
+
+- **Cause:** A warning of `xd build`, or `buildLibrary`, on a library whose modules import a package its `package.json` does not declare in `dependencies`, `peerDependencies` or `optionalDependencies`: one listed in `devDependencies`, or in the `package.json` of the workspace alone. The build puts its code into the package of the library.
+- **Fix:** Add the package to the `dependencies` of the library, or to its `peerDependencies` when the application chooses its version. Leave it as it is to publish the copy on purpose.
+
 ### `⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace`
 
 - **Cause:** A warning of `xd build`, or `buildLibrary`, on a library whose `dependencies`, `peerDependencies` or `optionalDependencies` hold a range only its workspace reads: a `catalog:` one, whose version is in a file of the package manager, a folder (`file:../kit`), or a `workspace:` one leading to a package that is not installed or has no version. The other `workspace:` ranges are written as versions. The package is built all the same.
