@@ -53,8 +53,12 @@ const HTML_GRAMMAR = {
         beginCaptures: { 1: { name: 'entity.other.attribute-name.html' } },
         end: '(?=\\s*+[^=\\s])',
         patterns: [
-          { match: '=', name: 'punctuation.separator.key-value.html' },
-          { begin: '"', end: '"', name: 'string.quoted.double.html' }
+          {
+            begin: '=',
+            beginCaptures: { 0: { name: 'punctuation.separator.key-value.html' } },
+            end: '(?<=[^\\s=])(?!\\s*=)|(?=/?>)',
+            patterns: [{ begin: '"', end: '"', name: 'string.quoted.double.html' }]
+          }
         ]
       }]
     }
@@ -241,6 +245,22 @@ describe('xaendar-template grammar', () => {
     expect(scopesOf(template, 'plain')).toContain('keyword.control.directive.xaendar');
     // A multiplication is not a structural directive
     expect(scopesOf('{ 2*size(1) }', 'size')).not.toContain('keyword.control.directive.xaendar');
+  });
+
+  it('leaves alone a * and a @@ in the text and in the value of an attribute, where no directive can be', () => {
+    const template = '<p title="*note">*required</p>\n<small>@@home</small>';
+
+    for (const text of ['*note', '*required', 'required', '@@home']) {
+      expect(scopesOf(template, text), text).not.toContain('meta.directive.xaendar');
+    }
+  });
+
+  it('colors a directive wherever a tag can hold it', () => {
+    const tags = ['<my-card\n  *drag>', '<svg *drag>', '<svg viewBox="0 0 1 1"\n  *drag />', '<svg><path *drag /></svg>', '<p @if (a > 1) { *drag }>', '<p title="{ a > b }" *drag>'];
+
+    for (const tag of tags) {
+      expect(scopesOf(tag, 'drag'), tag).toContain('keyword.control.directive.xaendar');
+    }
   });
 
   it('colors the type arguments of a directive as types, and keeps coloring its bindings', () => {

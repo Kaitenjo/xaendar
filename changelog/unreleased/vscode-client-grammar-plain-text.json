@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "Plain text is no longer colored as code of Xaendar: a `*required` in a template, and the braces in the HTML pages that are not templates, as the ones of the `<style>` of an inline `<svg>`.",
+  "it": "Il testo normale non viene più colorato come codice di Xaendar: un `*obbligatorio` in un template, e le graffe nelle pagine HTML che non sono template, come quelle dello `<style>` di un `<svg>` in linea."
+}

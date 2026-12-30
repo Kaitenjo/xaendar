@@ -13,7 +13,6 @@
         { "include": "#custom-tag-open" },
         { "include": "#custom-tag-close" },
         { "include": "#event" },
-        { "include": "#directive" },
         { "include": "#element-ref" },
         { "include": "#class-binding" },
         { "include": "#template-declaration" },
@@ -28,6 +27,11 @@
         { "include": "#let" },
         { "include": "#interpolation" },
         { "include": "#block-close" }
+      ]
+    },
+    "L:text.html meta.tag -string -comment -meta.embedded.block -meta.import.xaendar -meta.directive.xaendar -meta.embedded.expression.xaendar": {
+      "patterns": [
+        { "include": "#directive" }
       ]
     }
   },
@@ -105,7 +109,14 @@
             { "include": "text.html.basic#entities" }
           ]
         },
-        { "include": "text.html.basic#attribute" }
+        {
+          "begin": "\\G",
+          "end": "(?=/?>)",
+          "name": "meta.tag.foreign.start.html",
+          "patterns": [
+            { "include": "text.html.basic#attribute" }
+          ]
+        }
       ]
     },
     "custom-tag-open": {
