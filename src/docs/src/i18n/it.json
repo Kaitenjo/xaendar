@@ -2989,7 +2989,7 @@
           },
           "callout3": {
             "heading": "Percorsi fuori dall’applicazione",
-            "body": "Un link verso un’altra origine, o verso un percorso fuori dalla base dell’applicazione, un download e l’invio di un form sono lasciati al browser, che li carica come al solito."
+            "body": "Un link verso un’altra origine, o verso un percorso fuori dalla base dell’applicazione, un download e un form inviato con <code>method=\"post\"</code> sono lasciati al browser, che li carica come al solito. Un form con il metodo predefinito, <code>get</code>, è una navigazione verso la sua <code>action</code> con i suoi campi nella query: verso un percorso dell’applicazione il router mostra la sua route, e <a href=\"/it/reference/api/router/withServerPaths\"><code>withServerPaths()</code></a> lascia al browser quelli a cui risponde il server, una ricerca per esempio."
           },
           "callout4": {
             "heading": "Non ancora",

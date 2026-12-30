@@ -2989,7 +2989,7 @@
           },
           "callout3": {
             "heading": "Paths out of the application",
-            "body": "A link to another origin, or to a path out of the base of the application, a download and the submission of a form are left to the browser, which loads them as usual."
+            "body": "A link to another origin, or to a path out of the base of the application, a download and a form sent with <code>method=\"post\"</code> are left to the browser, which loads them as usual. A form with the default method, <code>get</code>, is a navigation to its <code>action</code> with its fields in the query: to a path of the application the router shows its route, and <a href=\"/en/reference/api/router/withServerPaths\"><code>withServerPaths()</code></a> leaves to the browser the ones the server answers, a search for instance."
           },
           "callout4": {
             "heading": "Not yet",
