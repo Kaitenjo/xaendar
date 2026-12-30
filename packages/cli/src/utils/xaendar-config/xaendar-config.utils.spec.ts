@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { enterProject, findXaendarConfigPath, hasStorybook, isWorkspace, readI18nConfig, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
+import { enterApplication, enterProject, findXaendarConfigPath, hasStorybook, isWorkspace, readI18nConfig, readProject, readProjectStyle, readXaendarConfig, resolveSsrPaths } from './xaendar-config.utils';
 
 /**
  * Temporary project directory the configuration is read from.
@@ -107,6 +107,28 @@ describe('enterProject()', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app' }));
     expect(enterProject()).toEqual(expect.objectContaining({ dir: projectDir }));
     expect(chdir).not.toHaveBeenCalled();
+  });
+});
+
+describe('enterApplication()', () => {
+  it.each(['xaendar.json', 'index.html', 'vite.config.ts', 'vite.config.mjs'])('takes a folder with %s as a project', file => {
+    writeFileSync(join(projectDir, file), '{}');
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+
+    expect(enterApplication('build')).toEqual(file === 'xaendar.json' ? expect.objectContaining({ dir: projectDir }) : undefined);
+    expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('exits outside of a project, which Vite would build or serve empty', () => {
+    writeFileSync(join(projectDir, 'README.md'), '');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+
+    expect(() => enterApplication('start')).toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  No xaendar.json found: run xd start inside a project.');
+    expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
   });
 });
 

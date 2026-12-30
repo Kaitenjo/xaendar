@@ -9,10 +9,15 @@ vi.mock('../../utils/build-libraries/build-libraries.utils', () => ({
   buildLibraries: vi.fn()
 }));
 
-vi.mock('../../utils/xaendar-config/xaendar-config.utils', async importOriginal => ({
-  ...await importOriginal<typeof import('../../utils/xaendar-config/xaendar-config.utils')>(),
-  enterProject: vi.fn()
-}));
+vi.mock('../../utils/xaendar-config/xaendar-config.utils', async importOriginal => {
+  const enterProject = vi.fn();
+  return {
+    ...await importOriginal<typeof import('../../utils/xaendar-config/xaendar-config.utils')>(),
+    enterProject,
+    // The same project, whatever is built
+    enterApplication: () => enterProject()
+  };
+});
 
 import { XaendarPluginError } from '@xaendar/build-tools';
 import { assertOutDirsApart, buildLibraries } from '../../utils/build-libraries/build-libraries.utils';

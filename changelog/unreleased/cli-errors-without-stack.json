@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "An error in the code or in the Vite configuration of the project, or an address the server cannot listen on, such as a port in use, ends `xd build` and `xd start` with its message as the last lines, without the stack of Node, which the variable `DEBUG` brings back. Outside of a project the two commands say so, instead of failing on `index.html` or serving an empty folder.",
+  "it": "Un errore nel codice o nella configurazione di Vite del progetto, o un indirizzo su cui il server non può mettersi in ascolto, come una porta occupata, fa terminare `xd build` e `xd start` con il suo messaggio nelle ultime righe, senza lo stack di Node, che torna con la variabile `DEBUG`. Fuori da un progetto i due comandi lo dicono, invece di fallire su `index.html` o di servire una cartella vuota."
+}

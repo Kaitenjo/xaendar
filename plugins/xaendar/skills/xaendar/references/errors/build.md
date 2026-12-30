@@ -866,6 +866,21 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd add storybook outside of any project: no folder from the current one up holds an xaendar.json.
 - **Fix:** Go to the folder of the project and run it again.
 
+### `✖  No xaendar.json found: run xd <command> inside a project.`
+
+- **Cause:** xd build, xd start or xd preview in a folder that is no project: no folder from the current one up holds an xaendar.json, and the current one has neither a Vite configuration nor an index.html.
+- **Fix:** Go to the folder of the project and run it again, or create one with xd new.
+
+### `✖  Port <port> is already in use`
+
+- **Cause:** Another program, often another xd start or xd preview, listens on the port of xd preview --port, or on the one of a vite.config.ts with strictPort.
+- **Fix:** Stop that program, or give another port. Without strictPort xd start takes the next free one.
+
+### `✖  vite.config.ts: ReferenceError: prot is not defined`
+
+- **Cause:** The code of the Vite configuration of the project, or of a plugin written in it, threw the error the message gives.
+- **Fix:** Correct the configuration. With the variable DEBUG set (DEBUG=xd npx xd start) the command prints the stack too, where the lines are the ones of the compiled configuration.
+
 ### `✖  The project has Storybook already: <path>/.storybook exists.`
 
 - **Cause:** xd add storybook in a project with a `.storybook` folder.

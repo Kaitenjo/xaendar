@@ -5,7 +5,7 @@ import { readBuildPlan, runI18nBuild, toBasePathname } from '../../utils/i18n-bu
 import { createPlugins } from '../../utils/plugins';
 import { previewLocales } from '../../utils/preview-locales/preview-locales.utils';
 import { previewPages } from '../../utils/preview-pages/preview-pages.utils';
-import { enterProject, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterApplication, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Reads the port given to `--port`.
@@ -39,7 +39,7 @@ export function previewCommand(): Command {
     .description('Serve the build of the project, as a static host does')
     .option('-p, --port <port>', 'the port to listen on (4173 by default)', toPort)
     .action(async ({ port }: { readonly port?: number }) => {
-      enterProject();
+      enterApplication('preview');
       await runI18nBuild(async () => {
         // A project with i18n has a folder per language below the one the builds share, which is the folder served
         const read = await readBuildPlan();

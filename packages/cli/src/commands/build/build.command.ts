@@ -2,7 +2,7 @@ import { Command, Option } from 'commander';
 import { assertOutDirsApart, buildLibraries } from '../../utils/build-libraries/build-libraries.utils';
 import { buildLocales } from '../../utils/build-project/build-project.utils';
 import { runI18nBuild } from '../../utils/i18n-build/i18n-build.utils';
-import { enterProject, isWorkspace } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterApplication, enterProject, isWorkspace } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * The options of the `build` command.
@@ -52,8 +52,9 @@ export function buildCommand(): Command {
  * N.B. Deliberate: the application comes first, since its build empties its folder, `dist`, which holds the ones of the
  * libraries by default (`dist/<folder>`).
  *
- * Exits the process with code `1`, building nothing, when a library is named with `--app`, the libraries are asked for
- * outside of a workspace, a language without the application, or two builds would write into the same folder.
+ * Exits the process with code `1`, building nothing, outside of a project, when a library is named with `--app`, the
+ * libraries are asked for outside of a workspace, a language without the application, or two builds would write into the
+ * same folder.
  *
  * @param library - The library to build alone, if any.
  * @param options - The options of the command.
@@ -61,13 +62,13 @@ export function buildCommand(): Command {
  */
 async function build(library: string | undefined, { app: appOnly, libs: libsOnly, staticReport, locale }: BuildCommandOptions): Promise<void> {
   const directory = process.cwd();
-  const project = enterProject();
+  const app = library === undefined && !libsOnly;
+  const project = app ? enterApplication('build') : enterProject();
   if (library !== undefined && appOnly) {
     console.error(`✖  xd build ${library} --app asks for a library and for the application alone: leave out one of them.`);
     process.exit(1);
   }
 
-  const app = library === undefined && !libsOnly;
   const workspace = isWorkspace(project?.config);
   if (!app && !workspace) {
     console.error(`✖  No workspace holds ${directory}: xd build ${library ?? '--libs'} builds ${library === undefined ? 'the libraries' : 'a library'} of a workspace.`);

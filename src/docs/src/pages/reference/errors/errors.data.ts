@@ -2169,6 +2169,21 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/storybook'
   },
   {
+    phase: 'CLI',
+    message: '✖  No xaendar.json found: run xd <command> inside a project.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  Port <port> is already in use',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
+    message: '✖  vite.config.ts: ReferenceError: prot is not defined',
+    page: 'tools/cli'
+  },
+  {
     phase: 'Build',
     message: '✖  The project has Storybook already: <path>/.storybook exists.',
     page: 'tools/storybook'

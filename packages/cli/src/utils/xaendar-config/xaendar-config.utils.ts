@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { I18nConfig } from '../../types/i18n-config.type';
 import type { Style } from '../../types/style.type';
@@ -105,6 +105,25 @@ export function enterProject(): XaendarProject | undefined {
   const project = readProject(process.cwd());
   if (project && project.dir !== process.cwd()) {
     process.chdir(project.dir);
+  }
+
+  return project;
+}
+
+/**
+ * Moves into the project holding the working directory, as {@link enterProject} does, for a command that serves or builds its
+ * application, which Vite alone may configure: a folder with a Vite configuration or an `index.html` is a project too.
+ *
+ * Exits the process with code `1` when the working directory is in no project: Vite would build or serve nothing.
+ *
+ * @param command - The name of the command, for the message.
+ * @returns The project, `undefined` when no `xaendar.json` holds the working directory, which stays where it is.
+ */
+export function enterApplication(command: string): XaendarProject | undefined {
+  const project = enterProject();
+  if (!project && !readdirSync(process.cwd()).some(file => /^(?:index\.html|vite\.config\.[cm]?[jt]s)$/.test(file))) {
+    console.error(`✖  No xaendar.json found: run xd ${command} inside a project.`);
+    process.exit(1);
   }
 
   return project;

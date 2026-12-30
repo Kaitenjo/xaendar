@@ -53,6 +53,7 @@ describe('startCommand()', () => {
   });
 
   it('creates and starts a vite dev server with the shared plugins, printing its addresses once it listens', async () => {
+    configure({});
     const calls: string[] = [];
     const listen = vi.fn(async () => {
       calls.push('listen');

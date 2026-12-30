@@ -1,10 +1,11 @@
+import { stripVTControlCharacters } from 'node:util';
+
 /**
  * The system calls of the file system a failure names (`syscall`): the ones taking a path, and the ones of the working
  * folder (`uv_cwd`, failing once the folder the shell is in was removed; `chdir`, once the one entered was).
  *
- * N.B. Not whatever error names a system call: starting a program (`spawn git`, `spawnSync git`), resolving a host
- * (`getaddrinfo`) and a socket (`connect`, `listen`, `read`, `write`) name theirs too, and fail in a configuration or
- * a plugin, whose line only the stack tells.
+ * N.B. Not whatever error names a system call: starting a program (`spawn git`, `spawnSync git`) and a socket (`connect`,
+ * `read`, `write`) name theirs too, and fail in a configuration or a plugin, whose line only the stack tells.
  */
 const FILE_SYSTEM_CALLS = new Set([
   'access', 'chdir', 'chmod', 'chown', 'copyfile', 'cp', 'lchown', 'link', 'lstat', 'lutime', 'mkdir', 'mkdtemp', 'open', 'opendir', 'readdir', 'readlink',
@@ -30,28 +31,98 @@ const FILE_SYSTEM_CODES = new Set<string | undefined>(['EFBIG', 'EIO', 'EISDIR',
  * @param error - What a command failed with.
  * @returns `true` for a failure of the file system.
  */
-function isFileSystemFailure(error: unknown): error is NodeJS.ErrnoException {
-  if (!(error instanceof Error)) {
-    return false;
-  }
-
+function isFileSystemFailure(error: Error): boolean {
   const { code, syscall } = error as NodeJS.ErrnoException;
   return typeof syscall === 'string' && (FILE_SYSTEM_CALLS.has(syscall) || FILE_SYSTEM_CODES.has(code));
 }
 
 /**
- * Handles the error a command fails with. A failure of the file system (a folder the user may not write in, a file a
- * command reads that is missing, a path leading through a file, a full disk) is an error of the command, printed as the
- * other ones: its stack tells the user nothing. Any other error is a defect, thrown with its stack.
+ * The system calls (`syscall`) failing when the server cannot listen on the address of the configuration: a host that has no address
+ * or is not of this machine, a port only an administrator opens. The message names the address, the stack the frames of Node alone.
+ */
+const LISTEN_CALLS = new Set<string | undefined>(['getaddrinfo', 'listen']);
+
+/**
+ * The frames of a stack, each with its place in a file or one of the two V8 writes without it (`(<anonymous>)`, `(index 0)`): a line of
+ * a message may begin as they do.
+ */
+const STACK_FRAMES = /^ +at .*(?::\d+:\d+\)?|\((?:<anonymous>|index \d+)\))(?:\n|$)/gm;
+
+/**
+ * The name Vite gives the module it writes the configuration of the project in, compiled, to load it: its own name, then the time.
+ * The module is removed once loaded, and its lines are not the ones of the configuration.
+ */
+const COMPILED_CONFIG = /(?:node_modules[\\/]\.vite-temp[\\/])?([^\\/\s]+)\.timestamp-\d+-[\da-f]+\.mjs/;
+
+/**
+ * Tells what a build failed for, as the bundler describes it: the plugin, the file and the code of each error, without the frames
+ * of the bundler and of the plugins. A defect of a plugin (a `TypeError`, a `ReferenceError`…) keeps them: they alone tell where it is.
  *
  * @param error - What the command failed with.
- * @throws The error, when it is a defect.
+ * @returns The description, `undefined` when the error is not the one of a build, which holds each error in `errors`.
+ */
+function describeBuildFailure(error: Error & { readonly errors?: unknown }): string | undefined {
+  const { errors } = error;
+  // The error of several attempts at one thing, such as connecting to each address of a host, holds them in `errors` too
+  if (!Array.isArray(errors) || error instanceof AggregateError) {
+    return undefined;
+  }
+
+  const message = stripVTControlCharacters(error.message);
+  const defect = errors.some(cause => cause instanceof TypeError || cause instanceof ReferenceError || cause instanceof RangeError);
+  return (defect ? message : message.replace(STACK_FRAMES, '').replace(/^(?:Rolldown)?Error: /gm, '')).trimEnd();
+}
+
+/**
+ * Tells what the Vite configuration of the project failed for: an error its code threw, while it was loaded or in a hook of a plugin
+ * written in it, or a module it imports that is missing.
+ *
+ * @param error - What the command failed with.
+ * @returns The description, naming the configuration, `undefined` when the error comes from elsewhere.
+ */
+function describeConfigFailure({ name, message, stack = '' }: Error): string | undefined {
+  const [module, config] = COMPILED_CONFIG.exec(message) ?? COMPILED_CONFIG.exec(stack) ?? [];
+  if (!module) {
+    return undefined;
+  }
+
+  return message.includes(module) ? message.replaceAll(module, config) : `${config}: ${name}: ${message}`;
+}
+
+/**
+ * Tells what a command failed for, when its user can solve it: a failure of the file system, an error in the code or in the
+ * configuration of the project, an address the server cannot listen on.
+ *
+ * @param error - What the command failed with.
+ * @returns The message, `undefined` for a defect.
+ */
+function describeFailure(error: unknown): string | undefined {
+  if (!(error instanceof Error)) {
+    return undefined;
+  }
+
+  // A port in use is an error of Vite with nothing but its message
+  if (isFileSystemFailure(error) || LISTEN_CALLS.has((error as NodeJS.ErrnoException).syscall) || /^Port \d+ is already in use$/.test(error.message)) {
+    return error.message;
+  }
+
+  return describeBuildFailure(error) ?? describeConfigFailure(error);
+}
+
+/**
+ * Handles the error a command fails with. One its user can solve (see {@link describeFailure}) is printed as the other ones of the
+ * command: the stack, whose frames are the ones of Node, Vite and the CLI, tells the user nothing and hides the message. Any other
+ * error is a defect, thrown with its stack, as every error is when the variable `DEBUG` is set.
+ *
+ * @param error - What the command failed with.
+ * @throws The error, when it is a defect or `DEBUG` is set.
  */
 export function handleCommandFailure(error: unknown): void {
-  if (!isFileSystemFailure(error)) {
+  const message = process.env['DEBUG'] ? undefined : describeFailure(error);
+  if (message === undefined) {
     throw error;
   }
 
-  console.error(`✖  ${error.message}`);
+  console.error(`✖  ${message}`);
   process.exit(1);
 }

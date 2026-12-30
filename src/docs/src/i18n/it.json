@@ -5787,6 +5787,10 @@
           "callout3": {
             "heading": "xaendar.json non valido",
             "p1": "I comandi controllano <code>xaendar.json</code> prima di leggerlo, così da fermarsi prima di compilare qualcosa: un file che non è JSON (i commenti non lo sono), un campo con un valore di un altro tipo, come un <code>prerender</code> con una rotta invece di una lista, un <code>compilerExtensions</code> che elenca altro che nomi di pacchetti e percorsi, oppure un <code>ssr</code> senza <code>entry</code>, o una libreria di <code>libs</code> senza <code>root</code>, o un’entry secondaria delle sue <code>entries</code> il cui modulo non è quello a cui i <code>paths</code> di <code>tsconfig.json</code> portano il suo import (<code>./testing</code> è <code>src/testing.ts</code> o <code>src/testing/index.ts</code> con l’entry in <code>src/</code>). Il messaggio indica il campo e il file. I campi che nessun comando legge restano come sono."
+          },
+          "callout4": {
+            "heading": "Lo stack di un errore",
+            "p1": "Un errore nel codice o nella configurazione del progetto fa terminare <code>xd</code> con il solo messaggio e il codice di uscita <code>1</code>. Per vedere anche lo stack, ad esempio per segnalare un difetto di un plugin, imposta la variabile <code>DEBUG</code>: <code>DEBUG=xd npx xd build</code>."
           }
         },
         "commandSummary": {
@@ -8307,6 +8311,18 @@
     "✖  No xaendar.json found: run xd add storybook inside a project.": {
       "cause": "xd add storybook fuori da ogni progetto: nessuna cartella, da quella corrente in su, contiene un xaendar.json.",
       "fix": "Vai nella cartella del progetto ed eseguilo di nuovo."
+    },
+    "✖  No xaendar.json found: run xd <command> inside a project.": {
+      "cause": "xd build, xd start o xd preview in una cartella che non è un progetto: nessuna cartella, da quella corrente in su, contiene un xaendar.json, e quella corrente non ha né una configurazione di Vite né un index.html.",
+      "fix": "Vai nella cartella del progetto e rilancia il comando, oppure creane uno con xd new."
+    },
+    "✖  Port <port> is already in use": {
+      "cause": "Un altro programma, spesso un altro xd start o xd preview, è in ascolto sulla porta di xd preview --port, o su quella di un vite.config.ts con strictPort.",
+      "fix": "Ferma quel programma, o indica un’altra porta. Senza strictPort xd start prende la prima libera successiva."
+    },
+    "✖  vite.config.ts: ReferenceError: prot is not defined": {
+      "cause": "Il codice della configurazione di Vite del progetto, o di un plugin scritto al suo interno, ha lanciato l’errore indicato dal messaggio.",
+      "fix": "Correggi la configurazione. Con la variabile DEBUG impostata (DEBUG=xd npx xd start) il comando stampa anche lo stack, in cui le righe sono quelle della configurazione compilata."
     },
     "✖  The project has Storybook already: <path>/.storybook exists.": {
       "cause": "xd add storybook in un progetto con una cartella <code>.storybook</code>.",

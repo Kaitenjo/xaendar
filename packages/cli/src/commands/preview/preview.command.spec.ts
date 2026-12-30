@@ -8,13 +8,13 @@ vi.mock('vite', () => ({
   preview: vi.fn()
 }));
 
-const { PLUGINS, enterProject, readXaendarConfig } = vi.hoisted(() => ({ PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }], enterProject: vi.fn(), readXaendarConfig: vi.fn() }));
+const { PLUGINS, enterApplication, readXaendarConfig } = vi.hoisted(() => ({ PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }], enterApplication: vi.fn(), readXaendarConfig: vi.fn() }));
 
 vi.mock('../../utils/plugins', () => ({
   createPlugins: () => PLUGINS
 }));
 
-vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({ enterProject, readXaendarConfig }));
+vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({ enterApplication, readXaendarConfig }));
 
 vi.mock('../../utils/i18n-build/i18n-build.utils', async importOriginal => ({
   ...await importOriginal<typeof import('../../utils/i18n-build/i18n-build.utils')>(),
@@ -53,7 +53,7 @@ describe('previewCommand()', () => {
   it('serves the build of the project with the shared plugins, from its folder, printing its addresses', async () => {
     await previewCommand().parseAsync([], { from: 'user' });
 
-    expect(enterProject).toHaveBeenCalledTimes(1);
+    expect(enterApplication).toHaveBeenCalledExactlyOnceWith('preview');
     expect(preview).toHaveBeenCalledExactlyOnceWith({ plugins: expect.any(Array), preview: {} });
     expect(appTypeOf(0)).toEqual({ appType: 'spa' });
     expect(printUrls).toHaveBeenCalledTimes(1);
