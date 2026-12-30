@@ -1,4 +1,4 @@
-import type { Router } from '../../models/router/router.model';
+import { PENDING, type Router } from '../../models/router/router.model';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { QueryParam, QueryParamOptions } from '../../types/query-param.type';
@@ -40,6 +40,16 @@ const BATCHES = /* @__PURE__ */ new WeakMap<Router, Batch>();
 const TURNS = /* @__PURE__ */ new WeakMap<Router, number>();
 
 /**
+ * Reads the path of the page the parameters are written for: the one shown, or the first one while it loads.
+ *
+ * @param router - The router.
+ * @returns The path.
+ */
+function pathOf(router: Router): string {
+  return (router[PENDING]() && router.navigating()?.path) || router.path();
+}
+
+/**
  * Finds the navigation in progress changing the page shown, whose guards or preloads still run: the writes made
  * meanwhile start from its URL.
  *
@@ -48,7 +58,7 @@ const TURNS = /* @__PURE__ */ new WeakMap<Router, number>();
  */
 function pendingWrite(router: Router): PendingNavigation | undefined {
   const pending = router.navigating();
-  return pending?.path === router.path() ? pending! : undefined;
+  return pending?.path === pathOf(router) ? pending! : undefined;
 }
 
 /**
@@ -59,7 +69,7 @@ function pendingWrite(router: Router): PendingNavigation | undefined {
  */
 function waiting(router: Router): Batch | undefined {
   const batch = BATCHES.get(router);
-  return batch?.path === Signal.subtle.untrack(router.path) ? batch : undefined;
+  return batch?.path === Signal.subtle.untrack(() => pathOf(router)) ? batch : undefined;
 }
 
 /**
@@ -85,7 +95,7 @@ function open(router: Router): Batch {
   const { promise, resolve, reject } = Promise.withResolvers<NavigationOutcome>();
   const batch: Batch = {
     query: Object.create(null) as Batch['query'],
-    path: Signal.subtle.untrack(router.path),
+    path: Signal.subtle.untrack(() => pathOf(router)),
     promise,
     push: false,
     scroll: false,
@@ -99,7 +109,7 @@ function open(router: Router): Batch {
       const pending = router.navigating();
       // the page is left, or being left (a link clicked while a field still writes): its parameter never takes the
       // reader back, nor goes into the URL of the next page
-      if (router.path() !== batch.path || (pending && pending.path !== batch.path)) {
+      if (pathOf(router) !== batch.path || (pending && pending.path !== batch.path)) {
         resolve('cancelled');
         return;
       }

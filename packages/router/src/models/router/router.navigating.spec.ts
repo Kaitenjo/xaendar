@@ -239,6 +239,22 @@ describe('Router navigating', () => {
     expect(router.url()).toBe('/users?c=3&b=2');
   });
 
+  it('starts a relative target from the URL of the document until a page is shown, loading or failed', async () => {
+    const load = deferred<CustomElementConstructor>();
+    const { router, started } = begin([{ path: 'users/:id', load: () => load.promise }], '/users/1?a=1');
+    const page = new Signal.Computed(() => router.href('./2', { query: { b: 2 }, queryHandling: 'merge' }));
+    expect(page.get()).toBe('/users/2?a=1&b=2');
+    expect(router.href('#top', { queryHandling: 'preserve' })).toBe('/users/1?a=1#top');
+
+    load.reject(new Error('offline'));
+    await expect(started).rejects.toThrow('offline');
+    expect(router.navigating()).toBeNull();
+    expect(page.get()).toBe('/users/2?a=1&b=2');
+    // asked of the document it is on, the page fails again: the tab never leaves the application
+    await expect(router.navigate('?b=2', { queryHandling: 'merge' })).rejects.toThrow('offline');
+    expect(navigation.history.map(({ url }) => url)).toEqual([`${ORIGIN}/users/1?a=1`, `${ORIGIN}/users/1?a=1&b=2`]);
+  });
+
   it('tells nothing for the current URL, and nothing once disposed', async () => {
     const router = await start([{ path: '', component: HomePage }, { path: 'c', component: UserPage, canActivate: [() => new Promise<boolean>(() => undefined)] }]);
     await router.navigate('/');

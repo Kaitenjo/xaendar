@@ -1318,7 +1318,7 @@ export class Router {
    * Navigates to a target: a path from the root of the application (`/users/42`, `users/42?tab=posts`), or a query
    * (`?tab=posts`) or a fragment (`#bio`) of the current path. While a navigation changing the query of the page shown is
    * in progress, a target or a query taking something from the current URL takes it from the URL of that navigation, which
-   * ends `cancelled`: what it changed is kept.
+   * ends `cancelled`: what it changed is kept. Until the first page is shown, the current URL is the one of the document.
    *
    * @param target - The target.
    * @param options - The query added and its handling, the data of the navigation, whether it replaces the current
@@ -1381,13 +1381,24 @@ export class Router {
    * Gives the URL the targets of `navigate` start from: the one of the navigation in progress when it stays on the path
    * shown, so that a filter set while another one loads keeps it, else the one shown.
    *
-   * @returns The URL; the one of the document before the first page.
+   * @returns The URL.
    * @internal
    */
   protected _currentHref(): string {
-    const shown = this._state.get();
     const pending = this._navigating.get();
-    return pending && (shown === INITIAL_STATE || pending.path === shown.path) ? pending.url : shown.href;
+    return pending?.path === this._state.get().path ? pending.url : this._shownHref();
+  }
+
+  /**
+   * Gives the URL of the page shown. Before the first page the state has none yet: the URL of the page loading, which on
+   * the server is the one of the request, or the one of the document when its page could not load.
+   *
+   * @returns The URL.
+   * @internal
+   */
+  protected _shownHref(): string {
+    const shown = this._state.get();
+    return (shown === INITIAL_STATE && (this._navigating.get()?.url ?? this._navigation?.currentEntry?.url)) || shown.href;
   }
 
   /**
@@ -1443,7 +1454,7 @@ export class Router {
    */
   public href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string {
     // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
-    return relativeHref(this._resolve(target, options, readsCurrent(target, options) ? new URL(this._state.get().href) : undefined));
+    return relativeHref(this._resolve(target, options, readsCurrent(target, options) ? new URL(this._shownHref()) : undefined));
   }
 
   /**

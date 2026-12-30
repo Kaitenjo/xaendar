@@ -462,7 +462,10 @@ describe('withBases()', () => {
     });
 
     it('shows nothing under none of the bases, the application starting at its first link', async () => {
-      using app = await start('/about');
+      const starting = start('/about?x=1');
+      // a shell shown before the first page is
+      expect(inject(document, Router).href('?y=2')).toBe('/about?y=2');
+      using app = await starting;
       expect(app.page()).toBeUndefined();
       await follow(app, '/it/about');
       expect(app.page()).toBeInstanceOf(AboutPage);

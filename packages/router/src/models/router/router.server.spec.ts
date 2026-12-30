@@ -1,6 +1,7 @@
 import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { GuardContext } from '../../types/guard.type';
 import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { notFound } from '../../utils/not-found/not-found.utils';
@@ -117,6 +118,16 @@ describe('Router on the server', () => {
     expect(router[VIEWS]().map(view => view.component)).toEqual([User]);
     expect(served).toMatchObject({ status: 200, title: 'User 7 · Shop' });
     expect(router.navigating()).toBeNull();
+  });
+
+  it('makes the relative links of a guard and a preload from the URL of the request', async () => {
+    const links = new Array<string>();
+    const link = ({ inject: read }: Pick<GuardContext, 'inject'>): true => {
+      links.push(read(Router).href('?sort=a', { queryHandling: 'merge' }));
+      return true;
+    };
+    await render('/list?page=2', { routes: [{ path: 'list', component: User, canActivate: [link], preload: { link } }] });
+    expect(links).toEqual(['/list?page=2&sort=a', '/list?page=2&sort=a']);
   });
 
   it('gives the layout around an error page its values', async () => {

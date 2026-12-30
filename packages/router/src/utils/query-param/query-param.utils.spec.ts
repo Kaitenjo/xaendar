@@ -357,6 +357,35 @@ describe('queryParam()', () => {
     expect(notified).not.toHaveBeenCalled();
   });
 
+  it('writes the parameters of the first page while it loads', async () => {
+    let load!: (component: CustomElementConstructor) => void;
+    const starting = start('/list?page=2', [{ path: 'list', load: () => new Promise(resolve => load = resolve) }]);
+    const router = inject(document, Router);
+    const first = queryParam(router, 'q').set('tea');
+    await vi.waitFor(() => expect(entries()).toEqual(['/list?page=2&q=tea']));
+    const second = queryParam(router, 'sort').set('name');
+    await vi.waitFor(() => expect(entries()).toEqual(['/list?page=2&q=tea&sort=name']));
+    load(ListPage);
+    expect(await Promise.all([first, second])).toEqual(['cancelled', 'done']);
+    await starting;
+    expect(router.url()).toBe('/list?page=2&q=tea&sort=name');
+  });
+
+  it('starts from the URL of the first page while it loads, the writes of a task making one navigation', async () => {
+    let load!: (component: CustomElementConstructor) => void;
+    const starting = start('/list?page=2', [{ path: 'list', load: () => new Promise(resolve => load = resolve) }]);
+    const router = inject(document, Router);
+    const navigate = vi.spyOn(router, 'navigate');
+    const page = queryParam(router, 'page', { parse: Number, default: 1 });
+    const answers = [page.update(value => value + 1), queryParam(router, 'q').set('tea'), page.update(value => value + 1)];
+    await vi.waitFor(() => expect(entries()).toEqual(['/list?page=4&q=tea']));
+    expect(navigate).toHaveBeenCalledOnce();
+    load(ListPage);
+    expect(await Promise.all(answers)).toEqual(['done', 'done', 'done']);
+    await starting;
+    expect(page()).toBe(4);
+  });
+
   it('never takes the reader back to a page being left, and tells a router that cannot navigate', async () => {
     class OtherPage extends HTMLElement {}
     customElements.define('query-param-other-page', OtherPage);

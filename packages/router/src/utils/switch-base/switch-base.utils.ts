@@ -45,8 +45,7 @@ export function switchBase(router: Router, key: string, options?: SwitchBaseOpti
     return Promise.resolve('same-url');
   }
 
-  // while the first page is loading, the state has no URL yet: the one of the document is
-  const { origin, pathname, search, hash } = new URL(state === INITIAL_STATE && pending ? pending.url : state.href);
+  const { origin, pathname, search, hash } = new URL(router['_shownHref']());
   const shown = findBase(bases!, pathname);
   const url = origin + base + pathname.slice(shown ? shown[1].length : router['_base'].length) + search + hash;
   if (router['_navigation'] && router['_pathOf'](new URL(url)) === undefined) {

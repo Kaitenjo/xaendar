@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
+import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { withBases } from '../../features/bases/bases.feature';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
 import { Router } from '../../models/router/router.model';
-import { startRouter, type RouterHarness } from '../../testing';
+import { installFakeNavigation, startRouter, type RouterHarness } from '../../testing';
 import type { GuardResult } from '../../types/guard.type';
 import type { Route } from '../../types/route.type';
+import { provideRouter } from '../provide-router/provide-router.utils';
 import { switchBase } from './switch-base.utils';
 
 const ORIGIN = location.origin;
@@ -133,6 +135,26 @@ describe('switchBase()', () => {
     await app.settled();
     expect(entries(app)).toEqual(['/en/lazy?x=1', '/it/lazy?x=1']);
     expect(app.router.href('/')).toBe('/it/');
+  });
+
+  it('asks for the first page again under another base once it failed', async () => {
+    const load = vi.fn<() => Promise<CustomElementConstructor>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(Page);
+    using navigation = installFakeNavigation(`${ORIGIN}/en/lazy?x=1`);
+    const base = document.createElement('base');
+    base.href = '/en/';
+    document.head.append(base);
+    onTestFinished(() => {
+      base.remove();
+      disposeProviders(document);
+      resetRoot();
+    });
+    await expect(provideRoot(provideRouter([{ path: 'lazy', load }], withBases({ en: '/en/', it: '/it/' })))).rejects.toThrow('offline');
+    const router = inject(document, Router);
+    const switched = switchBase(router, 'it');
+    expect(router.navigating()?.url).toBe(`${ORIGIN}/it/lazy?x=1`);
+    expect(await switched).toBe('done');
+    expect(navigation.currentEntry?.url).toBe(`${ORIGIN}/it/lazy?x=1`);
+    expect(router.href('/')).toBe('/it/');
   });
 
   it('goes back to the base of the page still loading, the first one', async () => {

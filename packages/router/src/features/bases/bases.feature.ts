@@ -101,7 +101,8 @@ function rebased(Base: typeof Router): typeof Router {
     protected override _resolve(target: string, options: HrefOptions | undefined, current: URL | undefined): URL {
       const shown = this._base;
       if (this._following && current && current.href !== this._state.get().href) {
-        this._base = this._ownerOf(current)![1];
+        // none before a first URL out of every base is shown
+        this._base = this._ownerOf(current)?.[1] ?? shown;
       }
 
       try {
