@@ -88,6 +88,13 @@ describe('registerServiceWorker', () => {
     expect(container.register).toHaveBeenCalledWith('/app/service-worker.js', { updateViaCache: 'none' });
   });
 
+  it('registers the worker through its policy of Trusted Types', async () => {
+    vi.resetModules();
+    vi.stubGlobal('trustedTypes', { createPolicy: (name: string) => ({ createScriptURL: (text: string) => ({ name, text }) }) });
+    (await import('./register-service-worker')).registerServiceWorker({ url });
+    expect(container.register).toHaveBeenCalledWith({ name: 'xaendar#service-worker', text: url }, { updateViaCache: 'none' });
+  });
+
   it('waits for the page to load', async () => {
     vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive');
     registerServiceWorker({ url });

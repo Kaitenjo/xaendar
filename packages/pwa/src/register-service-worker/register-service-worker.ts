@@ -1,6 +1,7 @@
 import type { PageVersion } from '../types/page-version.type';
 import type { ServiceWorkerOptions } from '../types/service-worker-options.type';
 import type { ServiceWorkerUpdates } from '../types/service-worker-updates.type';
+import { toScriptUrl } from '../utils/script-url/script-url.utils';
 
 /**
  * The URL of the service worker, which the plugin writes in place of this name in a build: nothing declares it in development, in the specs
@@ -24,7 +25,8 @@ const LONGEST_DELAY = 2 ** 31 - 1;
  * {@link ServiceWorkerUpdates.apply} or the next load.
  *
  * Nothing is registered in development, on the server, nor where the browser has no service workers (a page neither on
- * `https` nor on `localhost`): `available` then stays `false`.
+ * `https` nor on `localhost`): `available` then stays `false`. Where a `Content-Security-Policy` requires Trusted Types, its
+ * `trusted-types` allows the policy `xaendar#service-worker`.
  *
  * @param options - The URL of the service worker and how often a page left open looks for a new version.
  * @returns The updates, a store any framework reads.
@@ -54,7 +56,7 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
       }
 
       // The browser asks the server for the worker, never its own cache, whatever the headers of the file
-      const registered = await container.register(url, { updateViaCache: 'none' });
+      const registered = await container.register(toScriptUrl(url), { updateViaCache: 'none' });
       watchInstallations(registered);
       if (checkEvery > 0) {
         // Without the network there is nothing to find
