@@ -82,6 +82,12 @@ describe('Overlay', () => {
     expect(panel.hidden).toBe(false);
   });
 
+  it('is styled without a <style>, which the Content Security Policy of a page may refuse', () => {
+    const { adoptedStyleSheets } = overlay.element.shadowRoot!;
+    expect(adoptedStyleSheets.flatMap(({ cssRules }) => Array.from(cssRules, ({ cssText }) => cssText)).join()).toContain('.handle');
+    expect(overlay.element.shadowRoot!.querySelector('style, [style]')).toBeNull();
+  });
+
   it('opens and closes the panel with the shortcut', () => {
     const press = (init: KeyboardEventInit) => {
       const event = new KeyboardEvent('keydown', { cancelable: true, ...init });

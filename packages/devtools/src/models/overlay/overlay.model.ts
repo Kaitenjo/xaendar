@@ -96,8 +96,6 @@ export class Overlay implements AgentHost {
    * @param _listener - The agent.
    */
   constructor(private readonly _url: string, private readonly _listener: OverlayListener) {
-    const style = document.createElement('style');
-    style.textContent = STYLES;
     const handle = document.createElement('div');
     handle.className = 'handle';
     handle.addEventListener('pointerdown', event => this._resize(event, handle));
@@ -110,7 +108,12 @@ export class Overlay implements AgentHost {
     this._box.className = 'box';
     this._box.append(document.createElement('span'));
     this._box.hidden = true;
-    this.element.attachShadow({ mode: 'open' }).append(style, this._button, this._panel, this._box);
+    // Not a <style>, which a Content Security Policy without 'unsafe-inline' refuses
+    const styles = new CSSStyleSheet();
+    styles.replaceSync(STYLES);
+    const root = this.element.attachShadow({ mode: 'open' });
+    root.adoptedStyleSheets = [styles];
+    root.append(this._button, this._panel, this._box);
   }
 
   /**
