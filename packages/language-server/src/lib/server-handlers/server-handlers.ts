@@ -109,6 +109,11 @@ export class XaendarLanguageServer {
    */
   private readonly _analyses = new Map<string, DocumentAnalysis>();
   /**
+   * The semantic tokens the client was last given of each open template, encoded, with the version of the template, keyed by
+   * URI: only for a client that can be told to ask for them again (see {@link _refreshSemanticTokens}).
+   */
+  private readonly _sentTokens = new Map<string, { readonly version: number, readonly data: readonly number[] }>();
+  /**
    * The compiler extensions of each project, loaded before its templates are analyzed.
    */
   private readonly _projects = new ProjectExtensions({
@@ -160,6 +165,10 @@ export class XaendarLanguageServer {
    */
   private _watchesFiles = false;
   /**
+   * Whether the client asks for the semantic tokens again when it is told to.
+   */
+  private _refreshesTokens = false;
+  /**
    * Whether the client reports the workspace folders added and removed.
    */
   private _reportsWorkspaceFolders = false;
@@ -205,6 +214,7 @@ export class XaendarLanguageServer {
     this._hasConfiguration = !!capabilities?.workspace?.configuration;
     this._watchesFiles = !!capabilities?.workspace?.didChangeWatchedFiles?.dynamicRegistration;
     this._watchesRelativePatterns = !!capabilities?.workspace?.didChangeWatchedFiles?.relativePatternSupport;
+    this._refreshesTokens = !!capabilities?.workspace?.semanticTokens?.refreshSupport;
     this._reportsWorkspaceFolders = !!capabilities?.workspace?.workspaceFolders;
 
     return {
@@ -319,6 +329,7 @@ export class XaendarLanguageServer {
       const fileName = fromUri(document.uri);
       this._validations.cancel(document.uri);
       this._analyses.delete(document.uri);
+      this._sentTokens.delete(document.uri);
       removeTemplateAnalysis(fileName);
       removeDocumentOverlay(fileName);
       this._scheduleDependentTemplates(normalizeFileName(fileName));
@@ -551,20 +562,21 @@ export class XaendarLanguageServer {
    * @param params - The semantic tokens request.
    * @returns The semantic tokens, encoded.
    */
-  public async onSemanticTokens({ textDocument }: SemanticTokensParams): Promise<SemanticTokens> {
-    const builder = new SemanticTokensBuilder();
-    const document = this._documents.get(textDocument.uri);
-    const analysis = document && await this._getCurrentAnalysis(document);
-
-    const tokens = analysis ? getTemplateSemanticTokens(analysis, this._reportExtensionError) : [];
-    for (let i = 0; i < tokens.length; i++) {
-      const { span, type, modifiers } = tokens[i];
-      const { line, character } = document!.positionAt(span.start);
-      const modifierBits = modifiers.reduce((bits, modifier) => bits | 1 << TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.indexOf(modifier), 0);
-      builder.push(line, character, span.end - span.start, TEMPLATE_SEMANTIC_TOKEN_TYPES.indexOf(type), modifierBits);
+  public async onSemanticTokens({ textDocument: { uri } }: SemanticTokensParams): Promise<SemanticTokens> {
+    const document = this._documents.get(uri);
+    if (!document) {
+      return { data: [] };
     }
 
-    return builder.build();
+    // The client asks again by itself when the text changes meanwhile
+    const { version } = document;
+    const analysis = await this._getAnalysis(document);
+    const tokens = this._encodeSemanticTokens(document, analysis);
+    if (this._refreshesTokens && this._documents.get(uri)) {
+      this._sentTokens.set(uri, { version, data: tokens.data });
+    }
+
+    return tokens;
   }
 
   /**
@@ -658,6 +670,12 @@ export class XaendarLanguageServer {
 
     const components = this._registry.resolve(templatePath);
     if (!document || !components) {
+      // The one made with the components it had answers no more
+      this._analyses.delete(uri);
+      if (document) {
+        this._refreshSemanticTokens(document, undefined);
+      }
+
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return undefined;
     }
@@ -695,8 +713,13 @@ export class XaendarLanguageServer {
       }).concat(this._tokens.getDiagnostics(document))
     });
 
-    // An analysis can be asked nothing more once its template is closed
-    return this._documents.get(uri) ? result : undefined;
+    if (!this._documents.get(uri)) {
+      // Closed meanwhile: its analysis can be asked nothing more
+      return undefined;
+    }
+
+    this._refreshSemanticTokens(document, result);
+    return result;
   }
 
   /**
@@ -771,15 +794,51 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Returns the analysis of a template only if made from its current text, i.e. if the template compiles: the last
-   * successful analysis of a template that doesn't compile anymore has other offsets.
+   * Returns the analysis of a template only if made from its current text (see {@link toCurrentAnalysis}).
    *
    * @param document - The template.
    * @returns The analysis of the current text, if any.
    */
   private async _getCurrentAnalysis(document: TextDocument): Promise<TemplateAnalysis | undefined> {
-    const analysis = (await this._getAnalysis(document))?.analysis;
-    return analysis?.source === document.getText() ? analysis : undefined;
+    return toCurrentAnalysis(document, await this._getAnalysis(document));
+  }
+
+  /**
+   * Encodes the semantic tokens of a template, none while it doesn't compile.
+   *
+   * @param document - The template.
+   * @param result - Its analysis, if any.
+   * @returns The semantic tokens.
+   */
+  private _encodeSemanticTokens(document: TextDocument, result: TemplateAnalysisResult | undefined): SemanticTokens {
+    const builder = new SemanticTokensBuilder();
+    const analysis = toCurrentAnalysis(document, result);
+    const tokens = analysis ? getTemplateSemanticTokens(analysis, this._reportExtensionError) : [];
+    for (let i = 0; i < tokens.length; i++) {
+      const { span, type, modifiers } = tokens[i];
+      const { line, character } = document.positionAt(span.start);
+      const modifierBits = modifiers.reduce((bits, modifier) => bits | 1 << TEMPLATE_SEMANTIC_TOKEN_MODIFIERS.indexOf(modifier), 0);
+      builder.push(line, character, span.end - span.start, TEMPLATE_SEMANTIC_TOKEN_TYPES.indexOf(type), modifierBits);
+    }
+
+    return builder.build();
+  }
+
+  /**
+   * Tells the client to ask for the semantic tokens again when the ones it has of a template are no longer right though its
+   * text did not change: another file changed, or the components of the workspace were found after it asked for them. The
+   * client asks by itself after a change of the text.
+   *
+   * @param document - The template, just analyzed.
+   * @param result - Its analysis, `undefined` when no component uses it any more.
+   */
+  private _refreshSemanticTokens(document: TextDocument, result: TemplateAnalysisResult | undefined): void {
+    const sent = this._sentTokens.get(document.uri);
+    if (sent?.version === document.version && sent.data.join() !== this._encodeSemanticTokens(document, result).data.join()) {
+      // Not again until the client has asked: the request goes for every document
+      this._sentTokens.clear();
+      this._connection.languages.semanticTokens.refresh().catch(error => this._logError(error));
+    }
   }
 
   /**
@@ -1046,6 +1105,18 @@ export class XaendarLanguageServer {
  */
 async function isDirectory(path: string): Promise<boolean> {
   return stat(path).then(stats => stats.isDirectory(), () => false);
+}
+
+/**
+ * Gives the analysis of a template only if made from its current text, i.e. if the template compiles: the last successful
+ * analysis of a template that doesn't compile anymore has other offsets.
+ *
+ * @param document - The template.
+ * @param result - Its last analysis, if any.
+ * @returns The analysis of the current text, if any.
+ */
+function toCurrentAnalysis(document: TextDocument, result: TemplateAnalysisResult | undefined): TemplateAnalysis | undefined {
+  return result?.analysis?.source === document.getText() ? result.analysis : undefined;
 }
 
 /**

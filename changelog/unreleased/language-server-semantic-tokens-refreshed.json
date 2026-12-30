@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server",
+    "vscode-client"
+  ],
+  "en": "The colors of the inputs, events and directives of an open template now follow the changes of the other files, such as an input added to a component it uses, and arrive in a very large repository too, instead of waiting for the template to be edited or its tab reopened.",
+  "it": "I colori di input, eventi e direttive di un template aperto seguono ora le modifiche degli altri file, come un input aggiunto a un componente che usa, e arrivano anche in un repository molto grande, invece di aspettare che il template fosse modificato o la sua scheda riaperta."
+}

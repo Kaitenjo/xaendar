@@ -90,7 +90,7 @@ function setup(...documents: TextDocument[]) {
     workspace: { getConfiguration: vi.fn(async (): Promise<unknown> => null), onDidChangeWorkspaceFolders: capture('workspaceFolders') },
     client: { register: vi.fn() },
     onShutdown: capture('shutdown'),
-    languages: { semanticTokens: { on: capture('semanticTokens') } },
+    languages: { semanticTokens: { on: capture('semanticTokens'), refresh: vi.fn(async () => {}) } },
     listen: vi.fn(),
     sendDiagnostics: vi.fn(),
     console: { error: vi.fn(), warn: vi.fn() }
@@ -900,6 +900,98 @@ describe('XaendarLanguageServer', () => {
       expect((await server.onSemanticTokens({ textDocument: { uri: TEMPLATE_URI } })).data).toEqual([]);
       expect((await server.onSemanticTokens({ textDocument: { uri: 'file:///closed.html' } })).data).toEqual([]);
       expect(getTemplateSemanticTokens).not.toHaveBeenCalled();
+    });
+
+    describe('for a client that asks for them again when told', () => {
+      const params = { textDocument: { uri: TEMPLATE_URI } };
+      const token = (type: 'property' | 'variable') => [{ span: { start: 0, end: 2 }, type, modifiers: [] }];
+      const open = (refreshSupport = true) => {
+        const document = template();
+        vi.mocked(analyzeTemplate).mockImplementation(async (_, source) => analysisOf(source));
+        vi.mocked(getTemplateSemanticTokens).mockReturnValue(token('property'));
+        const { server, connection, openDocuments } = setup(document);
+        server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { semanticTokens: { refreshSupport } } } } as never);
+        return { server, document, openDocuments, connection, refresh: connection.languages.semanticTokens.refresh };
+      };
+
+      it('tells it when the components of the template are found after it asked', async () => {
+        const { server, refresh } = open();
+        registry.resolve.mockReturnValue(undefined);
+        expect((await server.onSemanticTokens(params)).data).toEqual([]);
+
+        registry.resolve.mockReturnValue(components);
+        await server.onInitialized();
+        await vi.runAllTimersAsync();
+
+        expect(refresh).toHaveBeenCalledOnce();
+        expect((await server.onSemanticTokens(params)).data).not.toEqual([]);
+        await server.validate(TEMPLATE_URI);
+        expect(refresh).toHaveBeenCalledOnce();
+      });
+
+      it('tells it when another file changes them, once until it asks again', async () => {
+        const { server, refresh } = open();
+        await server.onSemanticTokens(params);
+        await server.validate(TEMPLATE_URI);
+        expect(refresh).not.toHaveBeenCalled();
+
+        vi.mocked(getTemplateSemanticTokens).mockReturnValue(token('variable'));
+        await server.validate(TEMPLATE_URI);
+        await server.validate(TEMPLATE_URI);
+        expect(refresh).toHaveBeenCalledOnce();
+      });
+
+      it('tells it when the last component of the template is gone, whose analysis answers no more', async () => {
+        const { server, refresh } = open();
+        expect((await server.onSemanticTokens(params)).data).not.toEqual([]);
+
+        registry.resolve.mockReturnValue(undefined);
+        await server.validate(TEMPLATE_URI);
+
+        expect(refresh).toHaveBeenCalledOnce();
+        expect((await server.onSemanticTokens(params)).data).toEqual([]);
+      });
+
+      it('leaves it to ask by itself after a change of the text, and forgets a template closed', async () => {
+        const { server, document, openDocuments, refresh } = open();
+        await server.onSemanticTokens(params);
+        vi.mocked(getTemplateSemanticTokens).mockReturnValue(token('variable'));
+        openDocuments.set(TEMPLATE_URI, template('<i></i>', 2));
+        await server.validate(TEMPLATE_URI);
+
+        openDocuments.set(TEMPLATE_URI, document);
+        await server.onDidClose(document);
+        await server.validate(TEMPLATE_URI);
+        expect(refresh).not.toHaveBeenCalled();
+      });
+
+      it('keeps nothing of a template closed while it asks, nor for a client that cannot be told', async () => {
+        const { server, document, openDocuments, refresh } = open();
+        const asked = server.onSemanticTokens(params);
+        openDocuments.delete(TEMPLATE_URI);
+        await asked;
+        openDocuments.set(TEMPLATE_URI, document);
+
+        const other = open(false);
+        await other.server.onSemanticTokens(params);
+        vi.mocked(getTemplateSemanticTokens).mockReturnValue(token('variable'));
+        await server.validate(TEMPLATE_URI);
+        await other.server.validate(TEMPLATE_URI);
+
+        expect(refresh).not.toHaveBeenCalled();
+        expect(other.refresh).not.toHaveBeenCalled();
+      });
+
+      it('logs the error of a client refusing', async () => {
+        const { server, connection, refresh } = open();
+        refresh.mockRejectedValueOnce(new Error('refused'));
+        await server.onSemanticTokens(params);
+        vi.mocked(getTemplateSemanticTokens).mockReturnValue(token('variable'));
+        await server.validate(TEMPLATE_URI);
+        await vi.runAllTimersAsync();
+
+        expect(connection.console.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('refused'));
+      });
     });
   });
 
