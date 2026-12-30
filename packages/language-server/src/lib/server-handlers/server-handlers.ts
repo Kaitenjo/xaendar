@@ -1,4 +1,4 @@
-import { analyzeTemplate, COMPONENT_FILE_SUFFIX, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { analyzeTemplate, COMPONENT_FILE_SUFFIX, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
 import { stat } from 'node:fs/promises';
 import { basename, dirname, extname, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,6 +31,17 @@ const XAENDAR_CONFIG_FILE = 'xaendar.json';
  * its `package.json`, and installed from its lock file.
  */
 const PACKAGE_FILE = /^package(-lock)?\.json$/;
+
+/**
+ * The folders of the packages, created when one is installed: `node_modules`, a package or a scope, and what a package of a
+ * scope holds at most.
+ */
+const PACKAGE_FOLDER = /[\\/]node_modules([\\/][^\\/]+){0,2}$/;
+
+/**
+ * The files a TypeScript file or a template can import, beside the TypeScript files (see {@link TYPESCRIPT_SUFFIX}).
+ */
+const MODULE_FILE = /\.([cm][jt]s|jsx?|tsx|json)$/;
 
 /**
  * The configuration files of a TypeScript project, whose compiler options the templates are checked with.
@@ -145,7 +156,7 @@ export class XaendarLanguageServer {
   private _watchesRelativePatterns = false;
   /**
    * Whether the client watches the files the server asks for: without it the components of a template are read again each
-   * time it is validated (see {@link _indexComponentsOf}).
+   * time it is validated (see {@link _indexComponentsOf}), and the modules it misses are looked for again.
    */
   private _watchesFiles = false;
   /**
@@ -321,11 +332,12 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Applies the changes of the TypeScript files watched by the client to the templates depending on them, the changes
-   * of a `xaendar.json` or of a `tsconfig.json` to every open template, the folders created and deleted to the index,
-   * and the changes of the other files, the templates and the stylesheets a decorator can lead to, to every open
-   * component file, and the ones of a template to the open templates whose analysis reads it. A stylesheet of a project with
-   * design tokens can declare a name any of its open documents reads.
+   * Applies the changes of the TypeScript files watched by the client to the templates depending on them (a file created to
+   * every open template: any may have been waiting for it), the changes of a `xaendar.json` or of a `tsconfig.json` to every
+   * open template, the folders created and deleted to the index, and the changes of the other files, the templates and the
+   * stylesheets a decorator can lead to, to every open component file, and the ones of a template to the open templates
+   * whose analysis reads it. A stylesheet of a project with design tokens can declare a name any of its open documents
+   * reads.
    *
    * @param params - The changes.
    */
@@ -347,6 +359,7 @@ export class XaendarLanguageServer {
       // The dependencies providing the compiler extensions, and the modules of the extensions
       if (PACKAGE_FILE.test(basename(fileName)) || this._projects.watches(fileName)) {
         this._dropExtensions();
+        resolveModulesAgain();
         // A package installed can hold stylesheets of the tokens
         this._tokens.invalidate();
         this._scheduleOpenStylesheetsValidation();
@@ -386,6 +399,9 @@ export class XaendarLanguageServer {
       }
 
       await this._onTypeScriptFileChanged(fileName);
+      if (type === FileChangeType.Created) {
+        this._onModulesCreated();
+      }
     }
   }
 
@@ -651,10 +667,17 @@ export class XaendarLanguageServer {
 
     this._analyses.set(uri, { version, result });
 
+    let problems = getTemplateDiagnostics(result, this._reportExtensionError);
+    if (problems.length && !this._watchesFiles) {
+      // The module they miss may have been created or installed since, which this client does not report
+      resolveModulesAgain();
+      problems = getTemplateDiagnostics(result, this._reportExtensionError);
+    }
+
     await this._connection.sendDiagnostics({
       uri,
       version,
-      diagnostics: getTemplateDiagnostics(result, this._reportExtensionError).map(({ span, message, category, code, unnecessary }) => {
+      diagnostics: problems.map(({ span, message, category, code, unnecessary }) => {
         const diagnostic: Diagnostic = { range: toRange(document, span), message, severity: toSeverity(category), code, source: 'xaendar' };
         if (unnecessary) {
           // The editor fades what the template doesn't need, like the unused imports of a TypeScript file
@@ -894,11 +917,21 @@ export class XaendarLanguageServer {
   }
 
   /**
+   * Validates the open templates again when modules were created or installed: any of them may import one, itself or through
+   * its component, and none lists among its `dependencies` a module that was found nowhere.
+   */
+  private _onModulesCreated(): void {
+    resolveModulesAgain();
+    this._scheduleOpenTemplatesValidation();
+  }
+
+  /**
    * Applies to the index a folder created or deleted, a move or a rename being both: the client reports the folder alone,
-   * not the files it holds. The other files reported change nothing, and so do the folders the index leaves out, such as
-   * `node_modules` and the hidden ones.
+   * not the files it holds. The folder of a package only holds modules to import, as a module that is no TypeScript file
+   * (`.js`, `.tsx`) is one. The other files reported change nothing, and so does what else the index leaves out, such as
+   * the hidden folders.
    *
-   * @param path - The path of the folder.
+   * @param path - The path of the folder, or of a file that is no TypeScript file.
    * @param type - The change.
    */
   private async _onFolderChanged(path: string, type: FileChangeType): Promise<void> {
@@ -906,9 +939,17 @@ export class XaendarLanguageServer {
       if (this._registry.removeFolder(path)) {
         this._scheduleOpenTemplatesValidation();
       }
-    } else if (type === FileChangeType.Created && this._isIndexed(path) && await isDirectory(path)) {
-      await this._registry.indexFolder(path);
-      this._scheduleOpenTemplatesValidation();
+    } else if (type === FileChangeType.Created && PACKAGE_FOLDER.test(path)) {
+      this._onModulesCreated();
+    } else if (type === FileChangeType.Created && this._isIndexed(path)) {
+      const isFolder = await isDirectory(path);
+      if (isFolder) {
+        await this._registry.indexFolder(path);
+      }
+
+      if (isFolder || MODULE_FILE.test(path)) {
+        this._onModulesCreated();
+      }
     }
   }
 

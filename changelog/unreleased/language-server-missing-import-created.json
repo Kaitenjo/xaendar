@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server",
+    "language-core",
+    "claude-plugin"
+  ],
+  "en": "In the editor, the error `Cannot find module` of an open template disappears as soon as the missing file is created or the missing package is installed, instead of staying until the template was edited. In the Claude plugin it disappears at the next change of the template, also when the missing module is imported by the component.",
+  "it": "Nell'editor, l'errore `Cannot find module` di un template aperto sparisce appena il file mancante viene creato o il pacchetto mancante viene installato, invece di restare finché non si modificava il template. Nel plugin di Claude sparisce alla modifica successiva del template, anche quando il modulo mancante è importato dal componente."
+}

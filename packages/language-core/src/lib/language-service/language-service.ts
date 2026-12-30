@@ -124,6 +124,11 @@ export class ProjectLanguageService {
    */
   private readonly _importVersions = new Map<string, number>();
   /**
+   * Whether the imports of every file are resolved again by the next Program (see {@link resolveModulesAgain}), then by
+   * the one being built.
+   */
+  private _resolvesModulesAgain: 'next' | 'now' | undefined;
+  /**
    * Real project files known to the Program, populated as the components are
    * processed (see `registerRealFile`).
    */
@@ -236,6 +241,17 @@ export class ProjectLanguageService {
   }
 
   /**
+   * Makes the next Program resolve the imports of every file again, also of the ones that did not change: TypeScript
+   * otherwise keeps the import of a module found nowhere until the file importing it changes, though the module was created
+   * or installed meanwhile. For the editor, whose files are read again at each request; the build tools report the
+   * changes with {@link invalidateRealFiles}.
+   */
+  public resolveModulesAgain(): void {
+    this._resolvesModulesAgain = 'next';
+    this._version++;
+  }
+
+  /**
    * Registers a real project file as a root file for the Program, so the
    * LanguageService's module resolver can find it when a virtual shim
    * imports the corresponding component class.
@@ -309,8 +325,8 @@ export class ProjectLanguageService {
    * @returns The host.
    */
   private _createHost(): LanguageServiceHost {
-    // TypeScript declares `getModuleResolutionCache` on the host of a Program alone, and reads it from this one too
-    const host: LanguageServiceHost & Pick<CompilerHost, 'getModuleResolutionCache'> = {
+    // TypeScript declares these two on the host of a Program alone, and reads them from this one too
+    const host: LanguageServiceHost & Pick<CompilerHost, 'getModuleResolutionCache' | 'hasInvalidatedResolutions'> = {
       getProjectVersion: () => {
         this._readAgain();
         return `${this._version}-${lastEntryVersion}`;
@@ -318,6 +334,7 @@ export class ProjectLanguageService {
       getScriptFileNames: () => {
         // Asked for to build a Program, which the shims removed until now are not part of
         this._removedVirtualFiles.clear();
+        this._resolvesModulesAgain = this._resolvesModulesAgain === 'next' ? 'now' : undefined;
         return [
           ...new Set([...this._projectFileNames, ...this._realFiles]),
           ...[...this._virtualFiles.keys()].sort(),
@@ -339,6 +356,7 @@ export class ProjectLanguageService {
       directoryExists: directoryName => this._directoryExists(directoryName),
       getDirectories: sys.getDirectories,
       realpath: sys.realpath,
+      hasInvalidatedResolutions: () => this._resolvesModulesAgain === 'now',
     };
 
     if (this._cachesRealFiles) {
@@ -528,6 +546,17 @@ export function disposeProjectLanguageServices(): void {
   }
 
   projectLanguageServices.clear();
+}
+
+/**
+ * Makes every project resolve the imports of its files again (see {@link ProjectLanguageService.resolveModulesAgain}): for the
+ * language server, told that a module was created or a package installed.
+ */
+export function resolveModulesAgain(): void {
+  defaultProjectLanguageService.resolveModulesAgain();
+  for (const instance of projectLanguageServices.values()) {
+    instance.resolveModulesAgain();
+  }
 }
 
 /**

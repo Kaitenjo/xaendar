@@ -1,5 +1,5 @@
 import { createRegistry } from '@xaendar/compiler';
-import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
+import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -59,7 +59,8 @@ vi.mock('@xaendar/language-core', async importOriginal => ({
   getTemplateFormatting: vi.fn(() => undefined),
   organizeTemplateImports: vi.fn(() => undefined),
   removeTemplateImport: vi.fn(() => undefined),
-  disposeProjectLanguageServices: vi.fn()
+  disposeProjectLanguageServices: vi.fn(),
+  resolveModulesAgain: vi.fn()
 }));
 
 const TEMPLATE_URI = 'file:///src/app.xd.component.html';
@@ -130,6 +131,7 @@ beforeEach(() => {
   vi.mocked(getTemplateExpressionCompletions).mockResolvedValue(undefined);
   vi.mocked(getTemplateKeywordCompletions).mockReturnValue(undefined);
   vi.mocked(getTemplateAttributeValueCompletions).mockReturnValue(undefined);
+  vi.mocked(getTemplateDiagnostics).mockReturnValue([]);
 });
 
 afterEach(() => {
@@ -401,6 +403,26 @@ describe('XaendarLanguageServer', () => {
       expect(registry.indexFolder).toHaveBeenCalledTimes(2);
     });
 
+    it.each([
+      { watches: false, message: 'found' },
+      { watches: true, message: 'missing' }
+    ])('looks again for the modules created or installed since when the template has a problem, only for a client that reports none: $watches', async ({ watches, message }) => {
+      const document = template();
+      const { server, connection } = setup(document);
+      server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: watches } } } } as never);
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+      await server.validate(TEMPLATE_URI);
+      expect(resolveModulesAgain).not.toHaveBeenCalled();
+
+      const problem = (text: string) => [{ span: { start: 0, end: 1 }, message: text, category: DiagnosticCategory.Error }];
+      vi.mocked(getTemplateDiagnostics).mockReturnValue(problem('missing'));
+      vi.mocked(resolveModulesAgain).mockImplementationOnce(() => void vi.mocked(getTemplateDiagnostics).mockReturnValue(problem('found')));
+      await server.validate(TEMPLATE_URI);
+
+      expect(connection.sendDiagnostics).toHaveBeenLastCalledWith(expect.objectContaining({ diagnostics: [expect.objectContaining({ message })] }));
+      vi.mocked(resolveModulesAgain).mockReset();
+    });
+
     it('leaves the index alone when the client watches the files', async () => {
       const document = template();
       const { server } = setup(document);
@@ -564,6 +586,24 @@ describe('XaendarLanguageServer', () => {
       expect(invalidateTemplateMetadata).toHaveBeenCalledWith(pathOf('file:///src/base.ts'));
     });
 
+    it('validates every open template again when a TypeScript file is created: the ones importing it found nothing until then', async () => {
+      const document = template('@import { Child } from \'./child.xd.component\'');
+      const { server } = setup(document);
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+      await server.validate(TEMPLATE_URI);
+      vi.mocked(analyzeTemplate).mockClear();
+
+      const uri = 'file:///src/child.xd.component.ts';
+      await server.onDidChangeWatchedFiles({ changes: [{ uri, type: FileChangeType.Changed }] });
+      await vi.runAllTimersAsync();
+      expect(analyzeTemplate).not.toHaveBeenCalled();
+
+      await server.onDidChangeWatchedFiles({ changes: [{ uri, type: FileChangeType.Created }] });
+      await vi.runAllTimersAsync();
+      expect(resolveModulesAgain).toHaveBeenCalledOnce();
+      expect(analyzeTemplate).toHaveBeenCalledOnce();
+    });
+
     it.each(['tsconfig.json', 'tsconfig.app.json', 'jsconfig.json'])('analyzes every open template again when a %s changes, also for its hover', async name => {
       const document = template();
       const { server } = setup(document, TextDocument.create(COMPONENT_URI, 'typescript', 1, ''));
@@ -609,7 +649,7 @@ describe('XaendarLanguageServer', () => {
         expect(getComponentDiagnostics).toHaveBeenCalledOnce();
       });
 
-      it.each(['node_modules/lib', '.git/refs', 'dist/app', 'src/readme.md', 'src/missing'])('leaves out %s, which the index doesn\'t cover or is no folder', async path => {
+      it.each(['.git/refs', 'node_modules/@acme/lib/src', 'dist/app.js', 'dist/app', 'src/readme.md', 'src/missing'])('leaves out %s, which the index doesn\'t cover or is no folder', async path => {
         const { server } = setup(template());
         server.onInitialize({ workspaceFolders: [{ uri: URI.file(root).toString(), name: 'root' }] } as never);
 
@@ -618,6 +658,19 @@ describe('XaendarLanguageServer', () => {
 
         expect(registry.indexFolder).not.toHaveBeenCalled();
         expect(analyzeTemplate).not.toHaveBeenCalled();
+      });
+
+      it.each(['node_modules', 'node_modules/lib', 'node_modules/@acme', 'node_modules/@acme/lib', 'src/helpers.js', 'src/helpers.mts', 'src/data.json'])('checks the open templates again when %s is created, whose modules they may import, indexing nothing of it', async path => {
+        const { server } = setup(template());
+        vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+        server.onInitialize({ workspaceFolders: [{ uri: URI.file(root).toString(), name: 'root' }] } as never);
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf(path), type: FileChangeType.Created }] });
+        await vi.runAllTimersAsync();
+
+        expect(registry.indexFolder).not.toHaveBeenCalled();
+        expect(resolveModulesAgain).toHaveBeenCalledOnce();
+        expect(analyzeTemplate).toHaveBeenCalledOnce();
       });
 
       it('removes the components of a folder deleted, moved or renamed, validating the open templates only if it held some', async () => {
@@ -1308,6 +1361,8 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
 
       await server.onDidChangeWatchedFiles({ changes: [{ uri, type: FileChangeType.Changed }] });
       expect(projects.invalidate).toHaveBeenCalledOnce();
+      // A package may have been installed, whose modules the open files import
+      expect(resolveModulesAgain).toHaveBeenCalledTimes(uri.endsWith('xaendar.json') ? 0 : 1);
       await vi.runAllTimersAsync();
 
       // The analysis made with the former extensions is not served again

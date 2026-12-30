@@ -1,6 +1,7 @@
 import { statSync } from 'node:fs';
 import { posix } from 'node:path';
 import { type CompilerOptions, ModuleKind, ModuleResolutionKind, resolveModuleName, sys } from 'typescript';
+import { readDocumentOverlay } from '../../language-service/language-service';
 import type { ResolvedModule } from '../../types/resolved-module.type';
 import { normalizeFileName, resolvePosixPath, toPosixPath } from '../path/path.utils';
 
@@ -26,7 +27,7 @@ export function resolveModule(baseDir: string, modulePath: string, compilerOptio
     return fileName ? { fileName, external: false } : undefined;
   }
 
-  const { resolvedModule } = resolveModuleName(modulePath, resolvePosixPath(baseDir, '__template__.ts'), compilerOptions, sys);
+  const { resolvedModule } = resolveModuleName(modulePath, resolvePosixPath(baseDir, '__template__.ts'), compilerOptions, { ...sys, fileExists: fileName => isOpen(fileName) || sys.fileExists(fileName) });
   return resolvedModule && { fileName: toPosixPath(resolvedModule.resolvedFileName), external: !!resolvedModule.isExternalLibraryImport };
 }
 
@@ -71,5 +72,16 @@ export function toModulePath(baseDir: string, fileName: string): string {
 function resolveRelativePath(baseDir: string, modulePath: string): string | undefined {
   const resolvedPath = resolvePosixPath(baseDir, modulePath);
   const candidates = [resolvedPath, `${resolvedPath}.ts`, `${resolvedPath}/index.ts`];
-  return candidates.find(candidate => statSync(candidate, { throwIfNoEntry: false })?.isFile());
+  return candidates.find(candidate => isOpen(candidate) || statSync(candidate, { throwIfNoEntry: false })?.isFile());
+}
+
+/**
+ * Tells whether a file is open in an editor: it can be imported even when it is not on disk (deleted while its text is not
+ * saved), as the LanguageService of the project reads it.
+ *
+ * @param fileName - The path of the file.
+ * @returns `true` if it is open.
+ */
+function isOpen(fileName: string): boolean {
+  return readDocumentOverlay(fileName) !== undefined;
 }

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { removeDocumentOverlay, setDocumentOverlay } from '../../language-service/language-service';
 import { loadTsConfig } from '../compiler-options/compiler-options.utils';
 import { resolvePosixPath } from '../path/path.utils';
 import { resolveModule, resolveModulePath, toModulePath } from './module-path.utils';
@@ -42,6 +43,16 @@ describe('resolveModulePath()', () => {
 
     expect(resolveModulePath('/src', './button')).toBe(`${resolvedPath}/index.ts`);
     expect(statSync).toHaveBeenCalledWith(resolvedPath, { throwIfNoEntry: false });
+  });
+
+  it('finds a file open in the editor that is no longer on disk', () => {
+    files();
+    setDocumentOverlay(`${resolvedPath}.ts`, 'export class Button {}');
+
+    expect(resolveModulePath('/src', './button')).toBe(`${resolvedPath}.ts`);
+
+    removeDocumentOverlay(`${resolvedPath}.ts`);
+    expect(resolveModulePath('/src', './button')).toBeUndefined();
   });
 
   it('returns undefined when no candidate path exists', () => {

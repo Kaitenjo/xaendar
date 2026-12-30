@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createFixtureProject } from '../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../types/fixture-project.type';
 import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
-import { disposeProjectLanguageServices, getProjectLanguageService, type ProjectLanguageService } from './language-service';
+import { startDiskReads } from '../utils/disk-reads/disk-reads.utils';
+import { disposeProjectLanguageServices, getProjectLanguageService, type ProjectLanguageService, resolveModulesAgain } from './language-service';
 
 const TIMEOUT = 60_000;
 let project: FixtureProject;
@@ -36,7 +37,6 @@ beforeEach(() => {
   project.write('tsconfig.json', JSON.stringify({ compilerOptions: { strict: true, module: 'esnext', moduleResolution: 'bundler', noEmit: true, types: [], lib: ['es2022'] }, include: ['src/main.ts'] }));
   project.write('src/main.ts', 'export {};\n');
   service = getProjectLanguageService(project.path('tsconfig.json'));
-  service.cacheRealFiles();
 });
 
 afterEach(() => {
@@ -45,6 +45,10 @@ afterEach(() => {
 });
 
 describe('ProjectLanguageService with the real files cached', () => {
+  beforeEach(() => {
+    service.cacheRealFiles();
+  });
+
   it('finds a module created after a shim importing it was checked, whether or not the shim is written again', () => {
     const shim = 'import { format } from \'./format\';\nexport const text: string = format(1);\n';
     compile(shim);
@@ -85,5 +89,23 @@ describe('ProjectLanguageService with the real files cached', () => {
 
     expect(again.program).toBe(program);
     expect(again.errors).toEqual(errors);
+  }, TIMEOUT);
+});
+
+describe('resolveModulesAgain()', () => {
+  it('finds the package installed after a file importing it was checked, resolving the modules again once', () => {
+    compile('import { size } from \'plain\';\nexport const text: string = size;\n');
+    expect(check().errors).toEqual([expect.stringContaining('Cannot find module \'plain\'')]);
+
+    project.write('node_modules/plain/index.d.ts', 'export declare const size: number;\n');
+    startDiskReads();
+    expect(check().errors).toEqual([expect.stringContaining('Cannot find module \'plain\'')]);
+
+    resolveModulesAgain();
+    const { program, errors } = check();
+    expect(errors).toEqual(['Type \'number\' is not assignable to type \'string\'.']);
+
+    startDiskReads();
+    expect(check().program).toBe(program);
   }, TIMEOUT);
 });
