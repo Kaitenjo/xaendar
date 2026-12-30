@@ -71,6 +71,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
   const owner = options?.owner;
   const parse = options?.parse;
   const transfer = options?.transfer;
+  const defaultValue = options?.defaultValue;
   const name = options?.key;
   // A value `parse` reads is never the one another resource takes from the JSON of the same request
   const mark = name ?? (parse ? 'parsed' : undefined);
@@ -98,7 +99,12 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
         throw new HttpError(response);
       }
 
-      return await (parse ? parse(response) : readJson(response) as Promise<Value>);
+      if (parse) {
+        return await parse(response);
+      }
+
+      const value = await readJson(response);
+      return (value === undefined ? defaultValue : value) as Value;
     } catch (error) {
       if (SERVER) {
         TRANSFERABLE.set(params, () => false);
@@ -115,7 +121,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 
       throw error;
     }
-  }, { owner, defaultValue: options?.defaultValue, equals: sameRequest, stream: options?.stream, key: transfer ?? (!parse || name !== undefined) ? params => keyOf(params, mark) : undefined });
+  }, { owner, defaultValue, equals: sameRequest, stream: options?.stream, key: transfer ?? (!parse || name !== undefined) ? params => keyOf(params, mark) : undefined });
 }
 
 /**

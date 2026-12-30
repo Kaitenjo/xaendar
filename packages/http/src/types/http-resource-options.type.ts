@@ -13,12 +13,13 @@ export type HttpResourceOptions<Value> = {
    */
   readonly owner?: EffectOwner;
   /**
-   * The value while the resource has none, as for `resource()`.
+   * The value while the resource has none, as for `resource()`, and the one an empty body gives (a `204`) without
+   * `parse`. A `null` the API answers stays `null`.
    */
   readonly defaultValue?: NoInfer<Value>;
   /**
    * Reads the value from a response whose status is in 200-299 (a status out of it is an `HttpError`): JSON by default,
-   * an empty body giving `undefined`. Give it to read text, a `Blob`, or to check the JSON (a schema).
+   * an empty body giving the `defaultValue`. Give it to read text, a `Blob`, or to check the JSON (a schema).
    */
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   /**

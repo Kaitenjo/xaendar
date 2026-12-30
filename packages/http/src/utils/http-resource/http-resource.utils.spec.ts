@@ -174,6 +174,16 @@ describe('httpResource', () => {
     expect(parsedMissing.status()).toBe('error');
   });
 
+  it('gives the default value for an empty body, undefined without one, and keeps a null of the API', async () => {
+    answer = request => request.url.endsWith('/none') ? new Response(null, { status: 204 }) : new Response(request.url.endsWith('/empty') ? '' : 'null');
+    const owner = ownerOf(documentOf());
+    const items = ['none', 'empty', 'null'].map(url => httpResource<number[] | null>(() => url, { owner, defaultValue: [1] }));
+    const without = httpResource(() => 'none', { owner });
+    await settle();
+    expect(items.map(item => [item.status(), item()])).toEqual([['resolved', [1]], ['resolved', [1]], ['resolved', null]]);
+    expect([without.status(), without()]).toEqual(['resolved', undefined]);
+  });
+
   it('aborts the request it no longer needs', async () => {
     let resolve!: (response: Response) => void;
     answer = () => new Promise(settled => {
