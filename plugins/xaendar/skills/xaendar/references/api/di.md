@@ -63,7 +63,7 @@ class DIToken<Value, Multi extends boolean = false> {
 }
 ```
 
-The token of a value that is not an instance of its own class: a configuration, a signal, an interface. Compared by identity. With `factory`, the root creates the value where nobody gives the token.
+The token of a value that is not an instance of its own class: a configuration, a signal, an interface. Compared by identity. Declare it in a file of its own (`product-id.token.ts`), never in the file of a component: the component imports the children of its template, and a child importing the token back is evaluated before it exists. With `factory`, the root creates the value where nobody gives the token.
 
 Multiple tokens have an array type and say it twice (no partial type inference): `new DIToken<readonly Validator[], true>('VALIDATORS', { multi: true })`. Each provider gives one element (typed as the element), the injection gives the frozen array of the elements of the closest node giving the token, in provider order. A non-multiple array token can also be given element by element with `multi: true` on each provider (`{ token: TAGS, value: 'news', multi: true }`), or whole (`value: ['news']`). At one node (or the root) the providers of a token give all elements or all the whole value: mixing throws a `TypeError`.
 

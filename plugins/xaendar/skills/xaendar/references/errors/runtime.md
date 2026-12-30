@@ -191,6 +191,16 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** The providers given to `createInjector` of `@xaendar/di` hold a `provideInitializer(…)` (the types refuse it too; a cast or plain JavaScript reaches the check). An injector out of the DOM is never connected, so it would never call it; checked in production too (`createInjector(): initializers refused`), since an initializer ignored would leave what it sets up undone.
 - **Fix:** Call the set-up yourself once the injector is created (`inject(injector, Store).restore()`), or move the initializer to the `@Provide` of a class or to `provideRoot`.
 
+### `TypeError: The provider of DIToken(API_URL) is { token, useValue }: give it one of value, class, factory and existing, the last three not undefined`
+
+- **Cause:** In development, a list of providers of `@xaendar/di` holds an object giving its value in no way, or in two (the types refuse it too): `useValue` as in Angular, `value` and `factory` together, a `class`, `factory` or `existing` which is `undefined`. A build for production checks nothing: the injection gives `undefined`, or the value of one of the two.
+- **Fix:** Keep one field: `{ token: API_URL, value: '/api' }`. An `undefined` class or `existing` comes from two modules importing each other: move the one injected to a module of its own.
+
+### `TypeError: @Inject is given no token: it comes from a module not evaluated yet, when two modules import each other, …`, `TypeError: A provider has no token: { token, value }. …`
+
+- **Cause:** In development, the token given to `@Inject`, or the one of a provider of `@xaendar/di`, is `undefined`: the file of a component exports the token, and a child of its template imports it back, so the child is evaluated before the token exists. With `xd start` the same mistake may show as `ReferenceError: Cannot access 'PRODUCT_ID' before initialization`.
+- **Fix:** Declare the token in a file of its own (`product-id.token.ts`), which both import.
+
 ### `<x-counter> injected CartService before <x-page>, which provides it, was defined: it did not get its value, and keeps the one found further up, or none` (warning)
 
 - **Cause:** In development, `inject`/`@Inject` of `@xaendar/di` looked the token up while an ancestor written in the HTML of the page, whose class provides it, was not defined yet: the value came from further up (the root), or the injection was optional. ES modules define the inner element first when the module of the ancestor imports it.

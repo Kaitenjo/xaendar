@@ -2129,7 +2129,8 @@
         },
         "owner": {
           "title": "L’elemento che dà il valore",
-          "p1": "Una factory riceve il nodo che dà il valore: l’elemento che dichiara il provider, o il documento alla radice. Dichiarata una volta per la classe, prende il valore dall’elemento, un input ad esempio, che gli elementi sotto di lui poi iniettano."
+          "p1": "Una factory riceve il nodo che dà il valore: l’elemento che dichiara il provider, o il documento alla radice. Dichiarata una volta per la classe, prende il valore dall’elemento, un input ad esempio, che gli elementi sotto di lui poi iniettano.",
+          "p2": "Dichiara il token in un file suo, mai in quello del componente: un componente importa i componenti del suo template, quindi un figlio che importasse il token da lui verrebbe valutato prima che il token esista."
         },
         "existing": {
           "title": "Un’istanza sotto due token",
@@ -2160,7 +2161,7 @@
         },
         "diToken": {
           "title": "DIToken",
-          "p1": "Un valore che non è l’istanza di una classe propria, una configurazione, una funzione, un signal, viene iniettato da un <a href=\"/it/reference/api/di/DIToken\"><code>DIToken</code></a>. Il suo parametro di tipo tipizza il valore; la sua descrizione lo nomina negli errori, <code>DIToken(API_URL)</code>. I token si distinguono per identità, non per descrizione: crea ognuno una volta, in un modulo che i provider e le iniezioni importano.",
+          "p1": "Un valore che non è l’istanza di una classe propria, una configurazione, una funzione, un signal, viene iniettato da un <a href=\"/it/reference/api/di/DIToken\"><code>DIToken</code></a>. Il suo parametro di tipo tipizza il valore; la sua descrizione lo nomina negli errori, <code>DIToken(API_URL)</code>. I token si distinguono per identità, non per descrizione: crea ognuno una volta, in un modulo suo che i provider e le iniezioni importano, mai nel file di un componente, che i suoi figli importerebbero a loro volta.",
           "p2": "Con una <code>factory</code>, la radice crea il valore quando nessun nodo e nessun provider di <a href=\"/it/reference/api/di/provideRoot\"><code>provideRoot</code></a> dà il token: una volta per documento, la prima volta che viene iniettato. La factory riceve il documento e può chiamare <code>inject()</code>. È ciò che <code>@ProvideIn('root')</code> è per una classe."
         },
         "multiple": {

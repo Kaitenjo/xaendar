@@ -97,15 +97,30 @@ export const SHOP_PAGE_TEMPLATE: SourceFile = {
 };
 
 /**
+ * The snippet `product-id.token.ts`, shown by the API reference of di: a module of its own, since the component imports
+ * the children of its template, which import the token.
+ */
+export const PRODUCT_ID: SourceFile = {
+  name: 'product-id.token.ts',
+  lang: 'ts',
+  code: `import type { InputSignal } from '@xaendar/core';
+import { DIToken } from '@xaendar/di';
+
+/**
+ * In a file of its own: the card imports the components of its template, which import the token.
+ */
+export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');`
+};
+
+/**
  * The snippet `product-card.xd.component.ts`, shown by the API reference of di.
  */
 export const PRODUCT_CARD: SourceFile = {
   name: 'product-card.xd.component.ts',
   lang: 'ts',
   code: `import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
-import { DIToken, Provide } from '@xaendar/di';
-
-export const PRODUCT_ID = new DIToken<InputSignal<string>>('PRODUCT_ID');
+import { Provide } from '@xaendar/di';
+import { PRODUCT_ID } from './product-id.token';
 
 @Provide([
   // Declared once for the class: the factory receives the element giving the value

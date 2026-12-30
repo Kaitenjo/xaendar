@@ -2129,7 +2129,8 @@
         },
         "owner": {
           "title": "The element giving the value",
-          "p1": "A factory receives the node giving the value: the element declaring the provider, or the document at the root. Declared once for the class, it takes the value from the element, an input for instance, which the elements below it then inject."
+          "p1": "A factory receives the node giving the value: the element declaring the provider, or the document at the root. Declared once for the class, it takes the value from the element, an input for instance, which the elements below it then inject.",
+          "p2": "Declare the token in a file of its own, never in the one of the component: a component imports the components of its template, so a child importing the token from it would be evaluated before the token exists."
         },
         "existing": {
           "title": "One instance under two tokens",
@@ -2160,7 +2161,7 @@
         },
         "diToken": {
           "title": "DIToken",
-          "p1": "A value that is not the instance of a class of its own, a configuration, a function, a signal, is injected by a <a href=\"/en/reference/api/di/DIToken\"><code>DIToken</code></a>. Its type parameter types the value; its description names it in the errors, <code>DIToken(API_URL)</code>. Tokens are told apart by identity, not by description: create each one once, in a module the providers and the injections import.",
+          "p1": "A value that is not the instance of a class of its own, a configuration, a function, a signal, is injected by a <a href=\"/en/reference/api/di/DIToken\"><code>DIToken</code></a>. Its type parameter types the value; its description names it in the errors, <code>DIToken(API_URL)</code>. Tokens are told apart by identity, not by description: create each one once, in a module of its own that the providers and the injections import, never in the file of a component, whose children would import it back.",
           "p2": "With a <code>factory</code>, the root creates the value when no node and no provider of <a href=\"/en/reference/api/di/provideRoot\"><code>provideRoot</code></a> gives the token: once per document, the first time it is injected. The factory receives the document and can call <code>inject()</code>. It is what <code>@ProvideIn('root')</code> is for a class."
         },
         "multiple": {

@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, INJECTOR_TEST, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, OPEN_DIALOG, PLAIN_ELEMENT, PRODUCT_CARD, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS, WAIT_FOR_INITIALIZERS } from './di.snippets';
+import { CART_BADGE, CART_BADGE_TEMPLATE, CART_SERVICE, DISPOSE, ELEMENT_INITIALIZER, INJECT_OPTIONS, INJECTOR_TEST, LATE_ANCESTOR, MAIN, MERGE_ACTIONS, MULTIPLE, OPEN_DIALOG, PLAIN_ELEMENT, PRODUCT_CARD, PRODUCT_ID, ROOT_INITIALIZERS, SHOP_PAGE, SHOP_PAGE_TEMPLATE, TEST_ROOT, TOKENS, WAIT_FOR_INITIALIZERS } from './di.snippets';
 
 /**
  * The symbols of `@xaendar/di`.
@@ -20,7 +20,7 @@ export const DI_API: ApiPackage = {
       ],
       usage: [
         { key: 'declaring', snippets: [SHOP_PAGE, SHOP_PAGE_TEMPLATE] },
-        { key: 'element', snippets: [PRODUCT_CARD] },
+        { key: 'element', snippets: [PRODUCT_ID, PRODUCT_CARD] },
         { key: 'waiting', snippets: [WAIT_FOR_INITIALIZERS] },
         { key: 'withoutDecorators', snippets: [PLAIN_ELEMENT] }
       ],

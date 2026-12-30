@@ -101,6 +101,10 @@ describe('Inject', () => {
     expect(url.read(badge)).toBeUndefined();
   });
 
+  it('throws at the declaration for a token of a module not evaluated yet', () => {
+    expect(() => Inject(undefined as never)).toThrow(new TypeError('@Inject is given no token: it comes from a module not evaluated yet, when two modules import each other, as the one of a component and the one of a child of its template. Declare the token in a module of its own'));
+  });
+
   it('types the value as always there only when no option may leave it out', () => {
     const standalone = document.body.isConnected;
     const { badge } = connect([]);

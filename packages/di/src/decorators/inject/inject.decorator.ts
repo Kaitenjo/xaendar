@@ -3,6 +3,7 @@ import type { InjectOptions } from '../../types/inject-options.type';
 import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { Token } from '../../types/token.type';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { holdsForgotten, injectInto, isForgotten, MERGE, toFlags } from '../../utils/injector/injector.utils';
 
 /**
@@ -90,6 +91,10 @@ export function Inject<Value, Class extends Node = Node>(token: Token<Value>, op
  */
 export function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: OptionalInjectOptions): AccessorDecorator<Class, Value | undefined>;
 export function Inject<Value, Class extends Node>(token: Token<Value>, options?: InjectOptions): AccessorDecorator<Class, Value> {
+  if (DEV_MODE && !token) {
+    throw new TypeError('@Inject is given no token: it comes from a module not evaluated yet, when two modules import each other, as the one of a component and the one of a child of its template. Declare the token in a module of its own');
+  }
+
   const flags = toFlags(options);
   // A merged array is made anew by each lookup: the values it holds tell whether one was disposed of
   const forgotten = (flags & MERGE ? holdsForgotten : isForgotten) as (value: unknown) => boolean;

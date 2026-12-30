@@ -1,7 +1,7 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
-@import { CART_SERVICE, OPEN_DIALOG, PRODUCT_CARD, SHOP_PAGE } from '../../reference/api/packages/di.snippets.ts'
+@import { CART_SERVICE, OPEN_DIALOG, PRODUCT_CARD, PRODUCT_ID, SHOP_PAGE } from '../../reference/api/packages/di.snippets.ts'
 @import { EXISTING, VALUE_OR_FACTORY } from './providers.snippets.ts'
 
 <span class="eyebrow">
@@ -90,6 +90,8 @@
   { t(i18n.translations(), 'pages.dependencyInjection.providers.owner.title') }
 </h2>
 <p @@htmlTranslation(key="pages.dependencyInjection.providers.owner.p1") />
+<p @@htmlTranslation(key="pages.dependencyInjection.providers.owner.p2") />
+<docs-code snippet="{PRODUCT_ID}" />
 <docs-code snippet="{PRODUCT_CARD}" />
 
 <h2>
