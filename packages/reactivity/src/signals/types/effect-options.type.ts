@@ -5,7 +5,8 @@ import { NoArgsVoidFunction } from '@xaendar/types';
  */
 export type EffectOptions = {
   /**
-   * Called once, when the effect is disposed, before it stops watching its dependencies.
+   * Called once, when the effect is disposed, before it stops watching its dependencies: not when the component of the
+   * effect is suspended, removed by code with the DOM APIs, whose `onDisconnect` runs instead.
    */
   onCleanup?: NoArgsVoidFunction;
   /**

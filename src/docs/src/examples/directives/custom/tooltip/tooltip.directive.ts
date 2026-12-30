@@ -60,6 +60,13 @@ export class TooltipDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
+   * Hides the tooltip while the component holding the element is out of the page, removed by code.
+   */
+  public onDisconnect(): void {
+    this._hide();
+  }
+
+  /**
    * Stops listening and removes the tooltip: it lives outside the element, so it would outlive it.
    */
   public onDestroy(): void {

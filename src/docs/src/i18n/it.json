@@ -436,7 +436,7 @@
           "title": "Observer",
           "p1": "<code>ResizeObserver</code>, <code>IntersectionObserver</code> e <code>MutationObserver</code> si collegano agli elementi del template in <code>afterRender</code> e si scollegano in <code>onDestroy</code>. Le loro callback scrivono signal, e il template fa il resto.",
           "example1": "Un riquadro che conosce la propria larghezza",
-          "p2": "I listener su <code>window</code> o <code>document</code> seguono la stessa regola: aggiungili in <code>onInit</code> e rimuovili in <code>onDestroy</code>, tramite un riferimento stabile. I listener sugli elementi del template non richiedono pulizia: se ne vanno con gli elementi."
+          "p2": "I listener su <code>window</code> o <code>document</code> sopravvivono all’elemento. <a href=\"/it/reference/api/core/HostListener\"><code>@HostListener('window:resize')</code></a> su un metodo li aggiunge e li rimuove da sé, e <a href=\"/it/reference/api/reactivity/fromEvent\"><code>fromEvent()</code></a> ne fa un signal. A mano, aggiungili in <code>onInit</code>, tramite un riferimento stabile, rimuovili in <code>onDisconnect</code> e in <code>onDestroy</code>, e aggiungili di nuovo in <code>onConnect</code>: un componente che il codice rimuove con le API del DOM viene <a href=\"/it/components/lifecycle\">sospeso</a>, senza il suo <code>onDestroy</code>, e il suo listener lo terrebbe in memoria e continuerebbe a rispondere. Lo stesso vale per un timer. I listener sugli elementi del template non richiedono pulizia: se ne vanno con gli elementi."
         },
         "customElementsFromOther": {
           "title": "Custom element di altre librerie",
@@ -466,7 +466,7 @@
           "td5": "Observer",
           "td6": "Collegali in <code>afterRender</code>, scollegali in <code>onDestroy</code>.",
           "td7": "Listener su <code>window</code> o <code>document</code>",
-          "td8": "Aggiungili in <code>onInit</code>, rimuovili in <code>onDestroy</code>.",
+          "td8": "<code>@HostListener('window:…')</code>, o <code>fromEvent()</code>. A mano: aggiungili in <code>onInit</code> e <code>onConnect</code>, rimuovili in <code>onDisconnect</code> e <code>onDestroy</code>.",
           "td9": "Custom element esterni",
           "td10": "Creali in <code>afterRender</code>, alimentali con un effect."
         }
@@ -1622,13 +1622,13 @@
           "title": "L’elemento, gli input e gli hook",
           "example1": "Un tooltip",
           "p1": "L’elemento è in <code>this.element</code>, tipizzato dall’argomento di <code>CustomDirective</code>. Gli input si dichiarano con <code>@Property</code> e si leggono come signal, quindi <code>this.effect</code> tiene allineato il testo del tooltip: passa sopra <strong>Save</strong>, cliccalo, e il tooltip cambia mentre è visibile.",
-          "p2": "<code>onInit</code> viene eseguito all’avvio della direttiva, <code>onDestroy</code> quando l’elemento lascia il template. Gli effect creati con <code>this.effect</code> vengono eliminati da soli, subito dopo <code>onDestroy</code>; il resto va annullato a mano. Questa direttiva aggiunge il tooltip al body, fuori dall’elemento, quindi lo rimuove in <code>onDestroy</code>: altrimenti un tooltip visibile mentre il suo elemento viene rimosso resterebbe sulla pagina."
+          "p2": "<code>onInit</code> viene eseguito all’avvio della direttiva, <code>onDestroy</code> quando l’elemento lascia il template. Gli effect creati con <code>this.effect</code> vengono eliminati da soli, subito dopo <code>onDestroy</code>; il resto va annullato a mano. Questa direttiva aggiunge il tooltip al body, fuori dall’elemento, quindi lo rimuove in <code>onDestroy</code>: altrimenti un tooltip visibile mentre il suo elemento viene rimosso resterebbe sulla pagina. Lo nasconde anche in <code>onDisconnect</code>, che viene eseguito al suo posto quando il codice rimuove con le API del DOM il componente che contiene l’elemento, che viene solo <a href=\"/it/components/lifecycle\">sospeso</a>."
         },
         "outputs": {
           "title": "Output",
           "p1": "Una direttiva dichiara gli output con <code>@Event</code>, come un componente. Non ha un elemento proprio: i suoi eventi vengono emessi sull’elemento a cui è applicata, e il template li ascolta tra le parentesi della direttiva.",
           "example1": "Chiudere un menu con un click fuori",
-          "p2": "La direttiva ascolta l’intero documento ed emette <code>outside</code> quando il puntatore viene premuto fuori dal suo elemento. Il controllo usa <code>composedPath()</code> invece di <code>target</code>: la pagina è fatta di shadow root, e il target di un evento visto dal documento è l’host più esterno, mai l’elemento al suo interno.",
+          "p2": "La direttiva ascolta l’intero documento con <code>@HostListener('document:pointerdown')</code>, che rimuove il listener insieme all’elemento, ed emette <code>outside</code> quando il puntatore viene premuto fuori dal suo elemento. Il controllo usa <code>composedPath()</code> invece di <code>target</code>: la pagina è fatta di shadow root, e il target di un evento visto dal documento è l’host più esterno, mai l’elemento al suo interno.",
           "example2": "Misurare un elemento",
           "p3": "Qui l’output porta un detail, e <code>$event</code> è il <code>CustomEvent</code> con la dimensione.",
           "p4": "Le parentesi accettano anche gli eventi nativi: vengono aggiunti all’elemento come se fossero scritti sul tag."
@@ -3659,7 +3659,7 @@
           "title": "Opzioni",
           "li1": "<code>onBeforeRun</code> viene chiamata prima di ogni esecuzione, la prima compresa.",
           "li2": "<code>onAfterRun</code> viene chiamata dopo ogni esecuzione, anche quando <code>fn</code> lancia un errore.",
-          "li3": "<code>onCleanup</code> viene chiamata una volta, quando l’effetto viene eliminato.",
+          "li3": "<code>onCleanup</code> viene chiamata una volta, quando l’effetto viene eliminato. Un componente che il codice rimuove con le API del DOM viene sospeso, non distrutto: i suoi effetti si fermano, ma <code>onCleanup</code> non viene chiamata. Ferma in <a href=\"/it/components/lifecycle\"><code>onDisconnect</code></a> ciò che nel frattempo non deve continuare, come un timer.",
           "example1": "Gli hook di un effetto"
         },
         "disposing": {

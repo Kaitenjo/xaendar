@@ -436,7 +436,7 @@
           "title": "Observers",
           "p1": "<code>ResizeObserver</code>, <code>IntersectionObserver</code> and <code>MutationObserver</code> connect to elements of the template in <code>afterRender</code> and disconnect in <code>onDestroy</code>. Their callbacks write signals, and the template does the rest.",
           "example1": "A box that knows its width",
-          "p2": "Listeners on <code>window</code> or <code>document</code> follow the same rule: add them in <code>onInit</code> and remove them in <code>onDestroy</code>, through a stable reference. Listeners on elements of the template need no cleanup: they go away with the elements."
+          "p2": "Listeners on <code>window</code> or <code>document</code> outlive the element. <a href=\"/en/reference/api/core/HostListener\"><code>@HostListener('window:resize')</code></a> on a method adds and removes them by itself, and <a href=\"/en/reference/api/reactivity/fromEvent\"><code>fromEvent()</code></a> turns one into a signal. By hand, add them in <code>onInit</code>, through a stable reference, remove them in <code>onDisconnect</code> and in <code>onDestroy</code>, and add them again in <code>onConnect</code>: a component code removes with the DOM APIs is <a href=\"/en/components/lifecycle\">suspended</a>, without its <code>onDestroy</code>, and its listener would keep it in memory and go on answering. The same holds for a timer. Listeners on elements of the template need no cleanup: they go away with the elements."
         },
         "customElementsFromOther": {
           "title": "Custom elements from other libraries",
@@ -466,7 +466,7 @@
           "td5": "Observers",
           "td6": "Connect in <code>afterRender</code>, disconnect in <code>onDestroy</code>.",
           "td7": "Listeners on <code>window</code> or <code>document</code>",
-          "td8": "Add in <code>onInit</code>, remove in <code>onDestroy</code>.",
+          "td8": "<code>@HostListener('window:…')</code>, or <code>fromEvent()</code>. By hand: add in <code>onInit</code> and <code>onConnect</code>, remove in <code>onDisconnect</code> and <code>onDestroy</code>.",
           "td9": "Foreign custom elements",
           "td10": "Create in <code>afterRender</code>, feed with an effect."
         }
@@ -1622,13 +1622,13 @@
           "title": "The element, the inputs and the hooks",
           "example1": "A tooltip",
           "p1": "The element is in <code>this.element</code>, typed by the argument of <code>CustomDirective</code>. The inputs are declared with <code>@Property</code> and read as signals, so <code>this.effect</code> keeps the text of the tooltip in sync: hover <strong>Save</strong>, click it, and the tooltip changes while it is shown.",
-          "p2": "<code>onInit</code> runs when the directive starts, <code>onDestroy</code> when the element leaves the template. The effects created with <code>this.effect</code> are disposed on their own, right after <code>onDestroy</code>; the rest has to be undone by hand. This directive appends its tooltip to the body, outside the element, so it removes it in <code>onDestroy</code>: otherwise a tooltip shown while its element is removed would stay on the page."
+          "p2": "<code>onInit</code> runs when the directive starts, <code>onDestroy</code> when the element leaves the template. The effects created with <code>this.effect</code> are disposed on their own, right after <code>onDestroy</code>; the rest has to be undone by hand. This directive appends its tooltip to the body, outside the element, so it removes it in <code>onDestroy</code>: otherwise a tooltip shown while its element is removed would stay on the page. It hides it in <code>onDisconnect</code> too, which runs in its place when code removes the component holding the element with the DOM APIs, only <a href=\"/en/components/lifecycle\">suspending</a> it."
         },
         "outputs": {
           "title": "Outputs",
           "p1": "A directive declares outputs with <code>@Event</code>, like a component. It has no element of its own: its events are dispatched on the element it is applied to, and the template listens to them inside the parentheses of the directive.",
           "example1": "Closing a menu with a click outside",
-          "p2": "The directive listens to the whole document, and emits <code>outside</code> when the pointer is pressed out of its element. The check uses <code>composedPath()</code> instead of <code>target</code>: the page is made of shadow roots, and the target of an event seen from the document is the outermost host, never the element inside it.",
+          "p2": "The directive listens to the whole document with <code>@HostListener('document:pointerdown')</code>, which removes the listener with the element, and emits <code>outside</code> when the pointer is pressed out of its element. The check uses <code>composedPath()</code> instead of <code>target</code>: the page is made of shadow roots, and the target of an event seen from the document is the outermost host, never the element inside it.",
           "example2": "Measuring an element",
           "p3": "Here the output carries a detail, and <code>$event</code> is the <code>CustomEvent</code> with the size.",
           "p4": "The parentheses also accept native events: they are added to the element as if they were written on the tag."
@@ -3659,7 +3659,7 @@
           "title": "Options",
           "li1": "<code>onBeforeRun</code> runs before every run, the first one included.",
           "li2": "<code>onAfterRun</code> runs after every run, even when <code>fn</code> throws.",
-          "li3": "<code>onCleanup</code> runs once, when the effect is disposed.",
+          "li3": "<code>onCleanup</code> runs once, when the effect is disposed. A component code removes with the DOM APIs is suspended, not destroyed: its effects stop, but <code>onCleanup</code> does not run. Stop in <a href=\"/en/components/lifecycle\"><code>onDisconnect</code></a> what must not go on meanwhile, such as a timer.",
           "example1": "The hooks of an effect"
         },
         "disposing": {

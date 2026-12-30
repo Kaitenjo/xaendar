@@ -345,7 +345,7 @@
     "members": {
       "onBeforeRun": "<p>Called before every run, the first one included.</p>",
       "onAfterRun": "<p>Called after every run, even when the function of the effect throws.</p>",
-      "onCleanup": "<p>Called when the effect is disposed, not between one run and the next.</p>"
+      "onCleanup": "<p>Called when the effect is disposed, not between one run and the next, nor when the component of the effect is suspended.</p>"
     }
   },
   "WatchCallback": {

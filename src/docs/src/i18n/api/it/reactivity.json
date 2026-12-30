@@ -345,7 +345,7 @@
     "members": {
       "onBeforeRun": "<p>Viene chiamata prima di ogni esecuzione, la prima compresa.</p>",
       "onAfterRun": "<p>Viene chiamata dopo ogni esecuzione, anche quando la funzione dell’effetto lancia un errore.</p>",
-      "onCleanup": "<p>Viene chiamata quando l’effetto viene eliminato, non tra un’esecuzione e l’altra.</p>"
+      "onCleanup": "<p>Viene chiamata quando l’effetto viene eliminato, non tra un’esecuzione e l’altra, né quando il componente dell’effetto viene sospeso.</p>"
     }
   },
   "WatchCallback": {
