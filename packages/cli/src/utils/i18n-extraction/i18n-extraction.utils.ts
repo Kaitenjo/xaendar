@@ -29,8 +29,9 @@ const IGNORED_FOLDERS = new Set(['node_modules', 'dist']);
 
 /**
  * Finds the files of a project that may write messages: the ones its `tsconfig.json` includes (its `include`, `exclude` and
- * `files`, so that the specs it leaves out are left out), TypeScript and JavaScript but the declarations, inside the folder
- * of the project, never in `node_modules`, `dist` or a hidden folder.
+ * `files`, so that the specs it leaves out are left out), TypeScript and JavaScript but the declarations, never in
+ * `node_modules`, `dist` or a hidden folder. The ones outside the folder of the project, as the sources several
+ * applications of a repository share, are among them: the build asks for their translations too.
  *
  * @param dir - The folder of the project.
  * @returns The absolute paths, with forward slashes, sorted.
@@ -40,8 +41,8 @@ export function findSourceFiles(dir: string): string[] {
   return loadTsConfig(dir).fileNames
     .map(toPosixPath)
     .filter(file => {
-      const segments = relative(root, file).split(/[\\/]/);
-      return !segments[0].startsWith('..') && MODULE_RE.test(file) && !DECLARATION_RE.test(file) && !segments.slice(0, -1).some(segment => IGNORED_FOLDERS.has(segment) || segment.startsWith('.'));
+      const folders = relative(root, dirname(file)).split(/[\\/]/);
+      return MODULE_RE.test(file) && !DECLARATION_RE.test(file) && !folders.some(folder => IGNORED_FOLDERS.has(folder) || (folder.startsWith('.') && folder !== '..'));
     })
     .sort();
 }

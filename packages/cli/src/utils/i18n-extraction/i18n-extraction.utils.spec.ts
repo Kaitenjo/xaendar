@@ -106,6 +106,22 @@ describe('findSourceFiles()', () => {
     ]);
   });
 
+  it('finds the modules the tsconfig.json includes outside the folder of the project', async () => {
+    write({
+      'shop/tsconfig.json': { include: ['src/**/*.ts', '../shared/**/*.ts'] },
+      'shop/src/main.ts': 'export const answer = 42;\n',
+      ...Object.fromEntries(Object.entries(I18N_PACKAGE).map(([path, content]) => [`shop/${path}`, content])),
+      'shop/package.json': { name: 'shop', dependencies: { '@xaendar/i18n': '^1.0.0' } },
+      'shared/texts.ts': 'import { msg } from \'@xaendar/i18n\';\nexport const saved = () => msg`Saved`;\n',
+      'shared/dist/texts.ts': 'export const built = 1;\n',
+      'shared/.cache/texts.ts': 'export const hidden = 1;\n'
+    });
+
+    expect(findSourceFiles(`${root}/shop`).map(file => file.slice(root.length + 1))).toEqual(['shared/texts.ts', 'shop/src/main.ts']);
+    const { messages } = await extractProjectMessages(`${root}/shop`, undefined, await loadI18nTools(`${root}/shop`));
+    expect(messages.map(({ message, file, line }) => [message.text, file, line])).toEqual([['Saved', '../shared/texts.ts', 2]]);
+  });
+
   it('finds nothing without a tsconfig.json', () => {
     expect(findSourceFiles(`${root}/empty`)).toEqual([]);
   });
