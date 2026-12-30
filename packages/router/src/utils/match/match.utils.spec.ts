@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compileRoutes } from '../../models/route-record/route-record.model';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { Route } from '../../types/route.type';
-import { encodePath, fromRoot, matchGuarded, matchRoutes, NO_MATCH, Redirection } from './match.utils';
+import { encodePath, fromRoot, matchGuarded, matchRoutes, NO_MATCH, pathUnder, Redirection } from './match.utils';
 
 class Page extends EventTarget {}
 
@@ -46,6 +46,43 @@ describe('matchRoutes', () => {
     expect(match([{ path: 'a^b|c', component }], '/a%5Eb%7Cc').paths).toEqual(['a^b|c']);
     expect(match(routes, '/caf%C3%A9').paths).toEqual(['caf%C3%A9']);
     expect(match(routes, '/x')).toEqual({ paths: [':名'], params: { 名: 'x' } });
+  });
+
+  it('matches a static segment whatever the valid spelling of the URL', () => {
+    const routes = ['über', 'a+b', '@me', 'my-page', 'at 7:30', 'c%2Fd', '100%25'].map(path => ({ path, component }));
+    const matched = (path: string): string | undefined => match(routes, fromRoot(path)).paths[0];
+    expect(['/%c3%bcber', '/%C3%BCber', '/a%2Bb', '/a%2bb', '/%40me', '/my%2Dpage', '/at%207%3A30', '/c%2fd', '/100%25'].map(matched))
+      .toEqual(['über', 'über', 'a+b', 'a+b', '@me', 'my-page', 'at 7:30', 'c%2Fd', '100%25']);
+    expect(['/c/d', '/a%20b', '/100'].map(matched)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('writes one spelling of each character, encoded or as a browser leaves it in a path', () => {
+    for (let code = 33; code < 127; code++) {
+      const character = String.fromCharCode(code);
+      if (!'/\\?#%'.includes(character)) {
+        const encoded = `a%${code.toString(16)}`;
+        expect([character, encodePath(encoded)]).toEqual([character, encodePath(new URL(`http://x/a${character}`).pathname.slice(1))]);
+      }
+    }
+  });
+
+  it('reads a % encoding nothing as the character', () => {
+    expect(match([{ path: 'sale-50%', component }], fromRoot('/sale-50%25')).paths).toEqual(['sale-50%']);
+    expect(match([{ path: 'sale-50%', component }], fromRoot('/sale-50%')).paths).toEqual(['sale-50%']);
+    expect(match([{ path: ':name', component }], fromRoot('/caff%C3%A8 50%')).params).toEqual({ name: 'caffè 50%' });
+    // never decoded twice
+    expect(encodePath('a%%32F%4%30')).toBe('a%252F%2540');
+    expect(encodePath(encodePath('a%%32F%2540'))).toBe('a%252F%2540');
+  });
+
+  it('keeps encoded what would change the meaning of a path', () => {
+    expect(encodePath('a%2fb%3Fc%23d%25e%5c')).toBe('a%2Fb%3Fc%23d%25e%5C');
+    // a segment written so is the text itself, neither a parameter nor a wildcard
+    const routes = [{ path: '%3Aid', component }, { path: 'files/%2a%2A', component }];
+    expect(match(routes, '/42').paths).toEqual([]);
+    expect(match(routes, fromRoot('/%3aid'))).toEqual({ paths: ['%3Aid'], params: {} });
+    expect(match(routes, '/files/a').paths).toEqual([]);
+    expect(match(routes, fromRoot('/files/%2A%2a')).paths).toEqual(['files/%2a%2A']);
   });
 
   it('keeps a path holding half a surrogate pair as it is written', () => {
@@ -168,5 +205,14 @@ describe('matchGuarded', () => {
 describe('fromRoot', () => {
   it('gives one slash in front, encoding the path as a browser does', () => {
     expect(['', 'users/42', '/evil.example/x', '//evil.example//x/', 'a^b'].map(fromRoot)).toEqual(['/', '/users/42', '/evil.example/x', '/evil.example//x/', '/a%5Eb']);
+  });
+});
+
+describe('pathUnder', () => {
+  it('reads the path under a base, with or without its last slash, whatever the spelling of both', () => {
+    expect(['/app/users/1', '/app/', '/app', '/%61pp//x'].map(path => pathUnder('/app/', path))).toEqual(['/users/1', '/', '/', '/x']);
+    expect(pathUnder('/%E6%97%A5/', '/%e6%97%a5/a')).toBe('/a');
+    expect(pathUnder('/a%2Bb/', '/a+b')).toBe('/');
+    expect(['/', '/apple', '/x/app/'].map(path => pathUnder('/app/', path))).toEqual([undefined, undefined, undefined]);
   });
 });

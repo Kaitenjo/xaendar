@@ -1,3 +1,5 @@
+import { pathUnder } from '../match/match.utils';
+
 /**
  * The bases of an application by the key of its variant, each written as the path of an URL is, with a slash at both
  * ends: the longest first, so that the first one holding a path is the closest (`/en/gb/` before `/en/` before `/`).
@@ -41,8 +43,7 @@ export function normalizeBases(bases: Readonly<Record<string, string>>): Bases {
  */
 export function findBase(bases: Bases, pathname: string): readonly [key: string, base: string] | undefined {
   for (const entry of bases) {
-    // the base without its last slash, `/it` for `/it/`, is the base
-    if (pathname.startsWith(entry[1]) || `${pathname}/` === entry[1]) {
+    if (pathUnder(entry[1], pathname) !== undefined) {
       return entry;
     }
   }

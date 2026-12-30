@@ -45,9 +45,8 @@ export function switchBase(router: Router, key: string, options?: SwitchBaseOpti
     return Promise.resolve('same-url');
   }
 
-  const { origin, pathname, search, hash } = new URL(router['_shownHref']());
-  const shown = findBase(bases!, pathname);
-  const url = origin + base + pathname.slice(shown ? shown[1].length : router['_base'].length) + search + hash;
+  const shown = new URL(router['_shownHref']());
+  const url = shown.origin + base + (router['_pathOf'](shown) ?? '/').slice(1) + shown.search + shown.hash;
   if (router['_navigation'] && router['_pathOf'](new URL(url)) === undefined) {
     // a document under none of the bases, which the router leaves to the browser
     router['_load'](url, !!options?.replace);

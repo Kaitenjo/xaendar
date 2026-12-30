@@ -5,7 +5,7 @@ import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { RouteTarget } from '../../types/route-path.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { findBase, normalizeBases } from '../../utils/bases/bases.utils';
-import { fromRoot } from '../../utils/match/match.utils';
+import { pathUnder } from '../../utils/match/match.utils';
 import { andThen, isThenable } from '../../utils/maybe-async/maybe-async.utils';
 import { guarded } from '../guards/guards.feature';
 
@@ -83,7 +83,7 @@ function rebased(Base: typeof Router): typeof Router {
 
       const own = this._ownerOf(url);
       if (this._following) {
-        return own && fromRoot(url.pathname.slice(own[1].length));
+        return own && pathUnder(own[1], url.pathname);
       }
 
       return own ? undefined : super._pathOf(url);

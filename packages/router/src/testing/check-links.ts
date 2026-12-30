@@ -1,7 +1,7 @@
 import { compileRoutes, type RouteRecord } from '../models/route-record/route-record.model';
 import type { Route } from '../types/route.type';
 import type { RouteMatch } from '../types/route-match.type';
-import { DOT_SEGMENT, matchGuarded, Redirection } from '../utils/match/match.utils';
+import { DOT_SEGMENT, fromRoot, matchGuarded, Redirection } from '../utils/match/match.utils';
 
 /**
  * A link {@link checkLinks} found leading to no page of a table of routes.
@@ -90,7 +90,7 @@ const MESSAGES: Readonly<Record<DeadLink['kind'], (path: string) => string>> = {
 function pathOf(target: string, from: string): string {
   // as the router resolves it: the leading slashes dropped, so that the first segment is never read as a host
   const first = target.charCodeAt(0);
-  return new URL(first === 47 /* / */ || first === 92 /* \ */ ? `/${target.replace(/^[/\\]+/, '')}` : target, `http://localhost${from}`).pathname;
+  return fromRoot(new URL(first === 47 /* / */ || first === 92 /* \ */ ? `/${target.replace(/^[/\\]+/, '')}` : target, `http://localhost${from}`).pathname);
 }
 
 /**

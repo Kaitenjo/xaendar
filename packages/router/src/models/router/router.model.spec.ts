@@ -238,12 +238,23 @@ describe('Router', () => {
       }
     });
 
+    it('reads the path under the base whatever the spelling of the URL, its links keeping the one of the base', async () => {
+      const base = document.createElement('base');
+      base.href = `${ORIGIN}/a%2Bb/日/`;
+      document.head.append(base);
+      const router = await start('/a+b/%e6%97%a5/users/1');
+      expect(router.url()).toBe('/users/1');
+      expect(router.params()).toEqual({ id: '1' });
+      expect(router.href('/users/2')).toBe('/a%2Bb/%E6%97%A5/users/2');
+    });
+
     it('shows no route for a current URL out of the base, as on the server', async () => {
       const base = document.createElement('base');
       base.href = `${ORIGIN}/app/`;
       document.head.append(base);
       const router = await start('/elsewhere/users/1');
       expect(router.path()).toBe('/');
+      expect(router.url()).toBe('/');
       expect(router.matches()).toEqual([]);
       expect(router.navigating()).toBeNull();
     });
@@ -724,6 +735,14 @@ describe('Router', () => {
       expect(router.isActive('/admin/über uns')).toBe(true);
       expect(router.isActive('/admin/%C3%BCber%20uns/5', { exact: true })).toBe(true);
       expect(router.isActive('/admin/uber uns')).toBe(false);
+    });
+
+    it('tells a target whatever the valid spelling of the URL', async () => {
+      const router = await start('/admin/%c3%bcber/a%2Bb/%40me');
+      expect(router.path()).toBe('/admin/%C3%BCber/a+b/@me');
+      expect(router.url()).toBe('/admin/%C3%BCber/a+b/@me');
+      expect(router.isActive('/admin/über/a+b/@me', { exact: true })).toBe(true);
+      expect(router.isActive(`/admin/über/a+b/${encodeURIComponent('@me')}`, { exact: true })).toBe(true);
     });
 
     it('reads the path as a browser writes it where Node leaves a character as it is', async () => {

@@ -1,7 +1,7 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
 import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { DOT_SEGMENT, encodePath, fromRoot, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
+import { DOT_SEGMENT, encodePath, matchRoutes, NO_MATCH, pathUnder } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { activeElement, autofocus, focusOn, startFrom } from '../../utils/focus/focus.utils';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
@@ -772,7 +772,8 @@ export class Router {
    */
   public readonly url: Getter<string>;
   /**
-   * The path shown, from the root of the application (`/users/42`).
+   * The path shown, from the root of the application (`/users/42`), in the spelling of the browser whatever the one of
+   * the URL: `/@me` for `/%40me`.
    */
   public readonly path: Getter<string>;
   /**
@@ -1047,8 +1048,8 @@ export class Router {
   constructor() {
     const state = this._state;
     const url = new Signal.Computed(() => {
-      const { pathname, search, hash } = new URL(state.get().href);
-      return `${fromRoot(pathname.slice(this._base.length))}${search}${hash}`;
+      const { path, search, hash } = state.get();
+      return path + search + hash;
     });
     const path = new Signal.Computed(() => state.get().path);
     const search = new Signal.Computed(() => state.get().search);
@@ -1543,7 +1544,7 @@ export class Router {
       // reads as slashes go with them
       // `./` and `../` start from the path shown, as the `href` of a link written in its page does: `./edit` next to it
       // (the base shown without its last slash, `/app` for `/app/`, is the base: `./x` never leaves the application)
-      const from = first === 46 /* . */ && current && DOT_SEGMENT.test(target) && `${current.pathname}/` !== this._base ? current.origin + current.pathname : this._origin + this._base;
+      const from = first === 46 /* . */ && current && DOT_SEGMENT.test(target) && this._pathOf(current) !== '/' ? current.origin + current.pathname : this._origin + this._base;
       url = new URL(first === 47 /* / */ ? `./${target.replace(/^[/\\]+/, '')}` : target, from);
       // a path starting with `//` would be read as a host by whatever resolves it again
       if (this._pathOf(url) === undefined || url.pathname.startsWith('//')) {
@@ -1575,18 +1576,7 @@ export class Router {
    * @internal
    */
   protected _pathOf(url: URL): string | undefined {
-    if (url.origin !== this._origin) {
-      return undefined;
-    }
-
-    const { pathname } = url;
-    if (pathname.startsWith(this._base)) {
-      // as every browser writes it: Node leaves `^` and `|` as they are
-      return fromRoot(pathname.slice(this._base.length));
-    }
-
-    // the base without its last slash, `/app` for `/app/`
-    return `${pathname}/` === this._base ? '/' : undefined;
+    return url.origin === this._origin ? pathUnder(this._base, url.pathname) : undefined;
   }
 
   /**

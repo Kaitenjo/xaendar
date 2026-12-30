@@ -29,7 +29,7 @@ type RouteBase = {
   /**
    * The segments matched, separated by `/`, relative to the parent route: `''` for none, `:name` for a parameter
    * (decoded in `router.params()`), `**` for every segment left (a not-found route, last of its list). A static segment is written as it reads (`über-uns`) or as the browser
-   * writes it in the URL (`%C3%BCber-uns`): both match.
+   * writes it in the URL (`%C3%BCber-uns`), and matches every valid spelling of it in an URL (`/%c3%bcber-uns`).
    */
   readonly path: string;
   /**

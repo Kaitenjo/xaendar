@@ -23,6 +23,10 @@ describe('checkLinks()', () => {
     expect(checkLinks(routes, ['/', '', '/users', 'users/42?tab=posts#bio', '/users/new', '/docs/any/page', '//users', '/guarded', '/old', '/older'])).toEqual([]);
   });
 
+  it('takes a link in any valid spelling of its URL', () => {
+    expect(checkLinks([{ path: '@me', component }, { path: 'über', component }], ['/@me', '/%40me', '/über', '/%c3%bcber'])).toEqual([]);
+  });
+
   it('skips what names no page of its own: a target of the page shown and an URL of another site', () => {
     expect(checkLinks([{ path: '', component }], ['?page=2', '#top', './edit', '../up', 'https://example.com/x', 'mailto:someone@example.com'])).toEqual([]);
   });

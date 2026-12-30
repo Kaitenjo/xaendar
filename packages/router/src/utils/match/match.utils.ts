@@ -20,20 +20,50 @@ export const DOT_SEGMENT = /^\.\.?(?:[/?#]|$)/;
 const ENCODED_IN_PATH = /[^!-~]+|["<>`{}^|]/g;
 
 /**
- * Writes a path, or a segment of one, as the browser does in the URL of the page: `über uns` as `%C3%BCber%20uns`, what
- * is encoded already kept. The path of an URL goes through it too: Node leaves `^` and `|` as written where a browser
- * encodes them, and the server and the browser match the same routes. A path holding half a surrogate pair, which no
- * URL holds, is kept as it is.
+ * A character percent-encoded in a path, or a `%` encoding none.
+ */
+const PERCENT_ENCODED = /%(?:[\da-f]{2})?/gi;
+
+/**
+ * The characters a path holds as they are, which `encodeURIComponent` and other programs may encode all the same.
+ */
+const PLAIN_IN_PATH = /[\w.~!$&'()*+,;=:@[\]-]/;
+
+/**
+ * Writes a path, or a segment of one, in the one spelling the routes are compared in, the one the browser writes: `über
+ * uns` as `%C3%BCber%20uns`, `%c3%bcber` as `%C3%BCber`, `%40me` as `@me`. The path of an URL goes through it too, so
+ * that every valid spelling of it matches the same route, on the server as in the browser. What changes the meaning of a
+ * path stays encoded: `%2F`, `%3F`, `%23`, `%25` (a `%` alone, which an URL may hold, is written so too), and a `:` or a
+ * `*` starting a segment, a parameter or a wildcard in the path of a route. A path holding half a surrogate pair, which
+ * no URL holds, is kept as it is.
  *
  * @param path - The path as an application writes it.
  * @returns The path as `router.path()` gives it.
  */
 export function encodePath(path: string): string {
   try {
-    return path.replace(ENCODED_IN_PATH, encodeURI);
+    return path.replace(ENCODED_IN_PATH, encodeURI).replace(PERCENT_ENCODED, spell);
   } catch {
     return path;
   }
+}
+
+/**
+ * Writes a percent-encoded character as {@link encodePath} does.
+ *
+ * @param code - The character encoded (`%40`), or a `%` alone.
+ * @param offset - Where it is in the path.
+ * @param path - The path.
+ * @returns The character itself when a path holds it as it is, else its code in capital letters.
+ */
+function spell(code: string, offset: number, path: string): string {
+  if (code === '%') {
+    return '%25';
+  }
+
+  const character = String.fromCharCode(parseInt(code.slice(1), 16));
+  const starts = offset === 0 || path[offset - 1] === '/';
+  return PLAIN_IN_PATH.test(character) && !(starts && /[:*]/.test(character)) ? character : code.toUpperCase();
 }
 
 /**
@@ -47,6 +77,24 @@ export function encodePath(path: string): string {
  */
 export function fromRoot(rest: string): string {
   return `/${encodePath(rest.replace(/^\/+/, ''))}`;
+}
+
+/**
+ * Reads the path of a page from the root of the application, whatever the valid spelling of its URL and of the base.
+ *
+ * @param base - The base of the application, with a slash at both ends.
+ * @param pathname - The path of the URL.
+ * @returns The path, as {@link fromRoot} writes it, `undefined` for an URL out of the base. The base without its last
+ *   slash, `/app` for `/app/`, is the base.
+ */
+export function pathUnder(base: string, pathname: string): string | undefined {
+  const root = encodePath(base);
+  const path = encodePath(pathname);
+  if (path.startsWith(root)) {
+    return fromRoot(path.slice(root.length));
+  }
+
+  return `${path}/` === root ? '/' : undefined;
 }
 
 /**
@@ -103,7 +151,7 @@ type Walk = {
  * with guards or redirects is matched by {@link matchGuarded}.
  *
  * @param records - The records of the routes.
- * @param path - The path, from the root of the application (`/users/42`), decoded or not.
+ * @param path - The path, from the root of the application (`/users/42`), as {@link encodePath} writes it.
  * @returns The records matched and their parameters, none when no route matches.
  */
 export function matchRoutes(records: readonly RouteRecord[], path: string): RouteMatch {

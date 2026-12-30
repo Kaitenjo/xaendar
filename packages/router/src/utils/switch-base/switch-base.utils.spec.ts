@@ -191,6 +191,13 @@ describe('switchBase()', () => {
     expect(replace).toHaveBeenCalledExactlyOnceWith(`${ORIGIN}/en/about?x=1`);
   });
 
+  it('starts from the root of the application for a document out of every base', async () => {
+    using app = await start('/about?x=1');
+    expect(app.page()).toBeUndefined();
+    expect(await switchBase(app.router, 'it')).toBe('done');
+    expect(entries(app)).toEqual(['/about?x=1', '/it/?x=1']);
+  });
+
   it('refuses a key of no base, a name of Object.prototype included, and a router without the feature', async () => {
     using app = await start('/en/about');
     expect(() => switchBase(app.router, 'constructor')).toThrow(new TypeError('@xaendar/router: switchBase() is given "constructor", which is no key of the bases of withBases()'));
