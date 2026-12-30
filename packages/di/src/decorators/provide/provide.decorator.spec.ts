@@ -22,4 +22,16 @@ describe('Provide', () => {
     document.body.append(page);
     expect(inject(badge, API_URL)).toBe('/api');
   });
+
+  it('takes an abstract class, whose subclasses inherit the providers', () => {
+    abstract class BasePage extends HTMLElement {
+      protected abstract readonly heading: string;
+    }
+    Provide([{ token: API_URL, value: '/base' }])(BasePage);
+    class NewsPage extends BasePage {
+      protected readonly heading = 'News';
+    }
+    customElements.define('news-page', NewsPage);
+    expect(inject(document.body.appendChild(new NewsPage()), API_URL)).toBe('/base');
+  });
 });

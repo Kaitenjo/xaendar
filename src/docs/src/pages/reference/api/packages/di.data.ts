@@ -10,7 +10,7 @@ export const DI_API: ApiPackage = {
     {
       name: 'Provide',
       kind: 'decorator',
-      signature: 'function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => Node) => void',
+      signature: 'function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => HTMLElement) => void',
       members: [
         {
           name: 'providers',

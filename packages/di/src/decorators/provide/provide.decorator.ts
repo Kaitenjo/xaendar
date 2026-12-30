@@ -4,7 +4,7 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
 /**
  * Declares the providers of the elements of a class: each element gives their values to itself and to the nodes below
  * it, the ones of its shadow root included, creating each one the first time its token is injected. A subclass has the
- * providers of its parent classes, then its own; the provider given last wins for the same token.
+ * providers of its parent classes, abstract ones included, then its own; the provider given last wins for the same token.
  *
  * The providers belong to the class: an element holds nothing until a value of its providers is injected. A value
  * depending on the element is created by a `factory`, which receives it. The initializers among them (see
@@ -40,6 +40,7 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  * class SettingsPage extends HTMLElement {}
  * ```
  */
-export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: CustomElementConstructor) => void {
-  return target => defineClassProviders(target, providers);
+export function Provide<const Values extends readonly unknown[]>(providers: ProvidersOf<Values>): (target: abstract new (...args: never[]) => HTMLElement) => void {
+  // An abstract class is a class like any other at runtime: only its subclasses are defined as elements
+  return target => defineClassProviders(target as CustomElementConstructor, providers);
 }
