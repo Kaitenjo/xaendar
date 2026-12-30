@@ -87,7 +87,7 @@ export const ITERABLE: SourceFile = {
  * Reads the prices the server sends, one per line, until the request is aborted.
  */
 async function* prices(symbol: string, signal: AbortSignal): AsyncGenerator<number> {
-  const response = await fetch(\`/api/prices/\${symbol}\`, { signal });
+  const response = await fetch(\`/api/prices/\${encodeURIComponent(symbol)}\`, { signal });
   // Not a \`for await\` on the stream, which Safari has from version 27
   const lines = response.body!.pipeThrough(new TextDecoderStream()).pipeThrough(splitLines()).getReader();
   for (let line = await lines.read(); !line.done; line = await lines.read()) {

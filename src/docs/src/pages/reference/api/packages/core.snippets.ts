@@ -779,7 +779,7 @@ export class CanEditDirective extends StructuralDirective {
     // Read before the first await, so it is tracked: the signals read after it are not
     const documentId = this.documentId();
     try {
-      const response = await fetch(\`/api/documents/\${documentId}/permissions\`);
+      const response = await fetch(\`/api/documents/\${encodeURIComponent(documentId)}/permissions\`);
       const permissions: { canEdit: boolean } = await response.json();
       return permissions.canEdit;
     } catch {

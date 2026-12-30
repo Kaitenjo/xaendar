@@ -214,7 +214,7 @@ export const RESOURCE_COMPONENT: SourceFile = {
  */
 public readonly user = resource(
   () => this.userId(),
-  ({ params, abortSignal }) => fetch(\`/api/users/\${params}\`, { signal: abortSignal }).then(response => response.json() as Promise<User>),
+  ({ params, abortSignal }) => fetch(\`/api/users/\${encodeURIComponent(params)}\`, { signal: abortSignal }).then(response => response.json() as Promise<User>),
   { owner: this }
 );
 /**
