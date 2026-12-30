@@ -17,6 +17,7 @@ vi.mock('../../utils/css-animation/css-animation.utils', async importOriginal =>
 }));
 
 const { _rowsObserver } = await import('@xaendar/core');
+const { playClasses } = await import('../../utils/css-animation/css-animation.utils');
 const { RowMotion } = await import('./row-motion.model');
 
 /**
@@ -119,6 +120,23 @@ describe('RowMotion', () => {
     expect(a.className).toBe('slide');
     vi.advanceTimersByTime(1);
     expect([a, b, c].map(row => row.className)).toEqual(['', '', '']);
+  });
+
+  it('moves with each of the classes of a text, removed together, or left to a row leaving meanwhile', async () => {
+    const { parent, rows: [a, b], change } = setup(['slide slow', ' slide\tslow ']);
+
+    change();
+    parent.append(a);
+    await microtask();
+    expect([a.className, b.className]).toEqual(['slide slow', 'slide slow']);
+    change();
+    parent.append(b);
+    await microtask();
+    expect([a.className, b.className]).toEqual(['slide slow', 'slide slow']);
+
+    playClasses(b, ['fade', 'slow']);
+    vi.advanceTimersByTime(400);
+    expect([a.className, b.className]).toEqual(['', 'slide slow fade']);
   });
 
   it('puts back the transition and the translation the style of the row declares', async () => {

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`enter` and `leave` of `@@animation` take several classes separated by spaces (`enter=\"animate-in fade-in duration-300\"`): the block did not render, with an error in the console, and a page rendered on the server failed.",
+  "it": "`enter` e `leave` di `@@animation` accettano più classi separate da spazi (`enter=\"animate-in fade-in duration-300\"`): il blocco non veniva renderizzato, con un errore in console, e una pagina renderizzata sul server falliva."
+}

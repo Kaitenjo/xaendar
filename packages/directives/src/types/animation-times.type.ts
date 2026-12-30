@@ -16,4 +16,8 @@ export type AnimationTimes = {
    * (`transition-property`, `all` included): a cancel of another one, as the animation of a class removed, ends nothing.
    */
   readonly names: ReadonlySet<string>;
+  /**
+   * Whether one of them is an animation, not a transition.
+   */
+  readonly animates: boolean;
 };

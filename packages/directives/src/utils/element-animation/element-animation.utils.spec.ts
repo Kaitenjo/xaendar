@@ -103,6 +103,28 @@ describe('enterElement', () => {
     expect(animation).toHaveBeenCalledExactlyOnceWith(element);
   });
 
+  it('applies and removes each of the classes of a text, on the server and with the motion reduced too', () => {
+    reduceMotion(false);
+    runFor('0.2s');
+    const [element, reduced] = [document.createElement('div'), document.createElement('div')];
+
+    enterElement(element, ' fade-in\n slow ', motion(false));
+    expect(element.className).toBe('fade-in slow');
+    element.dispatchEvent(Object.assign(new Event('animationcancel'), { animationName: 'run' }));
+    expect(element.className).toBe('');
+    enterElement(element, ' ', motion(false));
+    expect(element.className).toBe('');
+
+    reduceMotion(true);
+    reduced.className = 'fade-in slow other';
+    enterElement(reduced, 'fade-in slow', motion(false));
+    expect(reduced.className).toBe('other');
+
+    vi.stubGlobal('getComputedStyle', undefined);
+    enterElement(element, 'fade-in slow', motion(false));
+    expect(element.className).toBe('fade-in slow');
+  });
+
   it('runs nothing without an animation, nor with the motion reduced unless told to ignore it', () => {
     runFor('0.2s');
     const animation = vi.fn();
@@ -179,6 +201,16 @@ describe('leaveElement', () => {
     end(element, 'transitionend', 0.3);
     await flush();
     expect(settled).toHaveBeenCalledOnce();
+  });
+
+  it('applies each of the classes of a text, none for a blank one', () => {
+    reduceMotion(false);
+    runFor('0.3s', 'transition');
+    const [element, blank] = [document.createElement('div'), document.createElement('div')];
+
+    expect(leaveElement(element, 'fade-out slow', motion(false))).toBeInstanceOf(Promise);
+    expect(element.className).toBe('fade-out slow');
+    expect(leaveElement(blank, ' ', motion(false))).toBeUndefined();
   });
 
   it('settles at once when the element runs no animation nor transition, or without an animation', () => {

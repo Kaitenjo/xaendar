@@ -18,9 +18,9 @@ export type MovingRow = {
    */
   top: number;
   /**
-   * The class of the move running, or the animation its function started: `undefined` while it does not move.
+   * The classes of the move running, or the animation its function started: `undefined` while it does not move.
    */
-  running: string | Animation | undefined;
+  running: readonly string[] | Animation | undefined;
   /**
    * The number of its last move: the end of a move another one followed changes nothing.
    */

@@ -1,10 +1,12 @@
 import { AnimationEnd } from '../../models/animation-end/animation-end.model';
 import type { AnimationTimes } from '../../types/animation-times.type';
+import type { Entry } from '../../types/entry.type';
+import type { LeavingElement } from '../../types/leaving-element.type';
 
 /**
  * The times of an element running no animation, or no transition.
  */
-const NO_TIMES: AnimationTimes = Object.freeze({ duration: 0, end: 0, names: new Set<string>() });
+const NO_TIMES: AnimationTimes = Object.freeze({ duration: 0, end: 0, names: new Set<string>(), animates: false });
 
 /**
  * How many elements animated before the next microtask have the animations of their class read as soon as it is applied
@@ -42,6 +44,22 @@ let waitingElements = new Array<Element>();
 let waitingReads = new Array<(times: AnimationTimes) => void>();
 
 /**
+ * The elements waiting to be given the classes of their leave again (see {@link restartLeaves}).
+ */
+let waitingLeaves = new Array<LeavingElement>();
+
+/**
+ * The entries of the elements still entering, which the leave of the element ends (see {@link playClasses}).
+ */
+const ENTERING = new WeakMap<Element, Entry>();
+
+/**
+ * The elements given the classes of their leave: they never come back, and keep them whatever else ends on them (see
+ * {@link removeClasses}).
+ */
+const LEAVING = new WeakSet<Element>();
+
+/**
  * Tells whether the user asked the system to reduce the motion of the interfaces (`prefers-reduced-motion: reduce`).
  *
  * @returns `true` when the motion is to be reduced.
@@ -60,17 +78,27 @@ export function prefersReducedMotion(): boolean {
 }
 
 /**
- * Applies a CSS class to an element leaving the DOM and waits for the animations and the transitions it runs on the
- * element itself.
+ * Applies CSS classes to an element leaving the DOM and waits for the animations and the transitions they run on the
+ * element itself. The ones it was still entering with go first: written later in the stylesheet, they would win over the
+ * ones of the leave.
  *
  * @param element - The element.
- * @param className - The class.
+ * @param classes - The classes.
  * @returns A promise settling once they end, or once they are read for one of the elements read together (see
  *   {@link readsAtOnce}) running none; nothing when the element, read at once, runs none.
  */
-export function playClass(element: Element, className: string): Promise<void> | undefined {
-  element.classList.add(className);
-  if (!readsAtOnce()) {
+export function playClasses(element: Element, classes: readonly string[]): Promise<void> | undefined {
+  const entry = ENTERING.get(element);
+  removeClasses(element, entry?.classes ?? []);
+  LEAVING.add(element);
+  element.classList.add(...classes);
+  const atOnce = readsAtOnce();
+  if (entry?.animates) {
+    waitingLeaves.push({ element, classes });
+    atOnce && restartLeaves();
+  }
+
+  if (!atOnce) {
     return new Promise<void>(resolve => readLater(element, times => times.end === 0 ? resolve() : AnimationEnd.wait(element, times, resolve)));
   }
 
@@ -79,19 +107,58 @@ export function playClass(element: Element, className: string): Promise<void> | 
 }
 
 /**
- * Applies to an element entering the DOM the CSS class animating its entry, removed once the animations and the
- * transitions the class runs on the element end, at once when it runs none. An element read with others (see
- * {@link readsAtOnce}) keeps the class until then.
+ * Gives the elements waiting (see {@link waitingLeaves}) the classes of their leave again, once the browser has computed
+ * their styles without: a transition starts from there. In the change of style ending an animation of the entry, Chromium
+ * and Firefox start none for the property it animated, and WebKit cancels the one it starts.
+ *
+ * N.B. Deliberate, to save time: the styles of all of them are computed together, by reading one. Do not read each one.
+ */
+function restartLeaves(): void {
+  const leaves = waitingLeaves;
+  if (!leaves.length) {
+    return;
+  }
+
+  waitingLeaves = [];
+  for (const { element, classes } of leaves) {
+    element.classList.remove(...classes);
+  }
+
+  void getComputedStyle(leaves[0].element).opacity;
+  for (const { element, classes } of leaves) {
+    element.classList.add(...classes);
+  }
+}
+
+/**
+ * Applies to an element entering the DOM the CSS classes animating its entry, removed once the animations and the
+ * transitions they run on the element end, at once when they run none. An element read with others (see
+ * {@link readsAtOnce}) keeps them until then.
  *
  * @param element - The element.
- * @param className - The class.
+ * @param classes - The classes.
  */
-export function enterClass(element: Element, className: string): void {
-  element.classList.add(className);
+export function enterClasses(element: Element, classes: readonly string[]): void {
+  element.classList.add(...classes);
+  const entry: Entry = { classes, animates: false };
+  ENTERING.set(element, entry);
   if (readsAtOnce()) {
-    endEntering(element, className, readAnimationTimes(element));
+    endEntering(element, entry, readAnimationTimes(element));
   } else {
-    readLater(element, times => endEntering(element, className, times));
+    readLater(element, times => endEntering(element, entry, times));
+  }
+}
+
+/**
+ * Removes the classes of an animation over from an element, unless the element is leaving: the ones its leave has too,
+ * as the duration written among utility classes, would cut it short.
+ *
+ * @param element - The element.
+ * @param classes - The classes.
+ */
+export function removeClasses(element: Element, classes: readonly string[]): void {
+  if (!LEAVING.has(element)) {
+    element.classList.remove(...classes);
   }
 }
 
@@ -141,6 +208,7 @@ function readWaiting(): void {
   // New lists, so that the room of a large render is given back
   waitingElements = [];
   waitingReads = [];
+  restartLeaves();
   const times = readAllTimes(elements);
   for (let i = 0; i < elements.length; i++) {
     reads[i](times[i]);
@@ -148,18 +216,19 @@ function readWaiting(): void {
 }
 
 /**
- * Removes the class an element entered with once its animations and transitions end, at once when it runs none.
+ * Removes the classes an element entered with once its animations and transitions end, at once when it runs none.
  *
  * @param element - The element.
- * @param className - The class.
+ * @param entry - The entry.
  * @param times - The animations and transitions of the element.
  */
-function endEntering(element: Element, className: string, times: AnimationTimes): void {
-  if (times.end === 0) {
-    element.classList.remove(className);
-  } else {
-    AnimationEnd.wait(element, times, () => element.classList.remove(className));
-  }
+function endEntering(element: Element, entry: Entry, times: AnimationTimes): void {
+  entry.animates = times.animates;
+  const end = (): void => {
+    ENTERING.delete(element);
+    removeClasses(element, entry.classes);
+  };
+  times.end === 0 ? end() : AnimationEnd.wait(element, times, end);
 }
 
 /**
@@ -239,6 +308,7 @@ function collectAnimations(root: Node & Partial<DocumentOrShadowRoot>, running: 
  */
 function readRunningTimes(animations: Animation[]): AnimationTimes {
   const names = new Set<string>();
+  let animates = false;
   let duration = 0;
   let end = 0;
   for (let i = 0; i < animations.length; i++) {
@@ -255,12 +325,13 @@ function readRunningTimes(animations: Animation[]): AnimationTimes {
     const ends = Number(timing.delay) + run - Number(timing.localTime ?? 0);
     if (run > 0 && ends > 0) {
       names.add(name);
+      animates ||= name === animation.animationName;
       duration = Math.max(duration, run);
       end = Math.max(end, ends);
     }
   }
 
-  return { duration, end, names };
+  return { duration, end, names, animates };
 }
 
 /**
@@ -280,7 +351,7 @@ function readDeclaredTimes(element: Element): AnimationTimes {
   const names = animations.names.size === 0
     ? transitions.names
     : transitions.names.size === 0 ? animations.names : new Set([...animations.names, ...transitions.names]);
-  return { duration: Math.max(animations.duration, transitions.duration), end: Math.max(animations.end, transitions.end), names };
+  return { duration: Math.max(animations.duration, transitions.duration), end: Math.max(animations.end, transitions.end), names, animates: animations.end > 0 };
 }
 
 /**
@@ -316,7 +387,7 @@ function readTimes(names: string, durations: string, delays: string, iterations:
     }
   }
 
-  return { duration, end, names: running };
+  return { duration, end, names: running, animates: false };
 }
 
 /**

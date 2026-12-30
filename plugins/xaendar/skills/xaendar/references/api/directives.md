@@ -12,7 +12,7 @@ The built-in directives, imported by the templates (`@import { AnimationDirectiv
 <section @@animation(enter="{slideIn}" leave="{slideOut}")>…</section>
 ```
 
-`enter` and `leave` are each a CSS class or a function (`ElementAnimation`), `move` too (`ElementMove`), `''` by default (no animation); `ignoreReducedMotion="{true}"` animates even with `prefers-reduced-motion: reduce`, which otherwise disables them all.
+`enter` and `leave` are each one CSS class or more, separated by spaces (`enter="animate-in fade-in duration-300"`), or a function (`ElementAnimation`), `move` too (`ElementMove`), `''` by default (no animation); `ignoreReducedMotion="{true}"` animates even with `prefers-reduced-motion: reduce`, which otherwise disables them all.
 
 - `enter`: once the element is rendered, applies the class and removes it when the CSS animations or transitions it runs on the element itself end (`@keyframes` run at once; a transition needs `@starting-style`), or calls the function with the element. On the server the class is written into the HTML (the browser runs the animation on load) and the hydration does not restart it, only removes the class at its end; a function runs at the hydration.
 - `leave`: through `onLeave`, registered only when `leave` holds an animation as the directive starts, and gone with the directive (applied by a conditional binding that stops applying it, the element leaves at once): makes the element `inert`, applies the class and waits for the end of its CSS animations or transitions on the element itself, the ones the browser runs (a declared transition whose property the class does not change counts for nothing; at most their CSS times plus a margin), or waits for the promise of the function (`element.animate(…).finished`). Leaves at once without animations. While both branches are in the DOM the layout grows: take the leaving one out of the flow in CSS (`.stage > [inert] { position: absolute; inset: 0 }`). Its `id` and positional selectors (`:first-child`, `+`, `:nth-child`) still see it until it is removed.
@@ -25,7 +25,7 @@ type ElementMove = string | ((element: HTMLElement, offset: MoveOffset) => Anima
 type MoveOffset = { readonly x: number; readonly y: number }
 ```
 
-The `move` of `@@animation`: a CSS class, or a function animating the row from `offset`: `(row, { x, y }) => row.animate({ translate: [`${x}px ${y}px`, '0px 0px'] }, 250)`.
+The `move` of `@@animation`: CSS classes separated by spaces, or a function animating the row from `offset`: `(row, { x, y }) => row.animate({ translate: [`${x}px ${y}px`, '0px 0px'] }, 250)`.
 
 ### ElementAnimation (type)
 
@@ -33,7 +33,7 @@ The `move` of `@@animation`: a CSS class, or a function animating the row from `
 type ElementAnimation = string | ((element: HTMLElement) => Promise<unknown> | void)
 ```
 
-The `enter` and the `leave` of `@@animation`: a CSS class, or a function animating the element.
+The `enter` and the `leave` of `@@animation`: CSS classes separated by spaces, or a function animating the element.
 
 ### SharedElementDirective (`@@sharedElement`)
 

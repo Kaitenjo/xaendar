@@ -1,7 +1,8 @@
 import { _observeRows, _rowsObserver, type _RowsObserver } from '@xaendar/core';
+import { splitClasses } from '@xaendar/internals';
 import type { MoveSource } from '../../types/move-source.type';
 import type { MovingRow } from '../../types/moving-row.type';
-import { readAnimationTimes } from '../../utils/css-animation/css-animation.utils';
+import { readAnimationTimes, removeClasses } from '../../utils/css-animation/css-animation.utils';
 import { reducesMotion } from '../../utils/element-animation/element-animation.utils';
 import { END_MARGIN } from '../animation-end/animation-end.model';
 
@@ -146,8 +147,8 @@ export class RowMotion implements _RowsObserver {
     const interrupted = new Array<[element: HTMLElement, transition: string]>();
     for (const [element, row] of this._rows) {
       const { running } = row;
-      if (typeof running === 'string') {
-        element.classList.remove(running);
+      if (isClasses(running)) {
+        element.classList.remove(...running);
         interrupted.push([element, element.style.transition]);
         element.style.transition = 'none';
       } else {
@@ -190,8 +191,8 @@ export class RowMotion implements _RowsObserver {
   }
 
   /**
-   * Starts the rows from where they were: the ones with a class are translated there without a transition, then let go
-   * with the class, all of them together, and the class is removed once the last transition is over.
+   * Starts the rows from where they were: the ones with classes are translated there without a transition, then let go
+   * with the classes, all of them together, and the classes are removed once the last transition is over.
    *
    * @param moves - The rows that moved.
    */
@@ -203,8 +204,11 @@ export class RowMotion implements _RowsObserver {
       row.run++;
       if (typeof move === 'function') {
         row.running = move(element, { x, y }) ?? undefined;
-      } else if (move) {
-        row.running = move;
+        continue;
+      }
+
+      row.running = splitClasses(move);
+      if (row.running) {
         transitions.push(moves[i]);
       }
     }
@@ -224,7 +228,7 @@ export class RowMotion implements _RowsObserver {
     this._box.getBoundingClientRect();
     for (let i = 0; i < transitions.length; i++) {
       const { element, row } = transitions[i];
-      element.classList.add(row.running as string);
+      element.classList.add(...row.running as readonly string[]);
       [element.style.transition, element.style.translate] = own[i];
     }
 
@@ -237,8 +241,8 @@ export class RowMotion implements _RowsObserver {
     const settle = (): void => {
       for (let i = 0; i < transitions.length; i++) {
         const { element, row } = transitions[i];
-        if (row.run === runs[i] && typeof row.running === 'string') {
-          element.classList.remove(row.running);
+        if (row.run === runs[i] && isClasses(row.running)) {
+          removeClasses(element, row.running);
           row.running = undefined;
         }
       }
@@ -246,6 +250,16 @@ export class RowMotion implements _RowsObserver {
     // A timer for all of them, not the events of each one: the ones a move interrupted send late would end the next one
     end ? setTimeout(settle, end + END_MARGIN) : settle();
   }
+}
+
+/**
+ * Tells whether what a row moves with is its classes, not the animation of its function.
+ *
+ * @param running - What the row moves with.
+ * @returns `true` for the classes.
+ */
+function isClasses(running: MovingRow['running']): running is readonly string[] {
+  return Array.isArray(running);
 }
 
 /**

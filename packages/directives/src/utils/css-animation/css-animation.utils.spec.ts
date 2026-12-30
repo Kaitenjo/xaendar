@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { enterClass, playClass, prefersReducedMotion, readAnimationTimes } from './css-animation.utils';
+import { enterClasses, playClasses, prefersReducedMotion, readAnimationTimes, removeClasses } from './css-animation.utils';
 
 /**
  * Makes the computed style of every element hold the given animation and transition properties.
@@ -51,32 +51,32 @@ describe('readAnimationTimes', () => {
       transitionDelay: '0s, 1s'
     });
 
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 400, end: 450, names: new Set(['a', 'b', 'all']) });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 400, end: 450, names: new Set(['a', 'b', 'all']), animates: true });
   });
 
   it('counts the animations and the transitions by their names, every other list repeated as CSS does', () => {
     styleWith({ animationName: 'a, b', animationDuration: '1s', animationDelay: '0s, 2s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000, names: new Set(['a', 'b']) });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000, names: new Set(['a', 'b']), animates: true });
 
     styleWith({ transitionProperty: 'opacity, transform', transitionDuration: '1s', transitionDelay: '0s, 2s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000, names: new Set(['opacity', 'transform']) });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 3000, names: new Set(['opacity', 'transform']), animates: false });
 
     styleWith({ animationName: 'a', animationDuration: '1s', transitionProperty: 'opacity', transitionDuration: '0s, 1s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 1000, names: new Set(['a']) });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 1000, names: new Set(['a']), animates: true });
 
     styleWith({ transitionProperty: 'none', transitionDuration: '1s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set() });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set(), animates: false });
   });
 
   it('passes over the animations without name, the empty lists and the times that are not times', () => {
     styleWith({ animationName: 'none', animationDuration: '1s', transitionDuration: 'auto', transitionDelay: '' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set() });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set(), animates: false });
 
     styleWith({ animationDuration: '1s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set() });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 0, end: 0, names: new Set(), animates: false });
 
     styleWith({ animationName: 'a', animationDuration: '', animationIterationCount: '1', transitionDuration: '0.1s', transitionDelay: 'auto' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 100, end: 100, names: new Set(['all']) });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 100, end: 100, names: new Set(['all']), animates: false });
   });
 
   it('reads the animations and the transitions the browser runs, where it makes them animations, instead of the declared ones', () => {
@@ -93,27 +93,27 @@ describe('readAnimationTimes', () => {
       { ...timing(5000, 5000, 0, 0) }
     ] as unknown as Animation[];
 
-    expect(readAnimationTimes(element)).toEqual({ duration: 2000, end: 1500, names: new Set(['fadeOut', 'opacity', 'spin']) });
+    expect(readAnimationTimes(element)).toEqual({ duration: 2000, end: 1500, names: new Set(['fadeOut', 'opacity', 'spin']), animates: true });
     element.getAnimations = () => [];
-    expect(readAnimationTimes(element)).toEqual({ duration: 0, end: 0, names: new Set() });
+    expect(readAnimationTimes(element)).toEqual({ duration: 0, end: 0, names: new Set(), animates: false });
     expect(style).not.toHaveBeenCalled();
   });
 
   it('ends an animation started into its run by a negative delay sooner, and counts none started past its end', () => {
     styleWith({ animationName: 'fadeOut', animationDuration: '1s', animationDelay: '-0.6s' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 400, names: new Set(['fadeOut']) });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 1000, end: 400, names: new Set(['fadeOut']), animates: true });
 
     styleWith({ animationName: 'a, b', animationDuration: '1s, 300ms', animationDelay: '-1s, -100ms', transitionDuration: '0.1s', transitionDelay: '-200ms' });
-    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 300, end: 200, names: new Set(['b']) });
+    expect(readAnimationTimes(document.createElement('div'))).toEqual({ duration: 300, end: 200, names: new Set(['b']), animates: true });
   });
 });
 
-describe('playClass', () => {
+describe('playClasses', () => {
   it('applies the class and settles nothing when the element runs no animation', () => {
     styleWith({ transitionDuration: '0s' });
     const element = document.createElement('div');
 
-    expect(playClass(element, 'fade')).toBeUndefined();
+    expect(playClasses(element, ['fade'])).toBeUndefined();
     expect(element.classList.contains('fade')).toBe(true);
   });
 
@@ -123,7 +123,7 @@ describe('playClass', () => {
     const element = document.createElement('div');
     const settled = vi.fn();
 
-    playClass(element, 'fade')!.then(settled);
+    playClasses(element, ['fade'])!.then(settled);
     await Promise.resolve();
     expect(settled).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
@@ -140,14 +140,14 @@ describe('playClass', () => {
     const style = vi.spyOn(window, 'getComputedStyle')
       .mockImplementation(element => (element.id === 'animated' ? { animationName: 'fade', animationDuration: '0.2s' } : {}) as CSSStyleDeclaration);
     for (let i = 0; i < 16; i++) {
-      expect(playClass(document.createElement('div'), 'fade')).toBeUndefined();
+      expect(playClasses(document.createElement('div'), ['fade'])).toBeUndefined();
     }
 
     const plain = document.createElement('div');
     const animated = Object.assign(document.createElement('div'), { id: 'animated' });
     const [plainLeft, animatedLeft] = [vi.fn(), vi.fn()];
-    playClass(plain, 'fade')!.then(plainLeft);
-    playClass(animated, 'fade')!.then(animatedLeft);
+    playClasses(plain, ['fade'])!.then(plainLeft);
+    playClasses(animated, ['fade'])!.then(animatedLeft);
     expect(plain.className).toBe('fade');
     expect(style).toHaveBeenCalledTimes(16);
 
@@ -175,14 +175,14 @@ describe('playClass', () => {
     const getAnimations = vi.fn(() => [run(twice, 'opacity'), run(twice, 'translate'), run(pseudo, 'opacity', '::before'), run(null, 'opacity')]);
     Object.assign(root, { getAnimations });
     for (let i = 0; i < 16; i++) {
-      playClass(create(), 'fade');
+      playClasses(create(), ['fade']);
     }
 
     const left = new Array<string>();
-    playClass(twice, 'fade')!.then(() => left.push('twice'));
-    playClass(pseudo, 'fade')!.then(() => left.push('pseudo'));
-    playClass(still, 'fade')!.then(() => left.push('still'));
-    playClass(detached, 'fade')!.then(() => left.push('detached'));
+    playClasses(twice, ['fade'])!.then(() => left.push('twice'));
+    playClasses(pseudo, ['fade'])!.then(() => left.push('pseudo'));
+    playClasses(still, ['fade'])!.then(() => left.push('still'));
+    playClasses(detached, ['fade'])!.then(() => left.push('detached'));
     await new Promise(resolve => setTimeout(resolve));
 
     expect(getAnimations).toHaveBeenCalledOnce();
@@ -202,7 +202,24 @@ function cancelOf(animationName: string): Event {
   return Object.assign(new Event('animationcancel'), { animationName });
 }
 
-describe('enterClass', () => {
+describe('removeClasses', () => {
+  it('leaves its classes to an element leaving, taken from any other', async () => {
+    styleWith({ animationName: 'fade', animationDuration: '0.2s' });
+    const [staying, leaving] = [document.createElement('div'), document.createElement('div')];
+    staying.className = 'slide slow other';
+    leaving.className = 'slide';
+    playClasses(leaving, ['fade', 'slow']);
+
+    removeClasses(staying, ['slide', 'slow']);
+    removeClasses(leaving, ['slide', 'slow']);
+
+    expect(staying.className).toBe('other');
+    expect(leaving.className).toBe('slide fade slow');
+    await Promise.resolve();
+  });
+});
+
+describe('enterClasses', () => {
   /**
    * Creates elements whose computed style, read through a spy recording the reads, holds an animation for the ones
    * whose id starts with `animated`.
@@ -211,7 +228,8 @@ describe('enterClass', () => {
     const calls = new Array<string>();
     vi.spyOn(window, 'getComputedStyle').mockImplementation(element => {
       calls.push(`read ${element.id}`);
-      return (element.id.startsWith('animated') ? { animationName: 'run', animationDuration: '0.2s' } : {}) as CSSStyleDeclaration;
+      const style = element.id.startsWith('animated') ? { animationName: 'run', animationDuration: '0.2s' } : {};
+      return Object.defineProperty(style, 'opacity', { get: () => calls.push(`compute ${element.id} as "${element.className}"`) }) as CSSStyleDeclaration;
     });
     const elements = ids.map(id => {
       const element = document.createElement('div');
@@ -230,8 +248,8 @@ describe('enterClass', () => {
   it('removes at once the class of an element running no animation, and at the end of its animation the one of an element running one', async () => {
     const { elements: [plain, animated], calls } = create('plain', 'animated');
 
-    enterClass(plain, 'in');
-    enterClass(animated, 'in');
+    enterClasses(plain, ['in']);
+    enterClasses(animated, ['in']);
     expect(calls).toEqual(['read plain', 'remove plain', 'read animated']);
     expect(plain.className).toBe('');
     expect(animated.className).toBe('in');
@@ -241,12 +259,69 @@ describe('enterClass', () => {
     await Promise.resolve();
   });
 
+  it('gives its classes up to the leave starting before its end, keeping the ones both have until the element is gone', async () => {
+    const { elements } = create('animated', ...Array.from({ length: 16 }, (_, index) => `first-${index}`), 'late');
+    for (const element of elements) {
+      enterClasses(element, ['in', 'slow']);
+    }
+
+    const [read, waiting] = [elements[0], elements[17]];
+    expect([read.className, waiting.className]).toEqual(['in slow', 'in slow']);
+    playClasses(read, ['out', 'slow']);
+    playClasses(waiting, ['out', 'slow']);
+    expect([read.className, waiting.className]).toEqual(['out slow', 'out slow']);
+
+    // The entry of the first one is cancelled, the one of the second is found running nothing
+    read.dispatchEvent(cancelOf('run'));
+    await Promise.resolve();
+    expect([read.className, waiting.className]).toEqual(['out slow', 'out slow']);
+  });
+
+  it('has the style computed without the animation of the entry before the leave, which a transition starts from', async () => {
+    const { elements, calls } = create('animated', 'plain');
+    vi.stubGlobal('CSSTransition', class { });
+    const effect = { getComputedTiming: () => ({ activeDuration: 200, duration: 200, delay: 0, localTime: 0 }) };
+    const running = [{ animationName: 'in', effect }, { transitionProperty: 'opacity', effect }];
+    for (let i = 0; i < elements.length; i++) {
+      Object.assign(elements[i], { getAnimations: () => [running[i]] });
+      elements[i].className = 'card';
+      enterClasses(elements[i], ['in']);
+      playClasses(elements[i], ['out']);
+      expect(elements[i].className).toBe('card out');
+    }
+
+    // The leave of an entry with a transition goes on from where the entry is
+    expect(calls).toEqual(['remove animated', 'remove animated', 'read animated', 'compute animated as "card"', 'remove plain']);
+    await Promise.resolve();
+  });
+
+  it('has the styles of the elements leaving after the first sixteen computed together', async () => {
+    const { elements, calls } = create(...Array.from({ length: 20 }, (_, index) => `animated-${index}`));
+    for (const element of elements) {
+      enterClasses(element, ['in']);
+    }
+
+    await Promise.resolve();
+    calls.length = 0;
+    for (const element of elements) {
+      playClasses(element, ['out']);
+    }
+
+    const computed = () => calls.filter(call => call.startsWith('compute'));
+    expect(computed()).toHaveLength(16);
+    await Promise.resolve();
+    expect(computed().slice(16)).toEqual(['compute animated-16 as ""']);
+    expect(elements.map(element => element.className)).toEqual(elements.map(() => 'out'));
+    // The style of every one is read after the classes of the last one are removed
+    expect(calls.lastIndexOf('remove animated-19')).toBeLessThan(calls.indexOf('compute animated-16 as ""'));
+  });
+
   it('reads together, in the next microtask, the elements entering after the first sixteen, every style before any class is removed', async () => {
     const first = Array.from({ length: 16 }, (_, index) => `first-${index}`);
     const { elements, calls } = create(...first, 'late-0', 'animated-late', 'late-1');
 
     for (let i = 0; i < elements.length; i++) {
-      enterClass(elements[i], 'in');
+      enterClasses(elements[i], ['in']);
     }
 
     expect(elements.slice(0, 16).map(element => element.className)).toEqual(first.map(() => ''));
@@ -265,7 +340,7 @@ describe('enterClass', () => {
     const ids = Array.from({ length: 17 }, (_, index) => `first-${index}`);
     const { elements, calls } = create(...ids, 'next');
     for (let i = 0; i < 17; i++) {
-      enterClass(elements[i], 'in');
+      enterClasses(elements[i], ['in']);
     }
 
     expect(elements[16].className).toBe('in');
@@ -273,7 +348,7 @@ describe('enterClass', () => {
     expect(elements[16].className).toBe('');
     calls.length = 0;
 
-    enterClass(elements[17], 'in');
+    enterClasses(elements[17], ['in']);
     expect(calls).toEqual(['read next', 'remove next']);
     await Promise.resolve();
   });

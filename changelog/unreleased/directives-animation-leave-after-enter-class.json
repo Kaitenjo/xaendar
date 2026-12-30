@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "An element removed while its `enter` animation still runs plays its `leave` animation whatever the order of the two classes in the stylesheet: with `enter` written last, it went on entering, then disappeared.",
+  "it": "Un elemento rimosso mentre la sua animazione di `enter` è ancora in corso esegue l'animazione di `leave` qualunque sia l'ordine delle due classi nel foglio di stile: con `enter` scritta per ultima, continuava a entrare e poi spariva."
+}

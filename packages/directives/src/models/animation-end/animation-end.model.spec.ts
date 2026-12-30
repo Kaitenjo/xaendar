@@ -15,7 +15,7 @@ function dispatch(target: Element, type: string, elapsedTime = 0, name = 'fade')
 /**
  * Gives the times of animations ending at the time given, named as given.
  */
-const times = (end: number, ...names: string[]) => ({ duration: end, end, names: new Set(names.length ? names : ['fade']) });
+const times = (end: number, ...names: string[]) => ({ duration: end, end, names: new Set(names.length ? names : ['fade']), animates: true });
 
 beforeEach(() => {
   vi.useFakeTimers();

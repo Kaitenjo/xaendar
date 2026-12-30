@@ -6,8 +6,8 @@ import { enterElement, leaveElement } from '../../utils/element-animation/elemen
 
 /**
  * Animates an element as it enters the DOM, as it leaves it, or both, and the row of a `@for` as it moves to a new place:
- * `enter`, `leave` and `move` are each the name of a CSS class, or a function animating the element, and one left empty is
- * not animated.
+ * `enter`, `leave` and `move` are each one CSS class or more, separated by spaces, or a function animating the element, and
+ * one left empty is not animated.
  *
  * Entering, once the element is rendered, it gets the class of `enter`, removed at the end of the CSS animations or
  * transitions the class runs on the element itself, or it is given to the function. A class added to an element just
@@ -18,10 +18,11 @@ import { enterElement, leaveElement } from '../../utils/element-animation/elemen
  * Leaving, when the `@if`, the `@switch`, the `@for` or the structural directive rendering the element removes it, the
  * element stays until the CSS animations or transitions of the class of `leave` end on the element itself, or until the
  * promise of the function settles (see `onLeave`). Meanwhile it is `inert`: it takes no focus nor click, and the screen
- * readers skip it. It leaves at once when it runs no animation nor transition, and never waits longer than its CSS
- * times, with a margin, nor than the limit of the runtime (5 seconds). Only the element at the top of the block removed
- * waits: an element inside it leaves with it. The exit is registered when `leave` holds an animation as the directive
- * starts, and goes with the directive: once a conditional binding no longer applies it, the element leaves at once.
+ * readers skip it. Removed while it still enters, it loses the classes of `enter` first. It leaves at once when it runs
+ * no animation nor transition, and never waits longer than its CSS times, with a margin, nor than the limit of the
+ * runtime (5 seconds). Only the element at the top of the block removed waits: an element inside it leaves with it. The
+ * exit is registered when `leave` holds an animation as the directive starts, and goes with the directive: once a
+ * conditional binding no longer applies it, the element leaves at once.
  *
  * Moving, when a `@for` reorders, adds or removes rows, or when a row that waited to leave is gone, the element at the top
  * of a row slides from its old place to the new one: the class of `move` declares the transition of its `translate`, the
@@ -43,17 +44,17 @@ import { enterElement, leaveElement } from '../../utils/element-animation/elemen
 })
 export class AnimationDirective extends CustomDirective<HTMLElement> {
   /**
-   * The class the element gets while it enters, or the function animating it: none by default.
+   * The classes the element gets while it enters, or the function animating it: none by default.
    */
   @Property<InputSignal<ElementAnimation>>('')
   public accessor enter!: InputSignal<ElementAnimation>;
   /**
-   * The class the element gets while it leaves, or the function animating it: none by default.
+   * The classes the element gets while it leaves, or the function animating it: none by default.
    */
   @Property<InputSignal<ElementAnimation>>('')
   public accessor leave!: InputSignal<ElementAnimation>;
   /**
-   * The class the element of a row gets while it moves to its new place, or the function animating it: none by default.
+   * The classes the element of a row gets while it moves to its new place, or the function animating it: none by default.
    */
   @Property<InputSignal<ElementMove>>('')
   public accessor move!: InputSignal<ElementMove>;
