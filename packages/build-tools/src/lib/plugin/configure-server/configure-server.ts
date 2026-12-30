@@ -19,6 +19,7 @@ import { clearTransformRegistry } from '../../registry/transform-registry/transf
 import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { createPanelMiddleware } from '../../utils/devtools/devtools.utils';
+import { createDevOrigin } from '../../utils/dev-origin/dev-origin.utils';
 import { chooseRequestLocale, createLocaleMiddleware, isPageRequest } from '../../utils/locale-requests/locale-requests.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 
@@ -80,7 +81,8 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
         }
 
         if (ssr) {
-          server.middlewares.use((request, response, next) => renderPage(server, ssr.entry, i18nRuntime, request, response, next));
+          const devOrigin = createDevOrigin(server);
+          server.middlewares.use((request, response, next) => renderPage(server, ssr.entry, devOrigin, i18nRuntime, request, response, next));
         }
       }
       : undefined;
@@ -102,7 +104,7 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  *
  * The entry is evaluated again once one of its modules changes, while the others keep their state: the mark
  * {@link DEV_SERVER} tells it to the packages keeping one an entry sets once, as `provideRoot` of `@xaendar/di` does. It
- * holds the address of the dev server, which `@xaendar/http` sends the requests of the page to: never the one the `Host`
+ * holds the origin `devOrigin` gives, which `@xaendar/http` sends the requests of the page to: never the one the `Host`
  * header of the request names, which anyone reaching the dev server writes.
  *
  * In an application holding every locale, `render` is given the locale of the page and the path it is served from too (see
@@ -110,12 +112,13 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  *
  * @param server - The dev server.
  * @param entry - The module rendering a page, absolute or relative to the root of Vite.
+ * @param devOrigin - Gives the origin of the requests of the page to its site (see `createDevOrigin`).
  * @param runtime - The locales of an application holding them all.
  * @param request - The request.
  * @param response - The response.
  * @param next - Hands the request, or an error, to the next middleware.
  */
-async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRuntimeState | undefined, request: Connect.IncomingMessage, response: ServerResponse, next: Connect.NextFunction): Promise<void> {
+async function renderPage(server: ViteDevServer, entry: string, devOrigin: () => Promise<string | undefined>, runtime: I18nRuntimeState | undefined, request: Connect.IncomingMessage, response: ServerResponse, next: Connect.NextFunction): Promise<void> {
   // A script or an image that is missing and the `fetch` of a page accept anything too, but are no page
   const { accept, 'sec-fetch-mode': fetchMode } = request.headers;
   if (!isPageRequest(request) || request.headers[PAGE_REQUEST] !== undefined || (fetchMode && fetchMode !== 'navigate' && !accept?.includes('text/html'))) {
@@ -124,7 +127,7 @@ async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRun
   }
 
   try {
-    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = originOf(server) ?? true;
+    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = await devOrigin() ?? true;
     const url = toSameOriginPath(request.originalUrl ?? request.url!);
     const html = await readFile(resolvePosixPath(server.config.root, 'index.html'), 'utf-8');
     // Whatever its path, the page is the one of the root: Vite then makes its relative URLs (`./main.ts`) ones of the root
@@ -166,16 +169,4 @@ async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRun
     }
     next(error);
   }
-}
-
-/**
- * Gives the origin the dev server listens on, which it reaches itself by.
- *
- * @param server - The dev server.
- * @returns The origin, `undefined` when another server handles its requests (`middlewareMode`).
- */
-function originOf({ resolvedUrls }: ViteDevServer): string | undefined {
-  // A server given an address of the network alone has no local one
-  const url = resolvedUrls?.local[0] ?? resolvedUrls?.network[0];
-  return url && new URL(url).origin;
 }
