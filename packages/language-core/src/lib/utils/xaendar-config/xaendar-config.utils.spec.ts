@@ -106,6 +106,21 @@ describe('readCustomElements()', () => {
     expect(readCustomElements(nested)).toEqual(['sl-*', 'md-button']);
   });
 
+  it('reads the first thousand patterns alone, which a hostile project could write without end', () => {
+    const dir = freshDir();
+    const customElements = Array.from({ length: 1500 }, (_, index) => `x${index}-*`);
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ customElements }));
+
+    expect(readCustomElements(dir)).toEqual(customElements.slice(0, 1000));
+  });
+
+  it('returns undefined when the customElements of the xaendar.json are not a list', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ customElements: 'sl-*' }));
+
+    expect(readCustomElements(dir)).toBeUndefined();
+  });
+
   it('returns undefined when the xaendar.json has no customElements field or cannot be parsed', () => {
     const withoutField = freshDir();
     writeFileSync(join(withoutField, 'xaendar.json'), JSON.stringify({ generate: {} }));

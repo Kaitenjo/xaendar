@@ -8,17 +8,27 @@ import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.ty
 import { normalizeFileName, resolvePosixPath } from '../path/path.utils';
 
 /**
+ * How many patterns of custom elements the editor reads of a `xaendar.json`, far more than any project lists.
+ */
+const MAX_CUSTOM_ELEMENTS = 1000;
+
+/**
  * Reads the patterns of the custom elements of other libraries (`"customElements": ["sl-*"]`) from the nearest
  * `xaendar.json`, walking up from a directory: the patterns the CLI passes to the compiler. A directory of a library of
  * the workspace (`libs`) reads the ones of the library.
  *
+ * N.B. Deliberate: only the first {@link MAX_CUSTOM_ELEMENTS} are read. Each tag of a template is matched against every
+ * one, and a hostile project with thousands of both would keep the editor busy for minutes.
+ *
  * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the template.
- * @returns The patterns, `undefined` when the file cannot be found or read, or has no such field.
+ * @returns The patterns, `undefined` when the file cannot be found or read, or has no such field
+ *   (a field that is no list, being written, counts as none).
  */
 export function readCustomElements(fromDir: string): readonly string[] | undefined {
   const config = readConfig(fromDir);
   const library = config && findLibrary(config, fromDir);
-  return library ? library.customElements : config?.config.customElements;
+  const patterns: unknown = library ? library.customElements : config?.config.customElements;
+  return Array.isArray(patterns) ? patterns.slice(0, MAX_CUSTOM_ELEMENTS) : undefined;
 }
 
 /**

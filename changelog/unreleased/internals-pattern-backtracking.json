@@ -1,6 +1,11 @@
 {
   "type": "fix",
-  "packages": ["compiler", "vscode-client", "claude-plugin"],
-  "en": "Security: opening a template of an untrusted folder no longer stalls the editor and the plugin: a pattern of `customElements` with many `*` (`*-*-*-*-*-!`), or a tag name of many thousands of hyphens, left the language server without an answer for any file until it was restarted.",
-  "it": "Sicurezza: aprire un template di una cartella non fidata non blocca più l'editor e il plugin: un modello di `customElements` con molti `*` (`*-*-*-*-*-!`), o il nome di un tag con molte migliaia di trattini, lasciava il server del linguaggio senza risposte per qualsiasi file fino al riavvio."
+  "packages": [
+    "compiler",
+    "vscode-client",
+    "claude-plugin",
+    "language-core"
+  ],
+  "en": "Security: opening a template of an untrusted folder no longer stalls the editor and the plugin: a pattern of `customElements` with many `*` (`*-*-*-*-*-!`), tens of thousands of patterns, of which the editor now reads the first 1,000, or a tag name of many thousands of hyphens, left the language server without an answer for any file until it was restarted.",
+  "it": "Sicurezza: aprire un template di una cartella non fidata non blocca più l'editor e il plugin: un modello di `customElements` con molti `*` (`*-*-*-*-*-!`), decine di migliaia di modelli, di cui l'editor legge ora i primi 1000, o il nome di un tag con molte migliaia di trattini, lasciava il server del linguaggio senza risposte per qualsiasi file fino al riavvio."
 }
