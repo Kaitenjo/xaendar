@@ -300,8 +300,8 @@
     }
   },
   "OptionalInjectOptions": {
-    "summary": "The options of an optional injection, whose value is undefined when no provider gives the token.",
-    "description": "<p>The <a href=\"/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> with <code>optional: true</code>: the overloads of <a href=\"/en/reference/api/di/Inject\"><code>@Inject</code></a> and <a href=\"/en/reference/api/di/inject\"><code>inject()</code></a> taking them type the value as <code>Value | undefined</code>.</p>"
+    "summary": "The options of an injection whose value may be undefined, when no provider gives the token.",
+    "description": "<p>The <a href=\"/en/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> with <code>optional</code> <code>true</code>, or known only at runtime, as in <code>{ optional: standalone }</code>: the overloads of <a href=\"/en/reference/api/di/Inject\"><code>@Inject</code></a> and <a href=\"/en/reference/api/di/inject\"><code>inject()</code></a> taking them type the value as <code>Value | undefined</code>.</p>"
   },
   "MergeInjectOptions": {
     "summary": "The options of an injection merging the values of every level into one array.",

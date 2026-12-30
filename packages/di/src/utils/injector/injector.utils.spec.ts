@@ -145,6 +145,21 @@ describe('inject from a node', () => {
     }
   });
 
+  it('types the value as always there only when no option may leave it out', () => {
+    const received: { readonly optional?: boolean } = { optional: true };
+    const standalone = document.body.isConnected;
+    // @ts-expect-error a condition: undefined where nobody gives it
+    const conditional: string = inject(document.body, API_URL, { optional: standalone });
+    // @ts-expect-error options received from elsewhere
+    const forwarded: string = inject(document.body, API_URL, received);
+    const load = (options?: { readonly optional?: boolean }): string | undefined => inject(document.body, API_URL, options);
+    expect([conditional, forwarded, load({ optional: true })]).toEqual([undefined, undefined, undefined]);
+
+    provideRoot([{ token: API_URL, value: '/root' }]);
+    const given: string[] = [inject(document.body, API_URL), inject(document.body, API_URL, { optional: false })];
+    expect(given).toEqual(['/root', '/root']);
+  });
+
   it('passes over a node without a class', () => {
     const node = Object.assign(Object.create(null), { parentNode: document.body }) as Node;
     provideRoot([{ token: API_URL, value: '/root' }]);

@@ -31,8 +31,8 @@ export const DI_API: ApiPackage = {
       kind: 'decorator',
       signature: [
         'function Inject<Value extends readonly unknown[], Class extends Node = Node>(token: Token<Value>, options: MergeInjectOptions): AccessorDecorator<Class, Value>',
-        'function Inject<Value, Class extends Node = Node>(token: Token<Value>, options: OptionalInjectOptions): AccessorDecorator<Class, Value | undefined>',
-        'function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): AccessorDecorator<Class, Value>'
+        'function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false; readonly optional?: false }): AccessorDecorator<Class, Value>',
+        'function Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: OptionalInjectOptions): AccessorDecorator<Class, Value | undefined>'
       ].join('\n'),
       members: [
         {
@@ -106,11 +106,11 @@ export const DI_API: ApiPackage = {
       kind: 'function',
       signature: [
         'function inject<Value extends readonly unknown[]>(token: Token<Value>, options: MergeInjectOptions): Value',
-        'function inject<Value>(token: Token<Value>, options: OptionalInjectOptions): Value | undefined',
-        'function inject<Value>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value',
+        'function inject<Value>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false; readonly optional?: false }): Value',
+        'function inject<Value>(token: Token<Value>, options?: OptionalInjectOptions): Value | undefined',
         'function inject<Value extends readonly unknown[]>(node: Node | Injector, token: Token<Value>, options: MergeInjectOptions): Value',
-        'function inject<Value>(node: Node | Injector, token: Token<Value>, options: OptionalInjectOptions): Value | undefined',
-        'function inject<Value>(node: Node | Injector, token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value'
+        'function inject<Value>(node: Node | Injector, token: Token<Value>, options?: InjectOptions & { readonly merge?: false; readonly optional?: false }): Value',
+        'function inject<Value>(node: Node | Injector, token: Token<Value>, options?: OptionalInjectOptions): Value | undefined'
       ].join('\n'),
       members: [
         {
@@ -427,7 +427,7 @@ export const DI_API: ApiPackage = {
     {
       name: 'OptionalInjectOptions',
       kind: 'type',
-      signature: 'type OptionalInjectOptions = InjectOptions & {\n  readonly optional: true;\n  readonly merge?: false;\n};'
+      signature: 'type OptionalInjectOptions = InjectOptions & {\n  readonly merge?: false;\n};'
     },
     {
       name: 'MergeInjectOptions',

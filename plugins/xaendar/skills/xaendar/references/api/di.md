@@ -29,8 +29,8 @@ export class ShopPageComponent extends CustomElement {}
 ### Inject (decorator)
 
 ```ts
-Inject<Value, Class extends Node = Node>(token: Token<Value>, options: OptionalInjectOptions): AccessorDecorator<Class, Value | undefined>
 Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: InjectOptions): AccessorDecorator<Class, Value>
+Inject<Value, Class extends Node = Node>(token: Token<Value>, options?: OptionalInjectOptions): AccessorDecorator<Class, Value | undefined>
 ```
 
 Injects into an accessor, looked up at its first read and kept in its storage (no other cost per element). Read it once connected (`connectedCallback`, `onInit`, the template): reading it before throws, as does a token nobody gives unless `optional`. Kept until its provider disposes of it (`disposeProviders`): the next read while connected looks it up again (a light-DOM child of a provider moved by code gets the new instance; a `merge: true` array is merged again once one of its values is; a primitive a factory created stays), while a disconnected element (its `onDestroy`) still reads the disposed one. Assigning the accessor replaces the value (an element moved under other providers: `this.cart = inject(this, CartService)`).
@@ -70,7 +70,7 @@ Multiple tokens have an array type and say it twice (no partial type inference):
 ### inject (function)
 
 ```ts
-inject<Value>(token: Token<Value>, options?: InjectOptions): Value
+inject<Value>(token: Token<Value>, options?: InjectOptions): Value   // Value | undefined with `optional`
 inject<Value>(node: Node | Injector, token: Token<Value>, options?: InjectOptions): Value
 ```
 
@@ -201,7 +201,7 @@ A `factory` receives the providing node: the element, the document at the root, 
 
 ```ts
 type InjectOptions = { readonly optional?: boolean; readonly self?: boolean; readonly skipSelf?: boolean; readonly merge?: boolean };
-type OptionalInjectOptions = InjectOptions & { readonly optional: true; readonly merge?: false };
+type OptionalInjectOptions = InjectOptions & { readonly merge?: false }; // optional true, or a condition: Value | undefined
 type MergeInjectOptions = InjectOptions & { readonly merge: true };
 ```
 

@@ -300,8 +300,8 @@
     }
   },
   "OptionalInjectOptions": {
-    "summary": "Le opzioni di un’iniezione opzionale, il cui valore è undefined quando nessun provider dà il token.",
-    "description": "<p>Le <a href=\"/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> con <code>optional: true</code>: gli overload di <a href=\"/it/reference/api/di/Inject\"><code>@Inject</code></a> e <a href=\"/it/reference/api/di/inject\"><code>inject()</code></a> che le ricevono tipizzano il valore come <code>Value | undefined</code>.</p>"
+    "summary": "Le opzioni di un’iniezione il cui valore può essere undefined, quando nessun provider dà il token.",
+    "description": "<p>Le <a href=\"/it/reference/api/di/InjectOptions\"><code>InjectOptions</code></a> con <code>optional</code> a <code>true</code>, o noto solo a runtime, come in <code>{ optional: standalone }</code>: gli overload di <a href=\"/it/reference/api/di/Inject\"><code>@Inject</code></a> e <a href=\"/it/reference/api/di/inject\"><code>inject()</code></a> che le ricevono tipizzano il valore come <code>Value | undefined</code>.</p>"
   },
   "MergeInjectOptions": {
     "summary": "Le opzioni di un’iniezione che unisce i valori di ogni livello in un solo array.",

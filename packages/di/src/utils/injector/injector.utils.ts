@@ -417,8 +417,8 @@ const creating = /* @__PURE__ */ new Array<Token<unknown>>();
  *
  * @template Value - The type of the value.
  * @param token - The token.
- * @param options - `optional: true`.
- * @returns The value, `undefined` when no provider gives the token.
+ * @param options - `merge: true`, and how the value is looked up.
+ * @returns The values of every level in one array, empty when no provider gives the token.
  * @throws When no provider is creating a value.
  *
  * @example
@@ -437,7 +437,19 @@ export function inject<Value extends readonly unknown[]>(token: Token<Value>, op
  *
  * @template Value - The type of the value.
  * @param token - The token.
- * @param options - `optional: true`.
+ * @param options - How the value is looked up.
+ * @returns The value.
+ * @throws When no provider is creating a value, or no provider gives the token.
+ */
+export function inject<Value>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false; readonly optional?: false }): Value;
+/**
+ * Injects the value of a token while a provider creates a value: in a factory, or in the constructor or a field
+ * initializer of a class a provider creates. The value is looked up from the node providing the one being created, its
+ * own providers included.
+ *
+ * @template Value - The type of the value.
+ * @param token - The token.
+ * @param options - `optional: true`, or a condition.
  * @returns The value, `undefined` when no provider gives the token.
  * @throws When no provider is creating a value.
  *
@@ -449,19 +461,7 @@ export function inject<Value extends readonly unknown[]>(token: Token<Value>, op
  * }
  * ```
  */
-export function inject<Value>(token: Token<Value>, options: OptionalInjectOptions): Value | undefined;
-/**
- * Injects the value of a token while a provider creates a value: in a factory, or in the constructor or a field
- * initializer of a class a provider creates. The value is looked up from the node providing the one being created, its
- * own providers included.
- *
- * @template Value - The type of the value.
- * @param token - The token.
- * @param options - How the value is looked up.
- * @returns The value.
- * @throws When no provider is creating a value, or no provider gives the token.
- */
-export function inject<Value>(token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value;
+export function inject<Value>(token: Token<Value>, options?: OptionalInjectOptions): Value | undefined;
 /**
  * Injects the value of a token into a node, looking it up from the node: its own providers, then the ones of its
  * ancestors, through the shadow roots up to their hosts, then the root of its document. An element that cannot use
@@ -473,8 +473,8 @@ export function inject<Value>(token: Token<Value>, options?: InjectOptions & { r
  * @template Value - The type of the value.
  * @param node - The node, connected, or an injector out of the DOM, whose parents lead to a node connected.
  * @param token - The token.
- * @param options - `optional: true`, and how the value is looked up.
- * @returns The value, `undefined` when no provider gives the token.
+ * @param options - `merge: true`, and how the value is looked up.
+ * @returns The values of every level in one array, empty when no provider gives the token.
  * @throws When the node is not connected.
  *
  * @example
@@ -494,16 +494,11 @@ export function inject<Value extends readonly unknown[]>(node: Node | Injector, 
  * @template Value - The type of the value.
  * @param node - The node, connected, or an injector out of the DOM, whose parents lead to a node connected.
  * @param token - The token.
- * @param options - `optional: true`, and how the value is looked up.
- * @returns The value, `undefined` when no provider gives the token.
- * @throws When the node is not connected.
- *
- * @example
- * ```ts
- * customElements.whenDefined('shop-page').then(() => this.cart = inject(this, CartService));
- * ```
+ * @param options - How the value is looked up.
+ * @returns The value.
+ * @throws When the node is not connected, or no provider gives the token.
  */
-export function inject<Value>(node: Node | Injector, token: Token<Value>, options: OptionalInjectOptions): Value | undefined;
+export function inject<Value>(node: Node | Injector, token: Token<Value>, options?: InjectOptions & { readonly merge?: false; readonly optional?: false }): Value;
 /**
  * Injects the value of a token into a node, looking it up from the node: its own providers, then the ones of its
  * ancestors, through the shadow roots up to their hosts, then the root of its document. An element that cannot use
@@ -515,11 +510,16 @@ export function inject<Value>(node: Node | Injector, token: Token<Value>, option
  * @template Value - The type of the value.
  * @param node - The node, connected, or an injector out of the DOM, whose parents lead to a node connected.
  * @param token - The token.
- * @param options - How the value is looked up.
- * @returns The value.
- * @throws When the node is not connected, or no provider gives the token.
+ * @param options - `optional: true`, or a condition, and how the value is looked up.
+ * @returns The value, `undefined` when no provider gives the token.
+ * @throws When the node is not connected.
+ *
+ * @example
+ * ```ts
+ * customElements.whenDefined('shop-page').then(() => this.cart = inject(this, CartService));
+ * ```
  */
-export function inject<Value>(node: Node | Injector, token: Token<Value>, options?: InjectOptions & { readonly merge?: false }): Value;
+export function inject<Value>(node: Node | Injector, token: Token<Value>, options?: OptionalInjectOptions): Value | undefined;
 export function inject(first: Node | Injector | Token<unknown>, second?: Token<unknown> | InjectOptions, third?: InjectOptions): unknown {
   if (typeof first !== 'function' && !(first instanceof DIToken)) {
     return injectInto(first as InjectionNode, second as Token<unknown>, toFlags(third));

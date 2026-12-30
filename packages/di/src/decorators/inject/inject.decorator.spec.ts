@@ -101,6 +101,16 @@ describe('Inject', () => {
     expect(url.read(badge)).toBeUndefined();
   });
 
+  it('types the value as always there only when no option may leave it out', () => {
+    const standalone = document.body.isConnected;
+    const { badge } = connect([]);
+    const url = decorate(Inject(API_URL, { optional: standalone }));
+    url.attach(badge);
+    // @ts-expect-error undefined where nobody gives it
+    const text: string = url.read(badge);
+    expect(text).toBeUndefined();
+  });
+
   it('looks up as its options tell', () => {
     provideRoot([{ token: API_URL, value: '/root' }]);
     const { page } = connect([{ token: API_URL, value: '/page' }]);
