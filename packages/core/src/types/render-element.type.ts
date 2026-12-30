@@ -46,7 +46,7 @@ export type RenderElement = BlockPosition & {
   /**
    * The static attributes of a native element no other source writes, its `class` and its `part` included when no other
    * source of the template writes them: names and values one after the other (`['type', 'button', 'class', 'page']`),
-   * written before {@link attributes}.
+   * written before {@link attributes}. The elements created after the first are copied with them (see `copyElement`).
    *
    * N.B. Deliberate, for the size of the bundles: two strings per attribute instead of a descriptor naming a setter.
    */

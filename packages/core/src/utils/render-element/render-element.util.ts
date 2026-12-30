@@ -38,7 +38,9 @@ import { _addAppliedDirective } from '../applied-directives/applied-directives.u
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
 import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode } from '../context/context.util';
+import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { copyElement, writeStatics } from '../element-copy/element-copy.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
 import { prepareHostMerge } from '../host-merge/host-merge.util';
@@ -48,7 +50,6 @@ import { _selectBranch } from '../select-branch/select-branch.util';
 import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
 import { TEMPLATE_CONTENT_POLICY, toTrustedHtml } from '../trusted-html/trusted-html.util';
 import { connectChild } from '../try-scope/try-scope.util';
-import { writeAttribute } from '../write-attribute/write-attribute.util';
 
 /**
  * Whether a conditional binding is clearing the branch it no longer applies, its element staying (see
@@ -195,17 +196,16 @@ export function _renderBoundElement(parentNode: Element, context: _Context, anch
 function renderElement(parentNode: Element, context: _Context, anchor: Comment | null, config: RenderElement, slot: number | undefined, prepare: typeof prepareElement | null, directives: ElementDirectives | null): void {
   const { statics, attributes, events, children } = config;
   const nodeStrategy = getNodeStrategy(context);
-  const element = nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is, config.scope);
+  // Not when `prepare` runs: it keeps the state of what several sources write before any attribute is there
+  const copy = statics && !prepare && nodeStrategy === CREATE_NODES ? copyElement(config, statics) : undefined;
+  const element = copy ?? nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is, config.scope);
   trackNode(element, parentNode, context, slot);
   if (prepare) {
     prepare(element, context, config);
   }
 
-  if (statics) {
-    // Compared first, so an element adopted from the HTML of the server is not written again
-    for (let i = 0; i < statics.length; i += 2) {
-      writeAttribute(element, statics[i], statics[i + 1]);
-    }
+  if (statics && !copy) {
+    writeStatics(element, statics);
   }
 
   if (attributes?.length) {

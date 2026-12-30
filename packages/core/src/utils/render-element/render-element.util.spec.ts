@@ -641,6 +641,27 @@ describe('the render functions the compiler chooses', () => {
     expect(server.textContent).toBe('athreebcd');
   });
 
+  it('copies the elements of a constant with their static attributes, but the ones another source may write and the ones adopted', () => {
+    const parent = document.createElement('div');
+    const importNode = vi.spyOn(document, 'importNode');
+    const config: RenderElement = { tagName: 'a', statics: ['class', 'x', 'rel', 'next'], text: 'go' };
+    for (let i = 0; i < 3; i++) {
+      _renderPlainElement(parent, createRoot(), null, config);
+    }
+
+    expect(importNode).toHaveBeenCalledTimes(2);
+    expect(parent.innerHTML).toBe('<a class="x" rel="next">go</a>'.repeat(3));
+
+    _renderBoundElement(parent, createRoot(), null, config);
+    const server = document.createElement('section');
+    server.innerHTML = '<a class="x" rel="next">go</a>';
+    const adopted = server.firstChild;
+    _renderPlainElement(server, _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host')), null, config);
+    expect(server.firstChild).toBe(adopted);
+    expect(importNode).toHaveBeenCalledTimes(2);
+    importNode.mockRestore();
+  });
+
   it('writes the static attributes of the element before its bindings, leaving alone the ones an adopted element holds', () => {
     const parent = document.createElement('div');
     _renderPlainElement(parent, createRoot(), null, { tagName: 'button', statics: ['type', 'button', 'class', 'a  b'], attributes: [attributeOf('title', 'x')] });

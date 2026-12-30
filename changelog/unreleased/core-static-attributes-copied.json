@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "Less memory for the elements a template creates many times, such as the cells of a table: from the second one on they are copied with their static attributes, whose list the browser then shares. About 560 bytes less per row in a table of 10,000 rows with five such elements each.",
+  "it": "Meno memoria per gli elementi che un template crea molte volte, come le celle di una tabella: dal secondo in poi sono copiati con i loro attributi statici, la cui lista il browser condivide. Circa 560 byte in meno per riga in una tabella di 10.000 righe con cinque di questi elementi ciascuna."
+}
