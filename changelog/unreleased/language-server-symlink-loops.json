@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "The templates are checked in a repository with links to a folder above them too: with two of them the search of the components never ended, with no error shown and a processor busy.",
+  "it": "I template vengono controllati anche in un repository con collegamenti a una cartella che li contiene: con due di essi la ricerca dei componenti non finiva mai, senza mostrare errori e con un processore occupato."
+}

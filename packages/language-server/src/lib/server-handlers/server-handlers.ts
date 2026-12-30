@@ -664,7 +664,7 @@ export class XaendarLanguageServer {
     this._validations.cancel(uri);
     const document = this._documents.get(uri);
     const templatePath = fromUri(uri);
-    if (document && !this._watchesFiles) {
+    if (document) {
       await this._indexComponentsOf(templatePath);
     }
 
@@ -761,18 +761,22 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Indexes the components of a template again, for a client that reports neither the component files created nor the ones
-   * changed on disk: the files known to use it, whose classes may have been renamed, and, when none is left, the ones
-   * next to it.
+   * Completes what the index knows of the components of a template. A client that watches no file reports neither the
+   * component files created nor the ones changed on disk: the ones known to use the template are read again, as their
+   * classes may have been renamed. When none is known, the ones next to it are indexed; for the other clients only in a
+   * folder of the workspace, whose template can be opened before the index is ready, or through a link (the index holds
+   * what a link leads to at its own path, see `findComponentFiles`).
    *
    * @param templatePath - The path of the template.
    */
   private async _indexComponentsOf(templatePath: string): Promise<void> {
-    for (const componentFile of [...this._registry.resolve(templatePath)?.keys() ?? []]) {
-      await this._registry.index(componentFile);
+    if (!this._watchesFiles) {
+      for (const componentFile of [...this._registry.resolve(templatePath)?.keys() ?? []]) {
+        await this._registry.index(componentFile);
+      }
     }
 
-    if (!this._registry.resolve(templatePath)) {
+    if (!this._registry.resolve(templatePath) && (!this._watchesFiles || this._isIndexed(templatePath))) {
       await this._registry.indexFolder(dirname(templatePath), false);
     }
   }

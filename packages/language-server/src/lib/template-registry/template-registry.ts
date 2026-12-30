@@ -1,9 +1,9 @@
 import { getOrInsertComputed } from '@xaendar/common';
 import { extractComponentsMetadataFromSourceFile } from '@xaendar/compiler';
-import { COMPONENT_FILE_SUFFIX, normalizeFileName, readDocument } from '@xaendar/language-core';
-import fg from 'fast-glob';
+import { normalizeFileName, readDocument } from '@xaendar/language-core';
 import { dirname, resolve } from 'node:path';
 import { createSourceFile, ScriptTarget } from 'typescript';
+import { findComponentFiles } from '../utils/component-files/component-files.utils';
 
 /**
  * Bidirectional template ↔ component index of a workspace, so that a template can be type-checked against the
@@ -33,14 +33,14 @@ export class TemplateRegistry {
   }
 
   /**
-   * Indexes every component file of a folder, e.g. a workspace folder or a folder created, moved or renamed.
+   * Indexes every component file of a folder (see {@link findComponentFiles}), e.g. a workspace folder or a folder created,
+   * moved or renamed.
    *
    * @param folder - The absolute path of the folder.
    * @param deep - Whether the component files of its subfolders are indexed too, as by default.
    */
   public async indexFolder(folder: string, deep = true): Promise<void> {
-    // A directory that cannot be read (e.g. the volume of a container) is skipped instead of failing the whole search
-    const componentFiles = await fg(`**/*${COMPONENT_FILE_SUFFIX}`, { cwd: folder, absolute: true, ignore: ['**/node_modules/**', '**/dist/**'], suppressErrors: true, deep: deep ? Infinity : 1 });
+    const componentFiles = await findComponentFiles(folder, deep);
     for (let i = 0; i < componentFiles.length; i++) {
       await this.index(componentFiles[i]);
     }

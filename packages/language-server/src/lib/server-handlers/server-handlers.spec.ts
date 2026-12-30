@@ -437,16 +437,21 @@ describe('XaendarLanguageServer', () => {
       vi.mocked(resolveModulesAgain).mockReset();
     });
 
-    it('leaves the index alone when the client watches the files', async () => {
+    it.each([
+      { folder: 'file:///src', components: undefined, looksNextToIt: true },
+      { folder: 'file:///src', components, looksNextToIt: false },
+      { folder: 'file:///other', components: undefined, looksNextToIt: false }
+    ])('looks for the ones next to it when the client watches the files only when the index lacks the ones of a template of the workspace, as through a link, %#', async ({ folder, components: known, looksNextToIt }) => {
       const document = template();
       const { server } = setup(document);
-      server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } } } as never);
+      server.onInitialize({ workspaceFolders: [{ uri: folder, name: 'opened' }], capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } } } as never);
       vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+      registry.resolve.mockReturnValue(known);
 
       await server.validate(TEMPLATE_URI);
 
       expect(registry.index).not.toHaveBeenCalled();
-      expect(registry.indexFolder).not.toHaveBeenCalled();
+      expect(registry.indexFolder.mock.calls).toEqual(looksNextToIt ? [[dirname(pathOf(TEMPLATE_URI)), false]] : []);
     });
   });
 
