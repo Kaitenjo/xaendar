@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["cli"],
+  "en": "`xd` keeps the compiled code of the tools it runs from a command to the next, in the cache of Node, as the commands of Vite and TypeScript do: from the second time the commands using them start sooner. `NODE_DISABLE_COMPILE_CACHE=1` turns it off.",
+  "it": "`xd` conserva da un comando all'altro il codice compilato degli strumenti che esegue, nella cache di Node, come fanno i comandi di Vite e di TypeScript: dalla seconda volta i comandi che li usano partono prima. `NODE_DISABLE_COMPILE_CACHE=1` la disattiva."
+}
