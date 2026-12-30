@@ -1,4 +1,5 @@
-import { createComponent, type CustomElement } from '@xaendar/core';
+import { _moveNode, createComponent, type CustomElement } from '@xaendar/core';
+import { deepActiveElement } from '@xaendar/internals';
 import { computed, signal, type Signal } from '@xaendar/reactivity';
 import type { Constructor } from '@xaendar/types';
 import { action } from 'storybook/actions';
@@ -30,6 +31,10 @@ type Mounted = {
    */
   readonly bound: ReadonlySet<string>;
   /**
+   * What the decorators of the story were given in its place, while it stays in the page: absent when they had the component.
+   */
+  placeholder?: HTMLElement;
+  /**
    * Destroys it.
    */
   readonly destroy: () => void;
@@ -50,20 +55,26 @@ let lastRendered: HTMLElement | undefined;
  * Renders the component of a story with its args. While the canvas shows it already, its inputs change in place, as a
  * parent changes them, so that it keeps its state and its focus.
  *
+ * The decorators run again at every change, and one wrapping the component would take it out of the page: they are given a
+ * placeholder with its attributes, whose place it takes once they are done (see {@link takePlace}).
+ *
  * @param args - The args of the story.
  * @param context - The story.
- * @returns The element of the component.
+ * @returns The element of the component, or its placeholder.
  * @throws When the file of stories has no component.
  */
-export function render(args: Args, { component, canvasElement, id }: StoryContext<XaendarRenderer>): CustomElement {
+export function render(args: Args, { component, canvasElement, id }: StoryContext<XaendarRenderer>): HTMLElement {
   if (!component) {
     throw new Error(`The story ${id} has no component to render: add \`component\` to the default export of its file, or a \`render\` to the story`);
   }
 
   const current = mounted.get(canvasElement);
   if (current && current.component === component && Object.keys(args).every(name => current.bound.has(name))) {
+    const { element } = current;
+    const alone = canvasElement.childNodes.length === 1 && canvasElement.firstChild === element;
     current.args.set(args);
-    return current.element;
+    current.placeholder = alone ? undefined : createPlaceholder(element);
+    return current.placeholder ?? element;
   }
 
   destroyStory(canvasElement);
@@ -102,7 +113,10 @@ export async function renderToCanvas({ storyFn, title, name, showMain, showError
     }
 
     showMain();
-    if (canvasElement.firstChild !== node || node instanceof DocumentFragment) {
+    const shown = mounted.get(canvasElement);
+    if (shown?.placeholder) {
+      takePlace(canvasElement, node, shown.element, shown.placeholder);
+    } else if (canvasElement.firstChild !== node || node instanceof DocumentFragment) {
       canvasElement.replaceChildren(node);
     }
 
@@ -118,6 +132,95 @@ export async function renderToCanvas({ storyFn, title, name, showMain, showError
   }
 
   return destroy;
+}
+
+/**
+ * Creates what the decorators of a story wrap in place of its component: an element with its attributes, since they may read
+ * and change them.
+ *
+ * @param element - The element of the component.
+ * @returns The placeholder.
+ */
+function createPlaceholder(element: CustomElement): HTMLElement {
+  const placeholder = document.createElement('div');
+  copyAttributes(element, placeholder);
+  return placeholder;
+}
+
+/**
+ * Gives an element the attributes of another one, and no other.
+ *
+ * @param from - The element with the attributes.
+ * @param to - The element to give them to.
+ */
+function copyAttributes(from: Element, to: Element): void {
+  for (const name of to.getAttributeNames()) {
+    if (!from.hasAttribute(name)) {
+      to.removeAttribute(name);
+    }
+  }
+
+  for (const attribute of from.attributes) {
+    if (to.getAttribute(attribute.name) !== attribute.value) {
+      to.setAttributeNode(attribute.cloneNode() as Attr);
+    }
+  }
+}
+
+/**
+ * Puts in a canvas what the decorators of a story rendered again, and moves its component there from what they rendered before,
+ * without disconnecting it. A decorator leaving its placeholder out takes the component away with what it was in.
+ *
+ * @param canvasElement - The canvas.
+ * @param node - What the decorators rendered.
+ * @param element - The element of the component.
+ * @param placeholder - What they wrapped in its place.
+ */
+function takePlace(canvasElement: HTMLElement, node: Node, element: CustomElement, placeholder: HTMLElement): void {
+  const replaced = Array.from(canvasElement.childNodes).filter(child => child !== node && child !== element);
+  const focused = deepActiveElement();
+  const scrolled = findScrolled(element);
+  if (node.parentNode !== canvasElement) {
+    canvasElement.append(node);
+  }
+
+  // Out of the canvas too, where a decorator shows the story in the `body`, as a dialog
+  if (placeholder.getRootNode({ composed: true }) === canvasElement.getRootNode({ composed: true })) {
+    copyAttributes(placeholder, element);
+    // A decorator keeping its own holder took the component out of the page as it put the placeholder there
+    if (element.isConnected) {
+      _moveNode(placeholder.parentNode!, element, placeholder);
+    } else {
+      placeholder.before(element);
+    }
+
+    placeholder.remove();
+  }
+
+  for (const child of replaced) {
+    child.remove();
+  }
+
+  // Firefox and Safari bring what moves back to its top, and Safari, without `moveBefore`, takes the focus away from it
+  for (const [scroller, left, top] of scrolled) {
+    scroller.scrollTo({ left, top, behavior: 'instant' });
+  }
+
+  if (focused !== deepActiveElement()) {
+    focused?.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Finds what is scrolled in an element, within the shadow roots too.
+ *
+ * @param element - The element.
+ * @returns The elements scrolled, each with how far from its left and from its top.
+ */
+function findScrolled(element: Element): [scroller: Element, left: number, top: number][] {
+  const { scrollLeft, scrollTop, shadowRoot, children } = element;
+  const scrolled = [...shadowRoot?.children ?? [], ...children].flatMap(findScrolled);
+  return scrollLeft || scrollTop ? [[element, scrollLeft, scrollTop], ...scrolled] : scrolled;
 }
 
 /**

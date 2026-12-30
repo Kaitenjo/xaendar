@@ -6514,7 +6514,7 @@
         "context": {
           "title": "What a component needs around it",
           "p1": "What every story needs goes in <code>.storybook/preview.ts</code>, which imports the global stylesheet of the project already. A component injecting a value gets it from a decorator, which gives it to an element holding the story:",
-          "p2": "Nothing of the application starts: neither <code>bootstrap.ts</code>, nor the router, nor the service worker."
+          "p2": "The decorators run again each time an input changes, and the component moves into what they return without losing its state: from the second time on, <code>story()</code> gives a placeholder with its attributes, not the component. Nothing of the application starts: neither <code>bootstrap.ts</code>, nor the router, nor the service worker."
         },
         "publishing": {
           "title": "Publishing the catalogue",

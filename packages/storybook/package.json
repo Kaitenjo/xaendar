@@ -27,7 +27,8 @@
     "install": "xd add storybook"
   },
   "dependencies": {
-    "@storybook/builder-vite": "^11.1.0"
+    "@storybook/builder-vite": "^11.1.0",
+    "@xaendar/internals": "1.5.2"
   },
   "peerDependencies": {
     "@xaendar/cli": "1.5.2",

@@ -6514,7 +6514,7 @@
         "context": {
           "title": "Ciò che serve attorno a un componente",
           "p1": "Ciò che serve a ogni storia va in <code>.storybook/preview.ts</code>, che importa già il foglio di stile globale del progetto. Un componente che inietta un valore lo riceve da un decorator, che lo fornisce a un elemento che contiene la storia:",
-          "p2": "Niente dell’applicazione si avvia: né <code>bootstrap.ts</code>, né il router, né il service worker."
+          "p2": "I decoratori vengono eseguiti di nuovo a ogni cambio di un input, e il componente passa dentro ciò che restituiscono senza perdere il suo stato: dalla seconda volta in poi <code>story()</code> dà un segnaposto con i suoi attributi, non il componente. Niente dell’applicazione si avvia: né <code>bootstrap.ts</code>, né il router, né il service worker."
         },
         "publishing": {
           "title": "Pubblicare il catalogo",

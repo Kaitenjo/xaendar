@@ -168,21 +168,129 @@ describe('render()', () => {
     expect(card.day()).toBe(chosen);
   });
 
-  it('keeps the component within what the decorators render again', async () => {
+  it('keeps the component in the page within what the decorators render again', async () => {
+    let title = 'first';
+    const shown = (): boolean => canvas.querySelector('x-story-card') !== null;
     const frame = (node: Node): Node => {
       const section = document.createElement('section');
+      section.title = title;
       section.append(node);
       return section;
     };
     await show(Card, { label: 'Pears' }, false, frame);
     const card = canvas.querySelector('x-story-card') as Card;
 
-    await show(Card, { label: 'Apples' }, false, frame);
+    title = 'second';
+    await show(Card, { label: 'Apples' }, false, node => {
+      const framed = frame(node);
 
-    expect(canvas.innerHTML).toBe('<section><x-story-card></x-story-card></section>');
+      expect(shown()).toBe(true);
+
+      return framed;
+    });
+
+    expect(canvas.innerHTML).toBe('<section title="second"><x-story-card></x-story-card></section>');
     expect(canvas.querySelector('x-story-card')).toBe(card);
     expect(card.destroyed).toBe(0);
     expect(text()).toBe('Apples 1/5');
+
+    // Without the decorator, then within nodes of the canvas itself
+    await show(Card, { label: 'Pears' });
+
+    expect(canvas.innerHTML).toBe('<x-story-card></x-story-card>');
+
+    await show(Card, { label: 'Pears' }, false, node => {
+      const fragment = document.createDocumentFragment();
+      fragment.append('before', node);
+      return fragment;
+    });
+    await show(Card, { label: 'Pears' }, false, node => {
+      const fragment = document.createDocumentFragment();
+      fragment.append('again', node, 'after');
+
+      expect(shown()).toBe(true);
+
+      return fragment;
+    });
+
+    expect(canvas.innerHTML).toBe('again<x-story-card></x-story-card>after');
+    expect(canvas.querySelector('x-story-card')).toBe(card);
+  });
+
+  it('gives the component the attributes the decorators change', async () => {
+    const mark = (name: string, remove = '') => (node: Node): Node => {
+      const holder = document.createElement('div');
+      (node as Element).setAttribute(name, 'yes');
+      (node as Element).removeAttribute(remove);
+      holder.append(node);
+      return holder;
+    };
+    await show(Card, { label: 'Pears' }, false, mark('first'));
+    await show(Card, { label: 'Pears' }, false, mark('second'));
+
+    expect(canvas.innerHTML).toBe('<div><x-story-card first="yes" second="yes"></x-story-card></div>');
+
+    await show(Card, { label: 'Pears' }, false, mark('second', 'first'));
+
+    expect(canvas.innerHTML).toBe('<div><x-story-card second="yes"></x-story-card></div>');
+  });
+
+  it('shows what a decorator renders with a holder of its own, or without the component', async () => {
+    const holder = document.createElement('div');
+    const hold = (node: Node): Node => {
+      holder.replaceChildren(node);
+      return holder;
+    };
+    await show(Card, { label: 'Pears' }, false, hold);
+    const card = holder.firstElementChild;
+    await show(Card, { label: 'Apples' }, false, hold);
+
+    expect(holder.childNodes).toHaveLength(1);
+    expect(holder.firstElementChild).toBe(card);
+    expect(text()).toBe('Apples 1/5');
+
+    await show(Card, { label: 'Apples' }, false, () => document.createElement('hr'));
+
+    expect(canvas.innerHTML).toBe('<hr>');
+
+    await show(Card, { label: 'Apples' }, false, hold);
+
+    expect(canvas.querySelector('x-story-card')).toBe(card);
+  });
+
+  it('keeps the component where a decorator shows it out of the canvas', async () => {
+    const dialog = document.createElement('dialog');
+    document.body.append(dialog);
+    onTestFinished(() => dialog.remove());
+    const open = (node: Node): Node => {
+      dialog.append(node);
+      return document.createComment('in the dialog');
+    };
+    await show(Card, { label: 'Pears' }, false, open);
+    const card = dialog.firstElementChild;
+    await show(Card, { label: 'Apples' }, false, open);
+
+    expect(Array.from(dialog.childNodes)).toEqual([card]);
+    expect(card!.shadowRoot!.textContent!.trim()).toBe('Apples 1/5');
+    expect(canvas.innerHTML).toBe('<!--in the dialog-->');
+  });
+
+  it('keeps the focus and the scroll within the component', async () => {
+    const wrap = (node: Node): Node => {
+      const holder = document.createElement('div');
+      holder.append(node);
+      return holder;
+    };
+    await show(Card, { label: 'Pears' }, false, wrap);
+    const input = canvas.querySelector('x-story-card')!.shadowRoot!.appendChild(document.createElement('input'));
+    input.focus();
+    const list = canvas.querySelector('x-story-card')!.shadowRoot!.appendChild(document.createElement('div'));
+    list.scrollTop = 40;
+    const scrollTo = vi.spyOn(list, 'scrollTo');
+    await show(Card, { label: 'Apples' }, false, wrap);
+
+    expect(canvas.querySelector('x-story-card')!.shadowRoot!.activeElement).toBe(input);
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 0, top: 40, behavior: 'instant' });
   });
 
   it('creates the component again when the story starts again, or shows another one', async () => {

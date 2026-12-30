@@ -81,7 +81,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `build-tools` | node | common, compiler, design-tokens, devtools (served), internals, language-core, ssr-compiler, types | Vite plugin, `buildLibrary` |
 | `cli` | node | build-tools, common, compiler, design-tokens, internals, language-core, pwa; i18n for development (type-only, loaded at run time from the project) | the `xd` CLI |
 | `create-xaendar` | node | cli | the package `npm create xaendar my-app` runs, published without the scope: `xd new` with its arguments |
-| `storybook` | node; its preview in the browser | peer cli, core, reactivity, signals, types | the framework package of Storybook: the stories of the components of a project, compiled as `xd start` does, their inputs changed in place, their reference page read from the sources; `xd add storybook` sets it up |
+| `storybook` | node; its preview in the browser | internals; peer cli, core, reactivity, signals, types | the framework package of Storybook: the stories of the components of a project, compiled as `xd start` does, their inputs changed in place, their reference page read from the sources; `xd add storybook` sets it up |
 | `eslint-plugin` | node | — | ESLint rules, with types, for the mistakes with signals, effects and HTML TypeScript accepts; the ones of the templates are in `compiler` and `language-core` |
 | `vscode-client` | extension | — | VS Code extension, launches `language-server` |
 
