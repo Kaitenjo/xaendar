@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "An application using `@@animation` is 1 KB of JavaScript smaller: the reading of the animation times only the DOM of the tests needs stays out of a build for production.",
+  "it": "Un'applicazione che usa `@@animation` pesa 1 KB di JavaScript in meno: la lettura dei tempi delle animazioni che serve solo al DOM dei test resta fuori da una build di produzione."
+}

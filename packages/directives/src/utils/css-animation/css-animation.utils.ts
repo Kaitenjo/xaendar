@@ -1,3 +1,4 @@
+import { _DEV_MODE } from '@xaendar/core';
 import { AnimationEnd } from '../../models/animation-end/animation-end.model';
 import type { AnimationTimes } from '../../types/animation-times.type';
 import type { Entry } from '../../types/entry.type';
@@ -234,13 +235,16 @@ function endEntering(element: Element, entry: Entry, times: AnimationTimes): voi
 /**
  * Reads how long the CSS animations and transitions of an element run: the ones the browser runs (`getAnimations`),
  * where it makes them animations (`CSSAnimation`, `CSSTransition`), so that a transition only declared, whose property
- * did not change, counts for nothing; else (a DOM of tests) the ones its computed style declares.
+ * did not change, counts for nothing; else the ones its computed style declares.
+ *
+ * N.B. Deliberate, to save weight: the computed style is read in development alone, for the DOM of the tests (happy-dom).
+ * Every browser lists the animations: a build for production leaves that code out.
  *
  * @param element - The element.
  * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
  */
 export function readAnimationTimes(element: Element): AnimationTimes {
-  return listsAnimations(element) ? readRunningTimes(element.getAnimations()) : readDeclaredTimes(element);
+  return _DEV_MODE && !listsAnimations(element) ? readDeclaredTimes(element) : readRunningTimes(element.getAnimations());
 }
 
 /**
@@ -263,7 +267,7 @@ function listsAnimations(element: Element): boolean {
  * @returns The times of each element, at the same index.
  */
 function readAllTimes(elements: readonly Element[]): AnimationTimes[] {
-  if (!listsAnimations(elements[0])) {
+  if (_DEV_MODE && !listsAnimations(elements[0])) {
     return elements.map(readDeclaredTimes);
   }
 
