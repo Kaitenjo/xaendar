@@ -4,7 +4,7 @@ import type { ComponentDescription } from '@xaendar/cli/project';
 import type { Aliased, InputSignal, ModelSignal, Output } from '@xaendar/core';
 import { UPDATE_STORY_ARGS } from 'storybook/internal/core-events';
 import type { RenderContext, StoryContext } from 'storybook/internal/types';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { XaendarRenderer } from '../types/xaendar-renderer.type';
 import { render, renderToCanvas } from './render.utils';
 
@@ -93,6 +93,7 @@ let canvas: HTMLElement;
  * What tells Storybook how the story went.
  */
 const showError = vi.fn();
+const showException = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -111,16 +112,18 @@ afterEach(() => {
  * @param args - Its args.
  * @param forceRemount - Whether the story starts again.
  * @param decorate - What its decorators render around it.
+ * @param target - The canvas.
  * @returns What Storybook calls once the story leaves the page.
  */
-const show = (component: unknown, args: object, forceRemount = false, decorate = (node: Node): unknown => node): Promise<() => void> => renderToCanvas({
+const show = (component: unknown, args: object, forceRemount = false, decorate = (node: Node): unknown => node, target = canvas): Promise<() => void> => renderToCanvas({
   title: 'Card',
   name: 'Full',
   showMain: vi.fn(),
   showError,
+  showException,
   forceRemount,
-  storyFn: () => decorate(render(args as never, { component, canvasElement: canvas, id: 'card--full' } as StoryContext<XaendarRenderer>))
-} as unknown as RenderContext<XaendarRenderer>, canvas);
+  storyFn: () => decorate(render(args as never, { component, canvasElement: target, id: 'card--full' } as StoryContext<XaendarRenderer>))
+} as unknown as RenderContext<XaendarRenderer>, target);
 
 /**
  * Reads what the component shows.
@@ -270,6 +273,53 @@ describe('renderToCanvas()', () => {
     await show(Plain, {}, false, fill);
 
     expect(canvas.textContent).toBe('text');
+  });
+
+  // Happy DOM throws the error of a component to who puts it in the page, a browser reports it to the window
+  it('tells Storybook the error of a component as it renders, or as its inputs change, and creates it again after', async () => {
+    const failure = new Error('No price');
+    const report = (error: Error | null): boolean => window.dispatchEvent(new ErrorEvent('error', { error }));
+    await show(Card, { label: 'Pears' }, false, node => {
+      report(failure);
+      report(new Error('Another'));
+      return node;
+    });
+
+    expect(showException).toHaveBeenCalledExactlyOnceWith(failure);
+
+    await show(Card, { label: 'Pears' });
+    const card = canvas.firstElementChild as Card;
+
+    expect(text()).toBe('Pears 1/5');
+
+    const update = show(Card, { label: 'Apples' });
+    report(failure);
+    await update;
+
+    expect(showException).toHaveBeenCalledTimes(2);
+    expect(card.destroyed).toBe(1);
+
+    // The one of a `ResizeObserver` running late has no error, and one of the page once the story is shown is not of the story
+    const next = show(Card, { label: 'Pears' });
+    report(null);
+    await next;
+    report(failure);
+
+    expect(showException).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives an error to the story that renders, not to the others of the page', async () => {
+    const other = document.createElement('div');
+    document.body.append(other);
+    onTestFinished(() => other.remove());
+    const first = show(Plain, {}, false, undefined, other);
+    const second = show(Plain, {});
+    window.dispatchEvent(new ErrorEvent('error', { error: new Error('No price') }));
+    await Promise.all([first, second]);
+
+    expect(showException).toHaveBeenCalledTimes(1);
+    expect(other.childNodes).toHaveLength(1);
+    expect(canvas.childNodes).toHaveLength(0);
   });
 
   it('refuses what is no node', async () => {

@@ -41,6 +41,12 @@ type Mounted = {
 const mounted = new WeakMap<Element, Mounted>();
 
 /**
+ * The canvas whose story rendered last. The page of the reference renders several together, and the browser does not tell which
+ * component an error is of.
+ */
+let lastRendered: HTMLElement | undefined;
+
+/**
  * Renders the component of a story with its args. While the canvas shows it already, its inputs change in place, as a
  * parent changes them, so that it keeps its state and its focus.
  *
@@ -67,31 +73,50 @@ export function render(args: Args, { component, canvasElement, id }: StoryContex
 }
 
 /**
- * Puts what a story renders in its canvas.
+ * Puts what a story renders in its canvas. An error of a component as it renders, or as its inputs change, reaches the window
+ * and not who put it in the page: Storybook is told of it, and the component is created again the next time the story renders.
  *
  * @param context - The story, and what tells Storybook how it went.
  * @param canvasElement - The canvas.
  * @returns What destroys the component once the story leaves the page.
  */
-export async function renderToCanvas({ storyFn, title, name, showMain, showError, forceRemount }: RenderContext<XaendarRenderer>, canvasElement: HTMLElement): Promise<() => void> {
+export async function renderToCanvas({ storyFn, title, name, showMain, showError, showException, forceRemount }: RenderContext<XaendarRenderer>, canvasElement: HTMLElement): Promise<() => void> {
   const destroy = (): void => destroyStory(canvasElement);
   if (forceRemount) {
     destroy();
   }
 
-  const node: unknown = storyFn();
-  if (!(node instanceof Node)) {
-    showError({ title: `The story "${name}" of "${title}" renders no node`, description: 'The `render` of a story, and its decorators, return a node: the element `story()` gives, or one holding it.' });
-    return destroy;
+  lastRendered = canvasElement;
+  let failure: Error | undefined;
+  const listen = ({ error }: ErrorEvent): void => {
+    if (lastRendered === canvasElement) {
+      failure ??= error;
+    }
+  };
+  window.addEventListener('error', listen);
+  try {
+    const node: unknown = storyFn();
+    if (!(node instanceof Node)) {
+      showError({ title: `The story "${name}" of "${title}" renders no node`, description: 'The `render` of a story, and its decorators, return a node: the element `story()` gives, or one holding it.' });
+      return destroy;
+    }
+
+    showMain();
+    if (canvasElement.firstChild !== node || node instanceof DocumentFragment) {
+      canvasElement.replaceChildren(node);
+    }
+
+    // The effects of the inputs run in a microtask: a play function finds the component as the args want it
+    await new Promise(resolve => setTimeout(resolve));
+  } finally {
+    window.removeEventListener('error', listen);
   }
 
-  showMain();
-  if (canvasElement.firstChild !== node || node instanceof DocumentFragment) {
-    canvasElement.replaceChildren(node);
+  if (failure) {
+    destroy();
+    showException(failure);
   }
 
-  // The effects of the inputs run in a microtask: a play function finds the component as the args want it
-  await new Promise(resolve => setTimeout(resolve));
   return destroy;
 }
 
