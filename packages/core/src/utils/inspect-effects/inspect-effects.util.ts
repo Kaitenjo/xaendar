@@ -107,7 +107,7 @@ export function describeEffect(effect: Effect): InspectedEffect {
  * @returns The effects, in the order they are found.
  */
 export function getEffects(component: CustomElement): Effect[] {
-  const { _context: context, _hostDirectivesContext: directives } = component as unknown as { readonly _context: _Context, readonly _hostDirectivesContext?: _Context };
+  const { _xdContext: context, _xdHostDirectivesContext: directives } = component as unknown as { readonly _xdContext: _Context, readonly _xdHostDirectivesContext?: _Context };
   const found = new Array<Effect>();
   collectScope(context, found);
   if (directives) {

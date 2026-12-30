@@ -156,7 +156,7 @@ describe('the variables of a template', () => {
       public rows = signal<Row[]>([{ id: 1, name: 'a' }, { id: 2, name: 'b' }]);
     }
     const { element, root } = await mount('<table><tbody>@for (row of rows(); track row.id) {<tr><td><span title="{row.name}">{ row.name }</span></td></tr>}</tbody></table>', Rows, ['rows']);
-    const rendered = (element as unknown as { _context: _Context })._context;
+    const rendered = (element as unknown as { _xdContext: _Context })._xdContext;
     // The rows are the only contexts inside the root: the elements of a row open none
     expect(childrenOf(rendered)).toHaveLength(2);
     for (let i = 0; i < 2; i++) {
@@ -558,7 +558,7 @@ describe('the scopes of a template', () => {
   async function renderAlone(template: string, component: Record<string, unknown> = {}): Promise<() => unknown> {
     const render = evaluate<(this: unknown) => unknown>(await compile(template, { signals: [], cache }));
     // Without a strategy the root scope creates its nodes, as with CREATE_NODES
-    return () => render.call(Object.assign({ _root: document.createElement('div') }, component));
+    return () => render.call(Object.assign({ _xdRoot: document.createElement('div') }, component));
   }
 
   it('reads each variable from the nearest scope declaring it, a variable of an inner scope shadowing the one of an outer scope named alike', async () => {
@@ -661,7 +661,7 @@ describe('the containers of the blocks', () => {
   /**
    * The scope of the render of a component.
    */
-  const scopeOf = (element: unknown): _Context => (element as { _context: _Context })._context;
+  const scopeOf = (element: unknown): _Context => (element as { _xdContext: _Context })._xdContext;
 
   /**
    * A list of rows, each one an <li> with its id.
@@ -812,7 +812,7 @@ describe('the branches rendered inline', () => {
   /**
    * The context of the render of a component.
    */
-  const scopeOf = (element: unknown): _Context => (element as { _context: _Context })._context;
+  const scopeOf = (element: unknown): _Context => (element as { _xdContext: _Context })._xdContext;
 
   it('renders a branch declaring nothing without a context, and empties its slots at each change of branch, leaving no node, effect or listener behind', async () => {
     class Toggle extends CustomElement {

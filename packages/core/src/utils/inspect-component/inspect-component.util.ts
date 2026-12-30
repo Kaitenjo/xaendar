@@ -19,8 +19,8 @@ export function isComponent(element: Element): element is CustomElement {
  * @param component - The component.
  * @returns The state.
  */
-export function getLifecycleState(component: CustomElement): CustomElement['_state'] {
-  return component['_state'];
+export function getLifecycleState(component: CustomElement): CustomElement['_xdState'] {
+  return component['_xdState'];
 }
 
 /**

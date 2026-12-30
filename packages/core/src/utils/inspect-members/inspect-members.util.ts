@@ -6,9 +6,10 @@ import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getSignalKind } from '../inspect-signal/inspect-signal.util';
 
 /**
- * The fields the framework gives a component and a directive, no member of the class of the application.
+ * How the names of the private members of `CustomElement` and `CustomDirective` start, so that the class of an
+ * application never declares one of them by chance.
  */
-const FRAMEWORK_FIELDS: ReadonlySet<string> = /* @__PURE__ */ new Set(['_hostDirectives', '_context', '_hostDirectivesContext', '_state', '_root', '_element', '_exposedEvents']);
+const FRAMEWORK_PREFIX = '_xd';
 
 /**
  * Finds the members of a component or of a directive: its inputs, its models and its queries, then its fields, the
@@ -34,7 +35,7 @@ export function inspectMembers(owner: CustomElement | CustomDirective): Inspecte
 
   const declared = new Set(members.map(({ name }) => name));
   for (const [name, { value }] of Object.entries(Object.getOwnPropertyDescriptors(instance))) {
-    if (!declared.has(name) && !FRAMEWORK_FIELDS.has(name)) {
+    if (!declared.has(name) && !name.startsWith(FRAMEWORK_PREFIX)) {
       members.push(toMember(name, value, name));
     }
   }

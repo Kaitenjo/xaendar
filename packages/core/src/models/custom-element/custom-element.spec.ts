@@ -61,7 +61,7 @@ const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 const destroy = (node: Node) => _removeNode(node.parentNode!, node);
 
 type TestElement = HTMLElement & {
-  _context: _Context,
+  _xdContext: _Context,
   connectedCallback(): void,
   disconnectedCallback(): void,
   effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction
@@ -194,9 +194,45 @@ describe('CustomElement', () => {
 
     document.body.appendChild(element);
 
-    expect(element._context).toBe(context);
+    expect(element._xdContext).toBe(context);
     expect(element.shadowRoot?.adoptedStyleSheets).toEqual([]);
     element.remove();
+  });
+
+  it('leaves the names with one underscore to the private members of a component', () => {
+    const name = `x-base-${counter++}`;
+    const render = vi.fn(() => createContext());
+    class Orders extends CustomElement {
+      private _state = 'open';
+      private _root = 'orders';
+
+      public text(): string {
+        return this._start() + this._connect() + this._render();
+      }
+
+      private _start(): string {
+        return `${this._root}/`;
+      }
+
+      private _connect(): string {
+        return `${this._state}/`;
+      }
+
+      private _render(): string {
+        return 'list';
+      }
+    }
+    _defineRender(Orders, render);
+    customElements.define(name, Orders);
+    const element = document.createElement(name) as Orders;
+
+    document.body.appendChild(element);
+
+    expect(render).toHaveBeenCalledOnce();
+    expect(element.text()).toBe('orders/open/list');
+    const own = [CustomElement, CustomElement.prototype, create(createContext())].flatMap(target => Object.getOwnPropertyNames(target));
+    expect(own.filter(member => member.startsWith('_') && !member.startsWith('_xd'))).toEqual([]);
+    destroy(element);
   });
 
   it('renders once when it is created before its class is defined, then inserted, which happy-dom connects twice', () => {
@@ -498,7 +534,7 @@ describe('CustomElement', () => {
       _defineRender(klass, () => _scope(null, EMPTY_LAYOUT));
       customElements.define(element.localName, klass);
       const clear = vi.fn();
-      addCleanup((element as unknown as TestElement)._context, clear);
+      addCleanup((element as unknown as TestElement)._xdContext, clear);
 
       element.remove();
 
@@ -655,7 +691,7 @@ describe('CustomElement', () => {
       expect(onInit).toHaveBeenCalledTimes(2);
       expect(render).toHaveBeenCalledOnce();
       expect(afterRender).toHaveBeenCalledOnce();
-      expect(element._context).toBe(context);
+      expect(element._xdContext).toBe(context);
       expect((element as unknown as CustomElement)[IS_RENDERED]()).toBe(true);
       element.remove();
       holder.remove();
@@ -1497,7 +1533,7 @@ describe('CustomElement', () => {
         customElements.define(element.localName, klass);
         const waiting = element as unknown as TestElement;
         const clear = vi.fn();
-        addCleanup(waiting._context, clear);
+        addCleanup(waiting._xdContext, clear);
 
         moveAsBrowser(waiting);
 
@@ -1564,7 +1600,7 @@ describe('CustomElement', () => {
       expect(onInit).not.toHaveBeenCalled();
       expect(onDestroy).not.toHaveBeenCalled();
       expect(render).toHaveBeenCalledOnce();
-      expect(element._context).toBe(context);
+      expect(element._xdContext).toBe(context);
       expect(run).toHaveBeenCalledTimes(2);
       element.remove();
     });
@@ -1713,7 +1749,7 @@ describe('CustomElement', () => {
       const element = create() as unknown as CustomElement;
       expect(element.hostDirectives.size).toBe(0);
       // Nothing empty is held by the element
-      expect([QUERIES in element, '_hostDirectives' in element, '_hostDirectivesContext' in element]).toEqual([false, false, false]);
+      expect([QUERIES in element, '_xdHostDirectives' in element, '_xdHostDirectivesContext' in element]).toEqual([false, false, false]);
     });
 
     it('are started before the component, which finds them ready, and stopped after it', () => {
@@ -1885,8 +1921,8 @@ describe('CustomElement', () => {
         base: HEADER, size: 0, nodes: []
       };
 
-      renderInline(element._context, branch, element.shadowRoot as unknown as HTMLElement, null, CREATE_NODES);
-      clearInline(element._context, branch, true, null);
+      renderInline(element._xdContext, branch, element.shadowRoot as unknown as HTMLElement, null, CREATE_NODES);
+      clearInline(element._xdContext, branch, true, null);
       state.set(1);
       await flush();
       expect(spy.mock.calls).toEqual([[0], [1]]);
@@ -1897,7 +1933,7 @@ describe('CustomElement', () => {
       await flush();
       expect(spy.mock.calls).toEqual([[0], [1]]);
       expect(child.destroyed).toHaveBeenCalledOnce();
-      expect(Object.keys(element._context)).not.toContain('NaN');
+      expect(Object.keys(element._xdContext)).not.toContain('NaN');
     });
 
     it('creates again the effects created before the first connection before onInit, those of onInit once per connection', () => {

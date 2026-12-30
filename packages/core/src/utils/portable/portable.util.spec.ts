@@ -19,7 +19,7 @@ function scopeOf(parentNode: Node, parent: _Context | null = null, containers = 
 /**
  * A directive connected in a context, applied to an element.
  */
-const directiveOf = (element: Element, context: _Context) => ({ element, _context: context }) as unknown as CustomDirective;
+const directiveOf = (element: Element, context: _Context) => ({ element, _xdContext: context }) as unknown as CustomDirective;
 
 describe('_assertPortable', () => {
   afterEach(() => {

@@ -659,7 +659,7 @@ function needsResolution(node: Identifier, parent: Node, generatorContext: Compi
  * Generates a unique variable name for a DOM element based on its tag name
  * and parent node context.
  *
- * When the parent is the root node (`this._root`), the identifier is based
+ * When the parent is the root node (`this._xdRoot`), the identifier is based
  * solely on the tag name; otherwise the parent name is prepended to ensure
  * uniqueness within nested structures. Hyphens in tag names are replaced
  * with underscores to produce a valid JavaScript identifier.

@@ -37,7 +37,7 @@ export function _assertPortable(directive: CustomDirective): void {
 
   const { element } = directive;
   // The context the template runtime connected the directive with (see `DIRECTIVE_CONNECT`)
-  const context = (directive as unknown as { _context: _Context })._context;
+  const context = (directive as unknown as { _xdContext: _Context })._xdContext;
   const parentNode = element.parentNode;
   /*
     A node at the top of the row of the `@for` is inserted into the node the `@for` renders its rows into: while it

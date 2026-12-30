@@ -214,19 +214,19 @@ export class CustomElement extends HTMLElement {
   public declare [QUERIES]?: ElementQuery | ElementQuery[];
   /**
    * The host directives of the element (see {@link hostDirectives}), written only when it has some, as
-   * {@link _hostDirectivesContext}: almost no component does.
+   * {@link _xdHostDirectivesContext}: almost no component does.
    */
-  private declare _hostDirectives?: HostDirectives;
+  private declare _xdHostDirectives?: HostDirectives;
   /**
    * The active template execution context for this component instance,
    * holding all identifier bindings and registered cleanup functions.
    */
-  private declare _context: _Context;
+  private declare _xdContext: _Context;
   /**
    * The context the host directives are connected to: it lives from the connection to the disconnection of the element,
    * disposing the effects of the directives. None for an element without host directives.
    */
-  private declare _hostDirectivesContext?: _Context;
+  private declare _xdHostDirectivesContext?: _Context;
   /**
    * Where the element is in its life:
    * - `hydrating`: written by the server and not rendered in the browser yet, so it waits for its first render: its
@@ -244,12 +244,12 @@ export class CustomElement extends HTMLElement {
    *
    * Never `hydrating` in an application not rendered on the server (see `HYDRATION`), whose bundle has no hydration.
    */
-  private declare _state: 'hydrating' | 'idle' | 'rendering' | 'rendered' | 'suspended' | 'destroyed';
+  private declare _xdState: 'hydrating' | 'idle' | 'rendering' | 'rendered' | 'suspended' | 'destroyed';
   /**
    * Whether who holds the element is done with it while it is still in the document, during an exit animation: its
    * removal then destroys it (see `_DISCARD_KEY`). Written only then: no other element has the field.
    */
-  private declare _discarded?: boolean;
+  private declare _xdDiscarded?: boolean;
 
   /**
    * What is bound to the component when `createComponent` created it: declared only, so that the ones of the templates
@@ -262,7 +262,7 @@ export class CustomElement extends HTMLElement {
    * template, which renders nothing: its content is the one its tag holds, which a shadow root would hide, and most of
    * the native elements accept no shadow root.
    */
-  private declare _root: ShadowRoot | null;
+  private declare _xdRoot: ShadowRoot | null;
 
   /**
    * Creates the element and the host directives declared by its `@WebComponent`, applied to it.
@@ -305,7 +305,7 @@ export class CustomElement extends HTMLElement {
    */
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
     // Code resuming once the component is removed: its context, cleared, would never dispose the effect
-    if (this._state === 'destroyed') {
+    if (this._xdState === 'destroyed') {
       return disposeNothing;
     }
 
@@ -314,20 +314,20 @@ export class CustomElement extends HTMLElement {
       created and dropped) subscribes nothing, and again by the one following a removal, since no code of the component
       runs again to create it
     */
-    if (this._state === 'idle' || this._state === 'hydrating') {
+    if (this._xdState === 'idle' || this._xdState === 'hydrating') {
       const kept = keepInstanceEffect(this, fn, options);
-      return () => releaseInstanceEffect(this._context, kept);
+      return () => releaseInstanceEffect(this._xdContext, kept);
     }
 
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
-    addOwnCleanup(this._context, effect);
+    addOwnCleanup(this._xdContext, effect);
     // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
     if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
       effect.suspend?.();
     }
 
-    return () => releaseCleanup(this._context, effect);
+    return () => releaseCleanup(this._xdContext, effect);
   }
 
   /**
@@ -341,15 +341,15 @@ export class CustomElement extends HTMLElement {
    * @throws Once this component is destroyed: nothing would destroy the component.
    */
   public [OWN_CREATION](): NoArgsFunction<_Context> {
-    if (this._state === 'destroyed') {
+    if (this._xdState === 'destroyed') {
       throwDestroyedOwner();
     }
 
-    if (this._state === 'idle' || this._state === 'hydrating') {
+    if (this._xdState === 'idle' || this._xdState === 'hydrating') {
       keepInstanceComponent(this);
     }
 
-    return () => this._context;
+    return () => this._xdContext;
   }
 
   /**
@@ -358,7 +358,7 @@ export class CustomElement extends HTMLElement {
    * Empty when the component declares none.
    */
   public get hostDirectives(): HostDirectives {
-    return this._hostDirectives ?? NO_HOST_DIRECTIVE_MAP as HostDirectives;
+    return this._xdHostDirectives ?? NO_HOST_DIRECTIVE_MAP as HostDirectives;
   }
 
   /**
@@ -381,19 +381,19 @@ export class CustomElement extends HTMLElement {
    * @throws When a host directive is declared twice or exposes an input or an event it does not declare.
    */
   public [INITIALIZE](): void {
-    this._context = _scope(null, EMPTY_LAYOUT);
-    this._state = HYDRATION && (this.shadowRoot || this.hasAttribute(_CLIENT_ATTRIBUTE)) ? 'hydrating' : 'idle';
+    this._xdContext = _scope(null, EMPTY_LAYOUT);
+    this._xdState = HYDRATION && (this.shadowRoot || this.hasAttribute(_CLIENT_ATTRIBUTE)) ? 'hydrating' : 'idle';
     const metadata = getWebComponentMetadata(this.constructor);
     const options = metadata?.[INTERNAL_SHADOW_ROOT];
     // Almost no component declares options: the others share the ones of a plain open root instead of an object each
-    this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _hasTemplate(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
+    this._xdRoot = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _hasTemplate(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
     
     const hostDirectives = createHostDirectives(this);
     if (hostDirectives.size) {
-      this._hostDirectives = hostDirectives;
-      this._hostDirectivesContext = _scope(null, EMPTY_LAYOUT);
+      this._xdHostDirectives = hostDirectives;
+      this._xdHostDirectivesContext = _scope(null, EMPTY_LAYOUT);
       // Disposed with it by a removal before the connection, as the ones of the component (see `disconnectedCallback`)
-      hostDirectives.forEach(stageHostDirective, this._hostDirectivesContext);
+      hostDirectives.forEach(stageHostDirective, this._xdHostDirectivesContext);
     }
   }
 
@@ -404,7 +404,7 @@ export class CustomElement extends HTMLElement {
    * rendered, nor while it is out of the page: removed before its trigger fires, it waits for it again once inserted.
    */
   public [HYDRATE](): void {
-    if (this._state === 'hydrating' && this.isConnected) {
+    if (this._xdState === 'hydrating' && this.isConnected) {
       this.connectedCallback();
     }
   }
@@ -416,7 +416,7 @@ export class CustomElement extends HTMLElement {
    * rendered on the server, nor once the element is rendered.
    */
   public [_HYDRATE_KEY](): void {
-    if (HYDRATION && this._state === 'hydrating') {
+    if (HYDRATION && this._xdState === 'hydrating') {
       markClaimed(this);
       this[HYDRATE]();
     }
@@ -430,11 +430,11 @@ export class CustomElement extends HTMLElement {
    * @returns `true` when it was suspended, `false` when it destroyed nothing yet.
    */
   public [_DISCARD_KEY](): boolean {
-    const suspended = this._state === 'suspended';
+    const suspended = this._xdState === 'suspended';
     if (suspended) {
-      this._destroy();
-    } else if (this._state === 'rendered') {
-      this._discarded = true;
+      this._xdDestroy();
+    } else if (this._xdState === 'rendered') {
+      this._xdDiscarded = true;
     }
 
     return suspended;
@@ -448,7 +448,7 @@ export class CustomElement extends HTMLElement {
    * @returns `true` when it waits.
    */
   public [WAITS_FOR_HYDRATION](): boolean {
-    return this._state === 'hydrating';
+    return this._xdState === 'hydrating';
   }
 
   /**
@@ -458,7 +458,7 @@ export class CustomElement extends HTMLElement {
    * @returns `true` from the start of the queries to the removal of the element.
    */
   public [IS_RENDERED](): boolean {
-    return this._state === 'rendered';
+    return this._xdState === 'rendered';
   }
 
   /**
@@ -468,7 +468,7 @@ export class CustomElement extends HTMLElement {
    * @returns `true` while it is suspended.
    */
   public [IS_SUSPENDED](): boolean {
-    return this._state === 'suspended';
+    return this._xdState === 'suspended';
   }
 
   /**
@@ -478,7 +478,7 @@ export class CustomElement extends HTMLElement {
    * @returns `true` until it starts.
    */
   public [STARTS_LATER](): boolean {
-    return this._state === 'idle' || this._state === 'hydrating';
+    return this._xdState === 'idle' || this._xdState === 'hydrating';
   }
 
   /**
@@ -490,9 +490,9 @@ export class CustomElement extends HTMLElement {
    * @param this - The component.
    * @param directive - The directive.
    */
-  private static _connectHostDirective(this: CustomElement, directive: CustomDirective): void {
-    if (this._state === 'rendering') {
-      directive[DIRECTIVE_CONNECT](this._hostDirectivesContext!);
+  private static _xdConnectHostDirective(this: CustomElement, directive: CustomDirective): void {
+    if (this._xdState === 'rendering') {
+      directive[DIRECTIVE_CONNECT](this._xdHostDirectivesContext!);
     }
   }
 
@@ -521,7 +521,7 @@ export class CustomElement extends HTMLElement {
    * Mounted by a template inside a `@try`, its error is thrown by the template, which the `@try` catches (see
    * `runConnection`).
    *
-   * An element inserted again after a removal with the DOM APIs resumes (see {@link _resume}): it renders nothing again.
+   * An element inserted again after a removal with the DOM APIs resumes (see {@link _xdResume}): it renders nothing again.
    * One inserted again after the framework destroyed it renders again, its shadow root emptied of what it rendered
    * before. A component of that content does not: the browser connects it along with the element holding it, after the
    * element has emptied its shadow root, so it is no longer in the DOM, and stays destroyed.
@@ -539,19 +539,19 @@ export class CustomElement extends HTMLElement {
       still), nor for one run again with no removal in between (rendered and in the document): happy-dom calls it twice
       for an element it upgrades as it inserts it, created before its class was defined or in another document
     */
-    if (this._state === 'suspended') {
+    if (this._xdState === 'suspended') {
       if (this.isConnected) {
-        this._resume();
+        this._xdResume();
       }
-    } else if (this.isConnected ? this._state !== 'rendered' : this._state !== 'destroyed') {
-      runConnection(() => DEV_MODE && DEVTOOLS.connection ? DEVTOOLS.connection(this, () => this._connect()) : this._connect());
+    } else if (this.isConnected ? this._xdState !== 'rendered' : this._xdState !== 'destroyed') {
+      runConnection(() => DEV_MODE && DEVTOOLS.connection ? DEVTOOLS.connection(this, () => this._xdConnect()) : this._xdConnect());
     }
   }
 
   /**
    * Called by the browser engine each time the element is removed from the DOM.
    *
-   * Removed by the code of the application with the DOM APIs, a rendered element is suspended (see {@link _suspend}),
+   * Removed by the code of the application with the DOM APIs, a rendered element is suspended (see {@link _xdSuspend}),
    * and resumes when it is inserted again. Removed by the framework (see `_removeNode`), while it renders, or once who
    * holds it is done with it (see `_DISCARD_KEY`), it is destroyed: invokes `onDestroy`, if declared, then invokes
    * `context.clear()` to dispose the effects created via {@link effect} and all the other active signal subscriptions
@@ -573,12 +573,12 @@ export class CustomElement extends HTMLElement {
       return;
     }
 
-    switch (this._state) {
+    switch (this._xdState) {
       case 'hydrating':
-        clear(this._context, false);
+        clear(this._xdContext, false);
         stopInstanceCreations(this);
         this.hostDirectives.forEach(stopInstanceCreations);
-        this._clearHostDirectivesContext();
+        this._xdClearHostDirectivesContext();
         // Its trigger would keep the element observed, and held, for good
         if (HYDRATION && this.hasAttribute(_HYDRATE_ATTRIBUTE)) {
           cancelElementHydration(this);
@@ -598,25 +598,25 @@ export class CustomElement extends HTMLElement {
         break;
 
       case 'rendered':
-        if (this._discarded) {
+        if (this._xdDiscarded) {
           // Inserted again, it renders again: who takes it then may move it
-          this._discarded = false;
+          this._xdDiscarded = false;
         } else if (!isFrameworkRemoval()) {
           // Removed by the code of the application, with the DOM APIs: it may be inserted again, as a library moving it does
-          this._suspend();
+          this._xdSuspend();
           return;
         }
     }
 
-    this._destroy();
+    this._xdDestroy();
   }
 
   /**
    * Destroys the component (see {@link disconnectedCallback}): invokes `onDestroy`, if declared, then disposes it, with
    * what `createComponent` bound to it.
    */
-  private _destroy(): void {
-    this._state = 'destroyed';
+  private _xdDestroy(): void {
+    this._xdState = 'destroyed';
     // The component is disposed also when `onDestroy` throws, whose error is reported as the browser reports the one of
     // a reaction: thrown here, another DOM (happy-dom, where the tests run) throws it to the code removing the element,
     // which stops halfway
@@ -626,7 +626,7 @@ export class CustomElement extends HTMLElement {
       reportError(error);
     }
 
-    this._dispose();
+    this._xdDispose();
     this[CREATION]?.release();
   }
 
@@ -637,16 +637,16 @@ export class CustomElement extends HTMLElement {
    * the window or of the document leaves, so that nothing outside of the component holds it, and a component never
    * inserted again is collected without being destroyed (see `suspendScope`).
    */
-  private _suspend(): void {
-    this._state = 'suspended';
+  private _xdSuspend(): void {
+    this._xdState = 'suspended';
     runConnectionHook(this, true);
-    suspendScope(this._context);
+    suspendScope(this._xdContext);
     this.hostDirectives.forEach(suspendHostDirective);
-    if (this._hostDirectivesContext) {
-      suspendScope(this._hostDirectivesContext);
+    if (this._xdHostDirectivesContext) {
+      suspendScope(this._xdHostDirectivesContext);
     }
 
-    this._disconnectQueries();
+    this._xdDisconnectQueries();
   }
 
   /**
@@ -659,18 +659,18 @@ export class CustomElement extends HTMLElement {
    * An effect resuming may remove the component again: it is suspended again once the others resumed, or destroyed by
    * the framework, whose clearing the rest of the visit passes over.
    */
-  private _resume(): void {
-    this._state = 'rendered';
-    if (this._hostDirectivesContext) {
-      resumeScope(this._hostDirectivesContext);
+  private _xdResume(): void {
+    this._xdState = 'rendered';
+    if (this._xdHostDirectivesContext) {
+      resumeScope(this._xdHostDirectivesContext);
     }
 
     this.hostDirectives.forEach(resumeHostDirective);
-    resumeScope(this._context);
-    if (this._state !== 'rendered') {
+    resumeScope(this._xdContext);
+    if (this._xdState !== 'rendered') {
       // Removed again meanwhile with the DOM APIs: suspended halfway, what resumed after its suspension is suspended too
-      if (this._state === 'suspended') {
-        this._suspendAgain();
+      if (this._xdState === 'suspended') {
+        this._xdSuspendAgain();
       }
 
       return;
@@ -689,12 +689,12 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Suspends again what resumed after the component, resuming, was suspended by one of its effects (see {@link _resume}).
+   * Suspends again what resumed after the component, resuming, was suspended by one of its effects (see {@link _xdResume}).
    */
-  private _suspendAgain(): void {
-    suspendScope(this._context);
-    if (this._hostDirectivesContext) {
-      suspendScope(this._hostDirectivesContext);
+  private _xdSuspendAgain(): void {
+    suspendScope(this._xdContext);
+    if (this._xdHostDirectivesContext) {
+      suspendScope(this._xdHostDirectivesContext);
     }
   }
 
@@ -703,21 +703,21 @@ export class CustomElement extends HTMLElement {
    * stops its host directives, a throwing one reported in a microtask so that the others stop too, clears their
    * context, and stops the query signals.
    */
-  private _dispose(): void {
-    clear(this._context, false);
+  private _xdDispose(): void {
+    clear(this._xdContext, false);
     stopInstanceCreations(this);
 
     // The host directives are stopped after the component, then their effects are disposed
     this.hostDirectives.forEach(disconnectHostDirective);
 
-    this._clearHostDirectivesContext();
-    this._disconnectQueries();
+    this._xdClearHostDirectivesContext();
+    this._xdDisconnectQueries();
   }
 
   /**
    * Stops the query signals of the component, removed from the document: destroyed or suspended.
    */
-  private _disconnectQueries(): void {
+  private _xdDisconnectQueries(): void {
     const queries = this[QUERIES];
     if (Array.isArray(queries)) {
       for (let i = 0; i < queries.length; i++) {
@@ -744,10 +744,10 @@ export class CustomElement extends HTMLElement {
    * `adoptStyleSheets`), as it does when it goes back; one still to render adopts them as it renders.
    */
   private adoptedCallback(): void {
-    if (this._root && (this._state === 'suspended' || this._state === 'rendered')) {
+    if (this._xdRoot && (this._xdState === 'suspended' || this._xdState === 'rendered')) {
       const styleSheets = _getRender(this.constructor)?.styleSheets;
       if (styleSheets) {
-        adoptStyleSheets(this._root, styleSheets);
+        adoptStyleSheets(this._xdRoot, styleSheets);
       }
     }
   }
@@ -758,12 +758,12 @@ export class CustomElement extends HTMLElement {
    * @throws When no render function is registered for this component class, when a field of the component has the name
    *   an input of a host directive is exposed with, and the error of the code of the component.
    */
-  private _connect(): void {
-    const state = this._state;
+  private _xdConnect(): void {
+    const state = this._xdState;
     // The guard of the whole hydration: without it, the bundle of an application not rendered on the server has none
     const hydrating = HYDRATION && state === 'hydrating';
     // Its wrapper for another framework inserted it before giving it its inputs, and connects it once it has
-    if (hydrating ? this._waitsForHydration() : state === 'idle' && this.hasAttribute(WRAPPED_ATTRIBUTE)) {
+    if (hydrating ? this._xdWaitsForHydration() : state === 'idle' && this.hasAttribute(WRAPPED_ATTRIBUTE)) {
       return;
     }
 
@@ -783,7 +783,7 @@ export class CustomElement extends HTMLElement {
       }
 
       try {
-        this._connectNow(state);
+        this._xdConnectNow(state);
       } finally {
         endHydration(this);
         /*
@@ -794,29 +794,29 @@ export class CustomElement extends HTMLElement {
         replayElementEvents(this);
       }
     } else {
-      this._connectNow(state);
+      this._xdConnectNow(state);
     }
   }
 
   /**
-   * Renders the element, or adopts the HTML the server rendered, once it waits for nothing (see {@link _connect}).
+   * Renders the element, or adopts the HTML the server rendered, once it waits for nothing (see {@link _xdConnect}).
    *
    * @param state - The state of the element before the connection.
    * @throws When no render function is registered for this component class, when a field of the component has the name
    *   an input of a host directive is exposed with, and the error of the code of the component.
    */
-  private _connectNow(state: CustomElement['_state']): void {
+  private _xdConnectNow(state: CustomElement['_xdState']): void {
     // Read again rather than given: the bundler folds `HYDRATION` only where it is read, never through a parameter
     const hydrating = HYDRATION && state === 'hydrating';
-    // Only a customized built-in element without a template has no shadow root, and no render function (see `_root`)
-    const root = this._root;
+    // Only a customized built-in element without a template has no shadow root, and no render function (see `_xdRoot`)
+    const root = this._xdRoot;
     const definition = _getRender(this.constructor);
     if (root && !definition) {
       throw new Error(`${this.constructor.name} does not seem to have a Render Function`);
     }
 
     // The fields exist only once the constructors of the subclasses have run
-    if (DEV_MODE && this._hostDirectivesContext) {
+    if (DEV_MODE && this._xdHostDirectivesContext) {
       checkExposedFields(this);
     }
 
@@ -836,12 +836,12 @@ export class CustomElement extends HTMLElement {
       this.removeAttribute(_CLIENT_ATTRIBUTE);
     }
 
-    root && definition ? this._render(root, definition, state, serverRoot) : this._start();
+    root && definition ? this._xdRender(root, definition, state, serverRoot) : this._xdStart();
     /*
       Its code removed it meanwhile (an `onInit` calling `this.remove()`), or moved it (`document.body.append(this)`),
       which connected it again: the disconnection destroyed it, the nested connection rendered it, so it is over
     */
-    if (this._state !== 'rendering') {
+    if (this._xdState !== 'rendering') {
       return;
     }
 
@@ -856,9 +856,9 @@ export class CustomElement extends HTMLElement {
     }
 
     // The query signals created from now on start at once (see `IS_RENDERED`)
-    this._state = 'rendered';
+    this._xdState = 'rendered';
     // Bound once the queries are up to date, so a `@HostAttribute` can read them
-    _bindHost(this, this, this._context);
+    _bindHost(this, this, this._xdContext);
     // The host directives, started before the component, see it rendered before it does
     this.hostDirectives.forEach(renderedHostDirective);
 
@@ -872,7 +872,7 @@ export class CustomElement extends HTMLElement {
 
   /**
    * Renders the template of the component into its shadow root, starting the host directives and the component once
-   * the root is ready (see {@link _start}).
+   * the root is ready (see {@link _xdStart}).
    *
    * @param root - The shadow root of the element.
    * @param definition - The render function and the stylesheets registered for the class of the component.
@@ -880,7 +880,7 @@ export class CustomElement extends HTMLElement {
    * @param serverRoot - Whether the shadow root holds the HTML of the server, which the render adopts.
    * @throws The error of the code of the component.
    */
-  private _render(root: ShadowRoot, definition: RenderDefinition, state: CustomElement['_state'], serverRoot: boolean): void {
+  private _xdRender(root: ShadowRoot, definition: RenderDefinition, state: CustomElement['_xdState'], serverRoot: boolean): void {
     const { render, styleSheets } = definition;
     if (styleSheets) {
       adoptStyleSheets(root, styleSheets);
@@ -894,13 +894,13 @@ export class CustomElement extends HTMLElement {
     /*
       The first render of an element rendered on the server adopts its nodes, any other one creates them.
       N.B. `HYDRATION` is read here although `serverRoot` is never `true` without it: the bundler does not carry the
-      `false` it folds into `_connect` over to a parameter, and would keep `claimShadowRoot`, the adoption of the nodes and
+      `false` it folds into `_xdConnect` over to a parameter, and would keep `claimShadowRoot`, the adoption of the nodes and
       the triggers of the hydration in an application not rendered on the server. Do not drop it
     */
     const nodeStrategy = HYDRATION && serverRoot ? claimShadowRoot(root) : CREATE_NODES;
-    this._start();
-    // Removed or moved by its `onInit` (see `_connect`): destroyed, or rendered by the nested connection
-    if (this._state !== 'rendering') {
+    this._xdStart();
+    // Removed or moved by its `onInit` (see `_xdConnect`): destroyed, or rendered by the nested connection
+    if (this._xdState !== 'rendering') {
       return;
     }
 
@@ -911,13 +911,13 @@ export class CustomElement extends HTMLElement {
     */
     const context = renderComponent(this, render, nodeStrategy);
     // Removed or moved by the code its render runs (a child's `onInit`): its context is left to no one
-    if (this._state !== 'rendering') {
+    if (this._xdState !== 'rendering') {
       clear(context, false);
       return;
     }
 
-    const staging = this._context;
-    this._context = context;
+    const staging = this._xdContext;
+    this._xdContext = context;
     nodeStrategy.end(root, context);
     moveTo(staging, context);
   }
@@ -929,22 +929,22 @@ export class CustomElement extends HTMLElement {
    *
    * @throws The error of the code of the component.
    */
-  private _start(): void {
-    this._state = 'rendering';
+  private _xdStart(): void {
+    this._xdState = 'rendering';
     /*
       The effects its constructor created start once its inputs are set, before its host directives and its `onInit`, and
       again after a removal: started while it renders, the code they run creates effects and components as `onInit` does
     */
-    startInstanceCreations(this, this.constructor.name, this._context);
-    // Removed or moved by one of them, as by `onInit` (see `_connect`): destroyed, or started by the nested connection
-    if (this._state !== 'rendering') {
+    startInstanceCreations(this, this.constructor.name, this._xdContext);
+    // Removed or moved by one of them, as by `onInit` (see `_xdConnect`): destroyed, or started by the nested connection
+    if (this._xdState !== 'rendering') {
       return;
     }
 
     // The host directives are started before the component, so its `onInit` finds them ready, in the context they have
-    this.hostDirectives.forEach(CustomElement._connectHostDirective, this);
+    this.hostDirectives.forEach(CustomElement._xdConnectHostDirective, this);
     // Removed or moved by one of them
-    if (this._state !== 'rendering') {
+    if (this._xdState !== 'rendering') {
       return;
     }
 
@@ -965,7 +965,7 @@ export class CustomElement extends HTMLElement {
    *
    * @returns `true` when the element waits.
    */
-  private _waitsForHydration(): boolean {
+  private _xdWaitsForHydration(): boolean {
     return HYDRATION && (this.getRootNode() instanceof ShadowRoot && !this.hasAttribute(_SERVER_INPUTS_ATTRIBUTE) && !isClaimed(this)
       || deferElementHydration(this, () => this[HYDRATE]()));
   }
@@ -973,9 +973,9 @@ export class CustomElement extends HTMLElement {
   /**
    * Clears the scope the host directives are connected to, if the component declares any, leaving the DOM as it is.
    */
-  private _clearHostDirectivesContext(): void {
-    if (this._hostDirectivesContext) {
-      clear(this._hostDirectivesContext, false);
+  private _xdClearHostDirectivesContext(): void {
+    if (this._xdHostDirectivesContext) {
+      clear(this._xdHostDirectivesContext, false);
     }
   }
 

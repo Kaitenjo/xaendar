@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "compiler"],
+  "en": "A component or a directive can call its private members `_state`, `_root`, `_render`, `_connect`, `_element` or any other name with one underscore: TypeScript no longer refuses the class. The private members of `CustomElement` and `CustomDirective` now start with `_xd`.",
+  "it": "Un componente o una direttiva può chiamare i suoi membri privati `_state`, `_root`, `_render`, `_connect`, `_element` o con qualsiasi altro nome che inizia con un trattino basso: TypeScript non rifiuta più la classe. I membri privati di `CustomElement` e `CustomDirective` ora iniziano con `_xd`."
+}

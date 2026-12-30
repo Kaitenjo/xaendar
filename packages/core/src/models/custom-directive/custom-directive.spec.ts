@@ -79,6 +79,24 @@ const Child = (() => {
 })();
 
 describe('CustomDirective', () => {
+  it('leaves the names with one underscore to the private members of a directive', () => {
+    class Marked extends CustomDirective {
+      private _element = 'mine';
+      private _suspended = 'never';
+
+      public text(): string {
+        return `${this._element} ${this._suspended} ${this.element.localName}`;
+      }
+    }
+    const directive = create(Marked);
+
+    connect(directive);
+
+    expect(directive.text()).toBe('mine never div');
+    const own = [CustomDirective.prototype, create(TestDirective)].flatMap(target => Object.getOwnPropertyNames(target));
+    expect(own.filter(member => member.startsWith('_') && !member.startsWith('_xd'))).toEqual([]);
+  });
+
   it('exposes the element it is applied to', () => {
     const element = document.createElement('div');
 

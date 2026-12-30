@@ -2266,7 +2266,7 @@ describe('the contexts of the elements', () => {
    */
   function trackedNodes(host: Element): Node[] {
     const nodes = new Array<Node>();
-    const contexts = collect((host as unknown as { _context: Context })._context);
+    const contexts = collect((host as unknown as { _xdContext: Context })._xdContext);
     for (let i = 0; i < contexts.length; i++) {
       const groups = [nodesOf(contexts[i])].concat(inlineNodesOf(contexts[i]));
       for (let j = 0; j < groups.length; j++) {

@@ -56,18 +56,18 @@ export abstract class CustomDirective<T extends Element = Element> {
    * initializer, and the effects created once its element is set: they are moved to the context of the element when
    * the directive is connected. The effects created before are kept apart until then (see {@link effect}).
    */
-  private _context = _scope(null, EMPTY_LAYOUT);
+  private _xdContext = _scope(null, EMPTY_LAYOUT);
 
   /**
    * Reference to the HTML Element the directive is applied
    */
-  private _element!: T
+  private _xdElement!: T
 
   /**
    * The events a host directive exposes, as a map from the name of the event the directive dispatches to the name it is
    * dispatched with on the host. `undefined` when the directive is applied from a template, which dispatches all of them.
    */
-  private _exposedEvents?: ReadonlyMap<string, string>;
+  private _xdExposedEvents?: ReadonlyMap<string, string>;
 
   /**
    * Whether the directive is suspended, from {@link DIRECTIVE_SUSPEND} to {@link DIRECTIVE_RESUME} (see
@@ -76,7 +76,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * N.B. Deliberate, to save memory: declared only, so that a directive never suspended has no such field. Do not give it
    * a value, nor ask the component of the context: a directive `createComponent` applies has none.
    */
-  private declare _suspended?: boolean;
+  private declare _xdSuspended?: boolean;
 
   /**
    * Sets the HTML element the directive is applied to, invoked by the
@@ -85,7 +85,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * @param element - The element the directive is applied to.
    */
   public set [SET_DIRECTIVE_ELEMENT](element: T) {
-    this._element = element;
+    this._xdElement = element;
   }
 
   /**
@@ -96,7 +96,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    *   on the component, shared by every instance of the component. The events it does not hold are not dispatched.
    */
   public set [SET_DIRECTIVE_EVENTS](events: ReadonlyMap<string, string>) {
-    this._exposedEvents = events;
+    this._xdExposedEvents = events;
   }
 
   /**
@@ -105,7 +105,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * @returns element - The element the directive is applied to.
    */
   public get element(): T {
-    return this._element;
+    return this._xdElement;
   }
 
   /**
@@ -131,8 +131,8 @@ export abstract class CustomDirective<T extends Element = Element> {
    * @param context - The context of the host directives of the component.
    */
   public [DIRECTIVE_STAGE](context: _Context): void {
-    moveTo(this._context, context);
-    this._context = context;
+    moveTo(this._xdContext, context);
+    this._xdContext = context;
   }
 
   /**
@@ -146,8 +146,8 @@ export abstract class CustomDirective<T extends Element = Element> {
    */
   public [DIRECTIVE_CONNECT](context: _Context): void {
     // What was created before the connection waits in the staging context: it moves to the one of the element
-    const staging = this._context;
-    this._context = context;
+    const staging = this._xdContext;
+    this._xdContext = context;
     moveTo(staging, context);
     // The effects created before it starts start once its inputs are bound, before `onInit`
     if (!startInstanceCreations(this, this.constructor.name, context)) {
@@ -163,7 +163,7 @@ export abstract class CustomDirective<T extends Element = Element> {
       endDirective();
     }
 
-    _bindHost(this, this._element, context);
+    _bindHost(this, this._xdElement, context);
   }
 
   /**
@@ -174,7 +174,7 @@ export abstract class CustomDirective<T extends Element = Element> {
   public [DIRECTIVE_AFTER_RENDER](): void {
     if (this.afterRender) {
       // A handler `afterRender` registers with `onLeave` marks the scope of the element, as in `onInit`
-      startDirective(this._context, this);
+      startDirective(this._xdContext, this);
       try {
         this.afterRender();
       } finally {
@@ -189,7 +189,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * what they did.
    */
   public [DIRECTIVE_SUSPEND](): void {
-    this._suspended = true;
+    this._xdSuspended = true;
     this.onDisconnect?.();
   }
 
@@ -198,7 +198,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * invokes `onConnect`, if declared, once the runtime resumed the effects created via {@link effect}.
    */
   public [DIRECTIVE_RESUME](): void {
-    this._suspended = false;
+    this._xdSuspended = false;
     this.onConnect?.();
   }
 
@@ -209,7 +209,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * @returns `true` while it is suspended.
    */
   public [IS_SUSPENDED](): boolean {
-    return this._exposedEvents === undefined ? this._suspended === true : (this._element as unknown as CustomElement)[IS_SUSPENDED]();
+    return this._xdExposedEvents === undefined ? this._xdSuspended === true : (this._xdElement as unknown as CustomElement)[IS_SUSPENDED]();
   }
 
   /**
@@ -222,7 +222,7 @@ export abstract class CustomDirective<T extends Element = Element> {
       this.onDestroy?.();
     } finally {
       // Cleared by the runtime: what the directive would create from now on would never be disposed
-      this._context = DISCONNECTED_CONTEXT;
+      this._xdContext = DISCONNECTED_CONTEXT;
     }
   }
 
@@ -245,7 +245,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    */
   public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
     // Code resuming once the directive is disconnected: its context, cleared, would never dispose the effect
-    if (this._context === DISCONNECTED_CONTEXT) {
+    if (this._xdContext === DISCONNECTED_CONTEXT) {
       return disposeNothing;
     }
 
@@ -253,20 +253,20 @@ export abstract class CustomDirective<T extends Element = Element> {
       Created by its constructor or a field initializer, before the runtime sets its element, or, for a host directive,
       before its component starts, by the constructor of the component: started by the connection
     */
-    if (this._element === undefined || (this._exposedEvents !== undefined && (this._element as unknown as CustomElement)[STARTS_LATER]())) {
+    if (this._xdElement === undefined || (this._xdExposedEvents !== undefined && (this._xdElement as unknown as CustomElement)[STARTS_LATER]())) {
       const kept = keepInstanceEffect(this, fn, options);
-      return () => releaseInstanceEffect(this._context, kept);
+      return () => releaseInstanceEffect(this._xdContext, kept);
     }
 
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
-    addOwnCleanup(this._context, effect);
+    addOwnCleanup(this._xdContext, effect);
     // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
     if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
       effect.suspend?.();
     }
 
-    return () => releaseCleanup(this._context, effect);
+    return () => releaseCleanup(this._xdContext, effect);
   }
 
   /**
@@ -278,11 +278,11 @@ export abstract class CustomDirective<T extends Element = Element> {
    * @throws Once this directive is disconnected: nothing would destroy the component.
    */
   public [OWN_CREATION](): NoArgsFunction<_Context> {
-    if (this._context === DISCONNECTED_CONTEXT) {
+    if (this._xdContext === DISCONNECTED_CONTEXT) {
       throwDestroyedOwner();
     }
 
-    return () => this._context;
+    return () => this._xdContext;
   }
 
   /**
@@ -296,16 +296,16 @@ export abstract class CustomDirective<T extends Element = Element> {
    */
   public dispatchEvent(event: CustomEvent): boolean {
     // Only a directive applied from a template has no map: a host directive with an empty one exposes nothing
-    if (this._exposedEvents === undefined) {
-      return this._element.dispatchEvent(event);
+    if (this._xdExposedEvents === undefined) {
+      return this._xdElement.dispatchEvent(event);
     }
 
-    const name = this._exposedEvents.get(event.type);
+    const name = this._xdExposedEvents.get(event.type);
     if (!name) {
       return true;
     }
 
-    return this._element.dispatchEvent(name === event.type ? event : new CustomEvent(name, {
+    return this._xdElement.dispatchEvent(name === event.type ? event : new CustomEvent(name, {
       detail: event.detail,
       bubbles: event.bubbles,
       cancelable: event.cancelable,

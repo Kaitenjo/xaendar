@@ -1633,7 +1633,7 @@ describe('_for with @@portal in its rows', () => {
   /**
    * A directive connected in a context, applied to an element, as `@@portal` checks it once rendered.
    */
-  const directiveOf = (element: Element, context: Context) => ({ element, _context: context }) as unknown as CustomDirective;
+  const directiveOf = (element: Element, context: Context) => ({ element, _xdContext: context }) as unknown as CustomDirective;
 
   /**
    * Reads the node marked as the one of a @for creating a row, leaving it marked.

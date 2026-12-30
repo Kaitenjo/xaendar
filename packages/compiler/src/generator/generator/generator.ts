@@ -143,7 +143,7 @@ export class Generator {
       const rootDeclarations = declareScope(this._ast, generatorContext, toTemplateFunction);
       const generatedCode = [
         'function render(nodeStrategy) {',
-        indent(`const ${ROOT_NODE} = this._root;`)
+        indent(`const ${ROOT_NODE} = this._xdRoot;`)
       ];
       // The root of a render tracks no node: they stay in the shadow root of the component, removed with it
       const rootScopeLine = generatedCode.push(indent(`const context = ${createScope('null', LAYOUT_PLACEHOLDER, 'nodeStrategy', 'this')};`)) - 1;

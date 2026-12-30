@@ -63,7 +63,7 @@ describe('Generator', () => {
     expect(code).toBe([
       'const _layout0 = { size: 5, nodes: 5 };',
       'function render(nodeStrategy) {',
-      '  const root = this._root;',
+      '  const root = this._xdRoot;',
       '  const context = _scope(null, _layout0, nodeStrategy, this);',
       '  _renderLiteralText(root, context, \'hello\', null);',
       '  return context;',
@@ -106,7 +106,7 @@ describe('Generator', () => {
       '  variables: [\'item\']',
       '};',
       'function render(nodeStrategy) {',
-      '  const root = this._root;',
+      '  const root = this._xdRoot;',
       '  const context = _scope(null, _layout0, nodeStrategy, this);',
       '  _for(root, context, null, for0$for);',
       '  return context;',
