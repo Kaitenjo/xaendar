@@ -3,4 +3,4 @@
  * `security.urls` of `xaendar.json` asks: `'warn'` writes it and logs a warning, `'remove'` leaves the attribute out,
  * logging the warning in development.
  */
-export type _UrlCheck = 'warn' | 'remove';
+export type UrlCheck = 'warn' | 'remove';

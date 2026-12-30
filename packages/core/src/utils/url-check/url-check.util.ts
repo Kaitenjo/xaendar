@@ -1,8 +1,6 @@
-import { cleanUrl, holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, readUrlScheme } from '@xaendar/internals';
+import { cleanUrl, holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, readUrlScheme, SECURITY, type UrlCheck } from '@xaendar/internals';
 import { TrustedUrl } from '../../models/trusted-url/trusted-url';
-import type { _UrlCheck } from '../../types/url-check.type';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
-import { SECURITY } from '../security/security.util';
 
 /**
  * Checks the URL bound to an attribute opening or loading it (`href`, `action`…), as {@link _checkUrl} does.
@@ -129,7 +127,7 @@ function isNoUrl(value: unknown): boolean {
  * @param option - The option of `security` asking for the check.
  * @returns The value for `'warn'`, `null` for `'remove'`.
  */
-function reject(name: string, value: unknown, check: _UrlCheck, option: 'urls' | 'resourceUrls'): unknown {
+function reject(name: string, value: unknown, check: UrlCheck, option: 'urls' | 'resourceUrls'): unknown {
   const written = check === 'warn';
   if (DEV_MODE) {
     console.warn(`Xaendar: the URL bound to ${name} ${describeProblem(String(value), option)}: ${written ? `it is written as it is. ${describeFix(option)}, or set "security": { "${option}": "remove" } in xaendar.json to leave it out.` : `${name} is left out, as "security": { "${option}": "remove" } in xaendar.json asks.`}`);

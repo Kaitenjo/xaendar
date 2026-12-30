@@ -24,6 +24,7 @@
     "target": "browser",
     "library": true,
     "entries": {
+      "./sanitizer": "src/sanitizer/index.ts",
       "./testing": "src/testing/index.ts"
     }
   },

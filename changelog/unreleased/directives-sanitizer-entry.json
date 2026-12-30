@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["directives"],
+  "en": "`@xaendar/directives/sanitizer` gives `sanitizeHtml` and `setHtmlSanitizerOptions` without the directives: a program of Node, as an API cleaning the comments before it saves them, imports them with no DOM loaded, where `@xaendar/directives` stops with `HTMLElement is not defined`, and a page not made with Xaendar loads the sanitizer alone.",
+  "it": "`@xaendar/directives/sanitizer` dà `sanitizeHtml` e `setHtmlSanitizerOptions` senza le direttive: un programma in Node, come un'API che ripulisce i commenti prima di salvarli, li importa senza caricare un DOM, mentre `@xaendar/directives` si ferma con `HTMLElement is not defined`, e una pagina non fatta con Xaendar carica solo il sanificatore."
+}

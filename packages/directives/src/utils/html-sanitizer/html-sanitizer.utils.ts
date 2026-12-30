@@ -1,4 +1,4 @@
-import { _SECURITY } from '@xaendar/core';
+import { SECURITY } from '@xaendar/internals';
 import { HtmlSanitization } from '../../models/html-sanitization/html-sanitization.model';
 import type { HtmlSanitizeResult } from '../../types/html-sanitize-result.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
@@ -51,7 +51,7 @@ const DEFAULT_URL_SCHEMES: ReadonlySet<string> = new Set(['ftp', 'http', 'https'
  * The origins the resources loaded into the page can come from, as the security of the project asks (see
  * `HtmlSanitizerPolicy.trustedOrigins`): the same check as the URLs the templates bind to the attributes loading them.
  */
-const TRUSTED_ORIGINS: readonly string[] | null = _SECURITY.resourceUrls === 'off' ? null : _SECURITY.trustedOrigins;
+const TRUSTED_ORIGINS: readonly string[] | null = SECURITY.resourceUrls === 'off' ? null : SECURITY.trustedOrigins;
 
 /**
  * What the sanitizer keeps without options.

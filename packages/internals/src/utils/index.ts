@@ -5,6 +5,7 @@ export * from './key-event/key-event.util';
 export * from './lookup-owner/lookup-owner.util';
 export * from './model/model.util';
 export * from './scope/scope.util';
+export * from './security/security.util';
 export * from './tabbable/tabbable.util';
 export * from './tags/tags.util';
 export * from './unsafe-attribute/unsafe-attribute.util';

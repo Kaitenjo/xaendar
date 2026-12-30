@@ -1,18 +1,18 @@
-import type { _UrlCheck } from './url-check.type';
+import type { UrlCheck } from './url-check.type';
 
 /**
  * The `security` of `xaendar.json` the runtime applies (see `SECURITY`): to the `@HostAttribute` of the components and
  * of the directives, which no template compiles, and the trusted origins to every resource URL checked.
  */
-export type _SecurityConfig = {
+export type SecurityConfig = {
   /**
    * How the URLs written into the attributes holding them are checked (see `_checkUrl`), `'off'` for not at all.
    */
-  readonly urls: 'off' | _UrlCheck;
+  readonly urls: 'off' | UrlCheck;
   /**
    * How the URLs written into the attributes loading a resource are checked (see `_checkUrl`), `'off'` for not at all.
    */
-  readonly resourceUrls: 'off' | _UrlCheck;
+  readonly resourceUrls: 'off' | UrlCheck;
   /**
    * The origins a resource may be loaded from besides the one of the application, as `URL.origin` writes them.
    */

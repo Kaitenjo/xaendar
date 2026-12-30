@@ -1,4 +1,4 @@
-import { CSS_UNITS, describeUnsafeAttribute, parseStyleDeclarations, toCssPropertyName } from '@xaendar/internals';
+import { CSS_UNITS, describeUnsafeAttribute, parseStyleDeclarations, SECURITY, toCssPropertyName } from '@xaendar/internals';
 import { INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_STYLING, INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { HostAttributeBinding } from '../../types/host/host-attribute-binding.type';
 import type { HostAttributeDecorator } from '../../types/host/host-attribute-decorator.type';
@@ -9,7 +9,6 @@ import { _prepareAttributes } from '../../utils/attribute-binding/attribute-bind
 import { namesStyling } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { _addHostMetadata, _bindHostAttributes, _bindHostStyling, _identifyMember } from '../../utils/host-bindings/host-bindings.util';
 import { installHostMerge } from '../../utils/host-merge/host-merge.util';
-import { SECURITY } from '../../utils/security/security.util';
 import { _prepareStyling } from '../../utils/styling-binding/styling-binding.util';
 import { checkHostUrl } from '../../utils/url-check/url-check.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';

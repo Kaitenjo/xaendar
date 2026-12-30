@@ -1,7 +1,6 @@
-import { isUnsafeUrl, isUntrustedResourceUrl } from '@xaendar/internals';
+import { isUnsafeUrl, isUntrustedResourceUrl, SECURITY } from '@xaendar/internals';
 import { TrustedUrl } from '../../models/trusted-url/trusted-url';
 import type { SafeUrl } from '../../types/safe-url.type';
-import { SECURITY } from '../security/security.util';
 
 /**
  * Checks a URL the application is about to use outside of a template, as a redirect (`location.href`), a `window.open`

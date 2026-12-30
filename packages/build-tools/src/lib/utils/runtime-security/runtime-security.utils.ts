@@ -1,7 +1,7 @@
 import type { SecurityOptions } from '@xaendar/compiler';
 
 /**
- * Writes the `security` the runtime of `@xaendar/core` applies (`__XAENDAR_SECURITY__`, read by `SECURITY`): the
+ * Writes the `security` the runtime applies (`__XAENDAR_SECURITY__`, read by `SECURITY` of `@xaendar/internals`): the
  * options of the project, with their defaults (`'remove'` for `urls` and `resourceUrls`, `true` for
  * `rejectUnsafeBindings`) and its trusted origins. The runtime applies them to every component the project renders,
  * the ones of its libraries included, which declare no security: the URLs bound in the templates, which the compiler

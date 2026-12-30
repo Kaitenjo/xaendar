@@ -40,9 +40,9 @@ export class PostComponent extends CustomElement {
 export const SANITIZE_HTML: SourceFile = {
   name: 'render-preview.ts',
   lang: 'ts',
-  code: `import { sanitizeHtml } from '@xaendar/directives';
+  code: `import { sanitizeHtml } from '@xaendar/directives/sanitizer';
 
-// The same sanitizer, outside of a template: no DOM needed, so it runs on the server too
+// The same sanitizer, outside of a template: no DOM needed, so it runs in Node too
 const safe = sanitizeHtml('<img src="x.png" onerror="alert(1)"><b>Hi</b>');
 // '<img src="x.png"><b>Hi</b>'`
 };

@@ -1,4 +1,4 @@
-import { describeUnsafeElementAttribute } from '@xaendar/internals';
+import { describeUnsafeElementAttribute, SECURITY } from '@xaendar/internals';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
 import { createAttributeState, getAttributeState, isAttributeWritten, removeAttributeOpinion, setAttributeOpinion } from '../attribute-state/attribute-state.util';
@@ -6,7 +6,6 @@ import { addHostRun, removeHostRun } from '../element-sources/element-sources.ut
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { prepareWaitingElement } from '../host-merge/host-merge.util';
-import { SECURITY } from '../security/security.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
 import { _attributeValue, writeAttribute, writeAttributeText } from '../write-attribute/write-attribute.util';
 

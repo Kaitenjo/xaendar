@@ -75,6 +75,7 @@ export default defineConfig({
       { find: /^@xaendar\/di$/, replacement: path.resolve(monorepoRoot, 'packages/di/src/public-api.ts') },
       { find: /^@xaendar\/di\/devtools$/, replacement: path.resolve(monorepoRoot, 'packages/di/src/devtools/index.ts') },
       { find: /^@xaendar\/directives$/, replacement: path.resolve(monorepoRoot, 'packages/directives/src/public-api.ts') },
+      { find: /^@xaendar\/directives\/sanitizer$/, replacement: path.resolve(monorepoRoot, 'packages/directives/src/sanitizer/index.ts') },
       { find: /^@xaendar\/directives\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/directives/src/testing/index.ts') },
       { find: /^@xaendar\/forms$/, replacement: path.resolve(monorepoRoot, 'packages/forms/src/public-api.ts') },
       { find: /^@xaendar\/forms\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/forms/src/testing/index.ts') },
