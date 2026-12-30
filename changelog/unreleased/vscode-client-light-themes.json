@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "The expressions of the templates are readable in the light themes without \"Light\" in their name, such as Catppuccin Latte or Rosé Pine Dawn: in the themes whose name says neither \"Dark\" nor \"Light\" the code of Xaendar takes the colors of the theme.",
+  "it": "Le espressioni dei template si leggono anche nei temi chiari senza \"Light\" nel nome, come Catppuccin Latte o Rosé Pine Dawn: nei temi il cui nome non dice né \"Dark\" né \"Light\" il codice di Xaendar prende i colori del tema."
+}

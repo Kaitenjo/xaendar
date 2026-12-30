@@ -68,6 +68,15 @@ describe('extension', () => {
     expect(activationEvents).toContain(`onLanguage:${TEMPLATE_LANGUAGE}`);
   });
 
+  it('gives its own colors only to the themes whose name tells whether they are dark or light, the same scopes in both', () => {
+    const { contributes } = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf-8'));
+    const themes: Record<string, { textMateRules: { scope: string[] }[] }> = contributes.configurationDefaults['editor.tokenColorCustomizations'];
+    const [dark, light] = Object.values(themes).map(({ textMateRules }) => textMateRules.map(({ scope }) => scope));
+
+    expect(Object.keys(themes)).toEqual(['[*Dark*]', '[*Light*]']);
+    expect(dark).toEqual(light);
+  });
+
   it('stops the client once deactivated, doing nothing if it never started', async () => {
     const { activate, deactivate } = await import('./extension');
 

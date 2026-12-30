@@ -5999,7 +5999,7 @@
         },
         "syntaxHighlighting": {
           "title": "Syntax highlighting",
-          "p1": "The grammar extends the HTML grammar of VS Code: templates keep the highlighting of HTML, and the Xaendar constructs get their own colors. The tags of custom elements, the ones whose name contains a hyphen, are azure, to tell them apart from the native ones, and the directives and the control flow are magenta: the extension gives the Xaendar constructs and their expressions the same colors in every theme. Once a template compiles, the server adds semantic colors to inputs, events, directives and the variables of the template."
+          "p1": "The grammar extends the HTML grammar of VS Code: templates keep the highlighting of HTML, and the Xaendar constructs get their own colors. In the themes with <em>Dark</em> or <em>Light</em> in their name, such as the default ones of VS Code, the extension gives the Xaendar constructs and their expressions colors of its own: the tags of custom elements, the ones whose name contains a hyphen, are azure, to tell them apart from the native ones, and the directives and the control flow are magenta. In every other theme they take the colors of the theme. Once a template compiles, the server adds semantic colors to inputs, events, directives and the variables of the template."
         },
         "theLanguageServer": {
           "title": "The language server",
