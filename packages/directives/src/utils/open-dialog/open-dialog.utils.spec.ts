@@ -20,13 +20,35 @@ const destroyed = new Array<string>();
  */
 @WebComponent({ selector: 'test-confirm', templateUrl: './x.html' })
 class ConfirmComponent extends CustomElement {
+  /**
+   * The hook the next components answer in, none for the ones waiting for the user.
+   */
+  public static answersIn?: 'onInit' | 'afterRender';
+
   @Property('')
   public accessor heading!: InputSignal<string>;
   @OutputEvent()
   public accessor closed!: Output<boolean>;
 
+  public onInit(): void {
+    this._answerIn('onInit');
+  }
+
+  public afterRender(): void {
+    this._answerIn('afterRender');
+  }
+
   public onDestroy(): void {
     destroyed.push('confirm');
+  }
+
+  /**
+   * Answers when the hook running is the one to answer in.
+   */
+  private _answerIn(hook: 'onInit' | 'afterRender'): void {
+    if (ConfirmComponent.answersIn === hook) {
+      this.closed.dispatch(true);
+    }
   }
 }
 
@@ -67,6 +89,7 @@ const confirmOf = () => dialogOf().firstElementChild as ConfirmComponent;
 afterEach(() => {
   document.body.replaceChildren();
   destroyed.length = 0;
+  ConfirmComponent.answersIn = undefined;
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -95,9 +118,26 @@ describe('openDialog', () => {
 
     const inner = confirmOf().appendChild(document.createElement('p'));
     inner.dispatchEvent(new CustomEvent('closed', { bubbles: true, detail: true }));
+    // Composed out of the shadow root, the browsers give the component as its target, which happy-dom does not
+    const composed = new CustomEvent('closed', { bubbles: true, composed: true, detail: true });
+    Object.defineProperty(composed, 'target', { value: confirmOf() });
+    confirmOf().shadowRoot!.appendChild(document.createElement('p')).dispatchEvent(composed);
     expect(dialog.open).toBe(true);
     dialog.close();
     await expect(answer).resolves.toBeUndefined();
+  });
+
+  it('gives the answer of a component dispatching it as it starts, without showing the dialog', async () => {
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+
+    for (const hook of ['onInit', 'afterRender'] as const) {
+      ConfirmComponent.answersIn = hook;
+      await expect(openDialog(ConfirmComponent)).resolves.toBe(true);
+      expect(document.querySelector('dialog')).toBeNull();
+    }
+
+    expect(showModal).not.toHaveBeenCalled();
+    expect(destroyed).toEqual(['confirm', 'confirm']);
   });
 
   it('gives the focus to the element with autofocus of the component when the browser leaves it to the dialog', () => {

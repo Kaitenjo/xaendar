@@ -10,9 +10,9 @@ import { lookUpFrom } from '../lookup-owner/lookup-owner.utils';
 
 /**
  * Shows a component in a modal `<dialog>` of the browser, at the end of the body, and waits for its answer: the value the
- * component dispatches with its `closed` event, which closes the dialog. The first element of the component with
- * `autofocus`, or the first one the Tab key reaches, gets the focus; the browser keeps it inside, makes the rest of the
- * page inert and gives the focus back.
+ * component dispatches with its `closed` event, which closes the dialog. A component answering as it starts, having
+ * nothing to ask, is not shown. The first element of the component with `autofocus`, or the first one the Tab key
+ * reaches, gets the focus; the browser keeps it inside, makes the rest of the page inert and gives the focus back.
  *
  * The component finds the services of `@xaendar/di` its owner finds, the ones the owner provides included.
  *
@@ -73,25 +73,31 @@ export async function openDialog<Component extends CustomElement, const Directiv
 
   document.body.append(dialog);
   let answer: DialogValue<Component> | undefined;
+  let answered = false;
+  // On the dialog, before its component is created, which may answer as it starts, and in the capture: the event does not
+  // bubble. The path tells the one of an element inside the component, whose target is the component when it is composed
+  dialog.addEventListener('closed', event => {
+    if ((event.composedPath()[0] as Node).parentNode === dialog) {
+      answer = (event as CustomEvent<DialogValue<Component>>).detail;
+      answered = true;
+      dialog.close();
+    }
+  }, true);
   try {
     const { element, destroy } = createComponent(component, Object.assign(creation, {
       target: dialog,
       directives: [...directives as [] ?? [], DialogContentDirective]
     }) as unknown as CreateComponentOptions<Component>);
-    element.addEventListener('closed', event => {
-      // The same event of an element inside the component, bubbling, is not its answer
-      if (event.target === element) {
-        answer = (event as CustomEvent<DialogValue<Component>>).detail;
-        dialog.close();
+    if (!answered) {
+      dialog.showModal();
+      // Only Chromium looks for the element to focus in the shadow root of the component
+      if (document.activeElement === dialog) {
+        findInitialFocus(dialog, true)?.focus();
       }
-    });
-    dialog.showModal();
-    // Only Chromium looks for the element to focus in the shadow root of the component
-    if (document.activeElement === dialog) {
-      findInitialFocus(dialog, true)?.focus();
+
+      await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
     }
 
-    await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
     leave(dialog, element, destroy);
   } catch (error) {
     dialog.remove();
