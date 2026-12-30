@@ -20,8 +20,8 @@ type PreviousTest = (part: TSESTree.Node) => boolean;
  * no more part of the run, starts it again, each time, and so does `update`.
  *
  * N.B. Deliberate: only a value built from the previous one is reported. Bringing a signal back into its limits
- * (`if (page() > last()) page.set(last())`, `Math.min(page(), last())`) must depend on it, and gives the same value again. Nor
- * is a write after an `await` when a condition read the signal before it
+ * (`if (page() > last()) page.set(last())`, `Math.min(page(), last())`, `index() % count()`, `flags() & mask`) must depend on
+ * it, and gives the same value again. Nor is a write after an `await` when a condition read the signal before it
  * (`if (left() > 0) { await second(); left.set(left() - 1); }`): it can stop the effect.
  */
 export const noSelfWrite = createRule({
@@ -64,7 +64,7 @@ export const noSelfWrite = createRule({
         const signal = getRead(part, services);
         return signal ? getSignalKey(signal, services) === key : part.type === AST_NODE_TYPES.Identifier && part.name === previous;
       });
-      if (!reads.length) {
+      if (!reads.length || isLimited(value, reads)) {
         return;
       }
 
@@ -115,6 +115,25 @@ function getPreviousValues(node: TSESTree.Node, isPrevious: PreviousTest): reado
     default:
       return [];
   }
+}
+
+/**
+ * Tells whether a new value is the previous one brought back into its limits by an operator that gives the same value when
+ * it is applied again: `index() % count()`, `flags() & mask`, `flags() | bit`. Only the whole value is: anything added to
+ * it changes it each time.
+ *
+ * @param node - The new value.
+ * @param reads - The reads of the signal in it.
+ * @returns `true` when the only read is a side of the operator, the left one for `%`.
+ */
+function isLimited(node: TSESTree.Node, [read, ...others]: readonly TSESTree.Node[]): boolean {
+  const value = unwrap(node);
+  if (value.type !== AST_NODE_TYPES.BinaryExpression || others.length) {
+    return false;
+  }
+
+  const { operator } = value;
+  return /^[%&|]$/.test(operator) && unwrap(value.left) === read || /^[&|]$/.test(operator) && unwrap(value.right) === read;
 }
 
 /**
