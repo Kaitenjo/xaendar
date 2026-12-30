@@ -44,6 +44,8 @@ describe('isMediaDataUrl()', () => {
   it('tells the data: URLs of an image, an audio or a video in base64', () => {
     expect(isMediaDataUrl('data:image/png;base64,iVBORw0KGgo=')).toBe(true);
     expect(isMediaDataUrl('data:image/svg+xml;base64,PHN2Zz4=')).toBe(false);
+    expect(isMediaDataUrl('data:image/svg+xml;base64,PHN2Zz4=', true)).toBe(true);
+    expect(isMediaDataUrl('data:text/html,x', true)).toBe(false);
   });
 });
 

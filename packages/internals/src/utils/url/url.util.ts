@@ -113,13 +113,15 @@ export function readUrlScheme(url: string): string | undefined {
 }
 
 /**
- * Tells whether a URL `data:` holds an image, an audio or a video in base64, which runs no code.
+ * Tells whether a URL `data:` holds an image, an audio or a video running no code.
  *
  * @param url - The URL, cleaned (see {@link cleanUrl}).
+ * @param shown - Whether the browser shows it as one (see {@link showsUrl}), where any is safe, an SVG image included:
+ *   elsewhere only the ones in base64 but SVG are.
  * @returns `true` for the media `data:` URLs.
  */
-export function isMediaDataUrl(url: string): boolean {
-  return DATA_MEDIA_URL.test(url);
+export function isMediaDataUrl(url: string, shown = false): boolean {
+  return (shown ? SHOWN_DATA_URL : DATA_MEDIA_URL).test(url);
 }
 
 /**
@@ -140,7 +142,7 @@ export function isUnsafeUrl(url: string, shown = false): boolean {
       return true;
 
     case 'data':
-      return !(shown ? SHOWN_DATA_URL.test(cleaned) : isMediaDataUrl(cleaned));
+      return !isMediaDataUrl(cleaned, shown);
 
     default:
       return false;

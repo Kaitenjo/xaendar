@@ -1,4 +1,4 @@
-import { cleanUrl, everySrcsetUrl, isMediaDataUrl, isResourceUrlAttribute, isUntrustedResourceUrl, isUrlAttribute, readUrlScheme } from '@xaendar/internals';
+import { cleanUrl, everySrcsetUrl, isMediaDataUrl, isResourceUrlAttribute, isUntrustedResourceUrl, isUrlAttribute, readUrlScheme, showsUrl } from '@xaendar/internals';
 
 /**
  * The character references of an attribute value the URLs are decoded with: the numeric ones, with or without `;` as
@@ -48,8 +48,10 @@ export function isSafeUrlAttribute(element: string, name: string, value: string,
       return isSafeSrcset(decodeCharacterReferences(value), schemes);
     case 'ping':
       return decodeCharacterReferences(value).split(/[ \t\n\f\r]+/).every(url => isSafeUrl(url, schemes));
-    default:
-      return !(isUrlAttribute(name) || isResourceUrlAttribute(element, name)) || isSafeUrl(decodeCharacterReferences(value), schemes);
+    default: {
+      const resource = isResourceUrlAttribute(element, name);
+      return !(isUrlAttribute(name) || resource) || isSafeUrl(decodeCharacterReferences(value), schemes, !resource && showsUrl(element, name));
+    }
   }
 }
 
@@ -90,14 +92,15 @@ export function isSafeAnimationTarget(element: string, name: string, value: stri
 
 /**
  * Tells whether a URL is allowed: a relative URL, a URL of a scheme allowed, or a `data:` URL of an image, an audio or a
- * video in base64. The URL is read as the browser reads it: without the tabs and the line breaks it holds anywhere, nor
+ * video running no code, as the URLs the templates bind are checked (see `isMediaDataUrl`). The URL is read as the browser reads it: without the tabs and the line breaks it holds anywhere, nor
  * the control characters and the spaces around it.
  *
  * @param url - The URL, its character references decoded.
  * @param schemes - The schemes allowed, lowercase.
+ * @param shown - Whether the browser shows the URL as a media, where an SVG image runs no code either.
  * @returns Whether the URL can be kept.
  */
-export function isSafeUrl(url: string, schemes: ReadonlySet<string>): boolean {
+export function isSafeUrl(url: string, schemes: ReadonlySet<string>, shown = false): boolean {
   const cleaned = cleanUrl(url);
   const end = cleaned.search(/[/?#]/);
   const head = end === -1 ? cleaned : cleaned.slice(0, end);
@@ -107,7 +110,7 @@ export function isSafeUrl(url: string, schemes: ReadonlySet<string>): boolean {
   }
 
   const scheme = readUrlScheme(head);
-  return scheme === undefined || schemes.has(scheme) || (scheme === 'data' && isMediaDataUrl(cleaned));
+  return scheme === undefined || schemes.has(scheme) || (scheme === 'data' && isMediaDataUrl(cleaned, shown));
 }
 
 /**
@@ -120,7 +123,7 @@ export function isSafeUrl(url: string, schemes: ReadonlySet<string>): boolean {
  * @returns Whether the value can be kept.
  */
 export function isSafeSrcset(srcset: string, schemes: ReadonlySet<string>): boolean {
-  return everySrcsetUrl(srcset, url => isSafeUrl(url, schemes));
+  return everySrcsetUrl(srcset, url => isSafeUrl(url, schemes, true));
 }
 
 /**

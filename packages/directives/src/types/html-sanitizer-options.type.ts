@@ -32,7 +32,8 @@ export interface HtmlSanitizerOptions {
   /**
    * The schemes the URLs of the attributes (`href`, `src`, `srcset`, `action`, `poster`, …) may have, in place of the
    * default ones: `http`, `https`, `mailto`, `tel`, `ftp` and `sms`. A relative URL is always kept, and so is a `data:`
-   * URL of an image, an audio or a video in base64; an attribute holding a URL of another scheme is removed. `javascript` and `vbscript` are rejected.
+   * URL of an image, an audio or a video, an SVG image only where the browser shows it (`src`, `srcset`, `poster`); an
+   * attribute holding a URL of another scheme is removed. `javascript` and `vbscript` are rejected.
    */
   readonly urlSchemes?: readonly string[];
 }

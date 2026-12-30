@@ -108,6 +108,18 @@ describe('isSafeUrlAttribute', () => {
     expect(isSafeUrlAttribute('img', 'src', '/a.png', schemes)).toBe(true);
   });
 
+  it('keeps an SVG image where the browser shows it, whose scripts never run there, not where it opens it', () => {
+    const svg = 'data:image/svg+xml,<svg/>';
+    expect(isSafeUrlAttribute('img', 'src', svg, schemes)).toBe(true);
+    expect(isSafeUrlAttribute('img', 'srcset', `${svg} 2x`, schemes)).toBe(true);
+    expect(isSafeUrlAttribute('video', 'poster', svg, schemes)).toBe(true);
+    expect(isSafeUrlAttribute('image', 'href', svg, schemes)).toBe(true);
+    expect(isSafeUrlAttribute('a', 'href', svg, schemes)).toBe(false);
+    expect(isSafeUrlAttribute('iframe', 'src', svg, schemes)).toBe(false);
+    expect(isSafeUrlAttribute('object', 'data', svg, schemes)).toBe(false);
+    expect(isSafeUrlAttribute('img', 'src', 'data:text/html,x', schemes)).toBe(false);
+  });
+
   it('checks every URL of a srcset and of a ping', () => {
     expect(isSafeUrlAttribute('img', 'srcset', 'a.png, &#106;avascript:x 2x', schemes)).toBe(false);
     expect(isSafeUrlAttribute('a', 'ping', '/a https://b', schemes)).toBe(true);

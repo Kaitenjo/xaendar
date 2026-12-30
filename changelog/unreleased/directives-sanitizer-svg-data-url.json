@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["directives", "internals"],
+  "en": "`sanitizeHtml` and `@@innerHtml` keep an SVG image, a recording or a small media file in a `data:` URL where the browser shows it (the `src` and the `srcset` of an `<img>`, the `src` and the `poster` of a `<video>`), as a bound `src` does: the browser runs none of its scripts there. In a link and in a frame an SVG one is still removed.",
+  "it": "`sanitizeHtml` e `@@innerHtml` mantengono un'immagine SVG, una registrazione o un piccolo file multimediale in un URL `data:` dove il browser li mostra (lo `src` e lo `srcset` di un `<img>`, lo `src` e il `poster` di un `<video>`), come fa uno `src` collegato: lì il browser non esegue nessuno dei loro script. In un link e in un frame uno SVG viene ancora rimosso."
+}

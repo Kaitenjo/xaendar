@@ -119,8 +119,9 @@ export function setHtmlSanitizerOptions(options: HtmlSanitizerOptions | undefine
  * the styles, the templates, the forms, the SVG, the comments, `id`, `name`, `style` and the event handlers. An element
  * removed leaves its content in its place, but a `script`, a `style`, a `template`, a `noscript`, an `iframe` or an
  * `object`, removed with theirs. A URL is kept when relative, of the schemes `http`, `https`, `mailto`, `tel`, `ftp` and
- * `sms`, or a `data:` URL of an image, an audio or a video in base64: otherwise its attribute is removed, where Angular
- * prefixes it with `unsafe:`. The URLs of a `srcset`, which Angular does not check, are checked one by one.
+ * `sms`, or a `data:` URL of an image, an audio or a video, an SVG image only where the browser shows it (the `src` of an
+ * `<img>`), never in a link: otherwise its attribute is removed, where Angular prefixes it with `unsafe:`. The URLs of a
+ * `srcset`, which Angular does not check, are checked one by one.
  *
  * The options are read once for each object: create them once (a constant, a field), not at each call. They may not keep
  * what always runs code: a `script`, a `base` or a `meta`, an event handler attribute (`on*`), a `srcdoc`, a
