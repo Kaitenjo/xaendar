@@ -180,7 +180,7 @@ typeText(field: HTMLInputElement | HTMLTextAreaElement, text: string, options?: 
 // TypeTextOptions = { replace?: boolean; change?: boolean }
 ```
 
-Focuses the field (throws when it cannot), then per character: `keydown`, cancelable `beforeinput` (`InputEvent`, `insertText`, `data`), the character inserted at the selection (at the end for `email`/`number`; refused past `maxLength`, which applies to a `<textarea>` and the `text`/`search`/`url`/`tel`/`email`/`password` inputs only, or in a `readOnly` field, or when either event was prevented), `input` (bubbling, composed), `keyup`. `'\n'` inserts a line break in a `<textarea>` (`insertLineBreak`) and presses Enter in an `<input>`. Then `change` when the value changed, unless `change: false`. `replace: true` types over the whole value. The value is set as code sets it: a `number` field's sanitization applies.
+Focuses the field (throws when it cannot), then per character: `keydown`, cancelable `beforeinput` (`InputEvent`, `insertText`, `data`), the character inserted at the selection (at the end for `email`/`number`; refused past `maxLength`, which applies to a `<textarea>` and the `text`/`search`/`url`/`tel`/`email`/`password` inputs only, or in a `readOnly` field, or when either event was prevented), `input` (bubbling, composed), `keyup`. `'\n'` inserts a line break in a `<textarea>` (`insertLineBreak`) and presses Enter in an `<input>`. Then `change` when the value changed, unless `change: false`. `replace: true` types over the whole value. A `number` field reads `''` until the text is a number (`-5`, `1.5` work); a date, time, month, week, colour or range is replaced by the text, written as its `value` (`2026-01-31`, `10:30`).
 
 ### clearText (function)
 

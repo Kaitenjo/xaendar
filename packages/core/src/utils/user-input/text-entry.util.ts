@@ -16,13 +16,20 @@ type TextField = HTMLInputElement | HTMLTextAreaElement;
 const LENGTH_LIMITED_TYPES: ReadonlySet<string> = new Set(['text', 'search', 'url', 'tel', 'email', 'password', 'textarea']);
 
 /**
+ * The types of `<input>` holding a value the user picks or fills in as a whole, with no caret to type after it: the
+ * text typed takes its place.
+ */
+const WHOLE_VALUE_TYPES: ReadonlySet<string> = new Set(['date', 'time', 'datetime-local', 'month', 'week', 'color', 'range']);
+
+/**
  * Types a text into a field as the user does, character by character, which happy-dom does not emulate and a synthetic
  * key event does not do in a browser. The field is focused first (see `focus`), then for each character:
  * - a `keydown` (see `press`; Shift held for a letter in uppercase);
  * - when no listener prevented it, and the field is not `readOnly`, a cancelable `beforeinput` (an `InputEvent` of
  *   `inputType` `insertText`, or `insertLineBreak` for a line break in a `<textarea>`, holding the character in `data`);
  * - when no listener prevented it either, the character inserted at the selection of the field (replacing the text
- *   selected; at its end for a type without selection, such as `email` or `number`), unless it would make the value
+ *   selected; at its end for a type without selection, such as `email` or `number`; in place of the value of a date, a
+ *   time, a colour or a range), unless it would make the value
  *   longer than its `maxLength`, which happy-dom does not check when a value is set (only for a `<textarea>` and an
  *   `<input>` of type `text`, `search`, `url`, `tel`, `email` or `password`, as a browser ignores it on the others);
  *   then an `input` (bubbling and composed), so that a two-way binding or a form field reads the new value;
@@ -30,9 +37,10 @@ const LENGTH_LIMITED_TYPES: ReadonlySet<string> = new Set(['text', 'search', 'ur
  *
  * A line break in an `<input>` presses Enter instead (see `press`), which submits its form. Once the text is typed, a
  * `change` is dispatched when the value changed, unless `change: false` is given: the browser dispatches it when the
- * field loses the focus. The value is set as code sets it: the sanitization of its type applies (a `number` field
- * refuses a value that is not a number yet, which the browser keeps while the user types it). The helper is
- * synchronous: call `await whenStable()` before reading what the listeners changed.
+ * field loses the focus. The value is the one the type of the field allows: a `number` field holds an empty one while
+ * the text is not a number yet (`-`), as in the browser, and the number once it is. A date and a time are written
+ * as their `value` holds them (`2026-01-31`, `10:30`), whatever format the browser shows, and hold an empty value until
+ * they are complete. The helper is synchronous: call `await whenStable()` before reading what the listeners changed.
  *
  * @example
  * ```ts
@@ -49,7 +57,10 @@ const LENGTH_LIMITED_TYPES: ReadonlySet<string> = new Set(['text', 'search', 'ur
 export function typeText(field: HTMLInputElement | HTMLTextAreaElement, text: string, options?: TypeTextOptions): void {
   takeFocus(field, 'typeText');
   const initial = field.value;
-  let replace = options?.replace ?? false;
+  let replace = options?.replace || WHOLE_VALUE_TYPES.has(field.type);
+  // What the user sees in a field without selection, whose value may refuse the text typed so far, and that value
+  let typed = initial;
+  let held = initial;
   if (replace && hasSelection(field)) {
     field.setSelectionRange(0, initial.length);
   }
@@ -58,15 +69,20 @@ export function typeText(field: HTMLInputElement | HTMLTextAreaElement, text: st
     if (character === '\n' && field instanceof HTMLInputElement) {
       press('enter', field);
     } else {
-      const { value } = field;
+      // A listener that changed the value changed what the user sees too
+      const value = hasSelection(field) || field.value !== held ? field.value : typed;
       const start = replace ? 0 : field.selectionStart ?? value.length;
       const end = replace ? value.length : field.selectionEnd ?? value.length;
       const next = value.slice(0, start) + character + value.slice(end);
       const fits = field.maxLength < 0 || next.length <= field.maxLength || !LENGTH_LIMITED_TYPES.has(field.type);
-      edit(field, keyInitOfCharacter(character), character === '\n' ? 'insertLineBreak' : 'insertText', character === '\n' ? null : character, fits ? next : null, start + character.length);
+      const taken = edit(field, keyInitOfCharacter(character), character === '\n' ? 'insertLineBreak' : 'insertText', character === '\n' ? null : character, fits ? next : null, start + character.length);
+      // The value selected stays so until a character takes its place
+      if (taken !== null) {
+        typed = next;
+        held = taken;
+        replace = false;
+      }
     }
-
-    replace = false;
   }
 
   dispatchChange(field, initial, options?.change);
@@ -126,11 +142,16 @@ function takeFocus(field: TextField, helper: string): void {
  * @param next - The value the key gives the field, `null` when it changes nothing (a value at its `maxLength`, an empty
  *   value deleted).
  * @param caret - Where the caret stands once the value is changed.
+ * @returns The value the field took, as its type allows it, before the listeners of the `input` run: `null` when it was
+ *   not changed.
  */
-function edit(field: TextField, init: KeyInit, inputType: string, data: string | null, next: string | null, caret: number): void {
+function edit(field: TextField, init: KeyInit, inputType: string, data: string | null, next: string | null, caret: number): string | null {
+  let taken: string | null = null;
   const keydown = dispatchKeyboardEvent(field, 'keydown', init);
   if (!keydown.defaultPrevented && !field.readOnly && next !== null && field.dispatchEvent(new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true, composed: true }))) {
-    field.value = next;
+    // A number whose point is just typed (`1.`) is that number for the browser, which refuses the point from code
+    field.value = field.type === 'number' ? next.replace(/\.$/, '') : next;
+    taken = field.value;
     if (hasSelection(field)) {
       field.setSelectionRange(caret, caret);
     }
@@ -139,6 +160,7 @@ function edit(field: TextField, init: KeyInit, inputType: string, data: string |
   }
 
   dispatchKeyboardEvent(activeElement() ?? field, 'keyup', init);
+  return taken;
 }
 
 /**

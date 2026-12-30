@@ -100,6 +100,54 @@ describe('typeText', () => {
     expect(email.value).toBe('grace@y.io');
   });
 
+  it.each([['number', '-5'], ['number', '-0.5'], ['number', '1e3'], ['date', '2026-01-31'], ['time', '10:30'], ['month', '2026-01'], ['datetime-local', '2026-01-31T10:30'], ['color', '#ff8800'], ['range', '75']])('types into a field of type %s the text "%s", which its type refuses until it is complete', (type, text) => {
+    const input = field(`<input type="${type}">`);
+
+    typeText(input, text);
+    expect(input.value).toBe(text);
+  });
+
+  it('replaces the value of a date, which has no caret to type at, and adds to the one of a number', () => {
+    const date = field('<input type="date" value="2025-12-24">');
+    const number = field('<input type="number" value="1">');
+    const events = record(date);
+
+    typeText(date, '2026-01-31');
+    typeText(number, '.5');
+    expect(date.value).toBe('2026-01-31');
+    expect(events.at(-1)).toBe('change');
+    expect(number.value).toBe('1.5');
+  });
+
+  it('goes on from the value a listener gives a field without selection, and from the text before a character refused', () => {
+    const rewritten = field('<input type="number">');
+    rewritten.addEventListener('input', () => rewritten.value === '12' && (rewritten.value = '7'));
+    typeText(rewritten, '123');
+    expect(rewritten.value).toBe('73');
+
+    const guarded = field('<input type="number">');
+    guarded.addEventListener('beforeinput', event => event.data === 'x' && event.preventDefault());
+    typeText(guarded, '-x5');
+    expect(guarded.value).toBe('-5');
+  });
+
+  it('gives the listeners the value a browser gives a number while it is typed', () => {
+    const input = field('<input type="number">');
+    const values = new Array<string>();
+    input.addEventListener('input', () => values.push(input.value));
+
+    typeText(input, '-1.5');
+    expect(values).toEqual(['', '-1', '-1', '-1.5']);
+  });
+
+  it.each(['text', 'number'])('keeps the value of a field of type %s selected until a character replaces it', type => {
+    const input = field(`<input type="${type}" value="3">`);
+    input.addEventListener('beforeinput', event => event.data === '-' && event.preventDefault());
+
+    typeText(input, '-5', { replace: true });
+    expect(input.value).toBe('5');
+  });
+
   it('refuses the characters past maxLength, dispatching no input for them', () => {
     const input = field('<input maxlength="3" value="ab">');
     const events = record(input);
