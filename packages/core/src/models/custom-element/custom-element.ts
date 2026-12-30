@@ -21,7 +21,7 @@ import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { DEVTOOLS } from '../../utils/devtools-hook/devtools-hook.util';
 import { getWebComponentMetadata } from '../../utils/get-metadata/get-metadata.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
-import { checkExposedFields, createHostDirectives } from '../../utils/host-directive-hooks/host-directive-hooks.util';
+import { checkExposedFields, createHostDirectives, NO_HOST_DIRECTIVE_MAP } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { endHydration, runRetries, startHydration } from '../../utils/hydrating-components/hydrating-components.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
@@ -207,17 +207,16 @@ export class CustomElement extends HTMLElement {
    * the render, and stopped each time it is removed from it, after the context is cleared. They are never cleared, so
    * they survive the reconnections.
    *
-   * N.B. Deliberate, to save memory: `null` for none, a lone query as it is, an array of the exact length from the
+   * N.B. Deliberate, to save memory: no property for none, a lone query as it is, an array of the exact length from the
    * second, and the queries themselves instead of two lists of functions starting and stopping them. Do not go back to
-   * lists of callbacks.
+   * lists of callbacks, nor write an empty value: every component would hold it.
    */
-  public declare [QUERIES]: ElementQuery | ElementQuery[] | null;
+  public declare [QUERIES]?: ElementQuery | ElementQuery[];
   /**
-   * The custom directives declared by `hostDirectives` of `@WebComponent`, applied to this element, keyed by the class
-   * of the directive: their properties and methods can be used by the component and by its template.
-   * Empty when the component declares none.
+   * The host directives of the element (see {@link hostDirectives}), written only when it has some, as
+   * {@link _hostDirectivesContext}: almost no component does.
    */
-  public declare hostDirectives: HostDirectives;
+  private declare _hostDirectives?: HostDirectives;
   /**
    * The active template execution context for this component instance,
    * holding all identifier bindings and registered cleanup functions.
@@ -225,9 +224,9 @@ export class CustomElement extends HTMLElement {
   private declare _context: _Context;
   /**
    * The context the host directives are connected to: it lives from the connection to the disconnection of the element,
-   * disposing the effects of the directives.
+   * disposing the effects of the directives. None for an element without host directives.
    */
-  private declare _hostDirectivesContext: _Context | null;
+  private declare _hostDirectivesContext?: _Context;
   /**
    * Where the element is in its life:
    * - `hydrating`: written by the server and not rendered in the browser yet, so it waits for its first render: its
@@ -354,6 +353,15 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
+   * The custom directives declared by `hostDirectives` of `@WebComponent`, applied to this element, keyed by the class
+   * of the directive: their properties and methods can be used by the component and by its template.
+   * Empty when the component declares none.
+   */
+  public get hostDirectives(): HostDirectives {
+    return this._hostDirectives ?? NO_HOST_DIRECTIVE_MAP as HostDirectives;
+  }
+
+  /**
    * Tells whether a value is an element of this class. For `CustomElement` itself, the element of any component, the
    * customized built-in ones included: their classes extend the class `customElementOf` creates on the class of their
    * tag, which shares the prototype of `CustomElement` without inheriting from it.
@@ -373,9 +381,7 @@ export class CustomElement extends HTMLElement {
    * @throws When a host directive is declared twice or exposes an input or an event it does not declare.
    */
   public [INITIALIZE](): void {
-    this[QUERIES] = null;
     this._context = _scope(null, EMPTY_LAYOUT);
-    this._hostDirectivesContext = null;
     this._state = HYDRATION && (this.shadowRoot || this.hasAttribute(_CLIENT_ATTRIBUTE)) ? 'hydrating' : 'idle';
     const metadata = getWebComponentMetadata(this.constructor);
     const options = metadata?.[INTERNAL_SHADOW_ROOT];
@@ -383,8 +389,8 @@ export class CustomElement extends HTMLElement {
     this._root = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _hasTemplate(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
     
     const hostDirectives = createHostDirectives(this);
-    this.hostDirectives = hostDirectives;
     if (hostDirectives.size) {
+      this._hostDirectives = hostDirectives;
       this._hostDirectivesContext = _scope(null, EMPTY_LAYOUT);
       // Disposed with it by a removal before the connection, as the ones of the component (see `disconnectedCallback`)
       hostDirectives.forEach(stageHostDirective, this._hostDirectivesContext);

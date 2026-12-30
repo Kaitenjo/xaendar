@@ -57,8 +57,8 @@ describe('_applyHostCallbacks', () => {
     class Field extends CustomElement { }
     _applyHostCallbacks(Field, resolved(Recorder, Plain));
     const recorder = new Recorder();
-    const element = Object.create(Field.prototype) as CustomElement & Record<string, (...args: unknown[]) => void>;
-    element.hostDirectives = new Map<never, CustomDirective>([[Recorder as never, recorder], [Plain as never, new Plain()]]) as never;
+    const hostDirectives = new Map<never, CustomDirective>([[Recorder as never, recorder], [Plain as never, new Plain()]]);
+    const element = Object.create(Field.prototype, { hostDirectives: { value: hostDirectives } }) as CustomElement & Record<string, (...args: unknown[]) => void>;
     const form = document.createElement('form');
 
     element.formAssociatedCallback(form);

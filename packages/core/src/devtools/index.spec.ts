@@ -266,7 +266,7 @@ describe('@xaendar/core/devtools', () => {
     const branch = { base: HEADER, size: 1, nodes: [], sites: [inlineSite], condition: () => true, block: () => _bindSite(context, inlineSite as never) };
     _if(document.createElement('div'), context, null, { branches: [branch] } as never);
 
-    expect(names(getEffects({ _context: context, _hostDirectivesContext: null } as never))).toEqual(['inline']);
+    expect(names(getEffects({ _context: context } as never))).toEqual(['inline']);
   });
 
   it('finds the bindings of a component created in code among the effects of its owner', () => {

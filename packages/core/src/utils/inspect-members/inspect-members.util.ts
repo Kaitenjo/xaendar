@@ -8,7 +8,7 @@ import { getSignalKind } from '../inspect-signal/inspect-signal.util';
 /**
  * The fields the framework gives a component and a directive, no member of the class of the application.
  */
-const FRAMEWORK_FIELDS: ReadonlySet<string> = /* @__PURE__ */ new Set(['hostDirectives', '_context', '_hostDirectivesContext', '_state', '_root', '_element', '_exposedEvents']);
+const FRAMEWORK_FIELDS: ReadonlySet<string> = /* @__PURE__ */ new Set(['_hostDirectives', '_context', '_hostDirectivesContext', '_state', '_root', '_element', '_exposedEvents']);
 
 /**
  * Finds the members of a component or of a directive: its inputs, its models and its queries, then its fields, the

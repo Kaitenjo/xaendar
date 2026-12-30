@@ -1710,7 +1710,10 @@ describe('CustomElement', () => {
     });
 
     it('is empty for a component declaring none', () => {
-      expect((create() as unknown as CustomElement).hostDirectives.size).toBe(0);
+      const element = create() as unknown as CustomElement;
+      expect(element.hostDirectives.size).toBe(0);
+      // Nothing empty is held by the element
+      expect([QUERIES in element, '_hostDirectives' in element, '_hostDirectivesContext' in element]).toEqual([false, false, false]);
     });
 
     it('are started before the component, which finds them ready, and stopped after it', () => {

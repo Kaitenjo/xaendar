@@ -16,7 +16,7 @@ class Other extends CustomDirective { }
  */
 function withHostDirectives(...directives: CustomDirective[]): Element {
   const hostDirectives = new Map(directives.map(directive => [directive.constructor as Constructor<CustomDirective>, directive]));
-  return Object.assign(Object.create(CustomElement.prototype) as CustomElement, { hostDirectives: hostDirectives as unknown as HostDirectives });
+  return Object.create(CustomElement.prototype, { hostDirectives: { value: hostDirectives as unknown as HostDirectives } }) as CustomElement;
 }
 
 describe('applied directives', () => {

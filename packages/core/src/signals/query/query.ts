@@ -347,7 +347,7 @@ export function asQuerySignal<Value>(read: () => Value): QuerySignal<Value> {
  */
 function addQuery(element: CustomElement, query: ElementQuery): void {
   const queries = element[QUERIES];
-  if (queries === null) {
+  if (!queries) {
     element[QUERIES] = query;
   } else {
     element[QUERIES] = Array.isArray(queries) ? queries.concat(query) : [queries, query];
