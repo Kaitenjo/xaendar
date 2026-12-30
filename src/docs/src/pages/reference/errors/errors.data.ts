@@ -1920,6 +1920,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'pathSegment(): ".." is not a segment of a path, whose URL would lead to another address',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
     message: '@xaendar/common: a page requested /api/me, which no API answers: the request reached the server of the pages, which answered it with a 404. Check its URL, the proxy in front of the server, and the origin ssr.origin or withServerOrigin() gives',
     page: 'tools/ssr/deployment'
   },

@@ -51,6 +51,13 @@
       "response": "<p>La risposta, il cui body dice di più: <code>await error.response.json()</code>.</p>"
     }
   },
+  "pathSegment": {
+    "summary": "Scrive un valore come un solo segmento del path di un URL.",
+    "description": "<p>Codificato, così <code>/</code>, <code>?</code> e <code>#</code> restano dentro il segmento. Un valore vuoto, <code>.</code> e <code>..</code> lanciano un <code>TypeError</code>: nessuna codifica li tiene al loro posto (<code>encodeURIComponent()</code> lascia gli ultimi due come sono), e <code>api/orders/../items</code> è <code>api/items</code>. Un valore preso da un link o scritto da un utente manderebbe altrimenti la richiesta, con i cookie di chi apre la pagina, a un altro indirizzo dell'API. Nella richiesta di una <a href=\"/it/reference/api/http/httpResource\"><code>httpResource</code></a> l'errore è in <code>error()</code>, e non parte niente.</p>",
+    "members": {
+      "value": "<p>Il valore così com'è, non codificato: un parametro di una route o della query, che il router dà già decodificato.</p>"
+    }
+  },
   "provideHttp": {
     "summary": "Dà alla root le opzioni dell'<code>HttpClient</code>: i suoi interceptor e le sue origini sul server.",
     "description": "<p>Da espandere in <code>provideRoot</code>, con le feature in qualsiasi ordine: gli interceptor di ogni <code>withInterceptors()</code> nel loro ordine, l'origine dell'ultimo <code>withServerOrigin()</code>, le origini di ogni <code>withForwardedCookies()</code>. Senza, il client funziona lo stesso, senza interceptor e con l'origine di <code>ssr.origin</code>.</p>",

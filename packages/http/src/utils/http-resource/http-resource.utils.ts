@@ -47,7 +47,7 @@ const FAILED_REQUESTS = /* @__PURE__ */ Symbol.for('xaendar.failedRequests');
  * ```ts
  * @Property.required()
  * accessor userId!: InputSignal<string>;
- * readonly user = httpResource<User>(() => `api/users/${encodeURIComponent(this.userId())}`, { owner: this });
+ * readonly user = httpResource<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
  * readonly results = httpResource<Product[]>(() => ({ url: 'api/search', params: { q: this.query() } }), { owner: this, defaultValue: [] });
  * ```
  */

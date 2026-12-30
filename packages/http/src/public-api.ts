@@ -1,6 +1,7 @@
 export { HttpClient } from './models/http-client/http-client.model';
 export { HttpError } from './models/http-error/http-error.model';
 export { httpResource } from './utils/http-resource/http-resource.utils';
+export { pathSegment } from './utils/path-segment/path-segment.utils';
 export { provideHttp } from './utils/provide-http/provide-http.utils';
 export { withForwardedCookies } from './features/with-forwarded-cookies/with-forwarded-cookies.feature';
 export { withInterceptors } from './features/with-interceptors/with-interceptors.feature';

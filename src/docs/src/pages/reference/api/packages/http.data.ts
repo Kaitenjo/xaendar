@@ -65,6 +65,15 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       guides: ['patterns/async-data']
     },
     {
+      name: 'pathSegment',
+      kind: 'function',
+      signature: 'function pathSegment(value: string | number): string',
+      members: [
+        { name: 'value', group: 'parameters', signature: 'value: string | number' }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
       name: 'provideHttp',
       kind: 'function',
       signature: 'function provideHttp(...features: readonly HttpFeature[]): readonly Provider[]',

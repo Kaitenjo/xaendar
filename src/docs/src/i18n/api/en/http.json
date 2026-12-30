@@ -51,6 +51,13 @@
       "response": "<p>The response, whose body tells more: <code>await error.response.json()</code>.</p>"
     }
   },
+  "pathSegment": {
+    "summary": "Writes a value as one segment of the path of a URL.",
+    "description": "<p>Encoded, so that a <code>/</code>, a <code>?</code> or a <code>#</code> it holds stays in the segment. An empty value, <code>.</code> and <code>..</code> throw a <code>TypeError</code>: no encoding keeps them in place (<code>encodeURIComponent()</code> leaves the last two as they are), and <code>api/orders/../items</code> is <code>api/items</code>. A value taken from a link or written by a user would otherwise send the request, with the cookies of whoever opens the page, to another address of the API. In the request of an <a href=\"/en/reference/api/http/httpResource\"><code>httpResource</code></a> the error is in its <code>error()</code>, and nothing is sent.</p>",
+    "members": {
+      "value": "<p>The value as it is, not encoded: a parameter of a route or of the query, which the router gives decoded.</p>"
+    }
+  },
   "provideHttp": {
     "summary": "Gives the root the options of the <code>HttpClient</code>: its interceptors and its origins on the server.",
     "description": "<p>Spread into <code>provideRoot</code>, with the features in any order: the interceptors of each <code>withInterceptors()</code> in their order, the origin of the last <code>withServerOrigin()</code>, the origins of every <code>withForwardedCookies()</code>. Without it the client works all the same, with no interceptor and the origin of <code>ssr.origin</code>.</p>",

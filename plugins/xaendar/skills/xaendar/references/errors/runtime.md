@@ -371,6 +371,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** An httpResource of the page failed on the server: its API is down, answers 5xx or not before the page gives up, its answer is not the JSON expected, or a relative URL has no origin to be resolved against. The page is sent all the same, with what its template shows for an error, or with a 500 and no content when it gave up waiting, and the browser sends the request again. A status 4xx is not written, being the answer of an API that works.
 - **Fix:** Read the error after the path of the page. For an address the server cannot reach, set ssr.origin in xaendar.json, or give provideHttp(withServerOrigin('http://localhost:3000')) when the server reaches its API by another one.
 
+### `TypeError: pathSegment(): ".." is not a segment of a path, whose URL would lead to another address`
+
+- **Cause:** A value written into the path of a URL is empty, `.` or `..`, which a URL drops (`..` with the segment before it): a link made on purpose, or data not there yet. Nothing is sent; in an `httpResource` the error is in `error()`.
+- **Fix:** Show it as any other error of the request. While the value is not there yet, return `undefined` from the function of the `httpResource`.
+
 ### `@xaendar/common: a page requested /api/me, which no API answers: the request reached the server of the pages, which answered it with a 404. Check its URL, the proxy in front of the server, and the origin ssr.origin or withServerOrigin() gives`
 
 - **Cause:** An httpResource or the HttpClient of a page asked its site for a path the proxy does not send to an API, or misspelt, or ssr.origin or withServerOrigin() names the server of the pages. That server renders a page for any path it does not know, and the page would send the same request again, endlessly: it answers a 404 to a request marked with the header X-Xaendar-Page, which the HttpClient adds on the server.

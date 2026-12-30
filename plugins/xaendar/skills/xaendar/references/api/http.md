@@ -10,19 +10,19 @@ httpResource<V = unknown>(request: () => string | HttpRequest | undefined, optio
 ```
 
 ```ts
-import { httpResource } from '@xaendar/http';
+import { httpResource, pathSegment } from '@xaendar/http';
 
 export class UserCardComponent extends CustomElement {
   @Property.required() public accessor userId!: InputSignal<string>;
   public readonly query = signal('');
 
-  public readonly user = httpResource<User>(() => `api/users/${encodeURIComponent(this.userId())}`, { owner: this });
+  public readonly user = httpResource<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
   public readonly results = httpResource<Product[]>(() => this.query() ? { url: 'api/search', params: { q: this.query() } } : undefined, { owner: this, defaultValue: [] });
   public readonly notes = httpResource(() => 'notes.txt', { owner: this, parse: response => response.text() });
 }
 ```
 
-A text in the path of a URL goes through `encodeURIComponent()` (or in `params`): the parameters of a route are decoded and written by whoever made the link, so `../admin` would reach another address of the API with the cookies of the user.
+A text in the path of a URL goes through `pathSegment()` (or in `params`): the parameters of a route and of the query are decoded and written by whoever made the link, so `../admin` would reach another address of the API with the cookies of the user, and so would `..`, which `encodeURIComponent()` leaves as it is.
 
 ```html
 @await (user) {
@@ -89,6 +89,14 @@ if (error instanceof HttpError && error.status === 404) { … }
 ```
 
 What a status out of 200-299 throws (`httpResource`, `json`, `text`), message `HTTP 404 Not Found for <url>`. Its `response` body is not read: `await error.response.json()` gives the API's error payload. Angular's `HttpErrorResponse`.
+
+### pathSegment (function)
+
+```ts
+pathSegment(value: string | number): string
+```
+
+`encodeURIComponent()` refusing with a `TypeError` what no encoding keeps in its segment: `''`, `.` and `..` (`` `api/orders/${encodeURIComponent('..')}/items` `` asks `api/items`). In the request of an `httpResource` the error is in `error()` and nothing is sent; return `undefined` instead while the value is not there yet.
 
 ### provideHttp (function)
 

@@ -383,7 +383,7 @@ export class CartComponent extends CustomElement {
 export const PAGE_RESPONSE: SourceFile = {
   name: 'session.guard.ts',
   lang: 'ts',
-  code: `import { HttpClient } from '@xaendar/http';
+  code: `import { HttpClient, pathSegment } from '@xaendar/http';
 import { notFound, type CanActivate, type Preload } from '@xaendar/router';
 
 /**
@@ -411,7 +411,7 @@ export const renewSession: CanActivate = async ({ inject, request, response, sig
 
 /** A product withdrawn answers 410 with the error page of its route, instead of the 404 of notFound(). */
 export const product: Preload<Product> = async ({ inject, params, response, signal }) => {
-  const answer = await inject(HttpClient).fetch(\`/api/products/\${params['id']}\`, signal);
+  const answer = await inject(HttpClient).fetch(\`/api/products/\${pathSegment(params['id'])}\`, signal);
   if (answer.status === 410) {
     if (response) {
       response.status = 410;
