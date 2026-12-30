@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The stylesheets of the components are compiled as Vite compiles the ones of the pages: a build writes the prefixes the browsers of `build.cssTarget` need (`user-select` had no effect in Safari), the PostCSS plugins and the `css.preprocessorOptions` of the project apply, and `@use` and `@import` find the packages and the aliases.",
+  "it": "I fogli di stile dei componenti vengono compilati come Vite compila quelli delle pagine: una build scrive i prefissi che servono ai browser di `build.cssTarget` (`user-select` non aveva effetto in Safari), si applicano i plugin di PostCSS e le `css.preprocessorOptions` del progetto, e `@use` e `@import` trovano i pacchetti e gli alias."
+}

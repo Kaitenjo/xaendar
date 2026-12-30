@@ -1294,8 +1294,8 @@
         },
         "sassAndLess": {
           "title": "Sass e Less",
-          "p1": "Un file <code>.scss</code> o <code>.sass</code> (la sintassi indentata) viene compilato con il pacchetto <code>sass</code>, un file <code>.less</code> con <code>less</code>. Gli import tra fogli di stile funzionano: <code>@use</code>, <code>@forward</code> e <code>@import</code> in Sass, <code>@import</code> in Less vengono risolti in fase di build, rispetto al foglio di stile, e il dev server osserva ogni file importato, partial compresi. Il CSS risultante segue poi gli stessi passaggi di un file <code>.css</code>.",
-          "p2": "I due pacchetti sono peer dependency opzionali di <code>@xaendar/build-tools</code>: il progetto installa quello che usa, con <code>npm i -D sass</code> o <code>npm i -D less</code>. <code>xd new</code> lo aggiunge a <code>package.json</code> quando scegli uno di questi formati. Se manca, il primo foglio di stile che ne ha bisogno non si compila:",
+          "p1": "Un file <code>.scss</code> o <code>.sass</code> (la sintassi indentata) viene compilato con il pacchetto <code>sass</code>, un file <code>.less</code> con <code>less</code>. Gli import tra fogli di stile funzionano: <code>@use</code>, <code>@forward</code> e <code>@import</code> in Sass, <code>@import</code> in Less, e anche in un file <code>.css</code>, vengono risolti in fase di build, rispetto al foglio di stile, con un alias del progetto o da un pacchetto installato (<code>@use 'acme-theme/mixins'</code>), e il dev server osserva ogni file importato, partial compresi. I fogli di stile dei componenti vengono compilati come Vite compila quelli delle pagine: con le <code>css.preprocessorOptions</code> di <code>vite.config.ts</code>, poi con i plugin di PostCSS che il progetto configura. Una build scrive anche i prefissi che servono ai browser di <code>build.cssTarget</code>, come <code>-webkit-user-select</code> per Safari; una libreria scrive quelli dei target di default di Vite. I plugin di Vite che trasformano i fogli di stile, come <code>@tailwindcss/vite</code>, non raggiungono i componenti: si usa quello per PostCSS.",
+          "p2": "Il progetto installa il pacchetto che usa, con <code>npm i -D sass</code> (o <code>sass-embedded</code>, che è più veloce) o <code>npm i -D less</code>. <code>xd new</code> lo aggiunge a <code>package.json</code> quando scegli uno di questi formati. Se manca, il primo foglio di stile che ne ha bisogno non si compila:",
           "p3": "Un errore nel codice Sass o Less viene segnalato allo stesso modo: <code>Failed to compile style</code>, il percorso del foglio di stile, poi il messaggio del compilatore."
         },
         "edgeCases": {
@@ -1308,7 +1308,7 @@
           },
           "callout3": {
             "heading": "@import e URL relativi nel foglio di stile di un componente",
-            "p1": "Il foglio di stile viene costruito nel browser a partire dal testo del file, quindi non ha un URL proprio. In un file <code>.css</code>, una regola <code>@import</code> viene scartata con un avviso: funzionano solo gli import di Sass e Less, risolti in fase di build. Un <code>url()</code> relativo viene risolto rispetto alla pagina invece che al foglio di stile, qualunque sia il suo formato. Usa un file per componente, oppure condividi un file tra più componenti, e riferisciti alle risorse con percorsi assoluti, per esempio dalla cartella <code>public</code>."
+            "p1": "Il foglio di stile viene costruito nel browser a partire dal testo del file, quindi non ha un URL proprio. L’<code>@import</code> di un file viene risolto in fase di build; quello di un URL assoluto (<code>https://…</code>) resta al browser, che lo scarta con un avviso. Un <code>url()</code> relativo viene risolto rispetto alla pagina invece che al foglio di stile, qualunque sia il suo formato; in un file Sass o Less importato da un’altra cartella viene prima riscritto rispetto alla cartella del foglio di stile del componente. Usa un file per componente, oppure condividi un file tra più componenti, e riferisciti alle risorse con percorsi assoluti, per esempio dalla cartella <code>public</code>."
           },
           "callout4": {
             "heading": "Il foglio di stile globale non raggiunge i componenti",
@@ -5062,7 +5062,7 @@
           "title": "Cosa fa il plugin",
           "p1": "Vengono compilati solo i file il cui nome termina con <code>.xd.component.ts</code>. Per ogni classe componente in un file del genere, il plugin legge le opzioni di <code>@WebComponent</code>, valida e riserva il selettore, esegue il type check del template rispetto alla classe, e aggiunge al modulo due import da moduli virtuali: la funzione di render del template e il foglio di stile.",
           "p2": "Ogni template diventa un modulo che esporta la sua funzione <code>render</code>. Il parametro <code>signals</code> nel suo id elenca i membri della classe riconosciuti come signal. Ogni foglio di stile diventa un modulo che esporta un <code>CSSStyleSheet</code>: i componenti che puntano allo stesso file condividono lo stesso foglio.",
-          "p3": "Un file <code>.scss</code> o <code>.sass</code> viene prima compilato con il pacchetto <code>sass</code>, un file <code>.less</code> con <code>less</code>: peer dependency opzionali di <code>@xaendar/build-tools</code>, che il progetto installa da sé (vedi <a href=\"/it/components/styling\">Stili</a>). Poi i commenti vengono rimossi dal CSS. In <code>vite build</code>, il CSS viene anche minificato con Lightning CSS, a meno che la configurazione di Vite non disattivi la minificazione del CSS.",
+          "p3": "Un file <code>.scss</code> o <code>.sass</code> viene prima compilato con il pacchetto <code>sass</code>, un file <code>.less</code> con <code>less</code>, che il progetto installa da sé (vedi <a href=\"/it/components/styling\">Stili</a>), e ogni foglio di stile passa per i plugin di PostCSS del progetto. Poi i commenti vengono rimossi dal CSS. In <code>vite build</code>, Lightning CSS lo minifica e scrive i prefissi per i browser di <code>build.cssTarget</code>, a meno che la configurazione di Vite non disattivi la minificazione del CSS; <code>light-dark()</code> e <code>:dir()</code>, che dipendono dagli elementi attorno al componente, restano come sono.",
           "p4": "Nella pagina di un’applicazione renderizzata solo nel browser, <code>xd build</code> precarica i moduli che l’avvio carica sempre uno dopo l’altro: quello che <code>main.ts</code> importa con un <code>import()</code> (<code>bootstrap.ts</code>), poi quello che questi importano a loro volta (il componente radice), ciascuno con i suoi import statici. Il browser li chiede tutti insieme. Un <code>import()</code> dentro una funzione o una condizione, come il <code>load</code> di una route, non è tra questi. <code>build.modulePreload: false</code> nella configurazione di Vite toglie i preload; le pagine <a href=\"/it/tools/ssr/deployment\">renderizzate sul server</a> precaricano i moduli dei componenti che mostrano."
         },
         "errors": {
@@ -5082,7 +5082,7 @@
           },
           "callout5": {
             "heading": "Import CSS",
-            "body": "Le regole <code>@import</code> in un file <code>.css</code> vengono scartate dal browser, perché i fogli di stile costruiti non le supportano. Gli import di Sass e Less funzionano, perché vengono risolti in fase di build. Vedi <a href=\"/it/components/styling\">Stili</a>."
+            "body": "Gli <code>@import</code> di file vengono risolti in fase di build, in CSS, Sass e Less. Quello di un URL assoluto viene scartato dal browser, perché i fogli di stile costruiti non lo supportano. Vedi <a href=\"/it/components/styling\">Stili</a>."
           }
         },
         "summary": {
@@ -7050,9 +7050,9 @@
       "cause": "Uno styleUrl che non è un file .css, .scss, .sass o .less, come un foglio di stile Stylus.",
       "fix": "Usa CSS, Sass o Less."
     },
-    "The \"sass\" package is required to compile <path>: install it with \"npm i -D sass\".": {
-      "cause": "Un foglio di stile .scss o .sass in un progetto che non ha il pacchetto sass; lo stesso vale per un foglio di stile .less senza il pacchetto less. Sono peer dependency opzionali di @xaendar/build-tools.",
-      "fix": "Installa il pacchetto indicato nel messaggio, con npm i -D sass o npm i -D less."
+    "Preprocessor dependency \"sass-embedded\" not found. Did you install it? Try `npm install -D sass-embedded`.": {
+      "cause": "Un foglio di stile .scss o .sass in un progetto che non ha né il pacchetto sass-embedded né sass; lo stesso vale per un foglio di stile .less senza il pacchetto less.",
+      "fix": "Installa uno dei due, con npm i -D sass-embedded o npm i -D sass; per Less, npm i -D less."
     },
     "Failed to compile style - <path>": {
       "cause": "Un foglio di stile che il plugin non è riuscito a compilare: la riga successiva ne dà il motivo, come un errore di Sass o Less, un pacchetto mancante o un’estensione non supportata.",

@@ -1,60 +1,84 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { extname } from 'node:path';
+import { preprocessCSS, type ResolvedConfig } from 'vite';
 import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
-import type { StyleCompiler } from '../../types/style-compiler.type';
-import { compileLess } from './less/less.utils';
-import { compileSass } from './sass/sass.utils';
+import { toPosixPath } from '../../utils/path/path.utils';
+import { KEPT_FEATURES } from './minify-css/minify-css.utils';
 
 /**
- * The compilers of the supported stylesheet formats. Sass and Less come from packages the project installs
- * only when it uses them, loaded on the first stylesheet that needs them.
+ * The formats of the stylesheets of the components.
  */
-const styleCompilers: StyleCompiler[] = [
-  {
-    supports: (filePath) => extname(filePath) === '.css',
-    compile: async (entryPath, host) => ({
-      cssText: host.readFile(entryPath),
-      dependencyPaths: [entryPath]
-    })
-  },
-  {
-    supports: (filePath) => ['.scss', '.sass'].includes(extname(filePath)),
-    compile: compileSass
-  },
-  {
-    supports: (filePath) => extname(filePath) === '.less',
-    compile: compileLess
-  }
-];
+const STYLESHEET = /\.(?:css|scss|sass|less)$/;
 
 /**
- * Compiles a style entry file into plain CSS and returns every file path the
- * owning component should watch: the entry, and for Sass and Less every file it imports.
+ * The end of the name of a CSS module, whose classes Vite renames: a template names them as they are written.
+ */
+const CSS_MODULE = /\.module(?=\.\w+$)/;
+
+/**
+ * Tells what runs while the stylesheet of a component compiles from what compiles one of the pages (see {@link keepFeatures}).
+ */
+const componentStyle = new AsyncLocalStorage<true>();
+
+/**
+ * The configurations {@link keepFeatures} prepared.
+ */
+const preparedConfigs = new WeakSet<ResolvedConfig>();
+
+/**
+ * Compiles a style entry file into plain CSS as Vite compiles the stylesheets of the pages: Sass and Less, with the
+ * packages the project installs and `css.preprocessorOptions`, the `@import`s, resolved from the packages and the aliases
+ * too, then PostCSS with the configuration of the project. Returns every file path the owning component should watch: the
+ * entry, and the ones it was built from.
  *
  * @param entryPath - Absolute path of the stylesheet.
  * @param host - Compiler host used to read the stylesheet.
+ * @param config - The configuration of Vite.
  * @returns The CSS without comments, `undefined` if the stylesheet could not be read, and the files it was built from.
  * @throws If the extension of the stylesheet is not supported, its preprocessor is not installed, or it does not compile.
  */
-export async function compileStyle(entryPath: string, host: NodeCompilerHost): Promise<StyleCompileResult> {
-  const compiler = styleCompilers.find((item) => item.supports(entryPath));
-  if (!compiler) {
+export async function compileStyle(entryPath: string, host: NodeCompilerHost, config: ResolvedConfig): Promise<StyleCompileResult> {
+  if (!STYLESHEET.test(entryPath)) {
     throw new Error(`Unsupported stylesheet extension "${extname(entryPath) || '(none)'}" for ${entryPath}.`);
   }
 
-  const result = await compiler.compile(entryPath, host);
-  result.cssText = normalizeCss(result.cssText);
-  return result;
+  const source = host.readFile(entryPath);
+  if (source === undefined) {
+    return { cssText: undefined, dependencyPaths: [entryPath] };
+  }
+
+  keepFeatures(config);
+  const { code, deps } = await componentStyle.run(true, () => preprocessCSS(source, entryPath.replace(CSS_MODULE, ''), config));
+  const dependencyPaths = new Set([entryPath]);
+  // Always given: only the other fields of the result depend on the stylesheet
+  for (const path of deps!) {
+    dependencyPaths.add(toPosixPath(path));
+  }
+
+  return { cssText: stripCssComments(code).trim(), dependencyPaths: Array.from(dependencyPaths) };
 }
 
 /**
- * Removes the comments of a stylesheet and trims it.
+ * Makes Lightning CSS, when Vite compiles with it, leave as it is in the stylesheets of the components what it must not
+ * rewrite there (see {@link KEPT_FEATURES}), the ones of the pages compiled with the options of the project.
  *
- * @param css - The stylesheet, `undefined` if it could not be read.
- * @returns The normalized stylesheet, `undefined` if it could not be read.
+ * N.B. Deliberate: the options change with what reads them, in the configuration of the project itself, never in a copy.
+ * Vite keeps by configuration the compiler of Sass it closes once the build ends: with a copy, the one of `sass-embedded`,
+ * a process of its own, would stay open, and the build would never end.
+ *
+ * @param config - The configuration of Vite.
  */
-function normalizeCss(css: string | undefined): string | undefined {
-  return css && stripCssComments(css).trim();
+function keepFeatures(config: ResolvedConfig): void {
+  const { css } = config;
+  if (css.transformer !== 'lightningcss' || preparedConfigs.has(config)) {
+    return;
+  }
+
+  preparedConfigs.add(config);
+  const { lightningcss } = css;
+  const kept = { ...lightningcss, exclude: (lightningcss?.exclude ?? 0) | KEPT_FEATURES };
+  Object.defineProperty(css, 'lightningcss', { enumerable: true, get: () => componentStyle.getStore() ? kept : lightningcss });
 }
 
 /**

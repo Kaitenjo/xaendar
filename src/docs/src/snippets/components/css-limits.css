@@ -1,5 +1,6 @@
 /* rating.css */
-@import url('./shared.css');         /* ✗ dropped, with a warning in the console */
+@import './shared.css';              /* resolved at build time */
+@import url('https://a.example/b.css'); /* ✗ dropped, with a warning in the console */
 .star {
   background: url('./star.svg');     /* resolved against the page, not against this file */
 }

@@ -1,6 +1,31 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { preprocessCSS, resolveConfig, type InlineConfig, type ResolvedConfig } from 'vite';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
-import { compileStyle } from './compile-style';
+import type { StyleCompileResult } from '../../types/style-compile-result.type';
+import { toPosixPath } from '../../utils/path/path.utils';
+import { compileStyle as compileWith } from './compile-style';
+
+/**
+ * Resolves the configuration of a project.
+ *
+ * @param config - Its options.
+ * @returns The configuration Vite resolves.
+ */
+const configure = (config: InlineConfig = {}): Promise<ResolvedConfig> => resolveConfig({ configFile: false, logLevel: 'silent', ...config }, 'build');
+
+const CONFIG = await configure();
+
+/**
+ * Compiles a stylesheet with the default configuration of Vite.
+ *
+ * @param path - Its path.
+ * @param host - The host reading it.
+ * @returns The CSS and the files it was built from.
+ */
+const compileStyle = (path: string, host: NodeCompilerHost): Promise<StyleCompileResult> => compileWith(path, host, CONFIG);
 
 function createHost(readFileResult: string | undefined): NodeCompilerHost {
   return {
@@ -181,5 +206,83 @@ describe('compileStyle()', () => {
 
     await expect(compileStyle('/src/button', host))
       .rejects.toThrow('Unsupported stylesheet extension "(none)" for /src/button.');
+  });
+
+  describe('as Vite compiles the stylesheets of the pages', () => {
+    let dir: string;
+
+    /**
+     * Compiles the stylesheet of a project.
+     *
+     * @param files - The files of the project, by their paths: the first one is compiled.
+     * @param config - The options of the project.
+     * @returns The CSS and the files it was built from, by their paths in the project.
+     */
+    const compile = async (files: Record<string, string>, config?: InlineConfig): Promise<StyleCompileResult> => {
+      for (const [path, content] of Object.entries(files)) {
+        mkdirSync(dirname(`${dir}/${path}`), { recursive: true });
+        writeFileSync(`${dir}/${path}`, content);
+      }
+
+      const { cssText, dependencyPaths } = await compileWith(`${dir}/${Object.keys(files)[0]}`, new NodeCompilerHost(), await configure({ root: dir, ...config }));
+      return { cssText, dependencyPaths: dependencyPaths.map(path => path.replace(`${dir}/`, '')) };
+    };
+
+    beforeEach(() => {
+      // The real path, which the preprocessors resolve the files to: the temporary directory may be reached through a link
+      dir = toPosixPath(realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-style-'))));
+    });
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    it.each([
+      ['a.scss', '@use "sass:math";\n@use "theme/colors";\n.a { color: colors.$primary; width: math.div(10px, 2); }', 'theme/_colors.scss', '$primary: red;', '.a {\n  color: red;\n  width: 5px;\n}'],
+      ['a.sass', '@use "colors"\n.a\n  color: colors.$primary\n', '_colors.scss', '$primary: red;', '.a {\n  color: red;\n}'],
+      ['a.less', '@import "colors";\n.a { color: @primary; }', 'colors.less', '@primary: red;', '.a {\n  color: red;\n}'],
+      ['a.css', '@import "./colors.css";\n.a { color: var(--primary); }', 'colors.css', ':host { --primary: red }', ':host { --primary: red }\n.a { color: var(--primary); }']
+    ])('puts what %s imports in its place, giving the files to watch after it', async (path, source, imported, content, cssText) => {
+      expect(await compile({ [path]: source, [imported]: content })).toEqual({ cssText, dependencyPaths: [path, imported] });
+    });
+
+    it('resolves the stylesheets of a package', async () => {
+      const files = { 'node_modules/acme-theme/package.json': '{ "name": "acme-theme", "version": "1.0.0" }', 'node_modules/acme-theme/_mixins.scss': '$brand: red;', 'node_modules/acme-theme/base.css': 'a { color: red }' };
+
+      expect((await compile({ 'a.scss': '@use "acme-theme/mixins" as m;\n.a { color: m.$brand; }', ...files })).cssText).toBe('.a {\n  color: red;\n}');
+      expect((await compile({ 'b.css': '@import "acme-theme/base.css";', ...files })).cssText).toBe('a { color: red }');
+    });
+
+    it('applies the options of the preprocessors and the plugins of PostCSS of the project', async () => {
+      expect((await compile({ 'a.scss': '.a { color: $brand; }' }, { css: { preprocessorOptions: { scss: { additionalData: '$brand: red;\n' } } } })).cssText).toBe('.a {\n  color: red;\n}');
+
+      const plugin = { postcssPlugin: 'brand', Declaration: (declaration: { value: string }) => { declaration.value = declaration.value.replace('BRAND', 'red'); } };
+      expect((await compile({ 'b.css': '.b { color: BRAND }' }, { css: { postcss: { plugins: [plugin] } } })).cssText).toBe('.b { color: red }');
+    });
+
+    it('leaves what depends on the elements around the component as it is, when Vite compiles with Lightning CSS', async () => {
+      const css = ':host {\n  color: light-dark(red, #00f);\n}\n\n.a:dir(rtl) {\n  user-select: none;\n}';
+      const config = await configure({ root: dir, css: { transformer: 'lightningcss', lightningcss: { targets: { safari: 16 << 16 } } } });
+
+      const page = preprocessCSS(css, `${dir}/page.css`, config);
+      for (let i = 0; i < 2; i++) {
+        expect((await compileWith(`${dir}/a.css`, createHost(css), config)).cssText).toBe(css.replace('user-select', '-webkit-user-select: none;\n  user-select'));
+      }
+
+      // The stylesheets of the pages, compiled meanwhile or later, follow the options of the project
+      expect((await page).code).toContain('--lightningcss-light');
+      expect((await preprocessCSS(css, `${dir}/page.css`, config)).code).toContain('--lightningcss-light');
+
+      expect((await compileWith(`${dir}/a.css`, createHost(css), await configure({ root: dir, css: { transformer: 'lightningcss' } }))).cssText).toContain('light-dark(red, #00f)');
+    });
+
+    it('keeps the names of the classes of a stylesheet named as a CSS module, which its template writes', async () => {
+      expect(await compile({ 'a.module.css': '.a { color: red }' })).toEqual({ cssText: '.a { color: red }', dependencyPaths: ['a.module.css'] });
+    });
+
+    it('throws the error of what compiles the stylesheet', async () => {
+      await expect(compile({ 'a.scss': '.a { color: $missing; }' })).rejects.toThrow('Undefined variable.');
+      await expect(compile({ 'a.css': '@import "./missing.css";' })).rejects.toThrow('missing.css');
+    });
   });
 });

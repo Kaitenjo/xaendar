@@ -28,7 +28,7 @@
       },
       "styles": {
         "title": "Fogli di stile",
-        "body": "<p>Un foglio di stile può essere un file <code>.css</code>, <code>.scss</code>, <code>.sass</code> o <code>.less</code>: qualsiasi altra estensione non si compila. I file Sass e Less vengono compilati con i pacchetti <code>sass</code> e <code>less</code>, peer dependency opzionali che il progetto installa da sé, e i loro import vengono risolti in fase di build. Poi i commenti vengono rimossi, e in <code>vite build</code> il CSS viene anche minificato con Lightning CSS, a meno che <code>build.cssMinify</code> non sia <code>false</code>. Ogni file diventa un solo <code>CSSStyleSheet</code>, adottato da ogni componente che punta a esso. Vedi <a href=\"/it/components/styling\">Stili</a>.</p>"
+        "body": "<p>Un foglio di stile può essere un file <code>.css</code>, <code>.scss</code>, <code>.sass</code> o <code>.less</code>: qualsiasi altra estensione non si compila. I file Sass e Less vengono compilati con i pacchetti <code>sass</code> e <code>less</code>, che il progetto installa da sé, e con le <code>css.preprocessorOptions</code>; gli import di ogni formato vengono risolti in fase di build, e poi passano i plugin di PostCSS del progetto. Infine i commenti vengono rimossi, e in <code>vite build</code> Lightning CSS minifica il CSS e scrive i prefissi per i browser di <code>build.cssTarget</code>, a meno che <code>build.cssMinify</code> non sia <code>false</code>. Ogni file diventa un solo <code>CSSStyleSheet</code>, adottato da ogni componente che punta a esso. Vedi <a href=\"/it/components/styling\">Stili</a>.</p>"
       }
     }
   },

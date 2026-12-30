@@ -101,9 +101,10 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, id: string,
   setFailedStyleModule(environment, id, stylePath);
   let styleResult: StyleCompileResult;
   try {
-    styleResult = await compileStyle(stylePath, state.host);
+    const config = context.environment.getTopLevelConfig();
+    styleResult = await compileStyle(stylePath, state.host, config);
     if (state.minifyStyles && styleResult.cssText) {
-      styleResult.cssText = minifyCss(styleResult.cssText, stylePath);
+      styleResult.cssText = minifyCss(styleResult.cssText, stylePath, config);
     }
   } catch (err) {
     return context.error(`Failed to compile style - ${stylePath}\n${err}`);

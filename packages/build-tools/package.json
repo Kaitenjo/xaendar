@@ -40,17 +40,5 @@
     "magic-string": "^1.4.5",
     "typescript": "^6.0.3",
     "vite": "^8.4.2"
-  },
-  "peerDependencies": {
-    "less": "^4.9.1",
-    "sass": "^1.105.2"
-  },
-  "peerDependenciesMeta": {
-    "less": {
-      "optional": true
-    },
-    "sass": {
-      "optional": true
-    }
   }
 }

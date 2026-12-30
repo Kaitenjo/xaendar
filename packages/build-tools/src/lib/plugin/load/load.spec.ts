@@ -1,3 +1,4 @@
+import { resolveConfig } from 'vite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -78,6 +79,11 @@ function createState(files: Record<string, string>): XaendarPluginState {
 }
 
 /**
+ * The configuration of Vite the stylesheets are compiled with.
+ */
+const CONFIG = await resolveConfig({ configFile: false, logLevel: 'silent' }, 'build');
+
+/**
  * Builds the context of the hook for an environment of the browser, or of the server.
  */
 function createPluginContext(consumer: 'client' | 'server' = 'client'): PluginContext {
@@ -87,7 +93,7 @@ function createPluginContext(consumer: 'client' | 'server' = 'client'): PluginCo
       throw new Error(message);
     }),
     warn: vi.fn(),
-    environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer } }
+    environment: { name: consumer === 'client' ? 'client' : 'ssr', config: { consumer }, getTopLevelConfig: () => CONFIG }
   } as unknown as PluginContext;
 }
 

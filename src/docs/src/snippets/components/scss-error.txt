@@ -1,2 +1,2 @@
 Failed to compile style - /src/rating/rating.scss
-Error: The "sass" package is required to compile /src/rating/rating.scss: install it with "npm i -D sass".
+Error: Preprocessor dependency "sass-embedded" not found. Did you install it? Try `npm install -D sass-embedded`.

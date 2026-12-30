@@ -6,7 +6,7 @@ import type { SourceFile } from '../../../core/sources/source-files.utils';
 export const CSS_MINIFY: SourceFile = {
   name: 'css-minify.ts',
   lang: 'ts',
-  code: `// vite.config.ts — styles are minified with Lightning CSS in builds, unless CSS minification is off
+  code: `// vite.config.ts — Lightning CSS minifies the styles in builds, and writes their prefixes, unless CSS minification is off
 export default defineConfig({
   build: {
     cssMinify: false

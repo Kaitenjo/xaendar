@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "In the stylesheets of the components, the `@import` of a `.css` file, which the browser dropped, is resolved at build time: a file that is not found fails the build. A relative `url()` in a Sass or Less file imported from another folder is rewritten for the folder of the stylesheet of the component, as Vite does in the ones of the pages: write it absolute (`/images/a.png`).",
+  "it": "Nei fogli di stile dei componenti, l'`@import` di un file `.css`, che il browser scartava, viene risolto in fase di build: un file che non si trova la fa fallire. Un `url()` relativo in un file Sass o Less importato da un'altra cartella viene riscritto rispetto alla cartella del foglio di stile del componente, come fa Vite in quelli delle pagine: scrivilo assoluto (`/images/a.png`)."
+}

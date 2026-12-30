@@ -1294,8 +1294,8 @@
         },
         "sassAndLess": {
           "title": "Sass and Less",
-          "p1": "A <code>.scss</code> or <code>.sass</code> file (the indented syntax) is compiled with the <code>sass</code> package, a <code>.less</code> file with <code>less</code>. Imports between stylesheets work: <code>@use</code>, <code>@forward</code> and <code>@import</code> in Sass, <code>@import</code> in Less are resolved at build time, relative to the stylesheet, and the dev server watches every imported file, partials included. The resulting CSS then goes through the same steps as a <code>.css</code> file.",
-          "p2": "The two packages are optional peer dependencies of <code>@xaendar/build-tools</code>: the project installs the one it uses, with <code>npm i -D sass</code> or <code>npm i -D less</code>. <code>xd new</code> adds it to <code>package.json</code> when you choose one of these formats. Without it, the first stylesheet that needs it fails to compile:",
+          "p1": "A <code>.scss</code> or <code>.sass</code> file (the indented syntax) is compiled with the <code>sass</code> package, a <code>.less</code> file with <code>less</code>. Imports between stylesheets work: <code>@use</code>, <code>@forward</code> and <code>@import</code> in Sass, <code>@import</code> in Less, and in a <code>.css</code> file too, are resolved at build time, relative to the stylesheet, by an alias of the project or from an installed package (<code>@use 'acme-theme/mixins'</code>), and the dev server watches every imported file, partials included. The stylesheets of the components are compiled as Vite compiles the ones of the pages: with the <code>css.preprocessorOptions</code> of <code>vite.config.ts</code>, then with the plugins of PostCSS the project configures. A build also writes the prefixes the browsers of <code>build.cssTarget</code> need, such as <code>-webkit-user-select</code> for Safari; a library writes the ones of the default targets of Vite. The plugins of Vite transforming the stylesheets, such as <code>@tailwindcss/vite</code>, do not reach the components: use the one for PostCSS.",
+          "p2": "The project installs the package it uses, with <code>npm i -D sass</code> (or <code>sass-embedded</code>, which is faster) or <code>npm i -D less</code>. <code>xd new</code> adds it to <code>package.json</code> when you choose one of these formats. Without it, the first stylesheet that needs it fails to compile:",
           "p3": "An error in the Sass or Less code is reported in the same way: <code>Failed to compile style</code>, the path of the stylesheet, then the message of the compiler."
         },
         "edgeCases": {
@@ -1308,7 +1308,7 @@
           },
           "callout3": {
             "heading": "@import and relative URLs in a component stylesheet",
-            "p1": "The stylesheet is built in the browser from the text of the file, so it has no URL of its own. In a <code>.css</code> file, an <code>@import</code> rule is dropped with a warning: only the imports of Sass and Less, resolved at build time, work. A relative <code>url()</code> is resolved against the page instead of the stylesheet, whatever its format. Use one file per component, or share a file between components, and refer to assets with absolute paths, for example from the <code>public</code> folder."
+            "p1": "The stylesheet is built in the browser from the text of the file, so it has no URL of its own. An <code>@import</code> of a file is resolved at build time; the one of an absolute URL (<code>https://…</code>) is left to the browser, which drops it with a warning. A relative <code>url()</code> is resolved against the page instead of the stylesheet, whatever its format; in a Sass or Less file imported from another folder it is first rewritten for the folder of the stylesheet of the component. Use one file per component, or share a file between components, and refer to assets with absolute paths, for example from the <code>public</code> folder."
           },
           "callout4": {
             "heading": "The global stylesheet does not reach components",
@@ -5062,7 +5062,7 @@
           "title": "What the plugin does",
           "p1": "Only files whose name ends with <code>.xd.component.ts</code> are compiled. For each component class in such a file, the plugin reads the options of <code>@WebComponent</code>, validates and claims the selector, type-checks the template against the class, and adds to the module two imports from virtual modules: the render function of the template and the stylesheet.",
           "p2": "Each template becomes a module exporting its <code>render</code> function. The <code>signals</code> parameter in its id lists the members of the class recognized as signals. Each stylesheet becomes a module exporting a <code>CSSStyleSheet</code>: components pointing to the same file share the same sheet.",
-          "p3": "A <code>.scss</code> or <code>.sass</code> file is first compiled with the <code>sass</code> package, a <code>.less</code> file with <code>less</code>: optional peer dependencies of <code>@xaendar/build-tools</code>, which the project installs itself (see <a href=\"/en/components/styling\">Styling</a>). Comments are then removed from the CSS. In <code>vite build</code>, the CSS is also minified with Lightning CSS, unless the Vite configuration turns CSS minification off.",
+          "p3": "A <code>.scss</code> or <code>.sass</code> file is first compiled with the <code>sass</code> package, a <code>.less</code> file with <code>less</code>, which the project installs itself (see <a href=\"/en/components/styling\">Styling</a>), and every stylesheet goes through the PostCSS plugins of the project. Comments are then removed from the CSS. In <code>vite build</code>, Lightning CSS also minifies it and writes the prefixes for the browsers of <code>build.cssTarget</code>, unless the Vite configuration turns CSS minification off; <code>light-dark()</code> and <code>:dir()</code>, which depend on the elements around the component, stay as they are.",
           "p4": "In the page of an application rendered only in the browser, <code>xd build</code> preloads the modules the start always loads one after the other: what <code>main.ts</code> imports with an <code>import()</code> (<code>bootstrap.ts</code>), then what those import in turn (the root component), each with its static imports. The browser asks for them all at once. An <code>import()</code> inside a function or a condition, such as the <code>load</code> of a route, is not one of them. <code>build.modulePreload: false</code> in the Vite configuration leaves the preloads out; the pages <a href=\"/en/tools/ssr/deployment\">rendered on the server</a> preload the modules of the components they show."
         },
         "errors": {
@@ -5082,7 +5082,7 @@
           },
           "callout5": {
             "heading": "CSS imports",
-            "body": "<code>@import</code> rules in a <code>.css</code> file are dropped by the browser, since constructed stylesheets do not support them. The imports of Sass and Less work, because they are resolved at build time. See <a href=\"/en/components/styling\">Styling</a>."
+            "body": "The <code>@import</code>s of files are resolved at build time, in CSS, Sass and Less. The one of an absolute URL is dropped by the browser, since constructed stylesheets do not support it. See <a href=\"/en/components/styling\">Styling</a>."
           }
         },
         "summary": {
@@ -7050,9 +7050,9 @@
       "cause": "A styleUrl that is not a .css, .scss, .sass or .less file, such as a Stylus stylesheet.",
       "fix": "Use CSS, Sass or Less."
     },
-    "The \"sass\" package is required to compile <path>: install it with \"npm i -D sass\".": {
-      "cause": "A .scss or .sass stylesheet in a project that does not have the sass package; the same holds for a .less stylesheet without the less package. They are optional peer dependencies of @xaendar/build-tools.",
-      "fix": "Install the package named in the message, with npm i -D sass or npm i -D less."
+    "Preprocessor dependency \"sass-embedded\" not found. Did you install it? Try `npm install -D sass-embedded`.": {
+      "cause": "A .scss or .sass stylesheet in a project that has neither the sass-embedded nor the sass package; the same holds for a .less stylesheet without the less package.",
+      "fix": "Install one of the two, with npm i -D sass-embedded or npm i -D sass; for Less, npm i -D less."
     },
     "Failed to compile style - <path>": {
       "cause": "A stylesheet the plugin could not compile: the next line gives the reason, such as an error of Sass or Less, a missing package or an unsupported extension.",

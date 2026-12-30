@@ -12,6 +12,12 @@ import { addXaendarPackage } from '../xaendar-packages/xaendar-packages.utils';
 const STYLESHEET = /\.(?:css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/;
 
 /**
+ * The browsers the stylesheets of the components are written for, the default ones of Vite: the package holds their text,
+ * which the applications using it cannot give prefixes to.
+ */
+const CSS_TARGET = ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'];
+
+/**
  * Creates the matcher of the imports a library leaves to the application installing it: the Xaendar packages, which the
  * application provides once for every library (their module state is shared), recorded so that the package requires
  * them, and the packages the library depends on, optionally too, by their name or by a path of theirs.
@@ -67,6 +73,7 @@ export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonl
       copyPublicDir: false,
       minify: false,
       cssMinify: true,
+      cssTarget: CSS_TARGET,
       target: 'esnext',
       ssr: server,
       lib: { entry: analysis.entries, formats: ['es'] },

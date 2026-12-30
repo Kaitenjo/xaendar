@@ -119,10 +119,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A styleUrl that is not a .css, .scss, .sass or .less file, such as a Stylus stylesheet.
 - **Fix:** Use CSS, Sass or Less.
 
-### `The "sass" package is required to compile <path>: install it with "npm i -D sass".`
+### `` Preprocessor dependency "sass-embedded" not found. Did you install it? Try `npm install -D sass-embedded`. ``
 
-- **Cause:** A .scss or .sass stylesheet in a project that does not have the sass package; the same holds for a .less stylesheet without the less package. They are optional peer dependencies of @xaendar/build-tools.
-- **Fix:** Install the package named in the message, with npm i -D sass or npm i -D less.
+- **Cause:** A .scss or .sass stylesheet in a project that has neither the sass-embedded nor the sass package; the same holds for a .less stylesheet without the less package.
+- **Fix:** Install one of the two, with npm i -D sass-embedded or npm i -D sass; for Less, npm i -D less.
 
 ### `Failed to compile style - <path>`
 

@@ -1035,7 +1035,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: 'The "sass" package is required to compile <path>: install it with "npm i -D sass".',
+    message: 'Preprocessor dependency "sass-embedded" not found. Did you install it? Try `npm install -D sass-embedded`.',
     page: 'components/styling'
   },
   {
