@@ -239,6 +239,13 @@ describe('Agent', () => {
     }
   });
 
+  it('keeps nothing of what it sent once no panel is connected', () => {
+    select('x-agent-counter');
+    expect(agent['_sent'].size).toBe(3);
+    agent.receive({ type: 'disconnect' });
+    expect(agent['_sent'].size).toBe(0);
+  });
+
   it('shows and hides the members of a value', () => {
     select('x-agent-counter');
     agent.receive({ type: 'expand', path: ['0', 'options'], open: true });

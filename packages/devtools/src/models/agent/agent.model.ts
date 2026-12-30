@@ -196,6 +196,8 @@ export class Agent {
     clearTimeout(this._refreshing);
     this._poll = this._refreshing = this._tree = this._selected = undefined;
     this._expanded.clear();
+    // Kept, they could weigh as much as the values of the application they describe
+    this._sent.clear();
     this._recorder.stop();
     this._host.highlight(undefined);
     this._host.pick(false);
