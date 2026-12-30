@@ -302,7 +302,7 @@
   },
   "scanElements": {
     "summary": "Reads the elements of an HTML page as the parser does, in order, as far as their start tags go: names, attributes, indexes.",
-    "description": "<p>Comments and end tags are passed over, and the doctype is kept as <code>!doctype</code>. An attribute value may hold any character, a <code>&gt;</code> or another attribute written as text, and a tag is named by its whole name: <code>&lt;style-guide&gt;</code> is no <code>&lt;style&gt;</code>. The text of a raw-text element (a <code>&lt;script&gt;</code>, a <code>&lt;style&gt;</code>, a <code>&lt;title&gt;</code>, a <code>&lt;textarea&gt;</code>…) runs up to its end tag, and a tag the page ends in is dropped. A regular expression would take what a comment or an attribute value holds for an element.</p><p><a href=\"/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> reads the head of the template with it, and <code>xd prerender</code> the inline scripts and styles a <code>Content-Security-Policy</code> allows.</p>",
+    "description": "<p>Comments and end tags are passed over, and the doctype is kept as <code>!doctype</code>. An attribute value may hold any character, a <code>&gt;</code> or another attribute written as text, and a tag is named by its whole name: <code>&lt;style-guide&gt;</code> is no <code>&lt;style&gt;</code>. The text of a raw-text element (a <code>&lt;script&gt;</code>, a <code>&lt;style&gt;</code>, a <code>&lt;title&gt;</code>, a <code>&lt;textarea&gt;</code>…) runs up to its end tag, and a tag the page ends in is dropped. In an <code>&lt;svg&gt;</code> such an element ending with <code>/&gt;</code> has no text. A regular expression would take what a comment or an attribute value holds for an element.</p><p><a href=\"/en/reference/api/common/fillPageTemplate\"><code>fillPageTemplate()</code></a> reads the head of the template with it, and <code>xd prerender</code> the inline scripts and styles a <code>Content-Security-Policy</code> allows.</p>",
     "members": {
       "html": "<p>The page.</p>",
       "options": "<p>Whether the page is read as a browser running scripts parses it.</p>"
@@ -323,7 +323,8 @@
       "attributes": "<p>Its attributes, by their names in lowercase.</p>",
       "start": "<p>The index of its start tag, its <code>&lt;</code>.</p>",
       "end": "<p>The index after its start tag.</p>",
-      "text": "<p>Its text, for an element whose text is never markup.</p>"
+      "close": "<p>The index after its end tag for an element with a <code>text</code>, after its start tag for the others.</p>",
+      "text": "<p>Its text, for an element whose text is never markup: as written, or in an SVG as the browser reads it, its CDATA sections and its character references decoded.</p>"
     }
   },
   "ScannedAttribute": {

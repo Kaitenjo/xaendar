@@ -365,13 +365,11 @@ function takeModuleScripts(template: string): { readonly document: string, reado
   let bodyLength = -1;
   let scripts = '';
   let from = 0;
-  for (const element of elements) {
-    const { name, attributes, start } = element;
+  for (const { name, attributes, start, close } of elements) {
     if (name !== 'script' || attributes.get('type')?.value.trim().toLowerCase() !== 'module' || attributes.has('async') || attributes.has('defer')) {
       continue;
     }
 
-    const close = closeOf(template, element);
     const preload = attributes.has('src')
       ? `<link rel="modulepreload" href="${attributes.get('src')!.value.replaceAll('"', '&quot;')}"${PRELOAD_ATTRIBUTES.map(attribute => attributes.has(attribute) ? ` ${template.slice(attributes.get(attribute)!.start, attributes.get(attribute)!.end)}` : '').join('')}>`
       : '';
@@ -398,8 +396,7 @@ function takeModuleScripts(template: string): { readonly document: string, reado
  */
 function findBodyEnd(template: string, elements: readonly ScannedElement[]): number {
   for (let i = elements.length - 1; i >= -1; i--) {
-    const from = i === -1 ? 0 : elements[i].end + (elements[i].text?.length ?? 0);
-    const found = findEndTag(BODY_END_TAG, template, from, elements[i + 1]?.start ?? template.length);
+    const found = findEndTag(BODY_END_TAG, template, elements[i]?.close ?? 0, elements[i + 1]?.start ?? template.length);
     if (found !== -1) {
       return found;
     }
@@ -471,7 +468,7 @@ function writeHead(template: string, page: RenderedPage): string {
     // the structured data of the template is the one of another page: all of it goes, its end tags included
     for (const element of head) {
       if (element.name === 'script' && element.attributes.get('type')?.value.trim().toLowerCase() === JSON_LD) {
-        edits.push({ start: element.start, end: closeOf(template, element), text: '' });
+        edits.push({ start: element.start, end: element.close, text: '' });
       }
     }
 
@@ -508,7 +505,7 @@ function writeTitle(template: string, title: string): string {
   const { head, end } = readHead(template);
   const element = head.find(candidate => candidate.name === 'title');
   if (element) {
-    return `${template.slice(0, element.start)}${title}${template.slice(closeOf(template, element))}`;
+    return `${template.slice(0, element.start)}${title}${template.slice(element.close)}`;
   }
 
   return `${template.slice(0, end)}${title}${template.slice(end)}`;
@@ -526,8 +523,7 @@ function writeTitle(template: string, title: string): string {
 function readHead(template: string): { readonly head: readonly ScannedElement[], readonly end: number } {
   const elements = scanElements(template, { scripting: true });
   for (let i = 0; i < elements.length && elements[i].name !== 'body'; i++) {
-    const { end, text } = elements[i];
-    const found = findEndTag(HEAD_END_TAG, template, end + (text?.length ?? 0), elements[i + 1]?.start ?? template.length);
+    const found = findEndTag(HEAD_END_TAG, template, elements[i].close, elements[i + 1]?.start ?? template.length);
     if (found !== -1) {
       return { head: elements.slice(0, i + 1), end: found };
     }
@@ -536,19 +532,7 @@ function readHead(template: string): { readonly head: readonly ScannedElement[],
   const body = elements.findIndex(element => !HEAD_ELEMENTS.has(element.name));
   const head = body === -1 ? elements : elements.slice(0, body);
   const last = head[head.length - 1];
-  return { head, end: last ? closeOf(template, last) : 0 };
-}
-
-/**
- * Gives the index after an element of the head: after its end tag for one holding text, whose text runs up to the end of
- * the template without one, else after its start tag.
- *
- * @param template - The template.
- * @param element - The element.
- * @returns The index.
- */
-function closeOf(template: string, { end, text }: ScannedElement): number {
-  return text === undefined ? end : template.indexOf('>', end + text.length) + 1 || template.length;
+  return { head, end: last?.close ?? 0 };
 }
 
 /**

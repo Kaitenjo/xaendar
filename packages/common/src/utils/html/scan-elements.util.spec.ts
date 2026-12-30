@@ -60,6 +60,27 @@ describe('scanElements()', () => {
     ]);
   });
 
+  it('gives the index after the end tag of an element with a text, after the start tag of the others', () => {
+    const html = '<!doctype html><p><title>a</title ><style>b';
+    expect(scanElements(html).map(({ start, close }) => html.slice(start, close))).toEqual(['<!doctype html>', '<p>', '<title>a</title >', '<style>b']);
+  });
+
+  it('reads an element ending with /> in an SVG or a MathML as a whole one, in HTML as its start tag', () => {
+    const texts = (html: string) => scanElements(html).filter(({ text }) => text !== undefined).map(({ name, text }) => [name, text]);
+    expect(texts('<svg><title/><style /><path/></svg><style>p{}</style>')).toEqual([['title', ''], ['style', ''], ['style', 'p{}']]);
+    expect(texts('<math><script/></math><script>1</script>')).toEqual([['script', ''], ['script', '1']]);
+    expect(texts('<svg/><style/>p{}</style>')).toEqual([['style', 'p{}']]);
+    expect(texts('<svg><style lang=x/>a{}</style></svg><p/></p>')).toEqual([['style', 'a{}']]);
+    expect(texts('<svg><foreignObject><p></p><style/>a{}</style></foreignObject><title/></svg>')).toEqual([['style', 'a{}'], ['title', '']]);
+  });
+
+  it('reads the text of an SVG as the browser does: its CDATA sections, its comments and its character references', () => {
+    const texts = (html: string) => scanElements(html).map(({ text }) => text).filter(text => text !== undefined);
+    expect(texts('<svg><style><![CDATA[a>b{}&gt;]]> i&GT;b{}<!-- c -->&#39;&#x41;&#x110000;&apos;&nbsp;</style></svg><style>a&gt;<![CDATA[b]]></style>')).toEqual(['a>b{}&gt; i>b{}\'A\uFFFD\'&nbsp;', 'a&gt;<![CDATA[b]]>']);
+    expect(texts('<svg><style><![CDATA[a{}</style><text><![CDATA[<style>]]></text></svg><title>t</title>')).toEqual(['a{}', 't']);
+    expect(texts('<svg><![CDATA[<style>a{}</style>')).toEqual([]);
+  });
+
   it('reads the text of a noscript as text with scripting, as elements without', () => {
     const html = '<noscript><link rel="canonical"></noscript><p>';
     expect(scan(html)).toEqual([{ name: 'noscript', attributes: {} }, { name: 'link', attributes: { rel: 'canonical' } }, { name: 'p', attributes: {} }]);

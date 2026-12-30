@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli",
+    "common"
+  ],
+  "en": "A page of `xd prerender` with a Content Security Policy keeps the styles of an SVG saved as XML: the hash of a `<style>` holding a `CDATA` section or character references is the one the browser computes, and a `<style/>` or a `<script/>` closing itself no longer leaves the inline styles and scripts after it blocked.",
+  "it": "Una pagina di `xd prerender` con una Content Security Policy mantiene gli stili di un SVG salvato come XML: l'hash di uno `<style>` con una sezione `CDATA` o dei riferimenti a caratteri è quello che calcola il browser, e uno `<style/>` o uno `<script/>` che si chiude da sé non lascia più bloccati gli stili e gli script inline che lo seguono."
+}

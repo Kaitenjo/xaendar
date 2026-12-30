@@ -66,6 +66,10 @@ describe('content security policy', () => {
       expect(addInlineHashes('default-src \'self\'', html)).toBe(`default-src 'self'; script-src 'self' ${sha('\nrun()\n')}; style-src 'self' ${sha('\np{}\n')}`);
     });
 
+    it('hashes the text the browser reads in the styles of an SVG saved as XML, and the elements after one closing itself', () => {
+      expect(addInlineHashes("style-src 'self'", '<svg><title/><style><![CDATA[p > b {}]]></style></svg><style>p{}</style>')).toBe(addInlineHashes("style-src 'self'", '<style>p > b {}</style><style>p{}</style>'));
+    });
+
     it('leaves the policy as it is for a page without inline elements', () => {
       expect(addInlineHashes('default-src \'self\'', '<script src="/a.js"></script><p></p>')).toBe('default-src \'self\'');
     });

@@ -327,6 +327,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly attributes: ReadonlyMap<string, ScannedAttribute>;
   readonly start: number;
   readonly end: number;
+  readonly close: number;
   readonly text?: string;
 }`,
       members: [
@@ -334,6 +335,7 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
         { name: 'attributes', group: 'properties', signature: 'readonly attributes: ReadonlyMap<string, ScannedAttribute>' },
         { name: 'start', group: 'properties', signature: 'readonly start: number' },
         { name: 'end', group: 'properties', signature: 'readonly end: number' },
+        { name: 'close', group: 'properties', signature: 'readonly close: number' },
         { name: 'text', group: 'properties', signature: 'readonly text?: string' }
       ]
     },
