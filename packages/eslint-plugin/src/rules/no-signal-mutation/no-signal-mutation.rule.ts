@@ -94,16 +94,17 @@ export const noSignalMutation = createRule({
  * @param node - The object.
  * @param services - The source and the types.
  * @param checker - The type checker.
+ * @param followed - The constants followed so far, each once: one may name itself.
  * @returns The expression of the signal, `undefined` when none holds the object, or something with a state of its own does.
  */
-function findHolder(node: TSESTree.Node, services: RuleServices, checker: TypeChecker): TSESTree.Expression | undefined {
+function findHolder(node: TSESTree.Node, services: RuleServices, checker: TypeChecker, followed: ReadonlySet<TSESTree.Node> = new Set()): TSESTree.Expression | undefined {
   const inner = unwrap(node);
   if (!getConstituents(services.types.getTypeAtLocation(inner)).every(type => isData(type, checker))) {
     return undefined;
   }
 
   if (inner.type === AST_NODE_TYPES.MemberExpression) {
-    return findHolder(inner.object, services, checker);
+    return findHolder(inner.object, services, checker, followed);
   }
 
   if (inner.type !== AST_NODE_TYPES.Identifier) {
@@ -113,7 +114,8 @@ function findHolder(node: TSESTree.Node, services: RuleServices, checker: TypeCh
   const definition = findVariable(services.sourceCode.getScope(inner), inner)?.defs[0];
   if (definition?.node.type === AST_NODE_TYPES.VariableDeclarator) {
     const { id, init, parent } = definition.node;
-    return parent.kind === 'const' && id.type === AST_NODE_TYPES.Identifier && init ? findHolder(init, services, checker) : undefined;
+    const follows = parent.kind === 'const' && id.type === AST_NODE_TYPES.Identifier && !followed.has(definition.node);
+    return follows && init ? findHolder(init, services, checker, new Set([...followed, definition.node])) : undefined;
   }
 
   // The previous value given by `update`

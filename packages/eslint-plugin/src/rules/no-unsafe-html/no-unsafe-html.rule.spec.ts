@@ -21,7 +21,9 @@ describe('no-unsafe-html', () => {
     ['body.innerHTML = body.hidden ? html : \'\';', ['body.hidden ? html : \'\'']],
     ['const read = () => html; body.innerHTML = read();', ['read()']],
     ['let text = \'<b>\'; text += html; body.innerHTML = text;', ['text']],
-    ['const text = html; body.innerHTML = text;', ['text']]
+    ['const text = html; body.innerHTML = text;', ['text']],
+    ['const text: string = text + html; body.innerHTML = text;', ['text']],
+    ['const text = html, count = (text && 1) as number; body.innerHTML = count + text;', ['count + text']]
   ])('reports a text that may hold anything: %s', (code, reported) => {
     expect(report('declare const html: string; const body = document.body; ' + code)).toEqual(reported);
   });
@@ -57,5 +59,11 @@ describe('no-unsafe-html', () => {
     ['body.insertAdjacentHTML(...([\'beforeend\', \'<b>\'] as const));', []]
   ])('leaves out the constants and what is cleaned: %s', (code, reported) => {
     expect(report('declare const html: string; declare const count: number; declare const trusted: TrustedHTML; const body = document.body; ' + code)).toEqual(reported);
+  });
+
+  it('follows once a constant naming itself, and one named many times', () => {
+    expect(report('const text: string = text || \'\'; document.body.innerHTML = text;')).toEqual([]);
+    const constants = Array.from({ length: 40 }, (_, i) => `const text${i + 1} = text${i} + text${i};`).join(' ');
+    expect(report(`const text0 = '<b>'; ${constants} document.body.innerHTML = text40;`)).toEqual([]);
   });
 });

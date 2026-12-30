@@ -48,6 +48,8 @@ describe('no-signal-mutation', () => {
     ['Object.keys(user());', []],
     ['items.update((list, ...rest: number[]) => { rest.push(1); return list; });', []],
     ['undeclared.push(1);', []],
+    ['const list: number[] = list; list.push(1);', []],
+    ['const list: number[] = other, other: number[] = list; list.push(1);', []],
     ['const store = { set: (list: number[]) => list }; store.set(items());', []],
     ['const own = { set(fn: (list: number[]) => unknown) { fn([]); } }; own.set(list => list.push(1));', []],
     ['items.set(((list: number[]) => list.concat(1))([]));', []],

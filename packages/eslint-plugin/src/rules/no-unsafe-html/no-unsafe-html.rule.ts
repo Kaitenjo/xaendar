@@ -54,6 +54,7 @@ export const noUnsafeHtml = createRule({
   defaultOptions: [],
   create(context) {
     const services: RuleServices = { sourceCode: context.sourceCode, types: getParserServices(context) };
+    const constants: Map<TSESTree.Node, boolean> = new Map();
 
     /**
      * Checks the HTML a node writes.
@@ -63,7 +64,7 @@ export const noUnsafeHtml = createRule({
     const check = (node: TSESTree.AssignmentExpression | TSESTree.CallExpression): void => {
       const trusted = node.type === AST_NODE_TYPES.CallExpression && getXaendarImport(node.callee, services) === 'trustHtml';
       const value = trusted ? node.arguments[0] : getHtmlValue(node);
-      if (value && !isSafe(value, services)) {
+      if (value && !isSafe(value, services, constants)) {
         context.report({ node: value, messageId: trusted ? 'trust' : 'html' });
       }
     };
@@ -77,21 +78,23 @@ export const noUnsafeHtml = createRule({
  *
  * @param node - The expression of the text.
  * @param services - The source and the types.
+ * @param constants - The constants of the file looked at so far, with the answer of each: every one is followed once,
+ *   however many times the texts name it, and also when it names itself.
  * @returns `false` when the text may hold anything.
  */
-function isSafe(node: TSESTree.Node, services: RuleServices): boolean {
+function isSafe(node: TSESTree.Node, services: RuleServices, constants: Map<TSESTree.Node, boolean>): boolean {
   const value = unwrap(node);
   switch (value.type) {
     case AST_NODE_TYPES.Literal:
       return true;
     case AST_NODE_TYPES.TemplateLiteral:
-      return value.expressions.every(part => isSafe(part, services));
+      return value.expressions.every(part => isSafe(part, services, constants));
     case AST_NODE_TYPES.BinaryExpression:
-      return isSafe(value.left, services) && isSafe(value.right, services);
+      return isSafe(value.left, services, constants) && isSafe(value.right, services, constants);
     case AST_NODE_TYPES.LogicalExpression:
-      return isSafe(value.left, services) && isSafe(value.right, services);
+      return isSafe(value.left, services, constants) && isSafe(value.right, services, constants);
     case AST_NODE_TYPES.ConditionalExpression:
-      return isSafe(value.consequent, services) && isSafe(value.alternate, services);
+      return isSafe(value.consequent, services, constants) && isSafe(value.alternate, services, constants);
     case AST_NODE_TYPES.CallExpression:
       if (isSanitizer(services.sourceCode.getText(value.callee))) {
         return true;
@@ -100,8 +103,16 @@ function isSafe(node: TSESTree.Node, services: RuleServices): boolean {
       break;
     case AST_NODE_TYPES.Identifier: {
       const definition = findVariable(services.sourceCode.getScope(value), value)?.defs[0]?.node;
-      if (definition?.type === AST_NODE_TYPES.VariableDeclarator && definition.parent.kind === 'const' && definition.init && definition.id.type === AST_NODE_TYPES.Identifier && isSafe(definition.init, services)) {
-        return true;
+      if (definition?.type === AST_NODE_TYPES.VariableDeclarator && definition.parent.kind === 'const' && definition.init && definition.id.type === AST_NODE_TYPES.Identifier) {
+        if (!constants.has(definition)) {
+          // The answer while the value is looked at: a constant naming itself adds nothing to it
+          constants.set(definition, true);
+          constants.set(definition, isSafe(definition.init, services, constants));
+        }
+
+        if (constants.get(definition)) {
+          return true;
+        }
       }
     }
   }
