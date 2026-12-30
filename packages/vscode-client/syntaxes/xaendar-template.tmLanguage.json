@@ -1,30 +1,36 @@
 {
   "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
   "name": "Xaendar Template",
-  "scopeName": "xaendar.template.injection",
-  "injectionSelector": "L:text.html -comment -meta.embedded.block -meta.import.xaendar -meta.directive.xaendar -meta.embedded.expression.xaendar",
+  "scopeName": "text.html.xaendar",
   "patterns": [
-    { "include": "#import" },
-    { "include": "#foreign-element" },
-    { "include": "#custom-tag-open" },
-    { "include": "#custom-tag-close" },
-    { "include": "#event" },
-    { "include": "#directive" },
-    { "include": "#element-ref" },
-    { "include": "#class-binding" },
-    { "include": "#template-declaration" },
-    { "include": "#hydrate" },
-    { "include": "#defer" },
-    { "include": "#block-parameters" },
-    { "include": "#control-flow" },
-    { "include": "#catch" },
-    { "include": "#default-never" },
-    { "include": "#control-flow-bare" },
-    { "include": "#render" },
-    { "include": "#let" },
-    { "include": "#interpolation" },
-    { "include": "#block-close" }
+    { "include": "text.html.derivative" }
   ],
+  "injections": {
+    "L:text.html -comment -meta.embedded.block -meta.import.xaendar -meta.directive.xaendar -meta.embedded.expression.xaendar": {
+      "patterns": [
+        { "include": "#import" },
+        { "include": "#foreign-element" },
+        { "include": "#custom-tag-open" },
+        { "include": "#custom-tag-close" },
+        { "include": "#event" },
+        { "include": "#directive" },
+        { "include": "#element-ref" },
+        { "include": "#class-binding" },
+        { "include": "#template-declaration" },
+        { "include": "#hydrate" },
+        { "include": "#defer" },
+        { "include": "#block-parameters" },
+        { "include": "#control-flow" },
+        { "include": "#catch" },
+        { "include": "#default-never" },
+        { "include": "#control-flow-bare" },
+        { "include": "#render" },
+        { "include": "#let" },
+        { "include": "#interpolation" },
+        { "include": "#block-close" }
+      ]
+    }
+  },
   "repository": {
     "import": {
       "begin": "(@import)\\b",

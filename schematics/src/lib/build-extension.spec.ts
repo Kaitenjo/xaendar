@@ -48,6 +48,7 @@ describe('buildExtensionProject', () => {
     writePackage('of-server');
     write('packages/vscode-client/src/extension.ts', 'import { greet } from \'of-client\';\nconsole.info(greet(process.argv[2]));\n');
     write('packages/vscode-client/syntaxes/template.json', '{}');
+    write('packages/vscode-client/language-configuration.json', '{}');
     write('packages/language-server/src/lib/server/server.ts', 'import { greet } from \'of-server\';\nconsole.info(greet(process.argv[2]));\n');
     write('CHANGELOG.md', '# Changelog\n\n## 1.6.0\n\n### Fixes\n\n- **@xaendar/router**: A route.\n- **VS Code extension**: A color.\n');
     write('tsconfig.json', '{}');
@@ -66,6 +67,8 @@ describe('buildExtensionProject', () => {
       expect(code).not.toContain('personName');
       expect(existsSync(join(outDir, `${file}.map`))).toBe(true);
     }
+
+    expect(existsSync(join(outDir, 'language-configuration.json'))).toBe(true);
 
     const changelog = readFileSync(join(outDir, 'CHANGELOG.md'), 'utf-8');
     expect(changelog).toContain('- **VS Code extension**: A color.');

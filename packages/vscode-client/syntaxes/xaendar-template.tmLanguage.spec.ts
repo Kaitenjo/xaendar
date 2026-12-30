@@ -120,15 +120,15 @@ beforeAll(async () => {
     'source.ts': parseRawGrammar(JSON.stringify(TYPESCRIPT_GRAMMAR), 'typescript.json'),
     'source.css': parseRawGrammar(JSON.stringify(CSS_GRAMMAR), 'css.json'),
     'source.js': parseRawGrammar(JSON.stringify(JAVASCRIPT_GRAMMAR), 'javascript.json'),
-    'xaendar.template.injection': parseRawGrammar(readFileSync(join(import.meta.dirname, 'xaendar-template.tmLanguage.json'), 'utf-8'), 'xaendar-template.tmLanguage.json')
+    'text.html.derivative': parseRawGrammar(JSON.stringify({ scopeName: 'text.html.derivative', patterns: [{ include: 'text.html.basic' }] }), 'html-derivative.json'),
+    'text.html.xaendar': parseRawGrammar(readFileSync(join(import.meta.dirname, 'xaendar-template.tmLanguage.json'), 'utf-8'), 'xaendar-template.tmLanguage.json')
   };
   const registry = new Registry({
     onigLib: Promise.resolve({ createOnigScanner, createOnigString }),
-    loadGrammar: async scopeName => grammars[scopeName],
-    getInjections: scopeName => scopeName === 'text.html.basic' ? ['xaendar.template.injection'] : undefined
+    loadGrammar: async scopeName => grammars[scopeName]
   });
 
-  grammar = (await registry.loadGrammar('text.html.basic'))!;
+  grammar = (await registry.loadGrammar('text.html.xaendar'))!;
 });
 
 /**
@@ -157,7 +157,7 @@ function scopesOf(template: string, text: string, occurrence = 0): string[] {
 }
 
 describe('xaendar-template grammar', () => {
-  it('leaves the content of <style> and <script> to their grammars, an HTML file holding them', () => {
+  it('leaves the content of <style> and <script> to their grammars, a template being written holding them', () => {
     const template = '<style>@import url(a.css); body { margin: 0; }</style>\n<p class="x">{ y }</p>\n<script>function f() { return 1; }</script>';
 
     expect(scopesOf(template, 'margin')).not.toContain('meta.embedded.expression.xaendar');

@@ -32,14 +32,14 @@
   },
   "activationEvents": [
     "onLanguage:css",
-    "onLanguage:html",
     "onLanguage:less",
     "onLanguage:postcss",
     "onLanguage:sass",
     "onLanguage:scss",
     "onLanguage:stylus",
     "onLanguage:sugarss",
-    "onLanguage:typescript"
+    "onLanguage:typescript",
+    "onLanguage:xaendar-template"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -60,7 +60,15 @@
       }
     },
     "configurationDefaults": {
-      "html.validate.styles": false,
+      "[xaendar-template]": {
+        "editor.defaultFormatter": "xaendar.language-service"
+      },
+      "emmet.includeLanguages": {
+        "xaendar-template": "html"
+      },
+      "tailwindCSS.includeLanguages": {
+        "xaendar-template": "html"
+      },
       "editor.tokenColorCustomizations": {
         "textMateRules": [
           {
@@ -344,19 +352,31 @@
         }
       }
     },
+    "languages": [
+      {
+        "id": "xaendar-template",
+        "aliases": [
+          "Xaendar Template"
+        ],
+        "filenamePatterns": [
+          "*.xd.component.html"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
     "grammars": [
       {
-        "scopeName": "xaendar.template.injection",
+        "language": "xaendar-template",
+        "scopeName": "text.html.xaendar",
         "path": "./syntaxes/xaendar-template.tmLanguage.json",
-        "injectTo": [
-          "text.html.basic",
-          "text.html.derivative"
-        ]
+        "tokenTypes": {
+          "meta.tag string.quoted": "other"
+        }
       }
     ],
     "semanticTokenScopes": [
       {
-        "language": "html",
+        "language": "xaendar-template",
         "scopes": {
           "property": [
             "entity.name.function.input.xaendar"

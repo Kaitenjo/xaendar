@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExtensionContext } from 'vscode';
+import { TEMPLATE_LANGUAGE } from './constants/template-language.const';
 
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
@@ -14,11 +17,15 @@ vi.mock('vscode-languageclient/node', () => ({
   })
 }));
 
-const context = { asAbsolutePath: (path: string) => `/extension/${path.replace(/\\/g, '/')}` } as unknown as ExtensionContext;
+vi.mock('./html-features/html-features', () => ({ registerHtmlFeatures: () => 'html features' }));
+vi.mock('./tag-closing/tag-closing', () => ({ registerTagClosing: () => 'tag closing' }));
+
+const context = { asAbsolutePath: (path: string) => `/extension/${path.replace(/\\/g, '/')}`, subscriptions: [] } as unknown as ExtensionContext;
 
 beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
+  context.subscriptions.length = 0;
   mocks.stop.mockResolvedValue(undefined);
 });
 
@@ -35,12 +42,30 @@ describe('extension', () => {
       debug: { module: '/extension/server/server.cjs', transport: 1, options: { execArgv: ['--nolazy', '--inspect=6009'] } }
     });
     expect(clientOptions.documentSelector).toEqual([
-      { scheme: 'file', language: 'html', pattern: '**/*.xd.component.html' },
+      { scheme: 'file', language: 'xaendar-template' },
       { scheme: 'file', language: 'typescript', pattern: '**/*.xd.component.ts' },
       { scheme: 'file', pattern: '**/*.{css,scss,sass,less,pcss,postcss,sss,styl,stylus}' }
     ]);
     expect(clientOptions.synchronize).toBeUndefined();
     expect(mocks.start).toHaveBeenCalled();
+  });
+
+  it('gives the templates the features of HTML', async () => {
+    const { activate } = await import('./extension');
+
+    activate(context);
+
+    expect(context.subscriptions).toEqual(['html features', 'tag closing']);
+  });
+
+  it('declares the language of the templates, formatted by the extension, and changes no setting of HTML', () => {
+    const { activationEvents, contributes } = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf-8'));
+
+    expect(contributes.languages[0]).toMatchObject({ id: TEMPLATE_LANGUAGE, filenamePatterns: ['*.xd.component.html'] });
+    expect(contributes.grammars[0].language).toBe(TEMPLATE_LANGUAGE);
+    expect(contributes.configurationDefaults[`[${TEMPLATE_LANGUAGE}]`]).toEqual({ 'editor.defaultFormatter': 'xaendar.language-service' });
+    expect(Object.keys(contributes.configurationDefaults).filter(key => key.startsWith('html.') || key === '[html]')).toEqual([]);
+    expect(activationEvents).toContain(`onLanguage:${TEMPLATE_LANGUAGE}`);
   });
 
   it('stops the client once deactivated, doing nothing if it never started', async () => {

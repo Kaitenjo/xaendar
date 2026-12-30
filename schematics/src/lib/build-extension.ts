@@ -198,9 +198,9 @@ function copyTypeScriptLibraries(outDir: string): void {
 /**
  * Writes the extension `package.json`, copying the manifest fields of the source one (`displayName`, `keywords`,
  * `repository`, `homepage`, `bugs`, `engines`, `activationEvents`, `contributes` and `capabilities`), and copies into output the `syntaxes`
- * folder holding the grammars it contributes plus the `README.md`, `LICENSE`, `icon.png` and `.vscodeignore` files,
- * when present. The `CHANGELOG.md` beside them, which the Marketplace and the editor show, is made from the one of the
- * repository (see {@link createExtensionChangelog}).
+ * folder holding the grammars it contributes plus the `README.md`, `LICENSE`, `icon.png`, `language-configuration.json`
+ * and `.vscodeignore` files, when present. The `CHANGELOG.md` beside them, which the Marketplace and the editor show, is
+ * made from the one of the repository (see {@link createExtensionChangelog}).
  *
  * The Marketplace rejects scoped names, so the extension is published as `xaendar` whatever the source name is.
  *
@@ -224,7 +224,7 @@ function writePackageJsonForExtensionProject(projectName: string, projectPath: s
     bugs: pkg.bugs,
     keywords: pkg.keywords,
     engines: pkg.engines,
-    categories: ['Programming Languages', 'Linters'],
+    categories: ['Programming Languages', 'Linters', 'Formatters'],
     activationEvents: pkg['activationEvents'],
     main: `./dist/${projectName}.cjs`,
     contributes: pkg['contributes'],
@@ -241,7 +241,7 @@ function writePackageJsonForExtensionProject(projectName: string, projectPath: s
 
   cpSync(resolve(projectPath, 'syntaxes'), resolve(outDir, 'syntaxes'), { recursive: true, filter: source => !source.endsWith('.spec.ts') });
 
-  const assets = ['README.md', 'LICENSE', 'icon.png', '.vscodeignore'];
+  const assets = ['README.md', 'LICENSE', 'icon.png', 'language-configuration.json', '.vscodeignore'];
   for (let i = 0; i < assets.length; i++) {
     const assetPath = resolve(projectPath, assets[i]);
     if (existsSync(assetPath)) {

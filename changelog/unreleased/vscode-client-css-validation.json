@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "The extension no longer turns off the checks VS Code makes on the CSS of every HTML page (`html.validate.styles`), in every project.",
+  "it": "L'estensione non spegne più i controlli che VS Code fa sul CSS di ogni pagina HTML (`html.validate.styles`), in qualunque progetto."
+}
