@@ -1,15 +1,17 @@
 import { inject } from '@xaendar/di';
 import { resource, type EffectOwner, type Resource } from '@xaendar/reactivity';
-import { HttpClient, SEND } from '../../models/http-client/http-client.model';
 import { HttpError } from '../../models/http-error/http-error.model';
-import { DOCUMENT } from '../../tokens/document.token';
+import { HTTP_SCOPE } from '../../tokens/http-scope.token';
 import type { HttpRequest } from '../../types/http-request.type';
 import type { HttpResourceOptions } from '../../types/http-resource-options.type';
+import type { HttpScope } from '../../types/http-scope.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { HYDRATION, SERVER } from '../build-flags/build-flags.utils';
 import { reportFailure } from '../report-failure/report-failure.utils';
 import { prepareRequest, sameRequest, type PreparedRequest } from '../request/request.utils';
 import { readJson } from '../response/response.utils';
+import { scopeOf } from '../scope/scope.utils';
+import { send } from '../send/send.utils';
 import { pageOf } from '../server-page/server-page.utils';
 
 /**
@@ -30,12 +32,12 @@ const FAILED_REQUESTS = /* @__PURE__ */ Symbol.for('xaendar.failedRequests');
  * `undefined` loads nothing. The value is the JSON of the response, or what `parse` reads; a status out of 200-299 is an
  * `HttpError`, in `error()`.
  *
- * The request goes through the `HttpClient` of the document of the owner, its interceptors included. On the server it
- * is resolved against the origin of the site, carries the cookies of the request of the page as the browser would send
- * them (to the site, and with `credentials: 'include'` to the origins of `withForwardedCookies`, see `HttpClient`), and
- * the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its method and URL (with a
- * digest of its credentials and headers when it gives some, and the `key` of the resource). A failure there is written on
- * the console, but for a status 4xx, the answer of an API that works.
+ * The request is sent as the ones of the `HttpClient` of the document of the owner, through its interceptors. On the
+ * server it is resolved against the origin of the site, carries the cookies of the request of the page as the browser
+ * would send them (to the site, and with `credentials: 'include'` to the origins of `withForwardedCookies`, see
+ * `HttpClient`), and the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its
+ * method and URL (with a digest of its credentials and headers when it gives some, and the `key` of the resource). A
+ * failure there is written on the console, but for a status 4xx, the answer of an API that works.
  *
  * @template Value - The type of the value, as the server answers it: nothing checks it but `parse`.
  * @param request - Gives the request, or the URL of a `GET`, `undefined` for none.
@@ -75,22 +77,20 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
   const name = options?.key;
   // A value `parse` reads is never the one another resource takes from the JSON of the same request
   const mark = name ?? (parse ? 'parsed' : undefined);
-  let client: HttpClient | undefined;
+  let scope: HttpScope | undefined;
   let page: ServerPage | undefined;
   return resource<Value, PreparedRequest>(() => {
     const given = request();
     return given === undefined ? undefined : prepareRequest(given);
   }, async ({ params, abortSignal }) => {
     try {
-      if (!client) {
-        const node = nodeOf(owner);
-        client = inject(node, HttpClient);
-        if (SERVER) {
-          page = pageOf(inject(node, DOCUMENT));
-        }
+      // In the browser read at each load, which costs less than what every resource would keep of it
+      const http = SERVER ? scope ??= inject(nodeOf(owner), HTTP_SCOPE) : scopeOf(nodeOf(owner));
+      if (SERVER) {
+        page = pageOf(http.document);
       }
 
-      const { response, transferable } = await client[SEND](params, abortSignal);
+      const { response, transferable } = await send(http, params, abortSignal);
       if (SERVER && transferable && transfer !== true) {
         TRANSFERABLE.set(params, transferable);
       }
@@ -175,7 +175,7 @@ function digest(text: string): string {
 }
 
 /**
- * Gives the node whose document's `HttpClient` a resource uses.
+ * Gives the node whose document sends the requests of a resource.
  *
  * @param owner - The owner of the resource.
  * @returns The owner when it is a node (a component), the element of a directive, else the document of the browser.

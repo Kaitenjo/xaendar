@@ -8,8 +8,8 @@ import type { EffectOwner } from '@xaendar/reactivity';
 export type HttpResourceOptions<Value> = {
   /**
    * The component or the directive the resource belongs to (`this` in a field initializer), as for `resource()`: it
-   * loads once the owner is connected, through the `HttpClient` of its document, and the server waits for it before
-   * writing the component. Without one it loads at once, in the browser only, with the client of `document`.
+   * loads once the owner is connected, as a request of its document, and the server waits for it before
+   * writing the component. Without one it loads at once, in the browser only, as a request of `document`.
    */
   readonly owner?: EffectOwner;
   /**

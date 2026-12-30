@@ -1,8 +1,10 @@
-import type { ValueProvider } from '@xaendar/di';
+import { inject, type ValueProvider } from '@xaendar/di';
 import { HTTP_OPTIONS } from '../../tokens/http-options.token';
+import { HTTP_SCOPE } from '../../tokens/http-scope.token';
 import type { HttpFeature } from '../../types/http-feature.type';
 import type { HttpInterceptor } from '../../types/http-interceptor.type';
 import type { HttpOptions } from '../../types/http-options.type';
+import { readRootWith } from '../scope/scope.utils';
 
 /**
  * Gives the providers of the `HttpClient` of an application, for `provideRoot`: its features merged, the interceptors
@@ -15,6 +17,7 @@ import type { HttpOptions } from '../../types/http-options.type';
  * await provideRoot([...provideHttp(withInterceptors([auth]), withServerOrigin('http://localhost:3000')), ...providers]);
  */
 export function provideHttp(...features: readonly HttpFeature[]): readonly [ValueProvider<HttpOptions>] {
+  readRootWith(document => inject(document, HTTP_SCOPE));
   let interceptors: readonly HttpInterceptor[] = [];
   let origin: string | undefined;
   let cookieOrigins: readonly string[] = [];

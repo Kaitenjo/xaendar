@@ -1,10 +1,6 @@
 import { DIToken } from '@xaendar/di';
 import type { HttpOptions } from '../types/http-options.type';
-
-/**
- * The options without `provideHttp`: no interceptor, the origins of `ssr.origin`.
- */
-const DEFAULT_OPTIONS: HttpOptions = { interceptors: [], origin: undefined, cookieOrigins: [] };
+import { DEFAULT_OPTIONS } from '../utils/scope/scope.utils';
 
 /**
  * The options of the `HttpClient`, which `provideHttp` gives to the root.

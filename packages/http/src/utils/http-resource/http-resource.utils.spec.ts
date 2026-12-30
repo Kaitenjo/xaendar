@@ -1,4 +1,4 @@
-import { inject, resetRoot } from '@xaendar/di';
+import { inject, provideRoot, resetRoot } from '@xaendar/di';
 import type { EffectOwner, ResourceLoader, ResourceOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
@@ -72,7 +72,7 @@ function ownerOf(document: TestDocument, kind: 'component' | 'directive' = 'comp
     disposers.push(dispose);
     return dispose;
   };
-  const element = { nodeType: 1, parentNode: document };
+  const element = { nodeType: 1, parentNode: document, ownerDocument: document };
   return kind === 'component' ? Object.assign(element, { effect }) : { element, effect } as EffectOwner;
 }
 
@@ -147,6 +147,15 @@ describe('httpResource', () => {
     await settle();
     expect([viaDirective(), standalone()]).toEqual([{ url: 'https://shop.example/a' }, { url: 'https://shop.example/b' }]);
     expect(inject(document as unknown as Node, HttpClient)).not.toBe(inject(globalThis.document, HttpClient));
+  });
+
+  it('sends its requests by itself where the root has another client in place of HttpClient', async () => {
+    const client: HttpClient = { fetch: vi.fn(), json: vi.fn(), text: vi.fn() };
+    await provideRoot([{ token: HttpClient, value: client }]);
+    const user = httpResource(() => 'api/me', { owner: ownerOf(documentOf()) });
+    await settle();
+    expect(user()).toEqual({ url: 'https://shop.example/api/me' });
+    expect(client.fetch).not.toHaveBeenCalled();
   });
 
   it('loads nothing for undefined, nor again for an equal request', async () => {

@@ -1,16 +1,19 @@
-import { DIToken, inject, provideRoot, resetRoot } from '@xaendar/di';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { withForwardedCookies } from '../../features/with-forwarded-cookies/with-forwarded-cookies.feature';
 import { withInterceptors } from '../../features/with-interceptors/with-interceptors.feature';
 import { withServerOrigin } from '../../features/with-server-origin/with-server-origin.feature';
+import { HTTP_SCOPE } from '../../tokens/http-scope.token';
 import type { HttpFeature } from '../../types/http-feature.type';
 import type { HttpInterceptor } from '../../types/http-interceptor.type';
 import type { HttpRequest } from '../../types/http-request.type';
+import type { HttpScope } from '../../types/http-scope.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { provideHttp } from '../../utils/provide-http/provide-http.utils';
 import { prepareRequest } from '../../utils/request/request.utils';
+import { send } from '../../utils/send/send.utils';
 import { HttpError } from '../http-error/http-error.model';
-import { HttpClient, SEND } from './http-client.model';
+import { HttpClient } from './http-client.model';
 
 // The flags of the build read through getters, so that a spec checks the browser, development and the origin of the site
 const flags = vi.hoisted(() => ({ server: true, dev: false, origin: undefined as string | undefined }));
@@ -36,7 +39,7 @@ const DISPOSED = Symbol.for('xaendar.disposed');
  */
 type TestDocument = { readonly nodeType: 9, readonly parentNode: null, readonly baseURI?: string, readonly location?: { readonly origin: string } | null, readonly [PAGE]?: ServerPage };
 
-const documents = new Array<TestDocument>();
+const documents = new Map<HttpClient, Node>();
 const fetched = new Array<Request>();
 let answer: (request: Request) => Response | Promise<Response>;
 
@@ -44,11 +47,26 @@ let answer: (request: Request) => Response | Promise<Response>;
  * Gives the client of a document whose root holds the providers of the features given.
  */
 async function clientOf(document: Omit<TestDocument, 'nodeType' | 'parentNode'>, ...features: HttpFeature[]): Promise<HttpClient> {
-  const created: TestDocument = { nodeType: 9, parentNode: null, ...document };
-  documents.push(created);
+  const created = { nodeType: 9, parentNode: null, ...document } satisfies TestDocument as unknown as Node;
   resetRoot();
   await provideRoot([...provideHttp(...features)]);
-  return inject(created as unknown as Node, HttpClient);
+  const client = inject(created, HttpClient);
+  documents.set(client, created);
+  return client;
+}
+
+/**
+ * Gives what the last client created sends its requests with.
+ */
+function scopeOf(client: HttpClient): HttpScope {
+  return inject(documents.get(client)!, HTTP_SCOPE);
+}
+
+/**
+ * Ends the page of a client, disposing of the root of its document.
+ */
+function endPage(client: HttpClient): void {
+  disposeProviders(documents.get(client)!);
 }
 
 /**
@@ -63,7 +81,7 @@ function pageOf(options: { readonly base?: string, readonly cookie?: string, rea
  * Sends a request, then tells whether its value may be written into the page.
  */
 async function transferableOf(client: HttpClient, request: string | HttpRequest): Promise<boolean | undefined> {
-  return (await client[SEND](prepareRequest(request), undefined)).transferable?.();
+  return (await send(scopeOf(client), prepareRequest(request), undefined)).transferable?.();
 }
 
 beforeEach(() => {
@@ -75,10 +93,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  for (const document of documents.splice(0)) {
+  for (const document of documents.values()) {
     (globalThis as unknown as Record<symbol, (node: object) => void>)[DISPOSED]?.(document);
   }
 
+  documents.clear();
   resetRoot();
   vi.unstubAllGlobals();
   fetched.length = 0;
@@ -89,8 +108,14 @@ afterEach(() => {
 describe('HttpClient in the browser', () => {
   it('is created once per document by the root, without provideHttp', async () => {
     const document = { nodeType: 9, parentNode: null, baseURI: 'https://shop.example/' } as unknown as Node;
-    documents.push(document as unknown as TestDocument);
-    expect(inject(document, HttpClient)).toBe(inject(document, HttpClient));
+    const client = inject(document, HttpClient);
+    documents.set(client, document);
+    expect(inject(document, HttpClient)).toBe(client);
+  });
+
+  it('has a type a declaration can name, its methods alone', () => {
+    expectTypeOf(HttpClient).toEqualTypeOf<new () => HttpClient>();
+    expectTypeOf<keyof HttpClient>().toEqualTypeOf<'fetch' | 'json' | 'text'>();
   });
 
   it('resolves a relative URL against the base of the page and sends the request as described', async () => {
@@ -204,12 +229,12 @@ describe('HttpClient in the browser', () => {
   it('tells nothing of the transfer and ignores a page, in the bundle of the browser', async () => {
     flags.server = false;
     const client = await clientOf({ baseURI: 'https://shop.example/', [PAGE]: pageOf({ cookie: 'session=1' }) }, withServerOrigin('http://internal:8080'));
-    const { response, transferable } = await client[SEND](prepareRequest({ url: 'api', headers: { authorization: 'x' } }), undefined);
+    const { response, transferable } = await send(scopeOf(client), prepareRequest({ url: 'api', headers: { authorization: 'x' } }), undefined);
     expect(response.ok).toBe(true);
     expect(transferable).toBeUndefined();
     expect(fetched[0].url).toBe('https://shop.example/api');
     expect(await client.json('api')).toEqual({ ok: true });
-    client[Symbol.dispose]();
+    expect(() => endPage(client)).not.toThrow();
   });
 });
 
@@ -538,7 +563,7 @@ describe('HttpClient on the server', () => {
     const headers: Record<string, string> = {};
     answer = () => new Response('{}', { headers: { Vary: 'Cookie' } });
     const client = await clientOf({ [PAGE]: { ...pageOf(), headers } }, withServerOrigin('http://internal:8080'), withInterceptors([(request, next) => request.url.endsWith('/kept') ? Promise.resolve(new Response()) : next(request)]));
-    const { transferable } = await client[SEND](prepareRequest('api'), undefined);
+    const { transferable } = await send(scopeOf(client), prepareRequest('api'), undefined);
     expect(transferable?.()).toBe(true);
     headers['cache-control'] = 'max-age=60';
     expect(transferable?.()).toBe(false);
@@ -578,7 +603,7 @@ describe('HttpClient on the server', () => {
     expect(await transferableOf(internal, 'api/me')).toBe(true);
   });
 
-  it('aborts the requests with the page, the signal given, and once the root disposes of the client', async () => {
+  it('aborts the requests with the page, the signal given, and once its root is disposed of', async () => {
     const page = new AbortController();
     const client = await clientOf({ [PAGE]: pageOf({ signal: page.signal }) }, withServerOrigin('http://internal:8080'));
     const given = new AbortController();
@@ -590,7 +615,7 @@ describe('HttpClient on the server', () => {
     expect(fetched[1].signal.aborted).toBe(true);
     const alone = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
     await alone.fetch('c');
-    alone[Symbol.dispose]();
+    endPage(alone);
     expect(fetched[2].signal.aborted).toBe(true);
   });
 
@@ -600,7 +625,7 @@ describe('HttpClient on the server', () => {
     });
     const page = new AbortController();
     const settled = vi.fn();
-    for (const [signal, end] of [[page.signal, () => page.abort()], [undefined, (client: HttpClient) => client[Symbol.dispose]()]] as const) {
+    for (const [signal, end] of [[page.signal, () => page.abort()], [undefined, endPage]] as const) {
       const client = await clientOf({ [PAGE]: pageOf({ signal }) }, withServerOrigin('http://internal:8080'));
       for (const request of [client.fetch('a'), client.json('b'), client.text('c')]) {
         request.then(settled, settled);

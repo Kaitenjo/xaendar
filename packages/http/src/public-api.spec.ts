@@ -75,6 +75,12 @@ console.log(httpResource, provideHttp(withInterceptors([]), withServerOrigin('ht
     expect(found(await bundle(`import { HttpClient, httpResource } from '@xaendar/http'; console.log(HttpClient, httpResource);`), CLIENT_CODE)).toEqual(CLIENT_CODE);
   });
 
+  it('holds neither the client nor the injector for an application loading resources without provideHttp', async () => {
+    const root = ['_whilePage', 'DIToken', 'rootScope', 'isCredentialed'];
+    expect(found(await bundle(`import { httpResource } from '@xaendar/http'; console.log(httpResource);`), root)).toEqual([]);
+    expect(found(await bundle(`${application} import { HttpClient } from '@xaendar/http'; console.log(HttpClient);`), root)).toEqual(root);
+  });
+
   it('holds nothing of the injector for an application telling an HttpError only', async () => {
     const code = await bundle(`import { HttpError } from '@xaendar/http'; console.log(HttpError);`);
     expect(found(code, [...CLIENT_CODE, 'DIToken', 'rootClass'])).toEqual([]);
