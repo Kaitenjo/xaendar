@@ -127,6 +127,41 @@ const reason = ref('');
 };
 
 /**
+ * The snippet `vite.config.ts` of an application of another framework leaving the hydration out of its bundle, shown by the
+ * page tools/integrations.
+ */
+export const INTEGRATIONS_VITE_DEFINE: SourceFile = {
+  name: 'vite.config.ts',
+  lang: 'ts',
+  code: `import vue from '@vitejs/plugin-vue';
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  plugins: [vue()],
+  // No server renders the components
+  define: { __XAENDAR_HYDRATION__: 'false' }
+});`
+};
+
+/**
+ * The snippet `angular.json` of an Angular application leaving out of its bundle what it does not need of Xaendar, shown
+ * by the page tools/integrations.
+ */
+export const INTEGRATIONS_ANGULAR_DEFINE: SourceFile = {
+  name: 'angular.json',
+  lang: 'json',
+  code: `"configurations": {
+  "production": {
+    "define": {
+      "__XAENDAR_DEV__": "false",
+      "__XAENDAR_HYDRATION__": "false",
+      "__XAENDAR_SERVER__": "false"
+    }
+  }
+}`
+};
+
+/**
  * The snippet `profile.tsx` of a Next.js application using the elements of a library, shown by the page
  * tools/integrations.
  */

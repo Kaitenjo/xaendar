@@ -9,7 +9,8 @@ import { stripVTControlCharacters } from 'node:util';
 /*
   Builds a library of components with its wrappers for Angular and Vue, installs it in an application of each framework
   as npm would, then checks that the application type-checks (and that what it must refuse is refused), that its server
-  renders the tags without the components, and that each binding works in a DOM.
+  renders the tags without the components, that its bundle holds none of the code of Xaendar it does not need, and that each
+  binding works in a DOM.
 
   It uses the packages of dist/@xaendar, which `npm run build:projects` writes first.
 
@@ -129,6 +130,18 @@ function checkServerHtml(html) {
 }
 
 /**
+ * Checks that the application built holds nothing of what Xaendar needs only in development or to hydrate the pages of
+ * its own server, as the configuration of the application asks.
+ *
+ * @param root - The folder of the application built.
+ */
+async function checkLeftOut(root) {
+  const files = (await readdir(root, { recursive: true })).filter(file => file.endsWith('.js'));
+  const code = (await Promise.all(files.map(file => readFile(join(root, file), 'utf-8')))).join('\n');
+  assertEqual('The code of Xaendar the application does not need', ['data-xd-hydrate', 'a clone would hold a copy'].filter(text => code.includes(text)), []);
+}
+
+/**
  * Drives a built application in a DOM: the values it gives to the elements, the ones it reads back from them, and its
  * own changes given again.
  *
@@ -218,6 +231,7 @@ async function verifyAngular() {
 
   const root = join(app, 'dist/browser');
   checkServerHtml(await readFile(join(root, 'index.html'), 'utf-8'));
+  await checkLeftOut(root);
   await drive(root, 'form', async (find, waitFor) => {
     assertEqual('The attribute of a field not disabled', find('#saving').getAttribute('disabled'), null);
     assertEqual('The values of the form controls', [find('#control').value(), find('#rating').value()], ['control', 3]);
@@ -243,6 +257,7 @@ async function verifyVue() {
   const { render } = await import(pathToFileURL(join(app, 'dist/server/server.js')).href);
   const html = await render();
   checkServerHtml(html);
+  await checkLeftOut(join(app, 'dist/assets'));
   const page = join(app, 'dist/index.html');
   await writeFile(page, (await readFile(page, 'utf-8')).replace('<!--app-->', () => html), 'utf-8');
   await drive(join(app, 'dist'), 'named', async (find, waitFor) => {

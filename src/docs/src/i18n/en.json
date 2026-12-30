@@ -3933,7 +3933,8 @@
           "di": "Nothing else.",
           "router": "<code>@xaendar/di</code>, and the global <code>Signal</code> of <code>@xaendar/signals</code>.",
           "http": "<code>@xaendar/di</code> and <code>@xaendar/reactivity</code>.",
-          "i18n": "<code>@xaendar/reactivity</code>. Marking the messages in the templates needs the compiler of Xaendar."
+          "i18n": "<code>@xaendar/reactivity</code>. Marking the messages in the templates needs the compiler of Xaendar.",
+          "note": "Vite and webpack leave out of a build for production what these packages need only in development or on a server. With esbuild, define the values listed in <a href=\"/en/tools/integrations\">Using Xaendar with other frameworks</a>."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -3944,6 +3945,10 @@
           "callout2": {
             "heading": "Effects on the server",
             "body": "In Node, without <code>@xaendar/ssr</code> rendering a page, effects and resources run as in a browser: stop the ones a request created once it is answered, or they stay in memory."
+          },
+          "callout3": {
+            "heading": "Without a bundler, or with Parcel",
+            "body": "Every package reads what is needed only in development or on a server from files of its own, which its <code>package.json</code> names <code>#dev-mode</code> and <code>#server</code>. In a page loading the modules by an import map, map them too, once for all the packages: <code>\"#dev-mode\"</code> to <code>dist/flags/dev-mode.js</code> of <code>@xaendar/signals</code>, <code>\"#server\"</code>, which <code>@xaendar/di</code> and the packages using it need, to its <code>dist/flags/server.browser.js</code>. Parcel finds them with <code>\"@parcel/resolver-default\": { \"packageExports\": true }</code> in the <code>package.json</code> of the application."
           }
         }
       },
@@ -5915,6 +5920,12 @@
           "p4Li5": "the element, with its methods, is the reference of the tag in a template of Angular (<code>#card</code>, then <code>card.close()</code>) and the <code>nativeElement</code> of its directive, and the <code>$el</code> of the component in Vue;",
           "p4Li6": "a component extending a native element (<code>extends</code>) has no wrapper, and a generic one is typed with <code>any</code>;",
           "p4Li7": "the life of a component is the one it has in Xaendar: in <code>onInit</code> and in the first render every input already has its value, required ones included, also in a page written by a server, and <code>onDestroy</code> runs when Angular or Vue removes it for good, once its exit animation is over, not when they move it or keep it aside. A tag written without its wrapper is only <a href=\"/en/components/lifecycle\">suspended</a> when the host removes it: a component meant for any framework releases its resources in <code>onDisconnect</code>."
+        },
+        "lighter": {
+          "title": "A lighter build of the host",
+          "p1": "An application using a library, as in Setup 3, or packages such as <code>@xaendar/http</code> alone, bundles the packages of Xaendar with its own tools, which cannot know that no server renders the components. A value in their configuration tells it, and the code of the hydration, about 5 KB compressed, stays out of the download. With Vite:",
+          "p2": "Vite and webpack, whose <code>DefinePlugin</code> takes the same value, leave out on their own what is needed only in development or on a server. esbuild needs a value for each of the three: with the Angular CLI, which bundles with it, they go in the <code>production</code> configuration of <code>angular.json</code>.",
+          "p3": "<code>xaendarPlugin()</code> does all of this by itself, and so does <code>xd build</code> for the bundle of Setup 2."
         },
         "hostServer": {
           "title": "When the host renders on the server",

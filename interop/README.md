@@ -8,7 +8,7 @@ A library of components built by Xaendar and used from the other frameworks, as 
 - `angular`, `vue`: an application each, using every kind of binding of the wrappers. `errors.component.ts`, `Errors.vue`
   and `Tags.vue` hold what the compiler of the framework has to refuse.
 - `verify.mjs` builds the library with the packages of `dist/@xaendar`, installs each application from its lockfile, and
-  checks its types, the HTML of its server and its bindings in happy-dom.
+  checks its types, the HTML of its server, what its bundle leaves out of Xaendar and its bindings in happy-dom.
 
 ```bash
 npm run build:projects           # the packages, first and after each change of theirs
