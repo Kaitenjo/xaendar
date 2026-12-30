@@ -6,6 +6,7 @@ import { decorators, parameters } from './index';
 const { emitTransformCode } = vi.hoisted(() => ({ emitTransformCode: vi.fn() }));
 
 vi.mock('storybook/preview-api', () => ({ emitTransformCode, useEffect: (run: () => void) => run() }));
+vi.mock('virtual:xaendar-component-descriptions', () => ({ default: {} }));
 vi.stubGlobal('customElements', { getName: () => 'ui-card' });
 
 beforeEach(() => {

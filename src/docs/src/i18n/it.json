@@ -6504,7 +6504,7 @@
           "title": "Provare un componente",
           "li1": "<strong>Controls</strong>: un campo per ogni input, scelto in base al tipo. Cambiare un valore imposta l’input del componente sullo schermo, come farebbe un genitore: il componente non viene ricreato, e ciò che contiene resta. Un model cambiato dall’utente aggiorna il suo campo;",
           "li2": "<strong>Actions</strong>: gli eventi del componente, ciascuno con il suo valore;",
-          "li3": "<strong>Docs</strong>: una pagina di riferimento per ogni componente, con i suoi input, eventi, slot, parti e proprietà CSS personalizzate. Sono letti dai sorgenti e dai loro commenti JSDoc, come il <code>custom-elements.json</code> di una libreria; il codice di ogni storia è mostrato come lo scriverebbe un template."
+          "li3": "<strong>Docs</strong>: una pagina di riferimento per ogni componente, con i suoi input, eventi, slot, parti e proprietà CSS personalizzate. Sono letti dai sorgenti e dai loro commenti JSDoc, come il <code>custom-elements.json</code> di una libreria; il codice di ogni storia è mostrato come lo scriverebbe un template, con una variabile al posto di un valore che un template non può scrivere, come una data."
         },
         "interactions": {
           "title": "Eseguire una storia",

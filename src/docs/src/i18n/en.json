@@ -6504,7 +6504,7 @@
           "title": "Trying a component",
           "li1": "<strong>Controls</strong>: a field for each input, chosen after its type. Changing a value sets the input of the component on the screen, as a parent would: the component is not created again, and what it holds stays. A model the user changes updates its field;",
           "li2": "<strong>Actions</strong>: the events of the component, each with its value;",
-          "li3": "<strong>Docs</strong>: a page of reference for each component, with its inputs, events, slots, parts and CSS custom properties. They are read from the sources and from their JSDoc comments, as the <code>custom-elements.json</code> of a library is; the code of each story is shown as a template would write it."
+          "li3": "<strong>Docs</strong>: a page of reference for each component, with its inputs, events, slots, parts and CSS custom properties. They are read from the sources and from their JSDoc comments, as the <code>custom-elements.json</code> of a library is; the code of each story is shown as a template would write it, with a variable for a value a template cannot write, such as a date."
         },
         "interactions": {
           "title": "Playing a story",
