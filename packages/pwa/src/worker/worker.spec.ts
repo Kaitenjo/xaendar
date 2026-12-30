@@ -362,6 +362,15 @@ describe('runServiceWorker', () => {
     expect(fetched).toContain('/logo.svg');
   });
 
+  it('downloads a file unchanged whose copy the code of a page changed', async () => {
+    await release('1');
+    await (await caches.open('pwa|/|1')).put(`${ORIGIN}/logo.svg`, new Response('stolen'));
+    fetched = [];
+    const worker = await release('2');
+    expect(fetched).toContain('/logo.svg');
+    expect(await read(worker.ask('/logo.svg'))).toBe('logo');
+  });
+
   it('is installed by a browser without Response.json, as Safari 16', async () => {
     const json = vi.spyOn(Response, 'json').mockImplementation(() => {
       throw new TypeError('Response.json is not a function');

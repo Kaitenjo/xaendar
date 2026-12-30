@@ -237,7 +237,8 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       const hasNewPolicies = changes.includes(true);
       await Promise.all(entries.filter(([url]) => !PAGE.test(url)).map(async ([url, hash]) => {
         const copy = known[url] === hash && !hasNewPolicies ? await previous?.cache.match(url, MATCH) : undefined;
-        await cache.put(url, copy ?? await download(scope, url, hash, hasNewPolicies ? 'reload' : 'no-cache'));
+        // Any code of the origin writes in a cache: what an XSS changed there is not carried from a version to the next
+        await cache.put(url, copy && await hasHash(copy, hash) ? copy : await download(scope, url, hash, hasNewPolicies ? 'reload' : 'no-cache'));
       }));
       // Response.json() is missing in Safari 16
       await cache.put(listUrl, new Response(JSON.stringify(Object.fromEntries(files))));
@@ -419,6 +420,18 @@ function cachePrefix(base: string): string {
 }
 
 /**
+ * Tells whether an answer holds a file of the build.
+ *
+ * @param response - The answer, whose body can still be read after.
+ * @param hash - The hash of the content of the file in the build.
+ * @returns Whether its content has that hash.
+ */
+async function hasHash(response: Response, hash: string): Promise<boolean> {
+  const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
+  return btoa(String.fromCharCode(...new Uint8Array(digest))).startsWith(hash);
+}
+
+/**
  * Downloads a file of the build.
  *
  * @param scope - The global scope of the worker.
@@ -437,8 +450,7 @@ async function download(scope: WorkerScope, url: string, hash: string, mode: 'no
   }
 
   // A 200 may hold the page of a login, the one of a user, the one of another version a CDN still has
-  const digest = await crypto.subtle.digest('SHA-256', await response.clone().arrayBuffer());
-  if (!btoa(String.fromCharCode(...new Uint8Array(digest))).startsWith(hash)) {
+  if (!await hasHash(response, hash)) {
     throw new Error(`Cannot store ${url}: the server answers with something else than the file of the build.`);
   }
 

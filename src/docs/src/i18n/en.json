@@ -6484,7 +6484,8 @@
         "removing": {
           "title": "Giving it up",
           "p1": "Taking <code>pwa</code> out of <code>xaendar.json</code> is not enough: the browsers that visited the application keep its service worker, and with it the last version they have. Release this instead:",
-          "p2": "The build then writes a service worker that deletes what was stored and removes itself. Keep it for as long as users may come back, months rather than days, then take <code>pwa</code> and <code>src/pwa.ts</code> away."
+          "p2": "The build then writes a service worker that deletes what was stored and removes itself. Keep it for as long as users may come back, months rather than days, then take <code>pwa</code> and <code>src/pwa.ts</code> away.",
+          "p3": "Release it after an XSS too, a flaw that let the code of someone else run in the pages: like any code of the origin, it could change the files the service worker stored. A new version downloads the changed ones again, but the ones of the version before still run in the pages left open, and can change the new files in turn. With <code>remove</code> everything comes from the server; <code>pwa</code> goes back as it was once the users have come back."
         },
         "serving": {
           "title": "Serving it",
