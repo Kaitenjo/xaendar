@@ -644,6 +644,53 @@ describe('HttpClient on the server', () => {
     expect(settled).not.toHaveBeenCalled();
   });
 
+  it('never settles the reading of a stream by hand the end of the page aborts, and rejects any other', async () => {
+    answer = ({ signal }) => new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue('first');
+        signal.addEventListener('abort', () => controller.error(signal.reason));
+      }
+    }));
+    const page = new AbortController();
+    const client = await clientOf({ [PAGE]: pageOf({ signal: page.signal }) }, withServerOrigin('http://internal:8080'));
+    const given = new AbortController();
+    const own = (await client.fetch('own', given.signal)).body!.getReader();
+    expect(await own.read()).toEqual({ done: false, value: 'first' });
+    given.abort(new Error('left'));
+    await expect(own.read()).rejects.toThrow('left');
+    const settled = vi.fn();
+    const response = await client.fetch('a');
+    for (const { body } of [response.clone(), response]) {
+      const reader = body!.getReader();
+      expect(await reader.read()).toEqual({ done: false, value: 'first' });
+      reader.read().then(settled, settled);
+      reader.closed.then(settled, settled);
+    }
+
+    page.abort();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it('gives the body of a response as a stream read, cancelled or left to the other methods, none without a body', async () => {
+    answer = request => new Response(request.url.endsWith('none') ? null : 'text');
+    const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));
+    expect((await client.fetch('none')).body).toBeNull();
+    const read = await client.fetch('a');
+    expect(read.body).toBe(read.body);
+    expect(await new Response(read.body).text()).toBe('text');
+    expect(read.bodyUsed).toBe(true);
+    const left = await client.fetch('a');
+    expect([left.body?.locked, await left.text()]).toEqual([false, 'text']);
+    const cancelled = await client.fetch('a');
+    await cancelled.body!.cancel();
+    expect(cancelled.bodyUsed).toBe(true);
+    const started = (await client.fetch('a')).body!.getReader();
+    await started.read();
+    await started.cancel();
+    await expect(started.read()).resolves.toEqual({ done: true, value: undefined });
+  });
+
   it('leaves out of a response the reading method the version of Node has not', async () => {
     answer = () => Object.defineProperty(new Response('a'), 'bytes', { value: undefined });
     const client = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://internal:8080'));

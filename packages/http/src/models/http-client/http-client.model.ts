@@ -72,8 +72,8 @@ export type Sent = {
  * received them, and go with the requests that follow. For a page a shared cache may keep neither are forwarded, its HTML
  * showing everyone what a guest gets, and no cookie is added; asked for what is of the visitor before its route gives it
  * such a `Cache-Control` (by a guard, an initializer), the page is sent with `no-store`. The requests are aborted with the
- * page, and once the page is over (the root of its document disposed): their promises, and the ones of the methods reading
- * the body of a response, then never settle, as nothing is left to read them.
+ * page, and once the page is over (the root of its document disposed): their promises, and the ones reading the
+ * body of a response, its stream included, then never settle, as nothing is left to read them.
  *
  * @example
  * ```ts
@@ -375,7 +375,7 @@ function credentialsOf(request: Request, page: ServerPage, own: string | undefin
 }
 
 /**
- * Makes the methods reading the body of a response, and of its clones, give what the client gives of an answer on the
+ * Makes the methods reading the body of a response, its stream and its clones give what the client gives of an answer on the
  * server (see {@link HttpClient}): the body may end after the page, which aborts it, once the promise of the response is
  * already fulfilled.
  *
@@ -392,9 +392,45 @@ function holdBody(response: Response, hold: <Value>(answer: Promise<Value>) => P
     }
   }
 
+  let body: ReadableStream | undefined;
+  Object.defineProperty(response, 'body', { configurable: true, get: () => bodyOf(response) && (body ??= holdStream(() => bodyOf(response)!, hold)) });
   const { clone } = response;
   Object.defineProperty(response, 'clone', { configurable: true, writable: true, value: () => holdBody(clone.call(response), hold) });
   return response;
+}
+
+/**
+ * Gives the stream of the body of a response under the one {@link holdBody} shows: another one once it is cloned.
+ *
+ * @param response - The response.
+ * @returns The stream, `null` without a body.
+ */
+function bodyOf(response: Response): ReadableStream | null {
+  return Reflect.get(Object.getPrototypeOf(response) as Response, 'body', response) as ReadableStream | null;
+}
+
+/**
+ * Gives a stream reading another one as {@link holdBody} reads a body: read by hand once the page is over, it waits
+ * instead of failing.
+ *
+ * @param source - Gives the stream, which nothing locks until this one is read.
+ * @param hold - Gives the promise to answer in place of the one reading a chunk.
+ * @returns The stream.
+ */
+function holdStream(source: () => ReadableStream, hold: <Value>(answer: Promise<Value>) => Promise<Value>): ReadableStream {
+  let reader: ReadableStreamDefaultReader | undefined;
+  return new ReadableStream({
+    async pull(controller) {
+      reader ??= source().getReader();
+      const { done, value } = await hold(reader.read());
+      if (done) {
+        controller.close();
+      } else {
+        controller.enqueue(value);
+      }
+    },
+    cancel: reason => reader ? reader.cancel(reason) : source().cancel(reason)
+  }, { highWaterMark: 0 });
 }
 
 /**
