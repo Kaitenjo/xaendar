@@ -73,7 +73,7 @@ describe('inspectProviders()', () => {
     ]]);
   });
 
-  it('lists the injectors out of the DOM given to a node once, for the nearer element', () => {
+  it('lists the injectors out of the DOM given to a node once, for the outer element, where the lookups read them', () => {
     const outer = document.body.appendChild(document.createElement('section'));
     const inner = outer.appendChild(document.createElement('p'));
     const parent = createInjector([{ token: theme, value: 'parent' }], outer);
@@ -81,7 +81,28 @@ describe('inspectProviders()', () => {
     provideOn(inner, injector);
     provideOn(outer, parent);
 
-    expect(inspected(inner)).toEqual([['injector', 'p', ['locale', 'value', 'en']], ['injector', 'p', ['theme', 'value', 'parent']]]);
+    expect(inspected(inner)).toEqual([['injector', 'p', ['locale', 'value', 'en']], ['injector', 'section', ['theme', 'value', 'parent']]]);
+  });
+
+  it('gives as hidden the provider of an injector shared with an outer element, when an element between the two wins over it', () => {
+    const outer = document.body.appendChild(document.createElement('section'));
+    const layout = connect([{ token: theme, value: 'layout' }], outer);
+    const inner = layout.appendChild(document.createElement('p'));
+    const parent = createInjector([{ token: theme, value: 'parent' }], document);
+    provideOn(outer, parent);
+    provideOn(inner, createInjector([{ token: locale, value: 'en' }], parent));
+
+    expect(inject(inner, theme)).toBe('layout');
+    expect(inspected(inner)).toEqual([
+      ['injector', 'p', ['locale', 'value', 'en']], ['element', layout.localName, ['theme', 'value', 'layout']], ['injector', 'section', ['theme', 'value', 'hidden', 'parent']]
+    ]);
+  });
+
+  it('tells how a provider has its value by what its fields hold, not by the ones it names', () => {
+    const unused = { value: undefined, class: undefined, factory: undefined, existing: undefined };
+    const element = connect([{ ...unused, token: theme, factory: () => 'made' }, { ...unused, token: Cart, class: Cart }, { ...unused, token: Session, existing: Cart }, { ...unused, token: locale, value: 'en' }], document.body);
+
+    expect(inspected(element)).toEqual([['element', element.localName, ['theme', 'factory'], ['Cart', 'class'], ['Session', 'existing'], ['locale', 'value', 'en']]]);
   });
 
   it('lists the root last, what nothing declares there once its value exists', () => {

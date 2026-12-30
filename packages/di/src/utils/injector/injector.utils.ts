@@ -2620,15 +2620,15 @@ function describe(node: InjectionNode): string {
 export function inspectProviders(node: Node): ProviderLevel[] {
   const levels = new Array<ProviderLevel>();
   const known = new Set<Token<unknown>>();
-  const injectors = new Set<InjectionNode>();
   checkOwners();
   let top = node as InjectionNode;
   for (let current: InjectionNode | null = top; current && !isDocument(current); current = parentOf(current)) {
     top = current;
     inspectLevel(levels, 'element', current, current, known);
-    // An injector given to two nodes is read once, for the nearer one
-    for (let injector = current[LINKED]?.injector; injector instanceof OutOfDomInjector && !injectors.has(injector); injector = injector.parentNode) {
-      injectors.add(injector);
+    // An injector the chain of an ancestor reaches too is read there, as the lookups do
+    const first = current[LINKED]?.injector;
+    const end = first ? endOfChain(current, first) : null;
+    for (let injector = first; injector instanceof OutOfDomInjector && injector !== end; injector = injector.parentNode) {
       inspectLevel(levels, 'injector', current, injector, known);
     }
   }
@@ -2723,7 +2723,9 @@ function valueAtRoot(token: Token<unknown>, values: ReadonlyMap<Token<unknown>, 
  * @returns The description.
  */
 function toInspected(token: Token<unknown>, provider: GivenProvider | ProviderRecord, multi: boolean, hidden: boolean, value: unknown): InspectedProvider {
-  const kind = typeof provider === 'function' || 'class' in provider ? 'class' : 'existing' in provider ? 'existing' : 'value' in provider ? 'value' : 'factory';
+  const { class: Class, existing, factory } = provider as ProviderFields;
+  // By what the fields hold, in the order `create` reads them (see ProviderFields)
+  const kind = typeof provider === 'function' ? 'class' : existing !== undefined ? 'existing' : Class !== undefined ? 'class' : factory !== undefined ? 'factory' : 'value';
   const created = value !== undefined && value !== NOT_CREATED && value !== CREATING;
   // The value given exists before any injection asks for it
   return { token: token instanceof DIToken ? token.description : token.name, kind, multi, hidden, created: created || kind === 'value', value: kind === 'value' ? (provider as ProviderFields).value : created && value !== UNDEFINED ? value : undefined };
