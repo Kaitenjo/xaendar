@@ -126,7 +126,8 @@ function createPropertyDecorator<
  * bound to the corresponding HTML attribute. An optional default `value`
  * and further configuration can be supplied via `options`.
  *
- * @param value - Optional default value for the property.
+ * @param value - Optional default value for the property, checked against the type of the accessor, which gives the type
+ *   of the input: `[]` and `null` fit an `InputSignal<string[]>` and an `InputSignal<User | null>` as they are.
  * @param options - Additional configuration (equality function, lifecycle
  *   hooks, attribute alias, transform function).
  * @returns An accessor decorator that replaces the field with an `InputSignal`.
@@ -152,7 +153,7 @@ function propertyDecorator<
   ActualValue = Value extends InputSignal<infer U, unknown> ? U : unknown,
   Alias extends string = InputAlias<Value>
 >(
-  value?: ActualValue,
+  value?: NoInfer<ActualValue>,
   ...[options]: PropertyOptionsArgument<PropertyDecoratorOptions<ActualValue, IncomingValue, Alias>, Alias>
 ): Function<Parameters<AccessorDecorator<BindingHost, WithAlias<InputSignal<ActualValue, IncomingValue>, Alias>, WebComponentMetadata>>, PropertyDecoratorReturnType<BindingHost, WithAlias<InputSignal<ActualValue, IncomingValue>, Alias>, IncomingValue>> {
   return createPropertyDecorator<BindingHost, WithAlias<InputSignal<ActualValue, IncomingValue>, Alias>, ActualValue, IncomingValue>(value, options);

@@ -100,7 +100,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'Property',
       kind: 'decorator',
-      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: ActualValue, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string}): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
+      signature: 'function Property<Value extends InputSignal<ActualValue, IncomingValue>, IncomingValue = Value extends InputSignal<unknown, infer Type> ? Type : unknown, ActualValue = Value extends InputSignal<infer Type, unknown> ? Type : unknown>(value?: NoInfer<ActualValue>, options?: InputSignalOptions<ActualValue, IncomingValue> & { alias?: string}): AccessorDecorator<CustomElement | CustomDirective | StructuralDirective, InputSignal<ActualValue, IncomingValue>>',
       members: [
         {
           name: 'Property.required',
@@ -111,7 +111,7 @@ export const CORE_API: ApiPackage = {
         {
           name: 'value',
           group: 'parameters',
-          signature: 'value?: ActualValue',
+          signature: 'value?: NoInfer<ActualValue>',
           snippets: [PROPERTY_TYPE]
         },
         {
@@ -151,7 +151,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'Model',
       kind: 'decorator',
-      signature: 'function Model<Value extends ModelSignal<ActualValue>, ActualValue = Value extends ModelSignal<infer Type> ? Type : unknown>(value?: ActualValue, options?: Omit<InputSignalOptions<ActualValue>, \'transform\'> & { alias?: string; event?: Partial<EventOptions> }): AccessorDecorator<CustomElement | CustomDirective, ModelSignal<ActualValue>>',
+      signature: 'function Model<Value extends ModelSignal<ActualValue>, ActualValue = Value extends ModelSignal<infer Type> ? Type : unknown>(value?: NoInfer<ActualValue>, options?: Omit<InputSignalOptions<ActualValue>, \'transform\'> & { alias?: string; event?: Partial<EventOptions> }): AccessorDecorator<CustomElement | CustomDirective, ModelSignal<ActualValue>>',
       members: [
         {
           name: 'Model.required',
@@ -162,7 +162,7 @@ export const CORE_API: ApiPackage = {
         {
           name: 'value',
           group: 'parameters',
-          signature: 'value?: ActualValue'
+          signature: 'value?: NoInfer<ActualValue>'
         },
         {
           name: 'alias',

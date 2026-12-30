@@ -211,6 +211,10 @@ describe('types of @Model', () => {
       const required: DecoratorOf<Aliased<ModelSignal<string>, 'name'>> = Model.required({ alias: 'name' });
       const options: DecoratorOf<ModelSignal<number>> = Model(0, { equals: Object.is, event: { bubbles: true } });
       const compared: DecoratorOf<ModelSignal<number>> = Model(1, { equals: Object.is as SignalEqual<number> });
+      const empty: DecoratorOf<ModelSignal<string[]>> = Model([], { equals: (a, b) => a.length === b.length });
+      const absent: DecoratorOf<ModelSignal<string | null>> = Model(null);
+      // @ts-expect-error the initial value is not one the accessor holds
+      const wrongInitial: DecoratorOf<ModelSignal<string>> = Model(0);
       // @ts-expect-error a model is not a plain input
       const input: DecoratorOf<InputSignal<number>> = Model(0);
       // @ts-expect-error the type of the accessor does not declare the alias
@@ -219,7 +223,7 @@ describe('types of @Model', () => {
       const missingRequired: DecoratorOf<Aliased<ModelSignal<string>, 'one'>> = Model.required();
       // @ts-expect-error a model has no transform
       const transformed: DecoratorOf<ModelSignal<number>> = Model(0, { transform: (value: string) => Number(value) });
-      return [plain, aliased, required, options, compared, input, undeclared, missingRequired, transformed];
+      return [plain, aliased, required, options, compared, empty, absent, wrongInitial, input, undeclared, missingRequired, transformed];
     };
 
     expect(check).toBeTypeOf('function');

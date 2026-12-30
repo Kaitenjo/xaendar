@@ -22,7 +22,7 @@ Defines a class extending CustomElement as a custom element, with its compiled t
 ### Property (decorator)
 
 ```ts
-@Property<InputSignal<T, In>>(defaultValue?, { alias?, transform?: (value: In) => T, equals?, watched?, unwatched? }) accessor name!: InputSignal<T, In>
+@Property(defaultValue?, { alias?, transform?: (value: In) => T, equals?, watched?, unwatched? }) accessor name!: InputSignal<T, In>
 ```
 
 Declares an input. The accessor holds an InputSignal, set by the bindings of the parent template (or by `createComponent`) and by assignments to the property of the element from outside (`element.name = value`, also before the element is defined), never by attributes. Templates, `createComponent` and `renderToString` bind an input declaring `alias` only by its alias, which the accessor declares in its type (`Aliased<InputSignal<T>, 'alias'>`, or the decorator does not compile); `element.name` from outside uses the name of the property. `transform` converts every bound or assigned value, not the default; templates, `createComponent` and `renderToString` take the type it accepts, `In`, which the accessor declares (`InputSignal<number, string>`) when it differs from `T`, or the decorator does not compile. `equals` compares the transformed value with the current one (`Object.is` by default). A conditional binding that stops holding resets the input to its default. Only the input writes the attribute it is reflected on (`@Reflected`), and an attribute writes it only with `@Attribute`: see them below.
@@ -54,7 +54,7 @@ Reflects the input on an attribute of the host, as a `@HostAttribute` on the acc
 ### Model (decorator)
 
 ```ts
-@Model<ModelSignal<T>>(defaultValue?, { alias?, equals?, watched?, unwatched?, event?: { bubbles?, cancelable?, composed? } }) accessor name!: ModelSignal<T>
+@Model(defaultValue?, { alias?, equals?, watched?, unwatched?, event?: { bubbles?, cancelable?, composed? } }) accessor name!: ModelSignal<T>
 ```
 
 Declares a model: an input (bound, assigned and reset as a `@Property`, without `transform`) that the class also writes with `set`/`update`, which dispatch on the host element (a directive: its element) a `CustomEvent` named `nameChange` (`aliasChange` with an `alias`, which the accessor declares: `Aliased<ModelSignal<T>, 'alias'>`), whose `detail` is the new value, only when it differs from the current one by `equals`. Setting it from outside (a binding, `createComponent`, `renderToString`, `element.name = v`) never dispatches. A parent binds both with `[(name)]="signal"`; `(nameChange)` is listened to like any event. `event` holds the options of the change event (by default it neither bubbles nor leaves the shadow root). Not on a structural directive. Costs per instance the memory of a `@Property`, less than `@Property` + `@Event`.

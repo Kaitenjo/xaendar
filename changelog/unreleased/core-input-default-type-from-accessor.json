@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "`@Property([])` on an `InputSignal<string[]>` and `@Model(null)` on a `ModelSignal<User | null>` compile without a type argument: the type comes from the accessor, not from the default value, with or without options such as `equals`. A default of another type is reported on the value itself.",
+  "it": "`@Property([])` su un `InputSignal<string[]>` e `@Model(null)` su un `ModelSignal<User | null>` compilano senza argomento di tipo: il tipo viene dall'accessor, non dal valore di default, con o senza opzioni come `equals`. Un default di un altro tipo viene segnalato sul valore stesso."
+}

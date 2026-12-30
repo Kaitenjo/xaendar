@@ -109,7 +109,8 @@ function createModelDecorator<Value extends ModelSignal<ActualValue>, ActualValu
  * the event of change (`bubbles`, `cancelable`, `composed`). With an `alias`, the accessor declares it in its type
  * (`Aliased<ModelSignal<T>, 'alias'>`), or the decorator does not compile.
  *
- * @param value - The initial value of the model.
+ * @param value - The initial value of the model, checked against the type of the accessor, which gives the type of the
+ *   model.
  * @param options - Additional configuration (equality function, lifecycle hooks, alias, options of the event of change).
  * @returns An accessor decorator that replaces the field with a `ModelSignal`.
  *
@@ -128,7 +129,7 @@ function modelDecorator<
   ActualValue = Value extends ModelSignal<infer Actual> ? Actual : unknown,
   Alias extends string = InputAlias<Value>
 >(
-  value?: ActualValue,
+  value?: NoInfer<ActualValue>,
   ...[options]: PropertyOptionsArgument<ModelDecoratorOptions<ActualValue, Alias>, Alias>
 ): Function<Parameters<AccessorDecorator<EventHost, WithAlias<ModelSignal<ActualValue>, Alias>, WebComponentMetadata>>, ModelDecoratorReturnType<EventHost, WithAlias<ModelSignal<ActualValue>, Alias>, ActualValue>> {
   return createModelDecorator<WithAlias<ModelSignal<ActualValue>, Alias>, ActualValue>(value, options, false);

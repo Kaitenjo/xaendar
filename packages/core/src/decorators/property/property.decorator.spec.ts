@@ -365,6 +365,12 @@ describe('types of @Property', () => {
       const transformed: DecoratorOf<Aliased<InputSignal<number, string>, 'size'>> = Property(0, { alias: 'size', transform: (value: string) => Number(value) });
       const required: DecoratorOf<Aliased<InputSignal<string>, 'name'>> = Property.required({ alias: 'name' });
       const compared: DecoratorOf<InputSignal<number>> = Property(1, {} as SignalOptions<number>);
+      const empty: DecoratorOf<InputSignal<string[]>> = Property([]);
+      const emptyCompared: DecoratorOf<InputSignal<string[]>> = Property([], { equals: (a, b) => a.length === b.length });
+      const absent: DecoratorOf<InputSignal<string | null>> = Property(null, { equals: (a: string | null, b: string | null) => a === b });
+      const literal: DecoratorOf<InputSignal<'row' | 'column'>> = Property('row');
+      // @ts-expect-error the default value is not one the accessor holds
+      const wrongDefault: DecoratorOf<InputSignal<string>> = Property(0);
       const watched: DecoratorOf<InputSignal<number>> = Property(1, { watched() { queueMicrotask(() => this.set(2)); } });
       // @ts-expect-error the type of the accessor does not declare the alias
       const undeclared: DecoratorOf<InputSignal<string>> = Property('', { alias: 'other' });
@@ -376,7 +382,7 @@ describe('types of @Property', () => {
       const missingRequired: DecoratorOf<Aliased<InputSignal<string>, 'one'>> = Property.required();
       // @ts-expect-error the type of the accessor does not declare the type the transform takes
       const untransformed: DecoratorOf<InputSignal<number>> = Property(0, { transform: (value: string) => Number(value) });
-      return [aliased, transformed, required, compared, watched, undeclared, different, missing, missingRequired, untransformed];
+      return [aliased, transformed, required, compared, empty, emptyCompared, absent, literal, wrongDefault, watched, undeclared, different, missing, missingRequired, untransformed];
     };
 
     expect(check).toBeTypeOf('function');
