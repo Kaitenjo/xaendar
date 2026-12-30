@@ -1,4 +1,4 @@
-import { NonEmptyObject } from 'type-fest';
+import type { NonEmptyObject } from '../../types/non-empty-object.type';
 
 /**
  * Checks if an object is not empty by verifying if it has at least one property.

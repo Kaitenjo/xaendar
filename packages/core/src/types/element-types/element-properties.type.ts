@@ -1,4 +1,4 @@
-import type { IsAny } from 'type-fest';
+import type { IsAny } from '../create-component/is-any.type';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 
 /**

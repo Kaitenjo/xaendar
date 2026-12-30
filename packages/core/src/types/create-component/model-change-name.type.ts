@@ -1,4 +1,4 @@
-import type { IsAny } from 'type-fest';
+import type { IsAny } from './is-any.type';
 import type { ModelSignal } from '../../signals/types/model-signal.type';
 import type { InputAlias } from '../property/input-alias.type';
 

@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["common", "core"],
+  "en": "`@xaendar/common` and `@xaendar/core` no longer install `type-fest`: a project using the signals alone downloads a fifth of what it did, on any version of Node, and the types of an application are checked faster. `isNonEmpty` given an `object` no longer leaves it typed `never`.",
+  "it": "`@xaendar/common` e `@xaendar/core` non installano più `type-fest`: un progetto che usa solo i signal scarica un quinto di prima, con qualsiasi versione di Node, e il controllo dei tipi di un'applicazione è più veloce. `isNonEmpty` su un `object` non lo lascia più di tipo `never`."
+}

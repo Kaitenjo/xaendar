@@ -1,4 +1,4 @@
-import type { IsAny } from 'type-fest';
+import type { IsAny } from './is-any.type';
 import type { Output } from '../../models/output/output';
 
 /**
