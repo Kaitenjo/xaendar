@@ -3,7 +3,7 @@ import type { ServerPage } from '../../types/server-page.type';
 /**
  * The key under which `@xaendar/ssr` gives the document of a page its {@link ServerPage}.
  */
-const PAGE = Symbol.for('xaendar.page');
+const PAGE = /* @__PURE__ */ Symbol.for('xaendar.page');
 
 /**
  * Gives the page a document is rendered for.

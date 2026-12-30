@@ -1,9 +1,10 @@
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { PackageJson } from 'type-fest';
 import ts from 'typescript';
 import { PluginOption, UserConfig } from 'vite';
 import dts from 'vite-plugin-dts';
+import { createBuildFlagsPlugin, createFlagFiles } from './schematics/src/lib/build-flags.js';
 
 /**
  * Options used to extend the shared Vite config.
@@ -66,8 +67,10 @@ export default function getViteConfig(name: string, dirName: string, options?: V
   // The `Signal` global of @xaendar/signals is included to type-check every package (ssr reaches the sources of core),
   // but published only by signals: two packages declaring it would make TypeScript report duplicate identifiers
   const removedGlobalFiles = fileName === 'xaendar-signals' ? typeCheckFiles : [...typeCheckFiles, resolve(dirName, '../signals/src/globals.d.ts').replace(/\\/g, '/')];
+  const flagSources = new Map<string, string>();
   const plugins: PluginOption[] = [
-    createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints),
+    createBuildFlagsPlugin(flagSources),
+    createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints, flagSources),
     dts({
       exclude: [`**/packages/${fileName.split('-')[1]}/**/*.spec.ts`],
       include: [
@@ -199,9 +202,10 @@ export default function getViteConfig(name: string, dirName: string, options?: V
  * @param fileName Output file name derived from the package name.
  * @param outDir Output root directory for the package.
  * @param secondaryEntryPoints Additional export entry points.
+ * @param flagSources The modules of the flags the package reads from a file of their own (see `createBuildFlagsPlugin`).
  * @returns A Vite plugin that generates `package.json` in the output folder.
  */
-function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outDir: string, secondaryEntryPoints: Record<string, string>): PluginOption {
+function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outDir: string, secondaryEntryPoints: Record<string, string>, flagSources: ReadonlyMap<string, string>): PluginOption {
   return {
     name: 'generate-package-json',
     writeBundle() {
@@ -235,6 +239,15 @@ function createGeneratePackageJsonPlugin(dirName: string, fileName: string, outD
         types: `./dist/${fileName}.d.ts`,
         exports
       };
+
+      const { files, imports } = createFlagFiles(flagSources, 'dist');
+      if (imports) {
+        distPkg.imports = imports;
+        for (const [path, content] of Object.entries(files)) {
+          mkdirSync(dirname(join(outDir, 'dist', path)), { recursive: true });
+          writeFileSync(join(outDir, 'dist', path), content);
+        }
+      }
 
       const { peerDependencies, dependencies, repository } = pkg;
       // npm checks the repository against the one of the workflow publishing with provenance

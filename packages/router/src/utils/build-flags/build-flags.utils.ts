@@ -15,7 +15,8 @@ declare const __XAENDAR_HYDRATION__: boolean | undefined;
 /**
  * Whether the router may render the page of a request on the server: `false` only in the bundle of the browser of an
  * application bundled by the plugin of `@xaendar/build-tools`, which leaves out the start on a request, the response and
- * the transfer of what the routes preloaded. Where nothing defines {@link __XAENDAR_SERVER__}, it is `true`.
+ * the transfer of what the routes preloaded. Where nothing defines {@link __XAENDAR_SERVER__}, it is `true`, but for the
+ * bundlers giving the published package the condition `browser` (`schematics/src/lib/build-flags.ts`).
  *
  * N.B. Deliberate: an expression of the identifier the bundler replaces, exported as a constant, which the bundler folds
  * into `false` and inlines in the conditions reading it, dropping the code they guard and the modules only that code

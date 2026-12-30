@@ -8,7 +8,8 @@ declare const __XAENDAR_SERVER__: boolean | undefined;
 /**
  * Whether the code may render the page of a request: `false` only in the bundle of the browser of an application bundled
  * by the plugin of `@xaendar/build-tools`, which leaves out the locale of a request. Where nothing defines
- * {@link __XAENDAR_SERVER__}, it is `true`.
+ * {@link __XAENDAR_SERVER__}, it is `true`, but for the bundlers giving the published package the condition `browser`
+ * (`schematics/src/lib/build-flags.ts`).
  *
  * N.B. Deliberate: an expression of the identifier the bundler replaces, exported as a constant, which the bundler folds
  * into `false` and inlines in the conditions reading it, dropping the code they guard. Do not read it through a function.

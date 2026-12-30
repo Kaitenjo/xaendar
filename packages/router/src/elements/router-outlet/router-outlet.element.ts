@@ -1,6 +1,6 @@
 import { inject } from '@xaendar/di';
-import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, SWEEP, UPDATES, VIEWS } from '../../models/router/router.model';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
+import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, SWEEP, UPDATES, VIEWS } from '../../models/router/router.model';
 
 /**
  * The tag of the outlet, `defineRouterOutlet` defines.
@@ -13,7 +13,7 @@ export const ROUTER_OUTLET_TAG = 'xd-router-outlet';
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, so that the router never imports core.
  */
-const REMOVALS: unique symbol = Symbol.for('xaendar.removals');
+const REMOVALS: unique symbol = /* @__PURE__ */ Symbol.for('xaendar.removals');
 
 /**
  * The key of the method `@xaendar/ssr` calls on a custom element of another library it renders, giving the class of the
@@ -21,7 +21,7 @@ const REMOVALS: unique symbol = Symbol.for('xaendar.removals');
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, so that the router never imports ssr.
  */
-const SERVER_CONTENT: unique symbol = Symbol.for('xaendar.serverContent');
+const SERVER_CONTENT: unique symbol = /* @__PURE__ */ Symbol.for('xaendar.serverContent');
 
 /**
  * The key of the method of a component of `@xaendar/core` the server rendered inside the outlet, starting its
@@ -29,7 +29,7 @@ const SERVER_CONTENT: unique symbol = Symbol.for('xaendar.serverContent');
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, so that the router never imports core.
  */
-const HYDRATE: unique symbol = Symbol.for('xaendar.hydrate');
+const HYDRATE: unique symbol = /* @__PURE__ */ Symbol.for('xaendar.hydrate');
 
 /**
  * An element the server rendered, which may start its hydration.

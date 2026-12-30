@@ -2,7 +2,7 @@ import { addToSmallSet, deleteFromSmallSet, emptySmallSet, forEachInSmallSet, Sm
 import { NoArgsVoidFunction } from '@xaendar/types';
 import { CHECKED, DIRTY } from '../../costants/computed-flags.constant';
 import { WatcherState } from '../../types/watcher-state.type';
-import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
+import { DEV_MODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { ADD_SINK, GET_SOURCES, GET_STATE, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { walk } from '../../utils/walk/walk';
@@ -226,7 +226,7 @@ export class Watcher {
       return;
     }
 
-    if (DEV_CODE && !isValidTransition(this.#state, newState)) {
+    if (DEV_MODE && !isValidTransition(this.#state, newState)) {
       if (isDevMode()) {
         console.warn(`Invalid state transition from ${this.#state} to ${newState} in Watcher`);
         console.warn(new Error().stack)
@@ -257,7 +257,7 @@ export class Watcher {
       this.#notifyCallback.call(this);
     } catch (error) {
       // This log is not present in the TC39 spec, could be removed in next versions
-      if (DEV_CODE && isDevMode()) {
+      if (DEV_MODE && isDevMode()) {
         console.error('Error thrown while running a Watcher notify callback:', error);
       }
       throw error;

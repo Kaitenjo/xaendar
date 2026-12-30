@@ -4,7 +4,7 @@ import { ARMED, CHANGED_WHILE_COMPUTING, CHECKED, CHECKING, CLEAN, COMPUTING, DI
 import { ComparedCallback } from '../../types/compared-callback.type';
 import { ComputedState } from '../../types/computed-state.type';
 import { SignalOptions } from '../../types/signal-options.type';
-import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
+import { DEV_MODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { ADD_SINK, ADD_SOURCE, CHANGED_SINCE, GET_SINKS, GET_SOURCES, GET_STATE, HAS_SINKS, HAS_SOURCES, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { walk } from '../../utils/walk/walk';
@@ -432,7 +432,7 @@ export class Computed<T = any> {
     const state = this.#flags & STATE_BITS;
 
     if (newState === CLEAN || newState === COMPUTING) {
-      if (DEV_CODE && !isValidTransition(state, newState)) {
+      if (DEV_MODE && !isValidTransition(state, newState)) {
         if (isDevMode()) {
           console.warn(`Invalid state transition from ${STATE_NAMES[state]} to ${STATE_NAMES[newState]} in Computed Signal`);
           console.warn(new Error().stack)
@@ -661,7 +661,7 @@ export class Computed<T = any> {
       outcome = typeof callback === 'function' ? callback.call(computed) : callback.callback.call(computed);
     } catch (err) {
       // This log is not present in the TC39 spec, could be removed in next versions
-      if (DEV_CODE && isDevMode()) {
+      if (DEV_MODE && isDevMode()) {
         console.error('Error thrown while computing a Computed signal:', err);
       }
       thrown = true;

@@ -615,7 +615,7 @@ function missing(declared: string, feature: string): TypeError {
  *
  * N.B. A key of the global symbol registry, the one of `@xaendar/ssr`, read without depending on it: never change it.
  */
-export const PAGE = Symbol.for('xaendar.page');
+export const PAGE = /* @__PURE__ */ Symbol.for('xaendar.page');
 
 /**
  * Tells whether the URL of a target takes something from the current one: its path, or its query.

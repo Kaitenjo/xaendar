@@ -7,12 +7,13 @@ declare const __XAENDAR_DEV__: boolean | undefined;
 
 /**
  * Whether the code of dev mode is kept: everywhere but in a build for production, where no one reads what it logs. Its
- * conditions read it before {@link isDevMode}, which the option of `loadSignals` sets while the page runs.
+ * conditions read it before {@link isDevMode}, which the option of `loadSignals` sets while the page runs. In the
+ * published package it is `false` for the bundlers giving the condition `production` (`schematics/src/lib/build-flags.ts`).
  *
  * N.B. Deliberate: an expression of the identifier the bundler replaces, exported as a constant and read directly in the
  * conditions, so that the bundler drops what it guards: behind `isDevMode()` alone the messages stay in every bundle.
  */
-export const DEV_CODE = typeof __XAENDAR_DEV__ !== 'boolean' || __XAENDAR_DEV__;
+export const DEV_MODE = typeof __XAENDAR_DEV__ !== 'boolean' || __XAENDAR_DEV__;
 
 /**
  * Whether the polyfill runs in dev mode, where it logs the errors of the callbacks and the invalid state transitions of

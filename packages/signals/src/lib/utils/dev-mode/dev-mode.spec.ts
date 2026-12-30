@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEV_CODE, isDevMode, setDevMode } from './dev-mode';
+import { DEV_MODE, isDevMode, setDevMode } from './dev-mode';
 
 describe('devMode', () => {
   beforeEach(() => {
@@ -22,21 +22,21 @@ describe('devMode', () => {
   });
 });
 
-describe('DEV_CODE', () => {
+describe('DEV_MODE', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetModules();
   });
 
   it('is on where nothing defines the flag of the development, as in the tests', () => {
-    expect(DEV_CODE).toBe(true);
+    expect(DEV_MODE).toBe(true);
   });
 
   it('follows the flag the plugin defines', async () => {
     for (const dev of [true, false]) {
       vi.stubGlobal('__XAENDAR_DEV__', dev);
       vi.resetModules();
-      expect((await import('./dev-mode')).DEV_CODE).toBe(dev);
+      expect((await import('./dev-mode')).DEV_MODE).toBe(dev);
     }
   });
 });

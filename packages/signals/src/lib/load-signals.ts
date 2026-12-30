@@ -2,7 +2,7 @@ import { Computed } from './models/computed/computed';
 import { State } from './models/state/state';
 import { Watcher } from './models/watcher/watcher';
 import { currentComputed, hasSinks, hasSources, introspectSinks, introspectSources, untrack } from './subtle';
-import { DEV_CODE, setDevMode } from './utils/dev-mode/dev-mode';
+import { DEV_MODE, setDevMode } from './utils/dev-mode/dev-mode';
 import { UNWATCHED, WATCHED } from './utils/watched-symbols/watched-symbols';
 
 /**
@@ -28,7 +28,7 @@ import { UNWATCHED, WATCHED } from './utils/watched-symbols/watched-symbols';
  *   state transitions. A build for production holds none of its code, so that there it does nothing.
  */
 export function loadSignals(options?: { devMode?: boolean }): void {
-  if (DEV_CODE) {
+  if (DEV_MODE) {
     setDevMode(options?.devMode ?? false);
   }
 

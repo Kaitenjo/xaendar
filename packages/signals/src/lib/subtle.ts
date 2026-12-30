@@ -1,7 +1,7 @@
 import { Computed } from './models/computed/computed';
 import { State } from './models/state/state';
 import { Watcher } from './models/watcher/watcher';
-import { DEV_CODE, isDevMode } from './utils/dev-mode/dev-mode';
+import { DEV_MODE, isDevMode } from './utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from './utils/globals/globals';
 import { GET_SINKS, GET_SOURCES, HAS_SINKS, HAS_SOURCES } from './utils/internal-methods/internal-methods';
 
@@ -18,7 +18,7 @@ export function untrack<T>(fn: () => T): T {
     return fn();
   } catch (error) {
     // This log is not present in the TC39 spec, could be removed in next versions
-    if (DEV_CODE && isDevMode()) {
+    if (DEV_MODE && isDevMode()) {
       console.error('Error thrown while running an Untracked signal:', error);
     }
     throw error;

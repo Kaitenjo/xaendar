@@ -187,7 +187,7 @@ const NEVER_READY = /* @__PURE__ */ new Promise<void>(() => undefined);
  * N.B. Deliberate: a key shared through the registry of the symbols, so that `@xaendar/ssr` starts the injectors without
  * depending on this package, which may not be in the application. Do not import one from the other.
  */
-export const CONNECTED = Symbol.for('xaendar.connected');
+export const CONNECTED = /* @__PURE__ */ Symbol.for('xaendar.connected');
 
 /**
  * The key of the function, on `globalThis`, disposing of what the providers of a node created (see
@@ -198,7 +198,7 @@ export const CONNECTED = Symbol.for('xaendar.connected');
  * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
  * from the other.
  */
-export const DISPOSED = Symbol.for('xaendar.disposed');
+export const DISPOSED = /* @__PURE__ */ Symbol.for('xaendar.disposed');
 
 /**
  * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
@@ -210,13 +210,13 @@ export const DISPOSED = Symbol.for('xaendar.disposed');
  * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
  * from the other.
  */
-export const DEV_SERVER = Symbol.for('xaendar.devServer');
+export const DEV_SERVER = /* @__PURE__ */ Symbol.for('xaendar.devServer');
 
 /**
  * The key under which, in development, `globalThis` holds the copies of this package giving providers on the page (see
  * {@link markCopy}).
  */
-const COPIES = Symbol.for('xaendar.diCopies');
+const COPIES = /* @__PURE__ */ Symbol.for('xaendar.diCopies');
 
 /**
  * The key of the node a lookup goes on from in place of the parent of an element, on the elements `@xaendar/directives`
@@ -227,7 +227,7 @@ const COPIES = Symbol.for('xaendar.diCopies');
  * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
  * from the other.
  */
-export const OWNER: unique symbol = Symbol.for('xaendar.owner');
+export const OWNER: unique symbol = /* @__PURE__ */ Symbol.for('xaendar.owner');
 
 /**
  * Runs a function, as the server runs component code in the runtime of its page (see {@link connected}).
@@ -581,7 +581,7 @@ export function inject(first: Node | Injector | Token<unknown>, second?: Token<u
  * ```
  */
 export function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values, 'root'>): Promise<void> {
-  if (rootProviders && (globalThis as Record<symbol, unknown>)[DEV_SERVER]) {
+  if (SERVER && rootProviders && (globalThis as Record<symbol, unknown>)[DEV_SERVER]) {
     resetRoot();
   } else if (rootProviders) {
     throw new Error(!DEV_MODE ? 'provideRoot(): called twice' : 'provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
@@ -2183,7 +2183,7 @@ function notFound(node: InjectionNode, token: Token<unknown>, flags: number): un
   }
 
   const pending = DEV_MODE ? findUndefinedAncestor(node) : undefined;
-  const hint = pending ? `: <${pending}>, above it, is not defined yet, and once it is the value can be injected with inject(node, token)` : '';
+  const hint = DEV_MODE && pending ? `: <${pending}>, above it, is not defined yet, and once it is the value can be injected with inject(node, token)` : '';
   throw new Error(`No provider of ${nameOf(token)} for ${describe(node)}${hint}${DEV_MODE ? otherCopy() : ''}`);
 }
 

@@ -20,14 +20,14 @@ function collectPaths(value: unknown): string[] {
 }
 
 /**
- * Lists the files a package names in its `package.json`: the ones of its entries, its programs, its declarations and
- * its extension of the compiler. A path with a wildcard names no file by itself.
+ * Lists the files a package names in its `package.json`: the ones of its entries, the ones it imports by its
+ * conditions, its programs, its declarations and its extension of the compiler. A path with a wildcard names no file by itself.
  *
  * @param packageJson - The `package.json` of the package.
  * @returns The paths of the files, from the folder of the package.
  */
-export function listFiles({ exports, bin, main, types, xaendar }: PublishedPackageJson): string[] {
-  const paths = [exports, bin, main, types, xaendar?.compilerExtension].flatMap(collectPaths);
+export function listFiles({ exports, imports, bin, main, types, xaendar }: PublishedPackageJson): string[] {
+  const paths = [exports, imports, bin, main, types, xaendar?.compilerExtension].flatMap(collectPaths);
   return Array.from(new Set(paths)).filter(path => !path.includes('*'));
 }
 

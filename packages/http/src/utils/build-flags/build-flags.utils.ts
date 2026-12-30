@@ -25,7 +25,8 @@ declare const __XAENDAR_ORIGIN__: string | undefined;
 
 /**
  * Whether the code of the server is kept: everywhere but in the bundle of the browser, which leaves out what resolves
- * the URLs of a page rendered on the server and forwards its cookies.
+ * the URLs of a page rendered on the server and forwards its cookies. Where nothing defines {@link __XAENDAR_SERVER__},
+ * the published package gives it `false` for the condition `browser` (`schematics/src/lib/build-flags.ts`).
  *
  * N.B. Deliberate: an expression of the identifier the bundler replaces, exported as a constant and read directly in
  * the conditions, so that the bundler drops what it guards.

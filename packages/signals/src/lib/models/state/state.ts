@@ -3,7 +3,7 @@ import { addToSmallSet, deleteFromSmallSet, emptySmallSet, smallSetHas, smallSet
 import { DIRTY } from '../../costants/computed-flags.constant';
 import type { SignalOptions } from '../../types/signal-options.type';
 import type { StateOptions } from '../../types/state-options.type';
-import { DEV_CODE, isDevMode } from '../../utils/dev-mode/dev-mode';
+import { DEV_MODE, isDevMode } from '../../utils/dev-mode/dev-mode';
 import { GLOBAL_STATE } from '../../utils/globals/globals';
 import { ADD_SINK, ADD_SOURCE, CHANGED_SINCE, GET_SINKS, HAS_SINKS, NOTIFY, REMOVE_SINK, SET_STATE } from '../../utils/internal-methods/internal-methods';
 import { walk } from '../../utils/walk/walk';
@@ -202,7 +202,7 @@ export class State<T = any> {
         watched.call(this as unknown as Signal.State<T>);
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
-        if (DEV_CODE && isDevMode()) {
+        if (DEV_MODE && isDevMode()) {
           console.error('Error thrown while running a State Signal watched callback:', error);
         }
         throw error;
@@ -237,7 +237,7 @@ export class State<T = any> {
         unwatched.call(this as unknown as Signal.State<T>);
       } catch (error) {
         // This log is not present in the TC39 spec, could be removed in next versions
-        if (DEV_CODE && isDevMode()) {
+        if (DEV_MODE && isDevMode()) {
           console.error('Error thrown while running a State Signal unwatched callback:', error);
         }
         throw error;

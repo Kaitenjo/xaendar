@@ -8,7 +8,8 @@ declare const __XAENDAR_SERVER__: boolean | undefined;
 /**
  * Whether the runtime may render on the server: `false` only in the code of the browser of an application the plugin of
  * `@xaendar/build-tools` serves or bundles, which leaves out what only the server needs. Where nothing defines
- * {@link __XAENDAR_SERVER__}, it is `true`.
+ * {@link __XAENDAR_SERVER__}, it is `true`, but for the bundlers giving the published package the condition `browser`
+ * (`schematics/src/lib/build-flags.ts`).
  *
  * N.B. Deliberate: read as `HYDRATION` is, an expression the bundler folds into a constant. Do not read it through a
  * function.

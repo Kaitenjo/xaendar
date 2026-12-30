@@ -16,7 +16,7 @@ import { isShared, keepForVisitor } from '../shared-page/shared-page.utils';
  * N.B. Deliberate: not {@link DEV} alone, which a build tells by its mode (`vite build --mode staging` is not
  * `production`) and with which a server answering the public would trust the origin of the request.
  */
-const DEV_SERVER = Symbol.for('xaendar.devServer');
+const DEV_SERVER = /* @__PURE__ */ Symbol.for('xaendar.devServer');
 
 /**
  * The header marking the requests a page sends to the site while the server renders it: one no API answers reaches the

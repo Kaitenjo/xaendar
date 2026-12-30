@@ -8,8 +8,8 @@ declare const process: { readonly env: { readonly NODE_ENV?: string } };
 /**
  * Tells whether the application runs in development, where the runtime checks what only a mistake of the runtime or of
  * the compiled code can break: anywhere `process.env.NODE_ENV` is not `production`. The bundlers write `production` in
- * its place in a build for production (Vite, esbuild, webpack), so that the checks cost nothing there; where nothing
- * defines it, as in a page loading the modules without a bundler, the checks run.
+ * its place in a build for production, where the checks do not run; where nothing defines it, as in a page loading the
+ * modules without a bundler, they do.
  *
  * @returns `true` in development.
  */
@@ -31,7 +31,8 @@ declare const __XAENDAR_DEV__: boolean | undefined;
 
 /**
  * Whether the application runs in development: as the plugin of `@xaendar/build-tools` defines it, or else as
- * {@link readDevMode} tells, read once, when the module is evaluated.
+ * {@link readDevMode} tells, read once, when the module is evaluated. In the published package it is `false` for the
+ * bundlers giving the condition `production`, which then leave out what it guards (`schematics/src/lib/build-flags.ts`).
  *
  * N.B. Deliberate: the identifier the plugin replaces is read before {@link readDevMode}, so that the bundler folds the
  * constant into `false` in a build for production and drops the checks it guards, and the function with them; read

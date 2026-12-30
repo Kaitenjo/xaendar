@@ -13,13 +13,15 @@ const PACKAGE = {
     './preset': './dist/preset.js',
     './directives/*': './directives/*.js'
   },
+  imports: { '#server': { browser: './dist/flags/server.browser.js', default: './dist/flags/server.js' } },
   xaendar: { compilerExtension: './dist/compiler.js' }
 };
 
 describe('package entries', () => {
   it('lists each file the package.json names once, not the wildcards', () => {
     expect(listFiles(PACKAGE)).toEqual([
-      './dist/core.d.ts', './dist/core.js', './testing/index.d.ts', './testing/index.js', './styles.css', './dist/preset.js', 'dist/cli.js', './dist/compiler.js'
+      './dist/core.d.ts', './dist/core.js', './testing/index.d.ts', './testing/index.js', './styles.css', './dist/preset.js',
+      './dist/flags/server.browser.js', './dist/flags/server.js', 'dist/cli.js', './dist/compiler.js'
     ]);
   });
 

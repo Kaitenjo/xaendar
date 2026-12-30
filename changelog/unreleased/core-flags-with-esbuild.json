@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "signals"
+  ],
+  "en": "An application using the packages without `@xaendar/build-tools`, as an Angular or a Vue one using a library of components does, no longer has to download the checks and the messages of the development: Vite and webpack leave them out of a build for production on their own, and defining `__XAENDAR_HYDRATION__` as `false` in the bundler leaves out the hydration, which weighs about 5 KB compressed. With esbuild, the bundler of the Angular CLI, defining the values had no effect: now it leaves out all the code they guard, about 6 KB compressed.",
+  "it": "Un'applicazione che usa i pacchetti senza `@xaendar/build-tools`, come una in Angular o in Vue che usa una libreria di componenti, non deve più scaricare i controlli e i messaggi di sviluppo: Vite e webpack li tolgono da soli da una build di produzione, e definire `__XAENDAR_HYDRATION__` come `false` nel bundler toglie l'idratazione, che pesa circa 5 KB compressi. Con esbuild, il bundler della CLI di Angular, definire i valori non aveva effetto: ora toglie tutto il codice che proteggono, circa 6 KB compressi."
+}
