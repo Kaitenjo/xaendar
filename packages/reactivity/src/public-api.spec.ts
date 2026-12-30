@@ -85,5 +85,7 @@ describe('the bundle of @xaendar/reactivity', () => {
   it('holds nothing of the devtools in a build for production', async () => {
     expect(await bundle(['effect'], true, true)).toContain('DEVTOOLS');
     expect(await bundle(['effect'], true)).not.toContain('DEVTOOLS');
+    expect(await bundle(['writableComputed'], true, true)).toContain('.writes = ');
+    expect(await bundle(['writableComputed'], true)).not.toContain('.writes = ');
   });
 });

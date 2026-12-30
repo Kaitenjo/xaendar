@@ -21,7 +21,7 @@
     <h2>Update { shown.id } <span class="muted">{ formatDuration(shown.duration) }</span></h2>
     <h3>Caused by</h3>
     @for (cause of shown.causes; track $index) {
-      <p class="line cause" title="{`${cause.previous} → ${cause.next}`}">{ cause.name } <span class="muted">{ cause.previous } → { cause.next }</span></p>
+      <p class="line cause" title="{changeOf(cause)}">{ cause.name } <span class="muted">{ changeOf(cause) }</span></p>
     } @empty {
       <p class="muted">No signal was written: elements were added to the page, or what the update runs was already waiting.</p>
     }

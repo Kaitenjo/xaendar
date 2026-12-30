@@ -1,4 +1,5 @@
 import { SignalOptions } from '@xaendar/signals';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { COMPUTED_PROTOTYPE } from '../computed/computed';
 import { NODE } from '../node/node.symbol';
 import type { WritableComputed } from '../types/writable-computed.type';
@@ -52,6 +53,16 @@ const WRITABLE_COMPUTED_PROTOTYPE = /* @__PURE__ */ Object.create(COMPUTED_PROTO
 const NEVER_EQUAL = { equals: (): boolean => false };
 
 /**
+ * The signal set at every write of a writable computed signal.
+ */
+type WrittenState = Signal.State<undefined> & {
+  /**
+   * The node of the writable computed signal, in development only: the devtools see a write by the state it sets.
+   */
+  writes?: Signal.Computed<unknown>;
+};
+
+/**
  * The class of the nodes, defined by the first signal created (see {@link defineWritableClass}).
  */
 let WritableClass: ReturnType<typeof defineWritableClass> | undefined;
@@ -72,7 +83,7 @@ function defineWritableClass() {
     /**
      * The signal set at every write, so that the node runs again.
      */
-    public readonly written = new Signal.State(undefined, NEVER_EQUAL);
+    public readonly written: WrittenState = new Signal.State(undefined, NEVER_EQUAL);
     /**
      * The signal running the callback once a value was set, `undefined` until then: the node runs it itself.
      */
@@ -95,6 +106,9 @@ function defineWritableClass() {
     constructor(callback: (this: Signal.Computed<unknown>, previous: unknown) => unknown, options: Pick<SignalOptions<unknown>, 'equals'> | undefined) {
       super(readWritableComputed as () => unknown, options);
       this.callback = callback;
+      if (DEV_MODE) {
+        this.written.writes = this;
+      }
     }
   };
 }

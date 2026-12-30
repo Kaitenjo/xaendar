@@ -1,7 +1,7 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
 import { computed, signal } from '@xaendar/reactivity';
-import type { UpdateView, WorkView } from '../../../../src/types/update-view.type';
+import type { CauseView, UpdateView, WorkView } from '../../../../src/types/update-view.type';
 import { formatDuration, formatTime, toBar } from '../../core/format/format';
 import { PanelStore } from '../../core/panel-store/panel-store';
 
@@ -65,6 +65,16 @@ export class XdtUpdatesComponent extends CustomElement {
   public summaryOf({ causes, work }: UpdateView): string {
     const names = causes.length ? causes.map(({ name }) => name) : work.filter(({ depth }) => !depth).map(run => this.titleOf(run));
     return Array.from(new Set(names)).join(', ');
+  }
+
+  /**
+   * Says in a line what a write changed.
+   *
+   * @param cause - The write.
+   * @returns What the signal held and what it holds, the latter alone when the former is not known.
+   */
+  public changeOf({ previous, next }: CauseView): string {
+    return previous === undefined ? next : `${previous} → ${next}`;
   }
 
   /**

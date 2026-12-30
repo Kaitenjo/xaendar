@@ -37,9 +37,9 @@ export type CauseView = {
    */
   readonly name: string;
   /**
-   * What it held.
+   * What it held, `undefined` for a signal whose value was replaced before the write was seen, such as a resource.
    */
-  readonly previous: string;
+  readonly previous?: string;
   /**
    * What it holds.
    */

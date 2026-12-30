@@ -9,6 +9,7 @@ await vi.hoisted(async () => {
 });
 
 const core = await import('@xaendar/core/devtools');
+const { resource, signal, writableComputed } = await import('@xaendar/reactivity');
 const updates = new Array<UpdateView>();
 let profile: readonly ProfileView[];
 const recorder = new Recorder(core, () => 'count', (update, costs) => {
@@ -57,6 +58,25 @@ describe('Recorder', () => {
 
     await flush();
     expect(updates[1].causes).toHaveLength(50);
+  });
+
+  it('records the writes changing a signal without changing its value, and what the signals keeping it elsewhere hold', async () => {
+    const list = signal(['a'], { equals: () => false });
+    const never = signal(1, { equals: () => true });
+    const double = writableComputed(() => 2);
+    const loaded = resource(() => 1, async () => 'ok');
+    await vi.waitFor(() => expect(loaded.status()).toBe('resolved'));
+    recorder.start();
+    list.set(list());
+    never.set(2);
+    double.set(50);
+    loaded.reload();
+    await vi.waitFor(() => expect(updates.flatMap(({ causes }) => causes)).toEqual([
+      { name: 'count', previous: 'Array(1)', next: 'Array(1)' },
+      { name: 'count', next: '50' },
+      { name: 'count', next: '{ status: "reloading", value: "ok" }' },
+      { name: 'count', next: '{ status: "resolved", value: "ok" }' }
+    ]));
   });
 
   it('lets the application write a value that refuses to be read', async () => {

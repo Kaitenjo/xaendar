@@ -15,7 +15,7 @@ const { hook } = await vi.hoisted(async () => {
   return { hook };
 });
 
-const { computed, resource, signal, writableComputed } = await import('@xaendar/reactivity');
+const { computed, fromExternal, resource, signal, writableComputed } = await import('@xaendar/reactivity');
 const { CustomDirective, CustomElement, Event: EventDecorator, HostAttribute, Model, Property, Query } = await import('../public-api');
 CustomDirective[INSTALL_HOST_DIRECTIVES]();
 const { _scope, addCleanup } = await import('../utils/context/context.util');
@@ -27,7 +27,7 @@ const { createComponent } = await import('../utils/component-creation/component-
 const { createFixture, destroyFixtures } = await import('../utils/component-fixture/component-fixture.util');
 const { _createEffect: createEffect } = await import('@xaendar/reactivity');
 const { claimShadowRoot } = await import('../utils/claim-nodes/claim-nodes.util');
-const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isEffect, isWritableSignal, readSignal, writeSignal } = await import('./index');
+const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isEffect, isWritableSignal, readSignal, readWritten, writeSignal } = await import('./index');
 
 type Class = abstract new (...args: never[]) => object;
 
@@ -210,6 +210,42 @@ describe('@xaendar/core/devtools', () => {
 
     expect(readSignal(loaded)).toEqual({ status: 'resolved', value: 'ok' });
     expect(readSignal(failed)).toEqual({ status: 'error', value: undefined, error: new Error('no') });
+  });
+
+  it('reads what a write gave the signals whose node written does not hold their value', async () => {
+    const written = new Array<Signal.State<unknown>>();
+    const set = vi.spyOn(Signal.State.prototype, 'set').mockImplementation(function (this: Signal.State<unknown>) {
+      written.push(this);
+    });
+    const plain = signal(1);
+    const writable = writableComputed(() => 1);
+    plain.set(2);
+    writable.set(5);
+    set.mockRestore();
+    expect(written.map(readWritten)).toEqual([undefined, { node: getSignalNode(writable), value: 5 }]);
+
+    const loaded = resource(() => 1, async () => 'ok');
+    await vi.waitFor(() => expect(loaded.status()).toBe('resolved'));
+    expect(readWritten(getSignalNode(loaded)!)).toEqual({ node: getSignalNode(loaded), value: { status: 'resolved', value: 'ok' } });
+
+    let read = (): number => 3;
+    let tell!: () => void;
+    const followed = fromExternal(onChange => {
+      tell = onChange;
+      return () => undefined;
+    }, () => read());
+    const stop = createEffect(() => {
+      try {
+        followed();
+      } catch {
+        // Read below
+      }
+    });
+    await vi.waitFor(() => expect(readWritten(getSignalNode(followed)!)!.value).toBe(3));
+    read = () => { throw new Error('no'); };
+    tell();
+    expect(readWritten(getSignalNode(followed)!)!.value).toEqual(new Error('no'));
+    stop.dispose();
   });
 
   it('finds the effects of a component and tells what they update', () => {

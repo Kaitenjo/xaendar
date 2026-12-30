@@ -67,6 +67,55 @@ export function getSignalNode(value: unknown): Signal.State<unknown> | Signal.Co
 }
 
 /**
+ * What the node of a signal holds in fields of its own, its value in the graph being always `undefined`: the one of a
+ * resource, of a writable computed signal, of a signal following another source.
+ */
+type ValueFields = {
+  /**
+   * The value.
+   */
+  readonly value: unknown;
+  /**
+   * The error of a resource, or of the source followed.
+   */
+  readonly error?: unknown;
+  /**
+   * The status of a resource, which the other nodes do not have.
+   */
+  readonly status?: string;
+  /**
+   * Whether the source followed gave its error last.
+   */
+  readonly failed?: boolean;
+};
+
+/**
+ * Reads the value a node holds in its fields.
+ *
+ * @param node - The node.
+ * @returns The status, the value and the error of a resource, the value or the error of any other.
+ */
+function readFields({ status, value, error, failed }: ValueFields): unknown {
+  if (status === undefined) {
+    return failed ? error : value;
+  }
+
+  return error === undefined ? { status, value } : { status, value, error };
+}
+
+/**
+ * Reads what a write gave a signal whose value is not in the node written: a resource, a signal following another source,
+ * and a writable computed signal, whose writes set a signal of its own.
+ *
+ * @param written - The node whose `set` was called.
+ * @returns The node of the signal and what it holds, `undefined` when the node written holds the value itself.
+ */
+export function readWritten(written: object): { readonly node: object, readonly value: unknown } | undefined {
+  const node = (written as { readonly writes?: object }).writes ?? written;
+  return Object.hasOwn(node, 'value') ? { node, value: readFields(node as ValueFields) } : undefined;
+}
+
+/**
  * Reads a signal, untracked. A resource gives its status, its value and its error.
  *
  * @param value - The signal.
@@ -76,8 +125,7 @@ export function getSignalNode(value: unknown): Signal.State<unknown> | Signal.Co
 export function readSignal(value: unknown): unknown {
   const kind = getSignalKind(value);
   if (kind === 'resource') {
-    const { status, value: held, error } = getSignalNode(value) as unknown as { readonly status: string, readonly value: unknown, readonly error: unknown };
-    return error === undefined ? { status, value: held } : { status, value: held, error };
+    return readFields(getSignalNode(value) as unknown as ValueFields);
   }
 
   return untracked(() => kind === 'state' || kind === 'derived' ? (value as Signal.State<unknown>).get() : (value as () => unknown)());

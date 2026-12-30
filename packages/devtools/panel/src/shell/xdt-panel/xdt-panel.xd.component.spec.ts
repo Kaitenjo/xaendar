@@ -235,19 +235,19 @@ describe('XdtPanelComponent', () => {
     await whenStable();
     expect(withText('.empty', 'Nothing was updated yet')).toHaveLength(1);
 
-    const written: UpdateView = { id: 1, at: 1000, duration: 4, causes: [{ name: 'Counter.count', previous: '1', next: '2' }, { name: 'Counter.count', previous: '2', next: '3' }], work: [{ kind: 'effect', owner: '<x-counter>', label: 'text', depth: 0, total: 4, self: 1 }, { kind: 'render', owner: '<x-row>', label: '', depth: 1, total: 3, self: 3 }], more: 2 };
+    const written: UpdateView = { id: 1, at: 1000, duration: 4, causes: [{ name: 'Counter.count', previous: '1', next: '2' }, { name: 'Counter.user', next: '{ status: "resolved" }' }], work: [{ kind: 'effect', owner: '<x-counter>', label: 'text', depth: 0, total: 4, self: 1 }, { kind: 'render', owner: '<x-row>', label: '', depth: 1, total: 3, self: 3 }], more: 2 };
     const added: UpdateView = { id: 2, at: 2000, duration: 1, causes: [], work: [{ kind: 'render', owner: '<x-late>', label: '', depth: 0, total: 1, self: 1 }], more: 0 };
     const profile = [{ owner: '', renders: 0, runs: 1, time: 1 }, { owner: '<x-counter>', renders: 1, runs: 2, time: 3 }];
     store.receive({ type: 'update', update: written, profile });
     store.receive({ type: 'update', update: added, profile });
     await whenStable();
-    expect(all('.summary').map(({ textContent }) => textContent)).toEqual(['render <x-late>', 'Counter.count']);
+    expect(all('.summary').map(({ textContent }) => textContent)).toEqual(['render <x-late>', 'Counter.count, Counter.user']);
     expect(all('.measure').map(({ style }) => style.width)).toEqual(['25%', '100%']);
     expect(all('tbody tr').map(row => Array.from(row.children, ({ textContent }) => textContent))).toEqual([['<x-counter>', '1', '2', '3.00 ms'], ['(no component)', '0', '1', '1.00 ms']]);
 
     all('.update')[1].click();
     await whenStable();
-    expect(all('.cause')).toHaveLength(2);
+    expect(all('.cause').map(cause => cause.textContent.trim())).toEqual(['Counter.count 1 → 2', 'Counter.user { status: "resolved" }']);
     expect(all('.run').map(run => run.textContent.replace(/\s+/g, ' ').trim())).toEqual(['<x-counter> text4.00 ms, 1.00 ms its own', 'render <x-row>3.00 ms']);
     expect(withText('.muted', '2 more runs')).toHaveLength(1);
     all('.update')[0].click();

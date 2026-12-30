@@ -14,6 +14,11 @@ const MAX_WORK = 200;
 const MAX_CAUSES = 50;
 
 /**
+ * The options of the computed signals reading the ones written: the `equals` of the application is not theirs to call.
+ */
+const ALWAYS_READ = { equals: (): boolean => false };
+
+/**
  * What a run is about, told once the update ends: naming it takes longer than many runs.
  */
 export type Subject = () => Pick<WorkView, 'owner' | 'label'>;
@@ -71,7 +76,9 @@ type Cost = { -readonly [Key in keyof ProfileView]: ProfileView[Key] };
  * Records the updates of the application while the panel asks for them: the signals written, the effects and the renders
  * they caused, and how long each took. What happens up to the end of a task is one update.
  *
- * Writes are seen by wrapping `Signal.State.prototype.set`, only while recording: the runtime calls nothing for them.
+ * Writes are seen by wrapping `Signal.State.prototype.set`, only while recording: the runtime calls nothing for them. A
+ * write counts when it changed the signal for its readers, whatever its value: a signal with an `equals` of its own may
+ * be written with the value it holds, a resource always holds `undefined`.
  */
 export class Recorder {
   /**
@@ -133,10 +140,17 @@ export class Recorder {
         return;
       }
 
-      const previous = Signal.subtle.untrack(() => this.get());
+      // Read through a computed signal, which runs again only when the write changed the signal
+      let changed: boolean;
+      const reader = new Signal.Computed(() => {
+        changed = true;
+        return this.get();
+      }, ALWAYS_READ);
+      const previous = Signal.subtle.untrack(() => reader.get());
+      changed = false;
       original.call(this, value);
-      const next = Signal.subtle.untrack(() => this.get());
-      if (!Object.is(previous, next)) {
+      const next = Signal.subtle.untrack(() => reader.get());
+      if (changed) {
         recorder._cause(this, previous, next);
       }
     };
@@ -191,14 +205,17 @@ export class Recorder {
   /**
    * Records a write.
    *
-   * @param node - The node of the signal.
+   * @param written - The node written.
    * @param previous - What it held.
    * @param next - What it holds.
    */
-  private _cause(node: object, previous: unknown, next: unknown): void {
+  private _cause(written: object, previous: unknown, next: unknown): void {
     const { causes } = this._open();
     if (causes.length < MAX_CAUSES) {
-      causes.push({ node, previous: toText(previous, this._core), next: toText(next, this._core) });
+      const signal = this._core.readWritten(written);
+      causes.push(signal
+        ? { node: signal.node, next: toText(signal.value, this._core) }
+        : { node: written, previous: toText(previous, this._core), next: toText(next, this._core) });
     }
   }
 

@@ -6341,7 +6341,7 @@
         },
         "updates": {
           "title": "Aggiornamenti",
-          "p1": "Fai clic su <strong>Record</strong>, usa la pagina, poi fai clic su <strong>Stop</strong>. Ogni aggiornamento è una riga, con la sua durata. Selezionalo per vedere cosa lo ha causato (i signal scritti, con il valore di prima e di dopo) e cosa è stato eseguito: i binding, gli effetti e i componenti renderizzati, annidati come sono stati eseguiti, ognuno con il suo tempo.",
+          "p1": "Fai clic su <strong>Record</strong>, usa la pagina, poi fai clic su <strong>Stop</strong>. Ogni aggiornamento è una riga, con la sua durata. Selezionalo per vedere cosa lo ha causato (i signal scritti, con il valore di prima e di dopo; di una resource e di un signal computato scrivibile, solo quello di dopo) e cosa è stato eseguito: i binding, gli effetti e i componenti renderizzati, annidati come sono stati eseguiti, ognuno con il suo tempo.",
           "p2": "<strong>By component</strong> somma tutta la registrazione: quante volte si è renderizzato ogni componente, quanti dei suoi effetti sono stati eseguiti e quanto tempo hanno richiesto, senza i componenti che renderizza. È lì che si trova un effetto eseguito più del previsto.",
           "callout": {
             "heading": "I tempi sono quelli dello sviluppo",

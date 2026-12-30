@@ -6341,7 +6341,7 @@
         },
         "updates": {
           "title": "Updates",
-          "p1": "Click <strong>Record</strong>, use the page, then click <strong>Stop</strong>. Each update is a line, with how long it took. Select it to see what caused it (the signals written, with the value before and after) and what ran: the bindings, the effects and the components rendered, nested as they ran, each with its time.",
+          "p1": "Click <strong>Record</strong>, use the page, then click <strong>Stop</strong>. Each update is a line, with how long it took. Select it to see what caused it (the signals written, with the value before and after; of a resource and of a writable computed signal, only the one after) and what ran: the bindings, the effects and the components rendered, nested as they ran, each with its time.",
           "p2": "<strong>By component</strong> adds up the whole recording: how many times each component rendered, how many of its effects ran and how long they took, without the components it renders. An effect that runs more than expected is found there.",
           "callout": {
             "heading": "The times are the ones of development",

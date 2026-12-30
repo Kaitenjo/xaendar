@@ -375,4 +375,20 @@ describe('writableComputed', () => {
     fails.set(true);
     expect(() => value()).toThrow('failed');
   });
+
+  it('tells the devtools the node a write is of, in development only', async () => {
+    const value = writableComputed(() => 1) as unknown as (key: symbol) => { readonly written: { readonly writes?: unknown } };
+    expect(value(NODE).written.writes).toBe(value(NODE));
+
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    vi.resetModules();
+    try {
+      const { NODE: key } = await import('../node/node.symbol');
+      const { writableComputed: create } = await import('./writable-computed');
+      expect((create(() => 1) as unknown as typeof value)(key).written).not.toHaveProperty('writes');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
+  });
 });
