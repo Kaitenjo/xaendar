@@ -35,6 +35,7 @@ describe('no-self-write', () => {
     ['effect(() => { if (a() > 9) { a.set(9); } });', []],
     ['effect(() => a.set(Math.min(a(), 9)));', []],
     ['effect(() => a.set(a() % b()));', []],
+    ['computed(() => { a.set(a() + 1); return 1; });', []],
     ['effect(() => a.set((a()! & 0xff) as number));', []],
     ['effect(() => a.set(1 | a()));', []],
     ['effect(() => a.set(b() + 1));', []],
@@ -58,10 +59,26 @@ describe('no-self-write', () => {
     expect(report('const a = signal(1), b = signal(1), list = signal<unknown[]>([]), rows = [a], user = signal({ n: 1 }), one = 1; ' + code)).toEqual(reported);
   });
 
+  it.each([
+    ['const previous = 5, previous2 = 1; effect(() => a.set(a() + previous * previous2));', 'const previous = 5, previous2 = 1; effect(() => a.update(previous3 => previous3 + previous * previous2));'],
+    ['effect(() => user.set({ ...user(), n: 2 } as { n: number }));', 'effect(() => user.update(previous => ({ ...previous, n: 2 } as { n: number })));'],
+    ['effect(() => maybe?.set(maybe()! + 1));', 'effect(() => maybe?.update(previous => previous! + 1));'],
+    ['effect(() => a[\'set\'](a() + 1));', 'effect(() => a[\'update\'](previous => previous + 1));']
+  ])('suggests a code that compiles and does the same: %s', (code, suggested) => {
+    const declared = 'const a = signal(1), user = signal({ n: 1 }), maybe = a as Writable<number> | undefined; ';
+    expect(lint('no-self-write', declared + code).suggestions).toEqual([declared + suggested]);
+  });
+
   it('suggests update(), which reads the previous value', () => {
     expect(lint('no-self-write', 'const a = signal(1); effect(() => a.set(a() * a()));').suggestions).toEqual(['const a = signal(1); effect(() => a.update(previous => previous * previous));']);
     expect(lint('no-self-write', 'const user = signal({ n: 1 }); effect(() => user.set({ ...user(), n: 2 }));').suggestions)
       .toEqual(['const user = signal({ n: 1 }); effect(() => user.update(previous => ({ ...previous, n: 2 })));']);
+  });
+
+  it('suggests nothing for a value that waits, which the function of update cannot', () => {
+    const { messages, suggestions } = lint('no-self-write', 'const a = signal(1), b = signal(1); effect(async () => { a.set((b() ? await b() : 1) + a()); });');
+    expect(messages).toHaveLength(1);
+    expect(suggestions).toEqual([]);
   });
 
   it.each<[code: string, reported: readonly string[]]>([

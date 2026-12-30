@@ -49,7 +49,7 @@ export const noSelfWrite = createRule({
       }
 
       const { method } = write;
-      const [argument] = (node as TSESTree.CallExpression).arguments;
+      const { callee, arguments: [argument] } = node as TSESTree.CallExpression;
       const before = awaited === 'never' ? undefined : read.get(key);
       const endless = before !== undefined && !before.some(isCondition);
       if (!argument || !endless && (awaited === 'always' || method === 'update')) {
@@ -74,16 +74,24 @@ export const noSelfWrite = createRule({
         return;
       }
 
+      const used = new Set(sourceCode.getTokens(value).map(token => token.value));
       context.report({
         node,
         messageId: 'selfWrite',
         data: { signal },
-        suggest: [{
+        // The function given to `update` cannot wait
+        suggest: used.has('await') ? [] : [{
           messageId: 'useUpdate',
           fix(fixer) {
+            const { property, computed } = callee as TSESTree.MemberExpression;
             const start = value.range[0];
-            const text = reads.reduceRight((code, { range }) => `${code.slice(0, range[0] - start)}previous${code.slice(range[1] - start)}`, sourceCode.getText(value));
-            return fixer.replaceText(node, `${signal}.update(previous => ${value.type === AST_NODE_TYPES.ObjectExpression ? `(${text})` : text})`);
+            const name = getFreeName(used);
+            const text = reads.reduceRight((code, { range }) => `${code.slice(0, range[0] - start)}${name}${code.slice(range[1] - start)}`, sourceCode.getText(value));
+            return [
+              fixer.replaceText(property, computed ? '\'update\'' : 'update'),
+              // Without the parentheses an object would be the body of the function
+              fixer.replaceText(value, `${name} => ${text.startsWith('{') ? `(${text})` : text}`)
+            ];
           }
         }]
       });
@@ -115,6 +123,21 @@ function getPreviousValues(node: TSESTree.Node, isPrevious: PreviousTest): reado
     default:
       return [];
   }
+}
+
+/**
+ * Gives the parameter of the function given to `update` a name the new value does not use for something else.
+ *
+ * @param used - The words of the code of the new value.
+ * @returns `previous`, with a number after it when the value names one already.
+ */
+function getFreeName(used: ReadonlySet<string>): string {
+  let name = 'previous';
+  for (let i = 2; used.has(name); i++) {
+    name = `previous${i}`;
+  }
+
+  return name;
 }
 
 /**

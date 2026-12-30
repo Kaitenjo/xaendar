@@ -25,8 +25,8 @@ export const noUncalledSignal = createRule({
     type: 'problem',
     docs: { description: 'Disallow a signal without its call in a text or in a condition' },
     messages: {
-      text: '{{signal}} is a signal, whose text is the code of a function: call it to read its value, {{signal}}().',
-      condition: '{{signal}} is a signal, always true: call it to read its value, {{signal}}().',
+      text: '{{signal}} is a signal, whose text is the code of a function: call it to read its value, {{call}}.',
+      condition: '{{signal}} is a signal, always true: call it to read its value, {{call}}.',
       call: 'Read its value.'
     },
     fixable: 'code',
@@ -57,12 +57,15 @@ export const noUncalledSignal = createRule({
       }
 
       const named = value.type === AST_NODE_TYPES.Identifier || value.type === AST_NODE_TYPES.MemberExpression;
-      const fix = always && named ? (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => fixer.insertTextAfter(node, '()') : null;
+      const signal = context.sourceCode.getText(node);
+      // The call after an assertion would be a part of its type
+      const call = node.type === AST_NODE_TYPES.TSAsExpression || node.type === AST_NODE_TYPES.TSSatisfiesExpression ? `(${signal})()` : `${signal}()`;
+      const fix = always && named ? (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => fixer.replaceText(node, call) : null;
       const automatic = !isCondition && !mayBeMissing(value, services);
       context.report({
         node,
         messageId,
-        data: { signal: context.sourceCode.getText(node) },
+        data: { signal, call },
         fix: automatic ? fix : null,
         suggest: !automatic && fix ? [{ messageId: 'call', fix }] : []
       });

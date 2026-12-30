@@ -66,8 +66,20 @@ describe('no-signal-mutation', () => {
     expect(report('' + code)).toEqual(reported);
   });
 
-  it('tells how to write the new value', () => {
-    expect(lint('no-signal-mutation', 'const items = signal<number[]>([]); items().push(1);').messages[0][1]).toContain('items.set([...items(), item])');
-    expect(lint('no-signal-mutation', 'const user = signal({ name: \'\' }); user().name = \'a\';').messages[0][1]).toContain('user.set({ ...user(), name: value })');
+  it.each([
+    ['const items = signal<number[]>([]); items().push(1);', 'items.set([...items(), item])'],
+    ['const items = signal<number[]>([]); items()[0] = 1;', 'items.set(items().with(0, changed))'],
+    ['const todos = signal([{ done: false }]), i = 0; todos()[i].done = true;', 'todos.set(todos().with(i, changed))'],
+    ['const todos = signal([{ done: false }]); todos.update(list => { list[0].done = true; return list; });', 'todos.set(todos().with(0, changed))'],
+    ['const user = signal({ name: \'\' }); user().name = \'a\';', 'user.set({ ...user(), name: value })'],
+    ['const user = signal({ first: \'\' }); user()[\'first\'] = \'a\';', 'user.set({ ...user(), [\'first\']: value })'],
+    ['const user = signal({ name: \'\' }); Object.assign(user(), { name: \'a\' });', 'user.set({ ...user(), name: value })'],
+    ['const user = signal({ tags: [\'a\'] }); user().tags.push(\'b\');', 'user.set({ ...user(), tags: value })'],
+    ['const user = signal({ address: { city: \'\' } }), { address } = user(), own = user().address; own.city = address.city;', 'user.set({ ...user(), address: value })'],
+    ['const map = signal(new Map<string, number>()); map().set(\'a\', 1);', 'map.set(new Map(map()).set(key, value))'],
+    ['const set = signal<Set<number> | undefined>(new Set()); set()!.add(1);', 'set.set(new Set(set()).add(item))'],
+    ['const date = signal(new Date()); date().setHours(1);', 'date.set(new Date(date()))']
+  ])('tells how to write the new value of the signal: %s', (code, example) => {
+    expect(lint('no-signal-mutation', code).messages[0][1]).toContain(`as in ${example}.`);
   });
 });
