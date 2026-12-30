@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "The first page `xd start` shows after an installation or an update no longer reloads by itself, losing what was typed: the packages used by the components a template imports, or by the template itself, are prepared when the server starts, as the ones of the scripts.",
+  "it": "La prima pagina che `xd start` mostra dopo un'installazione o un aggiornamento non si ricarica più da sola, perdendo ciò che era stato scritto: i pacchetti usati dai componenti importati in un template, o dal template stesso, vengono preparati all'avvio del server, come quelli degli script."
+}

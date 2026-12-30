@@ -6,6 +6,7 @@ import { RUNTIME_PACKAGES } from '../../costants/runtime-packages';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { createDependencyScanPlugin } from '../../utils/dependency-scan/dependency-scan.utils';
 import { findRuntimeEntries } from '../../utils/devtools/devtools.utils';
 import { findLibraryBuildLibraries, getPackageLibrariesConfig } from '../../utils/package-libraries/package-libraries.utils';
 import { assertPackageVersions } from '../../utils/package-versions/package-versions.utils';
@@ -36,7 +37,8 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * entries (see `getLibraryAliases`). The page holds one copy of each package of Xaendar keeping state (`resolve.dedupe`,
  * see `RUNTIME_PACKAGES`), whatever imports it: a library linked from its own folder (`npm link`, `file:`) finds other ones
  * beside itself. The compiled libraries the project depends on, found from the directory Vite is launched from, are
- * optimized when the dev server starts (see `getPackageLibrariesConfig`). The ones of a library `buildLibrary` builds are
+ * optimized when the dev server starts (see `getPackageLibrariesConfig`), with the packages the templates import (see
+ * `createDependencyScanPlugin`). The ones of a library `buildLibrary` builds are
  * found from its own `package.json` and
  * the builds of the libraries of the workspace it depends on (see `findLibraryBuildLibraries`). It loads the compiler
  * extensions of the project, the ones it lists (`compilerExtensions` of `xaendar.json`) and the ones of the packages it
@@ -55,7 +57,7 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  *   compiler extension cannot be loaded (see `loadCompilerExtensions`), the options of one that is not loaded are given, or
  *   a catalog cannot be read or compiled.
  */
-export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml' | 'devtools'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
+export function createConfigHook(state: Pick<XaendarPluginState, 'host' | 'compilerOptions' | 'ssr' | 'security' | 'libraries' | 'library' | 'packageLibraries' | 'compilerExtensionNames' | 'extensions' | 'extensionOptions' | 'i18n' | 'i18nRuntime' | 'localeHtml' | 'devtools'>, i18n?: XaendarPluginOptions['i18n']): NonNullable<HookHandler<Plugin['config']>> {
   return async function config(userConfig, { mode, command }) {
     // A preview serves a build, which holds none
     state.devtools &&= command === 'serve' && mode !== 'production';
@@ -110,6 +112,10 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'ssr' | 'securi
       const { include = [], exclude = [] } = config.optimizeDeps ?? {};
       // The package of the devtools, a single module, is left as it is: the panel is looked for beside it
       config.optimizeDeps = { include: include.concat(findRuntimeEntries(dir, exclude)), exclude: exclude.concat(DEVTOOLS_PACKAGE) };
+    }
+
+    if (command === 'serve') {
+      (config.optimizeDeps ??= {}).rolldownOptions = { plugins: [createDependencyScanPlugin(state)] };
     }
 
     return config;
