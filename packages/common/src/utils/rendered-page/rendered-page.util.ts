@@ -190,6 +190,72 @@ const HEAD_END_TAG = /<\/head[\s/>]/iy;
 const BODY_END_TAG = /<\/body[\s/>]/iy;
 
 /**
+ * The head of a template.
+ */
+type TemplateHead = {
+  /**
+   * Its elements, with the doctype and the `<html>`.
+   */
+  readonly head: readonly ScannedElement[];
+  /**
+   * The index of its end.
+   */
+  readonly end: number;
+};
+
+/**
+ * A template read for {@link fillPageTemplate}.
+ */
+type PageTemplate = TemplateHead & {
+  /**
+   * The outlet it was read with.
+   */
+  readonly outlet: string;
+  /**
+   * What comes before the outlet, which the indexes of the head refer to.
+   */
+  readonly start: string;
+  /**
+   * What comes after the outlet.
+   */
+  readonly rest: string;
+};
+
+/**
+ * A template read for {@link streamPageTemplate}, its module scripts taken out of it.
+ */
+type StreamTemplate = {
+  /**
+   * The template up to the end of its body, each script giving its place to the preload of its URL, if it has one.
+   */
+  readonly start: string;
+  /**
+   * The rest of the template.
+   */
+  readonly rest: string;
+  /**
+   * The scripts, `async`.
+   */
+  readonly scripts: string;
+};
+
+/**
+ * The most templates kept once read: a server has one, or one for each language, but a server writing a nonce into the
+ * template, or the dev server, may give another one at every page.
+ */
+const MAX_TEMPLATES = 32;
+
+/**
+ * The templates {@link fillPageTemplate} read, by their text: a server fills the same one for every page.
+ */
+const PAGE_TEMPLATES = /* @__PURE__ */ new Map<string, PageTemplate>();
+
+/**
+ * The templates {@link streamPageTemplate} read, by their text.
+ */
+const STREAM_TEMPLATES = /* @__PURE__ */ new Map<string, StreamTemplate>();
+
+/**
  * Gives the page a server entry renders, from its result: a string is the HTML of a page answering 200.
  *
  * @param value - What `render(url)` gives: the page, or its HTML.
@@ -257,8 +323,9 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
  * after its last element when the template leaves out `</head>`, and its HTML in place of the outlet. The head is looked
  * for before the outlet, so that an element of the page (the `<title>` of an SVG) is never taken for one of the document,
  * its elements are read as the HTML parser reads them (see {@link scanElements}), and the HTML is inserted as it is,
- * whatever `$` patterns it holds. Throws when the template holds no outlet, removed with its comments by an HTML
- * minifier for example: the page would be written nowhere, without notice.
+ * whatever `$` patterns it holds. A template is read at its first page, and kept for the next ones. Throws when the
+ * template holds no outlet, removed with its comments by an HTML minifier for example: the page would be written nowhere,
+ * without notice.
  *
  * @param template - The HTML of the template, `index.html` once built.
  * @param outlet - The comment the page is written in place of (`<!--xd-ssr-->`).
@@ -266,22 +333,8 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
  * @returns The HTML of the document.
  */
 export function fillPageTemplate(template: string, outlet: string, page: RenderedPage): string {
-  const index = template.indexOf(outlet);
-  if (index === -1) {
-    throw new Error(`The template of the page holds no ${outlet}: write it where the page renders its root component, and keep the comments of the page if it is minified`);
-  }
-
-  // The page opens the body: a head without `</head>` ends before it, whatever element the template holds after it
-  let start = template.slice(0, index);
-  if (page.title != null) {
-    start = writeTitle(start, `<title>${escapeText(page.title)}</title>`);
-  }
-
-  if (page.lang != null || page.dir != null || page.links?.length || page.meta?.length || page.jsonLd) {
-    start = writeHead(start, page);
-  }
-
-  return `${start}${page.html}${template.slice(index + outlet.length)}`;
+  const read = readPageTemplate(template, outlet);
+  return `${writeHead(read, page)}${page.html}${read.rest}`;
 }
 
 /**
@@ -335,15 +388,15 @@ export function streamPageTemplate(template: string, outlet: string, page: Rende
     });
   }
 
-  const { document, end, scripts } = takeModuleScripts(template);
+  const { start: opening, rest, scripts } = readStreamTemplate(template);
   // Before the parts are locked by their reader: a page that cannot be written leaves them to the server, to cancel
-  const start = `${fillPageTemplate(document.slice(0, end), outlet, page)}${scripts}`;
+  const start = `${fillPageTemplate(opening, outlet, page)}${scripts}`;
   const reader = stream.getReader();
   return new ReadableStream({
     start: controller => controller.enqueue(encoder.encode(start)),
     pull: async controller => {
       const { done, value } = await reader.read();
-      controller.enqueue(encoder.encode(done ? document.slice(end) : value));
+      controller.enqueue(encoder.encode(done ? rest : value));
       done && controller.close();
     },
     cancel: reason => reader.cancel(reason)
@@ -351,14 +404,23 @@ export function streamPageTemplate(template: string, outlet: string, page: Rende
 }
 
 /**
+ * Reads a template for {@link streamPageTemplate}, or gives it as it was read.
+ *
+ * @param template - The template.
+ * @returns The template read.
+ */
+function readStreamTemplate(template: string): StreamTemplate {
+  return STREAM_TEMPLATES.get(template) ?? keepTemplate(STREAM_TEMPLATES, template, takeModuleScripts(template));
+}
+
+/**
  * Takes the module scripts of a template out of it (see {@link streamPageTemplate}), but the ones holding `async`, which
  * already run as they load, and `defer`.
  *
  * @param template - The template.
- * @returns The template, each script giving its place to the preload of its URL, if it has one, the index of the end of
- *   its body, and the scripts, `async`.
+ * @returns The template without them, and the scripts.
  */
-function takeModuleScripts(template: string): { readonly document: string, readonly end: number, readonly scripts: string } {
+function takeModuleScripts(template: string): StreamTemplate {
   const elements = scanElements(template, { scripting: true });
   const bodyEnd = findBodyEnd(template, elements);
   let document = '';
@@ -383,7 +445,9 @@ function takeModuleScripts(template: string): { readonly document: string, reado
     from = close;
   }
 
-  return { document: `${document}${template.slice(from)}`, end: bodyLength === -1 ? document.length + bodyEnd - from : bodyLength, scripts };
+  const end = bodyLength === -1 ? document.length + bodyEnd - from : bodyLength;
+  document += template.slice(from);
+  return { start: document.slice(0, end), rest: document.slice(end), scripts };
 }
 
 /**
@@ -406,17 +470,17 @@ function findBodyEnd(template: string, elements: readonly ScannedElement[]): num
 }
 
 /**
- * Writes the language, the links and the metas of a page into a template (see {@link fillPageTemplate}): the elements
- * of its head are the ones {@link readHead} gives. Each link or meta of the page takes the place of the first element of
- * the template with its key not taken yet, the others with that key being removed; the ones left are written at the end
- * of the head.
+ * Writes the title, the language, the links and the metas of a page into a template (see {@link fillPageTemplate}): the
+ * elements of its head are the ones {@link readHead} gives. The title takes the place of the first `<title>`, each link
+ * or meta the one of the first element of the template with its key not taken yet, the others with that key being
+ * removed; the ones left are written at the end of the head, the title first.
  *
  * @param template - The template.
  * @param page - The page.
- * @returns The template with the head of the page.
+ * @returns What the template holds before the outlet, with the head of the page.
  */
-function writeHead(template: string, page: RenderedPage): string {
-  const { head, end: headEnd } = readHead(template);
+function writeHead(template: PageTemplate, page: RenderedPage): string {
+  const { head, end: headEnd } = template;
   const edits = new Array<Edit>();
   const html = head.find(element => element.name === 'html');
   for (const name of ['lang', 'dir'] as const) {
@@ -429,6 +493,12 @@ function writeHead(template: string, page: RenderedPage): string {
   }
 
   const added = new Array<string>();
+  if (page.title != null) {
+    const title = `<title>${escapeText(page.title)}</title>`;
+    const current = head.find(element => element.name === 'title');
+    current ? edits.push({ start: current.start, end: current.close, text: title }) : added.push(title);
+  }
+
   const claimed = new Set<string>();
   const write = (key: string, tag: string, keyOf: (element: ScannedElement) => string | undefined): void => {
     const matching = head.filter(element => keyOf(element) === key);
@@ -485,7 +555,7 @@ function writeHead(template: string, page: RenderedPage): string {
     edits.push({ start: headEnd, end: headEnd, text: added.join('') });
   }
 
-  let document = template;
+  let document = template.start;
   // From the end, so that each edit leaves the indexes of the ones before it as they are
   for (const { start, end, text } of edits.sort((a, b) => b.start - a.start)) {
     document = `${document.slice(0, start)}${text}${document.slice(end)}`;
@@ -495,20 +565,45 @@ function writeHead(template: string, page: RenderedPage): string {
 }
 
 /**
- * Writes the title of a page into a template, in place of the `<title>` of its head, else at the end of its head.
+ * Reads a template for {@link fillPageTemplate}, or gives it as it was read.
  *
  * @param template - The template.
- * @param title - The `<title>` element of the page.
- * @returns The template with the title of the page.
+ * @param outlet - The comment the page is written in place of.
+ * @returns The template read.
+ * @throws An error when the template holds no outlet.
  */
-function writeTitle(template: string, title: string): string {
-  const { head, end } = readHead(template);
-  const element = head.find(candidate => candidate.name === 'title');
-  if (element) {
-    return `${template.slice(0, element.start)}${title}${template.slice(element.close)}`;
+function readPageTemplate(template: string, outlet: string): PageTemplate {
+  const known = PAGE_TEMPLATES.get(template);
+  if (known?.outlet === outlet) {
+    return known;
   }
 
-  return `${template.slice(0, end)}${title}${template.slice(end)}`;
+  const index = template.indexOf(outlet);
+  if (index === -1) {
+    throw new Error(`The template of the page holds no ${outlet}: write it where the page renders its root component, and keep the comments of the page if it is minified`);
+  }
+
+  // The page opens the body: a head without `</head>` ends before it, whatever element the template holds after it
+  const start = template.slice(0, index);
+  return keepTemplate(PAGE_TEMPLATES, template, { outlet, start, rest: template.slice(index + outlet.length), ...readHead(start) });
+}
+
+/**
+ * Keeps a template once read, in place of the first of the ones kept when they are {@link MAX_TEMPLATES}.
+ *
+ * @template Template - What a template is read into.
+ * @param templates - The templates kept.
+ * @param template - The template.
+ * @param read - The template read.
+ * @returns The template read.
+ */
+function keepTemplate<Template>(templates: Map<string, Template>, template: string, read: Template): Template {
+  if (templates.size >= MAX_TEMPLATES) {
+    templates.delete(templates.keys().next().value!);
+  }
+
+  templates.set(template, read);
+  return read;
 }
 
 /**
@@ -520,7 +615,7 @@ function writeTitle(template: string, title: string): string {
  * @param template - The template.
  * @returns The elements of the head, with the doctype and the `<html>`, and the index of its end.
  */
-function readHead(template: string): { readonly head: readonly ScannedElement[], readonly end: number } {
+function readHead(template: string): TemplateHead {
   const elements = scanElements(template, { scripting: true });
   for (let i = 0; i < elements.length && elements[i].name !== 'body'; i++) {
     const found = findEndTag(HEAD_END_TAG, template, elements[i].close, elements[i + 1]?.start ?? template.length);

@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { scanElements } from '../html/scan-elements.util';
 import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, writeRedirectPage } from './rendered-page.util';
+
+vi.mock('../html/scan-elements.util', { spy: true });
 
 const OUTLET = '<!--xd-ssr-->';
 
@@ -333,6 +336,50 @@ describe('streamPageTemplate()', () => {
     await reader.read();
     await reader.cancel('left');
     expect(cancel).toHaveBeenCalledWith('left');
+  });
+});
+
+describe('the reading of a template', () => {
+  beforeEach(() => {
+    vi.mocked(scanElements).mockClear();
+  });
+
+  it('happens once for all the pages written into it, whatever their head holds', () => {
+    const template = `<html lang="en"><head><title>Once</title></head><body>${OUTLET}</body></html>`;
+    expect(fillPageTemplate(template, OUTLET, { html: 'a', title: 'A', lang: 'it', meta: [{ name: 'robots', content: 'all' }] })).toBe('<html lang="it"><head><title>A</title><meta name="robots" content="all"></head><body>a</body></html>');
+    expect(fillPageTemplate(template, OUTLET, { html: 'b', title: 'B' })).toBe('<html lang="en"><head><title>B</title></head><body>b</body></html>');
+    expect(fillPageTemplate(template, OUTLET, { html: 'c' })).toBe('<html lang="en"><head><title>Once</title></head><body>c</body></html>');
+    expect(scanElements).toHaveBeenCalledTimes(1);
+  });
+
+  it('happens once for its module scripts and once for its head when the pages have parts', async () => {
+    const template = `<head><script type="module" src="/once.js"></script></head><body>${OUTLET}</body>`;
+    const write = (title: string) => new Response(streamPageTemplate(template, OUTLET, { html: '', title, stream: new ReadableStream({ start: controller => controller.close() }) })).text();
+    for (const title of ['A', 'B']) {
+      expect(await write(title)).toBe(`<head><link rel="modulepreload" href="/once.js"><title>${title}</title></head><body><script async type="module" src="/once.js"></script></body>`);
+    }
+
+    expect(scanElements).toHaveBeenCalledTimes(2);
+  });
+
+  it('happens again for another outlet', () => {
+    const template = '<title>x</title><!--a--><!--b-->';
+    expect(fillPageTemplate(template, '<!--a-->', { html: '1' })).toBe('<title>x</title>1<!--b-->');
+    expect(fillPageTemplate(template, '<!--b-->', { html: '2' })).toBe('<title>x</title><!--a-->2');
+  });
+
+  it('is kept for the last templates only', () => {
+    const fill = (index: number): string => fillPageTemplate(`<title>${index}</title>${OUTLET}`, OUTLET, { html: '' });
+    for (let i = 0; i <= 32; i++) {
+      fill(i);
+    }
+
+    vi.mocked(scanElements).mockClear();
+    fill(32);
+    fill(1);
+    expect(scanElements).not.toHaveBeenCalled();
+    fill(0);
+    expect(scanElements).toHaveBeenCalledTimes(1);
   });
 });
 
