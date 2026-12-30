@@ -6,10 +6,6 @@ describe('prepareRequest', () => {
     expect(prepareRequest('api/users')).toMatchObject({ method: 'GET', url: 'api/users', headers: [], body: undefined, credentials: undefined });
   });
 
-  it('gives a string and the same request written as an object the same signature', () => {
-    expect(prepareRequest('api/users').signature).toBe(prepareRequest({ url: 'api/users' }).signature);
-  });
-
   it('writes the method in capitals and the names of the headers in lower case, sorted', () => {
     expect(prepareRequest({ url: 'a', method: 'post', headers: { 'X-B': '2', Accept: 'text/plain', 'x-a': '1' }, credentials: 'include' })).toMatchObject({
       method: 'POST',
@@ -67,7 +63,20 @@ describe('sameRequest', () => {
     expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, body: { x: 2 } }))).toBe(false);
     expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, headers: { a: '2' } }))).toBe(false);
     expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, credentials: 'omit' }))).toBe(false);
+    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, headers: { b: '1' } }))).toBe(false);
+    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, headers: {} }))).toBe(false);
+    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, method: 'PUT' }))).toBe(false);
     expect(sameRequest(prepareRequest('a'), prepareRequest('b'))).toBe(false);
+  });
+
+  it('takes a string and the same request written as an object as the same', () => {
+    expect(sameRequest(prepareRequest('api/users'), prepareRequest({ url: 'api/users' }))).toBe(true);
+  });
+
+  it('holds the body once', () => {
+    const { body, ...rest } = prepareRequest({ url: 'a', method: 'POST', body: { text: 'only once' } });
+    expect(body).toBe('{"text":"only once"}');
+    expect(JSON.stringify(rest)).not.toContain('only once');
   });
 
   it('tells no values apart that run into each other', () => {

@@ -24,11 +24,6 @@ export type PreparedRequest = {
    * Whether the browser sends its cookies.
    */
   readonly credentials: RequestCredentials | undefined;
-  /**
-   * The method, the URL, the credentials, the headers and a body written as text, compared as one string (JSON, so
-   * that no value runs into the next one).
-   */
-  readonly signature: string;
 };
 
 /**
@@ -44,7 +39,7 @@ const NO_HEADERS: readonly (readonly [string, string])[] = [];
  */
 export function prepareRequest(request: string | HttpRequest): PreparedRequest {
   if (typeof request === 'string') {
-    return { method: 'GET', url: request, headers: NO_HEADERS, body: undefined, credentials: undefined, signature: JSON.stringify(['GET', request, undefined, NO_HEADERS, '']) };
+    return { method: 'GET', url: request, headers: NO_HEADERS, body: undefined, credentials: undefined };
   }
 
   const method = request.method?.toUpperCase() ?? 'GET';
@@ -69,9 +64,7 @@ export function prepareRequest(request: string | HttpRequest): PreparedRequest {
   }
 
   headers.sort(byName);
-  const { credentials } = request;
-  const text = typeof body === 'string' ? body : '';
-  return { method, url, headers, body, credentials, signature: JSON.stringify([method, url, credentials, headers, text]) };
+  return { method, url, headers, body, credentials: request.credentials };
 }
 
 /**
@@ -82,8 +75,18 @@ export function prepareRequest(request: string | HttpRequest): PreparedRequest {
  * @returns `true` when they send the same, a body that is not text being the same object.
  */
 export function sameRequest(a: PreparedRequest, b: PreparedRequest): boolean {
-  // Both bodies text, which the signature holds: an empty one and one that is not text both give it ''
-  return a.signature === b.signature && (typeof a.body === 'string' && typeof b.body === 'string' || Object.is(a.body, b.body));
+  return a.url === b.url && a.body === b.body && a.method === b.method && a.credentials === b.credentials && sameHeaders(a.headers, b.headers);
+}
+
+/**
+ * Tells whether two requests give the same headers.
+ *
+ * @param a - The headers of a request, sorted by name.
+ * @param b - The headers of another request, sorted by name.
+ * @returns `true` when their names and values are the same.
+ */
+function sameHeaders(a: PreparedRequest['headers'], b: PreparedRequest['headers']): boolean {
+  return a.length === b.length && a.every(([name, value], i) => name === b[i][0] && value === b[i][1]);
 }
 
 /**
