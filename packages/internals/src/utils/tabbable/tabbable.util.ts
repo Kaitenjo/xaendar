@@ -45,7 +45,8 @@ const NEVER_RENDERED = new Set(['defs', 'symbol', 'clipPath', 'mask', 'pattern',
  * assigned to them, a slot forwarded into the slot of another component in its place, or to the fallback content of a
  * slot no element is assigned to. A hidden or inert HTML element is
  * left out with all its content, an element not rendered or `visibility: hidden` alone, a host or a slot not rendered
- * (see {@link isRendered}) with what it shows. The elements of SVG and MathML the Tab key reaches count: a link of
+ * (see {@link isRendered}), or with a negative `tabindex` (see {@link isSkippedScope}), with what it shows. A host
+ * delegating its focus is no stop, the elements of its shadow root are. The elements of SVG and MathML the Tab key reaches count: a link of
  * SVG, an element with a `tabindex`. Of the radios of a group (same `name`, form and tree), only the one the Tab key
  * reaches is listed: the one holding the focus, else the one checked, else the first one (the last one going
  * backward). The order of a positive `tabindex` is not followed.
@@ -99,7 +100,8 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): Focusa
  * where the browser's follows the flat tree; one `checkVisibility` of the host or the slot tells it here alike. The
  * assigned elements are read without flattening: a slot forwarded into the slot of another component is a child of
  * its own, `hidden`, `inert` and not rendered read on it before the elements assigned to it, or its fallback content,
- * in the order the flattening gives.
+ * in the order the flattening gives. What a host or a slot with a negative `tabindex` shows is left out, unless the
+ * element holding the focus is in it, from which the Tab key goes to its neighbours there.
  *
  * @param parent - The parent: an element, a host or a slot.
  * @param tabbables - The list the elements are added to.
@@ -121,12 +123,28 @@ function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], incl
       continue;
     }
 
+    const start = tabbables.length;
     if (hasFocusMethods(child) && (child === including || isTabbable(child) || (autofocus && child.hasAttribute('autofocus') && isFocusable(child)))) {
       tabbables.push(child);
     }
 
     collectTabbablesOf(child, tabbables, including, autofocus);
+    if (isSkippedScope(child) && !tabbables.includes(including as FocusableElement, start)) {
+      // `focus()` still reaches the elements with `autofocus`
+      tabbables.push(...tabbables.splice(start).filter(element => autofocus && element.hasAttribute('autofocus')));
+    }
   }
+}
+
+/**
+ * Tells whether the Tab key goes over an element with all it shows: a host or a slot with a negative `tabindex`, as the
+ * items of `@@rovingFocus` it does not reach.
+ *
+ * @param element - The element.
+ * @returns `true` when nothing it shows is reached from outside it.
+ */
+function isSkippedScope(element: Element): boolean {
+  return (element.shadowRoot !== null || element instanceof HTMLSlotElement) && parseInt(element.getAttribute('tabindex') ?? '', 10) < 0;
 }
 
 /**
@@ -172,21 +190,23 @@ function isGroupedRadio(element: Element): element is HTMLInputElement {
 }
 
 /**
- * Tells whether the Tab key reaches an element: one the browser can focus, without a negative `tabindex`.
+ * Tells whether the Tab key reaches an element: one the browser can focus, without a negative `tabindex`, which does not
+ * delegate its focus to its shadow root.
  *
  * @param element - The element.
  * @returns `true` when the Tab key reaches it.
  */
 function isTabbable(element: FocusableElement): boolean {
   // Without an attribute a focusable element is tabbable: `tabIndex` differs between engines for `contenteditable`
-  return (!element.hasAttribute('tabindex') || element.tabIndex >= 0) && isFocusable(element);
+  return (!element.hasAttribute('tabindex') || element.tabIndex >= 0) && !element.shadowRoot?.delegatesFocus && isFocusable(element);
 }
 
 /**
  * Tells whether the browser can focus an element, by the Tab key or by code: focusable by its nature or by a
  * `tabindex`, even a negative one, not disabled, and shown. Of SVG and MathML, whose elements are never disabled, a
  * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG (the `<a>` of MathML takes no
- * focus), unless SVG never renders it (see {@link isNeverRendered}). A `hidden` or `inert` ancestor is not read: the
+ * focus), unless SVG never renders it (see {@link isNeverRendered}). A link of an editable text takes no focus (see
+ * {@link isEditedLink}). A `hidden` or `inert` ancestor is not read: the
  * walk of {@link collectTabbables} skips their content, and the strict `focus()` of `@xaendar/core/testing` reads them
  * with {@link isHiddenOrInert}.
  *
@@ -197,7 +217,19 @@ export function isFocusable(element: FocusableElement): boolean {
   const focusable = element instanceof HTMLElement
     ? element.matches(FOCUSABLE) && !isDisabled(element) && !isDisabledByFieldset(element)
     : (element.hasAttribute('tabindex') || isSvgLink(element)) && !isNeverRendered(element);
-  return focusable && isShown(element);
+  return focusable && !isEditedLink(element) && isShown(element);
+}
+
+/**
+ * Tells whether an element is a link, of HTML or SVG, without a `tabindex` in an editable text, whose user edits it
+ * instead of following it: the browser gives it no focus.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is a link being edited.
+ */
+function isEditedLink(element: Element): boolean {
+  const editable = element.localName === 'a' && !element.hasAttribute('tabindex') ? element.parentElement?.closest('[contenteditable]') : null;
+  return !!editable && editable.getAttribute('contenteditable') !== 'false';
 }
 
 /**

@@ -229,6 +229,42 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element))).toEqual(['adults', 'children', 'search']);
   });
 
+  it('leaves out a host delegating its focus, whose shadow root holds the elements reached', () => {
+    const element = container('<x-button id="host" tabindex="0"></x-button>');
+    const root = element.firstElementChild!.attachShadow({ mode: 'open', delegatesFocus: true });
+    root.innerHTML = '<button id="inner">b</button>';
+    // happy-dom drops the option
+    Object.defineProperty(root, 'delegatesFocus', { value: true });
+
+    expect(names(collectTabbables(element))).toEqual(['inner']);
+  });
+
+  it('leaves out what a host or a slot with a negative tabindex shows, unless the element given is in it', () => {
+    const element = container([
+      '<x-a id="minus" tabindex="-1"><button id="slotted">s</button></x-a>',
+      '<x-a id="invalid" tabindex="none"><button id="valid">v</button></x-a>',
+      '<div tabindex="-1"><button id="plain">p</button></div>'
+    ].join(''));
+    const [minus, invalid] = element.children;
+    minus.attachShadow({ mode: 'open' }).innerHTML = '<button id="a">a</button><input id="auto" autofocus /><slot></slot>';
+    invalid.attachShadow({ mode: 'open' }).innerHTML = '<slot tabindex="-1" name="none"><button id="fallback">f</button></slot><slot></slot>';
+
+    expect(names(collectTabbables(element))).toEqual(['valid', 'plain']);
+    expect(names(collectTabbables(element, { including: minus.querySelector('#slotted') }))).toEqual(['a', 'auto', 'slotted', 'valid', 'plain']);
+    expect(names(collectTabbables(element, { including: minus }))).toEqual(['minus', 'a', 'auto', 'slotted', 'valid', 'plain']);
+    expect(names(collectTabbables(element, { autofocus: true }))).toEqual(['auto', 'valid', 'plain']);
+  });
+
+  it('leaves out the links of an editable text, of HTML and SVG, which take no focus there', () => {
+    const element = container([
+      '<div id="text" contenteditable="true"><a id="edited" href="#">e</a><svg><a id="svg" href="#"></a></svg><button id="button">b</button><a id="tabindex" href="#" tabindex="0">t</a>',
+      '<span contenteditable="false"><a id="island" href="#">i</a></span></div>',
+      '<a id="outside" href="#">o</a>'
+    ].join(''));
+
+    expect(names(collectTabbables(element))).toEqual(['text', 'button', 'tabindex', 'island', 'outside']);
+  });
+
   it('reads the shadow root of a container that has one', () => {
     const element = container('<button id="light">l</button>');
     element.attachShadow({ mode: 'open' }).innerHTML = '<button id="shadow">s</button>';

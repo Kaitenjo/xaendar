@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "internals"
+  ],
+  "en": "`@@focusTrap` no longer counts what the browser goes over with Tab: a component whose shadow root delegates its focus (`delegatesFocus`), apart from the element inside it, the content of a component or of a `<slot>` with `tabindex=\"-1\"`, and the links of an editable text. A bar of such components with `@@rovingFocus` at the start of a panel stopped Shift+Tab on its button, at the end it gave the focus to a button left out of the round.",
+  "it": "`@@focusTrap` non conta più ciò che il browser salta con Tab: un componente la cui shadow root delega il focus (`delegatesFocus`), distinto dall'elemento al suo interno, il contenuto di un componente o di uno `<slot>` con `tabindex=\"-1\"`, e i link di un testo modificabile. Una barra di questi componenti con `@@rovingFocus` in cima a un pannello fermava Shift+Tab sul suo pulsante, in fondo dava il focus a un pulsante escluso dal giro."
+}

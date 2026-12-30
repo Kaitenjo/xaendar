@@ -89,6 +89,18 @@ describe('rovingFocusHarness', () => {
     expect(harness.tabStops()).toEqual([two]);
   });
 
+  it('gives as the stop of Tab an item delegating its focus to its shadow root', async () => {
+    const { harness } = await mount('<x-button role="tab" id="one"></x-button><x-button role="tab" id="two"></x-button>');
+    for (const id of ['one', 'two']) {
+      const root = byId(id).attachShadow({ mode: 'open', delegatesFocus: true });
+      root.innerHTML = '<button>b</button>';
+      // happy-dom drops the option
+      Object.defineProperty(root, 'delegatesFocus', { value: true });
+    }
+
+    expect(harness.tabStops()).toEqual([byId('one')]);
+  });
+
   it('leaves out of the items the disabled, hidden and inert ones, and the ones of a group nested in the container', async () => {
     const { harness } = await mount(`
       <button role="tab" id="one">1</button>

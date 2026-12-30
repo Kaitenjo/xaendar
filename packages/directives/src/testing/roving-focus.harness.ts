@@ -94,8 +94,9 @@ export function rovingFocusHarness(container: Element): RovingFocusHarness {
     items: () => found(element, directive).filter(item => isAvailable(item, element)),
     active: () => found(element, directive).find(item => item.getAttribute('tabindex') === '0') ?? null,
     tabStops: () => {
-      const matching = new Set(found(element, directive));
-      return collectTabbables(element).filter(tabbable => matching.has(tabbable as HTMLElement)) as HTMLElement[];
+      const tabbables = new Set<Element>(collectTabbables(element));
+      // The stop of an item delegating its focus is the element of its shadow root taking it
+      return found(element, directive).filter(item => tabbables.has(item) || (item.shadowRoot?.delegatesFocus && collectTabbables(item).some(inner => tabbables.has(inner))));
     },
     focusItem: async item => {
       const target = typeof item === 'number' ? harness.items()[item] : item;
