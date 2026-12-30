@@ -3,7 +3,7 @@ import { type RenderedPage, toRenderedPage } from '../../utils/rendered-page/ren
 import { toSameOriginPath } from '../../utils/url/url.util';
 import { CONTENT_TYPES, decodePath, openBuildFile, readPrerendered, sendBuildFile } from '../build-file/build-file.util';
 import { createDestinationFinder } from '../destination/destination.util';
-import { answerPage, createFailedPage } from '../page-answer/page-answer.util';
+import { answerPage, createFailedPage, reportFailedPage } from '../page-answer/page-answer.util';
 import { createRequestQueue } from '../request-queue/request-queue.util';
 import type { Destination } from '../types/destination.type';
 import type { RequestHandlerOptions } from '../types/request-handler-options.type';
@@ -132,7 +132,7 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
         return;
       }
 
-      console.error(error);
+      reportFailedPage(request, error);
       page = createFailedPage(target, fallback);
     }
 

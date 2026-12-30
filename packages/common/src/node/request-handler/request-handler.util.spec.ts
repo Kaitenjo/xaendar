@@ -4,6 +4,7 @@ import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { format } from 'node:util';
 import type { WorkerOptions } from 'node:worker_threads';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RenderedPage } from '../../utils/rendered-page/rendered-page.util';
@@ -228,7 +229,7 @@ describe('createRequestHandler()', () => {
 
     it('answers the root component with a 500 when a page fails, or when Node refuses its status or a header', async () => {
       render.mockImplementation(async url => {
-        if (url === '/fail') {
+        if (url === '/fail%c3%a9?token=1') {
           throw new Error('boom');
         }
 
@@ -236,13 +237,15 @@ describe('createRequestHandler()', () => {
       });
       const ask = await start(SINGLE_BUILD);
 
-      for (const url of ['/fail', '/status', '/header']) {
+      for (const url of ['/fail%c3%a9?token=1', '/status', '/header']) {
         const answer = await ask(url);
         expect(answer, url).toMatchObject({ status: 500, statusMessage: 'Internal Server Error', body: '<html><body><app-root></app-root></body></html>' });
         expect(answer.headers).not.toHaveProperty('x-a');
       }
 
-      expect(console.error).toHaveBeenCalledTimes(3);
+      const lines = vi.mocked(console.error).mock.calls.map(line => format(...line));
+      expect(lines).toEqual(['/fail%c3%a9', '/status', '/header'].map(path => expect.stringContaining(`@xaendar/common: the page ${path} failed, answered with a 500: `)));
+      expect(lines[0]).toContain('Error: boom');
     });
 
     it('answers the root component with a 500 when the document of a page cannot be written, whole or in parts', async () => {
@@ -258,12 +261,46 @@ describe('createRequestHandler()', () => {
       expect(console.error).toHaveBeenCalledTimes(2);
     });
 
-    it('closes the connection of a page whose body the server refuses once its headers are sent', async () => {
-      render.mockResolvedValue({ html: '', status: 204 });
+    it('writes no body for a HEAD request or a status without one, which a server may refuse, ending the parts of the page', async () => {
+      const cancel = vi.fn(() => Promise.reject(new Error('cancelled')));
+      render.mockImplementation(async url => ({
+        html: '<p></p>',
+        ...(url === '/parts' && { stream: new ReadableStream({ cancel }) }),
+        ...(url === '/refused' && { headers: { Trailer: 'X-A' } }),
+        ...(/^\/\d/.test(url) && { status: Number(url.slice(1)) })
+      }));
       const port = await listen(await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' }), { rejectNonStandardBodyWrites: true });
+      const ask = async (path: string, method: string) => {
+        const answer = await fetch(`http://localhost:${port}${path}`, { method });
+        return [answer.status, answer.headers.get('content-type'), await answer.text()];
+      };
 
-      await expect(fetch(`http://localhost:${port}/`)).rejects.toThrow();
+      const type = 'text/html; charset=utf-8';
+      expect(await ask('/whole', 'HEAD')).toEqual([200, type, '']);
+      expect(await ask('/204', 'GET')).toEqual([204, type, '']);
+      expect(await ask('/304', 'GET')).toEqual([304, type, '']);
+      expect(await ask('/parts', 'HEAD')).toEqual([200, type, '']);
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(console.error).not.toHaveBeenCalled();
+      expect(await ask('/refused', 'HEAD')).toEqual([500, type, '']);
       expect(console.error).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the answer to the code around the handler when it sent one while the page rendered', async () => {
+      const handler = await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' });
+      const handled = new Array<Promise<void>>();
+      const port = await listen(async (request, response) => {
+        render.mockImplementation(async () => {
+          response.writeHead(503).end('late');
+          return { html: '<p></p>' };
+        });
+        handled.push(handler(request, response));
+      });
+
+      const answer = await fetch(`http://localhost:${port}/`);
+      expect([answer.status, await answer.text()]).toEqual([503, 'late']);
+      await expect(handled[0]).resolves.toBeUndefined();
+      expect(console.error).not.toHaveBeenCalled();
     });
 
     it('aborts the page of a visitor leaving, answering and reporting nothing', async () => {
@@ -539,7 +576,7 @@ describe('createRequestHandler()', () => {
       expect((await ask('/escape')).body).toContain('<p>/escape</p>');
       expect((await ask('/gone')).body).toContain('<p>/gone</p>');
       expect(await ask('/bad')).toMatchObject({ status: 500, body: '<html><body><app-root></app-root></body></html>' });
-      expect(console.error).toHaveBeenCalledWith(expect.objectContaining({ code: 'ERR_INVALID_CHAR' }));
+      expect(console.error).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ code: 'ERR_INVALID_CHAR' }));
     });
   });
 
@@ -670,8 +707,8 @@ describe('createRequestHandler()', () => {
 
       expect((await ask('/it/')).status).toBe(200);
       expect(workers.started).toHaveLength(3);
-      expect(console.error).toHaveBeenNthCalledWith(1, expect.objectContaining({ message: expect.stringContaining('boom') }));
-      expect(console.error).toHaveBeenNthCalledWith(2, expect.objectContaining({ message: 'The worker rendering dist/it/server/entry-server.js stopped' }));
+      expect(console.error).toHaveBeenNthCalledWith(1, expect.any(String), '/it/fail', expect.objectContaining({ message: expect.stringContaining('boom') }));
+      expect(console.error).toHaveBeenNthCalledWith(2, expect.any(String), '/it/stop', expect.objectContaining({ message: 'The worker rendering dist/it/server/entry-server.js stopped' }));
     });
 
     it('goes on with the worker after an error in a timer of a component', async () => {
@@ -707,7 +744,7 @@ describe('createRequestHandler()', () => {
       const ask = await start(createFiles({ 'it/server/entry-server.js': 'export const other = 1;' }));
 
       expect((await ask('/it/')).status).toBe(500);
-      expect(console.error).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('dist/it/server/entry-server.js does not export render(url)') }));
+      expect(console.error).toHaveBeenCalledWith(expect.any(String), '/it/', expect.objectContaining({ message: expect.stringContaining('dist/it/server/entry-server.js does not export render(url)') }));
     });
 
     it('aborts the page of a visitor leaving, reporting nothing, and goes on with the others', async () => {

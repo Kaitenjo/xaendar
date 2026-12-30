@@ -1,9 +1,10 @@
-import type { ServerResponse } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate } from '../../utils/rendered-page/rendered-page.util';
 import { getTextDirection } from '../../utils/text-direction/text-direction.util';
+import { toSameOriginPath } from '../../utils/url/url.util';
 import type { PageTarget } from '../types/destination.type';
 
 /**
@@ -14,7 +15,8 @@ export const OUTLET = '<!--xd-ssr-->';
 /**
  * Answers a page, and the page of a failure when its document cannot be written (structured data JSON cannot hold, a number given
  * as the text of a meta) or when Node refuses its status or a header: a status out of range, a `Location` holding a line break, a
- * header `prerendered.json` holds.
+ * header `prerendered.json` holds. Does nothing once the code around the handler has answered while the page rendered, as a time
+ * limit of its own does: Node would throw for headers sent twice.
  *
  * @param response - The response.
  * @param target - How the page is answered.
@@ -23,16 +25,14 @@ export const OUTLET = '<!--xd-ssr-->';
  * @param document - The document of a page `xd prerender` wrote, sent as it is.
  */
 export function answerPage(response: ServerResponse, target: PageTarget, page: RenderedPage, fallback: string, document?: string): void {
+  if (response.headersSent) {
+    return;
+  }
+
   try {
     sendPage(response, target, page, document);
   } catch (error) {
-    console.error(error);
-    // A server made with `rejectNonStandardBodyWrites` refuses the body of a 204 or of a HEAD request, whose headers are sent
-    if (response.headersSent) {
-      response.destroy();
-      return;
-    }
-
+    reportFailedPage(response.req, error);
     // The status refused left its reason phrase on the response, and the headers before the refused one, which the 500 would be sent with
     response.statusMessage = '';
     response.getHeaderNames().forEach(name => response.removeHeader(name));
@@ -52,10 +52,23 @@ export function createFailedPage({ locale }: PageTarget, html: string): Rendered
 }
 
 /**
+ * Writes on the console why a page failed, with its path: the error alone may not tell which page threw it, or ran out of time.
+ * Its query string is left out, as it may hold what only its visitor knows.
+ *
+ * @param request - The request of the page.
+ * @param error - What failed.
+ */
+export function reportFailedPage(request: IncomingMessage, error: unknown): void {
+  // The path apart from the message, where the console would read its `%c3` as a format, and lose the error
+  console.error('@xaendar/common: the page %s failed, answered with a 500:', toSameOriginPath(request.url!).replace(/\?.*/, ''), error);
+}
+
+/**
  * Sends a page, with the headers its routes give: a redirect with its status and its `Location`, any other page with its status,
  * 200 by default, its HTML in place of the outlet of the template and its head in place of the one of the template, or the document
  * `xd prerender` wrote. The parts of a page `renderToStream` renders follow it. The document is made before the headers are sent, so
- * that an error it throws leaves the response to the page of a failure.
+ * that an error it throws leaves the response to the page of a failure. No body follows the headers for a `HEAD` request or a
+ * status without one (204, 304): Node drops it, or throws on a server made with `rejectNonStandardBodyWrites`.
  *
  * @param response - The response.
  * @param target - How the page is answered.
@@ -70,7 +83,15 @@ function sendPage(response: ServerResponse, { template, vary }: PageTarget, page
   }
 
   const body = document ?? (page.stream ? streamPageTemplate(template, OUTLET, page) : fillPageTemplate(template, OUTLET, page));
-  response.writeHead(page.status ?? 200, { ...headersBut(page, 'content-type'), ...varying, 'Content-Type': 'text/html; charset=utf-8' });
+  const status = page.status ?? 200;
+  response.writeHead(status, { ...headersBut(page, 'content-type'), ...varying, 'Content-Type': 'text/html; charset=utf-8' });
+  if (response.req.method === 'HEAD' || status < 200 || status === 204 || status === 304) {
+    response.end();
+    // Its parts are rendered for nobody
+    typeof body === 'string' || body.cancel().catch(() => undefined);
+    return;
+  }
+
   if (typeof body === 'string') {
     response.end(body);
     return;
