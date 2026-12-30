@@ -4,14 +4,25 @@ import { LanguageClient, type LanguageClientOptions, type ServerOptions, Transpo
 import { TEMPLATE_LANGUAGE } from './constants/template-language.const';
 import { registerHtmlFeatures } from './html-features/html-features';
 import { registerTagClosing } from './tag-closing/tag-closing';
+import { onceXaendarIsUsed } from './xaendar-files/xaendar-files';
 
 /**
- * The client of the Xaendar language server, while the extension is active.
+ * The client of the Xaendar language server, once it has started.
  */
 let client: LanguageClient | null = null;
 
 /**
- * Gives the templates the features of HTML, then starts the Xaendar language server, as a separate process, and its client.
+ * Gives the templates the features of HTML, and starts the language server once the workspace uses Xaendar: in the other
+ * projects its process, more than 150 MB, would have nothing to do.
+ *
+ * @param context - The context of the extension.
+ */
+export function activate(context: ExtensionContext): void {
+  context.subscriptions.push(registerHtmlFeatures(), registerTagClosing(), onceXaendarIsUsed(() => startServer(context)));
+}
+
+/**
+ * Starts the Xaendar language server, as a separate process, and its client.
  *
  * The client serves the templates of the components and the stylesheets, and synchronizes with the server the TypeScript files of the
  * components, so that the templates see their unsaved changes. The server asks the client to watch the files and the
@@ -19,9 +30,7 @@ let client: LanguageClient | null = null;
  *
  * @param context - The context of the extension.
  */
-export function activate(context: ExtensionContext): void {
-  context.subscriptions.push(registerHtmlFeatures(), registerTagClosing());
-
+function startServer(context: ExtensionContext): void {
   const serverModule = context.asAbsolutePath(join('server', 'server.cjs'));
 
   const serverOptions: ServerOptions = {

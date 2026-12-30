@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "The extension starts its language server only where Xaendar is used: a window open on another project no longer pays a process of about 175 MB as soon as a TypeScript, HTML or CSS file is opened.",
+  "it": "L'estensione avvia il suo language server solo dove si usa Xaendar: una finestra aperta su un altro progetto non paga più un processo di circa 175 MB appena si apre un file TypeScript, HTML o CSS."
+}

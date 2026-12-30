@@ -7,7 +7,8 @@ import { TEMPLATE_LANGUAGE } from './constants/template-language.const';
 const mocks = vi.hoisted(() => ({
   start: vi.fn(),
   stop: vi.fn(),
-  LanguageClient: vi.fn()
+  LanguageClient: vi.fn(),
+  onceXaendarIsUsed: vi.fn()
 }));
 
 vi.mock('vscode-languageclient/node', () => ({
@@ -19,6 +20,7 @@ vi.mock('vscode-languageclient/node', () => ({
 
 vi.mock('./html-features/html-features', () => ({ registerHtmlFeatures: () => 'html features' }));
 vi.mock('./tag-closing/tag-closing', () => ({ registerTagClosing: () => 'tag closing' }));
+vi.mock('./xaendar-files/xaendar-files', () => ({ onceXaendarIsUsed: mocks.onceXaendarIsUsed }));
 
 const context = { asAbsolutePath: (path: string) => `/extension/${path.replace(/\\/g, '/')}`, subscriptions: [] } as unknown as ExtensionContext;
 
@@ -27,6 +29,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   context.subscriptions.length = 0;
   mocks.stop.mockResolvedValue(undefined);
+  mocks.onceXaendarIsUsed.mockImplementation((start: () => void) => {
+    start();
+    return 'waiting';
+  });
 });
 
 describe('extension', () => {
@@ -50,12 +56,22 @@ describe('extension', () => {
     expect(mocks.start).toHaveBeenCalled();
   });
 
+  it('starts no server, and stops none, while the workspace does not use Xaendar', async () => {
+    mocks.onceXaendarIsUsed.mockImplementation(() => 'waiting');
+    const { activate, deactivate } = await import('./extension');
+
+    activate(context);
+
+    expect(mocks.LanguageClient).not.toHaveBeenCalled();
+    expect(deactivate()).toBeUndefined();
+  });
+
   it('gives the templates the features of HTML', async () => {
     const { activate } = await import('./extension');
 
     activate(context);
 
-    expect(context.subscriptions).toEqual(['html features', 'tag closing']);
+    expect(context.subscriptions).toEqual(['html features', 'tag closing', 'waiting']);
   });
 
   it('declares the language of the templates, formatted by the extension, and changes no setting of HTML', () => {
