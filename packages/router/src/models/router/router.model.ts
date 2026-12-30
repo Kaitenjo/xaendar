@@ -1914,7 +1914,8 @@ export class Router {
    * `goTo`); anything else, the top of the page (or the named anchor the browser finds); nothing with
    * `scroll: 'preserve'`. The page is announced when the path changed, or an error
    * page was shown or left: by its title when the routes give one or the page changed it, else by its path. When it
-   * showed nothing, the URL goes back to the one of the page shown.
+   * showed nothing, the URL goes back to the one of the page shown. What it throws (a lazy route that cannot load) is
+   * reported when no promise of `navigate` nor of a navigation issued again tells it.
    *
    * N.B. In the handler: once the handlers of a navigation settle, `event.scroll()` throws. For a move in the history,
    * in the next task: WebKit makes its entry the current one only once the handlers ran, and until then the document is
@@ -1938,6 +1939,13 @@ export class Router {
     const isShown = (): boolean => !event.signal.aborted && !this._isAstray();
     try {
       await commit();
+    } catch (error) {
+      if (!(event.info instanceof Ticket || event.info instanceof Passed)) {
+        // a link, a move in the history: no promise tells it, and the browser reports nothing of a navigation intercepted
+        reportError(error);
+      }
+
+      throw error;
     } finally {
       if (!isShown()) {
         // failed rather than superseded, only `refresh()` may have begun since, which shows no other URL

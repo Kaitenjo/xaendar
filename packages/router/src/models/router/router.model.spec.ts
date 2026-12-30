@@ -41,6 +41,7 @@ async function start(path = '/', routes: readonly Route[] = ROUTES, state?: unkn
 beforeAll(() => loadSignals());
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   disposeProviders(document);
   resetRoot();
   delete (globalThis as { navigation?: unknown }).navigation;
@@ -450,6 +451,17 @@ describe('Router', () => {
       const router = await start('/', [{ path: 'broken', load: () => Promise.reject(error) }]);
       await expect(router.navigate('/broken')).rejects.toBe(error);
       expect(router.path()).toBe('/');
+    });
+
+    it('reports the error of the loading of the route of a link, which no promise tells, not the one of navigate()', async () => {
+      const error = new Error('offline');
+      const reported = vi.fn();
+      vi.stubGlobal('reportError', reported);
+      const router = await start('/', [{ path: 'broken', load: () => Promise.reject(error) }]);
+      await expect(router.navigate('/broken')).rejects.toBe(error);
+      expect(reported).not.toHaveBeenCalled();
+      await expect(navigation.navigate(`${ORIGIN}/broken`).finished).rejects.toBe(error);
+      expect(reported.mock.calls).toEqual([[error]]);
     });
 
     describe('whose page is never shown', () => {

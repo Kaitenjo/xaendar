@@ -357,6 +357,8 @@ export function guarded(Base: typeof Router): typeof Router {
     protected _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, pending: PendingNavigation): void {
       const { signal } = controller;
       const end = (): void => this._end(pending);
+      // nothing else tells the error of a navigation without ticket, the one of a link
+      const fail = (error: unknown): void => ticket ? ticket.fail(error) : reportError(error);
       signal.addEventListener('abort', () => {
         ticket?.settle('cancelled');
         end();
@@ -399,8 +401,7 @@ export function guarded(Base: typeof Router): typeof Router {
               if (isCancellation(error)) {
                 ticket?.settle('cancelled');
               } else {
-                // the browser reports the error of a navigation no ticket waits for
-                ticket?.fail(error);
+                fail(error);
               }
             }
           ).finally(end);
@@ -412,11 +413,7 @@ export function guarded(Base: typeof Router): typeof Router {
 
           this._pending = undefined;
           this._stay();
-          if (ticket) {
-            ticket.fail(error);
-          } else {
-            reportError(error);
-          }
+          fail(error);
         }
       );
     }
@@ -449,7 +446,11 @@ export function guarded(Base: typeof Router): typeof Router {
         } else if (result.external) {
           this._load(result.url.href, true);
         } else if (result.redirected) {
-          finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) })).catch(ignore);
+          finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) })).catch((error: unknown) => {
+            if (!isCancellation(error)) {
+              reportError(error);
+            }
+          });
         } else {
           await this._commit(url, data, force, signal, result, transition);
         }

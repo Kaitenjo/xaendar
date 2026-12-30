@@ -520,14 +520,52 @@ describe('Router guards', () => {
       expect(router.path()).toBe('/');
     });
 
-    it('rejects with the error of the loading of a route guarded, and lets the browser report it for a link', async () => {
+    it('rejects with the error of the loading of a route guarded, and reports it once for a link', async () => {
       const error = new Error('offline');
-      const routes: Route[] = [{ path: '', component: HomePage }, { path: 'broken', load: () => Promise.reject(error), canActivate: [async () => true] }];
-      const router = await start(routes);
-      await expect(router.navigate('/broken')).rejects.toBe(error);
-      follow('/broken');
+      const reported = vi.fn();
+      vi.stubGlobal('reportError', reported);
+      const load = (): Promise<never> => Promise.reject(error);
+      const router = await start([
+        { path: '', component: HomePage },
+        { path: 'later', load, canActivate: [async () => true] },
+        { path: 'now', load, canActivate: [() => true] }
+      ]);
+      for (const [index, path] of ['/later', '/now'].entries()) {
+        await expect(router.navigate(path)).rejects.toBe(error);
+        await flush();
+        expect(reported).toHaveBeenCalledTimes(index);
+        follow(path);
+        await flush();
+        expect(reported.mock.calls).toEqual(Array(index + 1).fill([error]));
+        expect(router.path()).toBe('/');
+      }
+    });
+
+    it('reports the error of the loading of the route a move in the history is redirected to, never its supersession', async () => {
+      const error = new Error('offline');
+      const reported = vi.fn();
+      vi.stubGlobal('reportError', reported);
+      let signed = true;
+      const loading = deferred<CustomElementConstructor>();
+      const load = vi.fn(() => loading.promise);
+      const router = await start([
+        { path: '', component: HomePage, canActivate: [() => signed || '/login'] },
+        { path: 'login', load },
+        { path: 'users', component: UserPage }
+      ]);
+      await router.navigate('/users');
+      signed = false;
+      void navigation.traverse(0).finished.catch(() => undefined);
       await flush();
-      expect(router.path()).toBe('/');
+      await router.navigate('/users?a=1');
+      loading.reject(error);
+      await flush();
+      expect(reported).not.toHaveBeenCalled();
+      load.mockRejectedValue(error);
+      void navigation.traverse(0).finished.catch(() => undefined);
+      await flush();
+      expect(reported.mock.calls).toEqual([[error]]);
+      expect(router.path()).toBe('/users');
     });
   });
 
