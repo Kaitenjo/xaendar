@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["types", "core", "reactivity"],
+  "en": "The editor and the errors of TypeScript name the types `Signal`, `Function`, `VoidFunction`, `ClassDecorator`, `MethodDecorator` and `ElementEventMap` as they are imported, no longer `Signal_2`, `Function_2`…",
+  "it": "L'editor e gli errori di TypeScript chiamano i tipi `Signal`, `Function`, `VoidFunction`, `ClassDecorator`, `MethodDecorator` ed `ElementEventMap` come si importano, non più `Signal_2`, `Function_2`…"
+}

@@ -144,6 +144,10 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           }
         }
 
+        for (const filePath of dts) {
+          restoreExportedNames(filePath);
+        }
+
         if (options?.ambientDeclarations) {
           const file = basename(options.ambientDeclarations);
           copyFileSync(resolve(dirName, options.ambientDeclarations), join(distDir, file));
@@ -375,6 +379,103 @@ function importFromEntryPoint(mainPath: string, secondaryPath: string, specifier
 
   const names = Array.from(new Set(copies.map(declaration => declaration.name))).join(', ');
   writeFileSync(mainPath, removeUnreferencedDeclarations(mainPath, `import { ${names} } from '${specifier}';\n${result}`));
+}
+
+/**
+ * Gives back their name to the declarations the bundler renamed because a global one has it too (`Function_2`, exported as
+ * `Function`): the editor and the errors of TypeScript show the name a type is declared with, not the one it is exported with.
+ * What names the global one in the same file names it through `globalThis`: `globalThis.Signal.State` for the `Signal` of
+ * `reactivity`, which would hide it.
+ *
+ * @param filePath Path of the declaration file.
+ */
+function restoreExportedNames(filePath: string): void {
+  const content = readFileSync(filePath, 'utf-8');
+  const source = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, true);
+  const statements = Map.groupBy(source.statements, statement => nameOf(statement));
+  const names = new Map<string, string>();
+  const globals = new Set<string>();
+  const edits = new Array<{ start: number; end: number; text: string }>();
+  for (const statement of source.statements) {
+    const renamed = readRenamedExport(statement);
+    const declarations = renamed && statements.get(renamed.name);
+    // Where an import or a type parameter has the name too, a reference may not be to the global one
+    if (!declarations || statements.has(renamed.exportedName) || isLocalName(source, renamed.exportedName)) {
+      continue;
+    }
+
+    names.set(renamed.name, renamed.exportedName);
+    globals.add(renamed.exportedName);
+    edits.push({ start: statement.getFullStart(), end: statement.getEnd(), text: '' });
+    for (const declaration of declarations) {
+      edits.push({ start: declaration.getStart(source), end: declaration.getStart(source), text: 'export ' });
+    }
+  }
+
+  if (!names.size) {
+    return;
+  }
+
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && !ts.isExportSpecifier(node.parent)) {
+      const name = names.get(node.text) ?? (globals.has(node.text) && isReference(node) ? `globalThis.${node.text}` : undefined);
+      if (name) {
+        edits.push({ start: node.getStart(source), end: node.getEnd(), text: name });
+      }
+    }
+
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+
+  // Written from the last one, so that the positions of the previous ones stay valid
+  edits.sort((first, second) => second.start - first.start);
+  let result = content;
+  for (const { start, end, text } of edits) {
+    result = result.slice(0, start) + text + result.slice(end);
+  }
+
+  writeFileSync(filePath, result);
+}
+
+/**
+ * Whether an import or a type parameter of a declaration file has a name.
+ *
+ * @param node The declaration file, or one of its nodes.
+ * @param name The name.
+ * @returns `true` if one has it.
+ */
+function isLocalName(node: ts.Node, name: string): boolean {
+  return (ts.isImportSpecifier(node) || ts.isTypeParameterDeclaration(node)) && node.name.text === name
+    || !!ts.forEachChild(node, child => isLocalName(child, name));
+}
+
+/**
+ * Whether an identifier refers to a type, a value or a namespace, and is not the name of a member or of a parameter.
+ *
+ * @param identifier The identifier, in a declaration file.
+ * @returns `true` for the `Signal` of `Signal`, `Signal.State`, `typeof Signal` and `extends Signal`.
+ */
+function isReference(identifier: ts.Identifier): boolean {
+  const { parent } = identifier;
+  return ts.isTypeReferenceNode(parent) || ts.isTypeQueryNode(parent) || ts.isExpressionWithTypeArguments(parent)
+    || ts.isQualifiedName(parent) && parent.left === identifier;
+}
+
+/**
+ * Reads the export of a declaration the bundler renamed: `export { Function_2 as Function }`.
+ *
+ * @param statement A top-level statement of a declaration file.
+ * @returns The name of the declaration and the one it is exported with, or `undefined` for any other statement.
+ */
+function readRenamedExport(statement: ts.Statement): { name: string; exportedName: string } | undefined {
+  if (!ts.isExportDeclaration(statement) || statement.moduleSpecifier || !statement.exportClause || !ts.isNamedExports(statement.exportClause) || statement.exportClause.elements.length !== 1) {
+    return undefined;
+  }
+
+  const [{ name: { text: exportedName }, propertyName }] = statement.exportClause.elements;
+  const name = propertyName?.text;
+  return name && /^_\d+$/.test(name.slice(exportedName.length)) && name.startsWith(exportedName) ? { name, exportedName } : undefined;
 }
 
 /**
