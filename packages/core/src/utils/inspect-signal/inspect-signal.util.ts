@@ -15,29 +15,34 @@ let kinds: ReadonlyMap<object | null, SignalKind> | undefined;
  * Tells what created a signal, without reading it nor calling a function that is none.
  *
  * @param value - Any value.
- * @returns The kind of the signal, `undefined` when the value is not a signal.
+ * @returns The kind of the signal, `undefined` when the value is not a signal, or is a proxy refusing to be read.
  */
 export function getSignalKind(value: unknown): SignalKind | undefined {
-  if (typeof value === 'function') {
-    if (MODEL_SIGNAL_INSTANCE_SYMBOL in value) {
-      return 'model';
+  try {
+    if (typeof value === 'function') {
+      if (MODEL_SIGNAL_INSTANCE_SYMBOL in value) {
+        return 'model';
+      }
+
+      if (INPUT_SIGNAL_INSTANCE_SYMBOL in value) {
+        return 'input';
+      }
+
+      kinds ??= new Map<object | null, SignalKind>([
+        [Object.getPrototypeOf(signal(0)), 'signal'],
+        [Object.getPrototypeOf(computed(signal(0))), 'computed'],
+        [Object.getPrototypeOf(writableComputed(signal(0))), 'writable'],
+        [Object.getPrototypeOf(asQuerySignal(signal(0))), 'query'],
+        [RESOURCE_PROTOTYPE, 'resource']
+      ]);
+      return kinds.get(Object.getPrototypeOf(value));
     }
 
-    if (INPUT_SIGNAL_INSTANCE_SYMBOL in value) {
-      return 'input';
-    }
-
-    kinds ??= new Map<object | null, SignalKind>([
-      [Object.getPrototypeOf(signal(0)), 'signal'],
-      [Object.getPrototypeOf(computed(signal(0))), 'computed'],
-      [Object.getPrototypeOf(writableComputed(signal(0))), 'writable'],
-      [Object.getPrototypeOf(asQuerySignal(signal(0))), 'query'],
-      [RESOURCE_PROTOTYPE, 'resource']
-    ]);
-    return kinds.get(Object.getPrototypeOf(value));
+    return value instanceof Signal.State ? 'state' : value instanceof Signal.Computed ? 'derived' : undefined;
+  } catch {
+    // A revoked proxy does not even give its prototype
+    return undefined;
   }
-
-  return value instanceof Signal.State ? 'state' : value instanceof Signal.Computed ? 'derived' : undefined;
 }
 
 /**

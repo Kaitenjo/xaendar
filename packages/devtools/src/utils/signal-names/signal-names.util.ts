@@ -1,4 +1,5 @@
 import type { CoreRuntime } from '../../types/runtime.type';
+import { classNameOf } from '../class-name/class-name.util';
 
 /**
  * The names of the signals of the application and the owners of its effects, which neither knows of itself: found
@@ -38,8 +39,12 @@ export class SignalNames {
    */
   public addFieldsOf(value: unknown): void {
     if (typeof value === 'object' && value) {
-      const fields = Object.entries(Object.getOwnPropertyDescriptors(value)).map(([name, field]) => [name, field.value as unknown] as const);
-      this.add((Object.getPrototypeOf(value) as object | null)?.constructor.name ?? 'Object', fields);
+      try {
+        const fields = Object.entries(Object.getOwnPropertyDescriptors(value)).map(([name, field]) => [name, field.value as unknown] as const);
+        this.add(classNameOf(value) ?? 'Object', fields);
+      } catch {
+        // A proxy refusing to be read names nothing
+      }
     }
   }
 

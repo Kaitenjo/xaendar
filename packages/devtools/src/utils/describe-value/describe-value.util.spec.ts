@@ -63,7 +63,22 @@ describe('describeValue()', () => {
 
   it('does not fail on an object refusing to be read', () => {
     const refusing = new Proxy({}, { ownKeys: () => { throw new Error('no'); } });
-    expect(describeAt(refusing)).toEqual({ type: 'object', text: '(unreadable)', expandable: false });
+    const { proxy: revoked, revoke } = Proxy.revocable({}, {});
+    revoke();
+    for (const value of [refusing, revoked, signal(revoked)]) {
+      expect(describeAt(value)).toEqual({ type: 'object', text: '(unreadable)', expandable: false });
+      expect(toJson(value)).toBeUndefined();
+    }
+
+    expect(toText({ revoked }, core)).toBe('{ revoked: (unreadable) }');
+    expect(toText(Object.create(Object.create(null) as object), core)).toBe('{}');
+  });
+
+  it('does not write as text what a proxy of a function gives as its name, which would call it', () => {
+    const call = vi.fn();
+    const remote: () => void = new Proxy(call, { get: () => remote });
+    expect(describeAt(remote)).toEqual({ type: 'function', text: 'ƒ ()', expandable: false });
+    expect(call).not.toHaveBeenCalled();
   });
 });
 

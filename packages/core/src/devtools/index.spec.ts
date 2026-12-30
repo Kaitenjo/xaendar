@@ -184,6 +184,15 @@ describe('@xaendar/core/devtools', () => {
     expect([element.count(), element['step'](), derived.get()]).toEqual([5, 6, 8]);
   });
 
+  it('takes a proxy refusing to be read for no signal', () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    const called = Proxy.revocable(() => 1, {});
+    revoke();
+    called.revoke();
+    expect([proxy, called.proxy].map(getSignalKind)).toEqual([undefined, undefined]);
+    expect(isWritableSignal(proxy)).toBe(false);
+  });
+
   it('tells the parent of a component of a model it writes', () => {
     const { element } = createFixture(Counter as never) as unknown as { element: Counter };
     const listener = vi.fn();

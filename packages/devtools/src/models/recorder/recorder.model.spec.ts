@@ -59,6 +59,17 @@ describe('Recorder', () => {
     expect(updates[1].causes).toHaveLength(50);
   });
 
+  it('lets the application write a value that refuses to be read', async () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    const held = new Signal.State<unknown>(0);
+    recorder.start();
+    held.set(proxy);
+    held.set(Object.create(Object.create(null) as object));
+    await flush();
+    expect(updates[0].causes).toEqual([{ name: 'count', previous: '0', next: '(unreadable)' }, { name: 'count', previous: '(unreadable)', next: '{}' }]);
+  });
+
   it('times the runs, the ones each holds apart, and sums what each component cost', async () => {
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now);

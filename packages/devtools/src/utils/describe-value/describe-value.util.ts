@@ -1,5 +1,6 @@
 import type { CoreRuntime } from '../../types/runtime.type';
 import type { ValueEntry, ValueView } from '../../types/value-view.type';
+import { classNameOf } from '../class-name/class-name.util';
 
 /**
  * The longest string shown whole.
@@ -15,6 +16,11 @@ const PREVIEW_MEMBERS = 4;
  * How many members of a value are sent.
  */
 const MAX_ENTRIES = 100;
+
+/**
+ * The line of a value that throws when it is read: a revoked proxy, or one whose handler refuses.
+ */
+const UNREADABLE = '(unreadable)';
 
 /**
  * A member of a value: its name, and what it holds or why it is not read.
@@ -68,7 +74,7 @@ export function describeValue(core: CoreRuntime, value: unknown, path: readonly 
     return { ...view, entries, more: members.length - entries.length };
   } catch {
     // A proxy, or a wrapper of another realm, refusing to be read
-    return { type: 'object', text: '(unreadable)', expandable: false };
+    return { type: 'object', text: UNREADABLE, expandable: false };
   }
 }
 
@@ -157,7 +163,7 @@ function membersOf(value: object): Member[] {
 }
 
 /**
- * Writes a value in one line.
+ * Writes a value in one line, without ever throwing: the recorder calls it in the `set` of the signals of the application.
  *
  * @param value - The value.
  * @param core - The runtime of the application, which tells its signals from its functions.
@@ -165,6 +171,23 @@ function membersOf(value: object): Member[] {
  * @returns The line.
  */
 export function toText(value: unknown, core: CoreRuntime, nested = false): string {
+  try {
+    return writeText(value, core, nested);
+  } catch {
+    return UNREADABLE;
+  }
+}
+
+/**
+ * Writes a value in one line, as {@link toText} does.
+ *
+ * @param value - The value.
+ * @param core - The runtime of the application.
+ * @param nested - Whether an object is its class alone.
+ * @returns The line.
+ * @throws When the value refuses to be read.
+ */
+function writeText(value: unknown, core: CoreRuntime, nested: boolean): string {
   if (core.getSignalKind(value)) {
     return '(signal)';
   }
@@ -173,8 +196,11 @@ export function toText(value: unknown, core: CoreRuntime, nested = false): strin
     case 'string':
       return cut(JSON.stringify(value));
 
-    case 'function':
-      return value.name ? `ƒ ${value.name}()` : 'ƒ ()';
+    case 'function': {
+      // The name a proxy gives may be no text: the one of Comlink calls the worker when it is written
+      const name: unknown = value.name;
+      return typeof name === 'string' ? `ƒ ${name}()` : 'ƒ ()';
+    }
 
     case 'bigint':
       return `${value}n`;
@@ -220,7 +246,7 @@ function objectToText(value: object, core: CoreRuntime, nested: boolean): string
     return value.nodeName;
   }
 
-  const name = (Object.getPrototypeOf(value) as object | null)?.constructor.name;
+  const name = classNameOf(value);
   const prefix = name && name !== 'Object' ? `${name} ` : '';
   if (nested) {
     return prefix ? name! : '{…}';
@@ -249,10 +275,14 @@ function cut(text: string): string {
  * Writes a value as the JSON the panel edits.
  *
  * @param value - The value.
- * @returns The JSON, `undefined` for a value JSON does not hold as it is.
+ * @returns The JSON, `undefined` for a value JSON does not hold as it is, or refusing to be read.
  */
 export function toJson(value: unknown): string | undefined {
-  return isJson(value, 0) ? JSON.stringify(value) : undefined;
+  try {
+    return isJson(value, 0) ? JSON.stringify(value) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

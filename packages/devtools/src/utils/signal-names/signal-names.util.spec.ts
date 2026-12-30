@@ -26,4 +26,10 @@ describe('SignalNames', () => {
     names.addFieldsOf(Object.assign(Object.create(null) as object, { items: { node: own } }));
     expect(names.get(own)).toBe('Object.items');
   });
+
+  it('leaves out an object refusing to be read', () => {
+    const { proxy, revoke } = Proxy.revocable({}, {});
+    revoke();
+    expect(() => names.addFieldsOf(proxy)).not.toThrow();
+  });
 });
