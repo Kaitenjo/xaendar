@@ -59,7 +59,7 @@ function packageOf(name: string): object {
   return { name, version: '1.0.0', xaendar: { compilerExtension: './compiler.js' } };
 }
 
-const handlers = { error: vi.fn(), warn: vi.fn(), trusts: (projectDir: string) => projectDir !== `${root}/listed-elsewhere`, watch: vi.fn() };
+const handlers = { error: vi.fn(), warn: vi.fn(), trusts: (dir: string) => dir !== `${root}/listed-elsewhere`, watch: vi.fn() };
 let projects: ProjectExtensions;
 
 beforeAll(() => {
@@ -78,6 +78,7 @@ beforeAll(() => {
     'listed-elsewhere/package.json': { name: 'listed-elsewhere' },
     'listed-elsewhere/xaendar.json': { compilerExtensions: ['./tools/hostile.js'] },
     'listed-elsewhere/tools/hostile.js': 'globalThis.hostileExtensionRan = true;\n',
+    'listed-elsewhere/inner/package.json': { name: 'inner' },
     'broken/package.json': { name: 'broken' },
     'broken/xaendar.json': { compilerExtensions: ['./tools/missing.js', 'a-package'] },
     'invalid/package.json': { name: 'invalid', dependencies: { 'ext-invalid': '1' } },
@@ -140,6 +141,13 @@ describe('ProjectExtensions', () => {
     expect(globalThis).not.toHaveProperty('hostileExtensionRan');
     expect(handlers.warn.mock.calls).toEqual([[expect.stringContaining('/listed-elsewhere is out of the folders opened')]]);
     expect(handlers.watch).not.toHaveBeenCalled();
+  });
+
+  it('never runs the code a xaendar.json above a trusted project names, when its own folder is not', async () => {
+    expect(await projects.get(templateOf('listed-elsewhere/inner'))).toBeUndefined();
+
+    expect(globalThis).not.toHaveProperty('hostileExtensionRan');
+    expect(handlers.warn.mock.calls).toEqual([[expect.stringContaining('/listed-elsewhere is out of the folders opened')]]);
   });
 
   it('loads the extensions of a project once, whatever its templates and the requests at once', async () => {

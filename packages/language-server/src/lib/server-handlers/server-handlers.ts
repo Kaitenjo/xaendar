@@ -1,6 +1,7 @@
 import { analyzeTemplate, COMPONENT_FILE_SUFFIX, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { lstatSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { basename, dirname, extname, relative, sep } from 'node:path';
+import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
 import { type CodeAction, CodeActionKind, type CodeActionParams, type CompletionItem, type CompletionParams, type Connection, type DefinitionParams, type Diagnostic, DiagnosticSeverity, DiagnosticTag, DidChangeWatchedFilesNotification, type DidChangeWatchedFilesParams, type DocumentFormattingParams, FileChangeType, type FileSystemWatcher, type Hover, type HoverParams, type InitializeParams, type InitializeResult, InsertTextFormat, type LocationLink, MarkupKind, type SemanticTokens, SemanticTokensBuilder, type SemanticTokensParams, type TextDocuments, TextDocumentSyncKind, type TextEdit, WatchKind, type WorkspaceFoldersChangeEvent } from 'vscode-languageserver/node';
@@ -119,7 +120,7 @@ export class XaendarLanguageServer {
   private readonly _projects = new ProjectExtensions({
     error: error => this._logError(error),
     warn: message => this._connection.console.warn(message),
-    trusts: projectDir => this._isOpened(projectDir),
+    trusts: (dir, projectDir) => this._isTrusted(dir, projectDir),
     watch: files => void this._watchExtensionFiles(files)
   });
   /**
@@ -1035,14 +1036,20 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Tells whether the user opened a project: its folder is inside one of the workspace, or holds it (the `src` of a project
-   * opened alone).
+   * Tells whether the code a folder names may run: it is inside a folder opened, or above one (the project whose `src` is
+   * opened alone, the monorepo of a package) with files of the user. The files above may be of others, as in `/tmp`, where
+   * anyone can leave a `xaendar.json`. Windows tells the owner of no file: only the project itself is trusted there.
    *
+   * @param dir - The folder of the project, or the one of its `xaendar.json`.
    * @param projectDir - The folder of the project.
-   * @returns `true` if it is opened; `false` for every project of a client that opened no folder.
+   * @returns `true` if it may; `false` for every folder of a client that opened none.
    */
-  private _isOpened(projectDir: string): boolean {
-    return this._workspaceRoots.some(root => isInside(projectDir, root) || isInside(root, projectDir));
+  private _isTrusted(dir: string, projectDir: string): boolean {
+    if (this._workspaceRoots.some(root => isInside(dir, root))) {
+      return true;
+    }
+
+    return this._workspaceRoots.some(root => isInside(root, dir)) && (process.getuid ? holdsOwnConfig(dir, process.getuid()) : dir === projectDir);
   }
 
   /**
@@ -1121,6 +1128,18 @@ async function isDirectory(path: string): Promise<boolean> {
  */
 function toCurrentAnalysis(document: TextDocument, result: TemplateAnalysisResult | undefined): TemplateAnalysis | undefined {
   return result?.analysis?.source === document.getText() ? result.analysis : undefined;
+}
+
+/**
+ * Tells whether the files of a folder that name code to run, `package.json` and `xaendar.json`, belong to a user. A link
+ * belongs to who made it, whatever it leads to.
+ *
+ * @param dir - The path of the folder.
+ * @param uid - The user.
+ * @returns `true` if the ones it holds do.
+ */
+function holdsOwnConfig(dir: string, uid: number): boolean {
+  return ['package.json', XAENDAR_CONFIG_FILE].every(name => (lstatSync(join(dir, name), { throwIfNoEntry: false })?.uid ?? uid) === uid);
 }
 
 /**

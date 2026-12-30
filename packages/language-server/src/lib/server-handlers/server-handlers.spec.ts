@@ -1,7 +1,7 @@
 import { createRegistry } from '@xaendar/compiler';
 import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -304,12 +304,61 @@ describe('XaendarLanguageServer', () => {
       const { server } = setup();
       server.onInitialize({ workspaceFolders: [{ uri: 'file:///work/app/src', name: 'src' }, { uri: 'file:///libs', name: 'libs' }] } as never);
 
-      const trusted = ['file:///work/app', 'file:///work/app/src/nested', 'file:///libs', 'file:///libs-hostile', 'file:///downloads/app'].map(uri => projects.handlers.trusts(pathOf(uri)));
+      const trusted = ['file:///work/app', 'file:///work/app/src/nested', 'file:///libs', 'file:///libs-hostile', 'file:///downloads/app'].map(uri => projects.handlers.trusts(pathOf(uri), pathOf(uri)));
       expect(trusted).toEqual([true, true, true, false, false]);
       projects.invalidate.mockClear();
       await server.onDidChangeWorkspaceFolders({ added: [{ uri: 'file:///downloads', name: 'downloads' }], removed: [] });
       expect(projects.invalidate).toHaveBeenCalledOnce();
-      expect(projects.handlers.trusts(pathOf('file:///downloads/app'))).toBe(true);
+      expect(projects.handlers.trusts(pathOf('file:///downloads/app'), pathOf('file:///downloads/app'))).toBe(true);
+    });
+
+    describe('the code a folder above the ones opened names', () => {
+      const getuid = Object.getOwnPropertyDescriptor(process, 'getuid');
+      const actAs = (uid: number | undefined) => Object.defineProperty(process, 'getuid', { value: uid === undefined ? undefined : () => uid, configurable: true });
+      let root: string;
+      let owner: number;
+
+      beforeEach(() => {
+        root = mkdtempSync(join(tmpdir(), 'xaendar-server-'));
+        mkdirSync(join(root, 'project/src'), { recursive: true });
+        owner = lstatSync(root).uid;
+      });
+
+      afterEach(() => {
+        if (getuid) {
+          Object.defineProperty(process, 'getuid', getuid);
+        } else {
+          Reflect.deleteProperty(process, 'getuid');
+        }
+
+        rmSync(root, { recursive: true, force: true });
+      });
+
+      const trusts = (opened: string, dir: string, projectDir: string) => {
+        const { server } = setup();
+        server.onInitialize({ workspaceFolders: [{ uri: URI.file(join(root, opened)).toString(), name: 'opened' }] } as never);
+        return projects.handlers.trusts(join(root, dir), join(root, projectDir));
+      };
+
+      it.each(['package.json', 'xaendar.json'])('runs only when its %s belongs to the user, a folder opened asking nothing', name => {
+        writeFileSync(join(root, name), '{}');
+
+        actAs(owner);
+        expect(trusts('project', '', 'project')).toBe(true);
+        actAs(owner + 1);
+        expect(trusts('project', '', 'project')).toBe(false);
+        expect(trusts('', '', '')).toBe(true);
+        // Nothing there names code
+        expect(trusts('project/src', 'project', 'project')).toBe(true);
+      });
+
+      it('runs only for the project itself where no owner is told, as on Windows', () => {
+        writeFileSync(join(root, 'xaendar.json'), '{}');
+
+        actAs(undefined);
+        expect(trusts('project', '', 'project')).toBe(false);
+        expect(trusts('project/src', 'project', 'project')).toBe(true);
+      });
     });
 
     it('keeps the components of a folder removed that another one still open holds, and of the ones open inside a folder removed', async () => {
