@@ -6462,7 +6462,7 @@
         },
         "updates": {
           "title": "A new version",
-          "p1": "The browser looks for a new version when a page is loaded, and every hour in a page left open. It downloads only the files that changed. The page never reloads by itself, since the user may be writing: <code>updateAvailable()</code> becomes <code>true</code>, in every tab, and a button does it when they want.",
+          "p1": "The browser looks for a new version when a page is loaded, and every hour in a page left open. It downloads only the files that changed, and the pages, with the headers the server sends now. The page never reloads by itself, since the user may be writing: <code>updateAvailable()</code> becomes <code>true</code>, in every tab, and a button does it when they want.",
           "p2": "Without that button nothing breaks: the page goes on with its version, whose files stay until the next one, and the next load of the application shows the new one.",
           "p3": "<code>updates.check()</code> looks for a new version now, for a button of the settings; its promise is rejected when the browser could not look, as without the network. <code>registerServiceWorker({ checkEvery: 0 })</code> takes away the check of every hour."
         },
@@ -6494,7 +6494,8 @@
           "li3": "in a project with languages, one service worker for each language built on its own (<code>/it/service-worker.js</code>), and one for all with <code>\"mode\": \"runtime\"</code>: the build writes them.",
           "li4": "the files as the build wrote them: the service worker checks each one, and is not installed when the server answers with something else, such as the page of a login. The version before goes on, and the browser tries again later. For a server that changes the pages on purpose there is <code>\"pages\": \"network\"</code>, for a file written again at each deploy (<code>config.json</code>) <code>exclude</code>.",
           "li5": "the files on the origin of the pages, the only one browsers accept a service worker from: the build stops when the <code>base</code> of Vite, or its <code>renderBuiltUrl</code>, leads to a CDN. A CDN in front of the whole site is fine.",
-          "li6": "no <code>Vary: *</code> on the file of the service worker, which Firefox then refuses: on the other files it does no harm."
+          "li6": "no <code>Vary: *</code> on the file of the service worker, which Firefox then refuses: on the other files it does no harm.",
+          "li7": "a header changed on the server alone, such as a stricter <code>Content-Security-Policy</code>, reaches who has the service worker with the next version, since the files keep the headers they were stored with: release one in which a file of the build changes, a file of <code>public</code> is enough. Each version downloads the pages again, and every file when their <code>Content-Security-Policy</code> or their <code>Cross-Origin-Embedder-Policy</code> changed, since the script of a worker (<code>new Worker()</code>) needs them too. With <code>\"pages\": \"network\"</code> each page comes from the server with its own headers, the files with the ones they were stored with."
         },
         "frameworks": {
           "title": "Without Xaendar",

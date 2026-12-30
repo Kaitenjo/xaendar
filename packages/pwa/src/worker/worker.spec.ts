@@ -55,6 +55,8 @@ let built: Record<string, string>;
 /** What the server answers, by path: nothing is a network failure. */
 let server: Record<string, () => Response>;
 let fetched: string[];
+/** How each request to the server uses the cache of the browser. */
+let cacheModes: (RequestCache | undefined)[];
 let preload: string[];
 let languages: string[];
 /** The pages open with a worker, and the workers they started. */
@@ -83,7 +85,8 @@ function start(run: (scope: WorkerScope) => void, folder = '/', hasPreload = tru
     },
     clients: { claim: vi.fn(async () => undefined), matchAll: async () => clients },
     skipWaiting: vi.fn(async () => undefined),
-    fetch: async (request: Request | string) => {
+    fetch: async (request: Request | string, options?: RequestInit) => {
+      cacheModes.push(options?.cache);
       const { pathname } = new URL(typeof request === 'string' ? request : request.url);
       fetched.push(pathname);
       const answer = server[pathname];
@@ -148,6 +151,7 @@ const read = async (answer: Promise<Response> | undefined) => (await answer)?.te
 beforeEach(() => {
   caches = new FakeCaches();
   fetched = [];
+  cacheModes = [];
   preload = [];
   languages = ['fr', 'it-IT'];
   clients = [];
@@ -320,6 +324,36 @@ describe('runServiceWorker', () => {
     expect(worker.ask('/orders/3')).toBeUndefined();
   });
 
+  it('downloads each page again, whole, for the headers the server sends now', async () => {
+    publish('/about.html', 'about', 'text/html');
+    const files = ['./', 'about.html', 'logo.svg'];
+    await release('1', { files });
+    fetched = [];
+    cacheModes = [];
+    server['/'] = () => new Response('page', { headers: { 'x-frame-options': 'DENY' } });
+    const worker = await release('2', { files });
+    expect([fetched.sort(), cacheModes]).toEqual([['/', '/about.html'], ['reload', 'reload']]);
+    expect((await worker.ask('/', { mode: 'navigate' }))?.headers.get('x-frame-options')).toBe('DENY');
+    publish('/logo.svg', 'logo2', 'image/svg+xml');
+    cacheModes = [];
+    await release('3', { files: ['logo.svg'] });
+    expect(cacheModes).toEqual(['no-cache']);
+  });
+
+  it('downloads every file again, whole, when the policies of a page changed: the script of a worker needs them too', async () => {
+    const policy = { 'content-security-policy': 'script-src \'self\'' };
+    server['/'] = () => new Response('page', { headers: policy });
+    await release('1');
+    fetched = [];
+    await release('2');
+    expect(fetched).toEqual(['/']);
+    server['/'] = () => new Response('page', { headers: { ...policy, 'cross-origin-embedder-policy': 'require-corp' } });
+    fetched = [];
+    cacheModes = [];
+    await release('3');
+    expect([fetched, cacheModes]).toEqual([['/', '/assets/main.js', '/logo.svg'], ['reload', 'reload', 'reload']]);
+  });
+
   it('downloads a file unchanged which the browser removed', async () => {
     await release('1');
     caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}/logo.svg`);
@@ -335,7 +369,7 @@ describe('runServiceWorker', () => {
     await release('1').finally(() => json.mockRestore());
     fetched = [];
     await release('2');
-    expect(fetched).toEqual([]);
+    expect(fetched).toEqual(['/']);
   });
 
   it('starts again after an installation interrupted', async () => {
@@ -352,7 +386,7 @@ describe('runServiceWorker', () => {
     expect(await read(first.ask('/assets/main.js'))).toBe('main');
     fetched = [];
     const third = await release('3');
-    expect(fetched).toEqual(['/assets/main.js']);
+    expect(fetched).toEqual(['/', '/assets/main.js']);
     expect(await caches.keys()).toEqual(['pwa|/|1', 'pwa|/|3']);
     delete server['/assets/old.js'];
     expect(await read(third.ask('/assets/old.js'))).toBe('old');

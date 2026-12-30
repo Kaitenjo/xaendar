@@ -25,6 +25,17 @@ const OLDER_PAGES = 'pwa-older-pages';
 const MATCH: CacheQueryOptions = { ignoreVary: true };
 
 /**
+ * The URL of a page of the build: the `index.html` of a folder, or a page of its own.
+ */
+const PAGE = /(?:\/|\.html)$/;
+
+/**
+ * The headers of a page the script of its workers (`new Worker()`) comes with too: a browser blocks one without the
+ * `Cross-Origin-Embedder-Policy` of the page, and runs it under its own `Content-Security-Policy`.
+ */
+const POLICIES = ['content-security-policy', 'cross-origin-embedder-policy'];
+
+/**
  * A version stored whole.
  */
 type StoredVersion = {
@@ -206,7 +217,8 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       && (folder !== base || (destination !== '' && url.lastIndexOf('/') < base.length))));
 
   /**
-   * Stores the files of this version: the ones the version before it has are copied, the others downloaded.
+   * Stores the files of this version: the ones the version before it has are copied, the others downloaded. The pages always are, since
+   * the headers they come with may change when their content does not, and every file is when the ones of {@link POLICIES} did.
    */
   const install = async (): Promise<void> => {
     // What an installation interrupted left, or this very version before the one a release took back
@@ -214,10 +226,18 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     const previous = await findPrevious();
     const known: Partial<Record<string, string>> = await previous?.list.json() ?? {};
     const cache = await caches.open(name);
+    const entries = Array.from(files);
     try {
-      await Promise.all(Array.from(files, async ([url, hash]) => {
-        const copy = known[url] === hash ? await previous?.cache.match(url, MATCH) : undefined;
-        await cache.put(url, copy ?? await download(scope, url, hash));
+      const changes = await Promise.all(entries.filter(([url]) => PAGE.test(url)).map(async ([url, hash]) => {
+        const before = await previous?.cache.match(url, MATCH);
+        const page = await download(scope, url, hash, 'reload');
+        await cache.put(url, page);
+        return !!before && POLICIES.some(policy => before.headers.get(policy) !== page.headers.get(policy));
+      }));
+      const hasNewPolicies = changes.includes(true);
+      await Promise.all(entries.filter(([url]) => !PAGE.test(url)).map(async ([url, hash]) => {
+        const copy = known[url] === hash && !hasNewPolicies ? await previous?.cache.match(url, MATCH) : undefined;
+        await cache.put(url, copy ?? await download(scope, url, hash, hasNewPolicies ? 'reload' : 'no-cache'));
       }));
       // Response.json() is missing in Safari 16
       await cache.put(listUrl, new Response(JSON.stringify(Object.fromEntries(files))));
@@ -404,12 +424,14 @@ function cachePrefix(base: string): string {
  * @param scope - The global scope of the worker.
  * @param url - The URL of the file.
  * @param hash - The hash of its content in the build.
+ * @param mode - `no-cache`, for the content of now, or `reload` for the headers of now too: a browser keeps some of the ones it has when
+ *   the server answers 304, and some servers send few of them with it.
  * @returns The answer, to be stored.
  * @throws When the server does not answer with that very file, so that the version is not installed: the browser tries again later,
  *   and the one before it goes on.
  */
-async function download(scope: WorkerScope, url: string, hash: string): Promise<Response> {
-  const response = await scope.fetch(url, { cache: 'no-cache' });
+async function download(scope: WorkerScope, url: string, hash: string, mode: 'no-cache' | 'reload'): Promise<Response> {
+  const response = await scope.fetch(url, { cache: mode });
   if (!response.ok) {
     throw new Error(`Cannot store ${url}: the server answered ${response.status}.`);
   }

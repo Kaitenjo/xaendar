@@ -6462,7 +6462,7 @@
         },
         "updates": {
           "title": "Una nuova versione",
-          "p1": "Il browser cerca una nuova versione al caricamento di una pagina, e ogni ora in una pagina lasciata aperta. Scarica solo i file cambiati. La pagina non si ricarica mai da sola, perché chi la usa può essere nel mezzo di un testo: <code>updateAvailable()</code> diventa <code>true</code>, in ogni scheda, e un pulsante la ricarica al momento giusto.",
+          "p1": "Il browser cerca una nuova versione al caricamento di una pagina, e ogni ora in una pagina lasciata aperta. Scarica solo i file cambiati, e le pagine, con gli header che il server manda in quel momento. La pagina non si ricarica mai da sola, perché chi la usa può essere nel mezzo di un testo: <code>updateAvailable()</code> diventa <code>true</code>, in ogni scheda, e un pulsante la ricarica al momento giusto.",
           "p2": "Senza quel pulsante non si rompe niente: la pagina continua con la sua versione, i cui file restano fino a quella successiva, e il prossimo caricamento dell’applicazione mostra quella nuova.",
           "p3": "<code>updates.check()</code> cerca subito una nuova versione, per un pulsante delle impostazioni; la sua promise viene rifiutata se il browser non è riuscito a cercarla, come senza rete. <code>registerServiceWorker({ checkEvery: 0 })</code> toglie il controllo di ogni ora."
         },
@@ -6494,7 +6494,8 @@
           "li3": "in un progetto con più lingue, un service worker per ogni lingua compilata a parte (<code>/it/service-worker.js</code>), e uno per tutte con <code>\"mode\": \"runtime\"</code>: li scrive la build.",
           "li4": "i file così come li ha scritti la build: il service worker li controlla uno per uno, e non si installa se il server risponde con altro, come la pagina di un login. Resta la versione di prima, e il browser riprova più tardi. Per un server che cambia le pagine di proposito c’è <code>\"pages\": \"network\"</code>, per un file riscritto a ogni rilascio (<code>config.json</code>) <code>exclude</code>.",
           "li5": "i file sulla stessa origine delle pagine, l’unica da cui i browser accettano un service worker: la build si ferma quando il <code>base</code> di Vite, o il suo <code>renderBuiltUrl</code>, porta a una CDN. Una CDN davanti a tutto il sito va bene.",
-          "li6": "niente <code>Vary: *</code> sul file del service worker, che altrimenti Firefox rifiuta: sugli altri file non dà problemi."
+          "li6": "niente <code>Vary: *</code> sul file del service worker, che altrimenti Firefox rifiuta: sugli altri file non dà problemi.",
+          "li7": "un header cambiato solo sul server, come una <code>Content-Security-Policy</code> più severa, arriva a chi ha il service worker con la versione successiva, perché i file tengono gli header con cui sono stati salvati: rilasciane una in cui cambia un file della build, ne basta uno di <code>public</code>. Ogni versione scarica di nuovo le pagine, e tutti i file quando è cambiata la loro <code>Content-Security-Policy</code> o la loro <code>Cross-Origin-Embedder-Policy</code>, che servono anche allo script di un worker (<code>new Worker()</code>). Con <code>\"pages\": \"network\"</code> ogni pagina arriva dal server con i suoi header, i file con quelli con cui sono stati salvati."
         },
         "frameworks": {
           "title": "Senza Xaendar",
