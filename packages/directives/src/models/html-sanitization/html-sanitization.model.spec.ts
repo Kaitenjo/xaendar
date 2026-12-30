@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HtmlSanitizerPolicy } from '../../types/html-sanitizer-policy.type';
 import { createAttributePolicy, createNamePolicy } from '../../utils/html-name-policy/html-name-policy.utils';
+import { isLinear } from '../../utils/time-growth/time-growth.testing';
 import { HtmlSanitization } from './html-sanitization.model';
 
 /**
@@ -40,10 +41,10 @@ describe('HtmlSanitization', () => {
   });
 
   it('closes the innermost element before opening one past the deepest nesting, in a time linear in the HTML', () => {
-    const started = process.cpuUsage();
-    const deep = sanitize(`${'<div>'.repeat(80_000)}${'</i>'.repeat(80_000)}<p><button>${'<div>'.repeat(20_000)}`, ['button', 'div', 'p']);
+    const deepen = (depth: number) => sanitize(`${'<div>'.repeat(depth)}${'</i>'.repeat(depth)}<p><button>${'<div>'.repeat(depth / 4)}`, ['button', 'div', 'p']);
+    const deep = deepen(80_000);
 
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(2000);
+    expect(isLinear(deepen, 10_000)).toBe(true);
     expect(deep.startsWith(`${'<div>'.repeat(512)}</div><div></div>`)).toBe(true);
     expect(sanitize(`${'<b>'.repeat(513)}x`, ['b'])).toBe(`${'<b>'.repeat(511)}<b></b><b>x${'</b>'.repeat(512)}`);
   });

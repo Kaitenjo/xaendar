@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../utils/time-growth/time-growth.testing';
 import { HtmlTokenizer } from './html-tokenizer.model';
 
 /**
@@ -41,12 +42,14 @@ describe('HtmlTokenizer', () => {
   });
 
   it('keeps the first attribute of each name of a tag of many attributes, in a time linear in their number', () => {
-    const names = Array.from({ length: 40_000 }, (_, i) => `a${i}`);
-    const tokenizer = new HtmlTokenizer(`<p ${names.map(name => `${name}=1`).join(' ')} a0=2 a39999=2 b=3>`);
-    const started = process.cpuUsage();
-    tokenizer.next();
+    const read = (length: number) => {
+      const tokenizer = new HtmlTokenizer(`<p ${Array.from({ length }, (_, i) => `a${i}=1`).join(' ')} a0=2 a39999=2 b=3>`);
+      tokenizer.next();
+      return tokenizer;
+    };
+    const tokenizer = read(40_000);
 
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(1000);
+    expect(isLinear(read, 5_000)).toBe(true);
     expect(tokenizer.attributes!.length).toBe(40_001);
     expect(tokenizer.attributes![0]).toEqual({ name: 'a0', value: '1' });
     expect(tokenizer.attributes![40_000]).toEqual({ name: 'b', value: '3' });
@@ -73,11 +76,10 @@ describe('HtmlTokenizer', () => {
   });
 
   it('finds the end of each comment in a time linear in the HTML, -- not ending it included', () => {
-    const html = `${'<!---->a'.repeat(40_000)}<!-- -- --! --->b<!-- --x`;
-    const started = process.cpuUsage();
-    const tokens = tokenize(html);
+    const read = (comments: number) => tokenize(`${'<!---->a'.repeat(comments)}<!-- -- --! --->b<!-- --x`);
+    const tokens = read(40_000);
 
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(1000);
+    expect(isLinear(read, 20_000)).toBe(true);
     expect(tokens.length).toBe(40_001);
     expect(tokens[40_000]).toBe('text:b');
   });
