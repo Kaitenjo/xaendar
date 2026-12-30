@@ -1,4 +1,4 @@
-import { INITIAL_STATE, VISUALLY_HIDDEN, type Router, type RouterState } from '../../models/router/router.model';
+import { INITIAL_STATE, NOTHING, VISUALLY_HIDDEN, type Router, type RouterState } from '../../models/router/router.model';
 import type { RouterFeature } from '../../types/router-feature.type';
 
 /**
@@ -39,8 +39,8 @@ function announcing(Base: typeof Router): typeof Router {
       }
 
       return state => {
-        // another page: another path, or an error page shown or gone
-        if (state.path !== from.path || !state.failure !== !from.failure) {
+        // another page: another path, an error page shown or gone, or the page of an URL its guards refused at first
+        if (state.path !== from.path || !state.failure !== !from.failure || (from.match === NOTHING.match && state.match !== NOTHING.match)) {
           // the title of the page shown, when the routes give it or the page changed it; never the one of the page left,
           // nor the one of the document a route without title got back
           announcer.textContent = document.title && (this.title() !== undefined || (document.title !== titled && document.title !== this._untitled)) ? document.title : state.path;

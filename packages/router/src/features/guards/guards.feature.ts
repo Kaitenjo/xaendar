@@ -9,7 +9,7 @@ import type { ServerPage } from '../../types/server-page.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 import { sameRecord } from '../../utils/equality/equality.utils';
-import { matchGuarded, NO_MATCH, Redirection } from '../../utils/match/match.utils';
+import { matchGuarded, NO_MATCH, Redirection, type MatchVisitor } from '../../utils/match/match.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { firstValues } from '../../utils/query/query.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
@@ -659,18 +659,37 @@ export function guarded(Base: typeof Router): typeof Router {
       const path = this._pathOf(url)!;
       const { from } = run;
       const context = this._context(run, url, path, data);
-      // nothing is shown before the first navigation, whatever the path of the initial state, nor for a first URL out of
-      // the base, whose path `/` is no path of the application; an error page shown is tried again, whatever changed
-      if (!run.force && from !== INITIAL_STATE && !from.failure && path === from.path && this._pathOf(new URL(from.href)) !== undefined) {
+      // before the first navigation, after a first URL refused or out of the base (whose path `/` is no path of the
+      // application), nothing let the visitor in; an error page shown is tried again, whatever changed
+      if (!run.force && from.match !== NOTHING.match && !from.failure && path === from.path) {
         // the same path is the same match, whose guards answered already
         return this._allow(run, url, data, { match: from.match, preloads: NO_PRELOADS }, context);
       }
 
       const shown = path + url.search + url.hash;
+      let refused = false;
+      const visit: MatchVisitor = (record, levels) => andThen(
+        blame(record, levels, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, levels.at(-1)!)))), run.signal)),
+        answer => {
+          refused ||= answer === false;
+          return answer;
+        }
+      );
       const matched = rescue(
         (): MaybeAsync<Decided | Redirection> => andThen(
-          matchGuarded(this._records, path, (record, levels) => blame(record, levels, () => this._sequence(record.canMatch.map(guard => () => this._call('canMatch', record, shown, () => guard(context(record, levels.at(-1)!)))), run.signal))),
-          (match): Decided | Redirection => match instanceof Redirection ? match : { match, preloads: NO_PRELOADS }
+          matchGuarded(this._records, path, visit),
+          (match): Decided | Redirection => {
+            if (match instanceof Redirection) {
+              return match;
+            }
+
+            if (DEV && match === NO_MATCH && !this._server) {
+              warnUnmatched(path);
+            }
+
+            // a path its guards let match nothing is refused: they may let it the next time
+            return refused && match === NO_MATCH ? NOTHING : { match, preloads: NO_PRELOADS };
+          }
         ),
         error => {
           if (!(error instanceof Blamed)) {
@@ -688,11 +707,6 @@ export function guarded(Base: typeof Router): typeof Router {
         }
 
         const match = shownIn(decided);
-
-        if (DEV && match === NO_MATCH && !this._server) {
-          warnUnmatched(path);
-        }
-
         const { records, levels, params } = match;
         const previous = from.match.records;
         const first = run.force ? 0 : sharedRecords(match, from);

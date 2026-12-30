@@ -4,6 +4,7 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
+import { withGuards } from '../../features/guards/guards.feature';
 import { withAnnouncer } from '../../features/announcer/announcer.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
@@ -388,6 +389,18 @@ describe('Router scroll and announcements', () => {
     expect(document.body.querySelectorAll('[aria-live]').length).toBe(1);
     router[Symbol.dispose]();
     expect(announcer()).toBeNull();
+  });
+
+  it('announces the page of a first URL a guard refused, once it lets the visitor in', async () => {
+    let signed = false;
+    navigation = new FakeNavigation(`${ORIGIN}/admin`);
+    (globalThis as { navigation?: unknown }).navigation = navigation;
+    await provideRoot(provideRouter([{ path: 'admin', component: UserPage, canActivate: [() => signed] }], withGuards(), withAnnouncer()));
+    const router = inject(document, Router);
+    expect(await router.navigate('/admin')).toBe('blocked');
+    signed = true;
+    expect(await router.navigate('/admin')).toBe('done');
+    expect(announcer()!.textContent).toBe('/admin');
   });
 
   it('announces an error page shown or left at the same path', async () => {

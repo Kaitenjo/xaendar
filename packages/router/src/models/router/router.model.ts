@@ -96,9 +96,10 @@ export type Decided = {
 export const NO_PRELOADS: Preloaded = /* @__PURE__ */ new Map();
 
 /**
- * What a navigation refused shows: no route.
+ * What is shown where no route was let in or asked for: before the first page, for an URL its guards refuse or out of the
+ * base. Its match is not `NO_MATCH`, the one of a path no route matches: the same path may show a route the next time.
  */
-export const NOTHING: Decided = /* @__PURE__ */ Object.freeze({ match: NO_MATCH, preloads: NO_PRELOADS });
+export const NOTHING: Decided = /* @__PURE__ */ Object.freeze({ match: /* @__PURE__ */ Object.freeze({ records: [], levels: [], params: {} }), preloads: NO_PRELOADS });
 
 /**
  * Gives the routes whose elements a navigation shows: the ones matched, but the one whose error page takes the place of
@@ -640,15 +641,16 @@ function samePending(a: PendingNavigation | null, b: PendingNavigation | null): 
 }
 
 /**
- * The state before the router starts, and on the server for now: the root of the application, matching nothing.
+ * The state before the router starts, and on the server for now: the root of the application, matching nothing. No
+ * document has its URL, the port 0 serving nothing: no navigation before the first page is one to the page shown.
  */
 export const INITIAL_STATE: RouterState = /* @__PURE__ */ Object.freeze({
-  href: 'http://localhost/',
+  href: 'http://localhost:0/',
   path: '/',
   search: '',
   hash: '',
   data: undefined,
-  match: NO_MATCH,
+  match: NOTHING.match,
   preloads: NO_PRELOADS,
   reloads: 0,
   failure: undefined
@@ -1330,7 +1332,7 @@ export class Router {
 
     const url = this._resolve(target, options, new URL(readsCurrent(target, options) ? this._currentHref() : this._state.get().href));
     const keepScroll = options.scroll === 'preserve';
-    if (!options.force && url.href === this._state.get().href && (keepScroll || !url.href.includes('#'))) {
+    if (!options.force && this._shows(url.href) && (keepScroll || !url.href.includes('#'))) {
       this._return();
       return Promise.resolve('same-url');
     }
@@ -1355,6 +1357,19 @@ export class Router {
         throw error;
       }
     );
+  }
+
+  /**
+   * Tells whether an URL is the one of the page shown: a navigation to it has nothing to show.
+   *
+   * @param href - The URL.
+   * @returns Whether it is: never for an URL its guards refused (the first one, or a path no `canMatch` guard let
+   *   match), which they may let in the next time.
+   * @internal
+   */
+  protected _shows(href: string): boolean {
+    const shown = this._state.get();
+    return shown.href === href && shown.match !== NOTHING.match;
   }
 
   /**
@@ -1623,7 +1638,7 @@ export class Router {
     const data = this._dataOf(event);
     const ticket = info instanceof Ticket ? info : undefined;
     const force = !!ticket?.force || navigationType === 'reload';
-    if (!force && navigationType !== 'traverse' && url.href === this._state.get().href) {
+    if (!force && navigationType !== 'traverse' && this._shows(url.href)) {
       // `url.hash` is empty for `#`
       if (ticket?.keepScroll || !url.href.includes('#')) {
         event.preventDefault();
@@ -1900,12 +1915,12 @@ export class Router {
    *
    * @param event - The event of the navigation.
    * @param url - Its destination.
-   * @returns Whether it does: never for an error page, tried again, nor before the first page.
+   * @returns Whether it does: never for an error page, tried again, nor before the first page or after one refused.
    * @internal
    */
   protected _keepsPage({ info, navigationType }: NavigateEvent, url: URL): boolean {
     const from = this._state.get();
-    return from !== INITIAL_STATE
+    return from.match !== NOTHING.match
       && !from.failure
       && this._pathOf(url) === from.path
       && navigationType !== 'reload'

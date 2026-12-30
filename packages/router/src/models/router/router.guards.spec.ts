@@ -932,6 +932,28 @@ describe('Router guards', () => {
       }
     });
 
+    it.each<[string, (signed: () => boolean) => Partial<Route>]>([
+      ['canActivate', signed => ({ canActivate: [signed] })],
+      ['an asynchronous canActivate', signed => ({ canActivate: [async () => signed()] })],
+      ['canMatch', signed => ({ canMatch: [signed] })]
+    ])('asks %s again for the first URL it refused, at each navigation to it', async (_what, guards) => {
+      let signed = false;
+      const guard = vi.fn(() => signed);
+      const router = await start([{ path: 'admin', component: AdminPage, ...guards(guard) } as Route], '/admin');
+      expect(router.matches()).toEqual([]);
+      await router.navigate('/admin');
+      await router.navigate('/admin?tab=1');
+      expect(guard).toHaveBeenCalledTimes(3);
+      expect(router.matches()).toEqual([]);
+      signed = true;
+      follow('/admin');
+      await flush();
+      expect(guard).toHaveBeenCalledTimes(4);
+      expect(router.matches()).toHaveLength(1);
+      expect(await router.navigate('/admin')).toBe('same-url');
+      expect(guard).toHaveBeenCalledTimes(4);
+    });
+
     it('guards and shows the root of the base after a first URL out of it, whose path is the root too', async () => {
       const base = document.createElement('base');
       base.href = `${ORIGIN}/app/`;

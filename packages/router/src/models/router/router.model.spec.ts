@@ -446,6 +446,16 @@ describe('Router', () => {
       expect(router.path()).toBe('/');
     });
 
+    it('goes to the root of an application served at http://localhost/ while the first URL loads', async () => {
+      navigation = new FakeNavigation('http://localhost/slow');
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      vi.stubGlobal('location', new URL('http://localhost/slow'));
+      const started = provideRoot(provideRouter([{ path: '', component: UserPage }, { path: 'slow', load: () => new Promise<never>(() => {}) }]));
+      void started;
+      await expect(inject(document, Router).navigate('/')).resolves.toBe('done');
+      expect(navigation.currentEntry?.url).toBe('http://localhost/');
+    });
+
     it('rejects with the error of the loading of a route', async () => {
       const error = new Error('offline');
       const router = await start('/', [{ path: 'broken', load: () => Promise.reject(error) }]);

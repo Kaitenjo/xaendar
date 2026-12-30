@@ -28,6 +28,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('a path no route matches', () => {
+  it.each([[[]], [[withGuards()]]])('is the page shown as any: a query typed keeps the focus, and the same URL is not asked again', async features => {
+    vi.spyOn(console, 'warn').mockReturnValue();
+    using app = await startRouter([{ path: 'admin', component: Page, ...(features.length ? { canActivate: [() => true] } : {}) }], { url: '/nowhere', features });
+    await app.navigate('/nowhere?q=a');
+    expect(app.navigation.intercepted!.focusReset).toBe('manual');
+    expect(await app.navigate('/nowhere?q=a')).toBe('same-url');
+  });
+});
+
 describe('the warning of a path no route matches', () => {
   it('tells it in development, for a table without guards', async () => {
     const warn = vi.spyOn(console, 'warn').mockReturnValue();

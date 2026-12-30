@@ -5,6 +5,7 @@ import { startRouter } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { withErrorComponent } from '../error-component/error-component.feature';
 import { withPreloads } from '../preloads/preloads.feature';
+import { withGuards } from '../guards/guards.feature';
 import { withFocus } from './focus.feature';
 
 /**
@@ -61,6 +62,14 @@ describe('withFocus()', () => {
     const heading = app.page()!.shadowRoot!.querySelector('h1')!;
     expect(focused(app.page())).toBe(heading);
     expect(heading.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('gives the focus to the page of a first URL a guard refused, once it lets the visitor in', async () => {
+    let signed = false;
+    using app = await startRouter([{ path: 'admin', component: Page, canActivate: [() => signed] }], { url: '/admin', features: [withGuards(), withFocus()] });
+    signed = true;
+    expect(await app.navigate('/admin')).toBe('done');
+    expect(focused(app.page())).toBe(app.page()!.shadowRoot!.querySelector('h1'));
   });
 
   it('leaves the focus where it is for the query, to the router for a fragment, to the browser for the history and a reload', async () => {

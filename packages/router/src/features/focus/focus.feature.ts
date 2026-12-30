@@ -1,4 +1,4 @@
-import { INITIAL_STATE, type Router } from '../../models/router/router.model';
+import { INITIAL_STATE, NOTHING, type Router } from '../../models/router/router.model';
 import { autofocus, focusOn } from '../../utils/focus/focus.utils';
 import type { RouterFeature } from '../../types/router-feature.type';
 
@@ -24,7 +24,7 @@ function focusing(Base: typeof Router): typeof Router {
     protected override _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
       const from = this._state.get();
       const { navigationType } = event;
-      if (navigationType === 'traverse' || navigationType === 'reload' || url.hash.length > 1 || from === INITIAL_STATE || (this._pathOf(url) === from.path && !from.failure)) {
+      if (navigationType === 'traverse' || navigationType === 'reload' || url.hash.length > 1 || from === INITIAL_STATE || (this._pathOf(url) === from.path && !from.failure && from.match !== NOTHING.match)) {
         super._intercept(event, url, commit, keepScroll);
         return;
       }
