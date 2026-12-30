@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "types"],
+  "en": "`@WebComponent` and `@Directive` accept a generic class with members typed by a key of its parameter, such as `signal<keyof Row | null>(null)` in `class Table<Row extends object>`: it was a type error on the decorator that did not name the member.",
+  "it": "`@WebComponent` e `@Directive` accettano una classe generica con membri tipizzati da una chiave del suo parametro, come `signal<keyof Row | null>(null)` in `class Table<Row extends object>`: era un errore di tipo sul decoratore, che non nominava il membro."
+}

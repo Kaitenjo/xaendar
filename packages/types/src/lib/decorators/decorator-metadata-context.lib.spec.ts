@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 const FIXTURE = `${resolve(import.meta.dirname).replaceAll('\\', '/')}/decorated-class.fixture.ts`;
 
 /**
- * The source of the fixture: a decorator of each kind on a class, then one reading the metadata.
+ * The source of the fixture: a decorator of each kind on a class, one whose type of instances is inferred on a generic
+ * class with a member typed by its parameter, then one reading the metadata.
  */
 const SOURCE = `import type { AccessorDecorator, ClassDecorator, DecoratorMetadataContext, FieldDecorator, GetterDecorator, MethodDecorator } from './index';
 
@@ -25,6 +26,12 @@ export class Volume {
   @Trimmed public name = ' main ';
   @Rounded public get size(): number { return 1.5; }
   @Logged public mute(): void { }
+}
+
+declare function Listed<T extends object>(): ClassDecorator<T>;
+@Listed()
+export class Table<Row extends object> {
+  public sortedBy: keyof Row | null = null;
 }
 
 export const names = (context: DecoratorMetadataContext<ClassFieldDecoratorContext, Metadata>) => context.metadata.names;
