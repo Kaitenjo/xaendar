@@ -1,4 +1,3 @@
-import { execSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,8 +10,8 @@ vi.mock('node:fs', () => ({
   writeFileSync: vi.fn()
 }));
 
-vi.mock('node:child_process', () => ({
-  execSync: vi.fn()
+vi.mock('../../utils/package-manager/package-manager.utils', () => ({
+  installPackages: vi.fn(async () => true)
 }));
 
 vi.mock('../generate/component/component.command', () => ({
@@ -27,6 +26,7 @@ vi.mock('./prompt-style/prompt-style', () => ({
   promptStyle: vi.fn()
 }));
 
+import { installPackages } from '../../utils/package-manager/package-manager.utils';
 import { generateComponent } from '../generate/component/component.command';
 import { newCommand } from './new.command';
 import { promptStyle } from './prompt-style/prompt-style';
@@ -125,7 +125,7 @@ describe('newCommand()', () => {
     await command.parseAsync(['my-app', '--path', 'apps/new'], { from: 'user' });
 
     expect(vi.mocked(mkdirSync).mock.calls).toEqual([[resolve('apps')], [resolve('apps/new')], [resolve('apps/new/my-app')]]);
-    expect(execSync).toHaveBeenCalledWith('npm i', { stdio: 'inherit', cwd: resolve('apps/new/my-app') });
+    expect(installPackages).toHaveBeenCalledWith('npm', resolve('apps/new/my-app'));
   });
 
   it('reuses an existing empty directory', async () => {
@@ -136,7 +136,7 @@ describe('newCommand()', () => {
 
     expect(readdirSync).toHaveBeenCalledWith(resolve(process.cwd(), 'my-app'));
     expect(mkdirSync).not.toHaveBeenCalled();
-    expect(execSync).toHaveBeenCalled();
+    expect(installPackages).toHaveBeenCalled();
   });
 
   it('exits, writing nothing, when the folder is filled while the style is asked', async () => {
@@ -161,7 +161,7 @@ describe('newCommand()', () => {
     expect(mkdirSync).not.toHaveBeenCalled();
     expect(buildStructure).not.toHaveBeenCalled();
     expect(writeFileSync).not.toHaveBeenCalled();
-    expect(execSync).not.toHaveBeenCalled();
+    expect(installPackages).not.toHaveBeenCalled();
   });
 
   it('exits before writing anything when the name of the root component is not a valid custom element name', async () => {
@@ -177,7 +177,7 @@ describe('newCommand()', () => {
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(mkdirSync).not.toHaveBeenCalled();
     expect(buildStructure).not.toHaveBeenCalled();
-    expect(execSync).not.toHaveBeenCalled();
+    expect(installPackages).not.toHaveBeenCalled();
   });
 
   it('exits with an error, without asking the style, when an invalid style is provided', async () => {
@@ -335,12 +335,12 @@ describe('newCommand()', () => {
     expect(generateComponent).toHaveBeenCalledWith('my-app-root', projectDir, false, 'less');
   });
 
-  it('runs "npm i" inside the generated project directory', async () => {
+  it('installs with npm inside the generated project directory', async () => {
     const command = newCommand();
 
     await command.parseAsync(['my-app'], { from: 'user' });
 
     const projectDir = resolve(process.cwd(), 'my-app');
-    expect(execSync).toHaveBeenCalledWith('npm i', { stdio: 'inherit', cwd: projectDir });
+    expect(installPackages).toHaveBeenCalledExactlyOnceWith('npm', projectDir);
   });
 });

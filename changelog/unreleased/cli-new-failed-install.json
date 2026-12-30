@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "When the installation of the packages fails, `xd new` and `xd generate library` say that the project is written, where, and to run `npm install` there, with exit code 1, instead of ending with a stack of Node.",
+  "it": "Quando l'installazione dei pacchetti non riesce, `xd new` e `xd generate library` dicono che il progetto è scritto, dove, e di eseguire lì `npm install`, con codice di uscita 1, invece di terminare con uno stack di Node."
+}

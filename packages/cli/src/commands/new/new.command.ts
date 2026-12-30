@@ -1,9 +1,8 @@
 import { isValidCustomElementName } from '@xaendar/internals';
 import { Command, InvalidArgumentError } from 'commander';
-import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import type { I18nMode } from '../../types/i18n-mode.type';
-import { checkProjectDirectory, createFiles, createProjectDirectory, resolveStyle } from '../../utils/scaffold/scaffold.utils';
+import { checkProjectDirectory, createFiles, createProjectDirectory, installProject, resolveStyle } from '../../utils/scaffold/scaffold.utils';
 import { STYLES } from '../../utils/style/style';
 import { CLIENT_RENDERING, ROUTED_CLIENT_RENDERING, ROUTED_SERVER_RENDERING, SERVER_RENDERING } from './rendering/rendering';
 import { buildStructure } from './structure/structure';
@@ -67,6 +66,6 @@ export function newCommand(): Command {
         ? options.ssr ? ROUTED_SERVER_RENDERING : ROUTED_CLIENT_RENDERING
         : options.ssr ? SERVER_RENDERING : CLIENT_RENDERING;
       createFiles(buildStructure({ name, style, rendering, i18n: options.i18n === true ? 'build' : options.i18n }), projectDirectory, style);
-      execSync('npm i', { stdio: 'inherit', cwd: projectDirectory });
+      await installProject(projectDirectory);
     });
 }

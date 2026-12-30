@@ -7172,6 +7172,10 @@
       "cause": "The user running the command may not create <path>, a folder of the project, in the closest part of its path that exists; with scandir in place of mkdir, may not list the folder of the project, which the command reads to tell whether it is empty. Only the file system tells it: when the folder is read, before the style is asked, for scandir; when the folders are created, once the style is chosen, for mkdir.",
       "fix": "Create the project in a folder of yours, or change the permissions of the folder the message names."
     },
+    "✖  npm install failed. The project is written in <path>: run npm install there.": {
+      "cause": "xd new, or xd generate library, wrote the project, then npm could not install its packages, for the reason npm prints above: the registry cannot be reached, a proxy asks for its settings, npm is not installed.",
+      "fix": "Solve what npm says, then run npm install in the folder the message names. Running xd again would be refused, as the folder holds the project."
+    },
     "✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'": {
       "cause": "The file system refused to create a folder of the project, for the reason it gives: no room left, a name too long, a folder taking no new ones.",
       "fix": "Fix what the message names, or pick another --path."

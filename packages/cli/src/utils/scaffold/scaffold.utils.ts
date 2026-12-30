@@ -4,6 +4,7 @@ import { generateComponent } from '../../commands/generate/component/component.c
 import { promptStyle } from '../../commands/new/prompt-style/prompt-style';
 import type { Entry } from '../../types/entry.type';
 import type { Style } from '../../types/style.type';
+import { installPackages } from '../package-manager/package-manager.utils';
 import { isStyle, STYLES } from '../style/style';
 
 /**
@@ -165,4 +166,19 @@ export function createFiles(entries: Entry[], basePath: string, style: Style): v
         break;
     }
   };
+}
+
+/**
+ * Installs the dependencies of a project just written, with npm. When it fails the project stays, since npm alone is to be run
+ * again, and the command tells where: run again, it would refuse the folder it has filled. A failure sets the exit code of the
+ * command.
+ *
+ * @param directory - The absolute path of the folder of the project.
+ * @returns A promise resolving once npm has ended.
+ */
+export async function installProject(directory: string): Promise<void> {
+  if (!await installPackages('npm', directory)) {
+    console.error(`✖  npm install failed. The project is written in ${directory}: run npm install there.`);
+    process.exitCode ??= 1;
+  }
 }

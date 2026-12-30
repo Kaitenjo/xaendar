@@ -1,7 +1,6 @@
-import { execSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { toWorkspaceLibrary } from '../../../utils/library/library.utils';
-import { checkProjectDirectory, createFiles, createProjectDirectory, resolveStyle } from '../../../utils/scaffold/scaffold.utils';
+import { checkProjectDirectory, createFiles, createProjectDirectory, installProject, resolveStyle } from '../../../utils/scaffold/scaffold.utils';
 import { isWorkspace, readProject } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { CLIENT_RENDERING, SERVER_RENDERING } from '../../new/rendering/rendering';
 import { buildStructure } from '../../new/structure/structure';
@@ -38,5 +37,5 @@ export async function generateLibrary(name: string, options: { path?: string, st
   const style = await resolveStyle(options.style);
   createProjectDirectory(directory);
   createFiles(buildStructure({ name: library.folder, style, rendering: options.ssr ? SERVER_RENDERING : CLIENT_RENDERING, library }), directory, style);
-  execSync('npm i', { stdio: 'inherit', cwd: directory });
+  await installProject(directory);
 }

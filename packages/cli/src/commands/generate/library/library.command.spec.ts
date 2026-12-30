@@ -1,15 +1,11 @@
-import { execSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-vi.mock('node:child_process', () => ({
-  execSync: vi.fn()
-}));
 
 vi.mock('../../../utils/scaffold/scaffold.utils', () => ({
   checkProjectDirectory: vi.fn(),
   createFiles: vi.fn(),
   createProjectDirectory: vi.fn(),
+  installProject: vi.fn(),
   resolveStyle: vi.fn(async (style?: string) => style ?? 'css')
 }));
 
@@ -22,7 +18,7 @@ vi.mock('../../new/structure/structure', () => ({
   buildStructure: vi.fn(() => [])
 }));
 
-import { checkProjectDirectory, createFiles, createProjectDirectory, resolveStyle } from '../../../utils/scaffold/scaffold.utils';
+import { checkProjectDirectory, createFiles, createProjectDirectory, installProject, resolveStyle } from '../../../utils/scaffold/scaffold.utils';
 import { readProject } from '../../../utils/xaendar-config/xaendar-config.utils';
 import { CLIENT_RENDERING, SERVER_RENDERING } from '../../new/rendering/rendering';
 import { buildStructure } from '../../new/structure/structure';
@@ -48,7 +44,7 @@ describe('generateLibrary()', () => {
     expect(createProjectDirectory).toHaveBeenCalledWith(directory);
     expect(buildStructure).toHaveBeenCalledWith({ name: 'ui', style: 'scss', rendering: CLIENT_RENDERING, library: { name: '@acme/ui', folder: 'ui', ssr: false } });
     expect(createFiles).toHaveBeenCalledWith([], directory, 'scss');
-    expect(execSync).toHaveBeenCalledWith('npm i', { stdio: 'inherit', cwd: directory });
+    expect(installProject).toHaveBeenCalledExactlyOnceWith(directory);
   });
 
   it('renders the project on the server, and compiles the library for it, with --ssr, in the working directory by default', async () => {
@@ -79,6 +75,6 @@ describe('generateLibrary()', () => {
     await generateLibrary('@acme/ui', { path: '/app', style: 'css' });
 
     expect(createProjectDirectory).toHaveBeenCalledWith(resolve('/app', 'ui'));
-    expect(execSync).toHaveBeenCalledWith('npm i', { stdio: 'inherit', cwd: resolve('/app', 'ui') });
+    expect(installProject).toHaveBeenCalledExactlyOnceWith(resolve('/app', 'ui'));
   });
 });

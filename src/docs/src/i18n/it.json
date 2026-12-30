@@ -7172,6 +7172,10 @@
       "cause": "L’utente che esegue il comando non può creare <path>, una cartella del progetto, nella più vicina delle parti del suo percorso che esiste; con scandir al posto di mkdir, non può elencare la cartella del progetto, che il comando legge per sapere se è vuota. Lo dice solo il file system: quando la cartella viene letta, prima che venga chiesto lo stile, per scandir; quando le cartelle vengono create, una volta scelto lo stile, per mkdir.",
       "fix": "Crea il progetto in una tua cartella, o cambia i permessi della cartella che il messaggio indica."
     },
+    "✖  npm install failed. The project is written in <path>: run npm install there.": {
+      "cause": "xd new, o xd generate library, ha scritto il progetto, poi npm non è riuscito a installarne i pacchetti, per il motivo che npm stampa sopra: il registro non è raggiungibile, un proxy va configurato, npm non è installato.",
+      "fix": "Risolvi ciò che npm segnala, poi esegui npm install nella cartella che il messaggio indica. Rilanciare xd verrebbe rifiutato, perché la cartella contiene il progetto."
+    },
     "✖  Cannot create project: ENOSPC: no space left on device, mkdir '<path>'": {
       "cause": "Il file system ha rifiutato di creare una cartella del progetto, per il motivo che indica: spazio esaurito, un nome troppo lungo, una cartella che non ne accetta di nuove.",
       "fix": "Risolvi ciò che il messaggio indica, o scegli un altro --path."

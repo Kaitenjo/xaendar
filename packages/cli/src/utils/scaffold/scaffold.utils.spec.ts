@@ -15,13 +15,18 @@ vi.mock('../../commands/generate/component/component.command', () => ({
   generateComponent: vi.fn()
 }));
 
+vi.mock('../package-manager/package-manager.utils', () => ({
+  installPackages: vi.fn()
+}));
+
 vi.mock('../../commands/new/prompt-style/prompt-style', () => ({
   promptStyle: vi.fn()
 }));
 
 import { generateComponent } from '../../commands/generate/component/component.command';
 import { promptStyle } from '../../commands/new/prompt-style/prompt-style';
-import { checkProjectDirectory, createFiles, createProjectDirectory, resolveStyle } from './scaffold.utils';
+import { installPackages } from '../package-manager/package-manager.utils';
+import { checkProjectDirectory, createFiles, createProjectDirectory, installProject, resolveStyle } from './scaffold.utils';
 
 const isTTY = process.stdin.isTTY;
 
@@ -222,5 +227,38 @@ describe('createFiles()', () => {
     expect(mkdirSync).toHaveBeenCalledWith(resolve('C:/projects/app', 'src'));
     expect(mkdirSync).toHaveBeenCalledWith(resolve('C:/projects/app', 'public'));
     expect(generateComponent).toHaveBeenCalledWith('app-root', resolve('C:/projects/app', 'src'), false, 'scss');
+  });
+});
+
+describe('installProject()', () => {
+  afterEach(() => {
+    process.exitCode = undefined;
+  });
+
+  it('installs the packages of the project with npm', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(installPackages).mockResolvedValue(true);
+
+    await installProject('/projects/shop');
+
+    expect(installPackages).toHaveBeenCalledExactlyOnceWith('npm', '/projects/shop');
+    expect(error).not.toHaveBeenCalled();
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it.each([
+    ['1 when npm fails', undefined, 1],
+    ['the one of the signal that interrupted it', 130, 130]
+  ])('tells where the project is and what to run there, with the exit code %s', async (_, given, code) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(installPackages).mockImplementation(async () => {
+      process.exitCode = given;
+      return false;
+    });
+
+    await installProject('/projects/shop');
+
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  npm install failed. The project is written in /projects/shop: run npm install there.');
+    expect(process.exitCode).toBe(code);
   });
 });

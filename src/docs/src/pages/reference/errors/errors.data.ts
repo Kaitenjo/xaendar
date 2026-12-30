@@ -1485,6 +1485,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  npm install failed. The project is written in <path>: run npm install there.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  Cannot create project: ENOSPC: no space left on device, mkdir \'<path>\'',
     page: 'tools/cli'
   },
