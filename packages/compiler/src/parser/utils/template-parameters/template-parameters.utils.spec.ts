@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTemplateSpan } from '../expression-validator/expression-validator';
+import { getTemplateSpan } from '../template-span/template-span.utils';
 import { parseTemplateParameters } from './template-parameters.utils';
 
 /**

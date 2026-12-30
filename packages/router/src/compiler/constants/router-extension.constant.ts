@@ -1,4 +1,5 @@
-import { defineExtension, EXTENSION_API_VERSION, type ExtensionDirective } from '@xaendar/compiler/extension';
+import type { ExtensionDirective } from '@xaendar/compiler/extension';
+import { defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extension/define';
 import { checkRoutesModule } from '../states/check-routes-module.state';
 import { checkTarget } from '../states/check-target.state';
 import { colorTarget } from '../states/color-target.state';

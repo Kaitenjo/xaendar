@@ -1,4 +1,4 @@
-import { defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extension';
+import { defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extension/define';
 import { checkIconsModule } from './icon-module';
 import { checkIconName, completeIconName, hoverIconName } from './icon-name';
 

@@ -5,7 +5,7 @@ import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression,
 import { getRuntimeHelper } from '../../../extension/utils/runtime-call/runtime-call.utils';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../../parser/utils/template-span/template-span.utils';
 import type { LineMapping } from '../../../type-checker/types/line-mapping.type';
 import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';

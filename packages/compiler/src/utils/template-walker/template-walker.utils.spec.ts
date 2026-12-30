@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseTemplate } from '../../compile/compile';
-import { getTemplateSpan } from '../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../parser/utils/template-span/template-span.utils';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import { walkTemplate } from './template-walker.utils';
 import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';

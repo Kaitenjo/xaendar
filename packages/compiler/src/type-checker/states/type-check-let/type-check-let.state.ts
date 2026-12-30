@@ -1,5 +1,5 @@
 import type { LetNode } from '../../../parser/types/nodes/let-node.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../../parser/utils/template-span/template-span.utils';
 import type { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
 import type { ProcessNode } from '../../types/type-checker-process-node.type';

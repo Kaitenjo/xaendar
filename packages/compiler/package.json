@@ -22,6 +22,7 @@
     "target": "node",
     "entries": {
       "./extension": "src/extension-api.ts",
+      "./extension/define": "src/extension-define-api.ts",
       "./testing": "src/testing/index.ts"
     },
     "install": "npm install --save-dev @xaendar/compiler"

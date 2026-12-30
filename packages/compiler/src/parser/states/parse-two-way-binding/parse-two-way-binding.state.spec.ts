@@ -4,7 +4,7 @@ import { Parser } from '../../parser/parser';
 import { ASTNodeType } from '../../types/node.enum';
 import type { ElementNode } from '../../types/nodes/element-node.type';
 import type { InterpolationNode } from '../../types/nodes/interpolation-node.type';
-import { getTemplateSpan } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse() as ElementNode[];
 

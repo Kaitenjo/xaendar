@@ -4,7 +4,7 @@ import { LET_SYNTAX_ERROR } from '../../../lexer/states/lex-let/lex-let.state';
 import { Parser } from '../../parser/parser';
 import { ASTNodeType } from '../../types/node.enum';
 import type { LetNode } from '../../types/nodes/let-node.type';
-import { getTemplateSpan } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
 

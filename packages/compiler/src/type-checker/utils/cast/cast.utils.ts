@@ -1,6 +1,6 @@
 import type { Expression } from 'typescript';
 import type { CastNode } from '../../../parser/types/nodes/cast-node.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../../parser/utils/template-span/template-span.utils';
 import type { LineMapping } from '../../types/line-mapping.type';
 import { blankComments } from '../single-line/single-line.utils';
 

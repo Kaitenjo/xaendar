@@ -1,6 +1,7 @@
-import { type BinaryExpression, createSourceFile } from 'typescript';
+import { createSourceFile } from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
-import { getTemplateSpan, parseReservedHandler, readHandlerHead, validateExpression } from './expression-validator';
+import { parseReservedHandler, readHandlerHead, validateExpression } from './expression-validator';
+import { getTemplateSpan } from '../template-span/template-span.utils';
 
 vi.mock('typescript', async importOriginal => {
   const actual = await importOriginal<typeof import('typescript')>();
@@ -227,25 +228,6 @@ describe('validateExpression', () => {
   });
 
   describe('template positions', () => {
-    it('locates any node of an expression validated with its offset', () => {
-      const { node } = validateExpression('user.name + 1', 10);
-
-      expect(getTemplateSpan(node)).toEqual({ start: 10, end: 23 });
-      expect(getTemplateSpan((node as BinaryExpression).left)).toEqual({ start: 10, end: 19 });
-    });
-
-    it('does not locate an expression validated without offset', () => {
-      expect(getTemplateSpan(validateExpression('user').node)).toBeUndefined();
-    });
-
-    it('gives the span of a node another copy of the compiler validated, as the one of the language server for an extension', async () => {
-      vi.resetModules();
-      const copy = await import('./expression-validator');
-
-      expect(copy.getTemplateSpan).not.toBe(getTemplateSpan);
-      expect(copy.getTemplateSpan(validateExpression('user', 10).node)).toEqual({ start: 10, end: 14 });
-    });
-
     it('carries the span of the disallowed node as the cause of the error', () => {
       const error = capture(() => validateExpression('a = 1', 4));
 

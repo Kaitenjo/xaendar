@@ -6,7 +6,7 @@ import type { Span } from '../../../types/span.type';
 import { Parser } from '../../parser/parser';
 import { ASTNodeType } from '../../types/node.enum';
 import { ForNode } from '../../types/nodes/for-node.type';
-import { getTemplateSpan } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 import { parseForExpression } from './parse-for.state';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();

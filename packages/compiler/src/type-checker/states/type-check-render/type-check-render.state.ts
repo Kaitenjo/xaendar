@@ -1,5 +1,5 @@
 import type { RenderNode } from '../../../parser/types/nodes/render-node.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../../parser/utils/template-span/template-span.utils';
 import { getRenderedTemplate } from '../../../utils/render-target/render-target.utils';
 import type { TypeCheckContext } from '../../models/context/context';
 import type { LinePart } from '../../types/line-part.type';

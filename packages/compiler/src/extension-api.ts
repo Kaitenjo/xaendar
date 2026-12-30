@@ -3,8 +3,8 @@
   and what the functions it gives the stages need to write what they return (the tokens the lexer reads, the parser cursor,
   the type-check lines and the generator context). An extension never reaches into the files of the compiler.
 */
-export * from './costants/extension-api-version.constant';
 export * from './costants/preformatted-elements.constant';
+export * from './extension-define-api';
 export * from './extension/registry/extension-registry.model';
 export type * from './extension/types/compiler-extension.type';
 export type * from './extension/types/extension-attribute-completion.type';
@@ -95,8 +95,6 @@ export type * from './extension/types/extension-walk-function.type';
 export type * from './extension/types/extension-warning.type';
 export * from './extension/utils/branch-node/branch-node.utils';
 export * from './extension/utils/create-registry/create-registry.utils';
-export * from './extension/utils/define-extension/define-extension.utils';
-export * from './extension/utils/element-data/element-data.utils';
 export * from './extension/utils/node-scopes/node-scopes.utils';
 export * from './extension/utils/runtime-call/runtime-call.utils';
 export * from './extension/utils/runtime-imports/runtime-imports.utils';
@@ -117,7 +115,6 @@ export type * from './lexer/types/token.type';
 export type * from './lexer/types/tokens/extension-token.type';
 export type * from './lexer/types/transition-function/transition-function-context.type';
 export type * from './lexer/types/transition-function/transition-function-return-type.type';
-export { IDENTIFIER, findContentEnd, findContentStart, isNotBlank, trimAsciiWhitespace } from './lexer/utils/chars/chars.utils';
 export * from './parser/models/parser-cursor/parser-cursor.model';
 export * from './parser/states/parse-block-children/parse-block-children.state';
 export * from './parser/states/parse-extension/parse-extension.state';

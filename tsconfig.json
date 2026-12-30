@@ -30,6 +30,7 @@
       "@xaendar/router/testing": ["./packages/router/src/testing/index"],
       "@xaendar/compiler": ["./packages/compiler/src/public-api"],
       "@xaendar/compiler/extension": ["./packages/compiler/src/extension-api"],
+      "@xaendar/compiler/extension/define": ["./packages/compiler/src/extension-define-api"],
       "@xaendar/compiler/testing": ["./packages/compiler/src/testing/index"],
       "@xaendar/design-tokens": ["./packages/design-tokens/src/public-api"],
       "@xaendar/di": ["./packages/di/src/public-api"],

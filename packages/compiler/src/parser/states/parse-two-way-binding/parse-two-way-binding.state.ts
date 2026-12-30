@@ -9,7 +9,8 @@ import { ASTNodeType } from '../../types/node.enum';
 import type { AttributeNode } from '../../types/nodes/attribute-node.type';
 import type { EventNode } from '../../types/nodes/event-node.type';
 import type { TwoWayBinding } from '../../types/two-way-binding.type';
-import { getTemplateSpan, validateExpression } from '../../utils/expression-validator/expression-validator';
+import { validateExpression } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 import { parseAttribute } from '../parse-attribute/parse-attribute.state';
 
 /**

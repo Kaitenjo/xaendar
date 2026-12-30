@@ -1,5 +1,5 @@
 import type { TemplateNode } from '../../../parser/types/nodes/template-node.type';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../../parser/utils/template-span/template-span.utils';
 import { TypeCheckContext } from '../../models/context/context';
 import type { LinePart } from '../../types/line-part.type';
 import type { Line } from '../../types/line.type';

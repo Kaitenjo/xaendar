@@ -6,7 +6,7 @@ import type { ImportNode } from '../../../parser/types/nodes/import-node.type';
 import type { ImportSpecifier } from '../../../parser/types/nodes/import-specifier.type';
 import type { StructuralDirectiveNode } from '../../../parser/types/nodes/structural-directive-node.type';
 import { ASTNodeType } from '../../../parser/types/node.enum';
-import { getTemplateSpan } from '../../../parser/utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../../parser/utils/template-span/template-span.utils';
 import type { DirectiveArgumentCheck } from '../../../type-checker/types/directive-argument-check.type';
 import type { DirectiveMetadata } from '../../../types/directive-metadata.type';
 import type { LibraryDirectiveMetadata } from '../../../types/library-directive-metadata.type';

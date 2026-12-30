@@ -6209,7 +6209,7 @@
           "td17": "<code>editor</code>",
           "td18": "<code>keywords</code>, <code>hover</code>, <code>definition</code>, <code>semanticTokens</code>, <code>layout</code>, <code>element</code>, <code>attributes</code> and <code>diagnostics</code>, for the language server.",
           "td19": "<code>@xaendar/compiler/extension</code>",
-          "td20": "What an extension imports: <code>defineExtension</code>, the types of every stage, the cursors of the lexer and of the parser, the type check lines and the helpers of the generators (<code>createRuntimeCall</code> among them).",
+          "td20": "What an extension imports: <code>defineExtension</code>, the types of every stage, the cursors of the lexer and of the parser, the type check lines and the helpers of the generators (<code>createRuntimeCall</code> among them). An extension that adds no syntax, such as one checking the directives of its package, takes <code>defineExtension</code>, <code>EXTENSION_API_VERSION</code>, <code>getTemplateSpan</code> and <code>getElementData</code> from <code>@xaendar/compiler/extension/define</code>, and the types alone from here: it loads no TypeScript, which the editor would otherwise hold twice.",
           "td21": "<code>@xaendar/compiler/testing</code>",
           "td22": "<code>compileWith</code>, <code>checkWith</code>, <code>checkModuleWith</code> and <code>fakeExtension</code>, for the specs.",
           "td23": "<code>transform</code>",

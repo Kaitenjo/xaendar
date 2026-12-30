@@ -4,6 +4,7 @@ import type { Span } from '../../../types/span.type';
 import { forEachExpressionChild } from '../../../utils/expression-children/expression-children.utils';
 import { ExpressionValidationResult } from '../../types/expression-validation-result.type';
 import type { HandlerHead } from '../../types/handler-head.type';
+import { getTemplateSpan, setTemplateOffset, toTemplateSpan } from '../template-span/template-span.utils';
 
 /**
  * Text the expression is prefixed with to be parsed as the initializer of a declaration.
@@ -52,20 +53,6 @@ const TOO_DEEP_MESSAGE = `The expression nests more than ${MAX_EXPRESSION_DEPTH}
  * How many nodes enclose the one {@link visitNode} visits, from the expression validated.
  */
 let visitDepth = 0;
-
-/**
- * The property of the source file of an expression holding the offset to add to a position in it to get its offset in the
- * template, for the expressions validated together with their offset (see {@link validateExpression}).
- *
- * N.B. A registered symbol on the node, not a `WeakMap` of this module: the compiler of the language server and the one an
- * extension of the project imports are two copies, and the extension asks its own for the spans of the nodes of the other.
- */
-const TEMPLATE_OFFSET = Symbol.for('xaendar.templateOffset');
-
-/**
- * The source file of an expression, with its offset in the template when it is known.
- */
-type ExpressionFile = SourceFile & { [TEMPLATE_OFFSET]?: number };
 
 /**
  * The scanner reading what follows an expression (see {@link validateExpression}) and the head of a handler (see
@@ -350,10 +337,10 @@ export function parseTemplateCode(prefix: string, text: string, suffix: string, 
     which cost a third of the parse of an expression. Do not pass `true` for it
   */
   try {
-    const sourceFile: ExpressionFile = createSourceFile('template.ts', `${prefix}${text}${suffix}`, ScriptTarget.ESNext, false);
+    const sourceFile = createSourceFile('template.ts', `${prefix}${text}${suffix}`, ScriptTarget.ESNext, false);
     setParents(sourceFile);
     if (templateOffset !== undefined) {
-      sourceFile[TEMPLATE_OFFSET] = templateOffset - prefix.length;
+      setTemplateOffset(sourceFile, templateOffset - prefix.length);
     }
 
     return sourceFile;
@@ -416,29 +403,6 @@ function setParents(node: Node): void {
     (child as unknown as { parent: Node }).parent = node;
     setParents(child);
   });
-}
-
-/**
- * Returns the span in the template of a node of an expression validated together with its offset (see {@link validateExpression}).
- *
- * @param node - A node of the expression: the expression itself, or any of its descendants.
- * @returns The span of the node in the template, or `undefined` if the offset of the expression is not known.
- */
-export function getTemplateSpan(node: Node): Span | undefined {
-  const sourceFile = node.getSourceFile();
-  return toTemplateSpan(sourceFile, node.getStart(sourceFile), node.getEnd());
-}
-
-/**
- * Converts a range of the source file of an expression into a span of the template.
- *
- * @param sourceFile - The source file of the expression.
- * @param start - The start of the range in the source file.
- * @param end - The end of the range in the source file.
- * @returns The span in the template, or `undefined` if the offset of the expression is not known.
- */
-function toTemplateSpan({ [TEMPLATE_OFFSET]: offset }: ExpressionFile, start: number, end: number): Span | undefined {
-  return offset === undefined ? undefined : { start: offset + start, end: offset + end };
 }
 
 /**

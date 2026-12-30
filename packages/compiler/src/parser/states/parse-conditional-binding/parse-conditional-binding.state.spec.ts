@@ -8,7 +8,7 @@ import { ASTNodeType } from '../../types/node.enum';
 import { ElementNode } from '../../types/nodes/element-node.type';
 import { IfBindingNode } from '../../types/nodes/if-binding-node.type';
 import { SwitchBindingNode } from '../../types/nodes/switch-binding-node.type';
-import { getTemplateSpan } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse() as ElementNode[];
 const parseTokens = (...tokens: Token[]) => new Parser('', [{ type: TokenType.TAG_OPEN_NAME, parts: ['div'], span: { start: 0, end: 4 } }, ...tokens]).parse();

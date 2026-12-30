@@ -8,7 +8,8 @@ import type { ASTNode } from '../../types/ast.type';
 import type { MaybeASTNodeWithSpan } from '../../types/maybe-ast-node-with-span.type';
 import { ASTNodeType } from '../../types/node.enum';
 import type { RenderNode } from '../../types/nodes/render-node.type';
-import { getTemplateSpan, validateExpression } from '../../utils/expression-validator/expression-validator';
+import { validateExpression } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 import { isValidIdentifier } from '../../utils/identifier/identifier.utils';
 
 /**

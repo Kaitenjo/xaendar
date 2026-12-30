@@ -6,7 +6,7 @@ import { EventToken } from '../../../lexer/types/tokens/event-token.type';
 import type { Span } from '../../../types/span.type';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import { ASTNodeType } from '../../types/node.enum';
-import { getTemplateSpan } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 import { parseEvent } from './parse-event.state';
 
 const runTokens = (tokens: Token[], template = '') => {

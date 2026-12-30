@@ -6209,7 +6209,7 @@
           "td17": "<code>editor</code>",
           "td18": "<code>keywords</code>, <code>hover</code>, <code>definition</code>, <code>semanticTokens</code>, <code>layout</code>, <code>element</code>, <code>attributes</code> e <code>diagnostics</code>, per il language server.",
           "td19": "<code>@xaendar/compiler/extension</code>",
-          "td20": "Ciò che un’estensione importa: <code>defineExtension</code>, i tipi di ogni fase, i cursori del lexer e del parser, le righe del type check e gli helper dei generatori (tra cui <code>createRuntimeCall</code>).",
+          "td20": "Ciò che un’estensione importa: <code>defineExtension</code>, i tipi di ogni fase, i cursori del lexer e del parser, le righe del type check e gli helper dei generatori (tra cui <code>createRuntimeCall</code>). Un’estensione che non aggiunge sintassi, come una che controlla le direttive del suo pacchetto, prende <code>defineExtension</code>, <code>EXTENSION_API_VERSION</code>, <code>getTemplateSpan</code> e <code>getElementData</code> da <code>@xaendar/compiler/extension/define</code>, e da qui solo i tipi: così non carica TypeScript, che altrimenti l’editor terrebbe in memoria due volte.",
           "td21": "<code>@xaendar/compiler/testing</code>",
           "td22": "<code>compileWith</code>, <code>checkWith</code>, <code>checkModuleWith</code> e <code>fakeExtension</code>, per le spec.",
           "td23": "<code>transform</code>",

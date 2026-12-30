@@ -1,4 +1,5 @@
-import { getTemplateSpan, type ExtensionDirectiveArgument, type Span } from '@xaendar/compiler/extension';
+import type { ExtensionDirectiveArgument, Span } from '@xaendar/compiler/extension';
+import { getTemplateSpan } from '@xaendar/compiler/extension/define';
 import { DOT_SEGMENT } from '../../../utils/match/match.utils';
 import { COMPUTED_PART } from '../../constants/computed-part.constant';
 import { TARGET_ARGUMENT } from '../../constants/target-argument.constant';

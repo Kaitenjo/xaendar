@@ -7,7 +7,7 @@ import { Parser } from '../../parser/parser';
 import { ASTNodeType } from '../../types/node.enum';
 import { ElseIfNode } from '../../types/nodes/else-if-node.type';
 import { IfNode } from '../../types/nodes/if-node.type';
-import { getTemplateSpan } from '../../utils/expression-validator/expression-validator';
+import { getTemplateSpan } from '../../utils/template-span/template-span.utils';
 
 const parse = (template: string) => new Parser(template, new Lexer(template).tokenize()).parse();
 
