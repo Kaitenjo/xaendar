@@ -28,10 +28,10 @@ describe('compileServer', () => {
     const template = '<a href="{ link }" title="{ hint }" attr.formaction="{ link }"></a><a class.on="{ on }" href="{ link }"></a>';
     const code = await compileServer(template, { signals: [], cache: createCache() });
 
-    expect(code).toContain('_ssrAttribute(\'href\', _checkUrl(\'href\', this.link))');
-    expect(code).toContain('_ssrAttribute(\'formaction\', _checkUrl(\'formaction\', this.link))');
+    expect(code).toContain('_ssrAttribute(\'href\', _checkLinkUrl(\'href\', this.link))');
+    expect(code).toContain('_ssrAttribute(\'formaction\', _checkLinkUrl(\'formaction\', this.link))');
     expect(code).toContain('_ssrAttribute(\'title\', this.hint)');
-    expect(code).toContain('{ name: \'href\', value: a1$href, setter: _setExpressionProperty, url: _checkUrl }');
+    expect(code).toContain('{ name: \'href\', value: a1$href, setter: _setExpressionProperty, url: _checkLinkUrl }');
   });
 
   it('writes the scope of the elements and of the directives naming one, and leaves the shadow root without registry', async () => {

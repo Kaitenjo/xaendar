@@ -61,7 +61,7 @@ Messages prefixed `[TypeChecker]`.
 
 ### `Xaendar: the URL bound to href runs code (javascript:alert(1)): href is left out, as "security": { "urls": "remove" } in xaendar.json asks.`
 
-- **Cause:** With `"security": { "urls": "remove" }` (the default), a javascript:, vbscript: or non-media data: URL (an SVG image counts as code where it is opened or framed, not in the src, srcset or poster showing it) bound to an attribute holding URLs (href, src, every image of srcset, every URL of ping…), in a template or a @HostAttribute, in the browser or on the server: the attribute is left out, the warning written in development only.
+- **Cause:** With `"security": { "urls": "remove" }` (the default), a javascript:, vbscript: or non-media data: URL (an SVG image counts as code where it is opened or framed, not in the src, srcset, poster or href of an SVG <image> showing it) bound to an attribute holding URLs (href, src, every image of srcset, every URL of ping…), in a template or a @HostAttribute, in the browser or on the server: the attribute is left out, the warning written in development only. For a data: URL it reads `… is a data: URL that is not an image (SVG excluded), an audio or a video in base64 without parameters …`: a recording with its codecs (`data:audio/webm;codecs=opus;base64,…`) in the href of a link is one.
 - **Fix:** Bind a URL of the application, or mark one it builds with trustUrl().
 
 ### `Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): src is left out, as "security": { "resourceUrls": "remove" } in xaendar.json asks.`
@@ -71,7 +71,7 @@ Messages prefixed `[TypeChecker]`.
 
 ### `Xaendar: the URL bound to href runs code (javascript:alert(1)): it is written as it is. Bind a URL of the application, or mark it with trustUrl() when the application trusts it, or set "security": { "urls": "remove" } in xaendar.json to leave it out.`
 
-- **Cause:** With `"security": { "urls": "warn" }`, a javascript:, vbscript: or non-media data: URL (an SVG image counts as code where it is opened or framed, not in the src, srcset or poster showing it) bound to an attribute holding URLs (href, src, every image of srcset, every URL of ping…), in a template or a @HostAttribute, in the browser or on the server. With "remove" the attribute is left out (`… is left out, as "security": { "urls": "remove" } …`, in development only).
+- **Cause:** With `"security": { "urls": "warn" }`, a javascript:, vbscript: or non-media data: URL (an SVG image counts as code where it is opened or framed, not in the src, srcset, poster or href of an SVG <image> showing it) bound to an attribute holding URLs (href, src, every image of srcset, every URL of ping…), in a template or a @HostAttribute, in the browser or on the server. With "remove" the attribute is left out (`… is left out, as "security": { "urls": "remove" } …`, in development only). A build for production warns shortly: `Xaendar: href: URL failing the urls of security (…)`.
 - **Fix:** Bind a URL of the application, mark one it builds with trustUrl(), or set "urls": "remove".
 
 ### `Xaendar: the URL bound to src loads a resource from an origin the application does not trust (https://videos.example.net/embed/42): it is written as it is. Bind a URL of the application, add its origin to "trustedOrigins", or mark it with trustResourceUrl() when the application trusts it, or set "security": { "resourceUrls": "remove" } in xaendar.json to leave it out.`

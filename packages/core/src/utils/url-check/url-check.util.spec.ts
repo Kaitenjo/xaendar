@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trustResourceUrl, trustUrl } from '../trust-url/trust-url.util';
-import { _checkUrl, checkHostUrl } from './url-check.util';
+import { _checkLinkUrl, _checkMediaUrl, _checkUrl, checkHostUrl } from './url-check.util';
 
 /**
  * Loads the module again, with the security the plugin defines.
@@ -93,7 +93,7 @@ describe('_checkUrl', () => {
     const { _checkUrl: check } = await loadWith(REMOVING);
 
     expect(check('src', 'data:text/html,<p>')).toBeNull();
-    expect(warn).toHaveBeenCalledWith('Xaendar: the URL bound to src runs code (data:text/html,<p>): src is left out, as "security": { "urls": "remove" } in xaendar.json asks.');
+    expect(warn).toHaveBeenCalledWith('Xaendar: the URL bound to src is a data: URL that is not an image (SVG excluded), an audio or a video in base64 without parameters (data:text/html,<p>): src is left out, as "security": { "urls": "remove" } in xaendar.json asks.');
 
     warn.mockClear();
     vi.stubGlobal('__XAENDAR_DEV__', false);
@@ -162,6 +162,47 @@ describe('_checkUrl', () => {
   });
 });
 
+describe('_checkLinkUrl, _checkMediaUrl', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    vi.resetModules();
+  });
+
+  it('check a single URL as _checkUrl does', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const svg = 'data:image/svg+xml,%3csvg%3e';
+    const link = trustUrl('javascript:void(0)');
+    const values = ['/a', null, undefined, true, link, ' java\tscript:alert(1)', svg, 'data:image/png;base64,AAAA', 'data:text/html,<p>'];
+
+    expect(values.map(value => _checkLinkUrl('href', value))).toEqual(values.map(value => _checkUrl('href', value)));
+    expect(values.map(value => _checkMediaUrl('src', value))).toEqual(values.map(value => _checkUrl('src', value)));
+    expect(_checkLinkUrl('href', svg)).toBeNull();
+    expect(_checkMediaUrl('src', svg)).toBe(svg);
+    expect(warn).toHaveBeenCalledWith('Xaendar: the URL bound to href runs code ( java\tscript:alert(1)): href is left out, as "security": { "urls": "remove" } in xaendar.json asks.');
+
+    const off = await loadWith({ ...REMOVING, urls: 'off' });
+    expect(off._checkLinkUrl('href', 'javascript:x')).toBe('javascript:x');
+  });
+
+  it('tell a data: URL left out from one running code', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const recording = 'data:audio/webm;codecs=opus;base64,GkXf';
+
+    expect(_checkLinkUrl('href', recording)).toBeNull();
+    expect(warn).toHaveBeenCalledWith(`Xaendar: the URL bound to href is a data: URL that is not an image (SVG excluded), an audio or a video in base64 without parameters (${recording}): href is left out, as "security": { "urls": "remove" } in xaendar.json asks.`);
+  });
+
+  it('warn shortly in a build for production, as "warn" asks', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.stubGlobal('__XAENDAR_DEV__', false);
+    const { _checkLinkUrl: check } = await loadWith(WARNING);
+
+    expect(check('href', 'javascript:x')).toBe('javascript:x');
+    expect(warn).toHaveBeenCalledWith('Xaendar: href: URL failing the urls of security (javascript:x)');
+  });
+});
+
 describe('checkHostUrl', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -184,6 +225,14 @@ describe('checkHostUrl', () => {
 
     expect(checkHostUrl({ localName: 'embed' } as Element, 'code', 'https://evil.com/page.html')).toBeNull();
     expect(checkHostUrl({ localName: 'docs-code' } as Element, 'code', 'https://evil.com/page.html')).toBe('https://evil.com/page.html');
+  });
+
+  it('shows the href of an SVG <image>, unlike the one of a link', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const svg = 'data:image/svg+xml,%3csvg%3e';
+
+    expect(checkHostUrl({ localName: 'image' } as Element, 'href', svg)).toBe(svg);
+    expect(checkHostUrl({ localName: 'a' } as Element, 'href', svg)).toBeNull();
   });
 
   it('follows the security the plugin defines', async () => {

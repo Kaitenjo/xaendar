@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanUrl, everySrcsetUrl, holdsUnsafeUrl, holdsUrls, isMediaDataUrl, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, isUrlAttribute, readUrlOrigin, readUrlScheme } from './url.util';
+import { cleanUrl, everySrcsetUrl, holdsUnsafeUrl, holdsUrlList, holdsUrls, isMediaDataUrl, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, isUrlAttribute, readUrlOrigin, readUrlScheme, showsUrl } from './url.util';
 
 const TAB = String.fromCharCode(9);
 const LINE_FEED = String.fromCharCode(10);
@@ -105,6 +105,23 @@ describe('holdsUrls()', () => {
     expect(holdsUrls('imagesrcset')).toBe(true);
     expect(holdsUrls('ping')).toBe(true);
     expect(holdsUrls('title')).toBe(false);
+  });
+});
+
+describe('holdsUrlList()', () => {
+  it('tells the attributes holding a list of URLs', () => {
+    expect(['srcset', 'imagesrcset', 'ping', 'src', 'title'].filter(holdsUrlList)).toEqual(['srcset', 'imagesrcset', 'ping']);
+  });
+});
+
+describe('showsUrl()', () => {
+  it('tells the attributes whose URL is shown, the href of an SVG image among them', () => {
+    expect(showsUrl('img', 'src')).toBe(true);
+    expect(showsUrl('video', 'poster')).toBe(true);
+    expect(showsUrl('image', 'href')).toBe(true);
+    expect(showsUrl('image', 'xlink:href')).toBe(true);
+    expect(showsUrl('image', 'title')).toBe(false);
+    expect(showsUrl('a', 'href')).toBe(false);
   });
 });
 

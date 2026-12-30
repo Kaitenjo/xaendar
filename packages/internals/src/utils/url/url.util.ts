@@ -156,7 +156,31 @@ export function isUnsafeUrl(url: string, shown = false): boolean {
  * @returns `true` for an attribute holding one or more URLs.
  */
 export function holdsUrls(name: string): boolean {
-  return URL_ATTRIBUTES.has(name) || IMAGE_LIST_ATTRIBUTES.has(name) || name === 'ping';
+  return URL_ATTRIBUTES.has(name) || holdsUrlList(name);
+}
+
+/**
+ * Tells whether an attribute holds a list of URLs: of images (`srcset`, `imagesrcset`), or separated by white spaces
+ * (`ping`).
+ *
+ * @param name - The name of the attribute, lowercase.
+ * @returns `true` for an attribute holding a list of URLs.
+ */
+export function holdsUrlList(name: string): boolean {
+  return IMAGE_LIST_ATTRIBUTES.has(name) || name === 'ping';
+}
+
+/**
+ * Tells whether the browser shows the URL of an attribute as an image, an audio, a video or their captions, running none
+ * of its code (see {@link MEDIA_ATTRIBUTES}), the `href` of an SVG `<image>` included. Whoever knows the element asks
+ * {@link isResourceUrlAttribute} first: the `src` of an `<iframe>` opens a document.
+ *
+ * @param tagName - The tag name of the element, lowercase.
+ * @param name - The name of the attribute, lowercase.
+ * @returns `true` for an attribute showing its URL.
+ */
+export function showsUrl(tagName: string, name: string): boolean {
+  return MEDIA_ATTRIBUTES.has(name) || (tagName === 'image' && (name === 'href' || name === 'xlink:href'));
 }
 
 /**

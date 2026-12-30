@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "compiler", "ssr-compiler", "internals"],
+  "en": "A `data:` URL of an SVG image bound to the `href` of an SVG `<image>`, as a small icon imported from a file, is written: the browser shows it as an `<img>` does, running none of its code. The warning on a `data:` URL left out no longer says that it runs code.",
+  "it": "Un URL `data:` di un'immagine SVG legato all'`href` di un `<image>` SVG, come una piccola icona importata da un file, viene scritto: il browser la mostra come fa un `<img>`, senza eseguirne il codice. Il warning su un URL `data:` omesso non dice più che esegue codice."
+}

@@ -3,9 +3,11 @@ import { appendUrlCheck, getUrlCheck, toUrlCheckCall } from './url-check.utils';
 
 describe('getUrlCheck()', () => {
   it('checks the URLs of the attributes holding them', () => {
-    expect(getUrlCheck('a', 'href', {})).toBe('url');
-    expect(getUrlCheck('img', 'srcSet', {})).toBe('url');
-    expect(getUrlCheck('a', 'ping', {})).toBe('url');
+    expect(getUrlCheck('a', 'href', {})).toBe('link');
+    expect(getUrlCheck('img', 'srcSet', {})).toBe('list');
+    expect(getUrlCheck('a', 'ping', {})).toBe('list');
+    expect(getUrlCheck('img', 'src', {})).toBe('media');
+    expect(getUrlCheck('image', 'xlink:href', {})).toBe('media');
   });
 
   it('checks the origin of the resources an attribute loads into the page', () => {
@@ -35,14 +37,16 @@ describe('appendUrlCheck()', () => {
 
   it('appends only the check of the URLs for an attribute loading no resource', () => {
     const members = new Array<string>();
-    appendUrlCheck(members, 'url');
-    expect(members).toEqual(['url: _checkUrl']);
+    appendUrlCheck(members, 'link');
+    expect(members).toEqual(['url: _checkLinkUrl']);
   });
 });
 
 describe('toUrlCheckCall()', () => {
   it('writes the call checking the URLs of a value', () => {
-    expect(toUrlCheckCall('href', 'value', 'url')).toBe('_checkUrl(\'href\', value)');
+    expect(toUrlCheckCall('href', 'value', 'link')).toBe('_checkLinkUrl(\'href\', value)');
+    expect(toUrlCheckCall('src', 'value', 'media')).toBe('_checkMediaUrl(\'src\', value)');
+    expect(toUrlCheckCall('srcset', 'value', 'list')).toBe('_checkUrl(\'srcset\', value)');
     expect(toUrlCheckCall('src', 'value', 'resource')).toBe('_checkUrl(\'src\', value, true)');
   });
 });

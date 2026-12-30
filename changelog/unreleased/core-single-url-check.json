@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "compiler", "ssr-compiler", "build-tools"],
+  "en": "Smaller bundles: an application binding `href`, `src` and the other attributes holding a single URL no longer holds the reader of the `srcset`, the check of the origins of the resources nor the texts of the warnings: 1.5 KB less, 0.6 KB compressed. With `\"urls\": \"warn\"` a build for production writes a short warning.",
+  "it": "Bundle più piccoli: un'applicazione che lega `href`, `src` e gli altri attributi con un solo URL non contiene più il lettore dei `srcset`, il controllo delle origini delle risorse e i testi dei warning: 1,5 KB in meno, 0,6 KB compressi. Con `\"urls\": \"warn\"` una build di produzione scrive un warning breve."
+}

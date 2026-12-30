@@ -1,6 +1,17 @@
-import { holdsUrls, isResourceUrlAttribute } from '@xaendar/internals';
+import { holdsUrlList, holdsUrls, isResourceUrlAttribute, showsUrl } from '@xaendar/internals';
 import type { InterpolationNode } from '../../../parser/types/nodes/interpolation-node.type';
 import type { AttributeUrlCheck } from '../../types/attribute-url-check.type';
+
+/**
+ * The function of core making each check: `_checkUrl` makes any, the others only theirs, so that the applications
+ * binding single URLs, nearly every one, link neither the reader of the lists nor the check of the origins.
+ */
+const URL_CHECKS: Readonly<Record<AttributeUrlCheck, string>> = {
+  link: '_checkLinkUrl',
+  media: '_checkMediaUrl',
+  list: '_checkUrl',
+  resource: '_checkUrl'
+};
 
 /**
  * Tells what the runtime checks in the value an expression binds to an attribute, written into the attribute (not an
@@ -21,17 +32,26 @@ export function getUrlCheck(tagName: string, name: string, { checkedUrl }: Pick<
   }
 
   const lowerCase = name.toLowerCase();
-  if (isResourceUrlAttribute(tagName.toLowerCase(), lowerCase)) {
+  const lowerCaseTag = tagName.toLowerCase();
+  if (isResourceUrlAttribute(lowerCaseTag, lowerCase)) {
     return 'resource';
   }
 
-  return holdsUrls(lowerCase) ? 'url' : undefined;
+  if (holdsUrlList(lowerCase)) {
+    return 'list';
+  }
+
+  if (showsUrl(lowerCaseTag, lowerCase)) {
+    return 'media';
+  }
+
+  return holdsUrls(lowerCase) ? 'link' : undefined;
 }
 
 /**
  * Appends to the members of the descriptor of an attribute what the runtime checks in the URLs bound to it (see
- * `RenderElementAttribute.url` and `RenderElementAttribute.resource` of core): `url: _checkUrl`, the function checking
- * them, plus `resource: true` for an attribute loading a resource.
+ * `RenderElementAttribute.url` and `RenderElementAttribute.resource` of core): `url: _checkLinkUrl`, the function
+ * checking them (see {@link URL_CHECKS}), plus `resource: true` for an attribute loading a resource.
  *
  * N.B. Deliberate, for the size of the bundles: the function, never a flag, so that the checks are linked only into the
  * applications whose templates bind a URL.
@@ -40,7 +60,7 @@ export function getUrlCheck(tagName: string, name: string, { checkedUrl }: Pick<
  * @param check - What the runtime checks (see {@link getUrlCheck}).
  */
 export function appendUrlCheck(members: string[], check: AttributeUrlCheck): void {
-  members.push('url: _checkUrl');
+  members.push(`url: ${URL_CHECKS[check]}`);
   if (check === 'resource') {
     members.push('resource: true');
   }
@@ -48,7 +68,7 @@ export function appendUrlCheck(members: string[], check: AttributeUrlCheck): voi
 
 /**
  * Writes the call checking the URLs an expression binds to an attribute, around the value the server writes (see
- * `_checkUrl` of core): `_checkUrl('href', value)`, `_checkUrl('src', value, true)` for an attribute loading a resource.
+ * {@link URL_CHECKS}): `_checkLinkUrl('href', value)`, `_checkUrl('src', value, true)` for an attribute loading a resource.
  *
  * @param name - The name of the attribute.
  * @param expression - The code of the value.
@@ -56,5 +76,5 @@ export function appendUrlCheck(members: string[], check: AttributeUrlCheck): voi
  * @returns The code of the call.
  */
 export function toUrlCheckCall(name: string, expression: string, check: AttributeUrlCheck): string {
-  return check === 'resource' ? `_checkUrl('${name}', ${expression}, true)` : `_checkUrl('${name}', ${expression})`;
+  return `${URL_CHECKS[check]}('${name}', ${expression}${check === 'resource' ? ', true' : ''})`;
 }
