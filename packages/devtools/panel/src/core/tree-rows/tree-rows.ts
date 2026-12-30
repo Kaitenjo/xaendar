@@ -16,6 +16,14 @@ export type TreeRow = {
    * Whether the ones it holds are shown.
    */
   readonly open: boolean;
+  /**
+   * Its position among the rows of the elements held by the same one, from 1.
+   */
+  readonly position: number;
+  /**
+   * Those rows, the ones after it included.
+   */
+  readonly siblings: { readonly count: number };
 };
 
 /**
@@ -33,10 +41,17 @@ export function toTreeRows(nodes: readonly TreeNode[], closed: ReadonlySet<numbe
   // The depth of the closed element holding the current one
   let hidden = Infinity;
   const kept = text ? findMatches(nodes, text) : undefined;
+  // The rows counted so far among the ones held by each element open around the current one, by depth
+  const counts = new Array<{ count: number }>();
+  const add = (node: TreeNode, parent: boolean, open: boolean): void => {
+    counts.length = Math.min(counts.length, node.depth + 1);
+    const siblings = counts[node.depth] ??= { count: 0 };
+    rows.push({ node, parent, open, position: ++siblings.count, siblings });
+  };
   nodes.forEach((node, index) => {
     if (kept) {
       if (kept.has(node)) {
-        rows.push({ node, parent: isParent(nodes, index), open: true });
+        add(node, isParent(nodes, index), true);
       }
 
       return;
@@ -49,7 +64,7 @@ export function toTreeRows(nodes: readonly TreeNode[], closed: ReadonlySet<numbe
     const parent = isParent(nodes, index);
     const open = parent && !closed.has(node.id);
     hidden = parent && !open ? node.depth : Infinity;
-    rows.push({ node, parent, open });
+    add(node, parent, open);
   });
   return rows;
 }

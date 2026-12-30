@@ -51,6 +51,12 @@ export default defineConfig({
   },
   build: {
     outDir: resolve(repository, 'dist/@xaendar/devtools/panel'),
-    emptyOutDir: true
+    emptyOutDir: true,
+    rolldownOptions: {
+      treeshake: {
+        // As the published packages declare: importing something of theirs does not link the directives they export
+        moduleSideEffects: [{ test: /\/packages\/[\w-]+\/src\/public-api\.ts$/, sideEffects: false }]
+      }
+    }
   }
 });

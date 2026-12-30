@@ -1,22 +1,28 @@
+@import { VirtualRowsDirective } from '@xaendar/directives'
+
 <input class="search" type="search" placeholder="Search a component or a directive" aria-label="Search a component or a directive"
   (input)="onSearch($event)" />
 <div class="list" role="tree" tabindex="0" aria-label="Components"
-  aria-activedescendant="{selected() === undefined ? null : `node-${selected()}`}" (keydown)="onKeydown($event)" (mouseleave)="highlight()">
-  @for (row of rows(); track row.node.id) {
-    <div class="row" id="{`node-${row.node.id}`}" role="treeitem" style.--depth="{row.node.depth}"
-      aria-level="{row.node.depth + 1}" aria-selected="{String(selected() === row.node.id)}"
-      aria-expanded="{row.parent ? String(row.open) : null}"
-      (click)="store.send({ type: 'select', id: row.node.id })" (mouseenter)="highlight(row.node.id)">
-      <span class="arrow" class.arrow--open="{row.open}" (click)="toggle(row.node.id)">{ row.parent ? '▸' : '' }</span>
-      <span class="{`name name--${row.node.kind}`}">{ row.node.name }</span>
-      @for (directive of row.node.directives; track $index) {
-        <span class="directive">{ `@@${directive}` }</span>
-      }
-      @if (row.node.state && row.node.state !== 'rendered') {
-        <span class="state">{ row.node.state }</span>
-      }
-    </div>
-  } @empty {
+  aria-activedescendant="{active()}" (keydown)="onKeydown($event)" (mouseleave)="highlight()">
+  <div @@virtualRows(rows="{drawn}")>
+    @for (row of drawn(); track row.node.id) {
+      <div class="row" id="{`node-${row.node.id}`}" role="treeitem" style.--depth="{row.node.depth}"
+        aria-level="{row.node.depth + 1}" aria-posinset="{row.position}" aria-setsize="{row.siblings.count}"
+        aria-selected="{String(selected() === row.node.id)}"
+        aria-expanded="{row.parent ? String(row.open) : null}"
+        (click)="store.send({ type: 'select', id: row.node.id })" (mouseenter)="highlight(row.node.id)">
+        <span class="arrow" class.arrow--open="{row.open}" (click)="toggle(row.node.id)">{ row.parent ? '▸' : '' }</span>
+        <span class="{`name name--${row.node.kind}`}">{ row.node.name }</span>
+        @for (directive of row.node.directives; track $index) {
+          <span class="directive">{ `@@${directive}` }</span>
+        }
+        @if (row.node.state && row.node.state !== 'rendered') {
+          <span class="state">{ row.node.state }</span>
+        }
+      </div>
+    }
+  </div>
+  @if (!rows().length) {
     <p class="empty">{ search() ? 'Nothing matches.' : 'The page holds no component.' }</p>
   }
   @if (store.more()) {

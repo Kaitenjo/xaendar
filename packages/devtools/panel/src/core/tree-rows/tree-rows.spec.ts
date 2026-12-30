@@ -21,6 +21,14 @@ it('lists the elements found by their name or by a directive, inside the ones ho
   expect(ids(NONE, 'nothing')).toEqual([]);
 });
 
+it('counts the rows of the elements held by the same one, among the ones shown', () => {
+  const places = (closed: ReadonlySet<number>, search = '') => toTreeRows(NODES, closed, search).map(({ position, siblings }) => [position, siblings.count]);
+  expect(places(NONE)).toEqual([[1, 1], [1, 2], [1, 2], [2, 2], [2, 2]]);
+  expect(places(new Set([2]))).toEqual([[1, 1], [1, 2], [2, 2]]);
+  expect(places(NONE, 'draggable')).toEqual([[1, 1], [1, 1], [1, 1]]);
+  expect(toTreeRows([create(1, 0, 'x-a'), create(2, 1, 'x-b'), create(3, 0, 'x-c'), create(4, 1, 'x-d')], NONE, '').map(({ position, siblings }) => [position, siblings.count])).toEqual([[1, 2], [1, 1], [2, 2], [1, 1]]);
+});
+
 it('moves among the rows with the keys of a tree', () => {
   const rows = toTreeRows(NODES, new Set([2]), '');
   const move = (selected: number | undefined, key: string) => moveInTree(rows, selected, key);

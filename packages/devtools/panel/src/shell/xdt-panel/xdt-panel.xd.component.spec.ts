@@ -6,6 +6,7 @@ import type { PanelMessage } from '../../../../src/types/panel-message.type';
 import type { UpdateView } from '../../../../src/types/update-view.type';
 import type { ValueView } from '../../../../src/types/value-view.type';
 import { PanelStore } from '../../core/panel-store/panel-store';
+import type { XdtTreeComponent } from '../../components/xdt-tree/xdt-tree.xd.component';
 import { XdtPanelComponent } from './xdt-panel.xd.component';
 
 const send = vi.fn((_message: PanelMessage) => undefined);
@@ -131,17 +132,27 @@ describe('XdtPanelComponent', () => {
   });
 
   it('brings the element selected in view, and leaves the tree where it is when its values change', async () => {
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockReturnValue();
+    const scroll = vi.spyOn(all<XdtTreeComponent>('xdt-tree')[0].drawn, 'scrollTo').mockReturnValue();
     store.receive({ type: 'inspected', node: COUNTER });
     await whenStable();
-    expect(scroll.mock.contexts).toEqual([all('[role=treeitem]')[1]]);
+    expect(scroll).toHaveBeenCalledExactlyOnceWith(1, { block: 'nearest' });
     store.receive({ type: 'inspected', node: structuredClone(COUNTER) });
     await whenStable();
     expect(scroll).toHaveBeenCalledOnce();
     store.receive({ type: 'inspected', node: { ...COUNTER, id: 3 } });
     await whenStable();
-    expect(scroll.mock.contexts[1]).toBe(all('[role=treeitem]')[2]);
-    scroll.mockRestore();
+    expect(scroll).toHaveBeenLastCalledWith(2, { block: 'nearest' });
+  });
+
+  it('draws the rows in view alone, telling the place of each one among the elements held by the same one', async () => {
+    const nodes = Array.from({ length: 5000 }, (_, index) => ({ id: index + 1, depth: index ? 1 : 0, name: 'x-row', kind: 'component', state: 'rendered', directives: [] }) as const);
+    store.receive({ type: 'tree', nodes, more: 0 });
+    store.receive({ type: 'inspected', node: { ...COUNTER, id: 4000 } });
+    await whenStable();
+    const rows = all('[role=treeitem]');
+    expect(rows.length).toBeLessThan(100);
+    expect(['aria-level', 'aria-posinset', 'aria-setsize'].map(name => rows[2].getAttribute(name))).toEqual(['2', '2', '4999']);
+    expect(all('[role=tree]')[0].hasAttribute('aria-activedescendant')).toBe(false);
   });
 
   it('shows the members, the effects and the providers of the element selected', async () => {

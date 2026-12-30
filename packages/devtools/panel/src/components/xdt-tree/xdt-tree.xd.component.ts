@@ -1,8 +1,14 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
-import { computed, signal } from '@xaendar/reactivity';
+import { virtualRows } from '@xaendar/directives';
+import { computed, signal, untracked } from '@xaendar/reactivity';
 import { PanelStore } from '../../core/panel-store/panel-store';
 import { moveInTree, toTreeRows } from '../../core/tree-rows/tree-rows';
+
+/**
+ * The height of a row in pixels, the one the stylesheet gives it.
+ */
+const ROW_HEIGHT = 20;
 
 /**
  * The components of the page, and the other elements the devtools show, as a tree that is searched and walked with the
@@ -28,14 +34,23 @@ export class XdtTreeComponent extends CustomElement {
    */
   public readonly closed = signal<ReadonlySet<number>>(new Set());
   /**
-   * The rows shown.
+   * The rows of the elements shown.
    */
   public readonly rows = computed(() => toTreeRows(this.store.tree(), this.closed(), this.search()));
+  /**
+   * The rows in view, the only ones drawn: an application may have thousands of components, and the panel shares the
+   * thread of the page.
+   */
+  public readonly drawn = virtualRows(() => this.rows(), { size: ROW_HEIGHT, track: ({ node }) => node.id });
 
   /**
    * The identifier of the element selected, the same while its values change.
    */
   public readonly selected = computed(() => this.store.node()?.id);
+  /**
+   * The `id` of the row selected, `null` while it is not drawn.
+   */
+  public readonly active = computed(() => this.drawn().some(({ node }) => node.id === this.selected()) ? `node-${this.selected()}` : null);
 
   /**
    * Brings the element selected in view once it is selected: the user chose it in the page, or walks the tree. A change
@@ -43,8 +58,10 @@ export class XdtTreeComponent extends CustomElement {
    */
   public afterRender(): void {
     this.effect(() => {
-      if (this.selected() !== undefined) {
-        queueMicrotask(() => this.shadowRoot?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
+      const id = this.selected();
+      const index = untracked(() => this.rows().findIndex(({ node }) => node.id === id));
+      if (index >= 0) {
+        this.drawn.scrollTo(index, { block: 'nearest' });
       }
     });
   }
