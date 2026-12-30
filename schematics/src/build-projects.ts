@@ -6,6 +6,7 @@ import { build as tsupBuild } from 'tsup';
 import { TsConfigJson } from 'type-fest';
 import { build as viteBuild } from 'vite';
 import { buildExtensionProject } from './lib/build-extension.js';
+import { referenceDisposable } from './lib/disposable-reference.js';
 import { assertPackageMetadata, completePublishedPackage } from './lib/published-package.js';
 import { sharesTypescript, shareTypescript, writeTypescriptEntry } from './lib/shared-typescript.js';
 import { XaendarPackageJson } from './types/xaendar-package-json.type.js';
@@ -96,6 +97,7 @@ function buildProject(projectName: string): void {
     // The extension declares its engine and its license itself, for the Marketplace
     if (target !== 'extension') {
       completePublishedPackage(projectName, pkg);
+      referenceDisposable(resolve(projectsPath, '../dist/@xaendar', projectName));
     }
 
     console.log(`✅ @xaendar/${projectName} completato`);

@@ -119,6 +119,20 @@ async function checkPackages(packages: readonly PackedPackage[], folder: string,
     output => /error TS\d+/.test(output) && !/^(?:entries\.ts|node_modules\/@xaendar\/|error )/m.test(output)
   );
 
+  // As a project of the templates of Vite: its lib stops before Disposable, and skipLibCheck hides the type it would be
+  // missing from, which becomes any
+  writeFileSync(join(project, 'disposable.ts'), `import type { Injector } from '@xaendar/di';
+declare const injector: Injector;
+injector[Symbol.dispose]();
+// @ts-expect-error a type, not any
+injector.unknown;
+`);
+  const disposable = await run(
+    'Type-check an entry using Disposable with an older lib',
+    'npx --no-install tsc --noEmit --strict --target es2022 --module esnext --moduleResolution bundler --lib es2023,dom,dom.iterable --typeRoots none --skipLibCheck --pretty false disposable.ts',
+    project, env
+  );
+
   // The packages of the others stay out: only the imports of the ones of Xaendar must resolve. npm installs side by side
   // what a package depends on and what it does not, so each import must be of a package its package.json names too
   const declared = packages.map(({ packageJson: { name, dependencies, peerDependencies } }) => [name, [name, ...Object.keys({ ...dependencies, ...peerDependencies })]]);
@@ -152,7 +166,7 @@ if (problems.size) {
 }
 `);
   const bundled = await run('Bundle each entry, its imports resolved and named by the package.json of its package', 'node bundle.mjs', project, env);
-  return !missing.length && typed && bundled;
+  return !missing.length && typed && disposable && bundled;
 }
 
 /**
