@@ -204,7 +204,7 @@
     "usage": {
       "matching": {
         "title": "La direzione di una lingua",
-        "body": "<p>La regione non la cambia; la scrittura indicata nel tag sì.</p>"
+        "body": "<p>Dipende dalla scrittura: quella indicata nel tag, altrimenti quella in cui si scrive la sua lingua, che può cambiare con la regione. <code>pa</code> dà <code>ltr</code>, <code>pa-PK</code> e <code>pa-Arab</code> danno <code>rtl</code>.</p>"
       }
     }
   },

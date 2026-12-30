@@ -4,76 +4,57 @@ import { getTextDirection } from './text-direction.util';
 afterEach(() => vi.unstubAllGlobals());
 
 /**
- * Replaces `Intl.Locale` with a class giving what a runtime does.
- *
- * @param members - What its instances have besides the script and the language of the tag.
+ * The direction `Intl.Locale` gives of the text of a locale, in the form of the runtime: a `getTextInfo()` method, or a
+ * `textInfo` property in Node 22.
  */
-function stubLocale(members: object): void {
-  class FakeLocale {
-    public readonly language: string;
-    public readonly script: string | undefined;
-
-    public constructor(tag: string) {
-      const [language, second] = tag.split('-');
-      this.language = language;
-      this.script = second?.length === 4 ? second : undefined;
-      Object.assign(this, members);
-    }
-  }
-
-  vi.stubGlobal('Intl', { ...Intl, Locale: FakeLocale });
-}
+type LocaleTextInfo = {
+  readonly getTextInfo?: () => { readonly direction?: string };
+  readonly textInfo?: { readonly direction?: string };
+};
 
 describe('getTextDirection', () => {
-  it.each([['en', 'ltr'], ['it', 'ltr'], ['pt-BR', 'ltr'], ['ar', 'rtl'], ['ar-EG', 'rtl'], ['he', 'rtl'], ['fa-IR', 'rtl'], ['ckb', 'rtl'], ['ur-Latn', 'ltr'], ['az-Arab', 'rtl']] as const)('reads %s as %s from the runtime', (tag, direction) => {
+  it.each(['ar', 'ar-EG', 'he', 'fa', 'ur-PK', 'ps', 'sd', 'yi', 'dv', 'ckb', 'ug', 'ks', 'syr', 'nqo', 'rhg', 'mid', 'smp'])('reads the language %s as right to left', tag => {
+    expect(getTextDirection(tag)).toBe('rtl');
+  });
+
+  it.each(['en', 'it', 'pt-BR', 'zh', 'ja', 'ru', 'ku', 'ku-TR'])('reads the language %s as left to right', tag => {
+    expect(getTextDirection(tag)).toBe('ltr');
+  });
+
+  it.each(['az-Arab', 'ks-Arab', 'pa-Arab', 'ku-Arab', 'lad-Hebr', 'dv-Thaa', 'man-Nkoo', 'syr-Syrc', 'ff-Adlm'])('reads the script of %s as right to left, whatever its language', tag => {
+    expect(getTextDirection(tag)).toBe('rtl');
+  });
+
+  it.each(['ur-Latn', 'ar-Latn', 'ku-Latn', 'he-Cyrl', 'fa-Latn'])('reads the script of %s as left to right, whatever its language', tag => {
+    expect(getTextDirection(tag)).toBe('ltr');
+  });
+
+  it.each([['pa', 'ltr'], ['pa-PK', 'rtl'], ['uz', 'ltr'], ['uz-AF', 'rtl'], ['az', 'ltr'], ['az-IR', 'rtl']] as const)('reads %s as %s, by the script its language has in the region', (tag, direction) => {
     expect(getTextDirection(tag)).toBe(direction);
   });
 
-  it('reads getTextInfo() of the runtime', () => {
-    stubLocale({ getTextInfo: () => ({ direction: 'rtl' }) });
+  it('gives the direction Node tells for every language of two letters', () => {
+    const letters = [...'abcdefghijklmnopqrstuvwxyz'];
+    // Avestan, whose script only scholars write
+    const tags = letters.flatMap(first => letters.map(second => `${first}${second}`)).filter(tag => tag !== 'ae');
+    const told = tags.map(tag => {
+      const locale = new Intl.Locale(tag) as unknown as LocaleTextInfo;
+      return `${tag} ${(locale.getTextInfo?.() ?? locale.textInfo)?.direction}`;
+    });
 
-    expect(getTextDirection('en')).toBe('rtl');
+    expect(tags.map(tag => `${tag} ${getTextDirection(tag)}`)).toEqual(told);
   });
 
-  it('reads the textInfo of the first runtimes', () => {
-    stubLocale({ textInfo: { direction: 'rtl' } });
+  it('gives it whatever the browser tells, as Safari does of a language it has no data of', () => {
+    vi.stubGlobal('Intl', { Locale: class extends Intl.Locale {
+      public readonly textInfo = { direction: 'ltr' };
 
-    expect(getTextDirection('en')).toBe('rtl');
-    stubLocale({ textInfo: { direction: 'ltr' } });
-    expect(getTextDirection('ar')).toBe('ltr');
-  });
+      public getTextInfo(): { readonly direction: string } {
+        return this.textInfo;
+      }
+    } });
 
-  describe('without the direction of the runtime', () => {
-    it.each(['ar', 'ar-EG', 'he', 'fa', 'ur-PK', 'ps', 'sd', 'yi', 'dv', 'ku', 'ckb'])('reads the language %s as right to left', tag => {
-      stubLocale({});
-
-      expect(getTextDirection(tag)).toBe('rtl');
-    });
-
-    it.each(['en', 'it', 'pt-BR', 'zh', 'ja', 'ru'])('reads the language %s as left to right', tag => {
-      stubLocale({});
-
-      expect(getTextDirection(tag)).toBe('ltr');
-    });
-
-    it.each(['az-Arab', 'ks-Arab', 'pa-Arab', 'x-Hebr', 'dv-Thaa', 'man-Nkoo', 'syr-Syrc'])('reads the script of %s as right to left, whatever its language', tag => {
-      stubLocale({});
-
-      expect(getTextDirection(tag)).toBe('rtl');
-    });
-
-    it.each(['ur-Latn', 'ar-Latn', 'ku-Latn', 'he-Cyrl', 'fa-Latn'])('reads the script of %s as left to right, whatever its language', tag => {
-      stubLocale({});
-
-      expect(getTextDirection(tag)).toBe('ltr');
-    });
-
-    it('ignores a direction that is neither ltr nor rtl', () => {
-      stubLocale({ getTextInfo: () => ({ direction: 'auto' }) });
-
-      expect(getTextDirection('ar')).toBe('rtl');
-      expect(getTextDirection('en')).toBe('ltr');
-    });
+    expect(getTextDirection('dv')).toBe('rtl');
   });
 
   it('throws a RangeError for a tag that is no language', () => {

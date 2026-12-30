@@ -204,7 +204,7 @@
     "usage": {
       "matching": {
         "title": "The direction of a language",
-        "body": "<p>The region does not change it; the script written in the tag does.</p>"
+        "body": "<p>It follows the script: the one written in the tag, else the one its language is written in, which the region may change. <code>pa</code> gives <code>ltr</code>, <code>pa-PK</code> and <code>pa-Arab</code> give <code>rtl</code>.</p>"
       }
     }
   },
