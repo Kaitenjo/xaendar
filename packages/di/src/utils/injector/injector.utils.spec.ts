@@ -605,7 +605,7 @@ describe('root', () => {
 
   it('is given its providers again on the development server, which evaluates the entry of the server again', async () => {
     const dev = globalThis as Record<symbol, unknown>;
-    dev[Symbol.for('xaendar.devServer')] = true;
+    dev[Symbol.for('xaendar.devServer')] = 'http://localhost:5173';
     try {
       const pending = Promise.withResolvers<void>();
       const calls: string[] = [];
@@ -2016,7 +2016,7 @@ describe('the module evaluated again', () => {
   });
 
   it('gives its own on the dev server, whose restart leaves the ones of the evaluation before', () => {
-    hooks[DEV_SERVER] = true;
+    hooks[DEV_SERVER] = 'http://localhost:5173';
 
     install();
 

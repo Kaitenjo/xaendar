@@ -301,16 +301,37 @@ describe('HttpClient on the server', () => {
     expect(fetched[1].headers.has('cookie')).toBe(false);
   });
 
-  it('resolves against the origin of the request on the development server, else ssr.origin', async () => {
+  it('resolves against the address of the development server, never the one the request names, with the cookies of the page', async () => {
+    flags.dev = true;
+    flags.origin = 'https://shop.example';
+    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = 'http://localhost:4200';
+    const client = await clientOf({ [PAGE]: pageOf({ url: 'http://10.0.0.9:8080/shop/', base: '/shop/', cookie: 'a=1' }) });
+    await client.fetch('api');
+    expect(fetched[0].url).toBe('http://localhost:4200/shop/api');
+    expect(fetched[0].headers.get('cookie')).toBe('a=1');
+    const without = await clientOf({ [PAGE]: { base: '/', signal: undefined } });
+    await without.fetch('api');
+    expect(fetched[1].url).toBe('http://localhost:4200/api');
+    const given = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('http://localhost:3000'));
+    await given.fetch('api');
+    expect(fetched[2].url).toBe('http://localhost:3000/api');
+  });
+
+  it('takes the origin the request of the development server names as the one the browser loads the page from', async () => {
+    flags.dev = true;
+    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = 'http://localhost:4200';
+    const client = await clientOf({ [PAGE]: pageOf({ url: 'http://192.168.1.7:4200/', cookie: 'a=1' }) });
+    await client.fetch('http://192.168.1.7:4200/api');
+    expect(fetched[0].headers.get('cookie')).toBe('a=1');
+  });
+
+  it('resolves against ssr.origin on a development server that does not know its address', async () => {
     flags.dev = true;
     flags.origin = 'https://shop.example';
     (globalThis as Record<symbol, unknown>)[DEV_SERVER] = true;
-    const client = await clientOf({ [PAGE]: pageOf({ url: 'http://localhost:4200/' }) });
+    const client = await clientOf({ [PAGE]: pageOf({ url: 'http://10.0.0.9:8080/' }) });
     await client.fetch('api');
-    expect(fetched[0].url).toBe('http://localhost:4200/api');
-    const without = await clientOf({ [PAGE]: { base: '/', signal: undefined } });
-    await without.fetch('api');
-    expect(fetched[1].url).toBe('https://shop.example/api');
+    expect(fetched[0].url).toBe('https://shop.example/api');
   });
 
   it('marks the requests to the site, and to any origin when it does not know the one of the site, for the server of the pages', async () => {

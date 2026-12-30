@@ -84,7 +84,7 @@ describe('loadServerDom', () => {
     async function reload(devServer: boolean): Promise<{ customElements: unknown, HTMLElement: unknown }> {
       vi.stubGlobal('HTMLElement', undefined);
       vi.stubGlobal('customElements', undefined);
-      Reflect.set(globalThis, DEV_SERVER, devServer);
+      Reflect.set(globalThis, DEV_SERVER, devServer && 'http://localhost:5173');
       vi.resetModules();
       const previous = await import('./load-server-dom.util');
       previous.loadServerDom();

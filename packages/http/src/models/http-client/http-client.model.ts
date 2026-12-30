@@ -101,8 +101,8 @@ class HttpClient implements RootHttpClient {
  * page.
  *
  * On the server, in the document of a page `@xaendar/ssr` renders: relative URLs are resolved against the origin of the
- * site, `withServerOrigin` or else `ssr.origin` (on the development server the origin of the request), never the
- * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie`
+ * site, `withServerOrigin` or else `ssr.origin` (on the development server the address it listens on), never the
+ * `Host` the request names, which anyone writes (a request without such an origin throws); the `Cookie`
  * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
  * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
  * its cookies; the `Accept-Language` of that request to the same origins, whatever the credentials, unless the request

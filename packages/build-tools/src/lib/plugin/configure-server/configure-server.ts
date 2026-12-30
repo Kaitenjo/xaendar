@@ -101,7 +101,9 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
  * sources: an entry not exporting `render` is one.
  *
  * The entry is evaluated again once one of its modules changes, while the others keep their state: the mark
- * {@link DEV_SERVER} tells it to the packages keeping one an entry sets once, as `provideRoot` of `@xaendar/di` does.
+ * {@link DEV_SERVER} tells it to the packages keeping one an entry sets once, as `provideRoot` of `@xaendar/di` does. It
+ * holds the address of the dev server, which `@xaendar/http` sends the requests of the page to: never the one the `Host`
+ * header of the request names, which anyone reaching the dev server writes.
  *
  * In an application holding every locale, `render` is given the locale of the page and the path it is served from too (see
  * `chooseRequestLocale`), and the answer varies with the headers the locale is read from.
@@ -122,7 +124,7 @@ async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRun
   }
 
   try {
-    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = true;
+    (globalThis as Record<symbol, unknown>)[DEV_SERVER] = originOf(server) ?? true;
     const url = toSameOriginPath(request.originalUrl ?? request.url!);
     const html = await readFile(resolvePosixPath(server.config.root, 'index.html'), 'utf-8');
     // Whatever its path, the page is the one of the root: Vite then makes its relative URLs (`./main.ts`) ones of the root
@@ -164,4 +166,16 @@ async function renderPage(server: ViteDevServer, entry: string, runtime: I18nRun
     }
     next(error);
   }
+}
+
+/**
+ * Gives the origin the dev server listens on, which it reaches itself by.
+ *
+ * @param server - The dev server.
+ * @returns The origin, `undefined` when another server handles its requests (`middlewareMode`).
+ */
+function originOf({ resolvedUrls }: ViteDevServer): string | undefined {
+  // A server given an address of the network alone has no local one
+  const url = resolvedUrls?.local[0] ?? resolvedUrls?.network[0];
+  return url && new URL(url).origin;
 }

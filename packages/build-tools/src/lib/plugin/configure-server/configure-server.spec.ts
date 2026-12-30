@@ -363,17 +363,22 @@ describe('createConfigureServerHook()', () => {
       expect(redirect.response.end).toHaveBeenCalledWith();
     });
 
-    it('marks the dev server on globalThis before evaluating the entry, which provideRoot reads', async () => {
+    it.each([
+      ['its local address', { local: ['http://localhost:5174/shop/'], network: ['http://192.168.1.7:5174/shop/'] }, 'http://localhost:5174'],
+      ['its address of the network when it has no local one', { local: [], network: ['https://192.168.1.7:5174/'] }, 'https://192.168.1.7:5174'],
+      ['true when Vite does not know its address', null, true]
+    ])('marks the dev server on globalThis before evaluating the entry with %s, never the host of the request', async (_title, resolvedUrls, mark) => {
       const devServer = Symbol.for('xaendar.devServer');
       let marked: unknown;
-      const { request } = configure(async () => {
+      const { server, request } = configure(async () => {
         marked = (globalThis as Record<symbol, unknown>)[devServer];
         return '';
       });
+      Object.assign(server, { resolvedUrls });
 
       try {
         await request('GET', 'text/html');
-        expect(marked).toBe(true);
+        expect(marked).toBe(mark);
       } finally {
         delete (globalThis as Record<symbol, unknown>)[devServer];
       }

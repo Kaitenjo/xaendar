@@ -106,7 +106,7 @@ export function loadServerDom(): void {
   }
 
   if (hasPreviousDom()) {
-    if (Reflect.get(globalThis, DEV_SERVER) === true) {
+    if (Reflect.get(globalThis, DEV_SERVER)) {
       removePreviousDom();
     } else if (typeof __XAENDAR_DEV__ === 'boolean' && !__XAENDAR_DEV__) {
       throw new Error('This process already renders another application built with @xaendar/ssr, whose elements, services and routes would mix with the ones of this one: run each application in a process, or in a worker thread, of its own');

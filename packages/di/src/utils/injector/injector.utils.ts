@@ -564,7 +564,7 @@ export function inject(first: Node | Injector | Token<unknown>, second?: Token<u
  * ```
  */
 export function provideRoot<const Values extends readonly unknown[]>(providers: ProvidersOf<Values, 'root'>): Promise<void> {
-  if (rootProviders && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true) {
+  if (rootProviders && (globalThis as Record<symbol, unknown>)[DEV_SERVER]) {
     resetRoot();
   } else if (rootProviders) {
     throw new Error(!DEV_MODE ? 'provideRoot(): called twice' : 'provideRoot() is called once, as the application starts: the root already has its providers (a test calls resetRoot() once over)');
@@ -722,7 +722,7 @@ function installStart(): void {
  */
 function installHook(key: symbol, hook: unknown): void {
   const hooks = globalThis as Record<symbol, unknown>;
-  if (hooks[DEV_SERVER] === true) {
+  if (hooks[DEV_SERVER]) {
     hooks[key] = hook;
   } else {
     hooks[key] ??= hook;

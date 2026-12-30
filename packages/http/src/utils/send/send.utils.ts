@@ -11,10 +11,10 @@ import { isShared, keepForVisitor } from '../shared-page/shared-page.utils';
 
 /**
  * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
- * sets before it renders a page: only there is the origin of the request read.
+ * sets before it renders a page: the origin that server listens on, or `true` when it does not know it.
  *
  * N.B. Deliberate: not {@link DEV} alone, which a build tells by its mode (`vite build --mode staging` is not
- * `production`) and which a server answering the public would then trust.
+ * `production`) and with which a server answering the public would trust the origin of the request.
  */
 const DEV_SERVER = Symbol.for('xaendar.devServer');
 
@@ -62,8 +62,11 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
   let own: string | undefined;
   let language: string | null | undefined;
   if (SERVER && page) {
-    loaded = DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER] === true ? requestOrigin(page) ?? SITE_ORIGIN : SITE_ORIGIN;
-    own = serverOrigin ?? loaded;
+    const devOrigin = devServerOrigin();
+    loaded = devOrigin === undefined ? SITE_ORIGIN : requestOrigin(page) ?? devOrigin;
+    // N.B. Deliberate: never the origin of the request, on the development server too: its `Host` header, which anyone
+    // reaching that server writes, would have it ask any address of its network and show the answer
+    own = serverOrigin ?? devOrigin ?? SITE_ORIGIN;
     url = serverUrl(request.url, page, own, loaded);
     language = page.request?.headers.get('accept-language');
     const signals = [http.over!];
@@ -155,7 +158,18 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
 }
 
 /**
- * Gives the origin of the request of a page, which its `Host` header names: only the development server reads it.
+ * Gives the origin the development server rendering the page listens on, `undefined` everywhere else.
+ *
+ * @returns The origin.
+ */
+function devServerOrigin(): string | undefined {
+  const mark = DEV && (globalThis as Record<symbol, unknown>)[DEV_SERVER];
+  return typeof mark === 'string' ? mark : undefined;
+}
+
+/**
+ * Gives the origin of the request of a page, which its `Host` header names: read on the development server alone, as the
+ * one the browser loads the page from, never as one to send a relative URL to.
  *
  * @param page - The page.
  * @returns The origin, `undefined` without a request.
