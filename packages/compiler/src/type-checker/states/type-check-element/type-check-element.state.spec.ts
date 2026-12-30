@@ -410,6 +410,21 @@ describe('typeCheckElement', () => {
         expect(() => run(template)).toThrow(message);
       });
 
+      it.each([
+        ['the attribute an SVG animation writes, on an element applying a directive', '<set @@myDirective() @if (on) { attributeName="href" } />', 'attributeName="href" in a conditional binding of a <set> applying directives makes the browser follow a URL one of them may have written in another attribute, which no check reaches: write it outside of the binding, or choose between two <set> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.'],
+        ['the same, in a nested branch, a branch applying the directive', '<animate @if (on) { @@myDirective() } @if (off) { @switch (kind) { @case (1) { attributename="XLINK:href" } } } />', 'attributename="XLINK:href" in a conditional binding of a <animate> applying directives'],
+        ['the refresh of a meta', '<meta @@myDirective() @if (on) { http-equiv="refresh" } />', 'http-equiv="refresh" in a conditional binding of a <meta> applying directives']
+      ])('rejects in a branch %s, which may have written the URL', (_description, template, message) => {
+        expect(() => run(template, directiveMetadata({}))).toThrow(message);
+      });
+
+      it('allows them on an element applying no directive, outside of the branches, or making a URL of nothing', () => {
+        expect(() => run('<set to="#a" @if (on) { attributeName="href" } />')).not.toThrow();
+        expect(() => run('<set attributeName="href" @@myDirective() />', directiveMetadata({}))).not.toThrow();
+        expect(() => run('<set @@myDirective() @if (on) { attributeName="opacity" } />', directiveMetadata({}))).not.toThrow();
+        expect(() => run('<set attributeName="opacity" @@myDirective() @if (on) { fill="freeze" } />', directiveMetadata({}))).not.toThrow();
+      });
+
       it('allows the restrictions of an iframe written outside of its conditional bindings, and the same names in a branch of another element', () => {
         expect(() => run('<iframe sandbox="" allow="camera" @if (on) { title="a" }></iframe>')).not.toThrow();
         expect(() => run('<my-el @if (on) { sandbox="" }></my-el>', metadata({ label: new ComponentPropertyMetadata('label', 'string') }))).not.toThrow();

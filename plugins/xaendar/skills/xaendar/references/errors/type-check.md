@@ -49,6 +49,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A static `sandbox`/`allow`/`allowfullscreen`/`referrerpolicy`/`csp`/`credentialless` in a branch of an @if or @switch of the tag of an <iframe>: when the src changes with the branch, the new page is already loading without the restriction, though the DOM shows it.
 - **Fix:** Write it on the tag, or two frames in an @if block: `@if (file().ours) { <iframe src="{ file().url }"></iframe> } @else { <iframe src="{ file().url }" sandbox=""></iframe> }`.
 
+### `[TypeChecker] attributeName="href" in a conditional binding of a <set> applying directives makes the browser follow a URL one of them may have written in another attribute, which no check reaches: write it outside of the binding, or choose between two <set> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
+
+- **Cause:** A static `attributeName` naming an `href` (or `http-equiv="refresh"`) in a branch of the tag of an element applying directives: their host attributes (`to`, `values`, `content`…) are checked when they start, before the branch makes a URL of them.
+- **Fix:** Write it on the tag, or two elements in an @if block.
+
 ### `@HostAttribute('sandbox') on <iframe> sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`
 
 - **Cause:** Thrown at run time by a @HostAttribute writing an attribute the template type-check would reject: `@HostAttribute('onclick')`/`('srcdoc')` throw when the class is declared, element-dependent ones (iframe restrictions, SVG animation of href, meta refresh) when the directive or component starts on that element. Uses the `security` of the project (`__XAENDAR_SECURITY__`).

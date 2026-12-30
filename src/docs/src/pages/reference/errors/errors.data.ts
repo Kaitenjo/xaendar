@@ -824,6 +824,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'templates/binding'
   },
   {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] attributeName="href" in a conditional binding of a <set> applying directives makes the browser follow a URL one of them may have written in another attribute, which no check reaches: write it outside of the binding, or choose between two <set> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.',
+    page: 'templates/binding'
+  },
+  {
     phase: 'Runtime',
     message: '@HostAttribute(\'sandbox\') on <iframe> sets a restriction of the <iframe> from a value of the application, which the browser applies only to the page it loads next: write it as a static attribute, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.',
     page: 'templates/binding'
