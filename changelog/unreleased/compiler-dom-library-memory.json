@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler"],
+  "en": "`xd build`, `xd start` and the editor take about 18 MB less memory for as long as they run: the compiler no longer keeps the whole of `lib.dom.d.ts` of TypeScript to know the names of the members of the elements.",
+  "it": "`xd build`, `xd start` e l'editor occupano circa 18 MB di memoria in meno per tutta la loro durata: il compilatore non tiene più in memoria l'intero `lib.dom.d.ts` di TypeScript per conoscere i nomi dei membri degli elementi."
+}

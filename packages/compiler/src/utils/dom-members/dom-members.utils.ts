@@ -1,5 +1,6 @@
-import { createSourceFile, getDefaultLibFilePath, InterfaceDeclaration, isIdentifier, isInterfaceDeclaration, isPropertySignature, isStringLiteral, isTypeReferenceNode, ScriptTarget, sys } from 'typescript';
-import type { DomLibrary } from '../../types/dom-library.type';
+import { getOrInsertComputed } from '@xaendar/common';
+import { createSourceFile, getDefaultLibFilePath, type InterfaceDeclaration, isIdentifier, isInterfaceDeclaration, isPropertySignature, isStringLiteral, isTypeReferenceNode, ScriptTarget, sys } from 'typescript';
+import type { DomInterface, DomLibrary } from '../../types/dom-library.type';
 
 /**
  * The name of the global class every component extends, through `CustomElement`.
@@ -97,14 +98,17 @@ function getDomLibrary(): DomLibrary {
 }
 
 /**
- * Reads the interfaces of a declaration file, and the classes of the native elements its `HTMLElementTagNameMap`
- * declares.
+ * Reads the names the interfaces of a declaration file declare, and the classes of the native elements its
+ * `HTMLElementTagNameMap` declares.
+ *
+ * N.B. The names alone, copied: the library is kept for the life of the process, and a node of its syntax tree, or a
+ * string cut out of its text, would keep the whole of it in memory with them.
  *
  * @param fileName - The path of the declaration file.
  * @returns The library, empty when the file cannot be read.
  */
 export function readDomLibrary(fileName: string): DomLibrary {
-  const interfaces = new Map<string, InterfaceDeclaration[]>();
+  const interfaces = new Map<string, DomInterface>();
   const tagClasses = new Map<string, string>();
   const text = sys.readFile(fileName);
   if (!text) {
@@ -115,19 +119,17 @@ export function readDomLibrary(fileName: string): DomLibrary {
   for (let i = 0; i < statements.length; i++) {
     const statement = statements[i];
     if (isInterfaceDeclaration(statement)) {
-      const declarations = interfaces.get(statement.name.text);
-      declarations ? declarations.push(statement) : interfaces.set(statement.name.text, [statement]);
+      const name = statement.name.text;
+      const { members, bases } = getOrInsertComputed(interfaces, name, () => ({ members: [], bases: [] }));
+      collectMemberNames(statement, members);
+      collectBaseNames(statement, bases);
+      if (name === TAG_NAME_MAP) {
+        collectTagClasses(statement, tagClasses);
+      }
     }
   }
 
-  const tagNameMaps = interfaces.get(TAG_NAME_MAP);
-  if (tagNameMaps?.length) {
-    for (let i = 0; i < tagNameMaps.length; i++) {
-      collectTagClasses(tagNameMaps[i], tagClasses);
-    }
-  }
-
-  return { interfaces, tagClasses };
+  return structuredClone({ interfaces, tagClasses });
 }
 
 /**
@@ -146,39 +148,60 @@ function collectTagClasses({ members }: InterfaceDeclaration, tagClasses: Map<st
 }
 
 /**
+ * Collects the names of the members a declaration of an interface declares.
+ *
+ * @param declaration - The declaration of the interface.
+ * @param names - The names collected so far, filled in place.
+ */
+function collectMemberNames({ members }: InterfaceDeclaration, names: string[]): void {
+  for (let i = 0; i < members.length; i++) {
+    const { name } = members[i];
+    if (name && (isIdentifier(name) || isStringLiteral(name))) {
+      names.push(name.text);
+    }
+  }
+}
+
+/**
+ * Collects the names of the interfaces a declaration of an interface extends.
+ *
+ * @param declaration - The declaration of the interface.
+ * @param names - The names collected so far, filled in place.
+ */
+function collectBaseNames({ heritageClauses }: InterfaceDeclaration, names: string[]): void {
+  // An interface has one clause at most, `extends`
+  const types = heritageClauses?.[0].types;
+  if (types) {
+    for (let i = 0; i < types.length; i++) {
+      const { expression } = types[i];
+      if (isIdentifier(expression)) {
+        names.push(expression.text);
+      }
+    }
+  }
+}
+
+/**
  * Collects the names of the members of an interface, then of the interfaces it extends.
  *
- * @param interfaces - The declarations of the interfaces of the file, by name.
+ * @param interfaces - The interfaces of the file, by name.
  * @param name - The name of the interface.
  * @param visited - The interfaces already collected, filled in place.
  * @param names - The names collected so far, filled in place.
  */
-function collectInterfaceMembers(interfaces: ReadonlyMap<string, readonly InterfaceDeclaration[]>, name: string, visited: Set<string>, names: Set<string>): void {
-  const declarations = interfaces.get(name);
-  if (!declarations?.length || visited.has(name)) {
+function collectInterfaceMembers(interfaces: ReadonlyMap<string, DomInterface>, name: string, visited: Set<string>, names: Set<string>): void {
+  const declared = interfaces.get(name);
+  if (!declared || visited.has(name)) {
     return;
   }
 
   visited.add(name);
-  for (let i = 0; i < declarations.length; i++) {
-    const { members, heritageClauses } = declarations[i];
-    for (let j = 0; j < members.length; j++) {
-      const memberName = members[j].name;
-      if (memberName && (isIdentifier(memberName) || isStringLiteral(memberName))) {
-        names.add(memberName.text);
-      }
-    }
+  const { members, bases } = declared;
+  for (let i = 0; i < members.length; i++) {
+    names.add(members[i]);
+  }
 
-    if (heritageClauses?.length) {
-      for (let j = 0; j < heritageClauses.length; j++) {
-        const { types } = heritageClauses[j];
-        for (let k = 0; k < types.length; k++) {
-          const { expression } = types[k];
-          if (isIdentifier(expression)) {
-            collectInterfaceMembers(interfaces, expression.text, visited, names);
-          }
-        }
-      }
-    }
+  for (let i = 0; i < bases.length; i++) {
+    collectInterfaceMembers(interfaces, bases[i], visited, names);
   }
 }

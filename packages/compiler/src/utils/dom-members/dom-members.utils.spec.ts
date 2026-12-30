@@ -72,6 +72,13 @@ describe('readInterfaceMembers', () => {
     expect(readInterfaceMembers(`${root}/missing.d.ts`, 'Base').size).toBe(0);
   });
 
+  it('keeps the names alone, never the syntax tree of the file', () => {
+    const { interfaces } = readDomLibrary(`${root}/lib.d.ts`);
+
+    expect(interfaces.get('Base')).toEqual({ members: ['base', 'quoted', 'merged'], bases: ['Mixin', 'Missing', 'Cycle'] });
+    expect(interfaces.get('Mixin')).toEqual({ members: ['mixed'], bases: [] });
+  });
+
   it('reads the class of the tags every declaration of HTMLElementTagNameMap names by a string and a class', () => {
     writeFileSync(`${root}/plain.d.ts`, 'interface Plain { }');
 
