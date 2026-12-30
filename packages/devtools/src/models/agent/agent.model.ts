@@ -60,6 +60,10 @@ export class Agent {
    */
   private readonly _unknown = new WeakSet<object>();
   /**
+   * Whether the whole application was read in the task going on, in which nothing of it changes.
+   */
+  private _indexed = false;
+  /**
    * The updates.
    */
   private readonly _recorder: Recorder;
@@ -411,7 +415,8 @@ export class Agent {
   }
 
   /**
-   * Names the signals and the effects of the whole application, unless it was done for this one already.
+   * Names the signals and the effects of the whole application, unless it was done for this one already, or in this task
+   * for another one: a list may have a signal nothing names in each of its rows.
    *
    * @param target - The signal or the effect looked for.
    * @returns Whether it was done.
@@ -422,6 +427,12 @@ export class Agent {
     }
 
     this._unknown.add(target);
+    if (this._indexed) {
+      return false;
+    }
+
+    this._indexed = true;
+    queueMicrotask(() => { this._indexed = false; });
     for (const element of walkTree(this._core, document.documentElement, this._ids, this._host.element).elements.values()) {
       for (const owner of this._ownersOf(element)) {
         this._names.add(owner.constructor.name, this._core.inspectMembers(owner).map(({ name, value }) => [name, value] as const));

@@ -358,4 +358,23 @@ describe('Agent', () => {
     await wait(5);
     expect(last('update')).toBeUndefined();
   });
+
+  it('reads the application once in a task for all the signals nothing names', async () => {
+    const inspectProviders = vi.fn(di.inspectProviders);
+    agent.receive({ type: 'disconnect' });
+    agent = new Agent([runtime, { ...di, inspectProviders }], host, hook, mismatches);
+    agent.receive({ type: 'connect' });
+    agent.receive({ type: 'record', active: true });
+    const writeUnnamed = async () => {
+      [1, 2, 3].forEach(value => signal(0).set(value));
+      await wait(5);
+    };
+
+    await writeUnnamed();
+    expect(last('update')!.update.causes.map(({ name }) => name)).toEqual(['(signal)', '(signal)', '(signal)']);
+    expect(inspectProviders.mock.calls.filter(([element]) => element === shell)).toHaveLength(1);
+
+    await writeUnnamed();
+    expect(inspectProviders.mock.calls.filter(([element]) => element === shell)).toHaveLength(2);
+  });
 });
