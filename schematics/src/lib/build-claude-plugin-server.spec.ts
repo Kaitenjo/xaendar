@@ -60,20 +60,25 @@ describe('the TypeScript of the server of the Claude plugin', () => {
     expect(loadTypeScript()).toBe('6.0.1');
   });
 
-  it.each(['compiler', 'cli', 'build-tools'])('is the one of @xaendar/%s in a project on TypeScript 7', name => {
+  it('is the one of @xaendar/compiler in a project on TypeScript 7', () => {
     installTypeScript('workspace/app', '7.1.2');
-    install(`workspace/node_modules/@xaendar/${name}`);
-    installTypeScript(`workspace/node_modules/@xaendar/${name}`, '6.0.3');
+    install('workspace/node_modules/@xaendar/compiler');
+    installTypeScript('workspace/node_modules/@xaendar/compiler', '6.0.3');
 
     expect(loadTypeScript()).toBe('6.0.3');
   });
 
-  it('is the one beside the CLI in the store of pnpm, in a project without its own', () => {
-    install('workspace/app/node_modules/.pnpm/cli/node_modules/@xaendar/cli');
-    installTypeScript('workspace/app/node_modules/.pnpm/cli', '6.0.3');
-    const link = join(root, 'workspace/app/node_modules/@xaendar/cli');
-    mkdirSync(dirname(link), { recursive: true });
-    symlinkSync(join(root, 'workspace/app/node_modules/.pnpm/cli/node_modules/@xaendar/cli'), link, 'junction');
+  it.each(['cli', 'build-tools'])('is the one of the compiler of @xaendar/%s in the store of pnpm, in a project declaring that package alone', name => {
+    const store = 'workspace/app/node_modules/.pnpm';
+    install(`${store}/${name}/node_modules/@xaendar/${name}`);
+    install(`${store}/compiler/node_modules/@xaendar/compiler`);
+    installTypeScript(`${store}/compiler`, '6.0.3');
+    const link = (from: string, to: string): void => {
+      mkdirSync(dirname(join(root, from)), { recursive: true });
+      symlinkSync(join(root, to), join(root, from), 'junction');
+    };
+    link(`workspace/app/node_modules/@xaendar/${name}`, `${store}/${name}/node_modules/@xaendar/${name}`);
+    link(`${store}/${name}/node_modules/@xaendar/compiler`, `${store}/compiler/node_modules/@xaendar/compiler`);
 
     expect(loadTypeScript()).toBe('6.0.3');
   });

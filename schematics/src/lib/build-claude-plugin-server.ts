@@ -14,7 +14,8 @@ const TYPESCRIPT_NAMESPACE = 'xaendar-project-typescript';
  * above the bundle, where another copy can be, and never in the ones above the folder it names.
  *
  * TypeScript 7, whose package exports no API (no `createSourceFile`), cannot check a template: in a project having it, or
- * no TypeScript, the module loads the one a package of Xaendar in the project depends on.
+ * no TypeScript, the module loads the one of `@xaendar/compiler`, which the packages of Xaendar in the project depend on:
+ * found through them, a package manager linking only what the project declares.
  */
 export const TYPESCRIPT_MODULE = `const { createRequire } = require('node:module');
 const { join } = require('node:path');
@@ -26,8 +27,9 @@ const loadFrom = findRequire => {
     return typescript.createSourceFile && typescript;
   } catch {}
 };
-const loadOf = name => loadFrom(() => createRequire(projectRequire.resolve(name + '/package.json')));
-module.exports = loadFrom(() => projectRequire) || loadOf('@xaendar/compiler') || loadOf('@xaendar/cli') || loadOf('@xaendar/build-tools');
+const requireOf = (find, name) => createRequire(find.resolve(name + '/package.json'));
+const loadThrough = name => loadFrom(() => requireOf(requireOf(projectRequire, name), '@xaendar/compiler'));
+module.exports = loadFrom(() => projectRequire) || loadFrom(() => requireOf(projectRequire, '@xaendar/compiler')) || loadThrough('@xaendar/cli') || loadThrough('@xaendar/build-tools');
 if (!module.exports) {
   throw new Error('Xaendar: no TypeScript 6 can be found from ' + dir + ': install typescript@6 in the project, whose template checks TypeScript 7 cannot run. In a project of yarn without node_modules (PnP), set nodeLinker: node-modules in .yarnrc.yml.');
 }

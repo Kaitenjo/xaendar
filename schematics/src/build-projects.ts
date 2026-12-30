@@ -7,6 +7,7 @@ import { TsConfigJson } from 'type-fest';
 import { build as viteBuild } from 'vite';
 import { buildExtensionProject } from './lib/build-extension.js';
 import { assertPackageMetadata, completePublishedPackage } from './lib/published-package.js';
+import { sharesTypescript, shareTypescript, writeTypescriptEntry } from './lib/shared-typescript.js';
 import { XaendarPackageJson } from './types/xaendar-package-json.type.js';
 
 const projectsPath = '../packages';
@@ -156,6 +157,7 @@ async function buildBrowser(projectPath: string, panel?: string): Promise<void> 
  * - Output: `dist/@xaendar/{projectName}` in the workspace root.
  * - Command: `xaendar.executable`, the `bin` of the published package, named after its file: `src/xd.ts` is `xd`.
  * - Declaration files are emitted unless `xaendar.dts` is explicitly `false`.
+ * - TypeScript: the one of the compiler, for every package using both (see `sharesTypescript`).
  */
 async function buildNode(projectName: string, projectPath: string, pkg: XaendarPackageJson): Promise<void> {
   const entry = pkg.xaendar?.entry ?? 'src/public-api.ts';
@@ -205,12 +207,17 @@ async function buildNode(projectName: string, projectPath: string, pkg: XaendarP
     external: Object.keys(Object.assign({}, pkg.dependencies, pkg.peerDependencies)),
     tsconfig: resolve(projectsPath, '../tsconfig.json')
   });
-  const entries = Object.fromEntries(secondaryEntries.map(({ path, name }) => [path, {
+  const entries: Record<string, object> = Object.fromEntries(secondaryEntries.map(({ path, name }) => [path, {
     ...(dts ? { types: `./dist/${name}.d.ts` } : {}),
     import: `./dist/${name}.js`,
     require: `./dist/${name}.js`
   }]));
-  return writePackageJsonForNodeProject(projectName, pkg, { types, outDir, entries });
+  if (projectName === 'compiler') {
+    Object.assign(entries, writeTypescriptEntry(distDir));
+  }
+
+  const dependencies = sharesTypescript(pkg) ? shareTypescript(pkg, distDir) : pkg.dependencies;
+  return writePackageJsonForNodeProject(projectName, pkg, { types, outDir, entries, dependencies });
 }
 
 /**
@@ -223,7 +230,7 @@ function readCommand(executable: string): string {
   return basename(executable, '.ts');
 }
 
-function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string, entries: Record<string, object> }): void {
+function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackageJson, options: { types: { types: string } | object, outDir: string, entries: Record<string, object>, dependencies: XaendarPackageJson['dependencies'] }): void {
   const { compilerExtension, signals } = pkg.xaendar ?? {};
   const command = pkg.xaendar?.executable && readCommand(pkg.xaendar.executable);
   const bin = command ? { bin: { [command]: `dist/${command}.js` } } : {};
@@ -249,7 +256,7 @@ function writePackageJsonForNodeProject(projectName: string, pkg: XaendarPackage
     },
     main: `./dist/${projectName}.js`,
     ...options.types,
-    dependencies: pkg.dependencies,
+    dependencies: options.dependencies,
     peerDependencies: pkg.peerDependencies,
     peerDependenciesMeta: pkg.peerDependenciesMeta,
     // What the package provides the compiler, as the browser packages write it (see `vite-config.ts`)

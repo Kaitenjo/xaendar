@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools", "compiler", "language-core"],
+  "en": "A project on TypeScript 7 gets one copy of TypeScript 6 for the packages of Xaendar, not one for each: about 50 MB less in `node_modules`, and `xd build` uses about 80 MB of memory less.",
+  "it": "Un progetto su TypeScript 7 riceve una sola copia di TypeScript 6 per i pacchetti di Xaendar, non una per ciascuno: circa 50 MB in meno in `node_modules`, e `xd build` usa circa 80 MB di memoria in meno."
+}
