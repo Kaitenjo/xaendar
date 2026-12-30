@@ -9,7 +9,7 @@ import { CustomElement } from '../../models/custom-element/custom-element';
  * N.B. Deliberate: one class per native class, shared by every component extending it, instead of a class per call,
  * which would copy the prototype of `CustomElement` for each component. Do not create it at each call.
  */
-const CLASSES = new WeakMap<Constructor<HTMLElement>, Constructor<CustomElement>>([[HTMLElement, CustomElement]]);
+const CLASSES = /* @__PURE__ */ new WeakMap<Constructor<HTMLElement>, Constructor<CustomElement>>([[HTMLElement, CustomElement]]);
 
 /**
  * Returns the class a customized built-in element extends: the class of the native element of its tag, with the members
