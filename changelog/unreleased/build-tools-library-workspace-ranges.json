@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "cli"
+  ],
+  "en": "The package of a library built by `xd build` holds the version of a dependency written `workspace:^`, `workspace:~` or `workspace:*` (`^1.4.0`): published with `npm publish`, nobody could install it. A `catalog:` one, whose version only pnpm writes when it publishes the folder, or a folder (`file:../kit`) is a warning.",
+  "it": "Il pacchetto di una libreria compilata da `xd build` contiene la versione di una dipendenza scritta `workspace:^`, `workspace:~` o `workspace:*` (`^1.4.0`): pubblicato con `npm publish`, nessuno poteva installarlo. Una `catalog:`, la cui versione la scrive solo pnpm quando pubblica la cartella, o una cartella (`file:../kit`) dà un avviso."
+}

@@ -159,6 +159,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** `xd build`, or `buildLibrary`, with the `outDir` of a library that is neither missing nor empty, and whose `package.json` does not name the library: a folder of sources, the build of the application, or the package of another library ("holds the package @acme/forms"). The build empties the folder, so it stops before writing anything.
 - **Fix:** Give the library a folder of its own, `dist/<folder>` by default. Delete the folder by hand when nothing in it is needed, as after the library is renamed.
 
+### `⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace`
+
+- **Cause:** A warning of `xd build`, or `buildLibrary`, on a library whose `dependencies`, `peerDependencies` or `optionalDependencies` hold a range only its workspace reads: a `catalog:` one, whose version is in a file of the package manager, a folder (`file:../kit`), or a `workspace:` one leading to a package that is not installed or has no version. The other `workspace:` ranges are written as versions. The package is built all the same.
+- **Fix:** Write a range such as `^2.6.0` in the `package.json` of the library. To keep a `catalog:` one, publish the folder with `pnpm publish dist/ui` launched from the root of the workspace, which writes the version itself.
+
 ### `Error: <path>/src/theme.css is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`
 
 - **Cause:** xd build of a library one of whose modules imports a stylesheet (`import './theme.css'`, a CSS module, Sass or Less): the package would hold it as a file no module loads and `exports` does not name, so the applications would never get it. A stylesheet imported with a query (`?inline`, `?url`) is a value of the module and is allowed.

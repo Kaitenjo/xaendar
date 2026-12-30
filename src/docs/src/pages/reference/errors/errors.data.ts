@@ -1579,6 +1579,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/cli'
   },
   {
+    phase: 'Build',
+    message: '⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace',
+    page: 'tools/cli'
+  },
+  {
     phase: 'CLI',
     message: '✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified.',
     page: 'tools/ssr/overview'

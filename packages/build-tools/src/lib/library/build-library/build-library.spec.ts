@@ -72,6 +72,10 @@ vi.mock('../library-package/library-package.utils', () => ({
   createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' }))
 }));
 
+vi.mock('../library-ranges/library-ranges.utils', () => ({
+  resolveWorkspaceRanges: vi.fn(() => [])
+}));
+
 vi.mock('../library-tokens/library-tokens.utils', () => ({
   LIBRARY_TOKENS: 'tokens.css',
   addTokensToElements: vi.fn(),
@@ -93,6 +97,7 @@ import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-de
 import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
 import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
 import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 import { buildLibrary } from './build-library';
@@ -319,6 +324,25 @@ describe('buildLibrary()', () => {
     // A library of directives defines no element
     await buildLibrary(options);
     expect(addTokensToElements).toHaveBeenCalledOnce();
+  });
+
+  it('writes the ranges only the workspace reads as the ones the applications install, warning of the ones left', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.mocked(resolveWorkspaceRanges).mockImplementationOnce(packageJson => {
+      packageJson.dependencies = { '@acme/kit': '^1.0.0', tslib: 'catalog:' };
+      return ['tslib@catalog:'];
+    });
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+
+    expect(resolveWorkspaceRanges).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: '@acme/ui' }), expect.objectContaining({ root: ROOT }));
+    expect(JSON.parse(vi.mocked(writeFile).mock.lastCall![1] as string)).toEqual({ name: '@acme/ui', dependencies: { '@acme/kit': '^1.0.0', tslib: 'catalog:' } });
+    expect(warn).toHaveBeenCalledExactlyOnceWith('⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace');
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+
+    expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
   });
 
   it('writes the wrappers of its elements for the frameworks the library lists', async () => {

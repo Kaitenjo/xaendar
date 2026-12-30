@@ -16,6 +16,7 @@ import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-de
 import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
 import { addTokensToElements, addTokensToPackageJson, LIBRARY_TOKENS, readLibraryTokens } from '../library-tokens/library-tokens.utils';
 import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers } from '../library-wrappers/library-wrappers.utils';
 
@@ -46,7 +47,8 @@ let queue: Promise<unknown> = Promise.resolve();
  *   applications writing their tags outside Xaendar (see `writeElementsModule`);
  * - `xaendar-manifest.json`, describing the components and the directives it exports (see `LibraryManifest`);
  * - with `tokens`, `tokens.css`, the design tokens of the library, which an application lists among its own;
- * - its `package.json` (see `createLibraryPackageJson`), and the `README.md` and the license of the library.
+ * - its `package.json` (see `createLibraryPackageJson`), its `workspace:` ranges written as versions (see
+ *   `resolveWorkspaceRanges`; the ones left are a warning), and the `README.md` and the license of the library.
  *
  * Each library is compiled on its own: the components and the directives an earlier build registered, as another
  * library of the workspace compiled from its sources, are forgotten first, and so is the program type-checking its
@@ -134,6 +136,11 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const result = createLibraryPackageJson(packageJson, analysis, library.ssr, options.xaendarVersion, xaendarPackages);
   wrappers && addWrappersToPackageJson(result, wrappers, library.wrappers!);
   tokens && addTokensToPackageJson(result);
+  const left = resolveWorkspaceRanges(result, library);
+  if (left.length) {
+    console.warn(`⚠  The package of ${library.name} depends on ${left.join(', ')}, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace`);
+  }
+
   await writeFile(`${outDir}/package.json`, `${JSON.stringify(result, null, 2)}\n`, 'utf-8');
   for (let i = 0; i < PACKAGE_FILES.length; i++) {
     const file = `${library.root}/${PACKAGE_FILES[i]}`;

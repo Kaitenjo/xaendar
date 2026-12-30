@@ -7628,6 +7628,10 @@
       "cause": "xd build, or buildLibrary, with the outDir of a library that is neither missing nor empty, and whose package.json does not name the library: a folder of sources, the build of the application, or the package of another library (\"holds the package @acme/forms\"). The build empties the folder, so it stops before writing anything.",
       "fix": "Give the library a folder of its own, dist/&lt;folder&gt; by default. Delete the folder by hand when nothing in it is needed, as after the library is renamed."
     },
+    "⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace": {
+      "cause": "A warning of xd build, or buildLibrary, on a library whose dependencies, peerDependencies or optionalDependencies hold a range only its workspace reads: a catalog: one, whose version is in a file of the package manager, a folder (file:../kit), or a workspace: one leading to a package that is not installed or has no version. The other workspace: ranges are written as versions. The package is built all the same.",
+      "fix": "Write a range such as ^2.6.0 in the package.json of the library. To keep a catalog: one, publish the folder with pnpm publish dist/ui launched from the root of the workspace, which writes the version itself."
+    },
     "✖  <path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified.": {
       "cause": "xd build or xd prerender with a built index.html without the outlet where the server writes the page: it is not in the source, or a plugin of Vite minifying the HTML removed it with the other comments. Every page would be answered or written without its content.",
       "fix": "Write <!--xd-ssr--> in the <body> of index.html, where the root component goes, and have the minifier keep the comments (removeComments: false with html-minifier-terser): the browser reads them to hydrate the pages too."
