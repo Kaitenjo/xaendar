@@ -3,7 +3,7 @@
  */
 export type TemplateModuleRequest = {
   /**
-   * Absolute path of the template file.
+   * Path of the template file, as the id holds it: absolute, or from the root of Vite.
    */
   readonly templatePath: string;
   /**

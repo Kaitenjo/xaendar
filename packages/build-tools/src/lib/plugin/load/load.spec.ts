@@ -142,6 +142,14 @@ describe('createLoadHook()', () => {
     expect(await load(createState({}), createContext(null), '\0virtual:xaendar-devtools')).toMatchObject({ code: generateDevtoolsModule('/', false) });
   });
 
+  it('reads from the root of Vite the files whose path the ids of a build start there', async () => {
+    const state = { ...createState({ '/project/foo.html': '<p>a</p>', '/lib/foo.css': 'a { color: red }' }), isBuild: true };
+
+    await load(state, createPluginContext(), `\0${createTemplateModuleSpecifier('foo.html', [])}`);
+    await load(state, createPluginContext(), `\0${createStyleModuleSpecifier('../lib/foo.css')}`);
+    expect(vi.mocked(state.host.readFile).mock.calls).toEqual([['/project/foo.html'], ['/lib/foo.css']]);
+  });
+
   it('ignores ids of other modules', async () => {
     const ctx = createPluginContext();
 

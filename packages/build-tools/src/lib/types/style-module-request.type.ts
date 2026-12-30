@@ -3,7 +3,7 @@
  */
 export type StyleModuleRequest = {
   /**
-   * Absolute path of the style file.
+   * Path of the style file, as the id holds it: absolute, or from the root of Vite.
    */
   readonly stylePath: string;
   /**

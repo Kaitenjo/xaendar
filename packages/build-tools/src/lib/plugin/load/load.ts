@@ -13,6 +13,7 @@ import { TemplateModuleRequest } from '../../types/template-module-request.type'
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { generateDevtoolsModule } from '../../utils/devtools/devtools.utils';
 import { generateI18nModule } from '../../utils/i18n-module/i18n-module.utils';
+import { resolvePosixPath } from '../../utils/path/path.utils';
 import { findWorkspaceLibrary, markClientOnly } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { describeTemplateWarning, extractImportedComponentPaths, getImportOrExtract, getMetadataOrExtract, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from '../plugin-utils/plugin.utils';
 import { compileStyle } from '../style/compile-style';
@@ -43,14 +44,16 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
     // The modules the specs of the browser import for the server (see the transform hook) are compiled for it
     const style = parseStyleModuleId(id);
     if (style) {
-      assertModuleFile(this, style.stylePath);
-      return loadStyleModule(this, id, style.stylePath, state.strategies[style.server ? 'server' : this.environment.config.consumer]);
+      const stylePath = resolvePosixPath(state.root, style.stylePath);
+      assertModuleFile(this, stylePath);
+      return loadStyleModule(this, id, stylePath, state.strategies[style.server ? 'server' : this.environment.config.consumer]);
     }
 
     const request = parseTemplateModuleId(id);
     if (request) {
-      assertModuleFile(this, request.templatePath);
-      return loadTemplateModule(this, id, request, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
+      const templatePath = resolvePosixPath(state.root, request.templatePath);
+      assertModuleFile(this, templatePath);
+      return loadTemplateModule(this, id, { ...request, templatePath }, state.strategies[request.server ? 'server' : this.environment.config.consumer]);
     }
 
     if (id === RESOLVED_DEVTOOLS_MODULE) {

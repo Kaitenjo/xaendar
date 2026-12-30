@@ -2,7 +2,7 @@ import { compile, ComponentMembers, extractComponentMembers, extractComponentsMe
 import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, relative } from 'node:path';
 import { createSourceFile, isClassDeclaration, isDecorator, ScriptKind, ScriptTarget, SyntaxKind, type SourceFile } from 'typescript';
 import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
@@ -311,7 +311,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
           return fail();
         }
 
-        styleModuleSpecifiers[j] = createStyleModuleSpecifier(stylePath);
+        styleModuleSpecifiers[j] = createStyleModuleSpecifier(toModulePath(state, stylePath));
       }
 
       let componentMembers: ComponentMembers;
@@ -359,7 +359,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
 
       try {
         const { reactiveMembers, shadowingMembers } = componentMembers;
-        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined, strategy.server ? getClientModuleFiles(componentPath) : undefined);
+        injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(toModulePath(state, templatePath), reactiveMembers, shadowingMembers), strategy.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined, strategy.server ? getClientModuleFiles(componentPath) : undefined);
         if (serverRegistration) {
           injectTemplate(magicString, jsSourceFile, moduleImports, className, createTemplateModuleSpecifier(templatePath, reactiveMembers, shadowingMembers, true), serverRegistration, stylePaths.length ? stylePaths.map(path => createStyleModuleSpecifier(path, true)) : undefined);
         }
@@ -528,6 +528,19 @@ function fixDecoratorExport(s: MagicString, jsSourceFile: SourceFile): void {
       s.prependRight(classStart, first === 2 ? '\nexport default ' : '\nexport ');
     }
   }
+}
+
+/**
+ * Gives the path the id of the module of a template or of a stylesheet holds. In a build it starts from the root of Vite:
+ * the bundler writes the ids in the comments of its files, which would hold the folder of the build, and change their
+ * content and their names with it. The dev server keeps it absolute: the browser asks for the module by its id.
+ *
+ * @param state - The shared plugin state.
+ * @param path - The absolute path of the file.
+ * @returns The path, which the `resolveId` and `load` hooks resolve against the root.
+ */
+function toModulePath(state: XaendarPluginState, path: string): string {
+  return state.isBuild ? relative(state.root, path) : path;
 }
 
 /**

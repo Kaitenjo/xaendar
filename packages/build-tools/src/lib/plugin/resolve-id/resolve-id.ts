@@ -5,6 +5,7 @@ import { RELOAD_MODULE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-mod
 import { STYLE_MODULE_PREFIX } from '../../costants/style-module-prefix';
 import { TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { resolvePosixPath } from '../../utils/path/path.utils';
 import { parseTemplateModuleId } from '../plugin-utils/plugin.utils';
 
 /**
@@ -49,10 +50,10 @@ import { parseTemplateModuleId } from '../plugin-utils/plugin.utils';
  * // Any other specifier is left to the other plugins
  * import { CustomElement } from '@xaendar/core'; // → null
  *
- * @param state - The shared plugin state, with the locales of the application.
+ * @param state - The shared plugin state, with the locales of the application and the root of Vite.
  * @returns The `resolveId` hook handler.
  */
-export function createResolveIdHook(state: Pick<XaendarPluginState, 'i18nRuntime'>): NonNullable<HookHandler<Plugin['resolveId']>> {
+export function createResolveIdHook(state: Pick<XaendarPluginState, 'i18nRuntime' | 'root'>): NonNullable<HookHandler<Plugin['resolveId']>> {
   return function resolveId(source, importer) {
     if (source.startsWith(TEMPLATE_MODULE_PREFIX) || source.startsWith(STYLE_MODULE_PREFIX) || source === RELOAD_MODULE || source === RESOLVED_RELOAD_MODULE) {
       return source.startsWith('\0') ? source : `\0${source}`;
@@ -74,6 +75,6 @@ export function createResolveIdHook(state: Pick<XaendarPluginState, 'i18nRuntime
     }
 
     const template = importer && parseTemplateModuleId(importer);
-    return template ? this.resolve(source, template.templatePath, { skipSelf: true }) : null;
+    return template ? this.resolve(source, resolvePosixPath(state.root, template.templatePath), { skipSelf: true }) : null;
   };
 }

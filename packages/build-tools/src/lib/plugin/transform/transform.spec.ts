@@ -1257,6 +1257,16 @@ describe('createTransformHook()', () => {
       expect(result).toEqual({ code: expected, map: expect.anything() });
     });
 
+    it.each([[true, '../src/foo/foo.xd.component.html', '../src/foo/foo.css'], [false, '/src/foo/foo.xd.component.html', '/src/foo/foo.css']])('names the modules by the paths of their files from the root, which the comments of the bundler hold, and by the absolute ones in the dev server: %s', async (isBuild, templatePath, stylePath) => {
+      vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata({ styleUrls: ['./foo.css'] })]]));
+
+      await createTransformHook({ ...createState(), isBuild }).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+      expect(createTemplateModuleSpecifier).toHaveBeenCalledExactlyOnceWith(templatePath, ['count'], ['name']);
+      expect(createStyleModuleSpecifier).toHaveBeenCalledExactlyOnceWith(stylePath);
+    });
+
     it('does not fail when the component compiles', async () => {
       vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
       vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));

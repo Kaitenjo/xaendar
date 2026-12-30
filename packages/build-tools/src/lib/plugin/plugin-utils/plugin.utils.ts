@@ -77,7 +77,7 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
  * The `server` flag, before it, names the module rendering the template on the server whatever the environment loading
  * it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
  *
- * @param templatePath - Absolute path of the template file.
+ * @param templatePath - Path of the template file: absolute, from the root of Vite in a build (see the `transform` hook).
  * @param signals - Signal members of the component class.
  * @param shadowingMembers - Members of the component class named like a global identifier.
  * @param server - Whether the module renders the template on the server whatever the environment loading it.
@@ -230,7 +230,7 @@ export function generateServerTemplateModule(compiledFunctions: string, dependen
  * The `server` flag, before the path, names the module exporting the text of the stylesheet whatever the environment
  * loading it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
  *
- * @param stylePath - Absolute path of the style file.
+ * @param stylePath - Path of the style file: absolute, from the root of Vite in a build (see the `transform` hook).
  * @param server - Whether the module exports the text of the stylesheet whatever the environment loading it.
  * @returns The import specifier, resolved by the plugin `resolveId` hook.
  */

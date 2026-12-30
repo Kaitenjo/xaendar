@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The files `xd build` writes for the server no longer hold the path of the folder they were built in: the same sources give the same files, with the same names, wherever they are built.",
+  "it": "I file che `xd build` scrive per il server non contengono più il percorso della cartella in cui sono stati costruiti: gli stessi sorgenti danno gli stessi file, con gli stessi nomi, ovunque si faccia la build."
+}
