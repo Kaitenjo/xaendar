@@ -6335,7 +6335,7 @@
           "p1": "L’albero elenca i componenti della pagina, attraverso i loro shadow root, con gli elementi che hanno una direttiva e i nomi delle loro direttive. Cerca per nome di un tag o di una direttiva, oppure fai clic sul primo pulsante del pannello e scegli un elemento nella pagina. Un componente in attesa di idratarsi lo dice accanto al suo nome.",
           "p2": "L’elemento selezionato mostra:",
           "li1": "i membri del suo componente e di ognuna delle sue direttive: input, model, signal, signal computati, query, output e campi. Sotto un signal ci sono i binding e gli effetti che lo leggono. Un getter viene nominato, mai chiamato;",
-          "li2": "i suoi effetti e binding, ognuno con i signal che ha letto l’ultima volta che è stato eseguito e i loro valori. Un signal dichiarato al livello più alto di un modulo ha il nome della sua costante;",
+          "li2": "i suoi effetti e binding, ognuno con i signal che ha letto l’ultima volta che è stato eseguito e i loro valori. I signal letti da uno computato sono elencati sotto di lui la prima volta che compare. Un signal dichiarato al livello più alto di un modulo ha il nome della sua costante;",
           "li3": "con <code>@xaendar/di</code>, i provider che trova una <code>inject()</code> dell’elemento, dal più vicino alla radice. Un provider nascosto da un altro è attenuato.",
           "p3": "Fai clic sul valore di un input, di un model o di un signal per scriverne un altro, in JSON: la pagina si aggiorna come quando lo scrive l’applicazione. <strong>log</strong> scrive un valore nella console del browser e lo tiene nella variabile <code>$xd</code>."
         },
@@ -6371,7 +6371,7 @@
           },
           "callout3": {
             "heading": "Pagine e valori molto grandi",
-            "body": "L’albero mostra i primi elementi di una pagina e dice quanti ne restano fuori. Di un valore il pannello mostra i primi cento membri, e uno che in JSON supera i 10.000 caratteri, o che ha più di cento membri, non si può modificare da lì. Anche la registrazione tiene solo gli ultimi aggiornamenti."
+            "body": "L’albero mostra i primi elementi di una pagina e dice quanti ne restano fuori. Di un valore il pannello mostra i primi cento membri, di un effetto i primi cento signal, 5.000 per tutti gli effetti di un elemento; un valore che in JSON supera i 10.000 caratteri, o che ha più di cento membri, non si può modificare da lì. Anche la registrazione tiene solo gli ultimi aggiornamenti."
           }
         }
       },

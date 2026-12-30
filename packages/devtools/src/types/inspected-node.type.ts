@@ -79,7 +79,8 @@ export type EffectView = Pick<InspectedEffect, 'kind' | 'label'> & {
  */
 export type SourceView = {
   /**
-   * Its name, with the class or the module declaring it; `(signal)` when nothing tells.
+   * Its name, with the class or the module declaring it; `(signal)` when nothing tells, `…` for the ones left out, whose
+   * number is the text of the value.
    */
   readonly name: string;
   /**
@@ -87,7 +88,7 @@ export type SourceView = {
    */
   readonly value: ValueView;
   /**
-   * The signals a computed one reads.
+   * The signals a computed one reads, told the first time it is among the sources of the element.
    */
   readonly sources: readonly SourceView[];
 };

@@ -6335,7 +6335,7 @@
           "p1": "The tree lists the components of the page, through their shadow roots, with the elements holding a directive and the names of their directives. Search by the name of a tag or of a directive, or click the first button of the panel and choose an element in the page. A component waiting to hydrate says so next to its name.",
           "p2": "The element selected shows:",
           "li1": "the members of its component and of each of its directives: inputs, models, signals, computed signals, queries, outputs and fields. Under a signal are the bindings and the effects reading it. A getter is named and never called;",
-          "li2": "its effects and bindings, each with the signals it read the last time it ran and their values. A signal declared at the top level of a module has the name of its constant;",
+          "li2": "its effects and bindings, each with the signals it read the last time it ran and their values. The signals a computed one reads are listed under it the first time it appears. A signal declared at the top level of a module has the name of its constant;",
           "li3": "with <code>@xaendar/di</code>, the providers an <code>inject()</code> of the element finds, from the nearest to the root. A provider another one hides is dimmed.",
           "p3": "Click the value of an input, of a model or of a signal to write another one, as JSON: the page updates as when the application writes it. <strong>log</strong> writes a value in the console of the browser and keeps it in the variable <code>$xd</code>."
         },
@@ -6371,7 +6371,7 @@
           },
           "callout3": {
             "heading": "Very large pages and values",
-            "body": "The tree shows the first elements of a page and says how many are left out. Of a value the panel shows the first hundred members, and one longer than 10,000 characters as JSON, or with more than a hundred members, cannot be edited there. The recording, too, keeps the last updates only."
+            "body": "The tree shows the first elements of a page and says how many are left out. Of a value the panel shows the first hundred members, of an effect the first hundred signals, 5,000 for all the effects of an element; a value longer than 10,000 characters as JSON, or with more than a hundred members, cannot be edited there. The recording, too, keeps the last updates only."
           }
         }
       },

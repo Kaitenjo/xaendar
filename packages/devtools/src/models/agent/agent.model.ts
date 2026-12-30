@@ -7,7 +7,7 @@ import type { MismatchView } from '../../types/mismatch-view.type';
 import type { PanelMessage, ValuePath } from '../../types/panel-message.type';
 import type { CoreRuntime, DiRuntime, Runtime } from '../../types/runtime.type';
 import { describeValue, readPath, toJson, toKey } from '../../utils/describe-value/describe-value.util';
-import { describeReaders, describeSources, nameOwner } from '../../utils/effect-views/effect-views.util';
+import { describeReaders, describeSources, MAX_ELEMENT_SOURCES, nameOwner, type SharedSources } from '../../utils/effect-views/effect-views.util';
 import { SignalNames } from '../../utils/signal-names/signal-names.util';
 import { type Tree, walkTree } from '../../utils/walk-tree/walk-tree.util';
 import { Recorder } from '../recorder/recorder.model';
@@ -271,6 +271,7 @@ export class Agent {
    */
   private _inspect(element: Element): InspectedNode {
     const nameSignal = (node: object): string => this._nameSignal(node);
+    const shared: SharedSources = { followed: new Set(), left: MAX_ELEMENT_SOURCES };
     return {
       id: this._ids.get(element)!,
       name: element.localName,
@@ -278,7 +279,7 @@ export class Agent {
       effects: this._core.isComponent(element)
         ? this._core.getEffects(element).map(effect => {
           const { kind, label } = this._core.describeEffect(effect);
-          return { kind, label, sources: describeSources(this._core, effect as unknown as Signal.Computed<unknown>, nameSignal) };
+          return { kind, label, sources: describeSources(this._core, effect as unknown as Signal.Computed<unknown>, nameSignal, shared) };
         })
         : [],
       ...(this._di && { providers: this._di.inspectProviders(element).map((level, index) => this._describeLevel(level, index)) })

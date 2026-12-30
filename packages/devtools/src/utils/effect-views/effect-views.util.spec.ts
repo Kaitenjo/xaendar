@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import type { SourceView } from '../../types/inspected-node.type';
-import { describeReaders, describeSources, nameOwner } from './effect-views.util';
+import { describeReaders, describeSources, MAX_ELEMENT_SOURCES, nameOwner, type SharedSources } from './effect-views.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -10,6 +10,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core/devtools');
 const nameSignal = () => 'signal';
+const share = (left = MAX_ELEMENT_SOURCES): SharedSources => ({ followed: new Set(), left });
 
 class Tooltip { }
 
@@ -30,12 +31,35 @@ describe('describeSources()', () => {
 
     (last as Signal.Computed<number>).get();
     let depth = 0;
-    for (let sources: readonly SourceView[] = describeSources(core, last as Signal.Computed<number>, nameSignal); sources.length; sources = sources[0].sources) {
+    for (let sources: readonly SourceView[] = describeSources(core, last as Signal.Computed<number>, nameSignal, share()); sources.length; sources = sources[0].sources) {
       expect(sources).toMatchObject([{ name: 'signal', value: { text: '1' } }]);
       depth++;
     }
 
     expect(depth).toBe(5);
+  });
+
+  it('follows a computed signal several readers share once, and describes a part of the signals of a long list', () => {
+    const rows = Array.from({ length: 150 }, (_value, index) => new Signal.State(index));
+    const total = new Signal.Computed(() => rows.reduce((sum, row) => sum + row.get(), 0));
+    const readers = rows.slice(0, 3).map(row => new Signal.Computed(() => row.get() / total.get()));
+    readers.forEach(reader => reader.get());
+
+    const shared = share();
+    const [first, ...others] = readers.map(reader => describeSources(core, reader, nameSignal, shared)[1]);
+    expect(first.sources).toHaveLength(101);
+    expect(first.sources[100]).toEqual({ name: '…', value: { type: 'undefined', text: '50 more', expandable: false }, sources: [] });
+    expect(others).toEqual(Array(2).fill({ name: 'signal', value: { type: 'number', text: '11175', expandable: false }, sources: [] }));
+  });
+
+  it('describes a part of the signals the effects of an element read all together', () => {
+    const rows = Array.from({ length: 5 }, (_value, index) => new Signal.State(index));
+    const readers = Array.from({ length: 3 }, () => new Signal.Computed(() => rows.reduce((sum, row) => sum + row.get(), 0)));
+    readers.forEach(reader => reader.get());
+
+    const shared = share(7);
+    expect(readers.map(reader => describeSources(core, reader, nameSignal, shared).map(({ value }) => value.text)))
+      .toEqual([['0', '1', '2', '3', '4'], ['0', '1', '3 more'], ['5 more']]);
   });
 });
 
