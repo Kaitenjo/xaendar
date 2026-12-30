@@ -232,7 +232,7 @@
         },
         "theBaseClassAnd": {
           "title": "The base class and the shadow root",
-          "p1": "<code>CustomElement</code> extends <code>HTMLElement</code>. Its constructor attaches an <strong>open</strong> shadow root, where the template is rendered: the page styles do not reach inside it, and the component styles do not leak out. The template is rendered each time the element is connected to the document, and the shadow root is emptied each time it is removed. The <a href=\"/en/components/lifecycle\">Lifecycle</a> page covers the hooks in between.",
+          "p1": "<code>CustomElement</code> extends <code>HTMLElement</code>. Its constructor attaches an <strong>open</strong> shadow root, where the template is rendered: the page styles do not reach inside it, and the component styles do not leak out. The template is rendered when the element is first connected to the document, and the shadow root is emptied when the framework destroys the component: an element code removes with the DOM APIs keeps it, and does not render again once inserted. The <a href=\"/en/components/lifecycle\">Lifecycle</a> page covers the hooks in between.",
           "example1": "What the base class sets up",
           "p2": "The class is a real <code>HTMLElement</code>: <code>document.createElement('ex-rating')</code> returns an instance of <code>RatingComponent</code>, and every DOM API (attributes, events, <code>classList</code>, ...) works on it as on a native element."
         },
@@ -451,8 +451,8 @@
             "body": "An attribute bound in the template is written again whenever its value changes: a class added with <code>classList</code> to an element whose <code>class</code> is bound is gone at the next update. Change the state the binding reads instead, or touch only what the template does not bind."
           },
           "callout4": {
-            "heading": "Do not move the elements of the library",
-            "body": "The library creates, moves and removes the elements of the templates and the components. Moving, removing or reattaching them with the DOM APIs is not supported: change only the elements you created yourself, as the gauge above."
+            "heading": "Leave the elements of a template where it puts them",
+            "body": "The library creates, moves and removes the elements of the templates and the components. A component can still be moved, or taken out and put back, with the DOM APIs, as a library sorting a list does: it is <a href=\"/en/components/lifecycle\">suspended</a>, and resumes once inserted again. To remove it for good change the signal its template reads, since only the framework destroys it; the elements you created yourself, as the gauge above, are yours to change."
           }
         },
         "summary": {
@@ -850,8 +850,8 @@
           "example1": "Unbinding an input",
           "p1": "When the condition of a conditional binding stops holding, the input goes back to its default, <code>50</code>, not to the last bound value. Binding it again sets the current value of the parent.",
           "callout1": {
-            "heading": "Attributes written from outside are ignored",
-            "body": "An input is not linked to the attribute of the same name: there is no <code>attributeChangedCallback</code>. The button of the second example writes <code>value=\"42\"</code> on the first component, and nothing changes. Code outside Xaendar sets an input by assigning the property of the element, <code>element.value = 42</code>, which goes through the <code>transform</code> as a binding does: see <a href=\"/en/tools/integrations\">Using Xaendar with other frameworks</a>."
+            "heading": "Without @Attribute, attributes written from outside are ignored",
+            "body": "Only <a href=\"/en/reference/api/core/Attribute\"><code>@Attribute()</code></a> links an input to the attribute of the same name. The button of the second example writes <code>value=\"42\"</code> on the first component, and nothing changes. Code outside Xaendar sets any input by assigning the property of the element, <code>element.value = 42</code>, which goes through the <code>transform</code> as a binding does: see <a href=\"/en/tools/integrations\">Using Xaendar with other frameworks</a>."
           },
           "callout2": {
             "heading": "Inputs are read-only inside the component",
@@ -863,7 +863,7 @@
           },
           "callout5": {
             "heading": "A component defined after its parent rendered",
-            "body": "A component loaded later, for example with a dynamic import, receives its bindings as string attributes until it is defined, and its default values after. See <a href=\"/en/components/registration\">Selectors and registration</a>."
+            "body": "A component loaded later, for example with a dynamic import, keeps the values of its bindings as properties of the element until it is defined, arrays and objects included, and its inputs take them then. See <a href=\"/en/components/registration\">Selectors and registration</a>."
           },
           "callout6": {
             "heading": "An input named like a native attribute",
@@ -969,7 +969,7 @@
           "p1": "By default the event is dispatched on the element of the child and goes no further: only the listeners on that element receive it. <code>bubbles</code> lets it climb through the ancestors, but only within the shadow root containing the child; <code>composed</code> lets it cross shadow roots, up to the document. <code>cancelable</code> lets a listener call <code>preventDefault()</code>: see the edge cases.",
           "example1": "Who receives what",
           "p2": "Press the four buttons. The template binding on the tag receives everything. <code>bubbling</code> reaches the frame, which is in the same shadow root as the child, but stops at the root, so the host of the parent never sees it. Only <code>escaping</code>, and <code>plain</code> with the options overridden, reach the host and the document. On the way out the target is retargeted: the document sees the outermost component containing the source, while <code>composedPath()[0]</code> is still the element that emitted it.",
-          "p3": "The frame, the host and the document listen with <code>addEventListener</code>: a template can only bind a custom event on the tag of the component that declares it. Listeners added outside the template are yours to remove, which the example does in <code>onDestroy</code>."
+          "p3": "The frame binds the events in the template: a native element can listen to any event, also one a component inside it emits. The host and the document listen with <code>@HostListener</code>, on a name alone and after <code>document:</code>: its listeners are removed with the component, and the ones of the document leave while it is suspended too."
         },
         "edgeCases": {
           "title": "Edge cases",
@@ -1058,7 +1058,7 @@
           "title": "Attributes and classes",
           "p1": "<code>@HostAttribute('name')</code> on a field, a getter or an accessor writes its value in the attribute <code>name</code> of the host element; <code>@HostAttribute('class.name')</code> toggles the class <code>name</code>, which the element has while the value is truthy. The member is read inside an effect: a value that reads no signal is written once, while a signal, or a getter reading signals, is written again each time they change.",
           "example1": "A switch drawn by its own element",
-          "p2": "Click the switches, or reach them with Tab and press Space. <code>role</code> reads no signal and is written once. <code>on</code> holds a signal, and the host has the class <code>on</code> while it is <code>true</code>: the stylesheet draws the switch from <code>:host(.on)</code>. The getters of <code>aria-checked</code>, <code>aria-disabled</code> and <code>tabindex</code> are written again when <code>on</code> or <code>locked</code> change. <code>locked</code> is an input reflected on the host with <code>reflect: true</code>: the parent binds it, and the stylesheet reads <code>:host([locked])</code>. Inspect the Wi-Fi switch with the developer tools to watch its attributes change while you turn the airplane mode on.",
+          "p2": "Click the switches, or reach them with Tab and press Space. <code>role</code> reads no signal and is written once. <code>on</code> holds a signal, and the host has the class <code>on</code> while it is <code>true</code>: the stylesheet draws the switch from <code>:host(.on)</code>. The getters of <code>aria-checked</code>, <code>aria-disabled</code> and <code>tabindex</code> are written again when <code>on</code> or <code>locked</code> change. <code>locked</code> is an input reflected on the host with <code>@Reflected()</code>: the parent binds it, and the stylesheet reads <code>:host([locked])</code>. Inspect the Wi-Fi switch with the developer tools to watch its attributes change while you turn the airplane mode on.",
           "p3": "<code>@HostAttribute('class')</code> and <code>@HostAttribute('style')</code> write a string of classes, or of declarations, and <code>@HostAttribute('style.name')</code> a property, followed by its unit if any (<code>'style.width.px'</code>); <code>@HostAttribute('part')</code> and <code>@HostAttribute('part.name')</code> write the parts the element exposes to <code>::part()</code>, as the classes. They are merged key by key with the template rendering the element and with its directives, which win over the component: the template can override a class or a property the component writes, and give it back by binding <code>null</code>. TypeScript checks the member by the name: a string for <code>class</code>, <code>style</code> and <code>part</code>, a number for a property with a unit. See <a href=\"/en/templates/binding\">Binding</a>.",
           "p4": "The attributes are merged too, as a whole: the template rendering the element, which writes them with <code>attr.name</code> (or <code>name</code>, when the component has no input of that name), wins over the directives, which win over the component, and a source with <code>null</code> leaves the attribute to the ones below. See <a href=\"/en/templates/binding\">Binding</a>.",
           "p5": "<code>@Reflected()</code>, written above the <code>@Property</code> or <code>@Model</code> of an input, reflects it on the host, as a <code>@HostAttribute</code> on its accessor does, with the same rules: the attribute is named after the input, its alias or its name in kebab-case (<code>showValue</code> becomes <code>show-value</code>), or after the string given to <code>@Reflected</code>, and it follows the value of the input. Only the input writes it: an attribute written in the HTML sets the input only with <code>@Attribute</code> too, see <a href=\"/en/components/inputs\">Inputs</a>. An object or an array would be written as a string, so reflect inputs holding booleans, numbers and strings. A structural directive holds no element, and cannot reflect its inputs."
@@ -2580,7 +2580,7 @@
         "li2": "<strong>Definition.</strong> Importing the class evaluates <code>@WebComponent</code>, which calls <code>customElements.define()</code>.",
         "li3": "<strong>Connection.</strong> When the element enters the document its shadow root adopts the stylesheet, <code>onInit</code> runs, the render function builds the DOM and wires the bindings, and <code>afterRender</code> runs last.",
         "li4": "<strong>Updates.</strong> A signal change re-runs only the bindings reading it, batched in a microtask.",
-        "li5": "<strong>Disconnection.</strong> <code>onDestroy</code> runs, then every binding, listener and effect of the component is disposed and its rendered nodes are removed."
+        "li5": "<strong>Destruction.</strong> When the framework removes the element, such as an <code>@if</code> leaving its branch, <code>onDestroy</code> runs, then every binding, listener and effect of the component is disposed and its rendered nodes are removed. Removed by code with the DOM APIs instead, the component is <a href=\"/en/components/lifecycle\">suspended</a>, and resumes once inserted again."
       },
       "thePackages": {
         "title": "The packages",
@@ -3141,7 +3141,7 @@
           "td3": "<code>@Event</code> on an accessor typed <code>Output</code>: a DOM <code>CustomEvent</code>",
           "td4": "The same names, from <code>@xaendar/reactivity</code>, on the TC39 proposal",
           "td5": "<code>&lt;slot name&gt;</code>, with native slotting",
-          "td6": "<code>onInit</code>, <code>afterRender</code>, <code>onDestroy</code>: called at every connection and disconnection",
+          "td6": "<code>onInit</code>, <code>afterRender</code>, <code>onDestroy</code>: called when the framework renders the component and when it destroys it; <code>onDisconnect</code> and <code>onConnect</code> when code takes its element out of the page with the DOM APIs and puts it back",
           "td7": "Attribute directives",
           "td8": "Custom directives, <code>@@name</code>",
           "td9": "Structural directives",
@@ -3166,7 +3166,7 @@
         "whatWorksDifferently": {
           "title": "What works differently",
           "li2": "<strong>Bindings set attributes.</strong> On native elements a binding calls <code>setAttribute</code>: a <code>value</code> stops mattering once the user types. A boolean adds the attribute or removes it, so <code>disabled=\"{ busy() }\"</code> works, except on the <code>aria-*</code> and enumerated attributes, which get <code>\"true\"</code> or <code>\"false\"</code>, and <code>null</code> removes the attribute, as with <code>[attr.name]</code>, unless a directive or the component writes it, whose value comes back. See <a href=\"/en/templates/binding\">Binding</a> and <a href=\"/en/patterns/forms\">Forms</a>.",
-          "li3": "<strong>A removed element is destroyed.</strong> When a template removes an element, its instance is gone, and rendering it again creates a new one. Moving or reattaching elements with the DOM APIs is not supported. See <a href=\"/en/components/lifecycle\">Lifecycle</a>.",
+          "li3": "<strong>A removed element is destroyed.</strong> When a template removes an element, its instance is gone, and rendering it again creates a new one. A component code moves or removes with the DOM APIs is suspended instead, and resumes once inserted again. See <a href=\"/en/components/lifecycle\">Lifecycle</a>.",
           "li4": "<strong>Templates are strict.</strong> Listeners call one method, expressions cannot assign or create objects, and a few characters must be escaped. See <a href=\"/en/reference/template-syntax\">the cheat sheet</a>.",
           "callout1": {
             "heading": "Not available",
@@ -5850,7 +5850,7 @@
           "td3": "<strong>Outputs</strong> (<code>@Event</code>)",
           "td4": "<code>element.addEventListener(name, …)</code>. The name is the name of the accessor, verbatim, and the value passed to <code>dispatch</code> is the <code>detail</code> of the event.",
           "td5": "<strong>Inputs</strong> (<code>@Property</code>)",
-          "td6": "Assigning the property with the name of the accessor, not its <code>alias</code>: <code>element.value = 3</code> writes the input through its <code>transform</code>, as a binding does, also before the element is defined. Attributes are ignored: there is no <code>attributeChangedCallback</code>.",
+          "td6": "Assigning the property with the name of the accessor, not its <code>alias</code>: <code>element.value = 3</code> writes the input through its <code>transform</code>, as a binding does, also before the element is defined. An attribute writes only an input declaring <a href=\"/en/reference/api/core/Attribute\"><code>@Attribute()</code></a>.",
           "td7": "<strong>Methods</strong>",
           "td8": "The public methods of the class are methods of the element: <code>element.setValue(3)</code> works from anywhere.",
           "td9": "<strong>Styles</strong>",

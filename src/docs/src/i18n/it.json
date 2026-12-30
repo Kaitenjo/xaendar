@@ -232,7 +232,7 @@
         },
         "theBaseClassAnd": {
           "title": "La classe base e lo shadow root",
-          "p1": "<code>CustomElement</code> estende <code>HTMLElement</code>. Il suo costruttore aggancia uno shadow root <strong>aperto</strong>, in cui viene renderizzato il template: gli stili della pagina non vi entrano, e quelli del componente non ne escono. Il template viene renderizzato ogni volta che l’elemento viene collegato al documento, e lo shadow root viene svuotato ogni volta che viene rimosso. La pagina <a href=\"/it/components/lifecycle\">Ciclo di vita</a> descrive gli hook che stanno nel mezzo.",
+          "p1": "<code>CustomElement</code> estende <code>HTMLElement</code>. Il suo costruttore aggancia uno shadow root <strong>aperto</strong>, in cui viene renderizzato il template: gli stili della pagina non vi entrano, e quelli del componente non ne escono. Il template viene renderizzato quando l’elemento viene collegato al documento la prima volta, e lo shadow root viene svuotato quando il framework distrugge il componente: un elemento rimosso dal codice con le API del DOM lo conserva, e una volta reinserito non renderizza di nuovo. La pagina <a href=\"/it/components/lifecycle\">Ciclo di vita</a> descrive gli hook che stanno nel mezzo.",
           "example1": "Cosa prepara la classe base",
           "p2": "La classe è un vero <code>HTMLElement</code>: <code>document.createElement('ex-rating')</code> restituisce un’istanza di <code>RatingComponent</code>, e tutte le API del DOM (attributi, eventi, <code>classList</code>, ...) funzionano come su un elemento nativo."
         },
@@ -451,8 +451,8 @@
             "body": "Un attributo legato nel template viene riscritto ogni volta che il suo valore cambia: una classe aggiunta con <code>classList</code> a un elemento il cui <code>class</code> è legato sparisce al successivo aggiornamento. Cambia invece lo stato che il binding legge, oppure tocca solo ciò che il template non lega."
           },
           "callout4": {
-            "heading": "Non spostare gli elementi della libreria",
-            "body": "La libreria crea, sposta e rimuove gli elementi dei template e i componenti. Spostarli, rimuoverli o riattaccarli con le API del DOM non è supportato: modifica solo gli elementi che hai creato tu, come il gauge qui sopra."
+            "heading": "Lascia gli elementi di un template dove li mette",
+            "body": "La libreria crea, sposta e rimuove gli elementi dei template e i componenti. Un componente si può comunque spostare, o togliere e rimettere, con le API del DOM, come fa una libreria che ordina una lista: viene <a href=\"/it/components/lifecycle\">sospeso</a>, e riprende quando viene reinserito. Per rimuoverlo del tutto cambia il signal che il suo template legge, perché solo il framework lo distrugge; gli elementi che hai creato tu, come il gauge qui sopra, puoi modificarli come vuoi."
           }
         },
         "summary": {
@@ -850,8 +850,8 @@
           "example1": "Rimuovere il binding di un input",
           "p1": "Quando la condizione di un binding condizionale smette di valere, l’input torna al suo default, <code>50</code>, non all’ultimo valore legato. Legarlo di nuovo imposta il valore corrente del padre.",
           "callout1": {
-            "heading": "Gli attributi scritti dall’esterno vengono ignorati",
-            "body": "Un input non è collegato all’attributo con lo stesso nome: non c’è nessun <code>attributeChangedCallback</code>. Il pulsante del secondo esempio scrive <code>value=\"42\"</code> sul primo componente, e non cambia nulla. Il codice esterno a Xaendar imposta un input assegnando la proprietà dell’elemento, <code>element.value = 42</code>, che passa dalla <code>transform</code> come un binding: vedi <a href=\"/it/tools/integrations\">Usare Xaendar con altri framework</a>."
+            "heading": "Senza @Attribute, gli attributi scritti dall’esterno vengono ignorati",
+            "body": "Solo <a href=\"/it/reference/api/core/Attribute\"><code>@Attribute()</code></a> collega un input all’attributo con lo stesso nome. Il pulsante del secondo esempio scrive <code>value=\"42\"</code> sul primo componente, e non cambia nulla. Il codice esterno a Xaendar imposta qualsiasi input assegnando la proprietà dell’elemento, <code>element.value = 42</code>, che passa dalla <code>transform</code> come un binding: vedi <a href=\"/it/tools/integrations\">Usare Xaendar con altri framework</a>."
           },
           "callout2": {
             "heading": "Gli input sono in sola lettura dentro il componente",
@@ -863,7 +863,7 @@
           },
           "callout5": {
             "heading": "Un componente definito dopo il render del padre",
-            "body": "Un componente caricato più tardi, per esempio con un import dinamico, riceve i binding come attributi stringa finché non viene definito, e i suoi valori di default dopo. Vedi <a href=\"/it/components/registration\">Selettori e registrazione</a>."
+            "body": "Un componente caricato più tardi, per esempio con un import dinamico, conserva i valori dei suoi binding come proprietà dell’elemento finché non viene definito, array e oggetti compresi, e in quel momento i suoi input li prendono. Vedi <a href=\"/it/components/registration\">Selettori e registrazione</a>."
           },
           "callout6": {
             "heading": "Un input con il nome di un attributo nativo",
@@ -969,7 +969,7 @@
           "p1": "Per default l’evento viene inviato sull’elemento del figlio e non va oltre: lo ricevono solo i listener su quell’elemento. <code>bubbles</code> lo fa risalire attraverso gli antenati, ma solo dentro lo shadow root che contiene il figlio; <code>composed</code> gli fa attraversare gli shadow root, fino al documento. <code>cancelable</code> permette a un listener di chiamare <code>preventDefault()</code>: vedi i casi limite.",
           "example1": "Chi riceve cosa",
           "p2": "Premi i quattro pulsanti. Il binding del template sul tag riceve tutto. <code>bubbling</code> raggiunge il frame, che sta nello stesso shadow root del figlio, ma si ferma alla radice, quindi l’host del padre non lo vede mai. Solo <code>escaping</code>, e <code>plain</code> con le opzioni sovrascritte, raggiungono l’host e il documento. Uscendo, il target viene ritargetizzato: il documento vede il componente più esterno che contiene la sorgente, mentre <code>composedPath()[0]</code> è ancora l’elemento che lo ha emesso.",
-          "p3": "Il frame, l’host e il documento ascoltano con <code>addEventListener</code>: un template può legare un evento custom solo sul tag del componente che lo dichiara. I listener aggiunti fuori dal template li rimuovi tu, come fa l’esempio in <code>onDestroy</code>."
+          "p3": "Il frame lega gli eventi nel template: un elemento nativo può ascoltare qualsiasi evento, anche uno emesso da un componente al suo interno. L’host e il documento ascoltano con <code>@HostListener</code>, con il solo nome e dopo <code>document:</code>: i suoi listener vengono rimossi con il componente, e quelli del documento vengono staccati anche mentre è sospeso."
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -1058,7 +1058,7 @@
           "title": "Attributi e classi",
           "p1": "<code>@HostAttribute('name')</code> su un campo, un getter o un accessor scrive il suo valore nell’attributo <code>name</code> dell’elemento host; <code>@HostAttribute('class.name')</code> attiva e disattiva la classe <code>name</code>, che l’elemento ha finché il valore è truthy. Il membro viene letto dentro un effetto: un valore che non legge signal viene scritto una volta sola, mentre un signal, o un getter che legge signal, viene riscritto ogni volta che cambiano.",
           "example1": "Un interruttore disegnato dal proprio elemento",
-          "p2": "Fai click sugli interruttori, oppure raggiungili con Tab e premi Spazio. <code>role</code> non legge signal e viene scritto una volta sola. <code>on</code> contiene un signal, e l’host ha la classe <code>on</code> finché è <code>true</code>: il foglio di stile disegna l’interruttore a partire da <code>:host(.on)</code>. I getter di <code>aria-checked</code>, <code>aria-disabled</code> e <code>tabindex</code> vengono riscritti quando cambiano <code>on</code> o <code>locked</code>. <code>locked</code> è un input riflesso sull’host con <code>reflect: true</code>: il padre lo lega, e il foglio di stile legge <code>:host([locked])</code>. Ispeziona l’interruttore del Wi-Fi con gli strumenti per sviluppatori per vederne cambiare gli attributi mentre attivi la modalità aereo.",
+          "p2": "Fai click sugli interruttori, oppure raggiungili con Tab e premi Spazio. <code>role</code> non legge signal e viene scritto una volta sola. <code>on</code> contiene un signal, e l’host ha la classe <code>on</code> finché è <code>true</code>: il foglio di stile disegna l’interruttore a partire da <code>:host(.on)</code>. I getter di <code>aria-checked</code>, <code>aria-disabled</code> e <code>tabindex</code> vengono riscritti quando cambiano <code>on</code> o <code>locked</code>. <code>locked</code> è un input riflesso sull’host con <code>@Reflected()</code>: il padre lo lega, e il foglio di stile legge <code>:host([locked])</code>. Ispeziona l’interruttore del Wi-Fi con gli strumenti per sviluppatori per vederne cambiare gli attributi mentre attivi la modalità aereo.",
           "p3": "<code>@HostAttribute('class')</code> e <code>@HostAttribute('style')</code> scrivono una stringa di classi, o di dichiarazioni, e <code>@HostAttribute('style.name')</code> una proprietà, seguita dalla sua unità se c’è (<code>'style.width.px'</code>); <code>@HostAttribute('part')</code> e <code>@HostAttribute('part.name')</code> scrivono le parti che l’elemento espone a <code>::part()</code>, come le classi. Vengono fusi chiave per chiave con il template che renderizza l’elemento e con le sue direttive, che vincono sul componente: il template può sovrascrivere una classe o una proprietà che il componente scrive, e restituirla legando <code>null</code>. TypeScript controlla il membro in base al nome: una stringa per <code>class</code>, <code>style</code> e <code>part</code>, un numero per una proprietà con unità. Vedi <a href=\"/it/templates/binding\">Binding</a>.",
           "p4": "Anche gli attributi vengono fusi, per intero: il template che renderizza l’elemento, che li scrive con <code>attr.nome</code> (o <code>nome</code>, quando il componente non ha un input con quel nome), vince sulle direttive, che vincono sul componente, e una sorgente con <code>null</code> lascia l’attributo a quelle sotto. Vedi <a href=\"/it/templates/binding\">Binding</a>.",
           "p5": "<code>@Reflected()</code>, scritto sopra il <code>@Property</code> o il <code>@Model</code> di un input, lo riflette sull’host, come fa un <code>@HostAttribute</code> sul suo accessor, con le stesse regole: l’attributo prende il nome dell’input, il suo alias o il suo nome in kebab-case (<code>showValue</code> diventa <code>show-value</code>), oppure la stringa data a <code>@Reflected</code>, e segue il valore dell’input. Lo scrive solo l’input: un attributo scritto nell’HTML imposta l’input solo con anche <code>@Attribute</code>, vedi <a href=\"/it/components/inputs\">Input</a>. Un oggetto o un array verrebbero scritti come stringa, quindi rifletti input che contengono booleani, numeri e stringhe. Una direttiva strutturale non ha un elemento, e non può riflettere i suoi input."
@@ -2580,7 +2580,7 @@
         "li2": "<strong>Definizione.</strong> Importare la classe valuta <code>@WebComponent</code>, che chiama <code>customElements.define()</code>.",
         "li3": "<strong>Connessione.</strong> Quando l’elemento entra nel documento il suo shadow root adotta il foglio di stile, viene eseguito <code>onInit</code>, la funzione di render costruisce il DOM e collega i binding, e per ultimo viene eseguito <code>afterRender</code>.",
         "li4": "<strong>Aggiornamenti.</strong> Il cambio di un signal riesegue solo i binding che lo leggono, raggruppati in un microtask.",
-        "li5": "<strong>Disconnessione.</strong> Viene eseguito <code>onDestroy</code>, poi ogni binding, listener ed effetto del componente viene eliminato e i nodi renderizzati vengono rimossi."
+        "li5": "<strong>Distruzione.</strong> Quando il framework rimuove l’elemento, per esempio perché un <code>@if</code> lascia il suo ramo, viene eseguito <code>onDestroy</code>, poi ogni binding, listener ed effetto del componente viene eliminato e i nodi renderizzati vengono rimossi. Se invece lo rimuove il codice con le API del DOM, il componente viene <a href=\"/it/components/lifecycle\">sospeso</a>, e riprende quando viene reinserito."
       },
       "thePackages": {
         "title": "I pacchetti",
@@ -3141,7 +3141,7 @@
           "td3": "<code>@Event</code> su un accessor tipizzato <code>Output</code>: un <code>CustomEvent</code> del DOM",
           "td4": "Gli stessi nomi, da <code>@xaendar/reactivity</code>, sulla proposta TC39",
           "td5": "<code>&lt;slot name&gt;</code>, con lo slotting nativo",
-          "td6": "<code>onInit</code>, <code>afterRender</code>, <code>onDestroy</code>: chiamati a ogni connessione e disconnessione",
+          "td6": "<code>onInit</code>, <code>afterRender</code>, <code>onDestroy</code>: chiamati quando il framework renderizza il componente e quando lo distrugge; <code>onDisconnect</code> e <code>onConnect</code> quando il codice toglie il suo elemento dalla pagina con le API del DOM e ce lo rimette",
           "td7": "Direttive di attributo",
           "td8": "Direttive custom, <code>@@nome</code>",
           "td9": "Direttive strutturali",
@@ -3166,7 +3166,7 @@
         "whatWorksDifferently": {
           "title": "Cosa funziona diversamente",
           "li2": "<strong>I binding impostano attributi.</strong> Sugli elementi nativi un binding chiama <code>setAttribute</code>: un <code>value</code> smette di contare quando l’utente digita. Un booleano aggiunge o rimuove l’attributo, quindi <code>disabled=\"{ busy() }\"</code> funziona, tranne sugli attributi <code>aria-*</code> ed enumerati, che ricevono <code>\"true\"</code> o <code>\"false\"</code>, e <code>null</code> rimuove l’attributo, come con <code>[attr.name]</code>, a meno che lo scriva una direttiva o il componente, il cui valore torna. Vedi <a href=\"/it/templates/binding\">Binding</a> e <a href=\"/it/patterns/forms\">Form</a>.",
-          "li3": "<strong>Un elemento rimosso viene distrutto.</strong> Quando un template rimuove un elemento, la sua istanza è persa, e renderizzarlo di nuovo ne crea una nuova. Spostare o riattaccare elementi con le API del DOM non è supportato. Vedi <a href=\"/it/components/lifecycle\">Ciclo di vita</a>.",
+          "li3": "<strong>Un elemento rimosso viene distrutto.</strong> Quando un template rimuove un elemento, la sua istanza è persa, e renderizzarlo di nuovo ne crea una nuova. Un componente che il codice sposta o rimuove con le API del DOM viene invece sospeso, e riprende quando viene reinserito. Vedi <a href=\"/it/components/lifecycle\">Ciclo di vita</a>.",
           "li4": "<strong>I template sono rigorosi.</strong> I listener chiamano un solo metodo, le espressioni non possono assegnare né creare oggetti, e alcuni caratteri vanno trattati con l’escape. Vedi <a href=\"/it/reference/template-syntax\">il prontuario</a>.",
           "callout1": {
             "heading": "Non disponibile",
@@ -5850,7 +5850,7 @@
           "td3": "<strong>Output</strong> (<code>@Event</code>)",
           "td4": "<code>element.addEventListener(nome, …)</code>. Il nome è quello dell’accessor, letterale, e il valore passato a <code>dispatch</code> è il <code>detail</code> dell’evento.",
           "td5": "<strong>Input</strong> (<code>@Property</code>)",
-          "td6": "Assegnando la proprietà con il nome dell’accessor, non il suo <code>alias</code>: <code>element.value = 3</code> scrive l’input passando dalla sua <code>transform</code>, come fa un binding, anche prima che l’elemento sia definito. Gli attributi vengono ignorati: non esiste <code>attributeChangedCallback</code>.",
+          "td6": "Assegnando la proprietà con il nome dell’accessor, non il suo <code>alias</code>: <code>element.value = 3</code> scrive l’input passando dalla sua <code>transform</code>, come fa un binding, anche prima che l’elemento sia definito. Un attributo scrive solo un input che dichiara <a href=\"/it/reference/api/core/Attribute\"><code>@Attribute()</code></a>.",
           "td7": "<strong>Metodi</strong>",
           "td8": "I metodi pubblici della classe sono metodi dell’elemento: <code>element.setValue(3)</code> funziona da ovunque.",
           "td9": "<strong>Stili</strong>",
