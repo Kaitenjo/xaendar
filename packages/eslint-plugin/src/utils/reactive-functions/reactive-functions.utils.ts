@@ -15,6 +15,7 @@ const TRACKING_FUNCTIONS: Readonly<Record<string, ReactiveFunction['kind'] | und
   resource: 'computed',
   debounced: 'computed',
   throttled: 'computed',
+  fromAsyncIterable: 'computed',
   fromEvent: 'computed',
   fromObservable: 'computed',
   httpResource: 'computed'

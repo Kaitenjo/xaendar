@@ -11,9 +11,13 @@ export type TrackedCode = {
   readonly kind: ReactiveFunction['kind'];
   /**
    * Whether the node runs after an `await`, where nothing is tracked any more: on no path leading to it, on some, or on
-   * every one.
+   * every one. The body of a generator, which runs once the function has returned, always does.
    */
   readonly awaited: 'never' | 'maybe' | 'always';
+  /**
+   * Whether the function is a generator.
+   */
+  readonly generator: boolean;
   /**
    * The reads before any `await`, by the name `getSignalKey` gives their signal: the function depends on it.
    */

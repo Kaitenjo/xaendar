@@ -33,9 +33,17 @@ describe('no-read-after-await', () => {
     ['effect(async () => { await 1; untracked(() => b()); untracked(b); });', []],
     ['effect(async () => { await 1; setTimeout(() => b()); });', []],
     ['effect(async () => { [1].forEach(() => a()); await 1; b.set(1); });', []],
+    ['fromAsyncIterable(() => { a(); return (async function* () { yield 1; })(); });', []],
+    ['fromAsyncIterable(async function* () { yield untracked(a); });', []],
     ['async function load() { await 1; a(); } load();', []],
     ['effect(load); async function load() { await 1; a(); }', []]
   ])('leaves out the reads that are tracked, and the ones meant not to be: %s', (code, reported) => {
     expect(report('const a = signal(1), b = signal(2), rows = [a]; ' + code)).toEqual(reported);
+  });
+
+  it('reports every read in the body of a generator, which runs once the function has returned', () => {
+    const { messages } = lint('no-read-after-await', 'const a = signal(1); fromAsyncIterable(async function* () { yield a(); yield* [1].map(() => a()); });');
+    expect(messages.map(([text]) => text)).toEqual(['a()', 'a()']);
+    messages.forEach(([, message]) => expect(message).toContain('() => generate(a())'));
   });
 });

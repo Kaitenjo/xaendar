@@ -16,11 +16,12 @@ const SYNCHRONOUS_METHODS: ReadonlySet<string | undefined> = new Set([
  * @param fn - The function.
  * @param services - The source and the types.
  * @returns `'tracked'` when it runs at once as the code around it (called in place, or by a method of an array),
- *   `'untracked'` when it does with its reads left out (`untracked`), `undefined` when it runs later or nothing tells it.
+ *   `'untracked'` when it does with its reads left out (`untracked`), `undefined` when it runs later, as the body of a
+ *   generator does, or nothing tells it.
  */
 export function getSynchronousRun(fn: TSESTree.Node, services: RuleServices): 'tracked' | 'untracked' | undefined {
   const call = fn.parent;
-  if (!isFunction(fn) || call?.type !== AST_NODE_TYPES.CallExpression) {
+  if (!isFunction(fn) || fn.generator || call?.type !== AST_NODE_TYPES.CallExpression) {
     return undefined;
   }
 

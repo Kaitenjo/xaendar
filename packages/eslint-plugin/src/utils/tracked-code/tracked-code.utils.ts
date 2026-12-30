@@ -28,6 +28,10 @@ type Frame = {
    */
   readonly late: TrackedCode['awaited'];
   /**
+   * Whether the function whose reads are tracked is a generator, whose body runs once it has returned.
+   */
+  readonly generator: boolean;
+  /**
    * The segments being visited.
    */
   readonly current: Set<Segment>;
@@ -82,7 +86,7 @@ export function visitTrackedCode(services: RuleServices, visitor: (node: TSESTre
    */
   const getAwaited = (): TrackedCode['awaited'] => {
     const segments = Array.from(frame!.current);
-    if (frame!.late === 'always' || segments.every(segment => frame!.alwaysAwaited.has(segment))) {
+    if (frame!.generator || frame!.late === 'always' || segments.every(segment => frame!.alwaysAwaited.has(segment))) {
       return 'always';
     }
 
@@ -95,14 +99,14 @@ export function visitTrackedCode(services: RuleServices, visitor: (node: TSESTre
    * @param node - The node.
    */
   const visit = (node: TSESTree.CallExpression | TSESTree.AssignmentExpression): void => {
-    const { kind, read, current } = frame!;
+    const { kind, generator, read, current } = frame!;
     // The code nothing reaches has no segment
     if (!kind || !current.size) {
       return;
     }
 
     const awaited = getAwaited();
-    visitor(node, { kind, awaited, read });
+    visitor(node, { kind, awaited, generator, read });
     const signal = awaited === 'never' ? getRead(node, services) : undefined;
     if (signal) {
       const key = getSignalKey(signal, services);
@@ -121,6 +125,7 @@ export function visitTrackedCode(services: RuleServices, visitor: (node: TSESTre
         // A function called on the spot has the reads tracked of the code calling it
         kind: run === 'tracked' ? frame!.kind : reactive?.kind,
         late: run ? getAwaited() : 'never',
+        generator: run ? frame!.generator : reactive?.fn.generator === true,
         current: new Set(),
         maybeAwaited: new Set(),
         alwaysAwaited: new Set(),
