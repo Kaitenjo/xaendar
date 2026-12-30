@@ -6464,7 +6464,7 @@
           "title": "A new version",
           "p1": "The browser looks for a new version when a page is loaded, and every hour in a page left open. It downloads only the files that changed, and the pages, with the headers the server sends now. The page never reloads by itself, since the user may be writing: <code>updateAvailable()</code> becomes <code>true</code>, in every tab, and a button does it when they want.",
           "p2": "Without that button nothing breaks: the page goes on with its version, whose files stay until the next one, and the next load of the application shows the new one.",
-          "p3": "<code>updates.check()</code> looks for a new version now, for a button of the settings; its promise is rejected when the browser could not look, as without the network. <code>registerServiceWorker({ checkEvery: 0 })</code> takes away the check of every hour."
+          "p3": "<code>updates.check()</code> looks for a new version now, for a button of the settings: its promise gives <code>true</code> when there is one, which <code>updateAvailable()</code> tells once it is downloaded, <code>false</code> when the page is up to date, and is rejected when the browser could not look, as without the network. <code>registerServiceWorker({ checkEvery: 0 })</code> takes away the check of every hour."
         },
         "settings": {
           "title": "Settings",

@@ -20,11 +20,11 @@ export type ServiceWorkerUpdates = {
    */
   readonly apply: () => void;
   /**
-   * Looks for a new version now, or once the page is loaded and the service worker registered. Where none is registered (in
-   * development, in a browser without service workers) there is nothing to look for.
+   * Looks for a new version now, or once the page is loaded and the service worker registered; when it could not be registered, or
+   * its first installation failed, tries again. In development and in a browser without service workers there is nothing to look for.
    *
-   * @returns Once the browser looked: a version it finds is downloaded first, then `available` changes. Rejected when it could
-   *   not look: the server cannot be reached, the service worker could not be registered or its first installation failed.
+   * @returns Whether there is a new version: `available`, or being downloaded, and then `available` changes at the end. Rejected
+   *   when the browser could not look: the server cannot be reached, or the service worker could not be registered.
    */
-  readonly check: () => Promise<void>;
+  readonly check: () => Promise<boolean>;
 };

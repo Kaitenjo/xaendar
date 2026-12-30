@@ -40,7 +40,7 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
   const container = globalThis.navigator?.serviceWorker as ServiceWorkerContainer | undefined;
   const listeners = new Set<() => void>();
   let available = false;
-  let registration: Promise<ServiceWorkerRegistration> | undefined;
+  let look = async (): Promise<boolean> => false;
   if (url && container) {
     watchVersions(container, new URL(url, document.baseURI).href, () => {
       available = true;
@@ -58,16 +58,28 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
       // The browser asks the server for the worker, never its own cache, whatever the headers of the file
       const registered = await container.register(toScriptUrl(url), { updateViaCache: 'none' });
       watchInstallations(registered);
-      if (checkEvery > 0) {
-        // Without the network there is nothing to find
-        setInterval(() => registered.update().catch(() => undefined), Math.min(checkEvery, LONGEST_DELAY));
-      }
-
       return registered;
     };
 
-    registration = register();
-    registration.catch(error => console.warn(`The service worker ${url} could not be registered: the application works without it.`, error));
+    let registration = register();
+    registration.catch(error => console.warn('The service worker %s could not be registered: the application works without it.', url, error));
+    look = async () => {
+      const registered = await registration.catch(() => undefined);
+      if (!registered || !(registered.active ?? registered.waiting ?? registered.installing)) {
+        // Not registered, or forgotten by the browser since its first installation failed: another registration tries again
+        registration = register();
+        await registration;
+        return available;
+      }
+
+      await registered.update();
+      return available || !!(registered.active && (registered.installing ?? registered.waiting));
+    };
+
+    if (checkEvery > 0) {
+      // Without the network there is nothing to find
+      setInterval(() => look().catch(() => undefined), Math.min(checkEvery, LONGEST_DELAY));
+    }
   }
 
   return {
@@ -83,9 +95,7 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
         loadDocument();
       }
     },
-    async check() {
-      await (await registration)?.update();
-    }
+    check: () => look()
   };
 }
 

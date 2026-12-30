@@ -16,6 +16,8 @@ class FakeWorker extends EventTarget {
 
 /** The registration of the worker, which finds versions when the test says so. */
 class FakeRegistration extends EventTarget {
+  active: object | null = {};
+  waiting: object | null = null;
   installing: FakeWorker | null = null;
   readonly update = vi.fn(async () => undefined);
 
@@ -106,7 +108,7 @@ describe('registerServiceWorker', () => {
   it('does nothing in development, nor where there are no service workers', async () => {
     const updates = registerServiceWorker();
     expect(container.register).not.toHaveBeenCalled();
-    await updates.check();
+    expect(await updates.check()).toBe(false);
     for (const navigator of [undefined, {}]) {
       vi.stubGlobal('navigator', navigator);
       expect(registerServiceWorker({ url }).available).toBe(false);
@@ -118,6 +120,8 @@ describe('registerServiceWorker', () => {
     container.register.mockRejectedValue(new Error('404'));
     const updates = registerServiceWorker({ url });
     await vi.waitFor(() => expect(warn).toHaveBeenCalledOnce());
+    // The URL is no part of the format, where a `%c` of its own would hide the error
+    expect(warn.mock.calls[0].slice(1)).toEqual([url, new Error('404')]);
     await expect(updates.check()).rejects.toThrow('404');
   });
 
@@ -243,6 +247,50 @@ describe('registerServiceWorker', () => {
     expect(container.update).toHaveBeenCalledTimes(2);
     await updates.check();
     expect(container.update).toHaveBeenCalledTimes(3);
+  });
+
+  it('tells whether looking found a new version, being downloaded or ready', async () => {
+    const { registration } = container;
+    const updates = registerServiceWorker({ url });
+    expect(await updates.check()).toBe(false);
+    registration.installing = new FakeWorker();
+    expect(await updates.check()).toBe(true);
+    registration.installing = null;
+    registration.waiting = {};
+    expect(await updates.check()).toBe(true);
+    // The first one of the page is no new version
+    registration.active = null;
+    expect(await updates.check()).toBe(false);
+    registration.active = {};
+    registration.waiting = null;
+    await container.takeOver('same');
+    await container.takeOver('older');
+    expect(await updates.check()).toBe(true);
+  });
+
+  it('registers the worker again when its first installation failed', async () => {
+    vi.useFakeTimers();
+    const { registration } = container;
+    registration.active = null;
+    container.register.mockResolvedValueOnce(registration).mockRejectedValueOnce(new Error('offline')).mockResolvedValue(new FakeRegistration());
+    const updates = registerServiceWorker({ url });
+    await expect(updates.check()).rejects.toThrow('offline');
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect([container.register.mock.calls.length, container.update.mock.calls.length]).toEqual([3, 0]);
+    expect(await updates.check()).toBe(false);
+    expect(container.register).toHaveBeenCalledTimes(3);
+  });
+
+  it('registers the worker later when it could not at first, as without the network', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    container.register.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('still offline'));
+    const updates = registerServiceWorker({ url });
+    await expect(updates.check()).rejects.toThrow('still offline');
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect([container.register.mock.calls.length, container.update.mock.calls.length]).toEqual([3, 0]);
+    expect(await updates.check()).toBe(false);
+    expect([container.register.mock.calls.length, container.update.mock.calls.length]).toEqual([3, 1]);
   });
 
   it.each([0, -1])('looks for no version on its own when told so with %d', async checkEvery => {

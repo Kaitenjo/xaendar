@@ -6464,7 +6464,7 @@
           "title": "Una nuova versione",
           "p1": "Il browser cerca una nuova versione al caricamento di una pagina, e ogni ora in una pagina lasciata aperta. Scarica solo i file cambiati, e le pagine, con gli header che il server manda in quel momento. La pagina non si ricarica mai da sola, perché chi la usa può essere nel mezzo di un testo: <code>updateAvailable()</code> diventa <code>true</code>, in ogni scheda, e un pulsante la ricarica al momento giusto.",
           "p2": "Senza quel pulsante non si rompe niente: la pagina continua con la sua versione, i cui file restano fino a quella successiva, e il prossimo caricamento dell’applicazione mostra quella nuova.",
-          "p3": "<code>updates.check()</code> cerca subito una nuova versione, per un pulsante delle impostazioni; la sua promise viene rifiutata se il browser non è riuscito a cercarla, come senza rete. <code>registerServiceWorker({ checkEvery: 0 })</code> toglie il controllo di ogni ora."
+          "p3": "<code>updates.check()</code> cerca subito una nuova versione, per un pulsante delle impostazioni: la sua promise dà <code>true</code> se ce n’è una, che <code>updateAvailable()</code> segnala una volta scaricata, <code>false</code> se la pagina è aggiornata, e viene rifiutata se il browser non è riuscito a cercarla, come senza rete. <code>registerServiceWorker({ checkEvery: 0 })</code> toglie il controllo di ogni ora."
         },
         "settings": {
           "title": "Impostazioni",
