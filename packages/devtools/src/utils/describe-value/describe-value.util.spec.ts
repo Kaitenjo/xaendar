@@ -53,6 +53,25 @@ describe('describeValue()', () => {
     expect([entries!.length, more]).toEqual([100, 50]);
   });
 
+  it('reads only the members it sends of a value holding many', () => {
+    const samples = new Float32Array(1_000_000);
+    const read = vi.fn((list: readonly number[], index: string | symbol) => Reflect.get(list, index) as unknown);
+    const list = new Proxy<readonly number[]>(Array(1000).fill(7), { get: read });
+    const names = vi.spyOn(Object, 'getOwnPropertyDescriptor');
+    expect(describeAt(samples)).toEqual({ type: 'object', text: 'Float32Array(1000000)', expandable: true });
+    expect(describeAt(list)).toEqual({ type: 'object', text: 'Array(1000)', expandable: true });
+    expect(read.mock.calls.filter(([, index]) => index !== 'length' && typeof index === 'string')).toEqual([]);
+    expect(describeAt(Object.fromEntries(Array.from({ length: 500 }, (_value, index) => [`key${index}`, index]))).text).toBe('{ key0: 0, key1: 1, key2: 2, key3: 3, … }');
+    expect(names).toHaveBeenCalledTimes(4);
+    names.mockRestore();
+
+    const { entries, more } = describeAt(samples, []);
+    expect([entries!.length, entries![0], more]).toEqual([100, { name: '0', value: { type: 'number', text: '0', expandable: false } }, 999_900]);
+    expect(describeAt(new Map(Array.from({ length: 150 }, (_value, index) => [index, index])), [])).toMatchObject({ text: 'Map(150)', more: 50 });
+    expect(toText(new DataView(new ArrayBuffer(8)), core)).toBe('DataView {}');
+    expect(readPath(core, samples, ['1'])).toBe(0);
+  });
+
   it('describes a signal by what it holds, and a computed one that throws by its error', () => {
     expect(describeAt(signal(5))).toMatchObject({ type: 'number', text: '5' });
     expect(describeAt(signal(signal(5)))).toEqual({ type: 'signal', text: '(signal)', expandable: false });
@@ -96,5 +115,11 @@ describe('toJson()', () => {
     cycle['self'] = cycle;
     expect([1, 'a', true, null, [1, { a: [] }], Object.create(null)].map(toJson)).toEqual(['1', '"a"', 'true', 'null', '[1,{"a":[]}]', '{}']);
     expect([undefined, NaN, 1n, () => 1, new Cart(), new Date(), cycle, { get a() { return 1; } }, { a: undefined }, Array(200).fill(1)].map(toJson)).toEqual(Array(10).fill(undefined));
+  });
+
+  it('gives none for a value too long to be edited', () => {
+    expect(toJson('a'.repeat(9_998))).toHaveLength(10_000);
+    const row = Array(100).fill(1000);
+    expect(['a'.repeat(9_999), 'a'.repeat(20_000), Array(30).fill(row), Array(100).fill(Array(100).fill(row)), new Uint8Array(2)].map(toJson)).toEqual(Array(5).fill(undefined));
   });
 });

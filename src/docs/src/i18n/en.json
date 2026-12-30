@@ -6370,8 +6370,8 @@
             "body": "The panel is a frame of the same origin: a Content Security Policy sent by the dev server must allow it (<code>frame-src 'self'</code>). The extension does not need it."
           },
           "callout3": {
-            "heading": "Very large pages",
-            "body": "The tree shows the first elements of a page and says how many are left out. The recording, too, keeps the last updates only."
+            "heading": "Very large pages and values",
+            "body": "The tree shows the first elements of a page and says how many are left out. Of a value the panel shows the first hundred members, and one longer than 10,000 characters as JSON, or with more than a hundred members, cannot be edited there. The recording, too, keeps the last updates only."
           }
         }
       },

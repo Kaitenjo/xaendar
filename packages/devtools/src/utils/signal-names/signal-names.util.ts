@@ -35,10 +35,10 @@ export class SignalNames {
   /**
    * Names the signals among the fields of an object, without calling its getters.
    *
-   * @param value - The object, or anything else, which holds none.
+   * @param value - The object, or anything else, which holds none: a typed array neither, whose elements may be millions.
    */
   public addFieldsOf(value: unknown): void {
-    if (typeof value === 'object' && value) {
+    if (typeof value === 'object' && value && !ArrayBuffer.isView(value)) {
       try {
         const fields = Object.entries(Object.getOwnPropertyDescriptors(value)).map(([name, field]) => [name, field.value as unknown] as const);
         this.add(classNameOf(value) ?? 'Object', fields);

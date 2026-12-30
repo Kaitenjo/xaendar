@@ -18,6 +18,11 @@ const PREVIEW_MEMBERS = 4;
 const MAX_ENTRIES = 100;
 
 /**
+ * The longest JSON sent to be edited: a longer value is only shown.
+ */
+const MAX_JSON = 10_000;
+
+/**
  * The line of a value that throws when it is read: a revoked proxy, or one whose handler refuses.
  */
 const UNREADABLE = '(unreadable)';
@@ -41,6 +46,20 @@ type Member = {
 };
 
 /**
+ * The first members of a value.
+ */
+type Members = {
+  /**
+   * How many members the value has.
+   */
+  readonly count: number;
+  /**
+   * The first ones.
+   */
+  readonly members: readonly Member[];
+};
+
+/**
  * Describes a value of the application for the panel, with its members when they are expanded. Nothing of the application
  * runs but the computed signals the value is or holds: a getter is named, never called.
  *
@@ -61,17 +80,18 @@ export function describeValue(core: CoreRuntime, value: unknown, path: readonly 
   }
 
   try {
-    const members = membersOf(value as object);
-    const view: ValueView = { type: value instanceof Error ? 'error' : 'object', text: toText(value, core), expandable: members.length > 0 };
-    if (!members.length || !expanded.has(toKey(path))) {
+    const open = expanded.has(toKey(path));
+    const { count, members } = membersOf(value as object, open ? MAX_ENTRIES : 0);
+    const view: ValueView = { type: value instanceof Error ? 'error' : 'object', text: toText(value, core), expandable: count > 0 };
+    if (!count || !open) {
       return view;
     }
 
-    const entries = members.slice(0, MAX_ENTRIES).map(({ name, value: held, getter }): ValueEntry => ({
+    const entries = members.map(({ name, value: held, getter }): ValueEntry => ({
       name,
       value: getter ? { type: 'function', text: '(getter)', expandable: false } : describeValue(core, held, [...path, name], expanded)
     }));
-    return { ...view, entries, more: members.length - entries.length };
+    return { ...view, entries, more: count - entries.length };
   } catch {
     // A proxy, or a wrapper of another realm, refusing to be read
     return { type: 'object', text: UNREADABLE, expandable: false };
@@ -121,7 +141,7 @@ export function readPath(core: CoreRuntime, value: unknown, path: readonly strin
   let current = value;
   for (const name of path) {
     current = unwrap(core, current);
-    current = typeof current === 'object' && current ? membersOf(current).find(member => member.name === name)?.value : undefined;
+    current = typeof current === 'object' && current ? membersOf(current, MAX_ENTRIES).members.find(member => member.name === name)?.value : undefined;
   }
 
   return unwrap(core, current);
@@ -139,27 +159,70 @@ function unwrap(core: CoreRuntime, value: unknown): unknown {
 }
 
 /**
- * Finds the members of an object: the elements of an array, the entries of a map and of a set, the properties of the
- * object itself.
+ * Finds the members of an object: the elements of an array, typed ones included, the entries of a map and of a set, the
+ * properties of the object itself. Only the ones asked for are read: a value may hold millions.
  *
  * @param value - The object.
- * @returns The members.
+ * @param limit - How many members to give.
+ * @returns The first members, and how many there are.
  */
-function membersOf(value: object): Member[] {
-  if (Array.isArray(value) || value instanceof Set) {
-    return Array.from(value as Iterable<unknown>, (held, index) => ({ name: String(index), value: held }));
+function membersOf(value: object, limit: number): Members {
+  if (isList(value)) {
+    return { count: value.length, members: Array.from({ length: Math.min(limit, value.length) }, (_member, index) => ({ name: String(index), value: value[index] })) };
+  }
+
+  if (value instanceof Set) {
+    return { count: value.size, members: take(value as Set<unknown>, limit).map((held, index) => ({ name: String(index), value: held })) };
   }
 
   if (value instanceof Map) {
-    return Array.from(value as Map<unknown, unknown>, ([key, held], index) => ({ name: typeof key === 'object' && key ? `#${index}` : String(key), value: held }));
+    return { count: value.size, members: take(value as Map<unknown, unknown>, limit).map(([key, held], index) => ({ name: typeof key === 'object' && key ? `#${index}` : String(key), value: held })) };
   }
 
   // The members of an element are the ones of the DOM: the browser shows them better
   if (value instanceof Node) {
-    return [];
+    return { count: 0, members: [] };
   }
 
-  return Object.entries(Object.getOwnPropertyDescriptors(value)).map(([name, { value: held, get }]) => get ? { name, value: undefined, getter: true } : { name, value: held });
+  const names = Object.getOwnPropertyNames(value);
+  return {
+    count: names.length,
+    members: names.slice(0, limit).map(name => {
+      const { value: held, get } = Object.getOwnPropertyDescriptor(value, name)!;
+      return get ? { name, value: undefined, getter: true } : { name, value: held as unknown };
+    })
+  };
+}
+
+/**
+ * Reads the first values of an iterable. Its own loop: Safari has no `Iterator.prototype.take` before 18.4.
+ *
+ * @template Value - The type of the values.
+ * @param values - The iterable.
+ * @param limit - How many values to read.
+ * @returns The values.
+ */
+function take<Value>(values: Iterable<Value>, limit: number): Value[] {
+  const taken = new Array<Value>();
+  for (const value of values) {
+    if (taken.length === limit) {
+      break;
+    }
+
+    taken.push(value);
+  }
+
+  return taken;
+}
+
+/**
+ * Tells whether an object is an array, or a typed one: a `DataView` has no elements.
+ *
+ * @param value - The object.
+ * @returns `true` when its elements are read by their index.
+ */
+function isList(value: object): value is ArrayLike<unknown> {
+  return Array.isArray(value) || (ArrayBuffer.isView(value) && 'length' in value);
 }
 
 /**
@@ -194,7 +257,8 @@ function writeText(value: unknown, core: CoreRuntime, nested: boolean): string {
 
   switch (typeof value) {
     case 'string':
-      return cut(JSON.stringify(value));
+      // Cut before it is written too: it may hold millions of characters
+      return cut(JSON.stringify(value.slice(0, TEXT_LENGTH)));
 
     case 'function': {
       // The name a proxy gives may be no text: the one of Comlink calls the worker when it is written
@@ -230,6 +294,10 @@ function objectToText(value: object, core: CoreRuntime, nested: boolean): string
     return `${value.constructor.name}(${value.size})`;
   }
 
+  if (isList(value)) {
+    return `${classNameOf(value)}(${value.length})`;
+  }
+
   if (value instanceof Error) {
     return cut(String(value));
   }
@@ -252,9 +320,9 @@ function objectToText(value: object, core: CoreRuntime, nested: boolean): string
     return prefix ? name! : '{…}';
   }
 
-  const members = membersOf(value);
-  const shown = members.slice(0, PREVIEW_MEMBERS).map(({ name, value: held, getter }) => `${name}: ${getter ? '(getter)' : toText(held, core, true)}`);
-  if (members.length > PREVIEW_MEMBERS) {
+  const { count, members } = membersOf(value, PREVIEW_MEMBERS);
+  const shown = members.map(({ name, value: held, getter }) => `${name}: ${getter ? '(getter)' : toText(held, core, true)}`);
+  if (count > members.length) {
     shown.push('…');
   }
 
@@ -275,11 +343,12 @@ function cut(text: string): string {
  * Writes a value as the JSON the panel edits.
  *
  * @param value - The value.
- * @returns The JSON, `undefined` for a value JSON does not hold as it is, or refusing to be read.
+ * @returns The JSON, `undefined` for a value JSON does not hold as it is, too long to be edited or refusing to be read.
  */
 export function toJson(value: unknown): string | undefined {
   try {
-    return isJson(value, 0) ? JSON.stringify(value) : undefined;
+    const json = isJson(value, 0, { left: MAX_JSON }) ? JSON.stringify(value) : undefined;
+    return json && json.length <= MAX_JSON ? json : undefined;
   } catch {
     return undefined;
   }
@@ -287,13 +356,19 @@ export function toJson(value: unknown): string | undefined {
 
 /**
  * Tells whether a value goes through JSON unchanged: plain objects and arrays of finite numbers, strings, booleans and
- * `null`.
+ * `null`. A value too long to be sent is not read to its end.
  *
  * @param value - The value.
  * @param depth - How deep it is, which ends a cycle.
+ * @param budget - How many characters its JSON may still have, at least one for each value.
  * @returns `true` when it does.
  */
-function isJson(value: unknown, depth: number): boolean {
+function isJson(value: unknown, depth: number, budget: { left: number }): boolean {
+  budget.left -= typeof value === 'string' ? value.length : 1;
+  if (budget.left < 0) {
+    return false;
+  }
+
   if (value === null || typeof value === 'string' || typeof value === 'boolean') {
     return true;
   }
@@ -307,6 +382,10 @@ function isJson(value: unknown, depth: number): boolean {
   }
 
   const prototype = Object.getPrototypeOf(value) as object | null;
-  const members = membersOf(value);
-  return (Array.isArray(value) || prototype === Object.prototype || prototype === null) && members.length <= MAX_ENTRIES && members.every(member => !member.getter && isJson(member.value, depth + 1));
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) {
+    return false;
+  }
+
+  const { count, members } = membersOf(value, MAX_ENTRIES);
+  return count === members.length && members.every(member => !member.getter && isJson(member.value, depth + 1, budget));
 }

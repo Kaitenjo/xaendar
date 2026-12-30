@@ -6370,8 +6370,8 @@
             "body": "Il pannello è un frame della stessa origine: una Content Security Policy mandata dal dev server deve permetterlo (<code>frame-src 'self'</code>). L’estensione non ne ha bisogno."
           },
           "callout3": {
-            "heading": "Pagine molto grandi",
-            "body": "L’albero mostra i primi elementi di una pagina e dice quanti ne restano fuori. Anche la registrazione tiene solo gli ultimi aggiornamenti."
+            "heading": "Pagine e valori molto grandi",
+            "body": "L’albero mostra i primi elementi di una pagina e dice quanti ne restano fuori. Di un valore il pannello mostra i primi cento membri, e uno che in JSON supera i 10.000 caratteri, o che ha più di cento membri, non si può modificare da lì. Anche la registrazione tiene solo gli ultimi aggiornamenti."
           }
         }
       },

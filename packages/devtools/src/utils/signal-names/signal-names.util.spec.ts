@@ -31,5 +31,6 @@ describe('SignalNames', () => {
     const { proxy, revoke } = Proxy.revocable({}, {});
     revoke();
     expect(() => names.addFieldsOf(proxy)).not.toThrow();
+    names.addFieldsOf(new Float32Array(2));
   });
 });
