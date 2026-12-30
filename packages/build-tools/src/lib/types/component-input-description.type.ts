@@ -9,9 +9,10 @@ export type ComponentInputDescription = CustomElementsManifestDocumented & {
    */
   type?: string;
   /**
-   * The kind of its values, `null` and `undefined` aside: `enum` for the ones `options` lists, `object` for any not listed here.
+   * The kind of its values, `null` and `undefined` aside: `enum` for the ones `options` lists, `array` for the arrays and the
+   * tuples, `object` for any not listed here.
    */
-  kind: 'boolean' | 'date' | 'enum' | 'function' | 'number' | 'object' | 'string';
+  kind: 'array' | 'boolean' | 'date' | 'enum' | 'function' | 'number' | 'object' | 'string';
   /**
    * Its values, for a union of literals.
    */

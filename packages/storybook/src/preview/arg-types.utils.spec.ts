@@ -15,7 +15,8 @@ vi.mock('virtual:xaendar-component-descriptions', () => ({
         { name: 'label', type: 'string', kind: 'string', description: 'The label.', required: true },
         { name: 'size', type: '\'s\' | \'l\'', kind: 'enum', options: ['s', 'l'], default: '\'s\'', deprecated: true },
         { name: 'day', type: 'Date', kind: 'date' },
-        { name: 'items', kind: 'object' }
+        { name: 'row', kind: 'object' },
+        { name: 'items', kind: 'array' }
       ],
       events: [{ name: 'closed', type: { text: 'CustomEvent<void>' }, description: 'On close.' }, { name: 'exposed' }],
       slots: [{ name: '' }, { name: 'label' }],
@@ -52,7 +53,8 @@ describe('extractArgTypes()', () => {
       label: { name: 'label', description: 'The label.', type: { name: 'string', required: true }, table: { category: 'inputs', type: { summary: 'string' } } },
       size: { type: { name: 'enum', value: ['s', 'l'], required: false }, options: ['s', 'l'], description: '**Deprecated.**', table: { defaultValue: { summary: '\'s\'' } } },
       day: { type: { name: 'object' }, control: 'date' },
-      items: { type: { name: 'object', value: {} }, table: { category: 'inputs' } }
+      row: { type: { name: 'object', value: {} }, table: { category: 'inputs' } },
+      items: { type: { name: 'array', value: { name: 'enum', value: [] }, required: false } }
     });
   });
 

@@ -133,5 +133,10 @@ function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDe
     return { kind: 'date' };
   }
 
+  // Not `isArrayLikeType`, which `any` satisfies too
+  if (members.every(member => checker.isArrayType(member) || checker.isTupleType(member))) {
+    return { kind: 'array' };
+  }
+
   return { kind: checker.getSignaturesOfType(present, SignatureKind.Call).length ? 'function' : 'object' };
 }

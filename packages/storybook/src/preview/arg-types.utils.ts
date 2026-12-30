@@ -10,6 +10,12 @@ import descriptions from 'virtual:xaendar-component-descriptions';
 const SIMPLE_KINDS = new Set(['boolean', 'number', 'string', 'function']);
 
 /**
+ * The type whose values Storybook takes from the address of the page as they are, while it would leave out the ones another type
+ * does not allow, or turn them into an object.
+ */
+const ANY_TYPE = { name: 'enum', value: [] };
+
+/**
  * Gives Storybook everything a component has, grouped as its reference shows it: the inputs, with a control, then the
  * events, the slots, the parts, the custom properties of CSS and the methods, only shown.
  *
@@ -99,6 +105,10 @@ function describe(component: Constructor<CustomElement>): ComponentDescription |
 function toStorybookType({ kind, options }: ComponentInputDescription): { name: string, value?: unknown } {
   if (options) {
     return { name: 'enum', value: options };
+  }
+
+  if (kind === 'array') {
+    return { name: 'array', value: ANY_TYPE };
   }
 
   return SIMPLE_KINDS.has(kind) ? { name: kind } : { name: 'object', value: {} };

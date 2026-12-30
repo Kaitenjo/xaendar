@@ -153,6 +153,12 @@ describe('createComponentDescriber()', () => {
           @Property([])
           public accessor items!: InputSignal<string[]>;
           @Property()
+          public accessor pair!: InputSignal<readonly string[] | [number, number] | undefined>;
+          @Property()
+          public accessor row!: InputSignal<{ id: number } | string[]>;
+          @Property()
+          public accessor anything!: InputSignal<any>;
+          @Property()
           public accessor other;
         }`,
       'src/card.html': ''
@@ -170,7 +176,10 @@ describe('createComponentDescriber()', () => {
       { name: 'wrap', type: 'boolean | \'auto\'', kind: 'enum', options: expect.arrayContaining(['auto', true, false]), default: '\'auto\'' },
       { name: 'day', type: 'Date | null', kind: 'date', default: 'null' },
       { name: 'format', type: '(value: number) => string', kind: 'function', default: 'null' },
-      { name: 'items', deprecated: true, type: 'string[]', kind: 'object', default: '[]' },
+      { name: 'items', deprecated: true, type: 'string[]', kind: 'array', default: '[]' },
+      { name: 'pair', type: 'readonly string[] | [number, number] | undefined', kind: 'array' },
+      { name: 'row', type: 'string[] | { id: number; }', kind: 'object' },
+      { name: 'anything', type: 'any', kind: 'object' },
       { name: 'other', kind: 'object' },
       { name: 'marked', type: 'number', kind: 'number', default: '1' }
     ]);
