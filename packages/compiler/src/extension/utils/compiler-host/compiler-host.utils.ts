@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 import { findDependencyRoot } from '../../../utils/package-libraries/package-libraries.utils';
 
 /**
- * Finds a module that reaches `@xaendar/compiler`, for an extension whose package reaches none: a module of the running
+ * Finds a module that reaches the `@xaendar/compiler` the extensions of a project import: a module of the running
  * compiler, or, in the language server, whose bundle holds the compiler and is no package, the CLI or the build tools of the
  * project, which depend on it.
  *

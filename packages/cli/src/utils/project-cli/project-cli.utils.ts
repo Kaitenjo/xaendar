@@ -4,8 +4,7 @@ import { resolve } from 'node:path';
 
 /**
  * Finds the CLI installed in the project the working folder belongs to, which runs the command in place of another one (installed
- * globally): the compiler extensions the project installs work with its copy of the compiler, and its version is the one its
- * packages are made for.
+ * globally): its version is the one the packages and the compiler extensions the project installs are made for.
  *
  * @param current - The path of the module of the CLI running.
  * @returns The path of the module of the CLI of the project, or `undefined` when it is the one running, or there is none.

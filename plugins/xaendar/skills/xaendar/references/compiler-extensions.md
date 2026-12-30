@@ -17,7 +17,7 @@ The Vite plugin (`xaendarPlugin`, and `buildLibrary` through the same option `co
 
 ## Writing one
 
-The module default-exports what `defineExtension` returns (or an array of them, or exports them as `extensions`), imported from `@xaendar/compiler/extension`:
+The module default-exports what `defineExtension` returns (or an array of them, or exports them as `extensions`), imported from `@xaendar/compiler/extension` (always the compiler of the project loading it, also for a package linked with `npm install ../shout` that has its own in `node_modules`):
 
 ```ts
 import { defineExtension, EXTENSION_API_VERSION } from '@xaendar/compiler/extension';
@@ -57,4 +57,4 @@ export default defineExtension({
 
 ## Publishing
 
-Build the module to JavaScript, declare it in `xaendar.compilerExtension`, add the package to `files` and to the dependencies of whoever uses it (or list it in `xaendar.json`). The module of the extension (Node) is an entry of its own, which no application bundle imports; the runtime helpers the generated code imports (`runtimeImports`) are ordinary entries of the package, for the browser and for the server. `@xaendar/compiler` is a peer dependency of the package, optional when its entry for the browser never imports the extension (the build gives it its own compiler where the package manager lets it reach none, as yarn may); any other package the extension imports is one of its `dependencies`.
+Build the module to JavaScript, declare it in `xaendar.compilerExtension`, add the package to `files` and to the dependencies of whoever uses it (or list it in `xaendar.json`). The module of the extension (Node) is an entry of its own, which no application bundle imports; the runtime helpers the generated code imports (`runtimeImports`) are ordinary entries of the package, for the browser and for the server. `@xaendar/compiler` is a peer dependency of the package, optional when its entry for the browser never imports the extension (the build gives it its own compiler, whatever the package manager lets it reach); any other package the extension imports is one of its `dependencies`.
