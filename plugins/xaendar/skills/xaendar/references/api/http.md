@@ -75,7 +75,7 @@ export class CartService {
 }
 ```
 
-One per document, created by the root the first time it is injected, without any provider (`inject(HttpClient)` in a service, `inject(this.element, HttpClient)` in a directive, `@Inject(HttpClient)` in a component). `fetch` gives the response whatever its status (rejected only without a response: network, abort); `json` (empty body: `undefined`) and `text` reject with an `HttpError` out of 200-299. Every request goes through the interceptors of `provideHttp`. For writes (POST, PUT, DELETE) call the client from a method; `httpResource` is for reading.
+One per document, created by the root the first time it is injected, without any provider (`inject(HttpClient)` in a service, `inject(this.element, HttpClient)` in a directive, `@Inject(HttpClient)` in a component). `fetch` gives the response whatever its status (rejected only without a response: network, abort, a request that cannot be sent; never thrown at the call, nor by `next` in an interceptor); `json` (empty body: `undefined`) and `text` reject with an `HttpError` out of 200-299. Every request goes through the interceptors of `provideHttp`. For writes (POST, PUT, DELETE) call the client from a method; `httpResource` is for reading.
 
 ### HttpError (class)
 

@@ -116,6 +116,36 @@ describe('HttpClient in the browser', () => {
     await expect(client.text('missing')).rejects.toMatchObject({ status: 404 });
   });
 
+  it('rejects the promise for a request that cannot be sent, as for any other failure', async () => {
+    const client = await clientOf({ baseURI: 'https://shop.example/' });
+    const finished = vi.fn();
+    for (const send of ['fetch', 'json', 'text'] as const) {
+      await expect(client[send]({ url: 'a', method: 'POST', body: { total: 10n } }).finally(finished)).rejects.toThrow('BigInt');
+    }
+
+    await expect(client.fetch('https://')).rejects.toThrow(TypeError);
+    expect(finished).toHaveBeenCalledTimes(3);
+    expect(fetched).toEqual([]);
+  });
+
+  it('rejects the next of an interceptor with what the one after it throws, async or not', async () => {
+    const finished = vi.fn();
+    const count: HttpInterceptor = (request, next) => next(request).finally(finished);
+    const failing: HttpInterceptor = () => {
+      throw new Error('no session');
+    };
+    const reused: HttpInterceptor = async (request, next) => {
+      await next(request);
+      return next(request);
+    };
+    await expect((await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([count, failing]))).fetch('a')).rejects.toThrow('no session');
+    expect(finished).toHaveBeenCalledTimes(1);
+    answer = async request => new Response(await request.text());
+    const twice = await clientOf({ [PAGE]: pageOf() }, withServerOrigin('https://shop.example'), withInterceptors([count, reused, count]));
+    await expect(twice.fetch({ url: 'a', method: 'POST', body: 'text' })).rejects.toThrow(TypeError);
+    expect(finished).toHaveBeenCalledTimes(4);
+  });
+
   it('aborts with the signal given', async () => {
     const client = await clientOf({ baseURI: 'https://shop.example/' });
     const controller = new AbortController();

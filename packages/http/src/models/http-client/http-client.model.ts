@@ -114,11 +114,11 @@ export class HttpClient {
    *
    * @param request - The request, or the URL of a `GET`.
    * @param signal - Aborts the request.
-   * @returns A promise of the response, whatever its status; rejected when no response comes (the network, an abort).
+   * @returns A promise of the response, whatever its status; rejected when no response comes (the network, an abort) and
+   *   when the request cannot be sent (a body that cannot be written as JSON, a URL that is not valid).
    */
   public fetch(request: string | HttpRequest, signal?: AbortSignal): Promise<Response> {
-    const sent = this[SEND](prepareRequest(request), signal);
-    return this._whilePage(sent.then(SERVER ? ({ response }) => holdBody(response, answer => this._whilePage(answer)) : responseOf));
+    return this._whilePage(this._prepared(request, signal).then(SERVER ? ({ response }) => holdBody(response, answer => this._whilePage(answer)) : responseOf));
   }
 
   /**
@@ -143,6 +143,18 @@ export class HttpClient {
    */
   public text(request: string | HttpRequest, signal?: AbortSignal): Promise<string> {
     return this._whilePage(this.fetch(request, signal).then(readText));
+  }
+
+  /**
+   * Prepares a request and sends it: in the promise, so that what cannot be written rejects it as any failure does,
+   * instead of throwing past the `catch` and the `finally` of the caller.
+   *
+   * @param request - The request, or the URL of a `GET`.
+   * @param signal - Aborts the request.
+   * @returns What {@link SEND} gives.
+   */
+  private async _prepared(request: string | HttpRequest, signal: AbortSignal | undefined): Promise<Sent> {
+    return this[SEND](prepareRequest(request), signal);
   }
 
   /**
@@ -186,7 +198,8 @@ export class HttpClient {
     const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: aborted, duplex: 'half' } as RequestInit);
     // An interceptor may call `next` again: the answer it gives may hold what any of them received
     const reached: ReachedRequest[] = [];
-    let next: HttpNext = reaching => {
+    // N.B. Every step is async: what one throws rejects the `next` of the interceptor before it, whose `finally` runs
+    let next: HttpNext = async reaching => {
       if (SERVER && page) {
         // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
         // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
@@ -226,22 +239,21 @@ export class HttpClient {
           reaching = new Request(reaching, { headers });
         }
 
-        return fetch(reaching).then(response => {
-          if (response.headers.has('set-cookie')) {
-            // Where the redirects led, no URL for a response the code made
-            const from = new URL(response.url || reaching.url);
-            const same = from.origin === origin;
-            // N.B. Deliberate: never the cookies answering credentials the request gives itself, which may be the ones of
-            // the server (a key of the API): the session they open is not of the visitor
-            const added = exchanged && !signed && same && addCookies(page, response, from, site, loaded);
-            one.unset = cookies && !added;
-            if (DEV && page.sent && one.unset) {
-              console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it`);
-            }
+        const response = await fetch(reaching);
+        if (response.headers.has('set-cookie')) {
+          // Where the redirects led, no URL for a response the code made
+          const from = new URL(response.url || reaching.url);
+          const same = from.origin === origin;
+          // N.B. Deliberate: never the cookies answering credentials the request gives itself, which may be the ones of
+          // the server (a key of the API): the session they open is not of the visitor
+          const added = exchanged && !signed && same && addCookies(page, response, from, site, loaded);
+          one.unset = cookies && !added;
+          if (DEV && page.sent && one.unset) {
+            console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it`);
           }
+        }
 
-          return response;
-        });
+        return response;
       }
 
       return fetch(reaching);
@@ -251,7 +263,7 @@ export class HttpClient {
     for (let i = interceptors.length - 1; i >= 0; i--) {
       const interceptor = interceptors[i];
       const after = next;
-      next = intercepted => {
+      next = async intercepted => {
         const sending = SERVER && page && credentialsOf(intercepted, page, own, loaded, options.cookieOrigins);
         // The cookies a shared page keeps back count too: it may still become the page of its visitor (`keepForVisitor`)
         const credentialed = sending ? sending.credentialed || sending.due : isCredentialed(intercepted, this._document as Document);
