@@ -294,7 +294,7 @@ describe('findStaticComponents', () => {
   });
 
   it('reads the templates written with a compiler extension through its registry, and asks it whether a block needs the browser', async () => {
-    const extensions = { extensions: [fakeExtension], registry: createRegistry([fakeExtension]), fingerprint: 'x', sources: [] } as LoadedCompilerExtensions;
+    const extensions = { extensions: [fakeExtension], registry: createRegistry([fakeExtension]), fingerprint: 'x', sources: [], unlisted: [] } as LoadedCompilerExtensions;
     const files = {
       'plain.xd.component.ts': component('plain'),
       'plain.html': '@shout (\'hi\') { <p>x</p> } @other { y }',
@@ -311,7 +311,7 @@ describe('findStaticComponents', () => {
   });
 
   it('reads the templates as the extensions transform them: the text one looks up while the page runs needs the browser', async () => {
-    const extensions = { extensions: [i18nExtension], registry: createRegistry([i18nExtension]), fingerprint: 'x', sources: [] } as LoadedCompilerExtensions;
+    const extensions = { extensions: [i18nExtension], registry: createRegistry([i18nExtension]), fingerprint: 'x', sources: [], unlisted: [] } as LoadedCompilerExtensions;
     const files = {
       'marked.xd.component.ts': component('marked'),
       'marked.html': '<p i18n.title="@@hint" title="Hello">x</p>',

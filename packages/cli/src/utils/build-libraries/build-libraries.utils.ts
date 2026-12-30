@@ -20,7 +20,7 @@ import { assertNoLibraryStyles, resolveSsrPaths } from '../xaendar-config/xaenda
  * built after the ones it depends on, which it reads from their builds, as an application installing them does; the
  * others in the order of the `libs` of `xaendar.json`. A library not declaring `strictEvents` takes the one of the
  * workspace, and every one loads the compiler extensions the workspace lists (`compilerExtensions`) beside the ones of
- * its own dependencies; the design tokens it reads are checked, against the ones of the workspace and of all its libraries; the `security` of the workspace does not apply, since the project using the library sets it.
+ * the packages of Xaendar it depends on; the design tokens it reads are checked, against the ones of the workspace and of all its libraries; the `security` of the workspace does not apply, since the project using the library sets it.
  *
  * Exits the process with code `1` when no library has the name given, or a library depends on itself through the
  * libraries it depends on. The folders of the packages are checked before by {@link assertOutDirsApart}.

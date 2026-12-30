@@ -41,7 +41,7 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * `createDependencyScanPlugin`). The ones of a library `buildLibrary` builds are
  * found from its own `package.json` and
  * the builds of the libraries of the workspace it depends on (see `findLibraryBuildLibraries`). It loads the compiler
- * extensions of the project, the ones it lists (`compilerExtensions` of `xaendar.json`) and the ones of the packages it
+ * extensions of the project, the ones it lists (`compilerExtensions` of `xaendar.json`) and the ones of the packages of Xaendar it
  * depends on (the ones of the library built, found from its folder), into `state.extensions`, which every compilation
  * reads: a package that cannot be loaded fails the build, naming it, and so does the options of an extension (`i18n`)
  * given for one that is not loaded. With the `i18n` option of a build holding every locale it reads and compiles the
@@ -137,7 +137,7 @@ function assertExtensionOptions(options: XaendarPluginState['extensionOptions'],
     if (!loaded.extensions.some(({ name }) => name === names[i])) {
       throw new XaendarPluginError(names[i] === I18N_EXTENSION_NAME
         ? `The i18n option of the plugin needs the package ${I18N_EXTENSION_NAME}, whose compiler extension writes the translations: add it to the project with the version of the other packages of Xaendar, \`xd add i18n\``
-        : `The options of the compiler extension "${names[i]}" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`);
+        : `The options of the compiler extension "${names[i]}" are given and the project loads none of that name: install its package and list it in compilerExtensions of xaendar.json`);
     }
   }
 }

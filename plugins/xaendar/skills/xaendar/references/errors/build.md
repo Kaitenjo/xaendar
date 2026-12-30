@@ -279,6 +279,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A path starting with `.` in `compilerExtensions` of xaendar.json that leads to no file (the module is not built yet, or the path is relative to another folder). The failure stops `xd start`, `build`, `test`, `preview` and `prerender` (the plugin loads the extensions when it starts), printed as an error with its stack.
 - **Fix:** Write the path of the built JavaScript module from the folder of xaendar.json, and build it before the command.
 
+### `@acme/shout provides a compiler extension that is not loaded, since an extension runs code while the project is built: list it in compilerExtensions of xaendar.json if the templates of the project need it, "compilerExtensions": ["@acme/shout"]`
+
+- **Cause:** A dependency declares `xaendar.compilerExtension` in its package.json and the project does not list it: a warning, its code did not run. Only the packages of Xaendar are loaded without listing.
+- **Fix:** List it when the templates use what it adds. A package that has no reason to extend the compiler may be compromised: look at the version installed before anything else.
+
 ### `Error: Cannot find the compiler extension @acme/shout (compilerExtensions of xaendar.json): install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" } (or list the path of a file, e.g. "./tools/compiler-extension.js")`
 
 - **Cause:** A package name in `compilerExtensions` that is not installed (from the folder of xaendar.json), or whose package.json has no `xaendar.compilerExtension`.
@@ -294,32 +299,32 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The file `xaendar.compilerExtension` names does not exist: the package was not built before it is used (a workspace package), or the path is wrong.
 - **Fix:** Build the package, or fix the path.
 
-### `Error: The compiler extension "@acme/shout" is provided twice, by ./tools/shout.js (compilerExtensions of xaendar.json), <path>, and by @acme/shout (dependency), <path>: list or install it once`
+### `Error: The compiler extension "@acme/shout" is provided twice, by ./tools/shout.js (compilerExtensions of xaendar.json), <path>, and by @acme/shout (compilerExtensions of xaendar.json), <path>: list or install it once`
 
-- **Cause:** Two modules export an extension with the same name: one listed in xaendar.json (by a path) and the one of a dependency, or the same extension from two packages. A name listed by package and installed is loaded once, not an error.
-- **Fix:** Remove one of them: list the extension once, or let the dependency provide it.
+- **Cause:** Two modules export an extension with the same name: a file and a package listed in xaendar.json, two packages, or one listed and the one of a package of Xaendar, which reads `(dependency)`.
+- **Fix:** Remove one of them: list the extension once.
 
-### `Error: Cannot load the compiler extension of @acme/shout (dependency), <path>: Extension "@acme/shout" is written for the API 2 of the compiler, which provides the API 1: update the extension, or the compiler`
+### `Error: Cannot load the compiler extension of @acme/shout (compilerExtensions of xaendar.json), <path>: Extension "@acme/shout" is written for the API 2 of the compiler, which provides the API 1: update the extension, or the compiler`
 
 - **Cause:** The extension declares an `apiVersion` other than the `EXTENSION_API_VERSION` of the compiler installed (`defineExtension` throws as the module is imported). The prefix `Cannot load the compiler extension of …` wraps any error the module throws, or fails to import (a missing dependency of the extension, a syntax error).
 - **Fix:** Update the extension or the compiler so that they share the version of the API; for another error, fix what the message after the colon says.
 
-### `Error: The compiler extension of @acme/shout (dependency), <path>, exports none: export default defineExtension({ name: '@acme/fake', apiVersion: EXTENSION_API_VERSION, … }), or an array of them`
+### `Error: The compiler extension of @acme/shout (compilerExtensions of xaendar.json), <path>, exports none: export default defineExtension({ name: '@acme/fake', apiVersion: EXTENSION_API_VERSION, … }), or an array of them`
 
 - **Cause:** The module the package declares has no default export (nor an `extensions` export): the path points to another file, or the export is named.
 - **Fix:** Default-export what `defineExtension` returns, or an array of them.
 
-### `Error: The compiler extension of @acme/shout (dependency), <path>, is not valid: Extension "@acme/shout" registers the node "shout" without a type-check: add typeCheck.shout`
+### `Error: The compiler extension of @acme/shout (compilerExtensions of xaendar.json), <path>, is not valid: Extension "@acme/shout" registers the node "shout" without a type-check: add typeCheck.shout`
 
 - **Cause:** The registry of an extension is rejected: `…is not valid: <reason>` names the one extension. The reasons: a node without a parser (`without a parser: declare a block of this kind in lexer.blocks, or add parser.<kind>`), a type-check (`add typeCheck.<kind>`) or a generator for the browser (`add clientGenerator.<kind>`); a keyword that is not lower case letters or that the compiler uses (`@if`, `@for`, `@else`…: name it `@myif`); an attribute name that is not lower case letters, digits and `-` or that the compiler uses (`class`, `style`, `part`, `attr`, `is`); a block reading a lexer state it does not declare (`add it to lexer.states`); a state named with a colon; `runtimeImports` without a module; an object that is no extension (no `name` or `apiVersion`).
 - **Fix:** Do what the message says. Every kind of node needs a parser (a declared block, or `parser.<kind>`), `typeCheck.<kind>`, `clientGenerator.<kind>` and `serverGenerator.<kind>`.
 
-### `Error: The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: '@acme/links', name: 'LinkDirective', check(argument, context) { … } }]`
+### `Error: The compiler extension of @acme/icons (compilerExtensions of xaendar.json), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: '@acme/links', name: 'LinkDirective', check(argument, context) { … } }]`
 
 - **Cause:** An entry of `directives` lacks `module` or `name`. Told the same way: `directives` that is not a list, an entry with neither `check` nor `editor` (`with nothing`), a `check` that is not a function, a directive described twice.
 - **Fix:** One entry per directive: the package the templates import it from, the name of its class, and a `check`, an `editor` or both.
 
-### `Error: The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: 'error' }); }`
+### `Error: The compiler extension of @acme/icons (compilerExtensions of xaendar.json), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: 'error' }); }`
 
 - **Cause:** `checkModule` is not a function, or `checkModuleImports` is given without it. `gives checkModuleImports that is not a list of modules` is the list itself being wrong.
 - **Fix:** Write the function; list in `checkModuleImports` the modules a script imports to be checked, or leave it out.
@@ -351,7 +356,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `The i18n option of the plugin needs the package @xaendar/i18n, whose compiler extension writes the translations: add it to the project with the version of the other packages of Xaendar, xd add i18n`
 
-- **Cause:** The `i18n` option of `xaendarPlugin()` (`{ locale, catalog, missing }`) in a project that does not load the compiler extension of `@xaendar/i18n` (it is not in the dependencies of its `package.json`). The same check on the options of another extension reads `The options of the compiler extension "@acme/ext" are given and the project loads none of that name: add its package to the dependencies of the project, or list it in compilerExtensions of xaendar.json`.
+- **Cause:** The `i18n` option of `xaendarPlugin()` (`{ locale, catalog, missing }`) in a project that does not load the compiler extension of `@xaendar/i18n` (it is not in the dependencies of its `package.json`). The same check on the options of another extension reads `The options of the compiler extension "@acme/ext" are given and the project loads none of that name: install its package and list it in compilerExtensions of xaendar.json`.
 - **Fix:** Add `@xaendar/i18n` with `xd add i18n` (or install the package of the extension), or remove the option.
 
 ### `Error: Extension "@acme/shout" gives a module transform that is not a function: write transformModule(module, context) { return undefined; }`

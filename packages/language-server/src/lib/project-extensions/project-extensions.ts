@@ -1,5 +1,5 @@
 import { getOrInsertComputed } from '@xaendar/common';
-import { type ExtensionRegistry, loadCompilerExtensions, type LoadCompilerExtensionsOptions } from '@xaendar/compiler';
+import { describeUnlistedExtensions, type ExtensionRegistry, loadCompilerExtensions, type LoadCompilerExtensionsOptions } from '@xaendar/compiler';
 import { findCompilerExtensionsProject, normalizeFileName } from '@xaendar/language-core';
 import { basename, dirname, resolve } from 'node:path';
 import type { ProjectExtensionsHandlers } from '../types/project-extensions-handlers.type';
@@ -107,7 +107,7 @@ export class ProjectExtensions {
    */
   private async _load(state: ProjectExtensionsState, projectDir: string, options: LoadCompilerExtensionsOptions): Promise<ExtensionRegistry | undefined> {
     try {
-      const { registry, sources } = await loadCompilerExtensions(projectDir, options);
+      const { registry, sources, unlisted } = await loadCompilerExtensions(projectDir, options);
       const changed = new Set<string>();
       for (const { extension, file, mtimeMs } of sources) {
         const before = state.loaded.get(normalizeFileName(file));
@@ -120,6 +120,11 @@ export class ProjectExtensions {
       if (changed.size) {
         // The module is imported again under another URL, the modules it imports stay as they were
         this._handlers.warn(`Xaendar: reload the window to load the new code of ${[...changed].join(', ')}: a module imported stays in memory, with the code it had`);
+      }
+
+      const notice = describeUnlistedExtensions(unlisted);
+      if (notice) {
+        this._handlers.warn(`Xaendar: ${projectDir}: ${notice}`);
       }
 
       state.loaded = new Map(sources.map(({ file, mtimeMs }) => [normalizeFileName(file), mtimeMs]));

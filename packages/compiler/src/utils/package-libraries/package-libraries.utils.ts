@@ -68,6 +68,20 @@ type ExtensionPackage = Pick<CompilerExtensionEntry, 'name' | 'version'> & {
 };
 
 /**
+ * What the dependencies of a project provide the compiler (see {@link findCompilerExtensionEntries}).
+ */
+type DependencyExtensions = {
+  /**
+   * The modules of the extensions the project accepts, and the signals of any package.
+   */
+  readonly entries: CompilerExtensionEntry[];
+  /**
+   * The names of the packages providing an extension the project does not list.
+   */
+  readonly unlisted: string[];
+};
+
+/**
  * The `node:module` of a process yarn runs with Plug'n'Play: `findPnpApi` gives what knows the packages of the project a
  * path belongs to, `null` for a path out of any.
  */
@@ -177,26 +191,34 @@ export function findPackageLibraries(projectDir: string): PackageLibrary[] | und
 /**
  * Finds what a project gets from its dependencies for the compiler: the packages whose `package.json` declares the module of
  * an extension (`xaendar.compilerExtension`) or its signals (`xaendar.signals`), among the ones the project depends on and the
- * ones those depend on in turn, found from the `node_modules` folders Node reads them from, as {@link findPackageLibraries}
+ * ones the packages it accepts depend on in turn, found from the `node_modules` folders Node reads them from, as {@link findPackageLibraries}
  * finds the libraries. A package is read once, and again when its `package.json` changes.
  *
+ * N.B. The module of an extension runs with the rights of who builds the project, so the project says whose: the ones of
+ * `@xaendar/*`, and the packages it lists. A package used in the browser alone would otherwise run code in the build from
+ * the version whose `package.json` says so. Any other is told apart (`unlisted`), its signals, which are data, are taken
+ * anyway, and its dependencies are not read: one may be any package installed under a name of `@xaendar` (`npm:`).
+ *
  * @example
- * findCompilerExtensionEntries('/work/app'); // [{ name: '@acme/i18n', version: '1.2.0', file: '/work/app/node_modules/@acme/i18n/compiler.js', mtimeMs: 1766000000000 }]
+ * findCompilerExtensionEntries('/work/app', ['@acme/i18n']).entries; // [{ name: '@acme/i18n', version: '1.2.0', file: '/work/app/node_modules/@acme/i18n/compiler.js', mtimeMs: 1766000000000 }]
  *
  * @param projectDir - The folder of the project, holding its `package.json`.
+ * @param listed - The packages whose extensions the project accepts, the `compilerExtensions` of its `xaendar.json`.
  * @returns The entries sorted by the name of their package, the module of a package before its signals, empty when the
- *   project depends on none or has no `package.json`.
+ *   project depends on none or has no `package.json`, and the packages whose extension the project does not list.
  * @throws If the `package.json` of a package declares a path that is not a file of the package, a file that is missing, or
  *   signals that cannot be read.
  */
-export function findCompilerExtensionEntries(projectDir: string): CompilerExtensionEntry[] {
+export function findCompilerExtensionEntries(projectDir: string, listed: readonly string[] = []): DependencyExtensions {
   const root = toPosixPath(projectDir);
-  const entries = new Array<CompilerExtensionEntry>();
+  const found: DependencyExtensions = { entries: [], unlisted: [] };
   if (existsSync(`${root}/package.json`)) {
-    collectCompilerExtensions(root, readDependencyNames(readPackageJson(root), true), new Set(), entries);
+    collectCompilerExtensions(root, readDependencyNames(readPackageJson(root), true), listed, new Set(), found);
   }
 
-  return entries.sort((a, b) => a.name === b.name ? 0 : a.name < b.name ? -1 : 1);
+  found.entries.sort((a, b) => a.name === b.name ? 0 : a.name < b.name ? -1 : 1);
+  found.unlisted.sort();
+  return found;
 }
 
 /**
@@ -234,19 +256,31 @@ export function findPackageExtensionEntries(dir: string, name: string): Compiler
  *
  * @param dir - The folder of the package depending on them, which their `node_modules` folders are found from.
  * @param names - The names of the dependencies.
+ * @param listed - The packages whose extensions the project accepts, besides the ones of `@xaendar/*`.
  * @param visited - The roots of the packages already read.
- * @param entries - The entries, filled.
+ * @param found - The entries and the packages not listed, filled.
  * @throws If the `package.json` of a package cannot give its extension (see {@link readExtensionPackage}).
  */
-function collectCompilerExtensions(dir: string, names: readonly string[], visited: Set<string>, entries: CompilerExtensionEntry[]): void {
+function collectCompilerExtensions(dir: string, names: readonly string[], listed: readonly string[], visited: Set<string>, found: DependencyExtensions): void {
   for (let i = 0; i < names.length; i++) {
     const root = findDependencyRoot(dir, names[i]);
     if (root !== undefined && !visited.has(root)) {
       visited.add(root);
       const extension = readExtensionPackage(root);
-      if (extension) {
-        entries.push(...toEntries(extension));
-        collectCompilerExtensions(root, readDependencyNames(extension.packageJson, false), visited, entries);
+      if (!extension) {
+        continue;
+      }
+
+      // By the name it is installed under: the one its own package.json gives may be any
+      if (names[i].startsWith('@xaendar/') || listed.includes(names[i])) {
+        found.entries.push(...toEntries(extension));
+        collectCompilerExtensions(root, readDependencyNames(extension.packageJson, false), listed, visited, found);
+        continue;
+      }
+
+      found.entries.push(...toEntries({ ...extension, module: undefined }));
+      if (extension.module !== undefined) {
+        found.unlisted.push(names[i]);
       }
     }
   }

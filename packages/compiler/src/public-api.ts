@@ -107,6 +107,7 @@ export * from './extension/utils/node-scopes/node-scopes.utils';
 export * from './extension/utils/runtime-call/runtime-call.utils';
 export * from './extension/utils/runtime-imports/runtime-imports.utils';
 export * from './extension/utils/state-name/state-name.utils';
+export * from './extension/utils/unlisted-extensions/unlisted-extensions.utils';
 export * from './generator/context/context';
 export type * from './generator/types/attribute-url-check.type';
 export type * from './generator/types/descriptor-owner.type';

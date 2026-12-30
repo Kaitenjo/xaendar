@@ -35,7 +35,7 @@ type Candidate = {
 /**
  * The extensions of a project that has none, shared by all of them.
  */
-const NO_EXTENSIONS: LoadedCompilerExtensions = { extensions: [], registry: EMPTY_REGISTRY, fingerprint: '', sources: [] };
+const NO_EXTENSIONS: LoadedCompilerExtensions = { extensions: [], registry: EMPTY_REGISTRY, fingerprint: '', sources: [], unlisted: [] };
 
 /**
  * What the projects loaded last hold, by the folder of the project: the extensions are loaded again only when what
@@ -46,8 +46,9 @@ const loaded = new Map<string, { readonly fingerprint: string, readonly extensio
 
 /**
  * Loads the compiler extensions of a project: the ones its `xaendar.json` lists (`compilerExtensions`, in the order they
- * are written), then the ones of the packages it depends on, directly or through another one providing an extension, sorted
- * by the name of their package (see `findCompilerExtensionEntries`). Each module is imported (see
+ * are written), then the ones of the packages of Xaendar it depends on, sorted by the name of their package. A package of
+ * anyone else declaring one runs no code until the project lists it (see `findCompilerExtensionEntries`): its name is given
+ * in `unlisted`, for the tool to tell (see `describeUnlistedExtensions`). Each module is imported (see
  * {@link importExtensionModule}) and its default export, or its `extensions` export, taken: a `CompilerExtension`, as `defineExtension`
  * returns it, or an array of them, each one checked as `defineExtension` and `createRegistry` check them. A package
  * listed that is a dependency too is loaded once, in the place it is listed. The signals the `package.json` of a package
@@ -76,20 +77,20 @@ const loaded = new Map<string, { readonly fingerprint: string, readonly extensio
  *   together: the error names the package or the file.
  */
 export async function loadCompilerExtensions(projectDir: string, options: LoadCompilerExtensionsOptions = {}): Promise<LoadedCompilerExtensions> {
-  const candidates = findCandidates(projectDir, options.compilerExtensions ?? [], options.configDir ?? projectDir);
+  const { candidates, unlisted } = findCandidates(projectDir, options.compilerExtensions ?? [], options.configDir ?? projectDir);
   if (!candidates.length) {
     loaded.delete(resolve(projectDir));
-    return NO_EXTENSIONS;
+    return unlisted.length ? { ...NO_EXTENSIONS, unlisted } : NO_EXTENSIONS;
   }
 
-  const fingerprint = candidates.map(({ entry: { name, version, file, mtimeMs } }) => `${name}@${version}:${file}:${mtimeMs}`).join('|');
+  const fingerprint = candidates.map(({ entry: { name, version, file, mtimeMs } }) => `${name}@${version}:${file}:${mtimeMs}`).concat(unlisted).join('|');
   const key = resolve(projectDir);
   const cached = loaded.get(key);
   if (cached?.fingerprint === fingerprint) {
     return cached.extensions;
   }
 
-  const extensions = loadCandidates(candidates, fingerprint, projectDir);
+  const extensions = loadCandidates(candidates, unlisted, fingerprint, projectDir);
   loaded.set(key, { fingerprint, extensions });
   try {
     return await extensions;
@@ -114,32 +115,35 @@ export function clearCompilerExtensionsCache(): void {
  * @param projectDir - The folder of the project.
  * @param listed - The `compilerExtensions` of its `xaendar.json`.
  * @param configDir - The folder of the file.
- * @returns The modules, in the order they are loaded.
+ * @returns The modules, in the order they are loaded, and the dependencies whose extension is not listed.
  * @throws If a listed package or file cannot be found, or a dependency declares a module that is not one of its files.
  */
-function findCandidates(projectDir: string, listed: readonly string[], configDir: string): Candidate[] {
-  const candidates = listed.flatMap(specifier => findListed(specifier, configDir));
+function findCandidates(projectDir: string, listed: readonly string[], configDir: string): { readonly candidates: Candidate[], readonly unlisted: readonly string[] } {
+  const { entries, unlisted } = findCompilerExtensionEntries(projectDir, listed);
+  const candidates = listed.flatMap(specifier => findListed(specifier, configDir, entries));
   const files = new Set(candidates.map(({ entry }) => entry.file));
-  const dependencies = findCompilerExtensionEntries(projectDir);
-  for (let i = 0; i < dependencies.length; i++) {
-    const entry = dependencies[i];
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i];
     if (!files.has(entry.file)) {
       candidates.push({ entry, listed: false, package: entry.name, label: `${entry.name} (dependency)` });
     }
   }
 
-  return candidates;
+  return { candidates, unlisted };
 }
 
 /**
- * Finds what a name of `compilerExtensions` leads to: a file when it starts with `.`, a package otherwise.
+ * Finds what a name of `compilerExtensions` leads to: a file when it starts with `.`, a package otherwise, installed where
+ * the file reaches it or among the dependencies of the project (the ones of a library of a workspace, or of another
+ * package listed, may be installed beside it alone).
  *
  * @param specifier - The name, as written in `xaendar.json`.
  * @param configDir - The folder of the file.
+ * @param dependencies - What the dependencies of the project provide.
  * @returns The module, and the signals the package declares.
  * @throws If the file or the package cannot be found, or the package declares no extension.
  */
-function findListed(specifier: string, configDir: string): Candidate[] {
+function findListed(specifier: string, configDir: string, dependencies: readonly CompilerExtensionEntry[]): Candidate[] {
   const label = `${specifier} (compilerExtensions of xaendar.json)`;
   if (specifier.startsWith('.')) {
     const file = resolve(configDir, specifier).replaceAll('\\', '/');
@@ -153,7 +157,8 @@ function findListed(specifier: string, configDir: string): Candidate[] {
     return [{ entry: { name: specifier, version: '', file, mtimeMs }, listed: true, package: undefined, label }];
   }
 
-  const entries = findPackageExtensionEntries(configDir, specifier);
+  const reached = findPackageExtensionEntries(configDir, specifier);
+  const entries = reached.length ? reached : dependencies.filter(({ name }) => name === specifier);
   if (!entries.length) {
     throw new Error(`Cannot find the compiler extension ${label}: install the package, and declare its module in its package.json as "xaendar": { "compilerExtension": "./compiler.js" } (or list the path of a file, e.g. "./tools/compiler-extension.js")`);
   }
@@ -165,13 +170,14 @@ function findListed(specifier: string, configDir: string): Candidate[] {
  * Imports the modules, checks their extensions and builds their registry.
  *
  * @param candidates - The modules, in the order they are loaded.
+ * @param unlisted - The packages whose extension the project does not list.
  * @param fingerprint - What identifies them.
  * @param projectDir - The folder of the project.
  * @returns The extensions loaded.
  * @throws If a module cannot be imported or exports no valid extension, two extensions share a name, or they cannot be
  *   used together.
  */
-async function loadCandidates(candidates: readonly Candidate[], fingerprint: string, projectDir: string): Promise<LoadedCompilerExtensions> {
+async function loadCandidates(candidates: readonly Candidate[], unlisted: readonly string[], fingerprint: string, projectDir: string): Promise<LoadedCompilerExtensions> {
   const extensions = new Array<CompilerExtension>();
   const sources = new Array<CompilerExtensionSource>();
   const names = new Map<string, Candidate>();
@@ -193,7 +199,7 @@ async function loadCandidates(candidates: readonly Candidate[], fingerprint: str
   }
 
   try {
-    return { extensions, registry: createRegistry(extensions), fingerprint, sources };
+    return { extensions, registry: createRegistry(extensions), fingerprint, sources, unlisted };
   } catch (error) {
     throw new Error(`The compiler extensions of the project cannot be used together: ${(error as Error).message}`, { cause: error });
   }

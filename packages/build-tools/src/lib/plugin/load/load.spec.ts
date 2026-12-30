@@ -176,7 +176,7 @@ describe('createLoadHook()', () => {
 
   it('compiles the template with the registry of the compiler extensions of the project, on the browser and on the server', async () => {
     const registry = createRegistry([fakeExtension]);
-    const state = { ...createState({ [TEMPLATE_PATH]: '@shout (name()) { <b>x</b> } @other { y }' }), extensions: { extensions: [fakeExtension], registry, fingerprint: 'x', sources: [] } as LoadedCompilerExtensions };
+    const state = { ...createState({ [TEMPLATE_PATH]: '@shout (name()) { <b>x</b> } @other { y }' }), extensions: { extensions: [fakeExtension], registry, fingerprint: 'x', sources: [], unlisted: [] } as LoadedCompilerExtensions };
     vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
 
     await load(state, createPluginContext(), TEMPLATE_MODULE_ID);

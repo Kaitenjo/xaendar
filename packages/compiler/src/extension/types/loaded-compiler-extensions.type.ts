@@ -7,8 +7,8 @@ import type { CompilerExtensionSource } from './compiler-extension-source.type';
  */
 export type LoadedCompilerExtensions = {
   /**
-   * The extensions, in the order they are applied: the ones listed in `xaendar.json`, then the ones of the dependencies
-   * sorted by the name of their package.
+   * The extensions, in the order they are applied: the ones listed in `xaendar.json`, then the ones of the packages of
+   * Xaendar the project depends on, and the signals its dependencies declare, sorted by the name of their package.
    */
   readonly extensions: readonly CompilerExtension[];
   /**
@@ -25,4 +25,9 @@ export type LoadedCompilerExtensions = {
    * Where each extension comes from, in the same order.
    */
   readonly sources: readonly CompilerExtensionSource[];
+  /**
+   * The names of the dependencies providing an extension the project does not list, so not loaded: the tool loading the
+   * extensions tells them (see `describeUnlistedExtensions`).
+   */
+  readonly unlisted: readonly string[];
 };

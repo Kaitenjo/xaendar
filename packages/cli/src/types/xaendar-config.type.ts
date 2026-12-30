@@ -14,9 +14,10 @@ export type XaendarConfig = {
    */
   customElements?: string[];
   /**
-   * The compiler extensions the project uses besides the ones of the packages it depends on, which provide them in their
-   * `package.json` (`xaendar.compilerExtension`): the names of packages, or paths starting with `.`, resolved from the
-   * folder of this file. They come first, in the order written; the extensions of the dependencies follow, by name.
+   * The compiler extensions the project uses besides the ones of the packages of Xaendar it depends on: the names of
+   * packages, which provide them in their `package.json` (`xaendar.compilerExtension`), or paths starting with `.`,
+   * resolved from the folder of this file. They come first, in the order written; the ones of the packages of Xaendar
+   * follow, by name. A dependency providing one that is not listed runs no code, and the commands tell it.
    */
   compilerExtensions?: string[];
   /**

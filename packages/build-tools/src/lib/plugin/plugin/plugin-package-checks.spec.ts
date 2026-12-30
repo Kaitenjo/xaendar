@@ -96,7 +96,7 @@ function config(): InlineConfig {
     configFile: false,
     customLogger,
     // The decorators are transpiled first, as the CLI configures it
-    plugins: [babel({ plugins: [[DECORATORS, { version: '2023-11' }]] }), xaendarPlugin()],
+    plugins: [babel({ plugins: [[DECORATORS, { version: '2023-11' }]] }), xaendarPlugin({ compilerExtensions: ['@acme/links'] })],
     build: {
       write: false,
       minify: false,

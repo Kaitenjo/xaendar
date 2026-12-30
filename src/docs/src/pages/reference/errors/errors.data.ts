@@ -2015,12 +2015,17 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
-    message: 'The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: \'@acme/links\', name: \'LinkDirective\', check(argument, context) { … } }]',
+    message: '@acme/shout provides a compiler extension that is not loaded, since an extension runs code while the project is built: list it in compilerExtensions of xaendar.json if the templates of the project need it, "compilerExtensions": ["@acme/shout"]',
     page: 'tools/compiler-extensions'
   },
   {
     phase: 'Build',
-    message: 'The compiler extension of @acme/icons (dependency), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: \'error\' }); }',
+    message: 'The compiler extension of @acme/icons (compilerExtensions of xaendar.json), <path>, is not valid: Extension "@acme/icons" describes a directive without the module and the name of its class, which tell it from another one with the same selector: write directives: [{ module: \'@acme/links\', name: \'LinkDirective\', check(argument, context) { … } }]',
+    page: 'tools/compiler-extensions'
+  },
+  {
+    phase: 'Build',
+    message: 'The compiler extension of @acme/icons (compilerExtensions of xaendar.json), <path>, is not valid: Extension "@acme/icons" gives a module check that is not a function: write checkModule(module, context) { context.report({ message, span, severity: \'error\' }); }',
     page: 'tools/compiler-extensions'
   },
   {

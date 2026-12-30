@@ -1,4 +1,4 @@
-import { clearCompilerExtensionsCache } from '@xaendar/compiler';
+import { clearCompilerExtensionsCache, describeUnlistedExtensions } from '@xaendar/compiler';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -66,12 +66,12 @@ beforeAll(() => {
   root = realpathSync.native(mkdtempSync(join(tmpdir(), 'xaendar-project-extensions-'))).replaceAll('\\', '/');
   write({
     'none/package.json': { name: 'none' },
-    'one/package.json': { name: 'one', dependencies: { 'ext-one': '1' } },
-    'one/node_modules/ext-one/package.json': packageOf('ext-one'),
-    'one/node_modules/ext-one/compiler.js': extensionOf('first'),
-    'two/package.json': { name: 'two', dependencies: { 'ext-two': '1' } },
-    'two/node_modules/ext-two/package.json': packageOf('ext-two'),
-    'two/node_modules/ext-two/compiler.js': extensionOf('second'),
+    'one/package.json': { name: 'one', dependencies: { '@xaendar/ext-one': '1' } },
+    'one/node_modules/@xaendar/ext-one/package.json': packageOf('@xaendar/ext-one'),
+    'one/node_modules/@xaendar/ext-one/compiler.js': extensionOf('first'),
+    'two/package.json': { name: 'two', dependencies: { '@xaendar/ext-two': '1' } },
+    'two/node_modules/@xaendar/ext-two/package.json': packageOf('@xaendar/ext-two'),
+    'two/node_modules/@xaendar/ext-two/compiler.js': extensionOf('second'),
     'listed/package.json': { name: 'listed' },
     'listed/xaendar.json': { compilerExtensions: ['./tools/mine.js'] },
     'listed/tools/mine.js': extensionOf('mine'),
@@ -81,12 +81,12 @@ beforeAll(() => {
     'listed-elsewhere/inner/package.json': { name: 'inner' },
     'broken/package.json': { name: 'broken' },
     'broken/xaendar.json': { compilerExtensions: ['./tools/missing.js', 'a-package'] },
-    'invalid/package.json': { name: 'invalid', dependencies: { 'ext-invalid': '1' } },
-    'invalid/node_modules/ext-invalid/package.json': packageOf('ext-invalid'),
-    'invalid/node_modules/ext-invalid/compiler.js': 'export default { name: \'invalid\', apiVersion: 99 };\n',
-    'changing/package.json': { name: 'changing', dependencies: { 'ext-changing': '1' } },
-    'changing/node_modules/ext-changing/package.json': packageOf('ext-changing'),
-    'changing/node_modules/ext-changing/compiler.js': extensionOf('before')
+    'invalid/package.json': { name: 'invalid', dependencies: { '@xaendar/ext-invalid': '1' } },
+    'invalid/node_modules/@xaendar/ext-invalid/package.json': packageOf('@xaendar/ext-invalid'),
+    'invalid/node_modules/@xaendar/ext-invalid/compiler.js': 'export default { name: \'invalid\', apiVersion: 99 };\n',
+    'changing/package.json': { name: 'changing', dependencies: { '@xaendar/ext-changing': '1' } },
+    'changing/node_modules/@xaendar/ext-changing/package.json': packageOf('@xaendar/ext-changing'),
+    'changing/node_modules/@xaendar/ext-changing/compiler.js': extensionOf('before')
   });
 });
 
@@ -117,9 +117,9 @@ describe('ProjectExtensions', () => {
     const registry = await projects.get(templateOf('one'));
 
     expect(registry?.extensions.map(({ name }) => name)).toEqual(['first']);
-    expect(handlers.watch).toHaveBeenCalledExactlyOnceWith([`${root}/one/node_modules/ext-one/compiler.js`]);
-    expect(projects.watches(`${root}/one/node_modules/ext-one/compiler.js`)).toBe(true);
-    expect(projects.watches(`${root}/one/node_modules/ext-one/other.js`)).toBe(false);
+    expect(handlers.watch).toHaveBeenCalledExactlyOnceWith([`${root}/one/node_modules/@xaendar/ext-one/compiler.js`]);
+    expect(projects.watches(`${root}/one/node_modules/@xaendar/ext-one/compiler.js`)).toBe(true);
+    expect(projects.watches(`${root}/one/node_modules/@xaendar/ext-one/other.js`)).toBe(false);
   });
 
   it('reads the signals a dependency declares, without asking to reload the window when they change', async () => {
@@ -132,6 +132,19 @@ describe('ProjectExtensions', () => {
     projects.invalidate();
     expect((await projects.get(templateOf('signals')))?.signalModules.get('store')).toEqual(new Set(['createStore']));
     expect(handlers.warn).not.toHaveBeenCalled();
+  });
+
+  it('never runs the code of a dependency the project does not list, telling it', async () => {
+    write({
+      'unlisted/package.json': { name: 'unlisted', dependencies: { icons: '1' } },
+      'unlisted/node_modules/icons/package.json': packageOf('icons'),
+      'unlisted/node_modules/icons/compiler.js': 'globalThis.hostileExtensionRan = true;\n'
+    });
+    expect(await projects.get(templateOf('unlisted'))).toBeUndefined();
+
+    expect(globalThis).not.toHaveProperty('hostileExtensionRan');
+    expect(handlers.warn.mock.calls).toEqual([[`Xaendar: ${root}/unlisted: ${describeUnlistedExtensions(['icons'])}`]]);
+    expect(handlers.error).not.toHaveBeenCalled();
   });
 
   it('never runs the code of a project out of the folders opened, telling it once', async () => {
@@ -208,8 +221,8 @@ describe('ProjectExtensions', () => {
   it('tells to reload the window when the module of an extension loaded changed, once', async () => {
     expect((await projects.get(templateOf('changing')))?.extensions.map(({ name }) => name)).toEqual(['before']);
 
-    write({ 'changing/node_modules/ext-changing/compiler.js': extensionOf('after') });
-    touch('changing/node_modules/ext-changing/compiler.js');
+    write({ 'changing/node_modules/@xaendar/ext-changing/compiler.js': extensionOf('after') });
+    touch('changing/node_modules/@xaendar/ext-changing/compiler.js');
     projects.invalidate();
     const changed = await projects.get(templateOf('changing'));
 
@@ -222,14 +235,14 @@ describe('ProjectExtensions', () => {
 
   it('does not tell a module that was not loaded before', async () => {
     write({
-      'growing/package.json': { name: 'growing', dependencies: { 'ext-a': '1' } },
-      'growing/node_modules/ext-a/package.json': packageOf('ext-a'),
-      'growing/node_modules/ext-a/compiler.js': extensionOf('a'),
-      'growing/node_modules/ext-b/package.json': packageOf('ext-b'),
-      'growing/node_modules/ext-b/compiler.js': extensionOf('b')
+      'growing/package.json': { name: 'growing', dependencies: { '@xaendar/ext-a': '1' } },
+      'growing/node_modules/@xaendar/ext-a/package.json': packageOf('@xaendar/ext-a'),
+      'growing/node_modules/@xaendar/ext-a/compiler.js': extensionOf('a'),
+      'growing/node_modules/@xaendar/ext-b/package.json': packageOf('@xaendar/ext-b'),
+      'growing/node_modules/@xaendar/ext-b/compiler.js': extensionOf('b')
     });
     await projects.get(templateOf('growing'));
-    write({ 'growing/package.json': { name: 'growing', dependencies: { 'ext-a': '1', 'ext-b': '1' } } });
+    write({ 'growing/package.json': { name: 'growing', dependencies: { '@xaendar/ext-a': '1', '@xaendar/ext-b': '1' } } });
     touch('growing/package.json');
     projects.invalidate();
 

@@ -117,24 +117,18 @@ async function build(state: XaendarPluginState, project: string, consumer: 'clie
 }
 
 describe('the compiler extensions of a project', () => {
-  it('compiles a template written with the extension a dependency provides through its package.json, for the browser and the server', async () => {
-    const state = createState('app');
+  it('compiles a template written with the extension of a package the project lists, for the browser and the server', async () => {
+    const state = createState('app', ['@acme/fake']);
 
     const client = await build(state, 'app', 'client');
     const server = await build(state, 'app', 'server');
 
     expect(state.extensions?.sources.map(({ extension, package: name }) => [extension, name])).toEqual([[fakeExtension.name, '@acme/fake']]);
+    expect(state.extensions?.sources[0].listed).toBe(true);
     expect(client).toContain('_shout(');
     expect(client).toContain('@acme/fake/runtime');
     expect(server).toContain('_shoutUpper(');
     expect(server).toContain('@acme/fake/server');
-  });
-
-  it('compiles the same template with the extension listed in xaendar.json by the name of its package', async () => {
-    const state = createState('app', ['@acme/fake']);
-
-    expect(await build(state, 'app', 'client')).toContain('_shout(');
-    expect(state.extensions?.sources[0].listed).toBe(true);
   });
 
   it('keeps the compilation of a project with no extension as it was', async () => {
@@ -144,8 +138,11 @@ describe('the compiler extensions of a project', () => {
     expect(state.extensions?.registry.isEmpty).toBe(true);
   });
 
-  it('cannot read the syntax of an extension the project does not load', async () => {
-    await expect(load(createState('app'), 'app', 'client')).rejects.toThrow();
+  it('cannot read the syntax of the extension of a dependency the project does not list', async () => {
+    const state = createState('app');
+
+    await expect(build(state, 'app', 'client')).rejects.toThrow();
+    expect(state.extensions?.unlisted).toEqual(['@acme/fake']);
   });
 
   it('fails the build when a listed extension is not installed, naming it', async () => {

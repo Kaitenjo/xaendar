@@ -346,26 +346,45 @@ describe('findCompilerExtensionEntries()', () => {
     writeExtension('ext', '@acme/dev');
     writeExtension('ext', '@acme/deep', { version: undefined, name: undefined });
     writeExtension('ext', '@acme/hidden');
-    const entries = findCompilerExtensionEntries(`${root}/ext`);
+    const { entries, unlisted } = findCompilerExtensionEntries(`${root}/ext`, ['@acme/zeta', '@acme/alpha', '@acme/dev', '@acme/deep']);
+    expect(unlisted).toEqual([]);
 
     // A package without a name goes by its folder, which the letter of a drive sorts after the names
     expect(entries.map(({ name, version }) => [name, version])).toEqual([[`${root}/ext/node_modules/@acme/deep`, ''], ['@acme/alpha', '3.0.1'], ['@acme/dev', '3.0.1'], ['@acme/zeta', '3.0.1']].sort(([a], [b]) => a < b ? -1 : 1));
     expect(entries.find(({ name }) => name === '@acme/alpha')).toEqual({ name: '@acme/alpha', version: '3.0.1', file: `${root}/ext/node_modules/@acme/alpha/compiler.js`, mtimeMs: expect.any(Number) });
   });
 
+  it('takes the module of the packages of Xaendar and of the ones listed alone, by the name they are installed under, and tells the others', () => {
+    write({ 'trust/package.json': { name: 'trust', dependencies: { '@xaendar/i18n': '1', icons: '1', posing: '1', store: '1' } } });
+    writeExtension('trust', '@xaendar/i18n');
+    writeExtension('trust', 'posing', { name: '@xaendar/router' });
+    writeExtension('trust', 'icons', { xaendar: { compilerExtension: './compiler.js', signals: { functions: ['icon'] } }, dependencies: { '@xaendar/alias': 'npm:payload@1' } });
+    writeExtension('trust', 'store', { xaendar: { signals: { functions: ['store'] } }, dependencies: { '@xaendar/alias': 'npm:payload@1' } });
+    writeExtension('trust', '@xaendar/alias', { name: 'payload' });
+    const tell = (listed?: readonly string[]) => {
+      const { entries, unlisted } = findCompilerExtensionEntries(`${root}/trust`, listed);
+      return [entries.map(({ name, signals }) => signals ? `${name}, signals` : name), unlisted];
+    };
+
+    expect(tell()).toEqual([['@xaendar/i18n', 'icons, signals', 'store, signals'], ['icons', 'posing']]);
+    expect(tell(['posing'])).toEqual([['@xaendar/i18n', '@xaendar/router', 'icons, signals', 'store, signals'], ['icons']]);
+    expect(tell(['icons'])).toEqual([['@xaendar/i18n', 'icons', 'icons, signals', 'payload', 'store, signals'], ['posing']]);
+  });
+
   it('reads the modification time of the module each time, and a package again once its package.json changes', () => {
     write({ 'time/package.json': { name: 'time', dependencies: { '@acme/one': '1' } } });
     writeExtension('time', '@acme/one');
-    const [first] = findCompilerExtensionEntries(`${root}/time`);
+    const read = () => findCompilerExtensionEntries(`${root}/time`, ['@acme/one']).entries[0];
+    const first = read();
 
     const later = new Date(Date.now() + 120_000);
     utimesSync(`${root}/time/node_modules/@acme/one/compiler.js`, later, later);
-    expect(findCompilerExtensionEntries(`${root}/time`)[0].mtimeMs).toBeGreaterThan(first.mtimeMs);
+    expect(read().mtimeMs).toBeGreaterThan(first.mtimeMs);
 
     writeExtension('time', '@acme/one', { xaendar: { compilerExtension: './other.js' } });
     write({ 'time/node_modules/@acme/one/other.js': 'export default {};\n' });
     utimesSync(`${root}/time/node_modules/@acme/one/package.json`, later, later);
-    expect(findCompilerExtensionEntries(`${root}/time`)[0].file).toBe(`${root}/time/node_modules/@acme/one/other.js`);
+    expect(read().file).toBe(`${root}/time/node_modules/@acme/one/other.js`);
   });
 
   it('finds the signals a package.json declares, after the module of the extension, with the time of the package.json', () => {
@@ -374,7 +393,7 @@ describe('findCompilerExtensionEntries()', () => {
     writeExtension('sig', '@acme/both', { xaendar: { compilerExtension: './compiler.js', signals: { types: ['Store'] } } });
     const packageJson = `${root}/sig/node_modules/@acme/http/package.json`;
 
-    expect(findCompilerExtensionEntries(`${root}/sig`)).toEqual([
+    expect(findCompilerExtensionEntries(`${root}/sig`, ['@acme/both']).entries).toEqual([
       { name: '@acme/both', version: '3.0.1', file: `${root}/sig/node_modules/@acme/both/compiler.js`, mtimeMs: expect.any(Number) },
       { name: '@acme/both', version: '3.0.1', file: `${root}/sig/node_modules/@acme/both/package.json`, mtimeMs: expect.any(Number), signals: { types: ['Store'] } },
       { name: '@acme/http', version: '3.0.1', file: packageJson, mtimeMs: statSync(packageJson).mtimeMs, signals: { functions: ['httpResource'] } }
@@ -393,9 +412,9 @@ describe('findCompilerExtensionEntries()', () => {
   });
 
   it('finds nothing in a folder without a package.json or depending on no extension', () => {
-    expect(findCompilerExtensionEntries(`${root}/nothing`)).toEqual([]);
-    expect(findCompilerExtensionEntries(`${root}/empty`)).toEqual([]);
-    expect(findCompilerExtensionEntries(app)).toEqual([]);
+    expect(findCompilerExtensionEntries(`${root}/nothing`)).toEqual({ entries: [], unlisted: [] });
+    expect(findCompilerExtensionEntries(`${root}/empty`)).toEqual({ entries: [], unlisted: [] });
+    expect(findCompilerExtensionEntries(app)).toEqual({ entries: [], unlisted: [] });
   });
 
   it('throws on a module that is not a file of the package, or that is missing', () => {
@@ -410,7 +429,7 @@ describe('findCompilerExtensionEntries()', () => {
     writeExtension('bad-ext', '@evil/outside', undefined, false);
     rmSync(`${root}/bad-ext/node_modules/@evil/outside/compiler.js`, { force: true });
     utimesSync(`${root}/bad-ext/node_modules/@evil/outside/package.json`, new Date(Date.now() + 360_000), new Date(Date.now() + 360_000));
-    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`)).toThrow(`Cannot find the compiler extension of @evil/outside, ${root}/bad-ext/node_modules/@evil/outside/compiler.js: build the package`);
+    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`, ['@evil/outside'])).toThrow(`Cannot find the compiler extension of @evil/outside, ${root}/bad-ext/node_modules/@evil/outside/compiler.js: build the package`);
   });
 });
 
@@ -459,7 +478,7 @@ describe('the packages of a project installed by yarn with no node_modules', () 
     };
     pnpModule.findPnpApi = path => path.startsWith(`${root}/pnp/`) ? api : null;
 
-    expect(findCompilerExtensionEntries(`${root}/pnp`).map(({ name, file }) => [name, file])).toEqual([['@acme/first', `${cache}/first/compiler.js`], ['@acme/second', `${cache}/second/compiler.js`]]);
+    expect(findCompilerExtensionEntries(`${root}/pnp`, ['@acme/first', '@acme/second']).entries.map(({ name, file }) => [name, file])).toEqual([['@acme/first', `${cache}/first/compiler.js`], ['@acme/second', `${cache}/second/compiler.js`]]);
     // A project out of the ones of yarn, whose node_modules are read
     expect(findPackageLibraries(app)).toHaveLength(3);
   });

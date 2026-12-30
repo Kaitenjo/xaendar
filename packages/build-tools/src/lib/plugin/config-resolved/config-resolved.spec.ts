@@ -50,6 +50,16 @@ describe('createConfigResolvedHook()', () => {
     expect(run('serve', { polyfill: true })).toBe(false);
   });
 
+  it('warns of the extensions of the dependencies the project does not list, once for all the builds of a command', () => {
+    const logger = { warn: vi.fn() };
+    const configure = (unlisted: readonly string[]) => createConfigResolvedHook({ extensions: { unlisted } } as XaendarPluginState).call({} as MinimalPluginContextWithoutEnvironment, { command: 'build', build: {}, logger } as unknown as ResolvedConfig);
+    configure([]);
+    configure(['icons']);
+    configure(['icons']);
+
+    expect(logger.warn.mock.calls).toEqual([[expect.stringContaining('icons provides a compiler extension that is not loaded')]]);
+  });
+
   it('gives each locale of an application holding them all its path below the base, unless the URLs do not tell it', () => {
     const run = (url: string | undefined, base: string): XaendarPluginState => {
       const state = { i18nRuntime: { options: { url }, locales: ['en', 'it'] } } as unknown as XaendarPluginState;

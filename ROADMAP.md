@@ -378,8 +378,8 @@ all its stages.
   template)`, for an extension's own specs. Every extension carries paired specs, client against server.
 - **Discovery.** A dependency declares its extension in its `package.json`: `"xaendar": { "compilerExtension":
   "./compiler.js" }`; `@xaendar/i18n` does, so installing it is enough. `xaendar.json` takes `compilerExtensions`, a
-  list of packages or local files, for the ones a project writes itself (listed first; then the dependencies by name; a
-  name given twice is an error). The model is `findPackageLibraries`: found from the project folder, cached on the
+  list of packages or local files, for the ones of anyone else and the ones a project writes itself (listed first; then
+  the packages of Xaendar by name; a name given twice is an error; a dependency not listed runs no code). The model is `findPackageLibraries`: found from the project folder, cached on the
   `mtime` of the `package.json`; loaded once per project with `import()`, outside the synchronous compile paths, and
   the loaded list (names, versions, mtimes) is the fingerprint of every cache.
 - **Consumers.** `build-tools` loads them in its `config` hook next to `findPackageLibraries`; the CLI reads the list

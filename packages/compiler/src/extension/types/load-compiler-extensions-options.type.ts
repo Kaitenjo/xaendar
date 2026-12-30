@@ -4,7 +4,8 @@
 export type LoadCompilerExtensionsOptions = {
   /**
    * The `compilerExtensions` of the `xaendar.json` of the project: names of packages, or paths of files starting with `.`
-   * (`./tools/compiler-extension.js`), loaded first, in the order they are written. Defaults to none.
+   * (`./tools/compiler-extension.js`), loaded first, in the order they are written. A package of anyone but Xaendar
+   * runs its code only when it is listed. Defaults to none.
    */
   readonly compilerExtensions?: readonly string[];
   /**

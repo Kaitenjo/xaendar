@@ -116,7 +116,7 @@ export type XaendarPluginState = {
   compilerExtensionNames?: readonly string[];
   /**
    * The compiler extensions of the project, loaded when Vite is configured (the ones it lists, then the ones of the
-   * packages it depends on), `undefined` before. Every call of the compiler gets their registry (`extensions.registry`,
+   * packages of Xaendar it depends on), `undefined` before. Every call of the compiler gets their registry (`extensions.registry`,
    * the empty one when the project has none).
    */
   extensions?: LoadedCompilerExtensions;

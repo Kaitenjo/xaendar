@@ -30,8 +30,9 @@ export type XaendarPluginOptions = {
   /**
    * The compiler extensions the project lists in its `xaendar.json` (`compilerExtensions`): names of packages, or paths of
    * files starting with `.` (`./tools/compiler-extension.js`), resolved from the directory Vite is launched from, where
-   * the file is. They are loaded first, in the order they are written, before the ones of the packages the project depends
-   * on (see `loadCompilerExtensions` of `@xaendar/compiler`). Defaults to none.
+   * the file is. They are loaded first, in the order they are written, before the ones of the packages of Xaendar the
+   * project depends on, which need no listing; any other dependency providing one is a warning and runs no code until it
+   * is listed (see `loadCompilerExtensions` of `@xaendar/compiler`). Defaults to none.
    */
   readonly compilerExtensions?: readonly string[];
   /**

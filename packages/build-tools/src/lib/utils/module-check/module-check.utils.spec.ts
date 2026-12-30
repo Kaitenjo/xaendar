@@ -12,7 +12,7 @@ const path = '/project/src/a.ts';
  */
 function state(...checks: (ExtensionModuleCheckFunction | undefined)[]): Pick<XaendarPluginState, 'extensions' | 'moduleChecks'> {
   const extensions = checks.map((checkModule, index): CompilerExtension => ({ name: `e${index}`, apiVersion: 1, checkModule }));
-  return { extensions: { extensions, registry: createRegistry(extensions), fingerprint: '', sources: [] } };
+  return { extensions: { extensions, registry: createRegistry(extensions), fingerprint: '', sources: [], unlisted: [] } };
 }
 
 const reporting = (severity: 'error' | 'warning', message = severity as string): ExtensionModuleCheckFunction => (_module, { report }) => report({ message, severity, span: { start: 19, end: 20 } });
