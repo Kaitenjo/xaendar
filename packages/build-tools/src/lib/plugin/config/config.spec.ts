@@ -29,9 +29,9 @@ type ConfigState = Omit<Parameters<typeof createConfigHook>[0], 'host' | 'compil
 const createHook = (state: ConfigState, i18n?: Parameters<typeof createConfigHook>[1]) => createConfigHook(Object.assign(state, { host: {} as Parameters<typeof createConfigHook>[0]['host'], compilerOptions: {} }), i18n);
 
 /**
- * Runs the hook as Vite does, without the parameters it does not read.
+ * Runs the hook as Vite does, without the parameters it does not read, nor the command when it is no build.
  */
-const run = (hook: ReturnType<typeof createConfigHook>, mode = 'development') => (hook as unknown as (config: object, env: { mode: string }) => Promise<unknown>)({}, { mode });
+const run = (hook: ReturnType<typeof createConfigHook>, mode = 'development', command?: 'build') => (hook as unknown as (config: object, env: { mode: string, command?: string | undefined }) => Promise<unknown>)({}, { mode, command });
 
 /**
  * The security the runtime applies with the defaults of xaendar.json.
@@ -75,6 +75,11 @@ describe('createConfigHook()', () => {
 
   it('turns the checks of development of core off in the mode production', async () => {
     expect(await run(createHook({ security: {} }), 'production')).toEqual({ resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: 'false', __XAENDAR_HYDRATION__: 'false', __XAENDAR_SECURITY__: DEFAULT_SECURITY } });
+  });
+
+  it('turns them off in a build whatever its mode', async () => {
+    expect(await run(createHook({ security: {} }), 'staging', 'build')).toMatchObject({ define: { __XAENDAR_DEV__: 'false' } });
+    expect(await run(createHook({ security: {} }), 'staging')).toMatchObject({ define: { __XAENDAR_DEV__: 'true' } });
   });
 
   it('adds the devtools to a dev server alone, optimizing the entries of the runtime with the application', async () => {

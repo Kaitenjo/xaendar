@@ -13,8 +13,8 @@ import { isShared, keepForVisitor } from '../shared-page/shared-page.utils';
  * The key of the mark, on `globalThis`, that the server rendering of the development server of `@xaendar/build-tools`
  * sets before it renders a page: the origin that server listens on, or `true` when it does not know it.
  *
- * N.B. Deliberate: not {@link DEV} alone, which a build tells by its mode (`vite build --mode staging` is not
- * `production`) and with which a server answering the public would trust the origin of the request.
+ * N.B. Deliberate: not {@link DEV} alone, which tells how the code was bundled, not the server running it: one defining it
+ * by itself and answering the public would trust the origin of the request.
  */
 const DEV_SERVER = /* @__PURE__ */ Symbol.for('xaendar.devServer');
 

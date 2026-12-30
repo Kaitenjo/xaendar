@@ -13,7 +13,7 @@ declare const __XAENDAR_HYDRATION__: boolean | undefined;
 
 /**
  * Whether the application runs in development, written by the plugin of `@xaendar/build-tools`: `true` in its dev
- * server, `false` in a build for production.
+ * server, `false` in a build.
  */
 declare const __XAENDAR_DEV__: boolean | undefined;
 
@@ -40,7 +40,7 @@ export const SERVER = typeof __XAENDAR_SERVER__ !== 'boolean' || __XAENDAR_SERVE
 export const HYDRATION = typeof __XAENDAR_HYDRATION__ !== 'boolean' || __XAENDAR_HYDRATION__;
 
 /**
- * Whether the application is built for development (any mode but `production`): the server resolves relative URLs
+ * Whether the application is served in development, never in a build: the server resolves relative URLs
  * against the address the development server listens on, only when that server also renders the
  * page. `false` where nothing defines {@link __XAENDAR_DEV__}.
  */

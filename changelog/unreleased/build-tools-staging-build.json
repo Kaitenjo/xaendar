@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "A build in a mode other than `production`, as `staging` set by `mode` in `vite.config.ts`, leaves out the checks and the messages of the development, as a build for production does: the environment used for the tests runs the code that will be published.",
+  "it": "Una build in una modalità diversa da `production`, come `staging` impostata da `mode` in `vite.config.ts`, tralascia i controlli e i messaggi di sviluppo, come una build di produzione: l'ambiente usato per le prove esegue il codice che sarà pubblicato."
+}

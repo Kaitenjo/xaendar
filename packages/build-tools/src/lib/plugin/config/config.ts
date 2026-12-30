@@ -28,8 +28,8 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  * `security` of the defaults, in development mode. It
  * always defines `__XAENDAR_HYDRATION__`, the flag of the hydration of `@xaendar/core` (`HYDRATION`), as whether it renders
  * on the server: without, the bundle leaves out the code adopting the nodes of the server and replaying the events. It
- * defines `__XAENDAR_DEV__` (`DEV_MODE` of core) too, `false` in the mode `production`, so that a build for production
- * leaves out the checks of development, `__XAENDAR_ORIGIN__` (the public origin of the site, read by `@xaendar/router`
+ * defines `__XAENDAR_DEV__` (`DEV_MODE` of core) too, `false` in a build, whatever its mode (`staging`), as in a dev server
+ * in the mode `production`, so that a build leaves out the checks of development and what the devtools read, `__XAENDAR_ORIGIN__` (the public origin of the site, read by `@xaendar/router`
  * for the head of a page) when the rendering on the server declares one, `__XAENDAR_I18N__` (the locale, direction and base
  * of the build, read by `@xaendar/i18n` and `@xaendar/ssr`) with the `i18n` option of a build in one locale, and `__XAENDAR_SECURITY__` (`SECURITY` of internals), the `security` of the project with
  * the trusted origins of its libraries (see `toRuntimeSecurity`), which the runtime applies to the `@HostAttribute`. When
@@ -77,7 +77,7 @@ export function createConfigHook(state: Pick<XaendarPluginState, 'host' | 'compi
       await startI18nRuntime(state, i18n, dir);
     }
 
-    const config: UserConfig = { resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
+    const config: UserConfig = { resolve: { dedupe: RUNTIME_PACKAGES }, define: { __XAENDAR_DEV__: command === 'build' || mode === 'production' ? 'false' : 'true', __XAENDAR_HYDRATION__: state.ssr ? 'true' : 'false', __XAENDAR_SECURITY__: toRuntimeSecurity(state.security) } };
     if (state.i18n) {
       // The build is one locale: its code, on the server too, reads it from the flag; the page gets its lang, dir and base
       const { html, flag } = resolveLocaleBuild(state.i18n.locale, userConfig.base);
