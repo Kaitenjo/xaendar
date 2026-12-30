@@ -11,6 +11,11 @@ import * as publicApi from './public-api';
 const SERVER_CODE = ['xaendar.page', 'origin of the site', 'cookieOrigins.includes', 'forwardsTo', 'AbortSignal.any', 'TRANSFERABLE.get', 'failed while the server', 'isTransferable'];
 
 /**
+ * What the client and the resources are made of, whatever name the bundler gives their classes.
+ */
+const CLIENT_CODE = ['_whilePage', 'baseURI', 'isLoading'];
+
+/**
  * Bundles a module importing the given exports of the package as the plugin of `@xaendar/build-tools` bundles an
  * application, for the browser or the server, without comments, which may name what the code left out.
  */
@@ -60,6 +65,12 @@ console.log(httpResource, provideHttp(withInterceptors([]), withServerOrigin('ht
 
   it('holds neither the client nor the resources for an application importing the features only', async () => {
     const code = await bundle(`import { provideHttp, withInterceptors } from '@xaendar/http'; console.log(provideHttp(withInterceptors([])));`);
-    expect(found(code, ['class HttpClient', 'httpResource', 'ResourceNode'])).toEqual([]);
+    expect(found(code, CLIENT_CODE)).toEqual([]);
+    expect(found(await bundle(`import { HttpClient, httpResource } from '@xaendar/http'; console.log(HttpClient, httpResource);`), CLIENT_CODE)).toEqual(CLIENT_CODE);
+  });
+
+  it('holds nothing of the injector for an application telling an HttpError only', async () => {
+    const code = await bundle(`import { HttpError } from '@xaendar/http'; console.log(HttpError);`);
+    expect(found(code, [...CLIENT_CODE, 'DIToken', 'rootClass'])).toEqual([]);
   });
 });

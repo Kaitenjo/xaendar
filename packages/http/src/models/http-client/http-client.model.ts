@@ -56,42 +56,9 @@ export type Sent = {
 };
 
 /**
- * Sends the requests of a document through the interceptors `provideHttp` gives (`withInterceptors`), then `fetch`:
- * one per document, created by the root the first time it is injected (`inject(this.element, HttpClient)`, or in a
- * service `inject(HttpClient)`), without `provideHttp` too. Relative URLs are resolved against the `<base href>` of the
- * page.
- *
- * On the server, in the document of a page `@xaendar/ssr` renders: relative URLs are resolved against the origin of the
- * site, `withServerOrigin` or else `ssr.origin` (on the development server the origin of the request), never the
- * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie`
- * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
- * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
- * its cookies; the `Accept-Language` of that request to the same origins, whatever the credentials, unless the request
- * gives one; never another header of the visitor. `X-Xaendar-Page` tells the server of the pages to render none for a
- * request to the site. The cookies those origins set in their answers join the ones the page sets, as if the browser had
- * received them, and go with the requests that follow. For a page a shared cache may keep neither are forwarded, its HTML
- * showing everyone what a guest gets, and no cookie is added; asked for what is of the visitor before its route gives it
- * such a `Cache-Control` (by a guard, an initializer), the page is sent with `no-store`. The requests are aborted with the
- * page, and once the page is over (the root of its document disposed): their promises, and the ones reading the
- * body of a response, its stream included, then never settle, as nothing is left to read them.
- *
- * @example
- * ```ts
- * \@ProvideIn('root')
- * export class Cart {
- *   private readonly _http = inject(HttpClient);
- *   public add(id: string): Promise<CartLine> {
- *     return this._http.json<CartLine>({ url: 'api/cart', method: 'POST', body: { id } });
- *   }
- * }
- * ```
+ * The class of the {@link RootHttpClient}, exported under this name.
  */
-export class HttpClient {
-  static {
-    // Created by the root without a provider, as a class decorated with @ProvideIn('root')
-    ProvideIn('root')(this);
-  }
-
+class HttpClient {
   /**
    * The document whose root created the client.
    */
@@ -307,6 +274,61 @@ export class HttpClient {
   public [Symbol.dispose](): void {
     this._controller?.abort();
   }
+}
+
+/**
+ * Sends the requests of a document through the interceptors `provideHttp` gives (`withInterceptors`), then `fetch`:
+ * one per document, created by the root the first time it is injected (`inject(this.element, HttpClient)`, or in a
+ * service `inject(HttpClient)`), without `provideHttp` too. Relative URLs are resolved against the `<base href>` of the
+ * page.
+ *
+ * On the server, in the document of a page `@xaendar/ssr` renders: relative URLs are resolved against the origin of the
+ * site, `withServerOrigin` or else `ssr.origin` (on the development server the origin of the request), never the
+ * `Host` the request names elsewhere, which anyone writes (a request without such an origin throws); the `Cookie`
+ * header of the request of the page is forwarded to the site (that origin, and `ssr.origin`, the one the browser loads
+ * the page from) and, with `credentials: 'include'`, to the ones of `withForwardedCookies` only, as the browser sends
+ * its cookies; the `Accept-Language` of that request to the same origins, whatever the credentials, unless the request
+ * gives one; never another header of the visitor. `X-Xaendar-Page` tells the server of the pages to render none for a
+ * request to the site. The cookies those origins set in their answers join the ones the page sets, as if the browser had
+ * received them, and go with the requests that follow. For a page a shared cache may keep neither are forwarded, its HTML
+ * showing everyone what a guest gets, and no cookie is added; asked for what is of the visitor before its route gives it
+ * such a `Cache-Control` (by a guard, an initializer), the page is sent with `no-store`. The requests are aborted with the
+ * page, and once the page is over (the root of its document disposed): their promises, and the ones reading the
+ * body of a response, its stream included, then never settle, as nothing is left to read them.
+ *
+ * @example
+ * ```ts
+ * \@ProvideIn('root')
+ * export class Cart {
+ *   private readonly _http = inject(HttpClient);
+ *   public add(id: string): Promise<CartLine> {
+ *     return this._http.json<CartLine>({ url: 'api/cart', method: 'POST', body: { id } });
+ *   }
+ * }
+ * ```
+ */
+const RootHttpClient = /* @__PURE__ */ rootClass(HttpClient);
+
+/**
+ * The type of the {@link RootHttpClient}.
+ */
+type RootHttpClient = HttpClient;
+
+export { RootHttpClient as HttpClient };
+
+/**
+ * Has the root create a class without a provider, as one decorated with `@ProvideIn('root')`.
+ *
+ * N.B. Deliberate: a call a bundler drops when nothing uses its result. A decorator, or a static block, keeps the class
+ * and the injector in the bundle of whoever imports anything of the package.
+ *
+ * @template Target - The type of the class.
+ * @param target - The class.
+ * @returns The class.
+ */
+function rootClass<Target extends new () => unknown>(target: Target): Target {
+  ProvideIn('root')(target);
+  return target;
 }
 
 /**
