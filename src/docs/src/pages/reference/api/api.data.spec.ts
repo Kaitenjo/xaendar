@@ -65,17 +65,38 @@ function findRepositoryRoot(): string {
 }
 
 /**
- * Lists what a module exports, following its re-exports.
+ * The root of the repository.
+ */
+const ROOT = findRepositoryRoot();
+
+/**
+ * The program of all the entry points, without the libraries of TypeScript: the names of the exports need none.
+ */
+const PROGRAM = ts.createProgram(Object.values(ENTRY_POINTS).map(entry => `${ROOT}/${entry}`), {
+  target: ts.ScriptTarget.ESNext,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  noEmit: true,
+  noLib: true,
+  types: []
+});
+
+/**
+ * What reads its symbols. Created while the file loads, as the program, since that has no time limit, unlike a test: on a
+ * busy machine it takes seconds.
+ */
+const CHECKER = PROGRAM.getTypeChecker();
+
+/**
+ * Lists what a package exports, following its re-exports.
  *
- * @param file - The absolute path of the module.
+ * @param name - The name of the package.
  * @returns The exported symbols.
  */
-function exportsOf(file: string): ts.Symbol[] {
-  const program = ts.createProgram([file], { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, noEmit: true });
-  const checker = program.getTypeChecker();
-  const sourceFile = program.getSourceFile(file);
-  const symbol = sourceFile && checker.getSymbolAtLocation(sourceFile);
-  return symbol ? checker.getExportsOfModule(symbol) : [];
+function exportsOf(name: ApiPackageName): ts.Symbol[] {
+  const sourceFile = PROGRAM.getSourceFile(`${ROOT}/${ENTRY_POINTS[name]}`);
+  const symbol = sourceFile && CHECKER.getSymbolAtLocation(sourceFile);
+  return symbol ? CHECKER.getExportsOfModule(symbol) : [];
 }
 
 /**
@@ -96,13 +117,12 @@ function printTypeAlias(declaration: ts.TypeAliasDeclaration): string {
 /**
  * Reads the texts of a package in a language.
  *
- * @param root - The root of the repository.
  * @param lang - The language.
  * @param name - The name of the package.
  * @returns The texts of its symbols.
  */
-function textsOf(root: string, lang: string, name: ApiPackageName): ApiPackageTexts {
-  return JSON.parse(ts.sys.readFile(`${root}/src/docs/src/i18n/api/${lang}/${packageFile(name)}.json`) ?? '{}');
+function textsOf(lang: string, name: ApiPackageName): ApiPackageTexts {
+  return JSON.parse(ts.sys.readFile(`${ROOT}/src/docs/src/i18n/api/${lang}/${packageFile(name)}.json`) ?? '{}');
 }
 
 /**
@@ -144,10 +164,8 @@ function addPaths(paths: string[], snippets: ApiMember['snippets']): void {
 }
 
 describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('API reference of %s', (name, apiPackage) => {
-  const root = findRepositoryRoot();
-
   it('documents every export, and nothing else', () => {
-    const exported = exportsOf(`${root}/${ENTRY_POINTS[name]}`).map(symbol => symbol.getName()).filter(exportName => !exportName.startsWith('_') && !INTERNAL_EXPORTS.has(exportName));
+    const exported = exportsOf(name).map(symbol => symbol.getName()).filter(exportName => !exportName.startsWith('_') && !INTERNAL_EXPORTS.has(exportName));
     const documented = apiPackage.symbols.filter(symbol => symbol.kind !== 'global').map(symbol => symbol.name);
 
     expect(exported.length).toBeGreaterThan(0);
@@ -164,7 +182,7 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
   });
 
   it.each(LANGS)('describes every symbol, member and usage note in %s, and nothing else', lang => {
-    const texts = textsOf(root, lang, name);
+    const texts = textsOf(lang, name);
     expect(Object.keys(texts).sort()).toEqual(apiPackage.symbols.map(symbol => symbol.name).sort());
     for (let i = 0; i < apiPackage.symbols.length; i++) {
       const symbol = apiPackage.symbols[i];
@@ -192,7 +210,7 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
       const symbol = apiPackage.symbols[i];
       const snippets = snippetsOf(symbol);
       for (let j = 0; j < snippets.length; j++) {
-        expect(ts.sys.fileExists(`${root}/src/docs/src/snippets/${snippets[j]}`), snippets[j]).toBe(true);
+        expect(ts.sys.fileExists(`${ROOT}/src/docs/src/snippets/${snippets[j]}`), snippets[j]).toBe(true);
       }
       const guides = symbol.guides;
       if (guides?.length) {
@@ -205,7 +223,7 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
 
   it.each(LANGS)('links only existing pages of the reference from the texts in %s, in that language', lang => {
     const paths = new Set(API.flatMap(other => other.symbols.map(symbol => symbolPath(other.name, symbol.name))));
-    const links = JSON.stringify(textsOf(root, lang, name)).matchAll(/href=\\"\/(\w+)\/(reference\/api\/[^"\\#?]+)/g);
+    const links = JSON.stringify(textsOf(lang, name)).matchAll(/href=\\"\/(\w+)\/(reference\/api\/[^"\\#?]+)/g);
     for (const [link, linkLang, path] of links) {
       expect(linkLang, link).toBe(lang);
       expect(paths.has(path), link).toBe(true);
@@ -215,7 +233,7 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
 
 describe('signatures of @xaendar/types', () => {
   const { symbols } = API.find(apiPackage => apiPackage.name === '@xaendar/types')!;
-  const sources = exportsOf(`${findRepositoryRoot()}/${ENTRY_POINTS['@xaendar/types']}`).flatMap(symbol => symbol.declarations ?? []).filter(ts.isTypeAliasDeclaration);
+  const sources = exportsOf('@xaendar/types').flatMap(symbol => symbol.declarations ?? []).filter(ts.isTypeAliasDeclaration);
 
   it('are the ones of the sources', () => {
     const documented = ts.createSourceFile('signatures.ts', symbols.map(symbol => symbol.signature).join('\n'), ts.ScriptTarget.ESNext, true).statements;
@@ -231,11 +249,10 @@ describe('signatures of @xaendar/types', () => {
 });
 
 describe('links to the API reference', () => {
-  const root = findRepositoryRoot();
   const paths = new Set(API.flatMap(apiPackage => apiPackage.symbols.map(symbol => symbolPath(apiPackage.name, symbol.name))));
 
   it.each(LANGS)('point from the messages in %s to existing symbols, in that language', lang => {
-    const links = [...(ts.sys.readFile(`${root}/src/docs/src/i18n/${lang}.json`) ?? '').matchAll(/href=\\"\/(\w+)\/(reference\/api\/[^"\\#?]+)/g)];
+    const links = [...(ts.sys.readFile(`${ROOT}/src/docs/src/i18n/${lang}.json`) ?? '').matchAll(/href=\\"\/(\w+)\/(reference\/api\/[^"\\#?]+)/g)];
     expect(links.length).toBeGreaterThan(0);
     for (const [link, linkLang, path] of links) {
       expect(linkLang, link).toBe(lang);
@@ -244,7 +261,7 @@ describe('links to the API reference', () => {
   });
 
   it('point from the templates of the pages to existing symbols', () => {
-    const templates = ts.sys.readDirectory(`${root}/src/docs/src/pages`, ['.html']);
+    const templates = ts.sys.readDirectory(`${ROOT}/src/docs/src/pages`, ['.html']);
     let count = 0;
     for (let i = 0; i < templates.length; i++) {
       const links = (ts.sys.readFile(templates[i]) ?? '').matchAll(/router\.href\('(reference\/api\/[^']+)'\)/g);
