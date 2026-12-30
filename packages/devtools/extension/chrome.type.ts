@@ -40,7 +40,12 @@ export type Port<Sent, Received> = {
 /**
  * The connection as the page sees it.
  */
-export type PagePort = Port<AgentMessage, PanelMessage>;
+export type PagePort = Port<AgentMessage, PanelMessage> & {
+  /**
+   * Ends the connection: only the panel hears it.
+   */
+  disconnect(): void;
+};
 
 /**
  * The connection as the panel sees it.

@@ -40,6 +40,14 @@ function connect(): void {
   });
 }
 
+/**
+ * Connects to the panel of the tab and tells it to read the page from the start.
+ */
+function announce(): void {
+  connect();
+  port!.postMessage({ type: 'ready' });
+}
+
 addEventListener('message', ({ data, source }: MessageEvent<Partial<Envelope> | null>) => {
   if (source !== window) {
     return;
@@ -53,7 +61,21 @@ addEventListener('message', ({ data, source }: MessageEvent<Partial<Envelope> | 
 
     port?.postMessage(message);
   } else if (data?.source === 'xaendar-extension') {
-    connect();
-    port!.postMessage({ type: 'ready' });
+    announce();
+  }
+});
+
+// The browser may store the page the user leaves and show it again as it was: the connection does not outlive that, and
+// its end is not told
+addEventListener('pagehide', ({ persisted }) => {
+  if (persisted && port) {
+    port.disconnect();
+    port = undefined;
+    tell({ type: 'disconnect' });
+  }
+});
+addEventListener('pageshow', ({ persisted }) => {
+  if (persisted) {
+    announce();
   }
 });
