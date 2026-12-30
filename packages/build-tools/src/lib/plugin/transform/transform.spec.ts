@@ -104,6 +104,7 @@ import { compile, extractComponentMembers, extractComponentsMetadataFromSourceFi
 import { createShim, getImportConflictDiagnostics, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import { TransformPluginContext } from 'rolldown';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
+import { PRELOAD_HELPER_MODULE, PRELOAD_RETRY_CODE } from '../../costants/preload-retry';
 import { TypeCheckQueue } from '../../models/type-check-queue/type-check-queue.model';
 import { clearDependenciesForComponent, registerDependency } from '../../registry/dependency-registry/dependency-registry';
 import { clearComponentToImports, registerImport } from '../../registry/import-registry/import-registry';
@@ -1186,6 +1187,10 @@ describe('createTransformHook()', () => {
   });
 
   describe('in a build', () => {
+    it.each([[true, { code: `const preload = 1;${PRELOAD_RETRY_CODE}`, map: null }], [false, null]])('makes the module of Vite preloading the files ask again for the ones that failed: %s', async (modulePreload, expected) => {
+      expect(await createTransformHook({ ...createState(), isBuild: true, modulePreload }).call(createPluginContext(), 'const preload = 1;', PRELOAD_HELPER_MODULE, TRANSFORM_OPTIONS)).toEqual(expected);
+    });
+
     it.each<[name: string, arrange: () => unknown, fileExists?: () => boolean]>([
       ['an option of the decorator is not a string literal', () => vi.mocked(findWebComponentErrors).mockReturnValue([{ message: 'The templateUrl option of FooComponent must be a string literal', span: SPAN }])],
       ['the selector is already used by another component', () => vi.mocked(claimSelectors).mockResolvedValue('selector conflict')],

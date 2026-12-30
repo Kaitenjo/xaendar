@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "In Safari, a module of a build loaded on demand that did not arrive once (a second without network, a `503` during a deploy) is asked for again when the page is reloaded: the part of the page needing it showed its error, or the whole page stayed blank, until the tab was closed.",
+  "it": "In Safari, un modulo di una build caricato su richiesta che una volta non è arrivato (un attimo senza rete, un `503` durante un deploy) viene richiesto di nuovo quando si ricarica la pagina: la parte che ne ha bisogno mostrava il suo errore, o la pagina intera restava bianca, fino alla chiusura della scheda."
+}

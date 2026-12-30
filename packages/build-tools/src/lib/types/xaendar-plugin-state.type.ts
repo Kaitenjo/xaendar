@@ -58,8 +58,8 @@ export type XaendarPluginState = {
    */
   minifyStyles: boolean;
   /**
-   * Whether the pages of the build preload their modules: with `build.modulePreload`, and a build of the browser which is no
-   * library. Set once the Vite config is resolved.
+   * Whether the pages of the build preload their modules, and ask again for the ones whose preload failed: with
+   * `build.modulePreload`, in the build of an application. Set once the Vite config is resolved.
    */
   modulePreload?: boolean;
   /**

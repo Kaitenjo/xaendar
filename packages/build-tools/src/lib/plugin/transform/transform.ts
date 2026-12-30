@@ -6,6 +6,7 @@ import { dirname } from 'node:path';
 import { createSourceFile, isClassDeclaration, isDecorator, ScriptKind, ScriptTarget, SyntaxKind, type SourceFile } from 'typescript';
 import type { HookHandler, Plugin } from 'vite';
 import { COMPONENT_TS_FILE_RE } from '../../costants/component-filename-regex';
+import { PRELOAD_HELPER_MODULE, PRELOAD_RETRY_CODE } from '../../costants/preload-retry';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
 import { TypeCheckQueue } from '../../models/type-check-queue/type-check-queue.model';
 import { getClientModuleFiles } from '../../registry/client-module-registry/client-module-registry';
@@ -30,7 +31,8 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
 /**
  * Vite plugin `transform` hook: the modules go through {@link createComponentTransformHook}; with the `devtools` option the
  * dev server then makes the ones the browser loads tell the devtools the names of their signals (see
- * `generateSignalNames`).
+ * `generateSignalNames`). In the build of an application, the module of Vite preloading the files of the `import()`s also
+ * asks again for the ones that failed (see `PRELOAD_RETRY_CODE`).
  *
  * @param state - The shared plugin state (compiler host, project compiler options/file names).
  * @returns The `transform` hook handler.
@@ -38,6 +40,10 @@ import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifi
 export function createTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   const transformComponent = createComponentTransformHook(state);
   return async function transform(this, code, path) {
+    if (path === PRELOAD_HELPER_MODULE) {
+      return state.modulePreload ? { code: code + PRELOAD_RETRY_CODE, map: null } : null;
+    }
+
     const result = await transformComponent.call(this, code, path);
     const names = state.devtools && this.environment.config.consumer === 'client' ? generateSignalNames(path, code) : '';
     if (!names) {
