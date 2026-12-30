@@ -1,5 +1,5 @@
 import { Linter } from 'eslint';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import defaultExport, { plugin } from '../public-api';
@@ -10,6 +10,11 @@ describe('plugin', () => {
     expect(defaultExport).toBe(plugin);
     expect(Object.keys(plugin.rules!)).toEqual(names);
     expect(plugin.configs.recommended.rules).toEqual(Object.fromEntries(names.map(name => [`@xaendar/${name}`, 'error'])));
+  });
+
+  it('has the version of the package, which ESLint puts in the key of its cache', () => {
+    const { name, version } = JSON.parse(readFileSync(join(import.meta.dirname, '../../package.json'), 'utf-8'));
+    expect(plugin.meta).toMatchObject({ name, version });
   });
 
   it('documents each rule in the guide', () => {

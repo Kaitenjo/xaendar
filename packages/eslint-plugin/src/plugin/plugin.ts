@@ -8,6 +8,7 @@ import { noUncalledSignal } from '../rules/no-uncalled-signal/no-uncalled-signal
 import { noUnsafeHtml } from '../rules/no-unsafe-html/no-unsafe-html.rule';
 import { noWriteInComputed } from '../rules/no-write-in-computed/no-write-in-computed.rule';
 import { requireUntracked } from '../rules/require-untracked/require-untracked.rule';
+import { VERSION } from '../version';
 
 /**
  * The rules, by name.
@@ -38,7 +39,8 @@ const rules = {
  * ```
  */
 export const plugin: ESLint.Plugin & { readonly configs: { readonly recommended: Linter.Config } } = {
-  meta: { name: '@xaendar/eslint-plugin', namespace: '@xaendar' },
+  // The cache of ESLint (`--cache`) tells the releases of a plugin by its version
+  meta: { name: '@xaendar/eslint-plugin', version: VERSION, namespace: '@xaendar' },
   // The rules of typescript-eslint are the ones of ESLint, with nodes and types ESLint does not declare
   rules: rules as unknown as ESLint.Plugin['rules'],
   configs: {
