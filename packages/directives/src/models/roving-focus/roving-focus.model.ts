@@ -432,7 +432,8 @@ const TYPES_WITHOUT_CARET = ['number', 'email', 'range'];
  * Tells whether a key belongs to the text field it is pressed in, an item or inside the shadow root of one: it moves the
  * caret, extends the selection, or chooses the text being composed. At the end of the text it has nowhere to move the
  * caret to, and moves the focus: the items after the field stay in reach. So do the arrows in a field whose caret the
- * browser does not tell (`selectionStart` is `null`), such as `type="number"`.
+ * browser does not tell (`selectionStart` is `null`), such as `type="number"`. An editable element (`contenteditable`) is
+ * a text field too.
  *
  * @param event - The `keydown` of an arrow, `Home` or `End`.
  * @returns `true` when the key is left to the field.
@@ -441,7 +442,7 @@ function isFieldKey(event: KeyboardEvent): boolean {
   const field = event.composedPath()[0];
   const isArea = field instanceof HTMLTextAreaElement;
   if (!isArea && !(field instanceof HTMLInputElement)) {
-    return false;
+    return field instanceof HTMLElement && field.isContentEditable && isEditableKey(event, field);
   }
 
   const { key } = event;
@@ -458,9 +459,68 @@ function isFieldKey(event: KeyboardEvent): boolean {
     return false;
   }
 
-  const back = getComputedStyle(field).direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft';
-  const end = key === 'Home' || key === 'ArrowUp' || key === back ? 0 : field.value.length;
+  const end = goesBack(key, field) ? 0 : field.value.length;
   return event.shiftKey || selectionStart !== selectionEnd || selectionStart !== end;
+}
+
+/**
+ * Tells whether a key belongs to the editable element it is pressed in, as {@link isFieldKey} does for a field: until no
+ * text is left between the caret and the end the key goes to.
+ *
+ * @param event - The `keydown` of an arrow, `Home` or `End`.
+ * @param field - The editable element, focused.
+ * @returns `true` when the key is left to the element.
+ */
+function isEditableKey(event: KeyboardEvent, field: HTMLElement): boolean {
+  if (event.isComposing || event.shiftKey) {
+    return true;
+  }
+
+  const caret = readSelection(field);
+  if (!caret) {
+    return false;
+  }
+
+  const rest = document.createRange();
+  rest.selectNodeContents(field);
+  goesBack(event.key, field) ? rest.setEnd(caret.startContainer, caret.startOffset) : rest.setStart(caret.startContainer, caret.startOffset);
+  // The caret never goes past the whitespace laying out the template around the text, which is not shown
+  return !caret.collapsed || /[^ \t\n\r\f]/.test(rest.toString());
+}
+
+/**
+ * Reads the selection inside an editable element. In a shadow root each browser tells it in its own way: Chromium from
+ * the root, Firefox from the document, Safari from the document asked for that root.
+ *
+ * @param field - The editable element.
+ * @returns The selection, nothing when it is elsewhere or the browser does not tell it.
+ */
+function readSelection(field: HTMLElement): AbstractRange | undefined {
+  const root = field.getRootNode() as Document | ShadowRoot & Partial<Pick<Document, 'getSelection'>>;
+  const selection = root.getSelection?.() ?? getSelection()!;
+  const isInside = (range: AbstractRange | undefined): range is AbstractRange => !!range && field.contains(range.startContainer);
+  let range: AbstractRange | undefined = selection.rangeCount ? selection.getRangeAt(0) : undefined;
+  if (!isInside(range) && root instanceof ShadowRoot && selection.getComposedRanges) {
+    try {
+      [range] = selection.getComposedRanges({ shadowRoots: [root] });
+    } catch {
+      // The first versions of Safari with this method take the roots themselves
+      [range] = selection.getComposedRanges(root as GetComposedRangesOptions);
+    }
+  }
+
+  return isInside(range) ? range : undefined;
+}
+
+/**
+ * Tells whether a key moves the caret of a field towards the start of its text.
+ *
+ * @param key - An arrow, `Home` or `End`.
+ * @param field - The field, whose direction swaps the arrows.
+ * @returns `true` towards the start.
+ */
+function goesBack(key: string, field: Element): boolean {
+  return key === 'Home' || key === 'ArrowUp' || key === (getComputedStyle(field).direction === 'rtl' ? 'ArrowRight' : 'ArrowLeft');
 }
 
 /**

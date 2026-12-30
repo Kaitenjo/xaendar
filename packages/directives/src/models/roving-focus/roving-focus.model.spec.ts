@@ -469,6 +469,71 @@ describe('RovingFocus', () => {
       expect(type(roving, container, field, 'ArrowRight')).toBe('last');
     });
 
+    it('leaves the keys to an editable element until no text is left where they go to', () => {
+      const { container, roving } = create(BAR('<p id="field" contenteditable="true" tabindex="0">one <b>two</b></p>'), { items: 'button, p', orientation: 'horizontal' });
+      const field = container.querySelector<HTMLElement>('#field')!;
+      const [text, bold] = [field.firstChild!, field.querySelector('b')!.firstChild!];
+      const from = (key: string, start: [Node, number], end = start, init?: KeyboardEventInit) => {
+        getSelection()!.setBaseAndExtent(...start, ...end);
+        return type(roving, container, field, key, init);
+      };
+
+      expect(['ArrowRight', 'ArrowLeft', 'Home', 'End'].map(key => from(key, [text, 4]))).toEqual(['field', 'field', 'field', 'field']);
+      expect(['ArrowRight', 'End'].map(key => from(key, [bold, 3]))).toEqual(['last', 'last']);
+      expect(['ArrowLeft', 'Home'].map(key => from(key, [text, 0]))).toEqual(['first', 'first']);
+      expect(from('ArrowRight', [text, 0], [bold, 3])).toBe('field');
+      expect(from('ArrowRight', [bold, 3], [bold, 3], { shiftKey: true })).toBe('field');
+      expect(from('ArrowRight', [bold, 3], [bold, 3], { isComposing: true })).toBe('field');
+
+      // The whitespace laying out the template is no text
+      field.prepend('\n  ');
+      field.append('\n');
+      expect(from('ArrowRight', [bold, 3])).toBe('last');
+      expect(from('ArrowLeft', [text, 0])).toBe('first');
+
+      // The caret elsewhere, or not told by the browser: the arrow moves the focus
+      expect(from('ArrowRight', [container, 0])).toBe('last');
+      getSelection()!.removeAllRanges();
+      expect(type(roving, container, field, 'ArrowRight')).toBe('last');
+    });
+
+    it('reads the caret of an editable element inside the shadow root of an item as each browser tells it', () => {
+      const { container, roving } = create(BAR('<x-field id="field"></x-field>'), { items: 'button, x-field', orientation: 'horizontal' });
+      const root = container.querySelector('x-field')!.attachShadow({ mode: 'open' });
+      root.innerHTML = '<p contenteditable="true" tabindex="0">one</p>';
+      const field = root.querySelector('p')!;
+      const caret = document.createRange();
+      const press = () => [1, 3].map(offset => {
+        caret.setStart(field.firstChild!, offset);
+        caret.collapse(true);
+        return type(roving, container, field, 'ArrowRight');
+      });
+
+      // Safari, and its first versions, which take the roots themselves
+      const selection = getSelection()!;
+      selection.removeAllRanges();
+      const getComposedRanges = vi.fn((_options: unknown) => [caret]);
+      Object.assign(selection, { getComposedRanges });
+      try {
+        expect(press()).toEqual(['field', 'last']);
+        expect(getComposedRanges).toHaveBeenLastCalledWith({ shadowRoots: [root] });
+        getComposedRanges.mockImplementation(options => {
+          if (options !== root) {
+            throw new TypeError('Not a ShadowRoot');
+          }
+
+          return [caret];
+        });
+        expect(press()).toEqual(['field', 'last']);
+      } finally {
+        delete (selection as Partial<Selection>).getComposedRanges;
+      }
+
+      // Chromium
+      Object.assign(root, { getSelection: () => ({ rangeCount: 1, getRangeAt: () => caret }) });
+      expect(press()).toEqual(['field', 'last']);
+    });
+
     it('leaves an item the keys it handles itself', () => {
       const { container, roving } = create(BAR('<i role="slider" id="slider" tabindex="0"></i>'), { items: 'button, [role=slider]', orientation: 'horizontal' });
       const slider = container.querySelector<HTMLElement>('#slider')!;

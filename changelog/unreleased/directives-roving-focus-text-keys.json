@@ -3,6 +3,6 @@
   "packages": [
     "directives"
   ],
-  "en": "`@@rovingFocus` no longer takes the arrows, `Home` and `End` from a text field among its items until the caret is at that end of the text, nor the keys an item handles calling `preventDefault()`, such as the arrows of a slider.",
-  "it": "`@@rovingFocus` non prende più le frecce, `Home` e `End` a un campo di testo tra le sue voci finché il cursore non è a quell'estremità del testo, né i tasti che una voce gestisce chiamando `preventDefault()`, come le frecce di uno slider."
+  "en": "`@@rovingFocus` no longer takes the arrows, `Home` and `End` from a text field, or an element with `contenteditable`, among its items until the caret is at that end of the text, nor the keys an item handles calling `preventDefault()`, such as the arrows of a slider.",
+  "it": "`@@rovingFocus` non prende più le frecce, `Home` e `End` a un campo di testo, o a un elemento con `contenteditable`, tra le sue voci finché il cursore non è a quell'estremità del testo, né i tasti che una voce gestisce chiamando `preventDefault()`, come le frecce di uno slider."
 }
