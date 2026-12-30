@@ -8,6 +8,7 @@ import { CustomDirective } from '../../models/custom-directive/custom-directive'
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { _addAppliedDirective } from '../../utils/applied-directives/applied-directives.util';
 import { EMPTY_LAYOUT, _scope } from '../../utils/context/context.util';
+import { createScope } from '../../utils/element-scope/element-scope.util';
 import { _setElementRef } from '../../utils/element-refs/element-refs.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
@@ -119,7 +120,9 @@ describe('toMatcher', () => {
   });
 
   it('matches the elements with the selector the class is registered with when the target is a component', () => {
-    expect(toMatcher(withMetadata({ [INTERNAL_SELECTOR]: 'x-button' }))).toEqual({ selector: 'x-button', description: 'x-button' });
+    const Button = withMetadata({ [INTERNAL_SELECTOR]: 'x-button' });
+
+    expect(toMatcher(Button)).toEqual({ selector: 'x-button', description: 'x-button', component: Button });
   });
 
   it('matches the elements of the tag a customized built-in element extends, with its selector as is', () => {
@@ -190,7 +193,9 @@ describe('toMatcher with read', () => {
 
   it('keeps the elements themselves when reading the element of a selector or of a component', () => {
     expect(toMatcher('[item]', 'element')).toEqual({ selector: '[item]', description: '[item], read: element' });
-    expect(toMatcher(withMetadata({ [INTERNAL_SELECTOR]: 'x-button' }), 'element')).toEqual({ selector: 'x-button', description: 'x-button, read: element' });
+    const Button = withMetadata({ [INTERNAL_SELECTOR]: 'x-button' });
+
+    expect(toMatcher(Button, 'element')).toEqual({ selector: 'x-button', description: 'x-button, read: element', component: Button });
   });
 
   it('reads the instances of a directive applied to the elements a ref names', () => {
@@ -703,6 +708,35 @@ describe('createQuerySignal on the content', () => {
     await flush();
 
     expect(signal()).toEqual([]);
+  });
+});
+
+describe('createQuerySignal on the class of a component a scope holds', () => {
+  it('holds its elements alone, whatever scope is created after the query is defined', () => {
+    vi.stubGlobal('CustomElementRegistry', class {
+      public define(): void { /* The elements of the test are created globally */ }
+
+      public initialize(): void { /* Nothing to give a registry to */ }
+    });
+    const Old = withMetadata({ [INTERNAL_SELECTOR]: 'x-old-badge' });
+    const New = withMetadata({ [INTERNAL_SELECTOR]: 'x-badge' });
+    // The old version under the name of the new one and the new one under another name, as the registry of a scope does
+    const OldBadge = class extends Old { };
+    [OldBadge, New].forEach(klass => _defineRender(klass as Constructor<CustomElement>, () => _scope(null, EMPTY_LAYOUT)));
+    customElements.define('x-badge', OldBadge);
+    customElements.define('x-new-badge', New);
+    const [oldBadge, newBadge] = [document.createElement('x-badge'), document.createElement('x-new-badge')];
+    const element = create(host => host.shadowRoot!.append(oldBadge, newBadge));
+    const [olds, news, first] = [define(toMatcher(Old)), define(toMatcher(New)), define(toMatcher(New), false)].map(definition => createQuerySignal(element, definition));
+
+    createScope('legacy', { elements: { 'x-badge': Old as Constructor<CustomElement>, 'x-new-badge': New as Constructor<CustomElement> } });
+    document.body.append(element);
+
+    expect(olds()).toEqual([oldBadge]);
+    expect(news()).toEqual([newBadge]);
+    expect(first()).toBe(newBadge);
+    element.remove();
+    vi.unstubAllGlobals();
   });
 });
 

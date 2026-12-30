@@ -5,6 +5,7 @@ import { COMPONENT, DIRECTIVE_CONNECT, INITIALIZE, INTERNAL_EXTENDS } from '../.
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { StructuralDirective } from '../../models/structural-directive/structural-directive';
+import type { QueryMatcher } from '../../signals/types/query-matcher.type';
 import type { _Context } from '../../types/context.type';
 import type { ElementScopeOptions } from '../../types/element-scope/element-scope-options.type';
 import type { ElementScope } from '../../types/element-scope/element-scope.type';
@@ -31,6 +32,19 @@ const registryScopes = new WeakMap<CustomElementRegistry, ElementScope>();
  * and per directive, instead of reading the registry of the component and looking it up. Do not drop it.
  */
 let scoped = false;
+
+/**
+ * The names the scopes give each class of a component, whether it is defined globally too.
+ */
+const scopedNames = new WeakMap<Constructor<HTMLElement>, Set<string>>();
+
+/**
+ * Finds the elements of a component among the scopes, once one exists (see {@link matchInScopes}).
+ *
+ * N.B. Deliberate, to keep the bundles small: set by `createScope`, so that an application with queries and no scope
+ * does not bundle it.
+ */
+let matchComponent: typeof matchInScopes | undefined;
 
 /**
  * Creates a scope of elements and directives, so that an application uses two libraries, or two versions of one,
@@ -83,7 +97,9 @@ export function createScope(name: string, options: ElementScopeOptions): Element
     const tagNames = keys(elements);
     for (let i = 0; i < tagNames.length; i++) {
       const tagName = tagNames[i];
-      registry.define(tagName, checkElement(name, tagName, elements[tagName]));
+      const Component = checkElement(name, tagName, elements[tagName]);
+      registry.define(tagName, Component);
+      scopedNames.set(Component, (scopedNames.get(Component) ?? new Set()).add(tagName));
     }
   }
 
@@ -104,6 +120,7 @@ export function createScope(name: string, options: ElementScopeOptions): Element
   scopes.set(name, scope);
   registryScopes.set(registry, scope);
   scoped = true;
+  matchComponent = matchInScopes;
   return scope;
 }
 
@@ -175,6 +192,34 @@ export function _elementScope(context: _Context, tagName: string, scope: Element
 
   const own = _componentScope(context);
   return own?.registry.get(tagName) ? own : undefined;
+}
+
+/**
+ * Resolves how a query looking for the class of a component finds its elements in the page as it is now: once a scope
+ * exists, the selector of the class is not enough to tell them.
+ *
+ * @param matcher - What the query looks for.
+ * @returns The matcher to read the query with, the same one for any other target, and while no scope exists.
+ */
+export function _matchScoped(matcher: QueryMatcher): QueryMatcher {
+  return matcher.component && matchComponent ? matchComponent(matcher, matcher.component) : matcher;
+}
+
+/**
+ * Extends the selector of a component with the names the scopes give it, and keeps, among the elements found, the ones
+ * of its class: a scope may give any of these names to another one.
+ *
+ * @param matcher - What the query looks for.
+ * @param Component - The class of the component.
+ * @returns The matcher. An element with the selector of the class not defined yet is found, as without scopes.
+ */
+function matchInScopes({ selector, description, pick }: QueryMatcher, Component: Constructor<HTMLElement>): QueryMatcher {
+  const ofClass = (elements: Element[]) => elements.filter(element => element instanceof Component || element.localName === selector && !(INITIALIZE in element));
+  return {
+    selector: [selector, ...scopedNames.get(Component) ?? []].join(),
+    description,
+    pick: pick ? elements => pick(ofClass(elements)) : ofClass
+  };
 }
 
 /**

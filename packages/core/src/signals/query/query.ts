@@ -5,6 +5,7 @@ import type { CustomDirective } from '../../models/custom-directive/custom-direc
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
 import { goesWithLeaving, withoutLeaving } from '../../utils/context/context.util';
+import { _matchScoped } from '../../utils/element-scope/element-scope.util';
 import { _getElementRef, _queryElementRef } from '../../utils/element-refs/element-refs.util';
 import { getExtendedTagName, getSelector } from '../../utils/get-selector/get-selector.util';
 import { reportError } from '../../utils/report-error/report-error.util';
@@ -44,7 +45,7 @@ export function toMatcher(target: QueryTarget, read?: QueryRead): QueryMatcher {
   // A customized built-in element has the tag it extends, and its selector as `is`
   const extended = getExtendedTagName(target);
   const selector = extended ? `${extended}[is="${getSelector(target)}"]` : getSelector(target);
-  return withRead({ selector, description: describe(selector, read) }, read);
+  return withRead({ selector, description: describe(selector, read), component: extended ? undefined : target }, read);
 }
 
 /**
@@ -94,8 +95,8 @@ function withRead(matcher: QueryMatcher, read: QueryRead | undefined): QueryMatc
     return matcher;
   }
 
-  const { selector, description, pick } = matcher;
-  return { selector, description, pick: elements => getDirectives(pick ? pick(elements) as Element[] : elements, read) };
+  const { pick } = matcher;
+  return { ...matcher, pick: elements => getDirectives(pick ? pick(elements) as Element[] : elements, read) };
 }
 
 /**
@@ -509,7 +510,8 @@ function updateQuery(query: ElementQuery, scope: QueryScope): void {
  * @param definition - What the query looks for.
  * @returns The value of the query.
  */
-function readQuery(element: CustomElement, { matcher: { selector, pick }, many, scope }: QueryDefinition): unknown {
+function readQuery(element: CustomElement, { matcher, many, scope }: QueryDefinition): unknown {
+  const { selector, pick } = _matchScoped(matcher);
   // Only a query holding the elements themselves can stop at the first one
   if (!many && !pick && scope.findFirst) {
     const found = scope.findFirst(element, selector);

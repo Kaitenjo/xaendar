@@ -1,3 +1,5 @@
+import type { Constructor } from '@xaendar/types';
+
 /**
  * How a query finds what it looks for, resolved from its target (see `toMatcher`): the elements matching a CSS
  * selector, mapped by `pick` to the values the query holds when they are not the elements themselves.
@@ -16,4 +18,10 @@ export type QueryMatcher = {
    * or the ones named by a ref. `undefined` when the query holds the candidate elements themselves.
    */
   readonly pick?: (elements: Element[]) => unknown[];
+  /**
+   * The class of the component the query looks for, which the scopes may define under other names, or give its selector
+   * to another class (see `_matchScoped`). `undefined` for any other target, and for a customized built-in element, which
+   * no scope holds.
+   */
+  readonly component?: Constructor<HTMLElement>;
 };

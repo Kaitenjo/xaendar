@@ -621,6 +621,10 @@
           "title": "Creare da codice un componente di uno scope",
           "p1": "<code>createComponent</code> riceve lo scope come <code>scope</code>: il componente viene creato con il nome che lo scope gli dà, e renderizza il suo template nello scope. Senza, il componente viene creato globalmente, come lo crea <code>document.createElement</code>."
         },
+        "queries": {
+          "title": "Trovarli con una query",
+          "p1": "<code>@Query(AcmeButton)</code>, con una classe, trova solo gli elementi di quella classe: quelli globali e quelli di qualsiasi scope, con qualunque nome. <code>@Query('acme-button')</code>, con un selettore, trova ogni elemento con quel tag, di entrambe le versioni."
+        },
         "onTheServer": {
           "title": "Sul server",
           "p1": "Il server renderizza un componente di uno scope con la classe dello scope, scrive il nome dello scope sul suo elemento, <code>data-xd-scope</code>, e lascia senza registro lo shadow root dichiarativo che lo contiene, <code>shadowrootcustomelementregistry</code>, così che il parser del browser non aggiorni nessuno dei suoi elementi con una classe globale. Quando il componente si idrata, ogni elemento riceve il registro del suo scope, o quello globale, prima di essere adottato. Un componente statico il cui template nomina uno scope è interattivo: solo il suo codice nel browser dà agli elementi il loro registro."
@@ -1125,7 +1129,7 @@
         },
         "queryingTheTemplate": {
           "title": "Interrogare il template",
-          "p1": "<code>@Query</code> contiene il primo elemento che corrisponde a un selettore CSS, oppure <code>null</code>. <code>@Query.all</code> li contiene tutti, in ordine di documento. Al posto di un selettore puoi passare la classe di un componente: la query usa il suo selettore, e il risultato è tipizzato come un’istanza della classe, con i suoi membri pubblici.",
+          "p1": "<code>@Query</code> contiene il primo elemento che corrisponde a un selettore CSS, oppure <code>null</code>. <code>@Query.all</code> li contiene tutti, in ordine di documento. Al posto di un selettore puoi passare la classe di un componente: la query trova i suoi elementi, compresi quelli di uno <a href=\"/it/components/scoped-elements\">scope</a>, e il risultato è tipizzato come un’istanza della classe, con i suoi membri pubblici.",
           "example1": "Una query per classe e una per tutte le righe",
           "p2": "<em>Add</em> legge il valore del campo e lo svuota: il campo c’è sempre, quindi lo raggiunge con <code>querySelector</code>. Il badge è dentro un <code>@if</code> e la lista è renderizzata da un <code>@for</code>: le query li seguono. <code>badge</code> è <code>null</code> mentre il badge è nascosto, e <code>found</code>, un computed che legge <code>rows</code>, si aggiorna da solo.",
           "p3": "Una query cerca nello shadow root del proprio componente, e solo lì: trova gli elementi che il template proietta in un componente figlio, perché sono scritti in questo template, ma non gli elementi dentro lo shadow root del figlio."

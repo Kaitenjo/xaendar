@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "With `createScope`, a query given the class of a component finds the elements of that class alone: no longer the ones of the other version with the same tag, and the ones a scope gives another name too.",
+  "it": "Con `createScope`, una query a cui si passa la classe di un componente trova solo gli elementi di quella classe: non più quelli dell'altra versione con lo stesso tag, e anche quelli a cui uno scope dà un altro nome."
+}

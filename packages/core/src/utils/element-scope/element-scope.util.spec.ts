@@ -186,6 +186,58 @@ describe('_componentScope and _elementScope', () => {
   });
 });
 
+describe('_matchScoped', () => {
+  beforeEach(() => {
+    vi.stubGlobal('CustomElementRegistry', FakeRegistry);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * An element of a class under a name, as a scoped registry creates it: happy-dom creates the global ones alone.
+   */
+  const elementOf = (Class: Constructor<HTMLElement>, localName: string): Element => Object.create(Class.prototype, { localName: { value: localName } }) as Element;
+
+  it('leaves the selector of a component alone while no scope exists, and any other target always', async () => {
+    const { createScope, _matchScoped } = await load();
+    const component = { selector: 'acme-button', description: 'acme-button', component: Button };
+    const other = { selector: 'acme-button', description: 'acme-button' };
+
+    expect(_matchScoped(component)).toBe(component);
+    createScope('legacy', {});
+    expect(_matchScoped(component)).not.toBe(component);
+    expect(_matchScoped(other)).toBe(other);
+  });
+
+  it('finds a component under every name the scopes give it, once each, and no other class with its selector', async () => {
+    const { createScope, _matchScoped } = await load();
+    class Old extends Button { }
+    class New extends Button { }
+    ['acme-button', 'acme-switch', 'acme-button'].forEach((tagName, i) => createScope(`legacy${i}`, { elements: { [tagName]: Old } }));
+    const [old, renamed, current] = [elementOf(Old, 'acme-button'), elementOf(Old, 'acme-switch'), elementOf(New, 'acme-button')];
+
+    const oldMatcher = _matchScoped({ selector: 'old-button', description: 'old-button', component: Old });
+    expect(oldMatcher).toMatchObject({ selector: 'old-button,acme-button,acme-switch', description: 'old-button' });
+    expect(oldMatcher.pick!([old, current, renamed])).toEqual([old, renamed]);
+
+    const newMatcher = _matchScoped({ selector: 'acme-button', description: 'acme-button', component: New });
+    expect(newMatcher.selector).toBe('acme-button');
+    expect(newMatcher.pick!([old, current])).toEqual([current]);
+  });
+
+  it('keeps an element with the selector of the class not defined yet, and maps the elements to what is read', async () => {
+    const { createScope, _matchScoped } = await load();
+    createScope('legacy', { elements: { 'acme-switch': Button } });
+    const [waiting, foreign] = [document.createElement('acme-button'), document.createElement('acme-switch')];
+    const matcher = { selector: 'acme-button', description: 'acme-button', component: Button };
+
+    expect(_matchScoped(matcher).pick!([waiting, foreign])).toEqual([waiting]);
+    expect(_matchScoped({ ...matcher, pick: (elements: Element[]) => elements.map(({ localName }) => localName) }).pick!([foreign, waiting])).toEqual(['acme-button']);
+  });
+});
+
 describe('_checkGlobals', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
