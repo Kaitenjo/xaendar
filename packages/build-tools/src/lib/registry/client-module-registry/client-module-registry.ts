@@ -1,4 +1,5 @@
 import type { Rolldown } from 'vite';
+import { collectChunkFiles } from '../../utils/chunk-files/chunk-files.utils';
 
 /**
  * The URLs of the files of the build of the browser each module needs, by the absolute path of the module: the chunk
@@ -34,7 +35,7 @@ export function registerClientModules(bundle: Rolldown.OutputBundle, base: strin
   const chunks = Object.values(bundle).filter(file => file.type === 'chunk');
   const loaded = new Set<string>();
   for (const chunk of chunks) {
-    chunk.isEntry && collectFiles(bundle, chunk.fileName, loaded);
+    chunk.isEntry && collectChunkFiles(bundle, chunk.fileName, loaded);
   }
 
   const imported = new Set(chunks.filter(chunk => loaded.has(chunk.fileName)).flatMap(chunk => chunk.dynamicImports));
@@ -45,8 +46,8 @@ export function registerClientModules(bundle: Rolldown.OutputBundle, base: strin
       continue;
     }
 
-    const needed = imported.size === 1 ? collectFiles(bundle, start, new Set()) : new Set<string>();
-    const files = [...collectFiles(bundle, chunk.fileName, needed)].filter(file => !loaded.has(file)).map(file => `${base}${file}`);
+    const needed = imported.size === 1 ? collectChunkFiles(bundle, start, new Set()) : new Set<string>();
+    const files = [...collectChunkFiles(bundle, chunk.fileName, needed)].filter(file => !loaded.has(file)).map(file => `${base}${file}`);
     for (const [id, { code }] of Object.entries(chunk.modules)) {
       code && moduleFiles.set(id, files);
     }
@@ -62,23 +63,4 @@ export function registerClientModules(bundle: Rolldown.OutputBundle, base: strin
  */
 export function getClientModuleFiles(path: string): readonly string[] | undefined {
   return moduleFiles.get(path);
-}
-
-/**
- * Collects a chunk and the ones it imports statically, directly or not.
- *
- * @param bundle - The files of the build.
- * @param fileName - The name of the chunk.
- * @param files - The names collected so far, which the ones of the chunk are added to.
- * @returns The names.
- */
-function collectFiles(bundle: Rolldown.OutputBundle, fileName: string, files: Set<string>): Set<string> {
-  const file = bundle[fileName];
-  // An import of the build left out of it (`external`) is no file of it
-  if (file?.type === 'chunk' && !files.has(fileName)) {
-    files.add(fileName);
-    file.imports.forEach(imported => collectFiles(bundle, imported, files));
-  }
-
-  return files;
 }

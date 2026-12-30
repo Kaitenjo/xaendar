@@ -4,7 +4,7 @@ import { createTransformIndexHtmlHook } from './transform-index-html';
 /**
  * Runs the hook as Vite does, in a build by default.
  */
-const run = (state: Parameters<typeof createTransformIndexHtmlHook>[0], html: string, context: { path?: string, originalUrl?: string, server?: { config: { base: string } } } = {}): unknown =>
+const run = (state: Parameters<typeof createTransformIndexHtmlHook>[0], html: string, context: { bundle?: object, chunk?: object, path?: string, originalUrl?: string, server?: { config: { base: string } } } = {}): unknown =>
   createTransformIndexHtmlHook(state).call(undefined as never, html, { path: '/index.html', filename: '/index.html', ...context } as never);
 
 describe('createTransformIndexHtmlHook()', () => {
@@ -28,6 +28,17 @@ describe('createTransformIndexHtmlHook()', () => {
     const state = { i18nRuntime: { sourceLocale: 'en' } } as unknown as Parameters<typeof createTransformIndexHtmlHook>[0];
 
     expect(run(state, '<html><head></head></html>')).toBe('<html lang="en" dir="ltr"><head></head></html>');
+  });
+
+  it('preloads in the page of a build the modules the application always loads as it starts', () => {
+    const chunk = { type: 'chunk', fileName: 'assets/index-x.js', facadeModuleId: '/src/index.html', moduleIds: ['/src/main.ts'], imports: [] };
+    const bundle = { [chunk.fileName]: chunk, 'assets/bootstrap-x.js': { type: 'chunk', fileName: 'assets/bootstrap-x.js', facadeModuleId: '/src/bootstrap.ts', moduleIds: ['/src/bootstrap.ts'], imports: [] } };
+    const html = '<script type="module" crossorigin src="/app/assets/index-x.js"></script>';
+    const startModules = new Map([['/src/index.html', ['/src/bootstrap.ts']]]);
+
+    expect(run({ startModules }, html, { bundle, chunk })).toEqual({ html, tags: [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/app/assets/bootstrap-x.js' }, injectTo: 'head' }] });
+    expect(run({ startModules }, html, { bundle, chunk: { ...chunk, facadeModuleId: '/src/other.html' } })).toBe(html);
+    expect(run({ startModules }, html)).toBe(html);
   });
 
   it('makes the pages of the dev server load first the module letting it load them again, below its base', () => {

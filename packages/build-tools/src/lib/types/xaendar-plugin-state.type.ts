@@ -58,6 +58,16 @@ export type XaendarPluginState = {
    */
   minifyStyles: boolean;
   /**
+   * Whether the pages of the build preload their modules: with `build.modulePreload`, and a build of the browser which is no
+   * library. Set once the Vite config is resolved.
+   */
+  modulePreload?: boolean;
+  /**
+   * The modules each entry of the build of the browser always loads on demand as it starts (see `findStartModules`), which
+   * its page preloads: set by the `buildEnd` hook, never with the rendering on the server, whose pages preload their own.
+   */
+  startModules?: ReadonlyMap<string, readonly string[]>;
+  /**
    * Whether the plugin runs in a build, which must fail when a component cannot be compiled.
    * Set once the Vite config is resolved.
    */

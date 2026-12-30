@@ -1,6 +1,7 @@
 import { getLanguageService } from '@xaendar/language-core';
 import type { HookHandler, Plugin } from 'vite';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { findStartModules } from '../../utils/start-modules/start-modules.utils';
 import { reportTemplateDiagnostics } from '../../utils/template-type-check/template-type-check.utils';
 import { collectProjectDiagnostics, formatTypeDiagnostics } from '../../utils/type-check/type-check.utils';
 
@@ -10,6 +11,8 @@ import { collectProjectDiagnostics, formatTypeDiagnostics } from '../../utils/ty
  * errors; then type-checks the whole program as `tsc --noEmit` does, and fails the build when it finds errors. Vite
  * only strips the types. A build that already failed is not checked, nor the build of the server, since the one of the
  * browser checks the same program.
+ *
+ * Then it finds the modules the application always loads as it starts, which its page preloads (see `findStartModules`).
  *
  * @param state - The shared plugin state (project compiler options/file names, logger).
  * @returns The `buildEnd` hook handler.
@@ -45,6 +48,10 @@ export function createBuildEndHook(state: XaendarPluginState): NonNullable<HookH
     if (diagnostics.length) {
       state.logError('', `[TypeChecker] Type check failed\n${formatTypeDiagnostics(diagnostics)}`);
       this.error(`Type check failed - ${diagnostics.length} error(s)`);
+    }
+
+    if (state.modulePreload && !state.ssr) {
+      return findStartModules(this, state.host).then(modules => { state.startModules = modules; });
     }
   };
 }

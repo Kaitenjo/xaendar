@@ -4,11 +4,14 @@ import { DEVTOOLS_MODULE_PATH } from '../../costants/devtools-module';
 import { RELOAD_MODULE_PATH } from '../../costants/reload-module';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findPathLocale } from '../../utils/i18n-runtime/i18n-runtime.utils';
+import { createStartPreloads } from '../../utils/start-modules/start-modules.utils';
 import { writeLocaleHtml } from '../../utils/locale-html/locale-html.utils';
 
 /**
  * Vite plugin `transformIndexHtml` hook. The dev server makes each page load, before the application, the module that lets it
  * load the page again (see `RELOAD_MODULE_CODE`), then, with the `devtools` option, the one starting the devtools.
+ *
+ * The page of a build preloads the modules the application always loads as it starts (see `createStartPreloads`).
  *
  * For a build in one locale (the `i18n` option) it writes the `lang` and `dir` of the `<html>` of the page and, below the
  * root, its `<base href>` (see `writeLocaleHtml`), so that the browser, the server rendering the page from it,
@@ -19,14 +22,17 @@ import { writeLocaleHtml } from '../../utils/locale-html/locale-html.utils';
  * do, the dev server writes the locale of the path asked for, with its base, and the build leaves the page to the
  * `generateBundle` hook, which writes one per locale.
  *
- * @param state - The shared plugin state, whose `localeHtml` or `i18nRuntime` the `config` hook set from the option.
+ * @param state - The shared plugin state, whose `localeHtml` or `i18nRuntime` the `config` hook set from the option, and
+ *   whose `startModules` the `buildEnd` hook set.
  * @returns The `transformIndexHtml` hook handler.
  */
-export function createTransformIndexHtmlHook(state: Pick<XaendarPluginState, 'localeHtml' | 'i18nRuntime' | 'devtools'>): IndexHtmlTransformHook {
+export function createTransformIndexHtmlHook(state: Pick<XaendarPluginState, 'localeHtml' | 'i18nRuntime' | 'devtools' | 'startModules'>): IndexHtmlTransformHook {
   return function transformIndexHtml(html, context) {
     const page = writePageLocale(state, html, context);
     if (!context.server) {
-      return page;
+      const { bundle, chunk } = context;
+      const modules = chunk?.facadeModuleId ? state.startModules?.get(chunk.facadeModuleId) : undefined;
+      return modules ? { html: page, tags: createStartPreloads(page, chunk!, bundle!, modules) } : page;
     }
 
     const base = context.server.config.base.replace(/\/$/, '');

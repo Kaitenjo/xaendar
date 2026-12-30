@@ -37,6 +37,19 @@ describe('createConfigResolvedHook()', () => {
     expect(resolveState('serve', 'lightningcss').isBuild).toBe(false);
   });
 
+  it('records whether the pages preload their modules: in the build of an application, unless Vite is told not to', () => {
+    const run = (command: 'build' | 'serve', modulePreload: ResolvedConfig['build']['modulePreload'], library?: object): boolean | undefined => {
+      const state = { library } as unknown as XaendarPluginState;
+      createConfigResolvedHook(state).call({} as MinimalPluginContextWithoutEnvironment, { command, root: '/project', build: { modulePreload } } as ResolvedConfig);
+      return state.modulePreload;
+    };
+
+    expect(run('build', { polyfill: true })).toBe(true);
+    expect(run('build', false)).toBe(false);
+    expect(run('build', { polyfill: true }, {})).toBe(false);
+    expect(run('serve', { polyfill: true })).toBe(false);
+  });
+
   it('gives each locale of an application holding them all its path below the base, unless the URLs do not tell it', () => {
     const run = (url: string | undefined, base: string): XaendarPluginState => {
       const state = { i18nRuntime: { options: { url }, locales: ['en', 'it'] } } as unknown as XaendarPluginState;

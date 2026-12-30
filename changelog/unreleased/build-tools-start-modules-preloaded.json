@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The page of an application rendered only in the browser preloads what its start always loads one module after the other, `bootstrap.ts` then the root component: with the router, on a slow mobile network, the first page shows some 0.4 seconds sooner. `build.modulePreload: false` leaves the preloads out.",
+  "it": "La pagina di un'applicazione renderizzata solo nel browser precarica quello che l'avvio carica sempre un modulo dopo l'altro, `bootstrap.ts` e poi il componente radice: con il router, su una rete mobile lenta, la prima pagina si vede circa 0,4 secondi prima. `build.modulePreload: false` toglie i preload."
+}

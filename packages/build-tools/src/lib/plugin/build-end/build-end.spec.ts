@@ -99,6 +99,23 @@ describe('createBuildEndHook()', () => {
     expect(collectProjectDiagnostics).not.toHaveBeenCalled();
   });
 
+  it('finds the modules the application always loads as it starts, whose pages preload them, unless the server renders them', async () => {
+    const context = {
+      ...createPluginContext(),
+      getModuleIds: () => ['/src/main.ts'],
+      getModuleInfo: (id: string) => ({ isEntry: id === '/src/main.ts', importedIds: [], dynamicallyImportedIds: id === '/src/main.ts' ? ['/src/bootstrap.ts'] : [] }),
+      resolve: async () => ({ id: '/src/bootstrap.ts' })
+    } as unknown as PluginContext;
+    const state: XaendarPluginState = { ...createState(true), modulePreload: true, host: { readFile: () => 'await import("./bootstrap");' } as unknown as XaendarPluginState['host'] };
+
+    await createBuildEndHook(state).call(context);
+    expect(state.startModules).toEqual(new Map([['/src/main.ts', ['/src/bootstrap.ts']]]));
+
+    const rendered: XaendarPluginState = { ...state, startModules: undefined, ssr: { entry: 'src/entry-server.ts' } };
+    await createBuildEndHook(rendered).call(context);
+    expect(rendered.startModules).toBeUndefined();
+  });
+
   describe('with the type-checks of the templates left by the transform hook', () => {
     /**
      * Builds the type-check of the template of a component.
