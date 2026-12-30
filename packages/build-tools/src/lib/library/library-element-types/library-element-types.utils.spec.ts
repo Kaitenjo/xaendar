@@ -50,11 +50,11 @@ const GENERIC_ELEMENTS = collectLibraryElements(analysisOf([
 const FORM_FIELDS: ReadonlyMap<string, FormField> = new Map([['ui-card', { attributes: ['disabled', 'form'], members: ['form'] }]]);
 
 /**
- * The packages the declarations import, with what they read of them: the events of an element join the native ones, as
- * the `ElementEventMap` of the core does.
+ * The packages the declarations import, with what they read of them: an event of an element replaces the native one of its
+ * name, as in the `ElementEventMap` of the core.
  */
 const PACKAGES: Readonly<Record<string, string>> = {
-  '@xaendar/core': `export type ElementEventMap<Element> = HTMLElementEventMap & (Element extends { events: infer Events } ? { [Name in keyof Events]: CustomEvent<Events[Name]> } : {});
+  '@xaendar/core': `export type ElementEventMap<Element> = Element extends { events: infer Events } ? Omit<HTMLElementEventMap, keyof Events> & { [Name in keyof Events]: CustomEvent<Events[Name]> } : HTMLElementEventMap;
 export type ElementProperties<Element> = Element extends { inputs: infer Inputs } ? Partial<Inputs> : {};`,
   react: `export interface HTMLAttributes<Element> { id?: string; onChange?: (event: Event) => void; onChangeCapture?: (event: Event) => void; onKeyDown?: (event: Event) => void; onInput?: (event: Event) => void; }
 export type DetailedHTMLProps<Props, Element> = Props & { key?: string };
@@ -158,7 +158,7 @@ describe('createJsxDeclarations', () => {
     const declarations = createJsxDeclarations(ELEMENTS, FORM_FIELDS);
 
     expect(declarations).toContain('import type { DetailedHTMLProps, HTMLAttributes } from \'react\';');
-    expect(declarations).toContain('as `on${Name}`]?: (event: XaendarEvent<Element, Name>) => void }');
+    expect(declarations).toContain('as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void }');
     expect(declarations).toContain('declare module \'react\' {\n  namespace JSX {\n    interface IntrinsicElements {\n      \'ui-card\': XaendarJsxProps<Card2, \'disabled\'>;\n      \'ui-tile\': XaendarJsxProps<Card>;');
     expect(createJsxDeclarations(GENERIC_ELEMENTS, new Map())).toContain('      \'ui-table\': XaendarJsxProps<Table<any, any>>;');
   });
@@ -202,7 +202,7 @@ describe('createVueDeclarations', () => {
     const declarations = createVueDeclarations(ELEMENTS, FORM_FIELDS);
 
     expect(declarations).toContain('import type { HTMLAttributes, PublicProps } from \'vue\';');
-    expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: XaendarEvent<Element, Name>) => void }');
+    expect(declarations).toContain('as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void }');
     expect(declarations).toContain('declare module \'vue\' {\n  interface GlobalComponents {\n    \'ui-card\': XaendarVueElement<Card2, \'disabled\' | \'form\'>;\n    \'ui-tile\': XaendarVueElement<Card>;');
     expect(createVueDeclarations(GENERIC_ELEMENTS, new Map())).toContain('    \'ui-table\': XaendarVueElement<Table<any, any>>;');
   });

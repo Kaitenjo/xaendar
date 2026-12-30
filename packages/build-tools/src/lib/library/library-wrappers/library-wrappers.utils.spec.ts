@@ -148,8 +148,7 @@ describe('writeLibraryWrappers()', () => {
     expect(read('elements/ui-card.js')).toBe('import \'../signals.js\';\nimport \'../../card-0.js\';\n');
     // Not `globalThis.Signal`, which an element with that id is too
     expect(read('signals.js')).toContain('Object.hasOwn(globalThis, \'Signal\') || loadSignals();');
-    // The detail of an output named like a native event, which has the type of both
-    expect(read('types.d.ts')).toContain('ElementEventMap<Element>[Name] extends CustomEvent<infer Detail> ? CustomEvent<Detail> : ElementEventMap<Element>[Name]');
+    expect(read('types.d.ts')).toContain('Name extends keyof ElementEventMap<Element> ? ElementEventMap<Element>[Name] : CustomEvent;');
     expect(read('elements/server/ui-card.js')).toContain('if (typeof customElements !== \'undefined\') {\n  import(\'../../../card-0.js\');\n}');
     expect(read('angular/index.js')).toBe('export { UiCard } from \'./ui-card.js\';\nexport { UiTile } from \'./ui-tile.js\';\n');
     // With the types of the tags: the ones of the DOM for the references of Angular, the ones of Vue under the same path

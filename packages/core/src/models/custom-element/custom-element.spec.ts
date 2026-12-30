@@ -2447,6 +2447,38 @@ describe('the types of the events and the inputs of a component', () => {
     expectTypeOf<'click'>().toExtend<keyof ElementEventMap<TypedCard>>();
   });
 
+  it('types an output named like a native event with its own detail alone', () => {
+    abstract class TypedField extends CustomElement {
+      public declare readonly input: Output<string>;
+
+      public listen(): void {
+        this.addEventListener('click', event => expectTypeOf(event).toEqualTypeOf<HTMLElementEventMap['click']>());
+      }
+    }
+    const field = null as unknown as TypedField;
+    // Types only: nothing runs
+    if (field) {
+      field.addEventListener('input', event => expectTypeOf(event).toEqualTypeOf<CustomEvent<string>>());
+      field.addEventListener('click', event => expectTypeOf(event).toEqualTypeOf<HTMLElementEventMap['click']>());
+      // @ts-expect-error the detail of the event is the value of the output
+      field.addEventListener('input', (event: CustomEvent<number>) => event.detail);
+      field.removeEventListener('input', event => event.detail.trim());
+      for (const name of ['input', 'click'] as const) {
+        field.addEventListener(name, (event: CustomEvent<string> | MouseEvent) => event.type);
+      }
+      const listen = <Name extends keyof ElementEventMap<TypedField>>(name: Name, listener: (event: ElementEventMap<TypedField>[Name]) => void): void => {
+        field.addEventListener(name, listener);
+        field.removeEventListener(name, listener);
+      };
+      listen('input', event => event.detail.trim());
+      listen('click', event => event.clientX);
+      createComponent(field.constructor as new () => TypedField, { target: document.body, events: [{ input: event => expectTypeOf(event).toEqualTypeOf<CustomEvent<string>>(), click: event => event.clientX }] });
+    }
+
+    expectTypeOf<ElementEventMap<TypedField>['input']>().toEqualTypeOf<CustomEvent<string>>();
+    expectTypeOf<ElementEventMap<TypedField>['click']>().toEqualTypeOf<HTMLElementEventMap['click']>();
+  });
+
   it('looks for the outputs and the models only among the members a class adds to HTMLElement', () => {
     expectTypeOf<ElementEventMap<HTMLElement & { title: Output<string>, lang: ModelSignal<string>, saved: Output<string> }>>().not.toHaveProperty('title');
     expectTypeOf<ElementEventMap<HTMLElement & { title: Output<string>, lang: ModelSignal<string>, saved: Output<string> }>>().not.toHaveProperty('langChange');

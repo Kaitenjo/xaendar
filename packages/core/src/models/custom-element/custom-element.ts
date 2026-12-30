@@ -7,6 +7,7 @@ import { isInputSignal } from '../../signals/input/input-instance.symbol';
 import { INPUT_SIGNAL_SET_SYMBOL } from '../../signals/input/input-set.symbol';
 import type { ElementQuery } from '../../signals/types/element-query.type';
 import type { _Context } from '../../types/context.type';
+import type { DeclaredEventMap } from '../../types/element-types/declared-event-map.type';
 import type { ElementEventMap } from '../../types/element-types/element-event-map.type';
 import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
@@ -999,18 +1000,38 @@ export class CustomElement extends HTMLElement {
 }
 
 /**
- * The listeners of the events of a component, typed by {@link ElementEventMap} of its class: the `detail` of its
- * `@Event`s and of the change events of its `@Model`s, besides the native events. The generic overloads of
- * `HTMLElement` stay, for any other event.
+ * The listeners of the events of a component, typed by its class: the `detail` of its `@Event`s and of the change events
+ * of its `@Model`s (see {@link DeclaredEventMap}), besides the native events. The generic overloads of `HTMLElement`
+ * stay, for any other event.
  *
  * N.B. Deliberate: an interface merged with the class, in its module, since only a merged declaration types the
  * methods `HTMLElement` declares by `this`, the class of each component, with no code at run time. Do not move it to a
- * `.type.ts` file, nor declare the methods in the class, which would need a body.
+ * `.type.ts` file, nor declare the methods in the class, which would need a body. The events of the class have an
+ * overload of their own, before the native ones: an output named like one (`input`) has its own `detail`, and in the code
+ * of the class, where TypeScript does not know `this` yet, a native event stays typed. The one on {@link ElementEventMap}
+ * comes last, for a name that may be of both. Do not put it first, nor alone: TypeScript would then compare the whole map
+ * for every component, up to a second each.
  */
 // eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging -- see the N.B. above
 export interface CustomElement {
   /**
-   * Listens to an event of the element, its type read from the class of the component.
+   * Listens to an event the class of the component declares, its type read from the class.
+   *
+   * @param type - The name of the event: an `@Event` or the change event of a `@Model`.
+   * @param listener - The listener, receiving the event.
+   * @param options - The options of the listener.
+   */
+  addEventListener<Name extends keyof DeclaredEventMap<this>>(type: Name, listener: (this: this, event: DeclaredEventMap<this>[Name]) => unknown, options?: boolean | AddEventListenerOptions): void;
+  /**
+   * Listens to a native event of the element.
+   *
+   * @param type - The name of the event.
+   * @param listener - The listener, receiving the event.
+   * @param options - The options of the listener.
+   */
+  addEventListener<Name extends keyof HTMLElementEventMap>(type: Name, listener: (this: this, event: HTMLElementEventMap[Name]) => unknown, options?: boolean | AddEventListenerOptions): void;
+  /**
+   * Listens to an event whose name may be of either kind, such as the one a generic function receives.
    *
    * @param type - The name of the event: a native one, an `@Event` or the change event of a `@Model`.
    * @param listener - The listener, receiving the event.
@@ -1026,7 +1047,23 @@ export interface CustomElement {
    */
   addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
   /**
-   * Removes a listener added with `addEventListener`.
+   * Removes a listener of an event the class of the component declares, added with `addEventListener`.
+   *
+   * @param type - The name of the event.
+   * @param listener - The listener.
+   * @param options - The options the listener was added with.
+   */
+  removeEventListener<Name extends keyof DeclaredEventMap<this>>(type: Name, listener: (this: this, event: DeclaredEventMap<this>[Name]) => unknown, options?: boolean | EventListenerOptions): void;
+  /**
+   * Removes a listener of a native event added with `addEventListener`.
+   *
+   * @param type - The name of the event.
+   * @param listener - The listener.
+   * @param options - The options the listener was added with.
+   */
+  removeEventListener<Name extends keyof HTMLElementEventMap>(type: Name, listener: (this: this, event: HTMLElementEventMap[Name]) => unknown, options?: boolean | EventListenerOptions): void;
+  /**
+   * Removes a listener of an event whose name may be of either kind, added with `addEventListener`.
    *
    * @param type - The name of the event.
    * @param listener - The listener.

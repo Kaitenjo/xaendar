@@ -842,7 +842,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'ElementEventMap',
       kind: 'type',
-      signature: `type ElementEventMap<Element> = HTMLElementEventMap
+      signature: `type ElementEventMap<Element> = Omit<HTMLElementEventMap, Outputs<Element> | ModelChangeName<Element>>
   & { [Name in Outputs<Element>]: CustomEvent<OutputDetail<Element[Name]>> }
   & { [Event in ModelChangeName<Element>]: CustomEvent<ModelChangeValue<Element, Event>> };`,
       guides: ['tools/integrations', 'components/outputs']

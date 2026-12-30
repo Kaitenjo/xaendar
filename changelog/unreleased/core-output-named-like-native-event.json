@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An output named like a native event (`@Event() accessor input: Output<string>`) has its own `detail` in `addEventListener`, in the `events` of `createComponent` and in `ElementEventMap`, where it was `never` or refused the listener; `@HostListener('input')` accepts a method taking its `CustomEvent<string>`.",
+  "it": "Un output chiamato come un evento nativo (`@Event() accessor input: Output<string>`) ha il suo `detail` in `addEventListener`, negli `events` di `createComponent` e in `ElementEventMap`, dove era `never` o faceva rifiutare il listener; `@HostListener('input')` accetta un metodo che riceve il suo `CustomEvent<string>`."
+}

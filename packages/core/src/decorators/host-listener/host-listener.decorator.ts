@@ -32,7 +32,8 @@ const TARGETS = ['window', 'document', 'visualViewport'];
  * The type of the event the method receives follows the name: the event of `HTMLElementEventMap` for an event of the
  * host element (`MouseEvent` for `click`), of `WindowEventMap` after `window:`, of `DocumentEventMap` after `document:`,
  * and `Event` for any other name, e.g. an output, whose method may declare a narrower event, as `CustomEvent<number>`.
- * A method declaring an event unrelated to the one of the name, as `KeyboardEvent` for `click`, is a type error.
+ * A method may declare a `CustomEvent` whatever the name, since an output may be named like a native event (`input`).
+ * A method declaring an event unrelated to them, as `KeyboardEvent` for `click`, is a type error.
  *
  * @param name - The name of the event, prefixed by `window:` or `document:` to listen to the window or the document.
  * @param options - The options the listener is added with: `capture`, `once` and `passive`.
@@ -65,7 +66,7 @@ const TARGETS = ['window', 'document', 'visualViewport'];
  */
 export function HostListener<const Name extends string, This extends EventHost = EventHost>(name: Name, options?: HostListenerBinding['options']): HostListenerDecorator<This, HostListenerEvent<Name>> {
   const binding = toBinding(name, options);
-  return (_value: unknown, context: DecoratorMetadataContext<ClassMethodDecoratorContext<This, HostListenerHandler<HostListenerEvent<Name>>>, WebComponentMetadata>): void => {
+  return (_value: unknown, context: DecoratorMetadataContext<ClassMethodDecoratorContext<This, HostListenerHandler<HostListenerEvent<Name>> | HostListenerHandler<CustomEvent>>, WebComponentMetadata>): void => {
     if (DEV_MODE && context.static) {
       throw new Error(`@HostListener('${name}') cannot decorate the static method ${String(context.name)}`);
     }

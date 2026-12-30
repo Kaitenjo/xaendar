@@ -31,19 +31,13 @@ export const VUE_DECLARATIONS = 'xaendar-vue.d.ts';
 
 /**
  * The types of the events of an element, which the declarations for JSX and Vue share. An output may have the name of a
- * native event (`close`, `change`), so the type of the event tells it, not its name; the `detail` is taken out of the
- * event, since TypeScript joins the types of both, and an `InputEvent` has a `detail` of its own.
+ * native event (`close`, `change`), so the type of the event tells it, not its name.
  */
 const EVENT_TYPES: readonly string[] = [
   '/**',
   ' * The names of the outputs of an element and of the change events of its models.',
   ' */',
-  'type XaendarEventName<Element> = { [Name in keyof ElementEventMap<Element> & string]: ElementEventMap<Element>[Name] extends CustomEvent ? Name : never }[keyof ElementEventMap<Element> & string];',
-  '',
-  '/**',
-  ' * One of those events, as its listeners receive it.',
-  ' */',
-  'type XaendarEvent<Element, Name extends keyof ElementEventMap<Element>> = ElementEventMap<Element>[Name] extends CustomEvent<infer Detail> ? CustomEvent<Detail> : never;'
+  'type XaendarEventName<Element> = { [Name in keyof ElementEventMap<Element> & string]: ElementEventMap<Element>[Name] extends CustomEvent ? Name : never }[keyof ElementEventMap<Element> & string];'
 ];
 
 /**
@@ -195,7 +189,7 @@ export function createJsxDeclarations(elements: LibraryElement[], formFields: Re
     'type XaendarJsxProps<Element, Attribute extends keyof XaendarFieldAttributes = never> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element> | XaendarReplacedListener<Element>>',
     '  & ElementProperties<Element>',
     '  & Pick<XaendarFieldAttributes, Attribute>',
-    '  & { [Name in XaendarEventName<Element> as `on${Name}`]?: (event: XaendarEvent<Element, Name>) => void };',
+    '  & { [Name in XaendarEventName<Element> as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void };',
     '',
     'declare module \'react\' {',
     '  namespace JSX {',
@@ -242,7 +236,7 @@ export function createVueDeclarations(elements: LibraryElement[], formFields: Re
     '    & ElementProperties<Element>',
     '    & Pick<XaendarFieldAttributes, Attribute>',
     '    & PublicProps',
-    '    & { [Name in XaendarEventName<Element> as `on${Capitalize<Name>}`]?: (event: XaendarEvent<Element, Name>) => void };',
+    '    & { [Name in XaendarEventName<Element> as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void };',
     '};',
     '',
     'declare module \'vue\' {',

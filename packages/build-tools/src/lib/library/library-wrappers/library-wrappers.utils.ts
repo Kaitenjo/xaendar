@@ -61,12 +61,9 @@ const TYPES_DECLARATIONS = `import type { ElementEventMap, InputSignal } from '@
 export type InputValue<Element, Name extends string> = Name extends keyof Element ? Element[Name] extends InputSignal<unknown, infer Value> ? Value : any : any;
 
 /**
- * An event of an element, as its listeners receive it: the detail is taken out of an output named like a native event
- * (input), which has the type of both.
+ * An event of an element, as its listeners receive it.
  */
-export type EventOf<Element, Name extends string> = Name extends keyof ElementEventMap<Element>
-  ? ElementEventMap<Element>[Name] extends CustomEvent<infer Detail> ? CustomEvent<Detail> : ElementEventMap<Element>[Name]
-  : CustomEvent;
+export type EventOf<Element, Name extends string> = Name extends keyof ElementEventMap<Element> ? ElementEventMap<Element>[Name] : CustomEvent;
 `;
 
 /**

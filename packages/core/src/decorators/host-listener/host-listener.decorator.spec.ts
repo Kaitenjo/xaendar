@@ -131,6 +131,7 @@ describe('types of @HostListener', () => {
       const storage: DecoratorOf<(event: StorageEvent) => void> = HostListener('window:storage');
       const keyup: DecoratorOf<(event: KeyboardEvent) => void> = HostListener('document:keyup');
       const changed: DecoratorOf<(event: CustomEvent<number>) => void> = HostListener('changed');
+      const input: DecoratorOf<(event: CustomEvent<string>) => void> = HostListener('input');
       // @ts-expect-error a click is not a keyboard event
       const wrongClick: DecoratorOf<(event: KeyboardEvent) => void> = HostListener('click');
       // @ts-expect-error a resize of the window is not a storage event
@@ -146,7 +147,7 @@ describe('types of @HostListener', () => {
       const wrongEnter: DecoratorOf<(event: PointerEvent) => void> = HostListener('keydown.enter');
       // @ts-expect-error a key event of the document is a keyboard event
       const wrongEscape: DecoratorOf<(event: MouseEvent) => void> = HostListener('document:keydown.escape');
-      return [click, anyClick, nothing, keydown, resize, storage, keyup, changed, wrongClick, wrongResize, wrongKeydown, wrongValue, enter, escape, windowKey, wrongEnter, wrongEscape];
+      return [click, anyClick, nothing, keydown, resize, storage, keyup, changed, input, wrongClick, wrongResize, wrongKeydown, wrongValue, enter, escape, windowKey, wrongEnter, wrongEscape];
     };
 
     expect(check).toBeTypeOf('function');
