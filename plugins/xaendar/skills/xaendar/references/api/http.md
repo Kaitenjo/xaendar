@@ -30,7 +30,7 @@ A text in the path of a URL goes through `encodeURIComponent()` (or in `params`)
 } @loading {
   <p>Loading…</p>
 } @error (error) {
-  <p>{ error.message }</p>
+  <p>{ error instanceof Error ? error.message : 'Not available' }</p>
 }
 ```
 
