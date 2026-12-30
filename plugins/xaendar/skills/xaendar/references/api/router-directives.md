@@ -44,7 +44,7 @@ On `<a>`/`<area>` it writes `href` = `router.href(to, { query, queryHandling })`
 
 Loads the page of a link before it is followed (`prefetch()` of `@xaendar/router`): the code of its lazy routes and, with `preloads`, the values they preload, which the navigation takes.
 
-- `on` (`'hover'`): `hover` loads once the pointer stayed 80 ms on the element, at once on focus and touch; `visible` as soon as the element is in view (`IntersectionObserver`, once per connection): only for the few links most readers follow.
+- `on` (`'hover'`): `hover` loads once the pointer stayed 80 ms on the element, at once on focus and touch; `visible` as soon as the element is in view (`IntersectionObserver`, once per connection and again when the link shows another path, as one whose target comes with the data; not for the query alone): only for the few links most readers follow.
 - `to` (`RouteTarget<To> | null`, `null`; `PrefetchDirective<const To extends string = string>`): the target as `navigate` takes it, checked as the one of `@@routerLink`, for an element without `href`; `null` reads the `href` of the element (written by `@@routerLink` or by the template, base included).
 - `preloads` (`false`): the routes' `preload` functions too (needs `withPreloads()`); they run before any guard, so leave it off for a route whose preload relies on its guards.
 - Nothing for a reader saving data (`navigator.connection.saveData`), an URL out of the application, nor on the server; it never throws nor fails the page.

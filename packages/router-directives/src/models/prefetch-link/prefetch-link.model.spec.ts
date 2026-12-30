@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { signal } from '@xaendar/reactivity';
 import { provideRouter, Router, withPreloads } from '@xaendar/router';
 import { installFakeNavigation } from '@xaendar/router/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +20,7 @@ customElements.define('prefetch-link-page', Page);
 /**
  * The observers created, with what tells them their element is in view or not.
  */
-const observers: { observed: Element[], disconnected: boolean, tell(isIntersecting: boolean): void }[] = [];
+const observers: FakeObserver[] = [];
 
 /**
  * An `IntersectionObserver` a spec notifies itself.
@@ -33,7 +34,13 @@ class FakeObserver {
   }
 
   public observe(element: Element): void {
-    this.observed.push(element);
+    if (!this.observed.includes(element)) {
+      this.observed.push(element);
+    }
+  }
+
+  public unobserve(element: Element): void {
+    this.observed.splice(0, this.observed.length, ...this.observed.filter(observed => observed !== element));
   }
 
   public disconnect(): void {
@@ -167,13 +174,89 @@ describe('PrefetchLink', () => {
 
     observers[0].tell(true);
     expect(about).toHaveBeenCalledTimes(1);
-    expect(observers[0].disconnected).toBe(true);
+    expect(observers[0].observed).toEqual([]);
 
     // a connection after it was seen watches it again: the page it was in came back
+    seen.disconnect();
+    expect(observers[0].disconnected).toBe(true);
     seen.connect();
     expect(observers).toHaveLength(2);
     seen.disconnect();
     expect(observers[1].disconnected).toBe(true);
+  });
+
+  it('loads a link in view once its href comes, and again once it links to another path', async () => {
+    const element = anchor();
+    const seen = link(element, { on: 'visible', preloads: true });
+    seen.connect();
+    const [view] = observers;
+    expect(view.observed).toEqual([]);
+
+    // the observers of the attributes are told in a microtask
+    const show = async (href: string | null): Promise<void> => {
+      if (href === null) {
+        element.removeAttribute('href');
+      } else {
+        element.setAttribute('href', href);
+      }
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    await show('/users/1');
+    expect(view.observed).toEqual([element]);
+    view.tell(true);
+    expect(user).toHaveBeenCalledTimes(1);
+
+    await show('/users/1?page=2#top');
+    expect(view.observed).toEqual([]);
+    await show('/users/2');
+    expect(view.observed).toEqual([element]);
+    // back before it was seen, then no link at all
+    await show('/users/1');
+    expect(view.observed).toEqual([]);
+    await show('/users/2');
+    await show(null);
+    expect(view.observed).toEqual([]);
+    await show('/users/2');
+    view.tell(true);
+    expect(user).toHaveBeenCalledTimes(2);
+
+    seen.disconnect();
+    await show('/users/3');
+    expect(view.observed).toEqual([]);
+  });
+
+  it('follows the target given, a relative one with the page shown, until it is disconnected', async () => {
+    const to = signal<string | null>(null);
+    const element = document.createElement('div');
+    const seen = new PrefetchLink({ on: () => 'visible', to, preloads: () => false }, router, element);
+    seen.connect();
+    const [view] = observers;
+    expect(view.observed).toEqual([]);
+
+    const give = async (target: string | null): Promise<void> => {
+      to.set(target);
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    await give('/about');
+    expect(view.observed).toEqual([element]);
+    view.tell(true);
+    expect(about).toHaveBeenCalledTimes(1);
+    await give('/about?tab=team');
+    expect(view.observed).toEqual([]);
+
+    await give('./2');
+    view.tell(true);
+    expect(view.observed).toEqual([]);
+    await router.navigate('/users/1');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(view.observed).toEqual([element]);
+
+    // out of the application
+    await give('https://elsewhere.example/');
+    expect(view.observed).toEqual([]);
+    seen.disconnect();
+    await give('/users/7');
+    expect(view.observed).toEqual([]);
   });
 
   it('watches nothing where no IntersectionObserver exists', () => {

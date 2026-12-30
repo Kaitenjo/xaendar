@@ -27,7 +27,7 @@ export class PrefetchDirective<const To extends string = string> extends CustomD
 
   /**
    * When to load: `hover` (the pointer staying on the link, the focus, a touch) or `visible` (the link coming into
-   * view), read when the directive starts and at each event.
+   * view, and each time it links to another path), read when the directive starts and at each event.
    */
   @Property<InputSignal<PrefetchTrigger>>('hover')
   public accessor on!: InputSignal<PrefetchTrigger>;

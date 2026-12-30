@@ -1,3 +1,4 @@
+import { effect } from '@xaendar/reactivity';
 import { prefetch, type Router } from '@xaendar/router';
 
 /**
@@ -31,9 +32,9 @@ export class PrefetchLink {
    */
   private _timer: ReturnType<typeof setTimeout> | undefined;
   /**
-   * What tells when the link comes into view.
+   * Stops watching the link come into view, `undefined` while it is not watched.
    */
-  private _observer: IntersectionObserver | undefined;
+  private _stop: (() => void) | undefined;
 
   /**
    * @param _inputs - The inputs of the directive.
@@ -43,20 +44,42 @@ export class PrefetchLink {
   constructor(private readonly _inputs: PrefetchLinkInputs, private readonly _router: Router, private readonly _element: HTMLElement) {}
 
   /**
-   * Starts watching the link come into view, with the `visible` trigger: once seen it is watched no more.
+   * Starts watching the link come into view, with the `visible` trigger: once seen it is watched no more, until it links
+   * to another path. A link whose target comes with the data of the page is so loaded once it has one, and the one of a
+   * row shown again for another item loads that one. A query changing alone loads nothing again: the one of a link with
+   * `queryHandling: 'merge'` changes at each filter of the page.
    */
   public connect(): void {
-    if (this._inputs.on() !== 'visible' || this._observer || typeof IntersectionObserver === 'undefined') {
+    if (this._inputs.on() !== 'visible' || this._stop || typeof IntersectionObserver === 'undefined') {
       return;
     }
 
-    this._observer = new IntersectionObserver(entries => {
+    const element = this._element;
+    let loaded: string | undefined;
+    const view = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting)) {
-        this.disconnect();
+        view.unobserve(element);
+        loaded = this._path();
         this.load();
       }
     });
-    this._observer.observe(this._element);
+    const watch = (): void => {
+      const path = this._path();
+      if (path !== undefined && path !== loaded) {
+        // a link in view already is told at once
+        view.observe(element);
+      } else {
+        view.unobserve(element);
+      }
+    };
+    const href = new MutationObserver(watch);
+    href.observe(element, { attributeFilter: ['href'] });
+    const stop = effect(watch);
+    this._stop = () => {
+      stop();
+      href.disconnect();
+      view.disconnect();
+    };
   }
 
   /**
@@ -64,8 +87,8 @@ export class PrefetchLink {
    */
   public disconnect(): void {
     this.leave();
-    this._observer?.disconnect();
-    this._observer = undefined;
+    this._stop?.();
+    this._stop = undefined;
   }
 
   /**
@@ -107,11 +130,34 @@ export class PrefetchLink {
       return;
     }
 
-    const to = this._inputs.to();
-    const href = to === null ? this._element.getAttribute('href') : null;
-    const target = to ?? (href === null ? null : toUrl(href, this._element.baseURI));
+    const target = this._target();
     if (target !== null) {
       void prefetch(this._router, target, { preloads: this._inputs.preloads() });
+    }
+  }
+
+  /**
+   * Reads what the link shows.
+   *
+   * @returns The target given, else the URL of the `href` of the element, `null` without either.
+   */
+  private _target(): string | URL | null {
+    const to = this._inputs.to();
+    const href = to === null ? this._element.getAttribute('href') : null;
+    return to ?? (href === null ? null : toUrl(href, this._element.baseURI));
+  }
+
+  /**
+   * Reads the URL the link shows, without its query nor its fragment.
+   *
+   * @returns The URL, `undefined` without a target, or with one the router refuses, out of the application.
+   */
+  private _path(): string | undefined {
+    const target = this._target();
+    try {
+      return (typeof target === 'string' ? this._router.href(target) : target?.href)?.split(/[?#]/, 1)[0];
+    } catch {
+      return undefined;
     }
   }
 }

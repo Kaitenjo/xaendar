@@ -100,6 +100,7 @@ describe('PrefetchDirective', () => {
     const disconnect = vi.fn();
     vi.stubGlobal('IntersectionObserver', class {
       public observe = observe;
+      public unobserve = vi.fn();
       public disconnect = disconnect;
     });
     const seen = apply('/lazy', { on: 'visible' });
