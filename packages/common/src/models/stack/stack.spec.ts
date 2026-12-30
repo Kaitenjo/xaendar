@@ -29,9 +29,9 @@ describe('Stack', () => {
       expect(stack.push(2)).toBe(2);
     });
 
-    it('should make the element accessible by index', () => {
+    it('should put the element on top', () => {
       stack.push(10);
-      expect(stack[0]).toBe(10);
+      expect(stack.at(-1)).toBe(10);
     });
 
     it('should stack elements in order (bottom to top)', () => {
@@ -68,42 +68,26 @@ describe('Stack', () => {
     });
   });
 
-  describe('index access', () => {
-    it('should access elements by index', () => {
-      stack.push(10);
-      stack.push(20);
-      stack.push(30);
-      expect(stack[0]).toBe(10);
-      expect(stack[1]).toBe(20);
-      expect(stack[2]).toBe(30);
+  describe('at', () => {
+    beforeEach(() => {
+      [10, 20, 30].forEach(element => stack.push(element));
     });
 
-    it('should return undefined for out-of-bounds index', () => {
-      stack.push(1);
-      expect(stack[5]).toBeUndefined();
+    it('should read the elements from the bottom', () => {
+      expect([stack.at(0), stack.at(1), stack.at(2)]).toEqual([10, 20, 30]);
     });
 
-    it('should only allow reading indexes and the members of the stack', () => {
-      stack.push(1);
-      // @ts-expect-error indexes are read-only
-      stack[0] = 2;
-      // @ts-expect-error a stack has no lenght member
-      expect(stack.lenght).toBeUndefined();
-      expect(stack[0]).toBe(1);
-    });
-  });
-
-  describe('symbol keys', () => {
-    it('should read them from the stack instead of treating them as indexes', () => {
-      const key = Symbol('key');
-      Reflect.set(stack, key, 'value');
-      expect(Reflect.get(stack, key)).toBe('value');
-      expect(Reflect.get(stack, Symbol.iterator)).toBeUndefined();
+    it('should read the elements from the top with a negative index', () => {
+      expect([stack.at(-1), stack.at(-3)]).toEqual([30, 10]);
     });
 
-    it('should convert the stack to a string', () => {
-      expect(String(stack)).toBe('[object Object]');
-      expect(`${stack}`).toBe('[object Object]');
+    it('should return undefined where there is no element', () => {
+      expect([stack.at(3), stack.at(-4), new Stack().at(-1)]).toEqual([undefined, undefined, undefined]);
+    });
+
+    it('should leave the elements in the stack', () => {
+      stack.at(-1);
+      expect(stack.values).toEqual([10, 20, 30]);
     });
   });
 

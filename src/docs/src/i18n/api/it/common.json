@@ -1,12 +1,13 @@
 {
   "Stack": {
-    "summary": "Uno stack LIFO (last in, first out) i cui elementi si possono leggere anche per indice.",
-    "description": "<p>Uno <code>Stack</code> tiene i suoi elementi nell’ordine in cui sono stati inseriti: <code>push</code> ne aggiunge uno in cima, <code>pop</code> toglie quello in cima. Gli indici partono dal fondo, come in un array: <code>stack[0]</code> è il primo elemento inserito, <code>stack[stack.length - 1]</code> la cima, e un indice senza elemento restituisce <code>undefined</code>.</p><p>Gli indici servono solo a leggere: lo stack cambia solo con <code>push</code> e <code>pop</code>. Uno stack non si può neanche iterare né espandere con lo spread: cicla su <code>values</code>, una copia dei suoi elementi.</p><p>Xaendar lo usa dove un’operazione annidata, una volta finita, deve ripristinare lo stato che ha interrotto: gli stati del lexer del compilatore e le computazioni in corso nel runtime dei signal.</p>",
+    "summary": "Uno stack LIFO (last in, first out) i cui elementi si possono leggere anche senza toglierli.",
+    "description": "<p>Uno <code>Stack</code> tiene i suoi elementi nell’ordine in cui sono stati inseriti: <code>push</code> ne aggiunge uno in cima, <code>pop</code> toglie quello in cima. <code>at</code> ne legge uno e lo lascia al suo posto: <code>stack.at(-1)</code> è la cima.</p><p>Lo stack cambia solo con <code>push</code> e <code>pop</code>. Non si può iterare né espandere con lo spread, né leggere con <code>stack[0]</code>: cicla su <code>values</code>, una copia dei suoi elementi.</p><p>Xaendar lo usa dove un’operazione annidata, una volta finita, deve ripristinare lo stato che ha interrotto: gli stati del lexer del compilatore e le computazioni in corso nel runtime dei signal.</p>",
     "members": {
       "length": "<p>Il numero di elementi nello stack.</p>",
       "values": "<p>Una copia degli elementi, dal fondo alla cima: modificarla non modifica lo stack. Ogni lettura crea una nuova copia.</p>",
       "push": "<p>Aggiunge un elemento in cima allo stack e restituisce la nuova lunghezza.</p>",
-      "pop": "<p>Toglie l’elemento in cima allo stack e lo restituisce, oppure restituisce <code>undefined</code> se lo stack è vuoto.</p>"
+      "pop": "<p>Toglie l’elemento in cima allo stack e lo restituisce, oppure restituisce <code>undefined</code> se lo stack è vuoto.</p>",
+      "at": "<p>Legge l’elemento a un indice, contato dal fondo, o dalla cima se negativo, come fa <code>at</code> di un array. Restituisce <code>undefined</code> dove non c’è un elemento.</p>"
     },
     "usage": {
       "pushingAndPopping": {

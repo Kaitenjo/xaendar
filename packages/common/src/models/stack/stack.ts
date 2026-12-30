@@ -7,20 +7,7 @@ export class Stack<T = unknown> {
   /**
    * Internal array holding the stack elements, ordered from bottom to top.
    */
-  private _elements = new Array<T>;
-
-  /**
-   * The element at an index, counted from the bottom: read-only, the stack changes only through `push` and `pop`.
-   */
-  readonly [index: number]: T;
-
-  constructor() {
-    return new Proxy(this, {
-      get(target, prop) {
-        return typeof prop === 'symbol' || isNaN(Number(prop)) ? Reflect.get(target, prop) : target._elements[Number(prop)];
-      }
-    });
-  }
+  private readonly _elements = new Array<T>();
 
   /**
    * The number of elements currently in the stack.
@@ -34,6 +21,16 @@ export class Stack<T = unknown> {
    */
   public get values(): T[] {
     return [...this._elements];
+  }
+
+  /**
+   * Reads an element, leaving it in the stack.
+   *
+   * @param index - Its index, counted from the bottom, or from the top when negative: `at(-1)` reads the top element.
+   * @returns The element, or `undefined` if there is none at that index.
+   */
+  public at(index: number): T | undefined {
+    return this._elements.at(index);
   }
 
   /**

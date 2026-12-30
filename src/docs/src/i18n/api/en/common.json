@@ -1,12 +1,13 @@
 {
   "Stack": {
-    "summary": "A last-in, first-out stack whose elements can also be read by index.",
-    "description": "<p>A <code>Stack</code> keeps its elements in the order they were pushed: <code>push</code> adds one on top, <code>pop</code> removes the one on top. Indexes count from the bottom, as in an array: <code>stack[0]</code> is the first element pushed, <code>stack[stack.length - 1]</code> the top, and an index without an element reads <code>undefined</code>.</p><p>Indexes are only for reading: the stack changes only through <code>push</code> and <code>pop</code>. A stack cannot be iterated or spread either: loop on <code>values</code>, a copy of its elements.</p><p>Xaendar uses it where a nested operation, once it ends, must restore the state it interrupted: the states of the lexer of the compiler, and the computations in progress in the signals runtime.</p>",
+    "summary": "A last-in, first-out stack whose elements can also be read without popping them.",
+    "description": "<p>A <code>Stack</code> keeps its elements in the order they were pushed: <code>push</code> adds one on top, <code>pop</code> removes the one on top. <code>at</code> reads one and leaves it there: <code>stack.at(-1)</code> is the top.</p><p>The stack changes only through <code>push</code> and <code>pop</code>. It cannot be iterated or spread, nor read as <code>stack[0]</code>: loop on <code>values</code>, a copy of its elements.</p><p>Xaendar uses it where a nested operation, once it ends, must restore the state it interrupted: the states of the lexer of the compiler, and the computations in progress in the signals runtime.</p>",
     "members": {
       "length": "<p>The number of elements in the stack.</p>",
       "values": "<p>A copy of the elements, from the bottom to the top: changing it does not change the stack. Every read makes a new copy.</p>",
       "push": "<p>Adds an element on top of the stack and returns the new length.</p>",
-      "pop": "<p>Removes the element on top of the stack and returns it, or returns <code>undefined</code> when the stack is empty.</p>"
+      "pop": "<p>Removes the element on top of the stack and returns it, or returns <code>undefined</code> when the stack is empty.</p>",
+      "at": "<p>Reads the element at an index, counted from the bottom, or from the top when negative, as <code>at</code> of an array does. Returns <code>undefined</code> where there is no element.</p>"
     },
     "usage": {
       "pushingAndPopping": {

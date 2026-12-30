@@ -13,10 +13,9 @@ export const COMMON_API: ApiPackage = {
       name: 'Stack',
       kind: 'class',
       signature: `class Stack<T = unknown> {
-  readonly [index: number]: T;
-  constructor();
   get length(): number;
   get values(): T[];
+  at(index: number): T | undefined;
   pop(): T | undefined;
   push(element: T): number;
 }`,
@@ -24,7 +23,8 @@ export const COMMON_API: ApiPackage = {
         { name: 'length', group: 'properties', signature: 'get length(): number' },
         { name: 'values', group: 'properties', signature: 'get values(): T[]' },
         { name: 'push', group: 'methods', signature: 'push(element: T): number' },
-        { name: 'pop', group: 'methods', signature: 'pop(): T | undefined' }
+        { name: 'pop', group: 'methods', signature: 'pop(): T | undefined' },
+        { name: 'at', group: 'methods', signature: 'at(index: number): T | undefined' }
       ],
       usage: [{ key: 'pushingAndPopping', snippets: [STACK] }]
     },

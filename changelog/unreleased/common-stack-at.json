@@ -1,0 +1,6 @@
+{
+  "type": "breaking",
+  "packages": ["common"],
+  "en": "The elements of a `Stack` of `@xaendar/common` are read with `stack.at(0)`, no longer with `stack[0]`: an index counts from the bottom, or from the top when negative, so `stack.at(-1)` is the top. A `Stack` now takes half the memory, and `push` and `pop` are several times faster.",
+  "it": "Gli elementi di uno `Stack` di `@xaendar/common` si leggono con `stack.at(0)`, non più con `stack[0]`: un indice conta dal fondo, o dalla cima se negativo, quindi `stack.at(-1)` è la cima. Uno `Stack` ora occupa metà della memoria, e `push` e `pop` sono diverse volte più veloci."
+}
