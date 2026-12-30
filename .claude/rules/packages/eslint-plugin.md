@@ -5,7 +5,7 @@ paths:
 
 # @xaendar/eslint-plugin
 
-ESLint rules for the TypeScript code of the applications. A mistake in a template is no rule: it goes in the compiler or in `language-core` (`getBindingDiagnostics`, `getTemplateLintWarnings`), which the build and the editor share.
+ESLint rules for the TypeScript code of the applications. A mistake in a template is no rule: it goes in the compiler or in `language-core` (`getBindingDiagnostics`, `getTemplateLintWarnings`), which the build and the editor share. It serves a project using `@xaendar/reactivity` alone too, so its peer `typescript` starts at 5.9.3, on which every rule reports the same, and ends where the one of typescript-eslint does.
 
 - One folder per rule (`rules/<name>`), listed in `plugin/plugin.ts`, all on in `configs.recommended`; a new one has its section, with the anchor of its name, in the page `tools/eslint` of the site, the `url` of the rule.
 - A signal is recognized by its shape (`isSignalType`: callable, with `get`), never by the name of a type; the functions tracking what they read by their import from `@xaendar/*` (`TRACKING_FUNCTIONS` of `utils/reactive-functions`: a new one of a package goes there), `effect()` of an owner by the class or the type declaring it.
