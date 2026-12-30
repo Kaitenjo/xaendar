@@ -13,9 +13,28 @@ import { getConstituents, unwrap } from '../../utils/signal-types/signal-types.u
 const SAFE_TYPES = /^(?:bigint|boolean|false|number|SafeHtml|true|TrustedHTML|-?[\d.]+)$/;
 
 /**
- * What the name of a function giving clean HTML says: `sanitizeHtml`, `DOMPurify.sanitize`, `escapeHtml`.
+ * The name of what is called, with the object in front for the functions of the platform escaping a text for something else
+ * (`CSS.escape`, `RegExp.escape`).
  */
-const SANITIZER = /(?:sanitize|escape)\w*$/i;
+const CALLED_NAME = /(?:\b(?:CSS|RegExp)\.)?[\w$]*$/;
+
+/**
+ * Where a word of a name ends: `escapeHTMLText`, `escape_html`.
+ */
+const WORD_END = /[^A-Za-z]+|(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])/;
+
+/**
+ * The words of a name telling that a function cleans a text for something that is not HTML: `escapeRegExp`, `sanitizeUrl`,
+ * `sanitizeFileName`.
+ */
+const OTHER_TEXTS: ReadonlySet<string> = new Set([
+  'css', 'csv', 'file', 'filename', 'json', 'markdown', 'path', 'reg', 'regex', 'regexp', 'selector', 'shell', 'sql', 'uri', 'url'
+]);
+
+/**
+ * The words turning the one after them into its opposite: `unEscapeHtml`, `skipSanitize`, `noEscape`.
+ */
+const NEGATIONS: ReadonlySet<string | undefined> = new Set(['bypass', 'no', 'non', 'not', 'skip', 'un', 'without']);
 
 /**
  * Reports HTML the page is given as it is, written by nobody knows whom: `innerHTML` and the like, and `trustHtml`, given
@@ -74,7 +93,7 @@ function isSafe(node: TSESTree.Node, services: RuleServices): boolean {
     case AST_NODE_TYPES.ConditionalExpression:
       return isSafe(value.consequent, services) && isSafe(value.alternate, services);
     case AST_NODE_TYPES.CallExpression:
-      if (SANITIZER.test(services.sourceCode.getText(value.callee))) {
+      if (isSanitizer(services.sourceCode.getText(value.callee))) {
         return true;
       }
 
@@ -89,4 +108,16 @@ function isSafe(node: TSESTree.Node, services: RuleServices): boolean {
 
   const { program } = services.types;
   return getConstituents(services.types.getTypeAtLocation(value)).every(type => SAFE_TYPES.test(program.getTypeChecker().typeToString(type)));
+}
+
+/**
+ * Tells whether the name of a function says that it gives clean HTML: `sanitizeHtml`, `DOMPurify.sanitize`, `htmlEscape`.
+ *
+ * @param callee - The code of what is called.
+ * @returns `false` also for the names saying the opposite (`unescapeHtml`), and for the ones cleaning something else.
+ */
+function isSanitizer(callee: string): boolean {
+  const words = CALLED_NAME.exec(callee)![0].split(WORD_END).map(word => word.toLowerCase());
+  const index = words.findIndex(word => word.startsWith('sanitize') || word.startsWith('escape'));
+  return index !== -1 && !NEGATIONS.has(words[index - 1]) && (words.includes('html') || !words.some(word => OTHER_TEXTS.has(word)));
 }

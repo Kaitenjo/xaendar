@@ -26,6 +26,20 @@ describe('no-unsafe-html', () => {
     expect(report('declare const html: string; const body = document.body; ' + code)).toEqual(reported);
   });
 
+  it.each([
+    'sanitizeRichText', 'escapeHtml', 'escapeHTML', 'htmlEscape', 'HTMLEscape', 'escape_html', '_escape', 'lib.escape', 'lib.sanitize', 'sanitizeHtmlFile'
+  ])('takes %s for a function cleaning the text', name => {
+    expect(report(`declare const html: string, lib: any, ${name.replace('lib.', '')}: any; document.body.innerHTML = ${name}(html);`)).toEqual([]);
+  });
+
+  it.each([
+    'unescapeHtml', 'htmlUnescape', 'unEscapeHtml', 'un_escape', 'lib.unescape', 'unsanitized', 'noEscape', 'skipSanitizer', 'not_sanitized', 'escapeMarkdown', 'escapeRegExp', 'escapeStringRegexp', 'sanitizeUrl', 'sanitizeURL',
+    'sanitizeFileName', 'sanitizeFilename', 'CSS.escape', 'window.CSS.escape', 'lib.escape.undo'
+  ])('does not take %s for a function cleaning the text', name => {
+    const declared = /^(?:lib|CSS|window)/.test(name) ? '' : `, ${name}: any`;
+    expect(report(`declare const html: string, lib: any${declared}; document.body.innerHTML = ${name}(html);`)).toEqual([`${name}(html)`]);
+  });
+
   it.each<[code: string, reported: readonly string[]]>([
     ['body.innerHTML = \'\';', []],
     ['const row = \'<b>\' as string; body.innerHTML = `${row}${count}` + row;', []],
