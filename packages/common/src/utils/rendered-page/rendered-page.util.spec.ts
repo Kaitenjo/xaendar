@@ -267,6 +267,26 @@ describe('streamPageTemplate()', () => {
     expect(await readAll(streamPageTemplate('<title>x</title><!--xd-ssr-->', '<!--xd-ssr-->', page(['one'])))).toEqual(['<title>Page</title><x-page>$&</x-page>', 'one', '']);
   });
 
+  it('finds the end of the body whatever letters the template holds, one whose lowercase is longer included', async () => {
+    const template = '<html><head><title>x</title><meta name="description" content="İstanbul İletişim"><script type="module" src="/a.js"></script></head><body><!--xd-ssr--></body></html>';
+    expect(await readAll(streamPageTemplate(template, '<!--xd-ssr-->', page(['one'])))).toEqual([
+      '<html><head><title>Page</title><meta name="description" content="İstanbul İletişim"><link rel="modulepreload" href="/a.js"></head><body><x-page>$&</x-page><script async type="module" src="/a.js"></script>',
+      'one',
+      '</body></html>'
+    ]);
+  });
+
+  it('never takes for the end of the body the one a script or a comment holds, and leaves in place what follows it', async () => {
+    const open = '<body><!--xd-ssr--><script>write("</body>")</script><!-- </body> -->';
+    expect(await readAll(streamPageTemplate(open, '<!--xd-ssr-->', page(['one'])))).toEqual([open.replace('<!--xd-ssr-->', () => '<x-page>$&</x-page>'), 'one', '']);
+    expect(await readAll(streamPageTemplate('<!--xd-ssr--></body>', '<!--xd-ssr-->', page(['one'])))).toEqual(['<x-page>$&</x-page>', 'one', '</body>']);
+    expect(await readAll(streamPageTemplate('<body><!--xd-ssr--></body><script type="module">a()</script><script type="module" src="/b.js"></script></html>', '<!--xd-ssr-->', page(['one'])))).toEqual([
+      '<body><x-page>$&</x-page><script async type="module">a()</script><script async type="module" src="/b.js"></script>',
+      'one',
+      '</body><link rel="modulepreload" href="/b.js"></html>'
+    ]);
+  });
+
   it('writes the module scripts after the page as async, preloaded where they were, the ones with async or defer and the others left', async () => {
     const template = [
       '<head><title>x</title>',

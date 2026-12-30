@@ -179,6 +179,11 @@ type Edit = {
 const HEAD_END_TAG = /<\/head[\s/>]/iy;
 
 /**
+ * The end tag of the body, at the index it is looked for.
+ */
+const BODY_END_TAG = /<\/body[\s/>]/iy;
+
+/**
  * Gives the page a server entry renders, from its result: a string is the HTML of a page answering 200.
  *
  * @param value - What `render(url)` gives: the page, or its HTML.
@@ -322,9 +327,7 @@ export function streamPageTemplate(template: string, outlet: string, page: Rende
     });
   }
 
-  const { document, scripts } = takeModuleScripts(template);
-  const bodyEnd = document.toLowerCase().lastIndexOf('</body');
-  const end = bodyEnd === -1 ? document.length : bodyEnd;
+  const { document, end, scripts } = takeModuleScripts(template);
   // Before the parts are locked by their reader: a page that cannot be written leaves them to the server, to cancel
   const start = `${fillPageTemplate(document.slice(0, end), outlet, page)}${scripts}`;
   const reader = stream.getReader();
@@ -344,13 +347,17 @@ export function streamPageTemplate(template: string, outlet: string, page: Rende
  * already run as they load, and `defer`.
  *
  * @param template - The template.
- * @returns The template, each script giving its place to the preload of its URL, if it has one, and the scripts, `async`.
+ * @returns The template, each script giving its place to the preload of its URL, if it has one, the index of the end of
+ *   its body, and the scripts, `async`.
  */
-function takeModuleScripts(template: string): { readonly document: string, readonly scripts: string } {
+function takeModuleScripts(template: string): { readonly document: string, readonly end: number, readonly scripts: string } {
+  const elements = scanElements(template, { scripting: true });
+  const bodyEnd = findBodyEnd(template, elements);
   let document = '';
+  let bodyLength = -1;
   let scripts = '';
   let from = 0;
-  for (const { name, attributes, start, end, text } of scanElements(template, { scripting: true })) {
+  for (const { name, attributes, start, end, text } of elements) {
     if (name !== 'script' || attributes.get('type')?.value.trim().toLowerCase() !== 'module' || attributes.has('async') || attributes.has('defer')) {
       continue;
     }
@@ -360,12 +367,36 @@ function takeModuleScripts(template: string): { readonly document: string, reado
       ? `<link rel="modulepreload" href="${attributes.get('src')!.value.replaceAll('"', '&quot;')}"${PRELOAD_ATTRIBUTES.map(attribute => attributes.has(attribute) ? ` ${template.slice(attributes.get(attribute)!.start, attributes.get(attribute)!.end)}` : '').join('')}>`
       : '';
     const tag = start + '<script'.length;
+    if (bodyLength === -1 && start >= bodyEnd) {
+      bodyLength = document.length + bodyEnd - from;
+    }
+
     document += `${template.slice(from, start)}${preload}`;
     scripts += `<script async${template.slice(tag, close)}`;
     from = close;
   }
 
-  return { document: `${document}${template.slice(from)}`, scripts };
+  return { document: `${document}${template.slice(from)}`, end: bodyLength === -1 ? document.length + bodyEnd - from : bodyLength, scripts };
+}
+
+/**
+ * Finds the end of the body of a template: its last `</body>`, looked for between the elements only, as the one of the
+ * head (see {@link readHead}).
+ *
+ * @param template - The template.
+ * @param elements - Its elements.
+ * @returns The index of `</body>`, the length of the template without one.
+ */
+function findBodyEnd(template: string, elements: readonly ScannedElement[]): number {
+  for (let i = elements.length - 1; i >= -1; i--) {
+    const from = i === -1 ? 0 : elements[i].end + (elements[i].text?.length ?? 0);
+    const found = findEndTag(BODY_END_TAG, template, from, elements[i + 1]?.start ?? template.length);
+    if (found !== -1) {
+      return found;
+    }
+  }
+
+  return template.length;
 }
 
 /**
@@ -490,7 +521,7 @@ function readHead(template: string): { readonly head: readonly ScannedElement[],
   const elements = scanElements(template, { scripting: true });
   for (let i = 0; i < elements.length && elements[i].name !== 'body'; i++) {
     const { end, text } = elements[i];
-    const found = findHeadEnd(template, end + (text?.length ?? 0), elements[i + 1]?.start ?? template.length);
+    const found = findEndTag(HEAD_END_TAG, template, end + (text?.length ?? 0), elements[i + 1]?.start ?? template.length);
     if (found !== -1) {
       return { head: elements.slice(0, i + 1), end: found };
     }
@@ -501,14 +532,15 @@ function readHead(template: string): { readonly head: readonly ScannedElement[],
 }
 
 /**
- * Looks for the end tag of the head between two elements, where only text, comments and end tags lie.
+ * Looks for an end tag between two elements, where only text, comments and end tags lie.
  *
+ * @param tag - The end tag, sticky.
  * @param template - The template.
  * @param from - The index after an element and its text.
  * @param to - The index of the next element.
- * @returns The index of `</head>`, `-1` when there is none.
+ * @returns The index of the end tag, `-1` when there is none.
  */
-function findHeadEnd(template: string, from: number, to: number): number {
+function findEndTag(tag: RegExp, template: string, from: number, to: number): number {
   let index = from;
   while ((index = template.indexOf('<', index)) !== -1 && index < to) {
     if (template.startsWith('<!--', index)) {
@@ -521,8 +553,8 @@ function findHeadEnd(template: string, from: number, to: number): number {
       continue;
     }
 
-    HEAD_END_TAG.lastIndex = index;
-    if (HEAD_END_TAG.test(template)) {
+    tag.lastIndex = index;
+    if (tag.test(template)) {
       return index;
     }
 
