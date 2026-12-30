@@ -70,37 +70,18 @@ export class TemplateRegistry {
    * @param componentPath - The absolute path of the component file.
    */
   public async index(componentPath: string): Promise<void> {
+    const templates = await readTemplates(componentPath);
+    // Replaced at once: a template asked for meanwhile finds what was known, and a file indexed twice together is held once
     this.remove(componentPath);
-
-    const text = readDocument(componentPath);
-    if (text === undefined) {
+    if (!templates) {
       return;
     }
 
-    let metadatas: Awaited<ReturnType<typeof extractComponentsMetadataFromSourceFile>>;
-    try {
-      metadatas = await extractComponentsMetadataFromSourceFile(createSourceFile(componentPath, text, ScriptTarget.Latest, true));
-    } catch {
-      // A component whose metadata cannot be extracted is reported by its templates when it is fixed
-      return;
+    for (const [templateKey, classNames] of templates) {
+      getOrInsertComputed(this._components, templateKey, () => new Map()).set(componentPath, classNames);
     }
 
-    const templates = new Set<string>();
-    if (metadatas?.size) {
-      for (const [className, { templateUrl }] of metadatas) {
-        // A customized built-in element without a template has none to index
-        if (!templateUrl) {
-          continue;
-        }
-
-        const templateKey = normalizeFileName(resolve(dirname(componentPath), templateUrl));
-        const components = getOrInsertComputed(this._components, templateKey, () => new Map());
-        getOrInsertComputed(components, componentPath, () => []).push(className);
-        templates.add(templateKey);
-      }
-    }
-
-    this._templates.set(normalizeFileName(componentPath), templates);
+    this._templates.set(normalizeFileName(componentPath), new Set(templates.keys()));
   }
 
   /**
@@ -137,4 +118,37 @@ export class TemplateRegistry {
   public resolve(templatePath: string): ReadonlyMap<string, readonly string[]> | undefined {
     return this._components.get(normalizeFileName(templatePath));
   }
+}
+
+/**
+ * Reads the templates of the components a file declares.
+ *
+ * @param componentPath - The absolute path of the component file.
+ * @returns The names of the classes using each template, by its normalized path, `undefined` for a file that cannot be read
+ *   or whose metadata cannot be extracted: its templates report it when it is fixed.
+ */
+async function readTemplates(componentPath: string): Promise<Map<string, string[]> | undefined> {
+  const text = readDocument(componentPath);
+  if (text === undefined) {
+    return undefined;
+  }
+
+  let metadatas: Awaited<ReturnType<typeof extractComponentsMetadataFromSourceFile>>;
+  try {
+    metadatas = await extractComponentsMetadataFromSourceFile(createSourceFile(componentPath, text, ScriptTarget.Latest, true));
+  } catch {
+    return undefined;
+  }
+
+  const templates = new Map<string, string[]>();
+  if (metadatas?.size) {
+    for (const [className, { templateUrl }] of metadatas) {
+      // A customized built-in element without a template has none to index
+      if (templateUrl) {
+        getOrInsertComputed(templates, normalizeFileName(resolve(dirname(componentPath), templateUrl)), () => []).push(className);
+      }
+    }
+  }
+
+  return templates;
 }

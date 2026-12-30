@@ -79,6 +79,17 @@ describe('TemplateRegistry', () => {
     expect(classesOf(registry, path('src/shared/card.xd.component.html'))).toEqual({ '/src/shared/card.xd.component.ts': ['Card'] });
   });
 
+  it('holds once a component indexed twice at the same time, keeping what it knew until it is read', async () => {
+    const registry = new TemplateRegistry();
+    await registry.build([root]);
+
+    const indexing = [registry.index(path('src/app/app.xd.component.ts')), registry.index(path('src/app/app.xd.component.ts'))];
+    expect(classesOf(registry, path('src/app/app.xd.component.html'))?.['/src/app/app.xd.component.ts']).toEqual(['App']);
+    await Promise.all(indexing);
+
+    expect(classesOf(registry, path('src/app/app.xd.component.html'))?.['/src/app/app.xd.component.ts']).toEqual(['App']);
+  });
+
   it('removes a deleted component, and indexes nothing for a file that cannot be read or whose metadata cannot be extracted', async () => {
     const registry = new TemplateRegistry();
     await registry.build([root]);

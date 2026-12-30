@@ -368,16 +368,50 @@ describe('XaendarLanguageServer', () => {
     });
   });
 
-  it('looks for the components of a template next to it when the client watches no file, which reports none created', async () => {
-    const document = template();
-    const { server } = setup(document);
-    const result = analysisOf(document.getText());
-    vi.mocked(analyzeTemplate).mockResolvedValue(result);
-    registry.resolve.mockReturnValueOnce(undefined);
+  describe('the components of a template for a client that watches no file, which reports none created or changed', () => {
+    it('reads again the ones known, whose classes may have been renamed on disk', async () => {
+      const document = template();
+      const { server } = setup(document);
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+      const renamed = new Map([[pathOf(COMPONENT_URI), ['Renamed']]]);
+      registry.index.mockImplementationOnce(async () => registry.resolve.mockReturnValue(renamed));
 
-    expect(await server.validate(TEMPLATE_URI)).toBe(result);
-    expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(dirname(pathOf(TEMPLATE_URI)), false);
-    expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), components, undefined);
+      await server.validate(TEMPLATE_URI);
+
+      expect(registry.index).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI));
+      expect(registry.indexFolder).not.toHaveBeenCalled();
+      expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), renamed, undefined);
+    });
+
+    it('looks for them next to it when none is known, or left once read again', async () => {
+      const document = template();
+      const { server } = setup(document);
+      const result = analysisOf(document.getText());
+      vi.mocked(analyzeTemplate).mockResolvedValue(result);
+      registry.resolve.mockReturnValueOnce(undefined).mockReturnValueOnce(undefined);
+
+      expect(await server.validate(TEMPLATE_URI)).toBe(result);
+      expect(registry.index).not.toHaveBeenCalled();
+      expect(registry.indexFolder).toHaveBeenCalledExactlyOnceWith(dirname(pathOf(TEMPLATE_URI)), false);
+      expect(analyzeTemplate).toHaveBeenCalledWith(pathOf(TEMPLATE_URI), document.getText(), components, undefined);
+
+      registry.resolve.mockReturnValueOnce(components).mockReturnValueOnce(undefined);
+      await server.validate(TEMPLATE_URI);
+      expect(registry.index).toHaveBeenCalledExactlyOnceWith(pathOf(COMPONENT_URI));
+      expect(registry.indexFolder).toHaveBeenCalledTimes(2);
+    });
+
+    it('leaves the index alone when the client watches the files', async () => {
+      const document = template();
+      const { server } = setup(document);
+      server.onInitialize({ workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true } } } } as never);
+      vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
+
+      await server.validate(TEMPLATE_URI);
+
+      expect(registry.index).not.toHaveBeenCalled();
+      expect(registry.indexFolder).not.toHaveBeenCalled();
+    });
   });
 
   describe('document changes', () => {
@@ -410,7 +444,7 @@ describe('XaendarLanguageServer', () => {
 
       expect(setDocumentOverlay).toHaveBeenCalledWith(pathOf('file:///src/base.ts'), 'export class Base {}');
       expect(invalidateTemplateMetadata).toHaveBeenCalledWith(pathOf('file:///src/base.ts'));
-      expect(registry.index).not.toHaveBeenCalled();
+      expect(registry.index).not.toHaveBeenCalledWith(pathOf('file:///src/base.ts'));
       expect(vi.mocked(analyzeTemplate).mock.calls.map(([templatePath]) => templatePath)).toEqual([pathOf(TEMPLATE_URI)]);
     });
 

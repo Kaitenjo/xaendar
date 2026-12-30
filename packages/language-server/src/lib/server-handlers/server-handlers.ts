@@ -144,8 +144,8 @@ export class XaendarLanguageServer {
    */
   private _watchesRelativePatterns = false;
   /**
-   * Whether the client watches the files the server asks for: without it the components of a template are looked for
-   * next to it when the index has none.
+   * Whether the client watches the files the server asks for: without it the components of a template are read again each
+   * time it is validated (see {@link _indexComponentsOf}).
    */
   private _watchesFiles = false;
   /**
@@ -629,13 +629,11 @@ export class XaendarLanguageServer {
     this._validations.cancel(uri);
     const document = this._documents.get(uri);
     const templatePath = fromUri(uri);
-    let components = this._registry.resolve(templatePath);
-    if (document && !components && !this._watchesFiles) {
-      // The client reports neither the component files created nor the ones changed on disk
-      await this._registry.indexFolder(dirname(templatePath), false);
-      components = this._registry.resolve(templatePath);
+    if (document && !this._watchesFiles) {
+      await this._indexComponentsOf(templatePath);
     }
 
+    const components = this._registry.resolve(templatePath);
     if (!document || !components) {
       await this._connection.sendDiagnostics({ uri, diagnostics: [] });
       return undefined;
@@ -706,6 +704,23 @@ export class XaendarLanguageServer {
     const document = this._documents.get(uri);
     if (document) {
       await this._connection.sendDiagnostics({ uri, version: document.version, diagnostics: this._tokens.getDiagnostics(document) });
+    }
+  }
+
+  /**
+   * Indexes the components of a template again, for a client that reports neither the component files created nor the ones
+   * changed on disk: the files known to use it, whose classes may have been renamed, and, when none is left, the ones
+   * next to it.
+   *
+   * @param templatePath - The path of the template.
+   */
+  private async _indexComponentsOf(templatePath: string): Promise<void> {
+    for (const componentFile of [...this._registry.resolve(templatePath)?.keys() ?? []]) {
+      await this._registry.index(componentFile);
+    }
+
+    if (!this._registry.resolve(templatePath)) {
+      await this._registry.indexFolder(dirname(templatePath), false);
     }
   }
 

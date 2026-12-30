@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "claude-plugin",
+    "language-server"
+  ],
+  "en": "In the Claude plugin, a template whose component class or file was renamed is checked against the new one at its next change, instead of showing an error about the old name until the server started again.",
+  "it": "Nel plugin di Claude, un template la cui classe o il cui file componente è stato rinominato viene controllato con quello nuovo alla modifica successiva, invece di mostrare un errore sul vecchio nome finché il server non ripartiva."
+}
