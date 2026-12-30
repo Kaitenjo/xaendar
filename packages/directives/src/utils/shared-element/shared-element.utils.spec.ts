@@ -59,6 +59,19 @@ describe('exposeSharedElement', () => {
     expect(document.adoptedStyleSheets).toEqual([own, sheet]);
   });
 
+  it('adopts the same stylesheet in every shadow root around the element, kept among the ones of the component', () => {
+    const { element, hosts } = render(3);
+    const own = new CSSStyleSheet();
+    hosts[1].shadowRoot!.adoptedStyleSheets = [own];
+
+    exposeSharedElement(element);
+    exposeSharedElement(element);
+
+    const [sheet] = document.adoptedStyleSheets;
+    expect(hosts.map(host => host.shadowRoot!.adoptedStyleSheets)).toEqual([[sheet], [own, sheet], [sheet]]);
+    expect(hosts[0].shadowRoot!.adoptedStyleSheets[0]).toBe(sheet);
+  });
+
   it('exports the part from every shadow root around the element but the one the document reaches', () => {
     const { element, hosts } = render(3);
 

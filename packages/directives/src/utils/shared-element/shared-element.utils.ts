@@ -41,22 +41,20 @@ export function hasSharedName(name: string | number | null | undefined): name is
 }
 
 /**
- * Lets the document name an element (see {@link sheet}): adopts the stylesheet, and exports the part of the shared
- * elements from every shadow root around it, keeping the parts its host exports already. The export stays once the
- * element is gone: it is the same for all of them, and selects nothing else.
+ * Lets the document name an element (see {@link sheet}): adopts the stylesheet, in the document and in every shadow root
+ * around the element, and exports the part of the shared elements from those shadow roots, keeping the parts its host
+ * exports already. The stylesheet and the export stay once the element is gone: they are the same for all of them, and
+ * select nothing else.
  *
  * @param element - The element, in the document.
  */
 export function exposeSharedElement(element: Element): void {
-  const { ownerDocument } = element;
-  sheet ??= createSheet();
-  // Read again each time: the application may replace the stylesheets of the document
-  if (!ownerDocument.adoptedStyleSheets.includes(sheet)) {
-    ownerDocument.adoptedStyleSheets = ownerDocument.adoptedStyleSheets.concat(sheet);
-  }
-
+  adoptSheet(element.ownerDocument);
   let root = element.getRootNode();
   while (root instanceof ShadowRoot) {
+    // For Firefox alone, which does not take for a transition the name the document gives through more than one shadow
+    // root, though the computed style has it. The others read the one of the document
+    adoptSheet(root);
     const { host } = root;
     root = host.getRootNode();
     // The host in the document exports nothing: ::part() reaches its shadow root
@@ -74,6 +72,19 @@ export function exposeSharedElement(element: Element): void {
  */
 export function forgetSharedName(element: HTMLElement): void {
   element.style.removeProperty(NAME_PROPERTY);
+}
+
+/**
+ * Adds the stylesheet of the shared elements to the ones a document or a shadow root adopts, read again each time: the
+ * application may replace them.
+ *
+ * @param root - The document or the shadow root.
+ */
+function adoptSheet(root: DocumentOrShadowRoot): void {
+  sheet ??= createSheet();
+  if (!root.adoptedStyleSheets.includes(sheet)) {
+    root.adoptedStyleSheets = root.adoptedStyleSheets.concat(sheet);
+  }
 }
 
 /**
