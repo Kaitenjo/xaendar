@@ -211,28 +211,71 @@ describe('Overlay', () => {
     expect(box.hidden).toBe(true);
   });
 
-  it('lets the user choose an element, whose click the application does not see', () => {
-    const element = document.body.appendChild(document.createElement('p'));
-    const clicked = vi.fn();
-    element.addEventListener('click', clicked);
-    element.addEventListener('pointerdown', clicked);
-    const fire = (target: Element, type: string) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true }));
+  describe('choosing an element', () => {
+    const fire = (target: Element, type: string, init: MouseEventInit = {}) => target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true, ...init }));
+    const seen = vi.fn();
+    let element: HTMLElement;
+    let disabled: HTMLElement;
 
-    overlay.pick(true);
-    fire(element, 'pointermove');
-    expect(box.textContent).toContain('<p>');
-    fire(button, 'pointermove');
-    expect(box.hidden).toBe(true);
-    fire(button, 'pointerdown');
-    overlay.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(listener.select).not.toHaveBeenCalled();
+    beforeEach(() => {
+      element = document.body.appendChild(document.createElement('p'));
+      const fieldset = document.body.appendChild(document.createElement('fieldset'));
+      fieldset.disabled = true;
+      disabled = fieldset.appendChild(document.createElement('a'));
+      for (const type of ['pointerdown', 'pointerup', 'click']) {
+        element.addEventListener(type, () => seen(type));
+        disabled.addEventListener(type, () => seen(type));
+      }
 
-    fire(element, 'pointerdown');
-    fire(element, 'click');
-    expect(listener.select).toHaveBeenCalledExactlyOnceWith(element);
-    expect(clicked).not.toHaveBeenCalled();
-    fire(element, 'click');
-    expect(clicked).toHaveBeenCalledOnce();
+      overlay.pick(true);
+    });
+
+    it('chooses the element clicked, the application seeing nothing of the press', () => {
+      fire(element, 'pointermove');
+      expect(box.textContent).toContain('<p>');
+      fire(element, 'pointerdown');
+      // A scrollbar released ends here, with no click
+      fire(element, 'pointerup');
+      expect(listener.select).not.toHaveBeenCalled();
+      fire(element, 'click', { detail: 1 });
+      expect(listener.select).toHaveBeenCalledExactlyOnceWith(element);
+      expect([box.hidden, seen.mock.calls]).toEqual([true, []]);
+
+      fire(element, 'click', { detail: 1 });
+      expect(seen).toHaveBeenCalledOnce();
+      expect(listener.select).toHaveBeenCalledOnce();
+    });
+
+    it('chooses what is disabled once the main button is released on it, as it may receive no click', () => {
+      fire(disabled, 'pointerdown');
+      fire(disabled, 'pointerup', { button: 2 });
+      expect(listener.select).not.toHaveBeenCalled();
+      fire(disabled, 'pointerup');
+      expect(listener.select).toHaveBeenCalledExactlyOnceWith(disabled);
+      expect(seen).not.toHaveBeenCalled();
+
+      fire(element, 'pointerdown');
+      fire(element, 'click', { detail: 1 });
+      expect(seen.mock.calls).toEqual([['pointerdown'], ['click']]);
+    });
+
+    it('hides from the application the click following that release, and no other', () => {
+      fire(disabled, 'pointerup');
+      disabled.click();
+      expect(seen).toHaveBeenCalledOnce();
+      fire(disabled, 'click', { detail: 1 });
+      expect(seen).toHaveBeenCalledOnce();
+      fire(disabled, 'click', { detail: 1 });
+      expect(seen).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not choose the devtools', () => {
+      fire(button, 'pointermove');
+      expect(box.hidden).toBe(true);
+      fire(button, 'pointerdown');
+      overlay.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(listener.select).not.toHaveBeenCalled();
+    });
   });
 
   it('stops the choice with Escape, telling the panels', () => {

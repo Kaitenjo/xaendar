@@ -194,18 +194,28 @@ export class Overlay implements AgentHost {
     const options = { capture: true, signal };
     addEventListener('pointermove', event => this.highlight(chosen(event)), options);
     // The application does not see the press either: a button acting on it would run
-    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup'] as const) {
-      addEventListener(type, event => chosen(event) && stop(event), options);
+    for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'] as const) {
+      addEventListener(type, event => {
+        const element = chosen(event);
+        if (!element) {
+          return;
+        }
+
+        stop(event);
+        // A disabled control receives no click: the release of the main button chooses it, and only it, as the release of
+        // a scrollbar is told on the element scrolled
+        const released = type === 'pointerup' && !(event as PointerEvent).button && event.composedPath().some(target => target instanceof Element && target.matches(':disabled'));
+        if (released || type === 'click') {
+          this._endPick();
+          this._listener.select(element);
+        }
+
+        if (released) {
+          stopNextClick(stop);
+        }
+      }, options);
     }
 
-    addEventListener('click', event => {
-      const element = chosen(event);
-      if (element) {
-        stop(event);
-        this._endPick();
-        this._listener.select(element);
-      }
-    }, options);
     addEventListener('keydown', event => {
       if (event.key === 'Escape') {
         stop(event);
@@ -305,6 +315,25 @@ export class Overlay implements AgentHost {
   private _setHeight(height: number): void {
     this._panel.style.height = `${Math.max(MIN_HEIGHT, Math.min(height, innerHeight - 40))}px`;
   }
+}
+
+/**
+ * Stops the click that follows the release of the pointer on what is disabled, if any comes: a link in a disabled
+ * fieldset receives one, a button does not. Up to the next press, without the clicks of the keyboard and of `click()`,
+ * which count no press.
+ *
+ * @param stop - Stops an event.
+ */
+function stopNextClick(stop: (event: Event) => void): void {
+  const waiting = new AbortController();
+  const options = { capture: true, signal: waiting.signal };
+  addEventListener('click', event => {
+    if (event.detail) {
+      waiting.abort();
+      stop(event);
+    }
+  }, options);
+  addEventListener('pointerdown', () => waiting.abort(), options);
 }
 
 /**
