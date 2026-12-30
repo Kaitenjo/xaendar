@@ -43,11 +43,11 @@
   },
   "HttpError": {
     "summary": "What a request answered with a status out of 200-299 throws.",
-    "description": "<p>The error of an <code>httpResource</code>, of <code>HttpClient.json()</code> and of <code>HttpClient.text()</code>, its message <code>HTTP 404 Not Found for &lt;url&gt;</code>. <code>error instanceof HttpError</code> tells it from a network error, and its <code>response</code> holds the body the server answered with, not read.</p>",
+    "description": "<p>The error of an <code>httpResource</code>, of <code>HttpClient.json()</code> and of <code>HttpClient.text()</code>, its message <code>HTTP 404 Not Found for /api/users/7</code>: the path alone, since a page rendered on the server shows its message to everyone, and the address <a href=\"/en/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a> gives is of your network. <code>error instanceof HttpError</code> tells it from a network error, and its <code>response</code> holds the body the server answered with, not read.</p>",
     "members": {
       "status": "<p>The status of the response.</p>",
       "statusText": "<p>The text of the status, empty in HTTP/2.</p>",
-      "url": "<p>The URL of the response, redirections followed.</p>",
+      "url": "<p>The whole URL of the response, redirections followed: for a log, not for the page, as on the server it holds the address the API is reached by.</p>",
       "response": "<p>The response, whose body tells more: <code>await error.response.json()</code>.</p>"
     }
   },

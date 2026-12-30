@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { HttpError } from './http-error.model';
 
 describe('HttpError', () => {
-  it('holds the status and the response, named in its message', () => {
+  it('holds the status and the response, its message naming the path alone', () => {
     const response = new Response('missing', { status: 404, statusText: 'Not Found' });
-    Object.defineProperty(response, 'url', { value: 'https://api.example.com/users/7' });
+    Object.defineProperty(response, 'url', { value: 'http://10.0.3.17:8080/users/7?token=secret' });
     const error = new HttpError(response);
     expect(error).toBeInstanceOf(Error);
-    expect(error).toMatchObject({ name: 'HttpError', status: 404, statusText: 'Not Found', url: 'https://api.example.com/users/7', response });
-    expect(error.message).toBe('HTTP 404 Not Found for https://api.example.com/users/7');
+    expect(error).toMatchObject({ name: 'HttpError', status: 404, statusText: 'Not Found', url: 'http://10.0.3.17:8080/users/7?token=secret', response });
+    expect(error.message).toBe('HTTP 404 Not Found for /users/7');
   });
 
   it('leaves out of its message what the response does not give', () => {

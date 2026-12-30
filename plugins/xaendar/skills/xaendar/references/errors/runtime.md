@@ -206,7 +206,7 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** A route of the table given to `provideRouter`, or one nested in it, declares `providers` while the features do not hold `withRouteProviders()`. Thrown when the router starts, in the browser and on the server, in production too: the services of the route would otherwise be looked up in the root, one instance shared by every route and never disposed of.
 - **Fix:** Add the feature, with the same features in `main.ts` and the server entry: `provideRouter(routes, withGuards(), withRouteProviders())`; or move the services to the root or to the `@Provide` of the page.
 
-### `HttpError: HTTP 404 Not Found for https://example.com/api/users/7`
+### `HttpError: HTTP 404 Not Found for /api/users/7`
 
 - **Cause:** The response of a request of `httpResource`, `HttpClient.json` or `HttpClient.text` has a status out of 200-299 (an `HttpError` in `error()` of the resource, a rejection of the client).
 - **Fix:** Show it with `@error (error)` (`error instanceof HttpError && error.status === 404`), read the API's payload with `await error.response.json()`, or call `HttpClient.fetch`, which gives the response whatever its status.

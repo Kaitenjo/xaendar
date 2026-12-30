@@ -1,6 +1,12 @@
+import { describeStatus } from '../../utils/describe-status/describe-status.utils';
+
 /**
  * What a request answered with a status out of 200-299 throws (the error of an `httpResource`, of `HttpClient.json`):
- * its status, and the response, whose body tells more.
+ * its status, and the response, whose body tells more. Its message names the path of the URL alone.
+ *
+ * N.B. Deliberate: a template shows the message to whoever reads the page, which the server sends with the address it
+ * reaches the API by (`withServerOrigin`), a host of its network, and a query may hold what is of the visitor. `url` holds
+ * them for a log.
  *
  * @example
  * ```ts
@@ -17,7 +23,7 @@ export class HttpError extends Error {
    */
   public readonly statusText: string;
   /**
-   * The URL of the response, redirections followed.
+   * The URL of the response, redirections followed: on the server the address it reaches the API by, never to be shown.
    */
   public readonly url: string;
   /**
@@ -31,7 +37,7 @@ export class HttpError extends Error {
    * @param response - The response.
    */
   constructor(response: Response) {
-    super(`HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ''}${response.url ? ` for ${response.url}` : ''}`);
+    super(describeStatus(response, response.url && new URL(response.url).pathname));
     this.name = 'HttpError';
     this.status = response.status;
     this.statusText = response.statusText;

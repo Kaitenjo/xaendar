@@ -88,7 +88,7 @@ const error = this.user.error();
 if (error instanceof HttpError && error.status === 404) { … }
 ```
 
-What a status out of 200-299 throws (`httpResource`, `json`, `text`), message `HTTP 404 Not Found for <url>`. Its `response` body is not read: `await error.response.json()` gives the API's error payload. Angular's `HttpErrorResponse`.
+What a status out of 200-299 throws (`httpResource`, `json`, `text`), message `HTTP 404 Not Found for /api/users/7`: the path alone, fit for a page the server sends to everyone. `url` is the whole address (on the server the internal one of `withServerOrigin()`): for a log, never in a template. Its `response` body is not read: `await error.response.json()` gives the API's error payload. Angular's `HttpErrorResponse`.
 
 ### pathSegment (function)
 

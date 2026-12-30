@@ -11,8 +11,8 @@ const PAGE: ServerPage = { base: '/', signal: undefined, request: new Request('h
 /**
  * The error of an answer with a status.
  */
-function answered(status: number): HttpError {
-  return new HttpError(new Response(null, { status, statusText: 'Failed', headers: { 'Set-Cookie': 'session=1' } }));
+function answered(status: number, address = ''): HttpError {
+  return new HttpError(Object.defineProperties(new Response(null, { status, statusText: 'Failed', headers: { 'Set-Cookie': 'session=1' } }), { url: { value: address } }));
 }
 
 beforeEach(() => {
@@ -35,6 +35,13 @@ describe('reportFailure()', () => {
       ['%s', '@xaendar/http: GET api/users?q=a failed while the server rendered a page:', answered(503).message],
       ['%s', '@xaendar/http: GET api/users?q=a failed while the server rendered /products/1:', error]
     ]);
+  });
+
+  it('names the whole address that answered, which the message of the error leaves out', () => {
+    const error = answered(503, 'http://10.0.3.17:8080/api/users?q=a');
+    expect(error.message).toBe('HTTP 503 Failed for /api/users');
+    reportFailure(PAGE, REQUEST, error);
+    expect(console.error).toHaveBeenCalledWith('%s', '@xaendar/http: GET api/users?q=a failed while the server rendered /users:', 'HTTP 503 Failed for http://10.0.3.17:8080/api/users?q=a');
   });
 
   it('writes one line with the error whatever the URL holds, a placeholder of the console or a line break', () => {

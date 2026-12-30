@@ -43,11 +43,11 @@
   },
   "HttpError": {
     "summary": "Ciò che lancia una richiesta a cui è stato risposto con uno status fuori da 200-299.",
-    "description": "<p>L'errore di una <code>httpResource</code>, di <code>HttpClient.json()</code> e di <code>HttpClient.text()</code>, con il messaggio <code>HTTP 404 Not Found for &lt;url&gt;</code>. <code>error instanceof HttpError</code> lo distingue da un errore di rete, e la sua <code>response</code> contiene il body con cui ha risposto il server, non letto.</p>",
+    "description": "<p>L'errore di una <code>httpResource</code>, di <code>HttpClient.json()</code> e di <code>HttpClient.text()</code>, con il messaggio <code>HTTP 404 Not Found for /api/users/7</code>: solo il path, perché una pagina renderizzata sul server mostra il messaggio a tutti, e l'indirizzo dato da <a href=\"/it/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a> è della tua rete. <code>error instanceof HttpError</code> lo distingue da un errore di rete, e la sua <code>response</code> contiene il body con cui ha risposto il server, non letto.</p>",
     "members": {
       "status": "<p>Lo status della risposta.</p>",
       "statusText": "<p>Il testo dello status, vuoto in HTTP/2.</p>",
-      "url": "<p>L'URL della risposta, seguiti i redirect.</p>",
+      "url": "<p>L'URL intero della risposta, seguiti i redirect: per un log, non per la pagina, perché sul server contiene l'indirizzo con cui si raggiunge l'API.</p>",
       "response": "<p>La risposta, il cui body dice di più: <code>await error.response.json()</code>.</p>"
     }
   },
