@@ -8,7 +8,7 @@ import type { HostListenerEvent } from '../../types/host/host-listener-event.typ
 import type { HostListenerHandler } from '../../types/host/host-listener-handler.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
-import { _addHostMetadata, _bindHostListeners } from '../../utils/host-bindings/host-bindings.util';
+import { _addHostMetadata, _bindHostListeners, _identifyMember } from '../../utils/host-bindings/host-bindings.util';
 
 /**
  * The prefixes naming the target of a listener other than the host element: `window:resize`, `document:keydown`.
@@ -70,7 +70,7 @@ export function HostListener<const Name extends string, This extends EventHost =
       throw new Error(`@HostListener('${name}') cannot decorate the static method ${String(context.name)}`);
     }
 
-    const member = context.name;
+    const member = _identifyMember(context);
     _addHostMetadata(context.metadata, INTERNAL_HOST_LISTENERS, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && listensAlike(other, binding));
     context.metadata[INTERNAL_BIND_HOST_LISTENERS] = _bindHostListeners;
   };

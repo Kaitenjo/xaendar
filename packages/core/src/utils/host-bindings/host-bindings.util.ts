@@ -46,6 +46,18 @@ export function _addHostMetadata<Key extends typeof INTERNAL_HOST_ATTRIBUTES | t
 }
 
 /**
+ * Identifies the member a decorator of the host is applied to, so that a subclass decorating its override replaces the
+ * binding of its parent (see {@link _addHostMetadata}): by its name, or, private, by a symbol of its own. A private member
+ * overrides none, and two classes of a chain can have one of the same name each.
+ *
+ * @param context - The context of the member decorated.
+ * @returns What tells the member from the others of the chain.
+ */
+export function _identifyMember(context: ClassMemberDecoratorContext): string | symbol {
+  return context.private ? Symbol(String(context.name)) : context.name;
+}
+
+/**
  * Binds the host element of a web component or of a custom directive as its `@HostAttribute` and `@HostListener`
  * declare, through the functions these decorators keep in the metadata of the class: the attributes
  * ({@link _bindHostAttributes}), then the classes, the style and the parts ({@link _bindHostStyling}), then the listeners

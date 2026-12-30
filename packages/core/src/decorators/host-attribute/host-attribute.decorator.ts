@@ -4,7 +4,7 @@ import type { HostAttributeBinding } from '../../types/host/host-attribute-bindi
 import type { HostAttributeDecorator } from '../../types/host/host-attribute-decorator.type';
 import type { HostAttributeMemberContext } from '../../types/host/host-attribute-member-context.type';
 import type { HostAttributeValue } from '../../types/host/host-attribute-value.type';
-import { _addHostMetadata, _bindHostAttributes, _bindHostStyling } from '../../utils/host-bindings/host-bindings.util';
+import { _addHostMetadata, _bindHostAttributes, _bindHostStyling, _identifyMember } from '../../utils/host-bindings/host-bindings.util';
 import { SECURITY } from '../../utils/security/security.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
@@ -108,9 +108,9 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
     }
 
     checkMember(name, context);
-    const member = context.name;
+    const member = _identifyMember(context);
     if (DEV_MODE && context.metadata[INTERNAL_HOST_ATTRIBUTES]?.some(other => bindsAlike(other, binding) && other.member !== member)) {
-      throw new Error(`@HostAttribute('${name}') on ${String(member)} binds ${describe(binding)}, which another member binds already`);
+      throw new Error(`@HostAttribute('${name}') on ${String(context.name)} binds ${describe(binding)}, which another member binds already`);
     }
 
     _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
@@ -146,7 +146,7 @@ export function _reflectAttribute(name: string, context: HostAttributeMemberCont
  */
 function addAttribute(name: string, context: HostAttributeMemberContext, binding: Omit<HostAttributeBinding, 'member' | 'read'>): void {
   checkMember(name, context);
-  const member = context.name;
+  const member = _identifyMember(context);
   _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
   context.metadata[INTERNAL_BIND_HOST_ATTRIBUTES] = _bindHostAttributes;
 }

@@ -10,7 +10,7 @@ import { HostListener } from './host-listener.decorator';
  * `metadata`.
  */
 function decorate(name: string, options?: AddEventListenerOptions, metadata: DecoratorMetadataObject = {}, isStatic = false, member = 'handle'): WebComponentMetadata {
-  const context = { kind: 'method', name: member, static: isStatic, metadata, access: { get: (owner: Record<string, unknown>) => owner[member] } };
+  const context = { kind: 'method', name: member, private: member.startsWith('#'), static: isStatic, metadata, access: { get: (owner: Record<string, unknown>) => owner[member] } };
   (HostListener(name, options) as unknown as (value: unknown, context: unknown) => void)(() => undefined, context);
 
   return metadata as WebComponentMetadata;
@@ -69,6 +69,14 @@ describe('HostListener decorator', () => {
     expect(child[INTERNAL_HOST_LISTENERS]![0]).not.toBe(parent[INTERNAL_HOST_LISTENERS]![0]);
     expect(child[INTERNAL_HOST_LISTENERS]![1]).not.toBe(parent[INTERNAL_HOST_LISTENERS]![1]);
     expect(parent[INTERNAL_HOST_LISTENERS]).toHaveLength(2);
+  });
+
+  it('keeps the listener of its parent on a private method of the same name, which the one of the class does not override', () => {
+    const parent = decorate('keydown', undefined, {}, false, '#onKey');
+    const child = decorate('keydown', undefined, Object.create(parent), false, '#onKey');
+
+    expect(child[INTERNAL_HOST_LISTENERS]).toHaveLength(2);
+    expect(child[INTERNAL_HOST_LISTENERS]![0]).toBe(parent[INTERNAL_HOST_LISTENERS]![0]);
   });
 
   it('keeps the listener of its parent a class declares on another method, or with another event, target, key or options', () => {

@@ -26,8 +26,8 @@ export type HostAttributeBinding = {
    */
   readonly parse?: StyleParser,
   /**
-   * The name of the member decorated, which reads it: a subclass decorating its override alike replaces the binding of
-   * its parent, which would read the override too.
+   * What identifies the member decorated, its name or, private, a symbol of its own: a subclass decorating its override
+   * alike replaces the binding of its parent, which would read the override too.
    */
   readonly member: string | symbol,
   /**

@@ -17,7 +17,7 @@ vi.mock('../../utils/dev-mode/dev-mode.util', async importOriginal => ({ ...awai
  * Applies `@HostAttribute(name)` to a member, as the decorators of a class do, storing the binding in `metadata`.
  */
 function decorate(name: string, metadata: DecoratorMetadataObject = {}, member = 'value', isStatic = false): WebComponentMetadata {
-  const context = { kind: 'field', name: member, static: isStatic, metadata, access: { get: (owner: Record<string, unknown>) => owner[member] } };
+  const context = { kind: 'field', name: member, private: member.startsWith('#'), static: isStatic, metadata, access: { get: (owner: Record<string, unknown>) => owner[member] } };
   (HostAttribute(name) as unknown as (value: undefined, context: unknown) => void)(undefined, context);
 
   return metadata as WebComponentMetadata;
@@ -73,6 +73,15 @@ describe('HostAttribute decorator', () => {
     decorate('title', child);
 
     expect(child[INTERNAL_HOST_ATTRIBUTES]!.map(({ name, member }) => [name, member])).toEqual([['role', 'value'], ['role', 'other'], ['title', 'value']]);
+  });
+
+  it('tells a private member from the one of the same name of its parent, which it does not override', () => {
+    const parent = decorate('role', {}, '#value');
+    decorate('class.on', parent, '#on');
+    const child = decorate('role', Object.create(parent), '#value');
+
+    expect(child[INTERNAL_HOST_ATTRIBUTES]!.map(({ name }) => name)).toEqual(['role', 'on', 'role']);
+    expect(() => decorate('class.on', child, '#on')).toThrow('@HostAttribute(\'class.on\') on #on binds the class on, which another member binds already');
   });
 
   it('stores a part binding for a name starting with part., and the string of part without name', () => {
