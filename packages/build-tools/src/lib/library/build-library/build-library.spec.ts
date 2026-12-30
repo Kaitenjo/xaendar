@@ -91,6 +91,7 @@ import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { build } from 'vite';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
@@ -266,6 +267,20 @@ describe('buildLibrary()', () => {
     await expect(buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', ssr: true, xaendarVersion: '1.2.0' })).rejects.toThrow('server');
 
     expect(writeFile).toHaveBeenCalledExactlyOnceWith(`${OUT_DIR}/package.json`, '{"name":"@acme/ui"}\n', 'utf-8');
+  });
+
+  it('fails with the error of the author of the library alone, whether a check or a plugin of the build finds it', async () => {
+    const options = { name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' };
+    const imported = new XaendarPluginError('theme.css is imported by a module of @acme/ui');
+    vi.mocked(build).mockRejectedValueOnce(Object.assign(new Error('Build failed with 2 errors'), { errors: [new Error('other'), imported] }));
+
+    await expect(buildLibrary(options)).rejects.toBe(imported);
+    await expect(buildLibrary({ ...options, outDir: '.' })).rejects.toBeInstanceOf(XaendarPluginError);
+    await expect(buildLibrary({ ...options, name: '@acme/components' })).rejects.toBeInstanceOf(XaendarPluginError);
+
+    const failure = Object.assign(new Error('Build failed with 1 error'), { errors: [new Error('Unexpected token')] });
+    vi.mocked(build).mockRejectedValueOnce(failure);
+    await expect(buildLibrary(options)).rejects.toBe(failure);
   });
 
   it('checks its declarations before the builds empty the folder of the package, which a failure leaves as it is', async () => {

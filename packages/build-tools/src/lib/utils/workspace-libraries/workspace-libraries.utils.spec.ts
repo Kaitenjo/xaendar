@@ -2,6 +2,7 @@ import type { ComponentOrDirectiveMetadata, ImportedSymbol } from '@xaendar/comp
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { describe, expect, it } from 'vitest';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { resolvePosixPath, toPosixPath } from '../path/path.utils';
 import { findWorkspaceLibrary, getLibraryAliases, markClientOnly, resolveWorkspaceLibraries, withLibraryDependencies } from './workspace-libraries.utils';
 
@@ -61,7 +62,7 @@ describe('resolveWorkspaceLibraries()', () => {
   });
 
   it.each(['testing', '.', './', './testing/', './*', '../testing'])('throws on a secondary entry taking the path "%s", which is not one of the exports of a package', path => {
-    expect(() => resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui', entries: { [path]: 'src/testing/index.ts' } }], '/ws')).toThrow(`The secondary entry "${path}" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`);
+    expect(() => resolveWorkspaceLibraries([{ name: '@acme/ui', root: 'libraries/ui', entries: { [path]: 'src/testing/index.ts' } }], '/ws')).toThrow(new XaendarPluginError(`The secondary entry "${path}" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`));
   });
 
   it('names a library reached through a link by the folder it leads to, as Vite names the modules it reads', () => {

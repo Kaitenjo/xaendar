@@ -2,6 +2,7 @@ import { type DesignToken, listDesignTokens, readFileVariables } from '@xaendar/
 import { existsSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { preprocessCSS, resolveConfig } from 'vite';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { CustomElementsManifest } from '../../types/custom-elements-manifest/custom-elements-manifest.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
@@ -34,7 +35,7 @@ export async function readLibraryTokens({ name, root, tokens }: WorkspaceLibrary
 
   const missing = tokens.find(token => !existsSync(token));
   if (missing) {
-    throw new Error(`Cannot find ${missing}, which the tokens of the library ${name} list: write the path of a stylesheet from its folder, as src/tokens.css.`);
+    throw new XaendarPluginError(`Cannot find ${missing}, which the tokens of the library ${name} list: write the path of a stylesheet from its folder, as src/tokens.css.`);
   }
 
   // N.B. Deliberate: in production, as the build of the library after it, which finds the NODE_ENV Vite writes in the environment here
@@ -44,7 +45,7 @@ export async function readLibraryTokens({ name, root, tokens }: WorkspaceLibrary
   const { code } = await preprocessCSS(entry, `${root}/${LIBRARY_TOKENS}`, config);
   const file = Array.from(code.matchAll(RELATIVE_URL), ([, url]) => url).find(url => url !== undefined);
   if (file) {
-    throw new Error(`The tokens of the library ${name} read ${file}, a file its package does not hold: write its content in a data: URL, or an absolute URL.`);
+    throw new XaendarPluginError(`The tokens of the library ${name} read ${file}, a file its package does not hold: write its content in a data: URL, or an absolute URL.`);
   }
 
   const css = `${code.trim()}\n`;

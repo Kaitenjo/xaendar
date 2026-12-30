@@ -1,3 +1,4 @@
+import { XaendarPluginError } from '@xaendar/build-tools';
 import { describe, expect, it, vi } from 'vitest';
 import { handleCommandFailure } from './command-failure.utils';
 
@@ -31,6 +32,32 @@ describe('handleCommandFailure()', () => {
 
     expect(error).toHaveBeenCalledExactlyOnceWith(`✖  ${message}`);
     expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    error.mockRestore();
+    exit.mockRestore();
+  });
+
+  it('prints the message alone of an error of the project the user can fix', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+
+    handleCommandFailure(new XaendarPluginError('The secondary entry "testing" of @acme/ui is not a path of the exports of its package'));
+
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  The secondary entry "testing" of @acme/ui is not a path of the exports of its package');
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    error.mockRestore();
+    exit.mockRestore();
+  });
+
+  it.each(['config', 'configResolved'])('prints what a plugin refuses in its hook %s without the stack, never one of its defects', hook => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const refusal = { plugin: 'xaendar-design-tokens', hook };
+
+    handleCommandFailure(Object.assign(new Error('Cannot find src/tokens.css, which the design tokens list'), refusal));
+
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  [plugin xaendar-design-tokens] Cannot find src/tokens.css, which the design tokens list');
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(() => handleCommandFailure(Object.assign(new TypeError('list is not iterable'), refusal))).toThrow('list is not iterable');
     error.mockRestore();
     exit.mockRestore();
   });

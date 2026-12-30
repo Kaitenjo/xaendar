@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { type Bundle, createPrinter, isExportDeclaration, isImportDeclaration, isImportTypeNode, isLiteralTypeNode, isSourceFile, isStringLiteral, type Node, type Program, resolveModuleName, type SourceFile, sys, transform, type TransformationContext, type TransformerFactory, visitEachChild } from 'typescript';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { DeclarationsRewrite } from '../../types/declarations-rewrite.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { formatTypeDiagnostics } from '../../utils/type-check/type-check.utils';
@@ -23,7 +24,7 @@ const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 export function checkLibraryDeclarations(program: Program): void {
   const diagnostics = program.getOptionsDiagnostics().concat(program.getDeclarationDiagnostics());
   if (diagnostics.length) {
-    throw new Error(formatTypeDiagnostics(diagnostics));
+    throw new XaendarPluginError(formatTypeDiagnostics(diagnostics));
   }
 }
 
@@ -57,7 +58,7 @@ export function emitLibraryDeclarations(program: Program, base: string, xaendarP
   const transformer = createSpecifierTransformer(rewrite);
   const { diagnostics: emitted } = program.emit(undefined, undefined, undefined, true, { afterDeclarations: [transformer] });
   if (emitted.length) {
-    throw new Error(formatTypeDiagnostics(emitted));
+    throw new XaendarPluginError(formatTypeDiagnostics(emitted));
   }
 
   writeDeclarationFiles(rewrite, transformer);

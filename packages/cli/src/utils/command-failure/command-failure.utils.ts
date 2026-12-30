@@ -55,6 +55,16 @@ const STACK_FRAMES = /^ +at .*(?::\d+:\d+\)?|\((?:<anonymous>|index \d+)\))(?:\n
 const COMPILED_CONFIG = /(?:node_modules[\\/]\.vite-temp[\\/])?([^\\/\s]+)\.timestamp-\d+-[\da-f]+\.mjs/;
 
 /**
+ * Tells whether an error is one of the engine, which a mistake in the code of a plugin gives, not one the plugin throws.
+ *
+ * @param error - The error.
+ * @returns `true` for a `TypeError` or the like.
+ */
+function isDefect(error: unknown): boolean {
+  return error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError;
+}
+
+/**
  * Tells what a build failed for, as the bundler describes it: the plugin, the file and the code of each error, without the frames
  * of the bundler and of the plugins. A defect of a plugin (a `TypeError`, a `ReferenceError`…) keeps them: they alone tell where it is.
  *
@@ -69,8 +79,7 @@ function describeBuildFailure(error: Error & { readonly errors?: unknown }): str
   }
 
   const message = stripVTControlCharacters(error.message);
-  const defect = errors.some(cause => cause instanceof TypeError || cause instanceof ReferenceError || cause instanceof RangeError);
-  return (defect ? message : message.replace(STACK_FRAMES, '').replace(/^(?:Rolldown)?Error: /gm, '')).trimEnd();
+  return (errors.some(isDefect) ? message : message.replace(STACK_FRAMES, '').replace(/^(?:Rolldown)?Error: /gm, '')).trimEnd();
 }
 
 /**
@@ -90,6 +99,17 @@ function describeConfigFailure({ name, message, stack = '' }: Error): string | u
 }
 
 /**
+ * Tells what a plugin refuses in the configuration of the project before anything is built, such as a stylesheet of `tokens`
+ * that is missing. Vite writes the plugin and its hook on the error.
+ *
+ * @param error - What the command failed with.
+ * @returns The description, naming the plugin as the bundler does, `undefined` when the error comes from elsewhere or is a defect.
+ */
+function describeRefusedConfig(error: Error & { readonly plugin?: string, readonly hook?: string }): string | undefined {
+  return (error.hook === 'config' || error.hook === 'configResolved') && !isDefect(error) ? `[plugin ${error.plugin}] ${error.message}` : undefined;
+}
+
+/**
  * Tells what a command failed for, when its user can solve it: a failure of the file system, an error in the code or in the
  * configuration of the project, an address the server cannot listen on.
  *
@@ -101,12 +121,13 @@ function describeFailure(error: unknown): string | undefined {
     return undefined;
   }
 
-  // A port in use is an error of Vite with nothing but its message
-  if (isFileSystemFailure(error) || LISTEN_CALLS.has((error as NodeJS.ErrnoException).syscall) || /^Port \d+ is already in use$/.test(error.message)) {
+  // The error of the build tools for a project or a library that cannot be built as it is written, told by its name: its class
+  // would load them, Vite included, at the start of every command. A port in use is an error of Vite with nothing but its message
+  if (error.name === 'XaendarPluginError' || isFileSystemFailure(error) || LISTEN_CALLS.has((error as NodeJS.ErrnoException).syscall) || /^Port \d+ is already in use$/.test(error.message)) {
     return error.message;
   }
 
-  return describeBuildFailure(error) ?? describeConfigFailure(error);
+  return describeBuildFailure(error) ?? describeConfigFailure(error) ?? describeRefusedConfig(error);
 }
 
 /**

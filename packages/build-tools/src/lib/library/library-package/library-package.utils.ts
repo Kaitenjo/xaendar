@@ -2,6 +2,7 @@ import { type ComponentOrDirectiveMetadata, type ExtensionRegistry, type Library
 import { getComponentParts } from '@xaendar/language-core';
 import { posix } from 'node:path';
 import { type Program, resolveModuleName, sys } from 'typescript';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
@@ -55,7 +56,7 @@ export function createLibraryManifest(packageJson: LibraryPackageJson, analysis:
   }
 
   if (errors.length) {
-    throw new Error(errors.join('\n'));
+    throw new XaendarPluginError(errors.join('\n'));
   }
 
   return {

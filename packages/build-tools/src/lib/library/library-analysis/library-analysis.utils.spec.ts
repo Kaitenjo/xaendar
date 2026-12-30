@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from './library-analysis.utils';
@@ -162,7 +163,7 @@ describe('analyzeLibrary()', () => {
     const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'src/card/card.xd.component.ts': component('CardComponent', 'ui-card'), 'src/testing/index.ts': 'export {};\n' });
     const withEntries = Object.assign({}, library, { entries: { [path]: `${library.root}/src/testing/index.ts` } });
 
-    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(`The secondary entry ${path} of @acme/ui takes the path of the exports its package gives to ${owner}: choose another path.`);
+    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(new XaendarPluginError(`The secondary entry ${path} of @acme/ui takes the path of the exports its package gives to ${owner}: choose another path.`));
   });
 
   it('reserves the path ./angular only for the wrappers of a library writing them', async () => {
@@ -171,7 +172,7 @@ describe('analyzeLibrary()', () => {
     const written = Object.assign({}, own, { wrappers: ['angular'] });
 
     expect((await analyzeLibrary(own, createLibraryProgram(own, '/out'))).secondaryEntries).toHaveProperty(['./angular']);
-    await expect(analyzeLibrary(written, createLibraryProgram(written, '/out'))).rejects.toThrow('The secondary entry ./angular of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.');
+    await expect(analyzeLibrary(written, createLibraryProgram(written, '/out'))).rejects.toThrow(new XaendarPluginError('The secondary entry ./angular of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.'));
   });
 
   it('throws on a secondary entry whose module is missing or is not a file of the program', async () => {
@@ -179,7 +180,7 @@ describe('analyzeLibrary()', () => {
     const missing = `${library.root}/src/testing/index.ts`;
     const withEntries = Object.assign({}, library, { entries: { './testing': missing } });
 
-    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(`The module ${missing} of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`);
+    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(new XaendarPluginError(`The module ${missing} of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`));
   });
 
   it('throws on a secondary entry whose module is outside of the folder of the entry', async () => {
@@ -187,7 +188,7 @@ describe('analyzeLibrary()', () => {
     const outside = `${library.root}/testing/index.ts`;
     const withEntries = Object.assign({}, library, { entries: { './testing': outside } });
 
-    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(`The module ${outside} of the secondary entry ./testing of @acme/ui is outside of ${library.root}/src, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`);
+    await expect(analyzeLibrary(withEntries, createLibraryProgram(withEntries, '/out'))).rejects.toThrow(new XaendarPluginError(`The module ${outside} of the secondary entry ./testing of @acme/ui is outside of ${library.root}/src, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`));
   });
 
   it('throws on a secondary entry in the folder server of a library rendering on the server, where its build for the server goes', async () => {
@@ -197,7 +198,7 @@ describe('analyzeLibrary()', () => {
     const rendering = Object.assign({}, library, { ssr: true, entries });
     const browserOnly = Object.assign({}, library, { entries });
 
-    await expect(analyzeLibrary(rendering, createLibraryProgram(rendering, '/out'))).rejects.toThrow(`The module ${library.root}/src/server/index.ts of the secondary entry ./server of @acme/ui is in ${library.root}/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+    await expect(analyzeLibrary(rendering, createLibraryProgram(rendering, '/out'))).rejects.toThrow(new XaendarPluginError(`The module ${library.root}/src/server/index.ts of the secondary entry ./server of @acme/ui is in ${library.root}/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`));
     expect((await analyzeLibrary(browserOnly, createLibraryProgram(browserOnly, '/out'))).secondaryEntries).toEqual({ './server': { name: 'server/index', sideEffects: false } });
   });
 
@@ -232,7 +233,7 @@ describe('analyzeLibrary()', () => {
     const library = writeLibrary({ 'src/public-api.ts': 'export { render } from \'./server/render\';\n', 'src/server/render.ts': 'export function render(): void {}\n' });
     const rendering = Object.assign({}, library, { ssr: true });
 
-    await expect(analyzeLibrary(rendering, createLibraryProgram(rendering, '/out'))).rejects.toThrow(`${library.root}/src/server/render.ts, which @acme/ui exports render from, is in ${library.root}/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+    await expect(analyzeLibrary(rendering, createLibraryProgram(rendering, '/out'))).rejects.toThrow(new XaendarPluginError(`${library.root}/src/server/render.ts, which @acme/ui exports render from, is in ${library.root}/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`));
     expect((await analyzeLibrary(library, createLibraryProgram(library, '/out'))).reExports).toEqual(['server/render']);
   });
 
@@ -278,13 +279,13 @@ describe('analyzeLibrary()', () => {
     const library = writeLibrary({ 'src/public-api.ts': 'export {};\n' });
     const extensionless = Object.assign({}, library, { entry: `${library.root}/src/public-api` });
 
-    await expect(analyzeLibrary(extensionless, createLibraryProgram(extensionless, '/out'))).rejects.toThrow(`The entry ${library.root}/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`);
+    await expect(analyzeLibrary(extensionless, createLibraryProgram(extensionless, '/out'))).rejects.toThrow(new XaendarPluginError(`The entry ${library.root}/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`));
   });
 
   it('throws on a component declared outside of the folder of the entry', async () => {
     const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'other/card.xd.component.ts': component('CardComponent', 'ui-card') });
 
-    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(`${library.root}/other/card.xd.component.ts declares a component or a directive outside of ${library.root}/src, the folder of the entry of @acme/ui.`);
+    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(new XaendarPluginError(`${library.root}/other/card.xd.component.ts declares a component or a directive outside of ${library.root}/src, the folder of the entry of @acme/ui.`));
   });
 
   it('throws on a component declared in the folder server of a library rendering on the server, where its build for the server goes', async () => {
@@ -292,14 +293,14 @@ describe('analyzeLibrary()', () => {
     const library = Object.assign(writeLibrary(files), { ssr: true });
     const browserOnly = writeLibrary(files);
 
-    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(`${library.root}/src/server/card.xd.component.ts declares a component or a directive in ${library.root}/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`);
+    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(new XaendarPluginError(`${library.root}/src/server/card.xd.component.ts declares a component or a directive in ${library.root}/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`));
     expect((await analyzeLibrary(browserOnly, createLibraryProgram(browserOnly, '/out'))).entries).toHaveProperty('server/card.xd.component');
   });
 
   it('throws on a component declared in a module whose path the package gives to a file the build writes', async () => {
     const library = writeLibrary({ 'src/public-api.ts': 'export {};\n', 'src/elements.ts': component('CardComponent', 'ui-card') });
 
-    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(`${library.root}/src/elements.ts declares a component or a directive and takes the path ./elements of the exports the package of @acme/ui gives to a file the build writes: rename it.`);
+    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(new XaendarPluginError(`${library.root}/src/elements.ts declares a component or a directive and takes the path ./elements of the exports the package of @acme/ui gives to a file the build writes: rename it.`));
   });
 
   it('throws on a selector declared twice', async () => {
@@ -309,6 +310,6 @@ describe('analyzeLibrary()', () => {
       'src/tile.xd.component.ts': component('TileComponent', 'ui-card')
     });
 
-    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow('The selector "ui-card" of TileComponent is declared twice in @acme/ui.');
+    await expect(analyzeLibrary(library, createLibraryProgram(library, '/out'))).rejects.toThrow(new XaendarPluginError('The selector "ui-card" of TileComponent is declared twice in @acme/ui.'));
   });
 });

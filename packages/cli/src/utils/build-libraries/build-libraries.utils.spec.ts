@@ -206,6 +206,20 @@ describe('buildLibraries()', () => {
     expect(vi.mocked(buildLibrary).mock.calls.map(([options]) => options.name)).toEqual(['@acme/ui', 'charts']);
   });
 
+  it('exits before building, naming the file, when the package.json of a library is not JSON', async () => {
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const project = writeWorkspace({ '@acme/ui': [{ root: 'libraries/ui' }, {}] });
+    const path = join(dir, 'libraries/ui/package.json');
+    writeFileSync(path, '{ "name": ');
+
+    await expect(buildLibraries(project)).rejects.toThrow('process.exit');
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(`✖  Cannot read ${path}: `));
+    expect(buildLibrary).not.toHaveBeenCalled();
+  });
+
   it('exits before building when a library depends on itself through the libraries it depends on', async () => {
     vi.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('process.exit');

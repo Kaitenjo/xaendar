@@ -2,6 +2,7 @@ import type { ComponentOrDirectiveMetadata, ImportedSymbol } from '@xaendar/comp
 import { posix } from 'node:path';
 import type { CompilerOptions } from 'typescript';
 import type { Alias } from 'vite';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import type { XaendarLibraryOptions } from '../../types/xaendar-library-options.type';
@@ -71,7 +72,7 @@ function resolveSecondaryEntries(name: string, root: string, entries: Readonly<R
   const paths = Object.keys(entries);
   for (let i = 0; i < paths.length; i++) {
     if (!SECONDARY_ENTRY_PATH.test(paths[i])) {
-      throw new Error(`The secondary entry "${paths[i]}" of ${name} is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`);
+      throw new XaendarPluginError(`The secondary entry "${paths[i]}" of ${name} is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`);
     }
 
     resolved[paths[i]] = toRealPath(resolvePosixPath(root, entries[paths[i]]));

@@ -1,7 +1,8 @@
 /**
- * The error of a project the plugin cannot be configured for, which its user can fix: a compiler extension that cannot be
- * loaded, options given for none, a catalog of the languages that cannot be read. Its message says what is wrong, naming the
- * file or the package, so that a command shows it alone, without the stack of the program.
+ * The error of a project or of a library that cannot be built as it is written, which its author can fix: a compiler
+ * extension that cannot be loaded, options given for none, a catalog of the languages that cannot be read, two components
+ * of a library with the same selector. Its message says what is wrong, naming the file or the package, so that a command
+ * shows it alone, without the stack of the program.
  */
 export class XaendarPluginError extends Error {
   /**

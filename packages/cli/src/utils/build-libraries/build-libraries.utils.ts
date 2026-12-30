@@ -120,11 +120,28 @@ function createLibraryOrder(project: XaendarProject, names: readonly string[]): 
 
   const dependencies = new Map<string, string[]>();
   for (const { name, root } of libraries.values()) {
-    const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf-8')) as { dependencies?: Record<string, string>, peerDependencies?: Record<string, string> };
+    const packageJson = readLibraryDependencies(resolve(root, 'package.json'));
     dependencies.set(name, names.filter(other => other !== name && (declares(packageJson.dependencies, other) || declares(packageJson.peerDependencies, other))));
   }
 
   return { libraries, dependencies, visiting: new Set(), ordered: new Map() };
+}
+
+/**
+ * Reads the dependencies the `package.json` of a library declares. Exits the process with code `1`, naming the file, when it
+ * cannot be read as JSON.
+ *
+ * @param path - The path of the file.
+ * @returns The dependencies.
+ */
+function readLibraryDependencies(path: string): { dependencies?: Record<string, string>, peerDependencies?: Record<string, string> } {
+  const text = readFileSync(path, 'utf-8');
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    console.error(`✖  Cannot read ${path}: ${(error as Error).message}`);
+    process.exit(1);
+  }
 }
 
 /**

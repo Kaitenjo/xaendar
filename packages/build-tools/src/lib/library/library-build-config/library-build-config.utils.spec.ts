@@ -5,6 +5,7 @@ vi.mock('../../plugin/plugin/plugin', () => ({
   xaendarPlugin: vi.fn((options: unknown) => [{ name: 'xaendar:source' }, { name: 'xaendar', options }])
 }));
 
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { xaendarPlugin } from '../../plugin/plugin/plugin';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import { createExternalMatcher, createLibraryBuildConfig } from './library-build-config.utils';
@@ -97,7 +98,7 @@ describe('createLibraryBuildConfig()', () => {
     const plugin = createLibraryBuildConfig(LIBRARY, [], ANALYSIS, '/ws/dist/ui', () => false, false).plugins!.at(-2) as Plugin;
     const transform = plugin.transform as (code: string, id: string) => unknown;
 
-    expect(() => transform('', id)).toThrow(`${id} is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`);
+    expect(() => transform('', id)).toThrow(new XaendarPluginError(`${id} is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`));
   });
 
   it('builds a stylesheet imported with a query, a value of the module, and the stylesheets of the components', () => {

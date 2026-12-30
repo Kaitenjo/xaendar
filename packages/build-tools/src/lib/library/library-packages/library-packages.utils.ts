@@ -1,6 +1,7 @@
 import { findPackageRoot, readPackageJson } from '@xaendar/compiler';
 import { dirname, isAbsolute } from 'node:path';
 import type { Plugin } from 'vite';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { hasMetadata } from '../../registry/metadata-registry/metadata-registry';
 import type { LibraryBuild } from '../../types/library-build.type';
 
@@ -50,7 +51,7 @@ export function createPackagesPlugin(library: LibraryBuild): Plugin {
 
         const { name, compiled } = found;
         if (compiled || hasMetadata(id)) {
-          throw new Error(`${library.name} uses the components or the directives of ${name}, which its package.json does not declare: its package would hold a copy of them, which an application using ${name} too would define twice. Add ${name} to the peerDependencies or to the dependencies of ${library.name}`);
+          throw new XaendarPluginError(`${library.name} uses the components or the directives of ${name}, which its package.json does not declare: its package would hold a copy of them, which an application using ${name} too would define twice. Add ${name} to the peerDependencies or to the dependencies of ${library.name}`);
         }
 
         const { importers, dynamicImporters } = this.getModuleInfo(id)!;

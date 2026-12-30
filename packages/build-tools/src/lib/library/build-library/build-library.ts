@@ -1,7 +1,8 @@
 import { loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { build } from 'vite';
+import { build, type InlineConfig } from 'vite';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { LibraryBuild } from '../../types/library-build.type';
@@ -54,7 +55,8 @@ let queue: Promise<unknown> = Promise.resolve();
  *
  * @param options - The library, its options, the folder of the package and the plugins transpiling the decorators.
  * @returns A promise resolving once the package is written.
- * @throws If the library cannot be read or compiled, or uses the components of a package it does not declare, or its
+ * @throws A {@link XaendarPluginError}, which a command shows alone, for what the author of the library can fix. If the
+ *   library cannot be read or compiled, or uses the components of a package it does not declare, or its
  *   declarations cannot be emitted, checked before anything is written, its folder of the package is not one the build may
  *   empty (see {@link assertSafeOutDir} and {@link assertPackageFolder}), or its `package.json` names another package (see
  *   {@link assertPackageName}).
@@ -96,11 +98,11 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const xaendarPackages = new Set<string>();
   const external = createExternalMatcher(packageJson, xaendarPackages);
 
-  await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false));
+  await buildModules(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false));
   // First of all: the next build of the library may empty this folder, even when this one stops halfway (see assertPackageFolder)
   await writeFile(`${outDir}/package.json`, `${JSON.stringify({ name: library.name })}\n`, 'utf-8');
   if (library.ssr) {
-    await build(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true));
+    await buildModules(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true));
   }
 
   emitLibraryDeclarations(program, analysis.base, xaendarPackages);
@@ -142,6 +144,22 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
 }
 
 /**
+ * Builds the modules of a library with Vite.
+ *
+ * @param config - The configuration of the build.
+ * @returns A promise resolving once the modules are written.
+ * @throws The {@link XaendarPluginError} a plugin of the build failed with, which Vite puts, with its stack, in the message
+ *   of an error of its own, or the error of Vite for any other failure.
+ */
+async function buildModules(config: InlineConfig): Promise<void> {
+  try {
+    await build(config);
+  } catch (error) {
+    throw (error as { readonly errors?: readonly unknown[] }).errors?.find(cause => cause instanceof XaendarPluginError) ?? error;
+  }
+}
+
+/**
  * Checks the folder of the package of a library, which the build empties first: it holds neither the library nor the
  * folder the build runs from (the workspace), and is inside the latter.
  *
@@ -156,7 +174,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
  */
 function assertSafeOutDir(outDir: string, root: string, cwd: string): void {
   if (isWithin(root, outDir) || isWithin(cwd, outDir) || !isWithin(outDir, cwd)) {
-    throw new Error(`The outDir ${outDir} of the library ${root} ${isWithin(outDir, cwd) ? 'holds its sources or the workspace' : 'is outside the workspace'}: the build empties it first. Choose a folder of its own inside the workspace, such as dist/<library>`);
+    throw new XaendarPluginError(`The outDir ${outDir} of the library ${root} ${isWithin(outDir, cwd) ? 'holds its sources or the workspace' : 'is outside the workspace'}: the build empties it first. Choose a folder of its own inside the workspace, such as dist/<library>`);
   }
 }
 
@@ -180,7 +198,7 @@ async function assertPackageFolder(outDir: string, { name, root }: LibraryBuild)
   const text = await readFile(`${outDir}/package.json`, 'utf-8').catch(toMissing);
   const found = text && (JSON.parse(text) as { name?: string }).name;
   if (found !== name) {
-    throw new Error(`The outDir ${outDir} of the library ${root} holds ${found ? `the package ${found}` : 'files no build of the library wrote'}: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed`);
+    throw new XaendarPluginError(`The outDir ${outDir} of the library ${root} holds ${found ? `the package ${found}` : 'files no build of the library wrote'}: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed`);
   }
 }
 
@@ -207,7 +225,7 @@ function toMissing(error: NodeJS.ErrnoException): undefined {
  */
 function assertPackageName(packageJson: LibraryPackageJson, library: LibraryBuild): void {
   if (packageJson.name !== library.name) {
-    throw new Error(`The library ${library.root} is named ${library.name}, but its package.json ${packageJson.name === undefined ? 'names no package' : `names the package ${packageJson.name}`}: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`);
+    throw new XaendarPluginError(`The library ${library.root} is named ${library.name}, but its package.json ${packageJson.name === undefined ? 'names no package' : `names the package ${packageJson.name}`}: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`);
   }
 }
 

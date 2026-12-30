@@ -149,17 +149,17 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** The dev server rendering a page with an entry of the server that does not export render: the export removed or renamed.
 - **Fix:** Export from the entry the function render(url), which returns the HTML of the page of a URL.
 
-### `Error: The library <path>/libraries/ui is named @acme/ui, but its package.json names the package @acme/components: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`
+### `The library <path>/libraries/ui is named @acme/ui, but its package.json names the package @acme/components: the applications install it by the name of its package.json, which its manifest records. Give the library in libs of xaendar.json and its package.json the same name`
 
 - **Cause:** xd build of a library whose key in `libs` of xaendar.json differs from the `name` of its package.json, or whose package.json has no `name` (`names no package`): the manifest would record one name and the package another, and every application would reject the package.
 - **Fix:** Give the library the same name in `libs` and in its package.json.
 
-### `Error: The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed`
+### `The outDir <path>/src of the library <path>/libraries/ui holds files no build of the library wrote: the build empties it first. Choose a folder of its own, such as dist/<library>, or delete this one if nothing in it is needed`
 
 - **Cause:** `xd build`, or `buildLibrary`, with the `outDir` of a library that is neither missing nor empty, and whose `package.json` does not name the library: a folder of sources, the build of the application, or the package of another library ("holds the package @acme/forms"). The build empties the folder, so it stops before writing anything.
 - **Fix:** Give the library a folder of its own, `dist/<folder>` by default. Delete the folder by hand when nothing in it is needed, as after the library is renamed.
 
-### `Error: @acme/ui uses the components or the directives of @acme/kit, which its package.json does not declare: its package would hold a copy of them, which an application using @acme/kit too would define twice. Add @acme/kit to the peerDependencies or to the dependencies of @acme/ui`
+### `@acme/ui uses the components or the directives of @acme/kit, which its package.json does not declare: its package would hold a copy of them, which an application using @acme/kit too would define twice. Add @acme/kit to the peerDependencies or to the dependencies of @acme/ui`
 
 - **Cause:** `xd build`, or `buildLibrary`, on a library importing a component or a directive of another library, installed or of the same workspace, which its `package.json` does not declare, or lists in `devDependencies` alone. In an application using both, the first definition of an element wins: updating `@acme/kit` could change nothing. Nothing is written.
 - **Fix:** Add the other library to the `peerDependencies` of the `package.json` of the library, so that the application chooses its version, or to its `dependencies`.
@@ -174,62 +174,62 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A warning of `xd build`, or `buildLibrary`, on a library whose `dependencies`, `peerDependencies` or `optionalDependencies` hold a range only its workspace reads: a `catalog:` one, whose version is in a file of the package manager, a folder (`file:../kit`), or a `workspace:` one leading to a package that is not installed or has no version. The other `workspace:` ranges are written as versions. The package is built all the same.
 - **Fix:** Write a range such as `^2.6.0` in the `package.json` of the library. To keep a `catalog:` one, publish the folder with `pnpm publish dist/ui` launched from the root of the workspace, which writes the version itself.
 
-### `Error: <path>/src/theme.css is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`
+### `<path>/src/theme.css is imported by a module of @acme/ui: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`
 
 - **Cause:** xd build of a library one of whose modules imports a stylesheet (`import './theme.css'`, a CSS module, Sass or Less): the package would hold it as a file no module loads and `exports` does not name, so the applications would never get it. A stylesheet imported with a query (`?inline`, `?url`) is a value of the module and is allowed.
 - **Fix:** Move the styles into the `styleUrl` of the components (shared rules with Sass `@use`), or leave the document styles to the application.
 
-### `Error: The entry <path>/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`
+### `The entry <path>/src/public-api of @acme/ui is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`
 
 - **Cause:** xd build of a library whose `entry` in `libs` of xaendar.json is written without its extension, or names a file its tsconfig.json leaves out: the package would export nothing.
 - **Fix:** Write the path of the entry with its extension, and include the file in tsconfig.json.
 
-### `Error: <path>/other/card.xd.component.ts declares a component or a directive outside of <path>/src, the folder of the entry of @acme/ui.`
+### `<path>/other/card.xd.component.ts declares a component or a directive outside of <path>/src, the folder of the entry of @acme/ui.`
 
 - **Cause:** xd build of a library whose program holds a component or a directive outside the folder of its entry: the package keeps the paths of the modules relative to that folder.
 - **Fix:** Move the file under the folder of the entry (src/ by default).
 
-### `Error: <path>/src/server/card.xd.component.ts declares a component or a directive in <path>/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`
+### `<path>/src/server/card.xd.component.ts declares a component or a directive in <path>/src/server, the folder of the package holding the build for the server of @acme/ui, which renders on the server: move it to another folder.`
 
 - **Cause:** xd build of a library with `ssr` whose folder `server`, under the folder of its entry, holds a component or a directive: the build for the server goes into the folder `server` of the package, emptied first, which would lose the module of the browser.
 - **Fix:** Move the file to another folder.
 
-### `Error: The secondary entry "testing" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`
+### `The secondary entry "testing" of @acme/ui is not a path of the exports of its package: write it as ./<path>, without a last / nor *, such as ./testing.`
 
 - **Cause:** A key of the `entries` of a library in `libs` of xaendar.json (or of `buildLibrary`) that does not start with `./`, ends with `/` or holds a `*`: the paths of the `exports` of a package start with `./`, and patterns are not supported.
 - **Fix:** Write the key as `./testing`.
 
-### `Error: <path>/src/server/render.ts, which @acme/ui exports render from, is in <path>/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`
+### `<path>/src/server/render.ts, which @acme/ui exports render from, is in <path>/src/server, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`
 
 - **Cause:** xd build of a library with `ssr` whose entry, or a secondary one, exports a function, a constant or a class from a module in the folder `server` beside the entry: each such module is a file of the package, and the build for the server empties that folder.
 - **Fix:** Move the module to another folder (`src/rendering/render.ts`).
 
-### `Error: The secondary entry ./jsx of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.`
+### `The secondary entry ./jsx of @acme/ui takes the path of the exports its package gives to a file the build writes: choose another path.`
 
 - **Cause:** xd build of a library one of whose `entries` takes `./elements`, `./jsx`, `./vue`, `./package.json` or `./xaendar-manifest.json` (a file the build writes), or the path of the module of a component or of a directive (`./card/card.xd.component`, `the module of a component or of a directive`).
 - **Fix:** Give the secondary entry another path (`./testing`).
 
-### `Error: <path>/src/elements.ts declares a component or a directive and takes the path ./elements of the exports the package of @acme/ui gives to a file the build writes: rename it.`
+### `<path>/src/elements.ts declares a component or a directive and takes the path ./elements of the exports the package of @acme/ui gives to a file the build writes: rename it.`
 
 - **Cause:** xd build of a library whose component or directive is in `elements.ts`, `jsx.ts` or `vue.ts` (`angular.ts` with its wrappers) in the folder of the entry: the package exports the module of each component by its path, and gives `./elements`, `./jsx` and `./vue` to files of its own.
 - **Fix:** Rename the file (`card.xd.component.ts`), or move it to a folder.
 
-### `Error: The module <path>/src/testing/index.ts of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`
+### `The module <path>/src/testing/index.ts of the secondary entry ./testing of @acme/ui is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`
 
 - **Cause:** xd build of a library whose secondary entry names a file that does not exist (a path without its extension, or relative to the workspace instead of the library) or that its tsconfig.json leaves out.
 - **Fix:** Write the path of the module with its extension, relative to the folder of the library, and include it in tsconfig.json.
 
-### `Error: The module <path>/testing/index.ts of the secondary entry ./testing of @acme/ui is outside of <path>/src, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`
+### `The module <path>/testing/index.ts of the secondary entry ./testing of @acme/ui is outside of <path>/src, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`
 
 - **Cause:** xd build of a library whose secondary entry is a module outside the folder of its entry (`src/` by default), or, with `ssr`, in its folder `server` (`is in <path>/src/server, the folder of the package holding the build for the server`), which the build for the server empties.
 - **Fix:** Move the module under the folder of the entry, outside its folder `server`.
 
-### `Error: The selector "ui-card" of TileComponent is declared twice in @acme/ui.`
+### `The selector "ui-card" of TileComponent is declared twice in @acme/ui.`
 
 - **Cause:** xd build of a library with two components, or two directives, with the same selector.
 - **Fix:** Rename one of them.
 
-### `Error: card/card.xd.component#CardComponent: the type of one of its bindings reads Size from <path>/src/card/size, which a module of the library must export for the applications to read it.`
+### `card/card.xd.component#CardComponent: the type of one of its bindings reads Size from <path>/src/card/size, which a module of the library must export for the applications to read it.`
 
 - **Cause:** xd build of a library with an input or an event whose type uses a name its module does not export (a type alias declared without export), or a file outside the library: the applications read the types from the declarations of the package.
 - **Fix:** Export the type from its module.

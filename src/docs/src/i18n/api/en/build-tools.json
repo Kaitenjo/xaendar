@@ -74,8 +74,8 @@
     "description": "<p>In the format of the catalogs: <code>{ it: { greeting: 'Ciao, {name}!' } }</code>.</p>"
   },
   "XaendarPluginError": {
-    "summary": "An error of <code>xaendarPlugin()</code> found before anything is compiled, which the user can fix.",
-    "description": "<p>A compiler extension that cannot be loaded, options given for one that is not installed, a catalog that cannot be read: its message says what is wrong and where, so a tool can print it alone, without the stack, as <code>xd</code> does. <code>cause</code> holds the error behind it, when there is one.</p>"
+    "summary": "An error of <code>xaendarPlugin()</code> or of <code>buildLibrary()</code> in how the project or the library is written, which its author can fix.",
+    "description": "<p>A compiler extension that cannot be loaded, options given for one that is not installed, a catalog that cannot be read, two components of a library with the same selector: its message says what is wrong and where, so a tool can print it alone, without the stack, as <code>xd</code> does. <code>cause</code> holds the error behind it, when there is one.</p>"
   },
   "buildLibrary": {
     "summary": "Builds a library of components and directives into a package ready to be published, compiled ahead of time for the browser and, when the library renders on the server, for the server too.",

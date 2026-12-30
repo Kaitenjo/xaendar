@@ -74,8 +74,8 @@
     "description": "<p>Nel formato dei cataloghi: <code>{ it: { greeting: 'Ciao, {name}!' } }</code>.</p>"
   },
   "XaendarPluginError": {
-    "summary": "Un errore di <code>xaendarPlugin()</code> trovato prima di compilare qualsiasi cosa, che chi sviluppa può correggere.",
-    "description": "<p>Un’estensione del compilatore che non si può caricare, opzioni date per una non installata, un catalogo che non si può leggere: il suo messaggio dice cosa non va e dove, quindi uno strumento può stamparlo da solo, senza lo stack, come fa <code>xd</code>. <code>cause</code> contiene l’errore che lo ha provocato, quando c’è.</p>"
+    "summary": "Un errore di <code>xaendarPlugin()</code> o di <code>buildLibrary()</code> in come sono scritti il progetto o la libreria, che chi li sviluppa può correggere.",
+    "description": "<p>Un’estensione del compilatore che non si può caricare, opzioni date per una non installata, un catalogo che non si può leggere, due componenti di una libreria con lo stesso selettore: il suo messaggio dice cosa non va e dove, quindi uno strumento può stamparlo da solo, senza lo stack, come fa <code>xd</code>. <code>cause</code> contiene l’errore che lo ha provocato, quando c’è.</p>"
   },
   "buildLibrary": {
     "summary": "Compila una libreria di componenti e direttive in un pacchetto pronto da pubblicare, compilato in anticipo per il browser e, quando la libreria renderizza sul server, anche per il server.",

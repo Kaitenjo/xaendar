@@ -2,6 +2,7 @@ import { type ComponentOrDirectiveMetadata, extractComponentsMetadataFromSourceF
 import { loadTsConfig } from '@xaendar/language-core';
 import { posix } from 'node:path';
 import { canHaveDecorators, createProgram, createSourceFile, forEachChild, getCombinedModifierFlags, getDecorators, isClassDeclaration, isFunctionLike, isImportDeclaration, isPropertyDeclaration, isTypeOnlyExportDeclaration, ModifierFlags, type Node, type Program, ScriptTarget, type SourceFile, type Symbol, SymbolFlags, SyntaxKind, type TypeChecker } from 'typescript';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibrarySecondaryEntry } from '../../types/library-secondary-entry.type';
@@ -105,7 +106,7 @@ export function createLibraryProgram(library: LibraryBuild, outDir: string): Pro
  */
 export async function analyzeLibrary(library: WorkspaceLibrary, program: Program): Promise<LibraryAnalysis> {
   if (!program.getSourceFile(library.entry)) {
-    throw new Error(`The entry ${library.entry} of ${library.name} is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`);
+    throw new XaendarPluginError(`The entry ${library.entry} of ${library.name} is not a file of the program of its tsconfig.json: write its path with its extension, such as src/public-api.ts, and include it.`);
   }
 
   const base = posix.dirname(library.entry);
@@ -128,17 +129,17 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     }
 
     if (!fileName.startsWith(`${base}/`)) {
-      throw new Error(`${fileName} declares a component or a directive outside of ${base}, the folder of the entry of ${library.name}.`);
+      throw new XaendarPluginError(`${fileName} declares a component or a directive outside of ${base}, the folder of the entry of ${library.name}.`);
     }
 
     const name = toEntryName(base, fileName);
     // The build for the server empties the folder `server` of the package, which would lose the module of the browser
     if (library.ssr && name.startsWith(`${SERVER_FOLDER}/`)) {
-      throw new Error(`${fileName} declares a component or a directive in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of ${library.name}, which renders on the server: move it to another folder.`);
+      throw new XaendarPluginError(`${fileName} declares a component or a directive in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of ${library.name}, which renders on the server: move it to another folder.`);
     }
 
     if (isReservedPath(`./${name}`, library)) {
-      throw new Error(`${fileName} declares a component or a directive and takes the path ./${name} of the exports the package of ${library.name} gives to a file the build writes: rename it.`);
+      throw new XaendarPluginError(`${fileName} declares a component or a directive and takes the path ./${name} of the exports the package of ${library.name} gives to a file the build writes: rename it.`);
     }
 
     entries[name] = fileName;
@@ -146,7 +147,7 @@ export async function analyzeLibrary(library: WorkspaceLibrary, program: Program
     for (const metadata of declared.values()) {
       const selector = metadata.type === 'directive' ? `@@${metadata.selector}` : metadata.selector;
       if (selectors.includes(selector)) {
-        throw new Error(`The selector "${metadata.selector}" of ${metadata.className} is declared twice in ${library.name}.`);
+        throw new XaendarPluginError(`The selector "${metadata.selector}" of ${metadata.className} is declared twice in ${library.name}.`);
       }
 
       selectors.push(selector);
@@ -198,21 +199,21 @@ function collectSecondaryEntries(library: WorkspaceLibrary, program: Program, ba
     const fileName = library.entries[path];
     const isReserved = isReservedPath(path, library);
     if (isReserved || modulePaths.has(path)) {
-      throw new Error(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${isReserved ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
+      throw new XaendarPluginError(`The secondary entry ${path} of ${library.name} takes the path of the exports its package gives to ${isReserved ? 'a file the build writes' : 'the module of a component or of a directive'}: choose another path.`);
     }
 
     const sourceFile = program.getSourceFile(fileName);
     if (!sourceFile) {
-      throw new Error(`The module ${fileName} of the secondary entry ${path} of ${library.name} is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`);
+      throw new XaendarPluginError(`The module ${fileName} of the secondary entry ${path} of ${library.name} is missing or is not a file of the program of its tsconfig.json: write its path with its extension, relative to the folder of the library, such as src/testing/index.ts, and include it.`);
     }
 
     if (!fileName.startsWith(`${base}/`)) {
-      throw new Error(`The module ${fileName} of the secondary entry ${path} of ${library.name} is outside of ${base}, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`);
+      throw new XaendarPluginError(`The module ${fileName} of the secondary entry ${path} of ${library.name} is outside of ${base}, the folder of the entry, which the package keeps the paths of the modules relative to: move it there.`);
     }
 
     const name = toEntryName(base, fileName);
     if (library.ssr && name.startsWith(`${SERVER_FOLDER}/`)) {
-      throw new Error(`The module ${fileName} of the secondary entry ${path} of ${library.name} is in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+      throw new XaendarPluginError(`The module ${fileName} of the secondary entry ${path} of ${library.name} is in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
     }
 
     entries[name] = fileName;
@@ -267,7 +268,7 @@ function collectReExports(library: WorkspaceLibrary, program: Program, base: str
       }
 
       if (library.ssr && name.startsWith(`${SERVER_FOLDER}/`)) {
-        throw new Error(`${fileName}, which ${library.name} exports ${symbols[j].name} from, is in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
+        throw new XaendarPluginError(`${fileName}, which ${library.name} exports ${symbols[j].name} from, is in ${base}/${SERVER_FOLDER}, the folder of the package holding the build for the server of the library, which renders on the server: move it to another folder.`);
       }
 
       entries[name] = fileName;

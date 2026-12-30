@@ -1,4 +1,5 @@
 import type { InlineConfig, Plugin, PluginOption } from 'vite';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import { xaendarPlugin } from '../../plugin/plugin/plugin';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
@@ -144,7 +145,7 @@ function createStylesheetsPlugin(library: LibraryBuild): Plugin {
     name: 'xaendar:library-stylesheets',
     transform(_, id) {
       if (STYLESHEET.test(id)) {
-        throw new Error(`${id} is imported by a module of ${library.name}: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`);
+        throw new XaendarPluginError(`${id} is imported by a module of ${library.name}: its package would hold the stylesheet without any module loading it. A library shares its styles through the styleUrl of its components`);
       }
     }
   };

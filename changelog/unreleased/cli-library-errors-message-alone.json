@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "cli"
+  ],
+  "en": "What is wrong in a library (a selector declared twice, a `package.json` with another name, an unsafe `outDir`) is reported by `xd build` as one message, no longer after thousands of characters of its own minified code and followed by a stack.",
+  "it": "Ciò che non va in una libreria (un selettore dichiarato due volte, un `package.json` con un altro nome, un `outDir` non sicuro) viene segnalato da `xd build` con il solo messaggio, non più dopo migliaia di caratteri del suo codice minificato e seguito da uno stack."
+}
