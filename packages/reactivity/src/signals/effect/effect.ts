@@ -51,7 +51,7 @@ import type { EffectOptions } from '../types/effect-options.type';
  * @returns A disposer function that, when called, permanently stops the effect.
  * @throws The exception thrown by `fn` on the initial execution.
  */
-export function effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
+export function effect(fn: NoArgsVoidFunction, options?: EffectOptions): () => void {
   const disposer = (getReactivityHost()?.effect ?? createEffect)(fn, options);
   return typeof disposer === 'function' ? disposer : () => disposer.dispose();
 }

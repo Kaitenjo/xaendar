@@ -13,5 +13,5 @@ export type EffectOwner = {
    * @param options - The hooks of the effect.
    * @returns What disposes the effect ahead of the owner.
    */
-  effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction;
+  effect(fn: NoArgsVoidFunction, options?: EffectOptions): () => void;
 };

@@ -14,7 +14,7 @@ Base class of components: an open shadow root, the lifecycle hooks, and effects 
 ### customElementOf (function)
 
 ```ts
-function customElementOf<Element extends HTMLElement>(base: Constructor<Element>): Constructor<CustomElement & Element>
+function customElementOf<Element extends HTMLElement>(base: Constructor<Element>): new () => CustomElement & Element
 ```
 
 The class a customized built-in element extends (`extends` of `@WebComponent`): `class CopyButtonComponent extends customElementOf(HTMLButtonElement)`. The class of the native element with the members of `CustomElement` (the same code), created once per native class and shared; `customElementOf(HTMLElement)` is `CustomElement`. The class the component extends must be the class of the tag it declares in `extends`: the build reports another one.

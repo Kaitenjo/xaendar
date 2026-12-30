@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "reactivity"],
+  "en": "A library installed with pnpm writes its declarations when it exports the result of `effect()`, of `watch()` or of the `effect` of a component, or a class extending `customElementOf()`: TypeScript no longer stops for a name of `@xaendar/types`, a package the library does not have.",
+  "it": "Una libreria installata con pnpm scrive le proprie dichiarazioni quando esporta il risultato di `effect()`, di `watch()` o dell'`effect` di un componente, o una classe che estende `customElementOf()`: TypeScript non si ferma più per un nome di `@xaendar/types`, un pacchetto che la libreria non ha."
+}

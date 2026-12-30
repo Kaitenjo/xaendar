@@ -995,7 +995,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'customElementOf',
       kind: 'function',
-      signature: 'function customElementOf<Element extends HTMLElement>(base: Constructor<Element>): Constructor<CustomElement & Element>',
+      signature: 'function customElementOf<Element extends HTMLElement>(base: Constructor<Element>): new () => CustomElement & Element',
       members: [
         {
           name: 'base',

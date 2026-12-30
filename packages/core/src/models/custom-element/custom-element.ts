@@ -303,7 +303,7 @@ export class CustomElement extends HTMLElement {
    * @returns A function that disposes the effect ahead of the disconnection. It does nothing when the effect is
    *   already disposed: when it is called a second time, or after the disconnection.
    */
-  public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
+  public effect(fn: NoArgsVoidFunction, options?: EffectOptions): () => void {
     // Code resuming once the component is removed: its context, cleared, would never dispose the effect
     if (this._xdState === 'destroyed') {
       return disposeNothing;

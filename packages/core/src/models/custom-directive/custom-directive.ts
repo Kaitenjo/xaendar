@@ -243,7 +243,7 @@ export abstract class CustomDirective<T extends Element = Element> {
    * @returns A function that disposes the effect ahead of the disconnection. It does nothing when the effect is
    *   already disposed: when it is called a second time, or after the disconnection.
    */
-  public effect(fn: NoArgsVoidFunction, options?: EffectOptions): NoArgsVoidFunction {
+  public effect(fn: NoArgsVoidFunction, options?: EffectOptions): () => void {
     // Code resuming once the directive is disconnected: its context, cleared, would never dispose the effect
     if (this._xdContext === DISCONNECTED_CONTEXT) {
       return disposeNothing;

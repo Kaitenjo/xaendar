@@ -39,14 +39,14 @@ const CLASSES = /* @__PURE__ */ new WeakMap<Constructor<HTMLElement>, Constructo
  * @param base - The class of the native element, such as `HTMLButtonElement`.
  * @returns The class extending it with the members of `CustomElement`.
  */
-export function customElementOf<Element extends HTMLElement>(base: Constructor<Element>): Constructor<CustomElement & Element> {
+export function customElementOf<Element extends HTMLElement>(base: Constructor<Element>): new () => CustomElement & Element {
   let klass = CLASSES.get(base);
   if (!klass) {
     klass = createCustomElementClass(base);
     CLASSES.set(base, klass);
   }
 
-  return klass as unknown as Constructor<CustomElement & Element>;
+  return klass as unknown as new () => CustomElement & Element;
 }
 
 /**
