@@ -2992,8 +2992,8 @@
             "body": "A link to another origin, or to a path out of the base of the application, a download and a form sent with <code>method=\"post\"</code> are left to the browser, which loads them as usual. A form with the default method, <code>get</code>, is a navigation to its <code>action</code> with its fields in the query: to a path of the application the router shows its route, and <a href=\"/en/reference/api/router/withServerPaths\"><code>withServerPaths()</code></a> leaves to the browser the ones the server answers, a search for instance."
           },
           "callout4": {
-            "heading": "Not yet",
-            "body": "Loading a route ahead of its navigation (prefetching on hover), and providers given by a route to its element."
+            "heading": "Left out",
+            "body": "Outlets with a name: two areas that change with the URL are nested routes, or a component chosen from <code>router.query()</code>. URLs written after a <code>#</code> (<code>/#/users</code>): the paths are real ones, so the server answers <code>index.html</code> for each of them. The scroll of an element inside the page, which back and forward restore only for the document: <a href=\"/en/reference/api/router/withKeepAlive\"><code>withKeepAlive()</code></a> keeps the page with it."
           },
           "callout5": {
             "heading": "Code of the browser in a guard",
