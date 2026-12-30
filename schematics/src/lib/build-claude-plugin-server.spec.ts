@@ -79,7 +79,7 @@ describe('the TypeScript of the server of the Claude plugin', () => {
   });
 
   it('asks for TypeScript 6 when there is none, or the 7 alone', () => {
-    const message = `Xaendar: no TypeScript 6 can be found from ${join(root, 'workspace/app')}: install typescript@6 in the project, whose template checks TypeScript 7 cannot run.`;
+    const message = `Xaendar: no TypeScript 6 can be found from ${join(root, 'workspace/app')}: install typescript@6 in the project, whose template checks TypeScript 7 cannot run. In a project of yarn without node_modules (PnP), set nodeLinker: node-modules in .yarnrc.yml.`;
 
     expect(loadTypeScript()).toBe(message);
     installTypeScript('workspace/app', '7.1.2');

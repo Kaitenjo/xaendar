@@ -29,7 +29,7 @@ const loadFrom = findRequire => {
 const loadOf = name => loadFrom(() => createRequire(projectRequire.resolve(name + '/package.json')));
 module.exports = loadFrom(() => projectRequire) || loadOf('@xaendar/compiler') || loadOf('@xaendar/cli') || loadOf('@xaendar/build-tools');
 if (!module.exports) {
-  throw new Error('Xaendar: no TypeScript 6 can be found from ' + dir + ': install typescript@6 in the project, whose template checks TypeScript 7 cannot run.');
+  throw new Error('Xaendar: no TypeScript 6 can be found from ' + dir + ': install typescript@6 in the project, whose template checks TypeScript 7 cannot run. In a project of yarn without node_modules (PnP), set nodeLinker: node-modules in .yarnrc.yml.');
 }
 `;
 
