@@ -49,10 +49,10 @@ Options (`HttpResourceOptions<V>`):
 ```ts
 type HttpRequest = { url: string; method?: string; params?: Record<string, HttpQueryValue>; headers?: Record<string, string>; body?: HttpBody; credentials?: RequestCredentials };
 type HttpQueryValue = string | number | boolean | null | undefined | readonly (string | number | boolean)[];
-type HttpBody = BodyInit | Record<string, unknown> | readonly unknown[] | number | boolean;
+type HttpBody = BodyInit | Record<string, unknown> | object & { readonly [Symbol.hasInstance]?: never } | number | boolean;
 ```
 
-A request described as data (a string is the URL of a `GET`). `method` defaults to `GET`. `params` are appended to the query, encoded, before the fragment: `null`/`undefined` left out, an array repeated. A plain object, array, number or boolean `body` is sent as JSON with `Content-Type: application/json` unless `headers` give one; a string, `FormData`, `URLSearchParams`, `Blob`… as it is. Relative URLs are resolved against the `<base href>` of the page (on the server, see Server).
+A request described as data (a string is the URL of a `GET`). `method` defaults to `GET`. `params` are appended to the query, encoded, before the fragment: `null`/`undefined` left out, an array repeated. An object typed by an `interface` is no `Record`: spread it, `params: { ...filters }` (`headers` too). `body`: what `fetch` takes (a string, `FormData`, `URLSearchParams`, `Blob`, buffer, stream) is sent as it is; any other object (an `interface`, an instance of a class), array, number or boolean as JSON with `Content-Type: application/json` unless `headers` give one. A signal is given by its value (`body: this.order()`), a function being refused by the types. Relative URLs are resolved against the `<base href>` of the page (on the server, see Server).
 
 ### HttpClient (class)
 

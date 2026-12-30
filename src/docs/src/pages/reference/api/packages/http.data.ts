@@ -127,7 +127,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
     {
       name: 'HttpBody',
       kind: 'type',
-      signature: 'type HttpBody = BodyInit | Readonly<Record<string, unknown>> | readonly unknown[] | number | boolean;',
+      signature: 'type HttpBody = BodyInit | Readonly<Record<string, unknown>> | object & { readonly [Symbol.hasInstance]?: never } | number | boolean;',
       guides: ['patterns/async-data']
     },
     {

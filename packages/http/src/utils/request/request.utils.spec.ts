@@ -1,5 +1,29 @@
-import { describe, expect, it } from 'vitest';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { HttpBody } from '../../types/http-request.type';
 import { prepareRequest, sameRequest } from './request.utils';
+
+/**
+ * What an API takes, described as most code does.
+ */
+interface NewOrder {
+  readonly productId: string;
+}
+
+/**
+ * One whose field has the name of a method of the functions.
+ */
+interface Ticket {
+  readonly call: string;
+}
+
+/**
+ * A class of an application.
+ */
+class Order implements NewOrder {
+  constructor(public readonly productId: string) {
+  }
+}
 
 describe('prepareRequest', () => {
   it('reads a string as the URL of a GET', () => {
@@ -36,6 +60,8 @@ describe('prepareRequest', () => {
   it.each([
     ['a plain object', { name: 'Ada' }, '{"name":"Ada"}'],
     ['an object without prototype', Object.assign(Object.create(null) as object, { id: 1 }), '{"id":1}'],
+    ['an instance of a class', new Order('p1'), '{"productId":"p1"}'],
+    ['an object giving its own JSON', new Date(0), '"1970-01-01T00:00:00.000Z"'],
     ['an array', [1, 2], '[1,2]'],
     ['a number', 42, '42'],
     ['a boolean', false, 'false']
@@ -47,12 +73,39 @@ describe('prepareRequest', () => {
     expect(prepareRequest({ url: 'a', method: 'POST', body: { a: 1 }, headers: { 'Content-Type': 'application/merge-patch+json' } })).toMatchObject({ body: '{"a":1}', headers: [['content-type', 'application/merge-patch+json']] });
   });
 
-  it('sends anything else fetch takes as it is', () => {
-    const form = new FormData();
-    expect(prepareRequest({ url: 'a', method: 'POST', body: form })).toMatchObject({ body: form, headers: [] });
-    expect(prepareRequest({ url: 'a', method: 'POST', body: 'text' })).toMatchObject({ body: 'text', headers: [] });
-    const query = new URLSearchParams('a=1');
-    expect(prepareRequest({ url: 'a', method: 'POST', body: query }).body).toBe(query);
+  it.each([
+    ['a text', 'text'],
+    ['a FormData', new FormData()],
+    ['a URLSearchParams', new URLSearchParams('a=1')],
+    ['a Blob', new Blob(['a'])],
+    ['a File', new File(['a'], 'a.txt')],
+    ['a buffer', new ArrayBuffer(1)],
+    ['a view of a buffer', new Uint8Array(1)],
+    ['a stream', new ReadableStream()],
+    ['a buffer of another window', runInNewContext('new ArrayBuffer(1)') as ArrayBuffer]
+  ])('sends %s as fetch takes it', (_, body) => {
+    const prepared = prepareRequest({ url: 'a', method: 'POST', body });
+    expect(prepared.body).toBe(body);
+    expect(prepared.headers).toEqual([]);
+  });
+
+  it('sends as they are the Blob and the FormData of a DOM giving them no tag', () => {
+    class Untagged {
+    }
+
+    vi.stubGlobal('Blob', Untagged);
+    const body = new Untagged();
+    expect(prepareRequest({ url: 'a', method: 'POST', body }).body).toBe(body);
+    vi.unstubAllGlobals();
+  });
+
+  it('takes a body typed by an interface or a class, never a function: a signal in place of its value', () => {
+    expectTypeOf<NewOrder>().toExtend<HttpBody>();
+    expectTypeOf<Order>().toExtend<HttpBody>();
+    expectTypeOf<readonly NewOrder[]>().toExtend<HttpBody>();
+    expectTypeOf<Ticket>().toExtend<HttpBody>();
+    expectTypeOf<() => NewOrder>().not.toExtend<HttpBody>();
+    expectTypeOf<undefined>().not.toExtend<HttpBody>();
   });
 });
 

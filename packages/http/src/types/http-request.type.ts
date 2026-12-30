@@ -4,11 +4,14 @@
 export type HttpQueryValue = string | number | boolean | null | undefined | readonly (string | number | boolean)[];
 
 /**
- * What an {@link HttpRequest} sends: a plain object, an array, a number or a boolean is sent as JSON (with
- * `Content-Type: application/json` unless the headers give one), anything `fetch` takes (a string, a `FormData`, a
- * `URLSearchParams`, a `Blob`…) as it is.
+ * What an {@link HttpRequest} sends: what `fetch` takes (a string, a `FormData`, a `URLSearchParams`, a `Blob`, a buffer,
+ * a stream) as it is; any other object, an instance of a class included, an array, a number or a boolean as JSON (with
+ * `Content-Type: application/json` unless the headers give one).
+ *
+ * N.B. Deliberate: not `object` alone, which takes a function too: a signal given in place of its value. A function is
+ * told by the only member it has that no data has.
  */
-export type HttpBody = BodyInit | Readonly<Record<string, unknown>> | readonly unknown[] | number | boolean;
+export type HttpBody = BodyInit | Readonly<Record<string, unknown>> | object & { readonly [Symbol.hasInstance]?: never } | number | boolean;
 
 /**
  * A request of `httpResource` and of the `HttpClient`, described as data so that a resource compares it with the one it
@@ -25,7 +28,8 @@ export type HttpRequest = {
    */
   readonly method?: string;
   /**
-   * Parameters added to the query of the URL, encoded.
+   * Parameters added to the query of the URL, encoded. An object typed by an `interface`, to which TypeScript gives no
+   * index signature, is spread: `{ ...filters }`; so are the headers.
    */
   readonly params?: Readonly<Record<string, HttpQueryValue>>;
   /**

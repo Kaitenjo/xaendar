@@ -32,6 +32,11 @@ export type PreparedRequest = {
 const NO_HEADERS: readonly (readonly [string, string])[] = [];
 
 /**
+ * The tags of the objects `fetch` takes as a body, but for the views of a buffer.
+ */
+const NATIVE_BODY = /(Blob|File|FormData|URLSearchParams|ArrayBuffer|ReadableStream)]$/;
+
+/**
  * Prepares a request: a string is the URL of a `GET`.
  *
  * @param request - The request.
@@ -101,22 +106,21 @@ function byName(a: readonly [string, string], b: readonly [string, string]): num
 }
 
 /**
- * Tells whether a body is sent as JSON: a plain object, an array, a number or a boolean.
+ * Tells whether a body is sent as JSON: a number, a boolean, and any object `fetch` does not take, which it would send
+ * as the text `[object Object]`.
+ *
+ * N.B. The tag tells the objects of another window (an `<iframe>`) too; the `Blob` and the `FormData` of a DOM for the
+ * tests (happy-dom) have none.
  *
  * @param body - The body.
  * @returns `true` for JSON.
  */
 function isJsonBody(body: HttpBody | undefined): boolean {
-  if (typeof body === 'number' || typeof body === 'boolean' || Array.isArray(body)) {
-    return true;
-  }
-
   if (typeof body !== 'object' || body === null) {
-    return false;
+    return typeof body === 'number' || typeof body === 'boolean';
   }
 
-  const prototype = Object.getPrototypeOf(body);
-  return prototype === Object.prototype || prototype === null;
+  return !(ArrayBuffer.isView(body) || body instanceof Blob || body instanceof FormData || NATIVE_BODY.test(Object.prototype.toString.call(body)));
 }
 
 /**
