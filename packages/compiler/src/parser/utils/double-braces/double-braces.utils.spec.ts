@@ -5,11 +5,15 @@ describe('readDoubleBraces', () => {
   it('reads the expression between the inner braces', () => {
     expect(readDoubleBraces(' { user.name } ')).toBe('user.name');
     expect(readDoubleBraces('{count()}')).toBe('count()');
+    expect(readDoubleBraces('{{ name }}')).toBe('name');
+    expect(readDoubleBraces('{{ count() }}')).toBe('count()');
+    expect(readDoubleBraces('{ { a: 1 } }')).toBe('{ a: 1 }');
   });
 
   it('reads nothing without them, or when they hold no expression', () => {
     expect(readDoubleBraces('a }')).toBeUndefined();
     expect(readDoubleBraces('{ a')).toBeUndefined();
+    expect(readDoubleBraces('{')).toBeUndefined();
     expect(readDoubleBraces('{ a: 1 }')).toBeUndefined();
     expect(readDoubleBraces('{}')).toBeUndefined();
   });
