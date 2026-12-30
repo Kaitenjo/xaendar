@@ -130,6 +130,20 @@ describe('XdtPanelComponent', () => {
     expect(withText('.empty', 'Nothing matches')).toHaveLength(1);
   });
 
+  it('brings the element selected in view, and leaves the tree where it is when its values change', async () => {
+    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockReturnValue();
+    store.receive({ type: 'inspected', node: COUNTER });
+    await whenStable();
+    expect(scroll.mock.contexts).toEqual([all('[role=treeitem]')[1]]);
+    store.receive({ type: 'inspected', node: structuredClone(COUNTER) });
+    await whenStable();
+    expect(scroll).toHaveBeenCalledOnce();
+    store.receive({ type: 'inspected', node: { ...COUNTER, id: 3 } });
+    await whenStable();
+    expect(scroll.mock.contexts[1]).toBe(all('[role=treeitem]')[2]);
+    scroll.mockRestore();
+  });
+
   it('shows the members, the effects and the providers of the element selected', async () => {
     store.receive({ type: 'inspected', node: COUNTER });
     await whenStable();

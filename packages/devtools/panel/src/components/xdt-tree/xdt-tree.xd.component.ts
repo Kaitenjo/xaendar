@@ -33,11 +33,17 @@ export class XdtTreeComponent extends CustomElement {
   public readonly rows = computed(() => toTreeRows(this.store.tree(), this.closed(), this.search()));
 
   /**
-   * Keeps the element selected in view: the user chose it in the page, or walks the tree.
+   * The identifier of the element selected, the same while its values change.
+   */
+  public readonly selected = computed(() => this.store.node()?.id);
+
+  /**
+   * Brings the element selected in view once it is selected: the user chose it in the page, or walks the tree. A change
+   * of its values leaves the tree where the user scrolled it.
    */
   public afterRender(): void {
     this.effect(() => {
-      if (this.store.node()) {
+      if (this.selected() !== undefined) {
         queueMicrotask(() => this.shadowRoot?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
       }
     });
@@ -58,7 +64,7 @@ export class XdtTreeComponent extends CustomElement {
    * @param event - The event of the key.
    */
   public onKeydown(event: KeyboardEvent): void {
-    const move = moveInTree(this.rows(), this.store.node()?.id, event.key);
+    const move = moveInTree(this.rows(), this.selected(), event.key);
     if (move) {
       event.preventDefault();
       if (move.select !== undefined) {
