@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "build-tools",
+    "language-server"
+  ],
+  "en": "A project whose `tsconfig.json` sets `\"module\": \"nodenext\"`, as `tsc --init` writes it, compiles, instead of failing on every template with `Cannot find module` for its own component.",
+  "it": "Un progetto il cui `tsconfig.json` imposta `\"module\": \"nodenext\"`, come lo scrive `tsc --init`, si compila, invece di fallire su ogni template con `Cannot find module` per il suo stesso componente."
+}

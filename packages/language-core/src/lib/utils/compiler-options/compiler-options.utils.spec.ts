@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
+import { ModuleKind, ModuleResolutionKind } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startDiskReads } from '../disk-reads/disk-reads.utils';
 import { loadTsConfig, readProjectConfig } from './compiler-options.utils';
@@ -34,6 +35,25 @@ describe('loadTsConfig()', () => {
     writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true } }));
 
     expect(loadTsConfig(dir).options).toMatchObject({ strict: true });
+  });
+
+  it.each([
+    { module: 'nodenext' },
+    { module: 'node16' },
+    { module: 'node20', moduleResolution: 'nodenext' },
+    { module: 'esnext', moduleResolution: 'node16' }
+  ])('resolves the modules as a bundler does in a project resolving them as Node does, %o', compilerOptions => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { ...compilerOptions, strict: true } }));
+
+    expect(loadTsConfig(dir).options).toMatchObject({ module: ModuleKind.ESNext, moduleResolution: ModuleResolutionKind.Bundler, strict: true });
+  });
+
+  it('keeps how the other projects resolve the modules', () => {
+    const dir = freshDir();
+    writeFileSync(join(dir, 'tsconfig.json'), JSON.stringify({ compilerOptions: { module: 'preserve' } }));
+    expect(loadTsConfig(dir).options.module).toBe(ModuleKind.Preserve);
+    expect(loadTsConfig(dir).options.moduleResolution).toBeUndefined();
   });
 
   it('walks up parent directories to find the tsconfig.json', () => {

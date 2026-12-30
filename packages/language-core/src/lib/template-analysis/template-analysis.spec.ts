@@ -360,6 +360,24 @@ describe('analyzeTemplate', () => {
     expect(analysis!.imports.map(({ metadata }) => metadata.className)).toEqual(['Child']);
   }, TIMEOUT);
 
+  it('finds the component and the imports of a template in a project resolving the modules as Node does', async () => {
+    const other = createFixtureProject();
+    try {
+      const config = JSON.parse(readFileSync(other.path('tsconfig.json'), 'utf8'));
+      delete config.compilerOptions.moduleResolution;
+      config.compilerOptions.module = 'nodenext';
+      other.write('tsconfig.json', JSON.stringify(config));
+      other.write('package.json', '{ "type": "module" }');
+      const { analysis } = await other.analyze('@import { Child } from \'./child\';\n<my-child label="{title}"></my-child>');
+
+      expect(analysis!.errors).toEqual([]);
+      expect(analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath).map(({ messageText }) => messageText)).toEqual([]);
+    } finally {
+      getProjectLanguageService(other.path('tsconfig.json')).dispose();
+      other.dispose();
+    }
+  }, TIMEOUT);
+
   it('keeps the analyses made before a change of the tsconfig.json working once a template is analyzed with the new options', async () => {
     const original = readFileSync(project.path('tsconfig.json'), 'utf8');
     try {

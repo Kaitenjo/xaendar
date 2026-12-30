@@ -1,6 +1,6 @@
 import { dirname } from 'node:path';
-import type { ParsedCommandLine } from 'typescript';
-import { findConfigFile, parseJsonConfigFileContent, readConfigFile, resolveProjectReferencePath, sys } from 'typescript';
+import type { CompilerOptions, ParsedCommandLine } from 'typescript';
+import { findConfigFile, ModuleKind, ModuleResolutionKind, parseJsonConfigFileContent, readConfigFile, resolveProjectReferencePath, sys } from 'typescript';
 import type { TsConfig } from '../../types/ts-config.type';
 import { getDiskReads } from '../disk-reads/disk-reads.utils';
 import { normalizeFileName, resolvePosixPath } from '../path/path.utils';
@@ -23,8 +23,9 @@ export const COMPONENT_FILE_SUFFIX = '.xd.component.ts';
  * @param fromDir - Directory to start searching for `tsconfig.json` from,
  *   typically the project root or the directory of the component file being
  *   transformed. Must be a file-system path, not a `file://` URL.
- * @returns The resolved `compilerOptions`, the project files matched by the
- *   config's `files`/`include`/`exclude` and the path of the config. The files must be part of the
+ * @returns The resolved `compilerOptions`, resolving the modules as a bundler does (see
+ *   {@link toBundlerOptions}), the project files matched by the config's
+ *   `files`/`include`/`exclude` and the path of the config. The files must be part of the
  *   LanguageService program so that ambient declarations (e.g. a
  *   `globals.d.ts` declaring the global `Signal` namespace) are visible to
  *   the type-check shims.
@@ -66,7 +67,25 @@ export function readProjectConfig(fromDir: string): TsConfig {
  */
 function readProject(configPath: string): ParsedCommandLine & { readonly configPath: string } {
   const { config } = readConfigFile(configPath, sys.readFile);
-  return Object.assign(parseJsonConfigFileContent(config, sys, dirname(configPath)), { configPath });
+  const project = parseJsonConfigFileContent(config, sys, dirname(configPath));
+  return Object.assign(project, { options: toBundlerOptions(project.options), configPath });
+}
+
+/**
+ * Makes the options of a project that resolves the modules as Node does (`"module": "nodenext"`, what `tsc --init` writes)
+ * resolve them as Vite does, which builds every project: Node wants the extension in the path of an import, which neither
+ * the `@import` of the templates nor the code generated for them write, and takes a project whose `package.json` declares
+ * no `"type": "module"` as CommonJS.
+ *
+ * @param options - The options of the project.
+ * @returns The options, the given ones when they already do.
+ */
+function toBundlerOptions(options: CompilerOptions): CompilerOptions {
+  const { module, moduleResolution } = options;
+  const resolvesAsNode = moduleResolution === undefined
+    ? module !== undefined && module >= ModuleKind.Node16 && module <= ModuleKind.NodeNext
+    : moduleResolution === ModuleResolutionKind.Node16 || moduleResolution === ModuleResolutionKind.NodeNext;
+  return resolvesAsNode ? { ...options, module: ModuleKind.ESNext, moduleResolution: ModuleResolutionKind.Bundler } : options;
 }
 
 /**
