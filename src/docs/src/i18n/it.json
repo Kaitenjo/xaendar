@@ -7865,6 +7865,10 @@
       "cause": "@@portal ha ricevuto un selettore CSS che non corrisponde a nessun elemento del documento.",
       "fix": "Controlla il selettore, o renderizza il target prima dell'elemento: passa un element ref invece di un selettore."
     },
+    "Error: The target <body> of @@portal is in another document, as the one of an <iframe>: a portal moves its content only inside its own": {
+      "cause": "Un errore in sviluppo: @@portal ha ricevuto un elemento di un altro documento, come quello di un <iframe>, dove i fogli di stile del componente non possono essere adottati.",
+      "fix": "Passa un elemento del documento del componente. Per mostrare qualcosa dentro un <iframe>, renderizzalo da un'applicazione che gira lì dentro."
+    },
     "Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row": {
       "cause": "Un errore in sviluppo: @@portal è applicato a un elemento in cima a una riga di un @for, che il @for riporterebbe indietro quando gli elementi cambiano.",
       "fix": "Applica @@portal a un elemento dentro la riga."

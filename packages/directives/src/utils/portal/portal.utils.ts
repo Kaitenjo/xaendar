@@ -1,4 +1,4 @@
-import { _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
+import { _DEV_MODE, _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
 import type { OpenPortal } from '../../types/open-portal.type';
 import { lookUpFrom } from '../lookup-owner/lookup-owner.utils';
 
@@ -114,7 +114,8 @@ export function movePortal(holder: HTMLElement, target: Element): void {
  *
  * @param target - The element, a selector, or `undefined` or `null` for the body.
  * @returns The element.
- * @throws When the selector matches no element.
+ * @throws When the selector matches no element and, in development, for an element of another document, whose stylesheets
+ *   cannot be the ones of the component.
  */
 export function resolvePortalTarget(target: Element | string | null | undefined): Element {
   if (target === undefined || target === null) {
@@ -122,6 +123,10 @@ export function resolvePortalTarget(target: Element | string | null | undefined)
   }
 
   if (typeof target !== 'string') {
+    if (_DEV_MODE && target.ownerDocument !== document) {
+      throw new Error(`The target <${target.localName}> of @@portal is in another document, as the one of an <iframe>: a portal moves its content only inside its own`);
+    }
+
     return target;
   }
 

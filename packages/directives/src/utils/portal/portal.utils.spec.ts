@@ -215,6 +215,11 @@ describe('resolvePortalTarget', () => {
     expect(resolvePortalTarget('#overlays')).toBe(overlays);
   });
 
+  it('throws for an element of another document', () => {
+    const { body } = document.implementation.createHTMLDocument();
+    expect(() => resolvePortalTarget(body)).toThrow('The target <body> of @@portal is in another document');
+  });
+
   it('throws for a selector matching nothing', () => {
     expect(() => resolvePortalTarget('#missing')).toThrow('The target "#missing" of @@portal matches no element of the document');
   });

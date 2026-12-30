@@ -1395,6 +1395,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Error: The target <body> of @@portal is in another document, as the one of an <iframe>: a portal moves its content only inside its own',
+    page: 'directives/portal'
+  },
+  {
+    phase: 'Runtime',
     message: 'Error: <li> applies @@portal at the top of a row of a @for, which moves the nodes of its rows when the items change: apply it to an element inside the row',
     page: 'directives/portal'
   },
