@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["forms"],
+  "en": "An application using `@@formField` on native fields alone no longer downloads the code of the fields made as components, about 4 KB (1.2 KB compressed).",
+  "it": "Un'applicazione che usa `@@formField` solo sui campi nativi non scarica più il codice dei campi fatti come componenti, circa 4 KB (1,2 KB compressi)."
+}

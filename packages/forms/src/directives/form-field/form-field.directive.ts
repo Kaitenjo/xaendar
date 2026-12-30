@@ -1,25 +1,27 @@
 import { CustomDirective, CustomElement, Directive, HostListener, Property, type InputSignal } from '@xaendar/core';
 import type { ReadonlySignal } from '@xaendar/reactivity';
 import { signal, untracked } from '@xaendar/reactivity';
-import { ComponentFieldTarget } from '../../models/component-field-target/component-field-target.model';
 import { NativeFieldTarget } from '../../models/native-field-target/native-field-target.model';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
 import type { FormValidator } from '../../types/form-validator.type';
 import type { NativeFormField } from '../../types/native-form-field.type';
 import { findFormErrors, isNativeFormField, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS } from '../../utils/form-field/form-field.utils';
-import { FormAssociatedDirective } from '../form-associated/form-associated.directive';
+import type { FormAssociatedDirective } from '../form-associated/form-associated.directive';
 
 /**
  * Finds the `FormAssociatedDirective` among the host directives of a component, a subclass of it included.
+ *
+ * N.B. Deliberate, to keep the bundle small: told by its method, never by `instanceof`, which would link the class in the
+ * applications whose fields are all native ones.
  *
  * @param element - The component.
  * @returns The directive, `undefined` when it declares none.
  */
 function findBridge(element: CustomElement): FormAssociatedDirective | undefined {
   for (const directive of element.hostDirectives.values()) {
-    if (directive instanceof FormAssociatedDirective) {
-      return directive;
+    if ('_createFieldTarget' in directive) {
+      return directive as FormAssociatedDirective;
     }
   }
 
@@ -165,7 +167,7 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
       return;
     }
 
-    this._target = bridge ? new ComponentFieldTarget(bridge) : new NativeFieldTarget(element as NativeFormField, () => untracked(() => this._validate()));
+    this._target = bridge ? bridge._createFieldTarget() : new NativeFieldTarget(element as NativeFormField, () => untracked(() => this._validate()));
 
     // Listened to before the validation runs, so that onDestroy finds the root even when a validator throws
     this._root = element.getRootNode();

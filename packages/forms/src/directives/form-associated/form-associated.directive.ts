@@ -1,7 +1,9 @@
 import { CustomDirective, Directive } from '@xaendar/core';
 import type { ReadonlySignal } from '@xaendar/reactivity';
 import { signal, untracked } from '@xaendar/reactivity';
+import { ComponentFieldTarget } from '../../models/component-field-target/component-field-target.model';
 import type { FormError } from '../../types/form-error.type';
+import type { FormFieldTarget } from '../../types/form-field-target.type';
 import type { FormValidator } from '../../types/form-validator.type';
 import type { FormValueSource } from '../../types/form-value-source.type';
 import type { FormValue } from '../../types/form-value.type';
@@ -229,6 +231,18 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   public setInitialValue(value: unknown): void {
     this._initial = value;
+  }
+
+  /**
+   * Creates what `FormFieldDirective` works on for this component, which it asks for by the name of this method.
+   *
+   * N.B. Deliberate, to keep the bundle small: created here, neither this class nor `ComponentFieldTarget` reaches an
+   * application whose fields are all native ones.
+   *
+   * @returns The target.
+   */
+  public _createFieldTarget(): FormFieldTarget {
+    return new ComponentFieldTarget(this);
   }
 
   /**
