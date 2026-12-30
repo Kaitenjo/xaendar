@@ -22,6 +22,15 @@ describe('no-uncalled-signal', () => {
     ['text += count;', 'text += count();'],
     ['String(count);', 'String(count());'],
     ['JSON.stringify(count);', 'JSON.stringify(count());'],
+    ['`${maybe}`;', '`${maybe}`;'],
+    ['`${text ? count : count}`;', '`${text ? count : count}`;']
+  ])('reports %s, fixed when one call is enough', (code, fixed) => {
+    const result = lint('no-uncalled-signal', PREAMBLE + code);
+    expect(result.messages).toHaveLength(1);
+    expect(result.fixed).toBe(PREAMBLE + fixed);
+  });
+
+  it.each([
     ['if (count) { /**/ }', 'if (count()) { /**/ }'],
     ['while (count) { /**/ }', 'while (count()) { /**/ }'],
     ['do { /**/ } while (count);', 'do { /**/ } while (count());'],
@@ -29,12 +38,48 @@ describe('no-uncalled-signal', () => {
     ['text = count ? \'a\' : \'b\';', 'text = count() ? \'a\' : \'b\';'],
     ['!count;', '!count();'],
     ['count && text;', 'count() && text;'],
-    ['`${maybe}`;', '`${maybe}`;'],
-    ['`${text ? count : count}`;', '`${text ? count : count}`;']
-  ])('reports %s, fixed when one call is enough', (code, fixed) => {
+    ['class Panel extends CustomElement { @Property(0) public accessor open!: InputSignal<number>; public read() { return this.open ? 1 : 2; } }', 'class Panel extends CustomElement { @Property(0) public accessor open!: InputSignal<number>; public read() { return this.open() ? 1 : 2; } }'],
+    ['const record: Record<\'a\', Writable<number>> = { a: count }; if (record.a) { /**/ }', 'const record: Record<\'a\', Writable<number>> = { a: count }; if (record.a()) { /**/ }'],
+    ['const all = { count }; if (all[\'count\']) { /**/ }', 'const all = { count }; if (all[\'count\']()) { /**/ }'],
+    ['const same = count; if (same) { /**/ }', 'const same = count; if (same()) { /**/ }'],
+    ['let own = signal(0); if (own) { /**/ }', 'let own = signal(0); if (own()) { /**/ }'],
+    ['const { count: same } = { count }; if (same) { /**/ }', 'const { count: same } = { count }; if (same()) { /**/ }'],
+    ['declare const given: Writable<number>; if (given) { /**/ }', 'declare const given: Writable<number>; if (given()) { /**/ }'],
+    ['[count].filter(item => !item);', '[count].filter(item => !item());'],
+    ['class Lazy { private _count!: Writable<number>; public text() { return `${this._count}`; } }', 'class Lazy { private _count!: Writable<number>; public text() { return `${this._count()}`; } }']
+  ])('reports %s, with the call as a suggestion', (code, suggested) => {
     const result = lint('no-uncalled-signal', PREAMBLE + code);
     expect(result.messages).toHaveLength(1);
-    expect(result.fixed).toBe(PREAMBLE + fixed);
+    expect(result.fixed).toBe(PREAMBLE + code);
+    expect(result.suggestions).toEqual([PREAMBLE + suggested]);
+  });
+
+  it.each<[code: string]>([
+    ['class Lazy { private _count!: Writable<number>; public get() { return this._count || signal(1); } }'],
+    ['class Lazy { #count!: Writable<number>; public get() { if (!this.#count) { this.#count = signal(1); } return this.#count; } }'],
+    ['class Lazy { public count!: Writable<number>; public get() { const { count } = this; return count ? 1 : 2; } }'],
+    ['let later: Writable<number>; const read = () => { if (!later) { later = signal(1); } return later(); };'],
+    ['declare const find: () => Writable<number>; let found = find(); if (!found) { found = signal(1); }'],
+    ['const get = (given: Writable<number>) => { if (!given) { given = signal(1); } return given; };'],
+    ['const cache = new Map<string, Writable<number>>(), cached = cache.get(\'a\')!; if (!cached) { cache.set(\'a\', signal(1)); }'],
+    ['const cached = JSON.parse(text) as Writable<number>; if (cached) { /**/ }']
+  ])('leaves out a condition on a signal that may not be there yet: %s', code => {
+    expect(report(PREAMBLE + code)).toEqual([]);
+  });
+
+  it.each<[code: string]>([
+    ['const cache: Record<string, Writable<number>> = {}; if (!cache[\'a\']) { cache[\'a\'] = signal(1); }'],
+    ['const cache: Record<string, Writable<number>> = {}; if (!cache.a) { cache.a = signal(1); }'],
+    ['const cache: Record<string, Writable<number>> = {}; if (!cache[text]) { cache[text] = signal(1); }'],
+    ['const cache: Record<string, Writable<number>> = {}, { a } = cache; if (a) { /**/ }'],
+    ['const rows: Writable<number>[] = [], row = rows[3]; if (row) { /**/ }'],
+    ['const rows: Writable<number>[] = [], [row] = rows; if (row) { /**/ }']
+  ])('leaves out a condition on what an index gives, when its type does not say it may be missing: %s', code => {
+    expect(lint('no-uncalled-signal', PREAMBLE + code, { noUncheckedIndexedAccess: false }).messages).toEqual([]);
+  });
+
+  it('follows a constant naming itself once', () => {
+    expect(report('const same: Writable<number> = same; if (same) { /**/ }')).toEqual(['same']);
   });
 
   it.each<[code: string, reported: readonly string[]]>([
