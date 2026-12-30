@@ -201,6 +201,17 @@ describe('focus', () => {
     expect(activeElement()).toBe(byId('b'));
   });
 
+  it('does not warn for a document taking the focus with the element, as the frame a spec file runs in', () => {
+    container('<button id="a">a</button>');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let held = false;
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => held);
+    byId('a').addEventListener('focus', () => held = true);
+
+    expect(focus(byId('a'))).toBe(true);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
   it('warns once when the document does not hold the focus', () => {
     container('<button id="a">a</button><button id="b">b</button>');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);

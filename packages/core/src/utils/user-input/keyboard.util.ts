@@ -192,7 +192,6 @@ function submitImplicitly(form: HTMLFormElement): void {
  * @throws If an element the Tab key reaches has a positive `tabindex`.
  */
 function moveFocus(backward: boolean): void {
-  warnWithoutDocumentFocus();
   const active = activeElement();
   const tabbables = collectTabbables(document.body, { including: active, backward });
   const ordered = tabbables.find(element => element.tabIndex > 0);
@@ -207,6 +206,8 @@ function moveFocus(backward: boolean): void {
   } else {
     (active as (Element & HTMLOrSVGElement) | null)?.blur();
   }
+
+  warnWithoutDocumentFocus();
 }
 
 /**

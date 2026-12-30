@@ -69,8 +69,8 @@ export function focus(element: Element): boolean {
   }
 
   if (activeElement() !== element) {
-    warnWithoutDocumentFocus();
     (element as Element & HTMLOrSVGElement).focus();
+    warnWithoutDocumentFocus();
   }
 
   return activeElement() === element;
@@ -101,11 +101,14 @@ export function blur(element?: Element): void {
 /**
  * Warns, the first time only, that the document does not hold the focus: the browser then changes the active element
  * without dispatching the events of the focus. happy-dom always tells the document focused.
+ *
+ * Called once the focus is moved: a document in a frame, where the browser mode of Vitest runs each spec file, takes
+ * the focus of the window with the first element focused in it.
  */
 export function warnWithoutDocumentFocus(): void {
   if (!warned && !document.hasFocus()) {
     warned = true;
-    console.warn('Xaendar: the document does not have the focus (document.hasFocus() is false), so the browser moves the focus without dispatching focus, blur, focusin nor focusout: focus() and tab() of @xaendar/core/testing cannot tell their listeners. Run the tests in a window holding the focus (the headless browser of the test runner does).');
+    console.warn('Xaendar: the document does not have the focus (document.hasFocus() is false), so the browser moves the focus without dispatching focus, blur, focusin nor focusout: focus() and tab() of @xaendar/core/testing cannot tell their listeners. Run the tests in a window holding the focus, and one spec file at a time where two of them take it from each other (fileParallelism: false of Vitest).');
   }
 }
 

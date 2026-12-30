@@ -209,6 +209,20 @@ describe('press', () => {
 });
 
 describe('tab', () => {
+  it('warns that the document does not hold the focus only when moving the focus did not give it', () => {
+    container('<button id="a">a</button><button id="b">b</button>');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    let held = false;
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => held);
+    byId('a').addEventListener('focus', () => held = true);
+    byId('b').addEventListener('focus', () => held = false);
+
+    tab();
+    expect(warn).not.toHaveBeenCalled();
+    tab();
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
   it('moves the focus through the elements the Tab key reaches, forward and backward, never going round', () => {
     container('<button id="a">a</button><span>text</span><button id="disabled" disabled>d</button><input id="b"><div id="c" tabindex="0">c</div><div id="skipped" tabindex="-1">s</div>');
 
