@@ -1,5 +1,6 @@
 import { _REPLAYED_KEY } from '@xaendar/core';
 import type { NavigateOptions, QueryHandling, QueryInput, Router } from '@xaendar/router';
+import { endsSelection } from '../../utils/ends-selection/ends-selection.utils';
 import { fromInnerControl } from '../../utils/inner-control/inner-control.utils';
 import { isLinkElement } from '../../utils/link-element/link-element.utils';
 import { isPlainClick } from '../../utils/plain-click/plain-click.utils';
@@ -68,8 +69,8 @@ export type RouterLinkInputs = {
  * `force`, `viewTransition`, `scroll: 'preserve'`) make it navigate through `Router.navigate` on a plain click. Any other
  * element gets the role of a link and navigates on a click or `Enter`, as a link does, a button never submitting its
  * form: `Ctrl`, `Meta` or `Shift` (and the middle button) open the target in a new tab or window, `Alt` does nothing,
- * and the events of a control it holds (a button, a field, a link) stay that control's. A router that is not started (a
- * browser without the Navigation API) loads the page.
+ * and the events of a control it holds (a button, a field, a link) stay that control's. Selecting its text
+ * with the pointer follows nothing. A router that is not started (a browser without the Navigation API) loads the page.
  */
 export class RouterLink {
   /**
@@ -161,7 +162,10 @@ export class RouterLink {
     if (event.button === 0 && this._follows(event)) {
       // a button of a form never submits it, whatever the key held
       event.preventDefault();
-      this._follow(to, event);
+      // with `Shift` the browser extends the selection itself, while the click opens a new window
+      if (event.shiftKey || !endsSelection(event)) {
+        this._follow(to, event);
+      }
     }
   }
 

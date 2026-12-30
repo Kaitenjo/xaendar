@@ -58,6 +58,7 @@ afterEach(() => {
   resetRoot();
   navigation[Symbol.dispose]();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('RouterLink', () => {
@@ -172,6 +173,23 @@ describe('RouterLink', () => {
     button.click(click({ altKey: true }));
     expect(open).toHaveBeenCalledTimes(3);
     expect(open).toHaveBeenCalledWith('/about?q=tea', '_blank', 'noopener');
+    expect(navigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the text of a card to be selected: the click ending the selection follows nothing, but with Shift', () => {
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue('done');
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const card = element('div');
+    vi.stubGlobal('getSelection', () => ({ toString: () => 'text', getComposedRanges: () => [{ startContainer: card }] }));
+    const directive = link(card, { to: '/about' });
+    card.addEventListener('click', event => directive.click(event));
+    card.dispatchEvent(click({ detail: 1 }));
+    expect(navigate).not.toHaveBeenCalled();
+
+    card.dispatchEvent(click({ detail: 1, shiftKey: true }));
+    expect(open).toHaveBeenCalledTimes(1);
+    vi.stubGlobal('getSelection', () => null);
+    card.dispatchEvent(click({ detail: 1 }));
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
