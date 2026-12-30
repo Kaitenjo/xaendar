@@ -371,6 +371,11 @@ A build for production (`xd build`, `__XAENDAR_DEV__` false) leaves out the chec
 - **Cause:** An httpResource of the page failed on the server: its API is down, answers 5xx or not before the page gives up, its answer is not the JSON expected, or a relative URL has no origin to be resolved against. The page is sent all the same, with what its template shows for an error, or with a 500 and no content when it gave up waiting, and the browser sends the request again. A status 4xx is not written, being the answer of an API that works.
 - **Fix:** Read the error after the path of the page. For an address the server cannot reach, set ssr.origin in xaendar.json, or give provideHttp(withServerOrigin('http://localhost:3000')) when the server reaches its API by another one.
 
+### `@xaendar/http: withServerOrigin() is called in the browser, which ignores it, while its JavaScript may show everyone the address it is given: give it to provideHttp() in the entry of the server alone (entry-server.ts)`
+
+- **Cause:** `withServerOrigin()` or `withForwardedCookies()` is given to `provideHttp()` in the entry of the browser (`bootstrap.ts`), which has no use for it: the address, often of the internal network, may be read in the JavaScript of the site.
+- **Fix:** Give them in `entry-server.ts` alone, and only `withInterceptors()` to both entries; no file both import holds the address.
+
 ### `TypeError: pathSegment(): ".." is not a segment of a path, whose URL would lead to another address`
 
 - **Cause:** A value written into the path of a URL is empty, `.` or `..`, which a URL drops (`..` with the segment before it): a link made on purpose, or data not there yet. Nothing is sent; in an `httpResource` the error is in `error()`.

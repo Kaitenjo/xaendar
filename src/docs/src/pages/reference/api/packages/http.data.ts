@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, RETRY, SEARCH, USER_CARD } from './http.snippets';
+import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, ENTRY_SERVER, RETRY, SEARCH, USER_CARD } from './http.snippets';
 
 /**
  * The symbols of `@xaendar/http`.
@@ -81,7 +81,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
         { name: 'features', group: 'parameters', signature: '...features: readonly HttpFeature[]' }
       ],
       usage: [
-        { key: 'startup', snippets: [BOOTSTRAP] }
+        { key: 'startup', snippets: [BOOTSTRAP, ENTRY_SERVER] }
       ],
       guides: ['patterns/async-data', 'dependency-injection/initializers']
     },

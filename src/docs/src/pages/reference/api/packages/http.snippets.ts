@@ -90,15 +90,27 @@ export const BOOTSTRAP: SourceFile = {
   name: 'bootstrap.ts',
   lang: 'ts',
   code: `await provideRoot([
-  ...provideHttp(
-    withInterceptors([auth, retry]),
-    // on the server only: the address the server reaches its API by, and another host of the site
-    withServerOrigin('http://localhost:3000'),
-    withForwardedCookies(['https://api.example.com'])
-  ),
+  ...provideHttp(withInterceptors([auth, retry])),
   ...provideRouter(routes, withGuards())
 ]);
 await import('./app/app.component');`
+};
+
+/**
+ * The snippet `entry-server.ts`, shown by the API reference of http.
+ */
+export const ENTRY_SERVER: SourceFile = {
+  name: 'entry-server.ts',
+  lang: 'ts',
+  code: `await provideRoot([
+  ...provideHttp(
+    withInterceptors([auth, retry]),
+    // Never in bootstrap.ts, which every visitor downloads: the address the server reaches its API by, and another host of the site
+    withServerOrigin(process.env['API_ORIGIN'] ?? 'http://localhost:3000'),
+    withForwardedCookies(['https://api.example.com'])
+  ),
+  ...provideRouter(routes, withGuards())
+]);`
 };
 
 /**

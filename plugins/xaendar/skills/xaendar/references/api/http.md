@@ -105,11 +105,17 @@ provideHttp(...features: readonly HttpFeature[]): readonly [ValueProvider<…>]
 ```
 
 ```ts
+// bootstrap.ts, the entry of the browser
+await provideRoot([...provideHttp(withInterceptors([auth, retry])), ...provideRouter(routes, withGuards())]);
+
+// entry-server.ts: the same interceptors, and what only the server uses
 await provideRoot([
-  ...provideHttp(withInterceptors([auth, retry]), withServerOrigin('http://localhost:3000'), withForwardedCookies(['https://api.example.com'])),
+  ...provideHttp(withInterceptors([auth, retry]), withServerOrigin(process.env['API_ORIGIN'] ?? 'http://localhost:3000'), withForwardedCookies(['https://api.example.com'])),
   ...provideRouter(routes, withGuards())
 ]);
 ```
+
+`withServerOrigin()` and `withForwardedCookies()` go in `entry-server.ts` alone: the browser ignores them (a warning in development), and its JavaScript may show the internal address to everyone.
 
 The providers of the `HttpClient`, spread into `provideRoot`. Features merged: interceptors of each in their order, cookie origins added up, the origin of the last one giving one. Without it the client still works (no interceptor, the origin of `ssr.origin`). Angular's `provideHttpClient(...)`.
 

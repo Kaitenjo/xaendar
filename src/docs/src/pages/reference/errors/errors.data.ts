@@ -1920,6 +1920,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: '@xaendar/http: withServerOrigin() is called in the browser, which ignores it, while its JavaScript may show everyone the address it is given: give it to provideHttp() in the entry of the server alone (entry-server.ts)',
+    page: 'tools/ssr/transfer-state'
+  },
+  {
+    phase: 'Runtime',
     message: 'pathSegment(): ".." is not a segment of a path, whose URL would lead to another address',
     page: 'patterns/async-data'
   },

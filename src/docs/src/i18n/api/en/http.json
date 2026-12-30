@@ -67,7 +67,7 @@
     "usage": {
       "startup": {
         "title": "At the start of the application",
-        "body": "<p>In the entry of the browser and in the one of the server, before the components are imported: the features of the server are ignored in the browser.</p>"
+        "body": "<p>In the entry of the browser and in the one of the server, before the components are imported, with the same interceptors. <code>withServerOrigin()</code> and <code>withForwardedCookies()</code> go in the one of the server alone: the browser ignores them, and its JavaScript, which everyone downloads, may show the internal address of the API. In development a warning on its console tells of one given there.</p>"
       }
     }
   },
@@ -80,14 +80,14 @@
   },
   "withServerOrigin": {
     "summary": "Gives the origin the server sends the relative URLs to, in place of <code>ssr.origin</code>.",
-    "description": "<p>The address the server reaches its API by (<code>http://localhost:3000</code>, a host of the internal network), whichever the public one: relative URLs are resolved against it and the base of the page, and the cookies of the page are forwarded to it. Only the server reads it. A path is ignored: the one of the base of the page applies.</p>",
+    "description": "<p>The address the server reaches its API by (<code>http://localhost:3000</code>, a host of the internal network), whichever the public one: relative URLs are resolved against it and the base of the page, and the cookies of the page are forwarded to it. Give it in <code>entry-server.ts</code> alone: the browser ignores it, and its JavaScript may show the address to everyone. A path is ignored: the one of the base of the page applies.</p>",
     "members": {
       "origin": "<p>An <code>http:</code> or <code>https:</code> origin; anything else throws a <code>TypeError</code>.</p>"
     }
   },
   "withForwardedCookies": {
     "summary": "Gives other origins the server forwards the cookies of the page to.",
-    "description": "<p>For an API of the same site on another host (<code>https://api.example.com</code>), whose cookies the browser sends: the server forwards the <code>Cookie</code> header of the request of the page to these origins too, besides the one it resolves relative URLs against, for a request with <code>credentials: 'include'</code> only, as the browser sends its cookies to another origin: without it the server would render for the user what the browser then loads as a guest. The origin is the one of the request leaving the last interceptor, which never sees the cookie: one sending a request elsewhere sends it without. Never an origin of someone else: it would receive the session of the user.</p>",
+    "description": "<p>For an API of the same site on another host (<code>https://api.example.com</code>), whose cookies the browser sends: the server forwards the <code>Cookie</code> header of the request of the page to these origins too, besides the one it resolves relative URLs against, for a request with <code>credentials: 'include'</code> only, as the browser sends its cookies to another origin: without it the server would render for the user what the browser then loads as a guest. The origin is the one of the request leaving the last interceptor, which never sees the cookie: one sending a request elsewhere sends it without. Never an origin of someone else: it would receive the session of the user. As <code>withServerOrigin()</code>, it is given in <code>entry-server.ts</code> alone.</p>",
     "members": {
       "origins": "<p><code>http:</code> or <code>https:</code> origins; anything else throws a <code>TypeError</code>.</p>"
     }
