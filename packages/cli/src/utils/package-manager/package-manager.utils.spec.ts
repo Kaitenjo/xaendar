@@ -68,10 +68,10 @@ describe('installPackages()', () => {
 
   it.each([
     ['npm', 'npm install'],
-    ['pnpm', 'pnpm install --no-frozen-lockfile'],
+    ['pnpm', 'pnpm install --no-frozen-lockfile --config.strict-dep-builds=false'],
     ['yarn', 'yarn install --no-immutable'],
     ['bun', 'bun install']
-  ] as const)('installs with %s in the folder, writing the lockfile in a CI too', async (manager, command) => {
+  ] as const)('installs with %s in the folder, writing the lockfile in a CI too, a script waiting for a decision being no failure', async (manager, command) => {
     const installed = installPackages(manager, root);
     child.emit('close', 0);
     expect(await installed).toBe(true);

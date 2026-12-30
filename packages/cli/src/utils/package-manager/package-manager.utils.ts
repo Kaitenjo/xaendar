@@ -44,10 +44,14 @@ export function findPackageManager(dir: string): { readonly manager: PackageMana
 /**
  * How each package manager installs what the `package.json` a command has just changed asks for, writing its lockfile. In a CI
  * pnpm and yarn from its second version refuse a lockfile to change unless told: the first version of yarn ignores the option.
+ *
+ * pnpm, from its version 11, installs every package and then fails when one has a script the user has not decided about
+ * (`strictDepBuilds`), such as the one of the esbuild of Storybook: the installation succeeded, and pnpm still tells which
+ * scripts wait for `pnpm approve-builds`.
  */
 const INSTALL_COMMANDS: Readonly<Record<PackageManager, string>> = {
   npm: 'npm install',
-  pnpm: 'pnpm install --no-frozen-lockfile',
+  pnpm: 'pnpm install --no-frozen-lockfile --config.strict-dep-builds=false',
   yarn: 'yarn install --no-immutable',
   bun: 'bun install'
 };

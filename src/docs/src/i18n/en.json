@@ -2489,6 +2489,7 @@
         "title": "Create a project with the CLI",
         "node": "You need Node 22 (from 22.18), 24 (from 24.11), or 26 and later: <code>node --version</code> tells yours.",
         "p1": "<code>xd new</code> asks the format of the stylesheets (CSS, SCSS, Sass or Less; CSS in this page), creates the folder, writes the files below and runs <code>npm install</code>. <code>npm start</code> runs <code>xd start</code>, which serves the application on port 4200 and rebuilds it as you edit; <code>npm run build</code> runs <code>xd build</code>, which writes the production bundle in <code>dist</code>. Without the global CLI, run the other commands in the project as <code>npx --no xd …</code>, which takes the CLI installed there: the package named <code>xd</code> on npm is not Xaendar's.",
+        "pnpm": "With pnpm, from its version 11, <code>pnpm install</code> ends with <code>ERR_PNPM_IGNORED_BUILDS</code> while a package has an installation script you have not decided about, such as <code>@parcel/watcher</code> in a project with SCSS or Sass: the packages are installed, and <code>pnpm approve-builds</code> asks which scripts to run. The project works without them.",
         "p2": "Three files deserve a closer look.",
         "subtitle1": "index.html",
         "p3": "The page loads a single module script: <code>main.ts</code>, the entry point.",
@@ -6497,7 +6498,8 @@
           "title": "Adding it to a project",
           "p1": "Run the command in the project, then the script it adds:",
           "p2": "The command writes <code>.storybook</code>, the scripts <code>storybook</code> and <code>build-storybook</code>, and installs the packages. From then on <code>xd generate component</code> writes the first story of each new component too.",
-          "p3": "The components are compiled as <code>xd start</code> compiles them, with the design tokens and the libraries of <code>xaendar.json</code>. Nothing of Storybook reaches the build of the application, nor the packages of the libraries."
+          "p3": "The components are compiled as <code>xd start</code> compiles them, with the design tokens and the libraries of <code>xaendar.json</code>. Nothing of Storybook reaches the build of the application, nor the packages of the libraries.",
+          "p4": "pnpm 11 and later run the installation script of a package, such as the one of <code>esbuild</code> Storybook depends on, only once you decide: <code>pnpm approve-builds</code> asks which to run, and until then <code>pnpm install</code> ends with an error, although the packages are there. Storybook works without that script too."
         },
         "stories": {
           "title": "Writing stories",

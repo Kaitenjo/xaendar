@@ -2489,6 +2489,7 @@
         "title": "Creare un progetto con la CLI",
         "node": "Serve Node 22 (dalla 22.18), 24 (dalla 24.11), oppure 26 o successivo: <code>node --version</code> dice quale hai.",
         "p1": "<code>xd new</code> chiede il formato dei fogli di stile (CSS, SCSS, Sass o Less; CSS in questa pagina), crea la cartella, scrive i file qui sotto ed esegue <code>npm install</code>. <code>npm start</code> esegue <code>xd start</code>, che serve l’applicazione sulla porta 4200 e la ricompila a ogni modifica; <code>npm run build</code> esegue <code>xd build</code>, che scrive il bundle di produzione in <code>dist</code>. Senza la CLI globale, esegui gli altri comandi nel progetto come <code>npx --no xd …</code>, che usa la CLI installata lì: il pacchetto di nome <code>xd</code> su npm non è di Xaendar.",
+        "pnpm": "Con pnpm, dalla versione 11, <code>pnpm install</code> termina con <code>ERR_PNPM_IGNORED_BUILDS</code> finché un pacchetto ha uno script di installazione su cui non hai scelto, come <code>@parcel/watcher</code> in un progetto con SCSS o Sass: i pacchetti sono installati, e <code>pnpm approve-builds</code> chiede quali script eseguire. Il progetto funziona anche senza.",
         "p2": "Tre file meritano uno sguardo più da vicino.",
         "subtitle1": "index.html",
         "p3": "La pagina carica un solo script modulo: <code>main.ts</code>, l’entry point.",
@@ -6497,7 +6498,8 @@
           "title": "Aggiungerlo a un progetto",
           "p1": "Esegui il comando nel progetto, poi lo script che aggiunge:",
           "p2": "Il comando scrive <code>.storybook</code>, gli script <code>storybook</code> e <code>build-storybook</code>, e installa i pacchetti. Da quel momento <code>xd generate component</code> scrive anche la prima storia di ogni nuovo componente.",
-          "p3": "I componenti sono compilati come fa <code>xd start</code>, con i design token e le librerie di <code>xaendar.json</code>. Niente di Storybook arriva nella build dell’applicazione, né nei pacchetti delle librerie."
+          "p3": "I componenti sono compilati come fa <code>xd start</code>, con i design token e le librerie di <code>xaendar.json</code>. Niente di Storybook arriva nella build dell’applicazione, né nei pacchetti delle librerie.",
+          "p4": "pnpm, dalla versione 11, esegue lo script di installazione di un pacchetto, come quello di <code>esbuild</code> da cui dipende Storybook, solo dopo una tua scelta: <code>pnpm approve-builds</code> chiede quali eseguire, e fino ad allora <code>pnpm install</code> termina con un errore, anche se i pacchetti ci sono. Storybook funziona anche senza quello script."
         },
         "stories": {
           "title": "Scrivere le storie",
