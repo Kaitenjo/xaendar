@@ -38,6 +38,7 @@ export { _resolveHostDirectives } from './host-directives/host-directives.util';
 export { _hydrate } from './hydrate/hydrate.util';
 export * from './if/if.util';
 export { _toPropertyName } from './input-names/input-names.util';
+export { _peekInput } from './input-peek/input-peek.util';
 export { _isKey } from './key-event/key-event.util';
 export * from './let/let.util';
 export { _moveNode, _removeNode } from './node-removal/node-removal.util';

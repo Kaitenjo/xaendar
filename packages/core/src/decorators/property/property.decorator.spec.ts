@@ -17,6 +17,7 @@ await vi.hoisted(async () => {
 
 const { Property } = await import('../property/property.decorator');
 const { isInputSignal } = await import('../../signals/input/input-instance.symbol');
+const { _peekInput } = await import('../../utils/input-peek/input-peek.util');
 const { INPUT_SIGNAL_SET_SYMBOL } = await import('../../signals/input/input-set.symbol');
 
 type Metadata = { [INTERNAL_ALIAS_TO_ATTRIBUTE]?: Record<string, string>, [INTERNAL_REQUIRED_INPUTS]?: Set<string> };
@@ -193,6 +194,19 @@ describe('Property decorator', () => {
     const signal = decorated.get.call(element);
     expect(target.set).toHaveBeenCalledOnce();
     expect(target.get.call(element)).toBe(signal);
+  });
+
+  it('gives its default when it is peeked at, creating the signal only when it is read', () => {
+    const decorated = setup('none', undefined, 'enter');
+    const created = vi.spyOn(Signal, 'State');
+    const element = Object.defineProperty({}, 'enter', { get: decorated.get }) as { readonly enter: InputSignal<string> };
+
+    expect(_peekInput(element, 'enter')).toBe('none');
+    expect(created).not.toHaveBeenCalled();
+    decorated.set.call(element, 'fade');
+    expect(created).toHaveBeenCalledOnce();
+    expect(_peekInput(element, 'enter')).toBe('fade');
+    created.mockRestore();
   });
 
   describe('value assigned before the upgrade', () => {

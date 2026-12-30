@@ -58,6 +58,19 @@ describe('AnimationDirective', () => {
     expect(_resolveDirective({ selector: 'animation' }, CustomDirective, undefined)).toBe(AnimationDirective);
   });
 
+  it('creates no signal for the inputs the template leaves out', () => {
+    const { directive, element } = apply({ enter: 'fade-in' });
+    const created = vi.spyOn(Signal, 'State');
+
+    directive.onInit();
+    directive.afterRender();
+    directive.onDestroy();
+
+    expect(enterElement).toHaveBeenCalledExactlyOnceWith(element, 'fade-in', directive);
+    expect(created).not.toHaveBeenCalled();
+    created.mockRestore();
+  });
+
   it('starts the entry of the element with the animation of enter as it starts', () => {
     const slideIn = vi.fn();
     const { directive, element } = apply({ enter: 'fade-in' });

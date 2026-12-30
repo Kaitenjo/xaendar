@@ -13,6 +13,7 @@ import type { PropertyOptionsArgument } from '../../types/property/property-opti
 import { PropertyDecoratorReturnType } from '../../types/property/property-return-type.type';
 import type { WithAlias } from '../../types/property/with-alias.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { takesPeek } from '../../utils/input-peek/input-peek.util';
 import { registerInput, takesPreUpgradeValue } from '../../utils/input-registration/input-registration.util';
 
 /**
@@ -34,8 +35,8 @@ function createInput<ActualValue, IncomingValue>(value: ActualValue | undefined,
  * Creates the decorator of an input, optional or required.
  *
  * The input signal of an instance is created lazily, the first time the accessor is read or assigned, and kept in the
- * storage of the accessor, so an instance whose input is never read allocates no signal. Only an element holding a value
- * assigned before its upgrade creates it at once, in `init`, to take that value.
+ * storage of the accessor, so an instance whose input is never read, or only peeked at (`_peekInput`), allocates no
+ * signal. Only an element holding a value assigned before its upgrade creates it at once, in `init`, to take that value.
  *
  * N.B. The signal is kept in the private storage the `accessor` already has for each instance. Do not keep it in a
  * variable of the decorator, which runs once per class: every instance would share one signal.
@@ -98,6 +99,10 @@ function createPropertyDecorator<
       get(): Value {
         let signal = target.get.call(this);
         if (!signal) {
+          if (takesPeek(this, propertyKey, actualValue)) {
+            return undefined as unknown as Value;
+          }
+
           signal = createInput(actualValue, actualOptions) as unknown as Value;
           target.set.call(this, signal);
         }

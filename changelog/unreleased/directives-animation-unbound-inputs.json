@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "core"
+  ],
+  "en": "A row animated by `@@animation` takes about half the memory it did when its template gives only one of `enter`, `leave` and `move`.",
+  "it": "Una riga animata da `@@animation` occupa circa metà della memoria di prima quando il suo template dà solo uno tra `enter`, `leave` e `move`."
+}

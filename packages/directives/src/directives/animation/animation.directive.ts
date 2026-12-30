@@ -1,4 +1,4 @@
-import { CustomDirective, Directive, onLeave, Property, type InputSignal } from '@xaendar/core';
+import { _peekInput, CustomDirective, Directive, onLeave, Property, type InputSignal } from '@xaendar/core';
 import { RowMotion } from '../../models/row-motion/row-motion.model';
 import type { ElementAnimation } from '../../types/element-animation.type';
 import type { ElementMove } from '../../types/element-move.type';
@@ -71,12 +71,15 @@ export class AnimationDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Starts the entry of the element, and registers its exit, reading the animation of the exit when it starts.
+   *
+   * N.B. Deliberate, to save memory: the inputs are peeked at, here and in {@link afterRender}, since reading one creates
+   * its signal, which every row of a list would keep for each input its template leaves out.
    */
   public onInit(): void {
     // The directive itself tells whether the reduced motion is ignored, its input read only when the system asks for it
-    enterElement(this.element, this.enter(), this);
+    enterElement(this.element, _peekInput(this, 'enter'), this);
     // An element without exit leaves as any other, marking no scope
-    if (this.leave()) {
+    if (_peekInput(this, 'leave')) {
       onLeave(this.element, () => leaveElement(this.element, this.leave(), this));
     }
   }
@@ -85,7 +88,7 @@ export class AnimationDirective extends CustomDirective<HTMLElement> {
    * Follows the element among the rows beside it, in the browser alone: the server never calls it.
    */
   public afterRender(): void {
-    if (this.move()) {
+    if (_peekInput(this, 'move')) {
       this._rows = RowMotion.add(this.element, this);
     }
   }
