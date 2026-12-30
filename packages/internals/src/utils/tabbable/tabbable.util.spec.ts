@@ -255,6 +255,29 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element, { autofocus: true }))).toEqual(['auto', 'valid', 'plain']);
   });
 
+  it('lists an element that scrolls and holds nothing to reach, which the browser scrolls with the keys', () => {
+    const element = container([
+      '<div id="vertical" style="overflow-y: auto"><h2 tabindex="-1">t</h2></div><div id="horizontal" style="overflow-x: scroll">t</div>',
+      '<div id="holding" style="overflow: auto"><button id="button">b</button></div>',
+      '<div id="clipped" style="overflow: hidden">t</div><div id="across" style="overflow-x: auto; overflow-y: hidden">t</div>',
+      '<div id="short" style="overflow: auto">t</div><div id="negative" style="overflow: auto" tabindex="-1">t</div>'
+    ].join(''));
+    for (const id of ['vertical', 'holding', 'clipped', 'across', 'negative']) {
+      Object.defineProperty(element.querySelector(`#${id}`)!, 'scrollHeight', { value: 100 });
+    }
+    Object.defineProperty(element.querySelector('#horizontal')!, 'scrollWidth', { value: 100 });
+
+    expect(names(collectTabbables(element))).toEqual(['vertical', 'horizontal', 'button']);
+  });
+
+  it('lists an <embed>, and an <object> showing a document or having a tabindex', () => {
+    const element = container('<object id="image"></object><object id="document"></object><object id="tabindex" tabindex="0"></object><embed id="embed" />');
+    Object.defineProperty(element.querySelector('#image')!, 'contentWindow', { value: null });
+    Object.defineProperty(element.querySelector('#document')!, 'contentWindow', { value: window });
+
+    expect(names(collectTabbables(element))).toEqual(['document', 'tabindex', 'embed']);
+  });
+
   it('leaves out the links of an editable text, of HTML and SVG, which take no focus there', () => {
     const element = container([
       '<div id="text" contenteditable="true"><a id="edited" href="#">e</a><svg><a id="svg" href="#"></a></svg><button id="button">b</button><a id="tabindex" href="#" tabindex="0">t</a>',

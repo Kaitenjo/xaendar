@@ -226,6 +226,72 @@ describe('FocusTrap', () => {
     expect(document.activeElement?.id).toBe('a');
   });
 
+  it('leaves Tab to the browser in a player and in a date, which have stops of their own, going round from a stop put beside the one at an end', async () => {
+    const { container, trap } = create('<input type="date" id="date" /><button id="a">a</button><video controls id="video" slot="media"></video>');
+    const element = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+    // Only the browser dispatches a trusted key
+    const press = async (id: string, shiftKey: boolean) => {
+      await new Promise(resolve => setTimeout(resolve, 5));
+      element(id).focus();
+      const event = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true, shiftKey });
+      Object.defineProperty(event, 'isTrusted', { value: true });
+      trap.handleEvent(event);
+      return event;
+    };
+    await activate(trap);
+
+    expect((await press('video', false)).defaultPrevented).toBe(false);
+    const after = element('video').nextElementSibling as HTMLElement;
+    expect([after.tabIndex, after.slot]).toEqual([0, 'media']);
+    after.focus();
+    expect(document.activeElement?.id).toBe('date');
+
+    expect((await press('date', true)).defaultPrevented).toBe(false);
+    (element('date').previousElementSibling as HTMLElement).focus();
+    expect(document.activeElement?.id).toBe('video');
+
+    // The browser goes on to the button by itself
+    expect((await press('date', false)).defaultPrevented).toBe(false);
+    expect((await press('video', true)).defaultPrevented).toBe(false);
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect(Array.from(container.children, ({ id }) => id)).toEqual(['date', 'a', 'video']);
+  });
+
+  it('moves the focus itself to a text that scrolls at an end, going round when it does not take it, as in Safari', async () => {
+    const { container, trap } = create('<button id="a">a</button><button id="b">b</button><div id="text" style="overflow-y: auto">t</div>');
+    const [, second, text] = container.children as unknown as HTMLElement[];
+    Object.defineProperty(text, 'scrollHeight', { value: 100 });
+    await activate(trap);
+
+    expect(tab(trap, second).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(text);
+
+    vi.spyOn(text, 'focus').mockImplementation(() => undefined);
+    expect(tab(trap, second).defaultPrevented).toBe(true);
+    expect(document.activeElement?.id).toBe('a');
+  });
+
+  it('takes a player and a date for one stop with the key of a script, which goes through none of their parts', async () => {
+    const { container, trap } = create('<input type="date" id="date" /><video controls id="video"></video>');
+    const [date, video] = container.children as unknown as HTMLElement[];
+    await activate(trap);
+
+    expect(tab(trap, video).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(date);
+    expect(tab(trap, date, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(video);
+  });
+
+  it('goes on to the next element from one that does not take the focus, as a text that scrolls in Safari', async () => {
+    const { container, trap } = create(BUTTONS);
+    const [first, second, third] = container.children as unknown as HTMLElement[];
+    await activate(trap);
+    vi.spyOn(third, 'focus').mockImplementation(() => undefined);
+
+    expect(tab(trap, first, { shiftKey: true }).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(second);
+  });
+
   it('ignores the other keys, Tab with a modifier, and keys while inactive', async () => {
     const { container, trap } = create(BUTTONS);
     const third = container.lastElementChild as HTMLElement;

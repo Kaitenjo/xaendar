@@ -5,7 +5,7 @@ import { AnimationEnd } from '../../models/animation-end/animation-end.model';
 import type { DialogOptions } from '../../types/dialog-options.type';
 import type { DialogValue } from '../../types/dialog-value.type';
 import { readAnimationTimes } from '../css-animation/css-animation.utils';
-import { findInitialFocus } from '../initial-focus/initial-focus.utils';
+import { focusInitial } from '../initial-focus/initial-focus.utils';
 import { lookUpFrom } from '../lookup-owner/lookup-owner.utils';
 
 /**
@@ -92,7 +92,7 @@ export async function openDialog<Component extends CustomElement, const Directiv
       dialog.showModal();
       // Only Chromium looks for the element to focus in the shadow root of the component
       if (document.activeElement === dialog) {
-        findInitialFocus(dialog, true)?.focus();
+        focusInitial(dialog, true);
       }
 
       await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));

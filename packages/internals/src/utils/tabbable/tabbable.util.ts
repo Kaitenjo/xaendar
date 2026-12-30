@@ -10,12 +10,17 @@ type SignalGlobal = { Signal: { subtle: { untrack<Value>(fn: () => Value): Value
 /**
  * The HTML elements the browser can focus by their nature, or by a `tabindex`.
  */
-const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
+const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, object, embed, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
 
 /**
  * The form controls a disabled `<fieldset>` disables (see `isDisabledByFieldset`).
  */
 const FORM_CONTROLS = 'button, input, select, textarea';
+
+/**
+ * The values of `overflow-x` and `overflow-y` the user scrolls an element with.
+ */
+const SCROLLABLE = /auto|scroll/;
 
 /**
  * What `checkVisibility` checks besides `display: none` and `content-visibility: hidden`: `visibility: hidden`, which the
@@ -43,13 +48,13 @@ const NEVER_RENDERED = new Set(['defs', 'symbol', 'clipPath', 'mask', 'pattern',
  * Collects the elements of a container the Tab key reaches, in the order of the tree the user sees: it goes into the
  * open shadow roots of the components (the `<button>` a component renders) and through their slots, to the elements
  * assigned to them, a slot forwarded into the slot of another component in its place, or to the fallback content of a
- * slot no element is assigned to. A hidden or inert HTML element is
- * left out with all its content, an element not rendered or `visibility: hidden` alone, a host or a slot not rendered
- * (see {@link isRendered}), or with a negative `tabindex` (see {@link isSkippedScope}), with what it shows. A host
- * delegating its focus is no stop, the elements of its shadow root are. The elements of SVG and MathML the Tab key reaches count: a link of
- * SVG, an element with a `tabindex`. Of the radios of a group (same `name`, form and tree), only the one the Tab key
- * reaches is listed: the one holding the focus, else the one checked, else the first one (the last one going
- * backward). The order of a positive `tabindex` is not followed.
+ * slot no element is assigned to. A hidden or inert HTML element is left out with all its content, an element not
+ * rendered or `visibility: hidden` alone, a host or a slot not rendered (see {@link isRendered}), or with a negative
+ * `tabindex` (see {@link isSkippedScope}), with what it shows. A host delegating its focus is no stop, the elements of
+ * its shadow root are. The elements of SVG and MathML the Tab key reaches count: a link of SVG, an element with a
+ * `tabindex`. Of the radios of a group (same `name`, form and tree), only the one the Tab key reaches is listed: the one
+ * holding the focus, else the one checked, else the first one (the last one going backward). The order of a positive
+ * `tabindex` is not followed.
  *
  * @param container - The element whose descendants are collected, itself excluded.
  * @param options - The element listed tabbable or not, the direction of the Tab key, and whether the elements with
@@ -206,18 +211,49 @@ function isTabbable(element: FocusableElement): boolean {
  * `tabindex`, even a negative one, not disabled, and shown. Of SVG and MathML, whose elements are never disabled, a
  * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG (the `<a>` of MathML takes no
  * focus), unless SVG never renders it (see {@link isNeverRendered}). A link of an editable text takes no focus (see
- * {@link isEditedLink}). A `hidden` or `inert` ancestor is not read: the
- * walk of {@link collectTabbables} skips their content, and the strict `focus()` of `@xaendar/core/testing` reads them
- * with {@link isHiddenOrInert}.
+ * {@link isEditedLink}). An element that scrolls and holds nothing to reach is focusable (see
+ * {@link isKeyboardScroller}), an `<object>` only when it shows a document. A `hidden` or `inert` ancestor is not read:
+ * the walk of {@link collectTabbables} skips their content, and the strict `focus()` of `@xaendar/core/testing` reads
+ * them with {@link isHiddenOrInert}.
  *
  * @param element - The element.
  * @returns `true` when the element can hold the focus.
  */
 export function isFocusable(element: FocusableElement): boolean {
   const focusable = element instanceof HTMLElement
-    ? element.matches(FOCUSABLE) && !isDisabled(element) && !isDisabledByFieldset(element)
+    ? (isNaturallyFocusable(element) || isKeyboardScroller(element)) && !isDisabled(element) && !isDisabledByFieldset(element)
     : (element.hasAttribute('tabindex') || isSvgLink(element)) && !isNeverRendered(element);
   return focusable && !isEditedLink(element) && isShown(element);
+}
+
+/**
+ * Tells whether an HTML element is one the browser focuses by its nature or by a `tabindex`: one of {@link FOCUSABLE},
+ * an `<object>` without `tabindex` only when it shows a document, not an image or its fallback content.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is one of them.
+ */
+function isNaturallyFocusable(element: HTMLElement): boolean {
+  return element.matches(FOCUSABLE) && (!(element instanceof HTMLObjectElement) || !!element.contentWindow || element.hasAttribute('tabindex'));
+}
+
+/**
+ * Tells whether the browser focuses an element to scroll it with the keys: one whose content overflows and that the user
+ * can scroll, holding no element the Tab key reaches. Safari gives the focus to none: `@@focusTrap` moves the focus to it
+ * itself, going on to the next element when it takes none.
+ *
+ * @param element - The element.
+ * @returns `true` when the element is scrolled with the keys.
+ */
+export function isKeyboardScroller(element: Element): boolean {
+  const overflowsX = element.scrollWidth > element.clientWidth;
+  const overflowsY = element.scrollHeight > element.clientHeight;
+  if (!overflowsX && !overflowsY) {
+    return false;
+  }
+
+  const { overflowX, overflowY } = getComputedStyle(element);
+  return ((overflowsX && SCROLLABLE.test(overflowX)) || (overflowsY && SCROLLABLE.test(overflowY))) && !collectTabbables(element).length;
 }
 
 /**

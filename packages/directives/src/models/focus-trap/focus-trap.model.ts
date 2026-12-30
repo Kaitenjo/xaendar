@@ -1,5 +1,5 @@
-import { collectTabbables, deepActiveElement, type FocusableElement } from '@xaendar/internals';
-import { findInitialFocus } from '../../utils/initial-focus/initial-focus.utils';
+import { collectTabbables, deepActiveElement, isKeyboardScroller, type FocusableElement } from '@xaendar/internals';
+import { focusInitial, takesFocus } from '../../utils/initial-focus/initial-focus.utils';
 
 /**
  * The traps active, the innermost last: only the last one keeps the focus, so that a dialog opened by another one holds
@@ -13,6 +13,12 @@ const ACTIVE_TRAPS = new Array<FocusTrap>();
  * The elements owed by a trap no other one was deactivated under: none.
  */
 const NOTHING_OWED: readonly FocusableElement[] = [];
+
+/**
+ * The elements the Tab key stops at several times, on parts no script sees: the controls of a player, the day, the month
+ * and the year of a date.
+ */
+const OWN_STOPS = 'audio[controls], video[controls], input:is([type="date"], [type="datetime-local"], [type="month"], [type="time"], [type="week"])';
 
 /**
  * The `focusin` handled: one can be heard by the shadow root holding a container, then by the document. A set, not the
@@ -29,7 +35,9 @@ const HANDLED_FOCUS = new WeakSet<FocusEvent>();
  * renders); inactive, it gives the focus back to the element holding it when it became active.
  *
  * The elements are the ones of {@link collectTabbables}, the ones the components render in their shadow roots
- * included, read at each key, never kept.
+ * included, read at each key, never kept. From one with stops of its own ({@link OWN_STOPS}) the browser moves the
+ * focus, through its parts then out of it: from the one at an end of the container, to a stop put beside it for the time
+ * of the key ({@link addStop}), which goes round.
  *
  * The `focusin` of the document does not tell a focus moving between two elements of the shadow root holding the
  * container: the target and the element losing the focus are the same host for the document, which does not hear it.
@@ -108,16 +116,9 @@ export class FocusTrap implements EventListenerObject {
           // `<body>` holding it when nothing did, an element gone or disabled since) leaves it to the next one. None
           // after it is focused: a trap still active would bring the focus back from one outside its container to its
           // first element in between
-          let held = deepActiveElement();
           for (const target of targets) {
-            if (target.isConnected) {
-              target.focus();
-              const active = deepActiveElement();
-              if (target !== document.body && (active === target || active !== held)) {
-                break;
-              }
-
-              held = active;
+            if (target.isConnected && takesFocus(target) && target !== document.body) {
+              break;
             }
           }
         }
@@ -157,15 +158,24 @@ export class FocusTrap implements EventListenerObject {
       // clicked): the browser moves from it to its neighbours, and only the ends of the list go round
       const active = deepActiveElement();
       const tabbables = collectTabbables(this._container, { including: active, backward: key.shiftKey });
+      if (key.shiftKey) {
+        tabbables.reverse();
+      }
+
       const index = tabbables.indexOf(active!);
-      const last = tabbables.length - 1;
-      const target = key.shiftKey
-        ? index <= 0 ? tabbables[last] : undefined
-        : index === -1 || index === last ? tabbables[0] : undefined;
-  
-      if (target !== undefined || last === -1) {
+      const ahead = tabbables.slice(index + 1);
+      // The browser may go over a text that scrolls, out of the container when nothing else is ahead
+      if (index !== -1 && !ahead.every(isKeyboardScroller)) {
+        return;
+      }
+
+      const goOn = () => ahead.concat(tabbables).some(takesFocus);
+      // A key of a script goes through no part: the helpers of a test take the element for one stop
+      if (key.isTrusted && active?.matches(OWN_STOPS)) {
+        addStop(active, key.shiftKey, goOn);
+      } else {
         event.preventDefault();
-        target?.focus();
+        goOn();
       }
     }
 
@@ -185,14 +195,12 @@ export class FocusTrap implements EventListenerObject {
 
   /**
    * Focuses the first element of the container the Tab key reaches, the first one with `autofocus` the browser can
-   * focus first, or the container itself when it holds none, giving it `tabindex="-1"` when it has no `tabindex`.
+   * focus first, or the container itself when none takes the focus, giving it `tabindex="-1"` when it has no `tabindex`.
    *
    * @param autofocus - Whether an element with `autofocus` comes first.
    */
   private _focusFirst(autofocus: boolean): void {
-    const target = findInitialFocus(this._container, autofocus);
-    if (target) {
-      target.focus();
+    if (focusInitial(this._container, autofocus)) {
       return;
     }
 
@@ -202,4 +210,25 @@ export class FocusTrap implements EventListenerObject {
 
     this._container.focus();
   }
+}
+
+/**
+ * Puts a stop of the Tab key beside an element with stops of its own, for the time of a key: past the last part of the
+ * element the browser gives it the focus. Without it the focus would go out of the container, where the trap does not
+ * hear it enter an `<iframe>` or the interface of the browser.
+ *
+ * @param element - The element holding the focus.
+ * @param backward - Whether the Tab key goes backward.
+ * @param goOn - Moves the focus on from the stop.
+ */
+function addStop(element: Element, backward: boolean, goOn: () => void): void {
+  const stop = document.createElement('span');
+  stop.tabIndex = 0;
+  // Shown where the element is, by the same slot, and out of the layout
+  stop.slot = element.slot;
+  stop.style.position = 'fixed';
+  stop.addEventListener('focus', goOn);
+  element[backward ? 'before' : 'after'](stop);
+  // The browser moves the focus before any timer runs
+  setTimeout(() => stop.remove());
 }

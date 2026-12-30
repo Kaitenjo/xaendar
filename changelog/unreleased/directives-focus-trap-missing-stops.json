@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "internals"
+  ],
+  "en": "At the end of a panel, Tab with `@@focusTrap` now reaches everything it reaches without: a text that scrolls, the controls of a `<video>` or an `<audio>`, the parts of a date or of a time, an `<object>` and an `<embed>` showing a document. Tab went back to the first element before them.",
+  "it": "In fondo a un pannello, Tab con `@@focusTrap` ora raggiunge tutto ciò che raggiunge senza: un testo che scorre, i comandi di un `<video>` o di un `<audio>`, le parti di una data o di un'ora, un `<object>` e un `<embed>` che mostrano un documento. Tab tornava al primo elemento prima di arrivarci."
+}
