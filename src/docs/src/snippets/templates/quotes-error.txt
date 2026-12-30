@@ -1,3 +1,4 @@
 Xaendar: Failed to compile template - /src/card/card.xd.component.html
 [Lexer] [Ln 1, Col 16] - Attribute value must start with double quotes '"'
  ---> <ex-card title='Tea' />
+               ^^^^^^

@@ -3,3 +3,4 @@
 Xaendar: Failed to compile template - /src/contact/contact.xd.component.html
 [Lexer] [Ln 1, Col 18] - Unknown flow-control keyword
  ---> <p>Write to info@example.com</p>
+                      ^^

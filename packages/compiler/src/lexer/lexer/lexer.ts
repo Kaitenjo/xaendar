@@ -58,6 +58,11 @@ const UNANNOUNCED_STATES: ReadonlySet<LexerStateName> = new Set([
 ]);
 
 /**
+ * The line breaks of a template, whatever the system it was written on.
+ */
+const LINE_BREAKS = /\r\n?|\n/;
+
+/**
  * Utility class that emulates a cursor navigating through a template string.
  *
  * The cursor keeps track of the current character, its absolute position
@@ -332,13 +337,24 @@ export class Lexer {
             } 
           }
           
-          const previousNeighbourhood = slice(this._input, startInterval, stateStartIndex).replace(/^\s+/, '');
-          const underlinedError = `\x1b[4m${slice(this._input, stateStartIndex, stateEndIndex)}\x1b[0m`;
-          const nextNeighbourhood = slice(this._input, stateEndIndex, endInterval).replace(/\s+$/, '');
+          const read = slice(this._input, stateStartIndex, stateEndIndex);
+          // The line breaks an error starts or ends with are not shown, nor is the line before the first ones or after the last ones
+          const fromLine = read.replace(/^[\r\n]+/, '');
+          const wrongText = fromLine.replace(/[\r\n]+$/, '');
+          const previousNeighbourhood = fromLine.length < read.length ? '' : slice(this._input, startInterval, stateStartIndex).replace(/^\s+/, '');
+          const nextNeighbourhood = wrongText.length < fromLine.length ? '' : slice(this._input, stateEndIndex, endInterval).replace(/\s+$/, '');
           const message = isError ? err.message : `${err}`;
+          /*
+            The part in error is marked by a line of carets below it, which reads the same in a terminal, in the log of
+            a CI and in the overlay of the dev server. An error going on over several lines is marked on its last one,
+            the last one shown
+          */
+          const lastLine = ` ---> ${previousNeighbourhood}${wrongText}`.split(LINE_BREAKS).at(-1)!;
+          const marked = Math.min(wrongText.length, lastLine.length);
+          const indent = lastLine.slice(0, lastLine.length - marked).replace(/[^\t]/g, ' ');
           return new TemplateError(
             // The position of the character the state stopped at, the one it could not read
-            `[Lexer] ${cursor.getPositionFromCharacterIndex(currentIndex + 1)} - ${message}\n ---> ${previousNeighbourhood}${underlinedError}${nextNeighbourhood}`,
+            `[Lexer] ${cursor.getPositionFromCharacterIndex(currentIndex + 1)} - ${message}\n ---> ${previousNeighbourhood}${wrongText}${nextNeighbourhood}\n${indent}${'^'.repeat(marked || 1)}`,
             { start: stateStartIndex, end: stateEndIndex },
             message
           );

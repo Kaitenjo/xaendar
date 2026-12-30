@@ -1,5 +1,6 @@
 import { loadTsConfig } from '@xaendar/language-core';
 import { resolve } from 'node:path';
+import { styleText } from 'node:util';
 import type { Logger, Plugin } from 'vite';
 import { I18N_EXTENSION_NAME } from '../../costants/i18n-extension-name';
 import { MODULE_FILE_RE, NODE_MODULES_RE } from '../../costants/module-file-regex';
@@ -107,8 +108,10 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
 
   const logError = (error: unknown, prefix: string): void => {
     const stack = error instanceof Error ? error.stack : '';
-    const redMessage = `\x1b[31m\rXaendar: ${prefix}\n${error} ${stack?.slice(stack.indexOf('\n    at'))}\x1b[0m\n`;
-    (logger ?? console).error(redMessage);
+    // In a terminal it is written over the line of the progress of the build, which has no line break
+    const start = process.stderr.isTTY ? '\r' : '';
+    const message = `${start}Xaendar: ${prefix}\n${error} ${stack?.slice(stack.indexOf('\n    at'))}`;
+    (logger ?? console).error(`${styleText('red', message, { stream: process.stderr })}\n`);
   };
 
   const state: XaendarPluginState = {

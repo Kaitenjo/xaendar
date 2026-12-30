@@ -506,13 +506,17 @@ describe('Lexer', () => {
 
   describe('context of the errors', () => {
     /**
-     * The context the message of the error thrown by tokenizing a template shows, the part in error underlined.
+     * The context the message of the error thrown by tokenizing a template shows, the part its carets mark between brackets.
      */
     function contextOf(template: string): string {
       try {
         new Lexer(template).tokenize();
       } catch (error) {
-        return (error as Error).message.split('\n ---> ')[1].replace('\x1b[4m', '[').replace('\x1b[0m', ']');
+        const lines = (error as Error).message.split('\n').slice(1);
+        const carets = lines.pop()!;
+        const line = lines.pop()!;
+        const [start, end] = [carets.indexOf('^'), carets.length];
+        return [...lines, `${line.slice(0, start)}[${line.slice(start, end)}]${line.slice(end)}`].join('\n').slice(' ---> '.length);
       }
 
       throw new Error('The template was tokenized');
@@ -528,6 +532,20 @@ describe('Lexer', () => {
 
     it('shows the whole word before the space ending the context, its last character included', () => {
       expect(contextOf('abcdefghijklmnopqrstuvwxyz <div class) id="a"></div> trailing words here and more')).toBe('abcdefghijklmnopqrstuvwxyz <div [class]) id="a"></div> trailing');
+    });
+
+    it('marks an error going on over several lines on its last one, a tab before it kept', () => {
+      expect(contextOf('<p title="a"\tclass) id="b">')).toBe('<p title="a"\t[class]) id="b">');
+      expect(contextOf('a</\r\nb<div ')).toBe('a</\r\n[b<div]');
+    });
+
+    it('shows neither the line breaks around the error nor the line past them', () => {
+      expect(contextOf('@let 1\n2')).toBe('@let [1]');
+      expect(contextOf('<p>@for \r\n)(')).toBe('[)](');
+    });
+
+    it('holds no escape sequence of the terminals, which a log or a page would show', () => {
+      expect(() => new Lexer('<div @foo').tokenize()).toThrow(expect.objectContaining({ message: expect.not.stringContaining('\x1b') }));
     });
 
     it('stops at the line breaks around the error', () => {

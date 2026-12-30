@@ -1,3 +1,4 @@
+import { WriteStream } from 'node:tty';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@xaendar/language-core', async (importOriginal) => {
@@ -285,6 +286,32 @@ describe('xaendarPlugin()', () => {
 
     expect(logger.error).toHaveBeenCalledTimes(1);
     expect(logger.error.mock.calls[0][0]).toContain('Xaendar: Something failed');
+  });
+
+  it.each([
+    ['in a terminal', true, { FORCE_COLOR: '1' }, '\x1b[31m\rXaendar: Something failed\nboom \x1b[39m\n'],
+    ['in a file or in the log of a CI', false, { NO_COLOR: undefined, FORCE_COLOR: undefined }, 'Xaendar: Something failed\nboom \n'],
+    ['when NO_COLOR asks for none', true, { NO_COLOR: '1', FORCE_COLOR: undefined }, '\rXaendar: Something failed\nboom \n']
+  ])('writes the errors in red only where the colors are read: %s', (_name, isTTY, variables, expected) => {
+    for (const [name, value] of Object.entries(variables)) {
+      vi.stubEnv(name, value);
+    }
+
+    // The process of the specs writes to no terminal: the one of the test tells its colors as a terminal does
+    const stderr = Object.create(process.stderr, { isTTY: { value: isTTY }, getColorDepth: { value: WriteStream.prototype.getColorDepth } }) as typeof process.stderr;
+    const get = vi.spyOn(process, 'stderr', 'get').mockReturnValue(stderr);
+    const logger = { error: vi.fn() };
+    try {
+      xaendarPlugin();
+      const state = vi.mocked(createTransformHook).mock.calls[0][0];
+      state.setLogger(logger as unknown as Parameters<typeof state.setLogger>[0]);
+      state.logError('boom', 'Something failed');
+    } finally {
+      vi.unstubAllEnvs();
+      get.mockRestore();
+    }
+
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(expected);
   });
 
   it('falls back to an empty stack trace when the error is not an Error instance', () => {

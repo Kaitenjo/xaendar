@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "compiler"
+  ],
+  "en": "The errors of the templates hold no color code where nothing reads it, in a file, in the log of a CI, in the overlay of the dev server or with `NO_COLOR`: a line of `^` marks the part in error.",
+  "it": "Gli errori dei template non contengono codici di colore dove nessuno li legge, in un file, nel log di una CI, nell'overlay del server di sviluppo o con `NO_COLOR`: una riga di `^` indica la parte sbagliata."
+}
