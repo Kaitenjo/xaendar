@@ -47,6 +47,21 @@ const INTERNAL_EXPORTS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * The types whose signature is not the one of the sources, by package: it writes out what a type no package exports
+ * stands for, or leaves out what only TypeScript or the CLI needs (a `never` telling the shapes of a union apart, the
+ * key of a brand).
+ */
+const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, readonly string[]>>> = {
+  '@xaendar/core': ['WebComponentSsrOptions', 'CreateComponentOptions', 'CreateComponentOptionsWithOptionalTarget', 'ElementEventMap', 'ElementProperties', 'InputSignal'],
+  '@xaendar/reactivity': ['Computed', 'WatchedValues', 'ObservedValue', 'EventName', 'EventOf'],
+  '@xaendar/core/testing': ['FixtureInputs'],
+  '@xaendar/di': ['Token', 'InitializerProvider', 'ValueProvider', 'ClassProvider', 'FactoryProvider', 'ExistingProvider'],
+  '@xaendar/router': ['RouteTarget', 'ActiveTarget', 'RoutePattern', 'RouteParams', 'ViewRoute', 'RedirectRoute', 'RedirectCommand', 'ExternalRedirect', 'RouterFeature', 'RouteHeaders'],
+  '@xaendar/build-tools': ['XaendarPluginOptions', 'I18nRuntimeOptions'],
+  '@xaendar/ssr': ['RenderInputs']
+};
+
+/**
  * Finds the root of the repository, walking up from the working directory.
  *
  * @returns The absolute path of the root.
@@ -100,18 +115,48 @@ function exportsOf(name: ApiPackageName): ts.Symbol[] {
 }
 
 /**
- * Prints a declaration of a type alias without what does not change its meaning: `export`, the comments, the line breaks
- * and the separator after the last member of an object type.
+ * The declaration of a type: an alias or an interface.
+ */
+type TypeDeclaration = ts.TypeAliasDeclaration | ts.InterfaceDeclaration;
+
+/**
+ * Tells whether a node declares a type.
+ *
+ * @param node - The node.
+ * @returns `true` for an alias and for an interface.
+ */
+function isTypeDeclaration(node: ts.Node): node is TypeDeclaration {
+  return ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node);
+}
+
+/**
+ * Finds the declaration of a type a package exports.
+ *
+ * @param name - The name of the package.
+ * @param type - The name of the type.
+ * @returns The declaration, `undefined` when it declares no type.
+ */
+function typeOf(name: ApiPackageName, type: string): TypeDeclaration | undefined {
+  const symbol = exportsOf(name).find(exported => exported.getName() === type);
+  const declared = symbol && symbol.flags & ts.SymbolFlags.Alias ? CHECKER.getAliasedSymbol(symbol) : symbol;
+  return declared?.declarations?.find(isTypeDeclaration);
+}
+
+/**
+ * Prints the declaration of a type without what does not change its meaning: `export`, the comments, the line breaks, the
+ * separator after the last member of an object type, and the name `NoArgsVoidFunction`, which the reference writes as the
+ * function it is.
  *
  * @param declaration - The declaration, in a source file.
  * @returns The declaration, on one line.
  */
-function printTypeAlias(declaration: ts.TypeAliasDeclaration): string {
-  const { name, typeParameters, type } = declaration;
+function printType(declaration: TypeDeclaration): string {
   return ts.createPrinter({ removeComments: true })
-    .printNode(ts.EmitHint.Unspecified, ts.factory.updateTypeAliasDeclaration(declaration, undefined, name, typeParameters, type), declaration.getSourceFile())
+    .printNode(ts.EmitHint.Unspecified, declaration, declaration.getSourceFile())
+    .replace(/^export /, '')
     .replace(/\s+/g, ' ')
-    .replace(/[;,](?= \})/g, '');
+    .replace(/[;,](?= \})/g, '')
+    .replaceAll('NoArgsVoidFunction', '() => void');
 }
 
 /**
@@ -170,6 +215,17 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
 
     expect(exported.length).toBeGreaterThan(0);
     expect(documented.sort()).toEqual(exported.sort());
+  });
+
+  it('writes every type as the sources declare it, but the ones listed as rewritten', () => {
+    const rewritten = apiPackage.symbols.filter(symbol => symbol.kind === 'type').filter(({ name: type, signature }) => {
+      const [documented] = ts.createSourceFile('signature.ts', signature, ts.ScriptTarget.ESNext, true).statements.filter(isTypeDeclaration);
+      const source = typeOf(name, type);
+      expect(source, type).toBeDefined();
+      return printType(documented) !== printType(source!);
+    });
+
+    expect(rewritten.map(symbol => symbol.name).sort()).toEqual([...REWRITTEN_TYPES[name] ?? []].sort());
   });
 
   it('names the symbols and the members of a symbol once', () => {
@@ -231,20 +287,11 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
   });
 });
 
-describe('signatures of @xaendar/types', () => {
+describe('type parameters of @xaendar/types', () => {
   const { symbols } = API.find(apiPackage => apiPackage.name === '@xaendar/types')!;
-  const sources = exportsOf('@xaendar/types').flatMap(symbol => symbol.declarations ?? []).filter(ts.isTypeAliasDeclaration);
 
-  it('are the ones of the sources', () => {
-    const documented = ts.createSourceFile('signatures.ts', symbols.map(symbol => symbol.signature).join('\n'), ts.ScriptTarget.ESNext, true).statements;
-
-    expect(documented.filter(ts.isTypeAliasDeclaration).map(printTypeAlias).sort()).toEqual(sources.map(printTypeAlias).sort());
-  });
-
-  it.each(symbols.filter(symbol => symbol.members))('describe every type parameter of $name', ({ name, members }) => {
-    const source = sources.find(declaration => declaration.name.text === name);
-
-    expect(members?.map(member => member.signature)).toEqual(source?.typeParameters?.map(parameter => parameter.getText()));
+  it.each(symbols.filter(symbol => symbol.members))('are described for $name', ({ name, members }) => {
+    expect(members?.map(member => member.signature)).toEqual(typeOf('@xaendar/types', name)?.typeParameters?.map(parameter => parameter.getText()));
   });
 });
 

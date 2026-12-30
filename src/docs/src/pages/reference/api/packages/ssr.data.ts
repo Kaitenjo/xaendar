@@ -111,7 +111,7 @@ export const SSR_API: ApiPackage = {
     {
       name: 'RenderOptions',
       kind: 'type',
-      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly locale?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n  readonly request?: Request;\n};',
+      signature: 'type RenderOptions = {\n  readonly url?: string;\n  readonly base?: string;\n  readonly request?: Request;\n  readonly locale?: string;\n  readonly state?: Readonly<Record<string, unknown>>;\n  readonly nonce?: string;\n  readonly signal?: AbortSignal;\n};',
       members: [
         {
           name: 'url',
@@ -123,6 +123,11 @@ export const SSR_API: ApiPackage = {
           name: 'base',
           group: 'properties',
           signature: 'readonly base?: string'
+        },
+        {
+          name: 'request',
+          group: 'properties',
+          signature: 'readonly request?: Request'
         },
         {
           name: 'locale',
@@ -146,11 +151,6 @@ export const SSR_API: ApiPackage = {
           group: 'properties',
           signature: 'readonly signal?: AbortSignal',
           snippets: [ENTRY_SERVER]
-        },
-        {
-          name: 'request',
-          group: 'properties',
-          signature: 'readonly request?: Request'
         }
       ],
       guides: ['tools/ssr/transfer-state', 'tools/ssr/hydration']
@@ -163,14 +163,17 @@ export const SSR_API: ApiPackage = {
   readonly base: string;
   readonly signal: AbortSignal | undefined;
   readonly request?: Request;
+  headers?: Record<string, string | string[]>;
+  sent?: boolean;
+  beforeSend?: () => void;
   status?: number;
   location?: string;
-  headers?: Record<string, string | string[]>;
   title?: string;
   lang?: string;
   dir?: string;
   links?: readonly PageLink[];
   meta?: readonly PageMeta[];
+  jsonLd?: readonly unknown[];
   readonly state: Record<string, unknown>;
 }`,
       members: [
@@ -178,14 +181,17 @@ export const SSR_API: ApiPackage = {
         { name: 'base', group: 'properties', signature: 'readonly base: string' },
         { name: 'signal', group: 'properties', signature: 'readonly signal: AbortSignal | undefined' },
         { name: 'request', group: 'properties', signature: 'readonly request?: Request' },
+        { name: 'headers', group: 'properties', signature: 'headers?: Record<string, string | string[]>' },
+        { name: 'sent', group: 'properties', signature: 'sent?: boolean' },
+        { name: 'beforeSend', group: 'properties', signature: 'beforeSend?: () => void' },
         { name: 'status', group: 'properties', signature: 'status?: number' },
         { name: 'location', group: 'properties', signature: 'location?: string' },
-        { name: 'headers', group: 'properties', signature: 'headers?: Record<string, string | string[]>' },
         { name: 'title', group: 'properties', signature: 'title?: string' },
         { name: 'lang', group: 'properties', signature: 'lang?: string' },
         { name: 'dir', group: 'properties', signature: 'dir?: string' },
         { name: 'links', group: 'properties', signature: 'links?: readonly PageLink[]' },
         { name: 'meta', group: 'properties', signature: 'meta?: readonly PageMeta[]' },
+        { name: 'jsonLd', group: 'properties', signature: 'jsonLd?: readonly unknown[]' },
         { name: 'state', group: 'properties', signature: 'readonly state: Record<string, unknown>' }
       ],
       usage: [

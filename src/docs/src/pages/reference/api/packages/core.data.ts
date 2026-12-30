@@ -618,7 +618,15 @@ export const CORE_API: ApiPackage = {
     {
       name: 'WebComponentSsrOptions',
       kind: 'type',
-      signature: 'type WebComponentSsrOptions = {\n  hydrate?: \'load\' | \'idle\' | \'visible\' | \'interaction\' | \'hover\' | \'never\';\n  render?: false;\n  static?: false;\n};',
+      signature: `type WebComponentSsrOptions = {
+  static?: false;
+} & ({
+  hydrate?: 'load' | 'idle' | 'visible' | 'interaction' | 'hover' | 'never';
+  render?: undefined;
+} | {
+  hydrate?: 'load' | 'idle' | 'visible' | 'interaction' | 'hover';
+  render: false;
+});`,
       members: [
         {
           name: 'hydrate',
