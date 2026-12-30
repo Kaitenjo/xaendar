@@ -182,6 +182,35 @@ describe('Overlay', () => {
     expect(box.hidden).toBe(true);
   });
 
+  it('shows an element generating no box around its content, and nothing when it has none', () => {
+    // happy-dom lays nothing out: the texts and the elements are given their rectangles
+    const rects = new Map<Node, DOMRect>();
+    const place = <Placed extends Node>(node: Placed, ...rect: [number, number, number, number]) => {
+      rects.set(node, new DOMRect(...rect));
+      return node;
+    };
+    vi.spyOn(HTMLElement.prototype, 'getClientRects').mockImplementation(function (this: Element) { return (rects.has(this) ? [rects.get(this)] : []) as unknown as DOMRectList; });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) { return rects.get(this) ?? new DOMRect(); });
+    vi.spyOn(Range.prototype, 'getClientRects').mockImplementation(function (this: Range) { return (rects.has(this.startContainer) ? [rects.get(this.startContainer)] : []) as unknown as DOMRectList; });
+    vi.spyOn(Range.prototype, 'getBoundingClientRect').mockImplementation(function (this: Range) { return rects.get(this.startContainer)!; });
+    const drawn = () => [box.hidden, box.style.left, box.style.top, box.style.width, box.style.height];
+
+    const host = document.body.appendChild(document.createElement('div'));
+    host.style.display = 'contents';
+    overlay.highlight(host);
+    expect(box.hidden).toBe(true);
+
+    const slot = document.createElement('slot');
+    slot.style.display = 'contents';
+    host.append(place(document.createTextNode('text'), 40, 10, 20, 10), document.createElement('p'));
+    host.attachShadow({ mode: 'open' }).append(document.createComment('start'), place(document.createElement('p'), 10, 20, 30, 40), slot, place(document.createElement('p'), 15, 25, 5, 5));
+    overlay.highlight(host);
+    expect(drawn()).toEqual([false, '10px', '10px', '50px', '50px']);
+
+    overlay.highlight(host.querySelector('p')!);
+    expect(box.hidden).toBe(true);
+  });
+
   it('lets the user choose an element, whose click the application does not see', () => {
     const element = document.body.appendChild(document.createElement('p'));
     const clicked = vi.fn();

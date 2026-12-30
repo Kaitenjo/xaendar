@@ -166,9 +166,10 @@ export class Overlay implements AgentHost {
   }
 
   public highlight(element: Element | undefined): void {
-    this._box.hidden = !element;
-    if (element) {
-      const { left, top, width, height } = element.getBoundingClientRect();
+    const rect = element && rectOf(element);
+    this._box.hidden = !rect;
+    if (rect) {
+      const { left, top, width, height } = rect;
       Object.assign(this._box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       this._box.classList.toggle('low', top + height + 24 > innerHeight);
       this._box.firstElementChild!.textContent = `<${element.localName}> ${Math.round(width)} × ${Math.round(height)}`;
@@ -304,6 +305,48 @@ export class Overlay implements AgentHost {
   private _setHeight(height: number): void {
     this._panel.style.height = `${Math.max(MIN_HEIGHT, Math.min(height, innerHeight - 40))}px`;
   }
+}
+
+/**
+ * Finds where a node is in the window. An element generating no box (`display: contents`) is where the content rendered
+ * in its place is: its shadow root, the nodes assigned to a slot, else its children.
+ *
+ * @param node - The node.
+ * @returns Its rectangle, `undefined` when nothing of it is rendered: the browser gives one in the corner of the window.
+ */
+function rectOf(node: Node): DOMRect | undefined {
+  if (node instanceof Element && getComputedStyle(node).display === 'contents') {
+    let around: DOMRect | undefined;
+    for (const child of node instanceof HTMLSlotElement ? node.assignedNodes({ flatten: true }) : (node.shadowRoot ?? node).childNodes) {
+      const rect = rectOf(child);
+      around = around && rect ? unite(around, rect) : around ?? rect;
+    }
+
+    return around;
+  }
+
+  let boxed: Element | Range;
+  if (node instanceof Element) {
+    boxed = node;
+  } else {
+    boxed = document.createRange();
+    boxed.selectNodeContents(node);
+  }
+
+  return boxed.getClientRects().length ? boxed.getBoundingClientRect() : undefined;
+}
+
+/**
+ * Gives the smallest rectangle holding two.
+ *
+ * @param first - The first one.
+ * @param second - The second one.
+ * @returns The rectangle.
+ */
+function unite(first: DOMRect, second: DOMRect): DOMRect {
+  const left = Math.min(first.left, second.left);
+  const top = Math.min(first.top, second.top);
+  return new DOMRect(left, top, Math.max(first.right, second.right) - left, Math.max(first.bottom, second.bottom) - top);
 }
 
 /**
