@@ -141,7 +141,7 @@ export function createReadme(projectName: string, pkg: XaendarPackageJson): stri
   const { install: declared, usage } = pkg.xaendar ?? {};
   const install = declared ?? `npm install ${pkg.name}`;
   // The ones a project adds to the ones it has: npm refuses the last version next to older ones, whose exact peers it is not
-  const version = declared === undefined ? `The packages of Xaendar work together only at the same version. In a project that has some already, install this one at theirs, \`${install}@<version>\` (\`npx --no xd add\` does it in a project of the \`xd\` CLI), or update them all first with \`npx @xaendar/cli@latest update\`.
+  const version = install && install.startsWith('npm install @xaendar/') ? `The packages of Xaendar work together only at the same version. In a project that has some already, name their version, \`${install.replace(/@xaendar\/[\w-]+/g, '$&@<version>')}\` (\`npx --no xd add\` does it in a project of the \`xd\` CLI), or update them all first with \`npx @xaendar/cli@latest update\`.
 
 ` : '';
   const example = usage ? `\`\`\`ts

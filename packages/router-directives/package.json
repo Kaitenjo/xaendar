@@ -21,6 +21,7 @@
   "type": "module",
   "xaendar": {
     "target": "browser",
+    "install": "npm install @xaendar/router-directives @xaendar/router @xaendar/di",
     "library": true
   },
   "dependencies": {},

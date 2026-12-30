@@ -22,6 +22,7 @@
   "type": "module",
   "xaendar": {
     "target": "browser",
+    "install": "npm install @xaendar/http @xaendar/di @xaendar/reactivity @xaendar/signals",
     "signals": {
       "functions": [
         "httpResource"

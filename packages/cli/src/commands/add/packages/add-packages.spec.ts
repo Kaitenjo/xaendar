@@ -97,15 +97,17 @@ describe('xd add <packages...>', () => {
       }
 
       const { xaendar, peerDependencies = {}, peerDependenciesMeta = {} } = JSON.parse(readFileSync(path, 'utf-8'));
-      if (xaendar?.target !== 'browser' || xaendar.install !== undefined || [...inEveryProject, ...ownCommand].includes(folder)) {
+      // Without a command of its own on its page of npm, or with the one installing the packages its code is used with too
+      const plain = xaendar?.install === undefined || `${xaendar.install}`.startsWith('npm install @xaendar/');
+      if (xaendar?.target !== 'browser' || !plain || [...inEveryProject, ...ownCommand].includes(folder)) {
         return [];
       }
 
-      const peers = Object.keys(peerDependencies)
-        .filter(name => name.startsWith('@xaendar/') && !peerDependenciesMeta[name])
+      const others = [...Object.keys(peerDependencies).filter(name => !peerDependenciesMeta[name]), ...(xaendar.install ?? '').split(' ')]
+        .filter(name => name.startsWith('@xaendar/'))
         .map(name => name.slice('@xaendar/'.length))
-        .filter(name => !inEveryProject.includes(name));
-      expect(PROJECT_PACKAGES.get(folder)).toEqual(expect.arrayContaining(peers));
+        .filter(name => name !== folder && !inEveryProject.includes(name));
+      expect(PROJECT_PACKAGES.get(folder)).toEqual(expect.arrayContaining(others));
       return [folder];
     });
     expect([...PROJECT_PACKAGES.keys()].sort()).toEqual(expected);

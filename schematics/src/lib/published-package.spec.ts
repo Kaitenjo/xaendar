@@ -21,6 +21,13 @@ describe('createReadme', () => {
     expect(readmeOf('eslint-plugin')).toContain('```bash\nnpm install --save-dev eslint @xaendar/eslint-plugin\n```\n\n- [Documentation]');
   });
 
+  it('installs with a package the ones its examples import, each at the version of the ones of the project', () => {
+    const readme = readmeOf('http');
+    expect(readme).toContain('```bash\nnpm install @xaendar/http @xaendar/di @xaendar/reactivity @xaendar/signals\n```');
+    expect(readme).toContain('`npm install @xaendar/http@<version> @xaendar/di@<version> @xaendar/reactivity@<version> @xaendar/signals@<version>`');
+    expect(readmeOf('router')).toContain('```bash\nnpm install @xaendar/router @xaendar/di @xaendar/signals\n```');
+  });
+
   it('gives no command for a package only the others install', () => {
     const readme = readmeOf('internals');
     expect(readme).toContain('there is no need to add it to a project.\n\n- [Documentation]');
@@ -31,6 +38,6 @@ describe('createReadme', () => {
     const readme = readmeOf('reactivity');
     expect(readme).toContain('npm install @xaendar/reactivity @xaendar/signals\n```\n\n```ts\nimport {');
     expect(readme.indexOf('loadSignals();')).toBeLessThan(readme.indexOf('signal(0)'));
-    expect(readme).toContain('\n```\n\n- [Documentation]');
+    expect(readme).toContain('\n```\n\nThe packages of Xaendar work together only at the same version.');
   });
 });

@@ -22,6 +22,7 @@
   "type": "module",
   "xaendar": {
     "target": "browser",
+    "install": "npm install @xaendar/router @xaendar/di @xaendar/signals",
     "compilerExtension": "./dist/compiler.js"
   },
   "dependencies": {},
