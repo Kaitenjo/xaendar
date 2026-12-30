@@ -177,7 +177,10 @@ export async function generateElement(node: ElementNode, parentNode: string, ind
   }
 
   const element = generatorContext.declareConstant(`${nodeName}$element`, toObjectLiteral(members));
-  const render = getRenderFunction(structural, !!(node.ref || node.content !== undefined || shared?.length || templates?.length || styling), !!(directives.length || conditionalBindings.length));
+  const merged = !!(shared?.length || styling);
+  const directed = !!(directives.length || conditionalBindings.length);
+  const contents = node.content !== undefined || !!templates?.length;
+  const render = structural ? '_renderStructuralElement' : getRenderFunction(contents, merged, directed, isCustomElement, !!node.ref);
   retVal.code.push(`${render}(${parentNode}, context, ${anchor}, ${element});`);
 
   if (hasChildren && text === undefined) {
@@ -231,25 +234,32 @@ function describeOnlyText(node: ElementNode, nodeName: string, structural: boole
 }
 
 /**
- * Chooses the function of the runtime rendering an element from what it holds, so that the code rendering what no
- * element of the application holds stays out of its bundle (see `_renderPlainElement` of the runtime).
+ * Chooses the function of the runtime rendering an element applying no structural directive from what it holds, so that
+ * the code rendering what no element of the application holds stays out of its bundle (see `_renderPlainElement` of the
+ * runtime).
  *
- * @param structural - Whether structural directives are applied to the element.
- * @param bound - Whether it holds a ref, content templates, shared attributes, the static content of a `<template>` or
- *   styling another source may write (see `stylingFlags`).
+ * @param contents - Whether it holds content templates, or the static content of a `<template>`.
+ * @param merged - Whether it holds shared attributes, or styling another source may write (see `stylingFlags`).
  * @param directed - Whether it applies directives or conditional bindings.
+ * @param component - Whether it is a component.
+ * @param ref - Whether it holds a ref.
  * @returns The name of the function.
  */
-function getRenderFunction(structural: boolean, bound: boolean, directed: boolean): string {
-  if (structural) {
-    return '_renderStructuralElement';
-  }
-
-  if (bound) {
+function getRenderFunction(contents: boolean, merged: boolean, directed: boolean, component: boolean, ref: boolean): string {
+  if (contents) {
     return '_renderBoundElement';
   }
 
-  return directed ? '_renderDirectiveElement' : '_renderPlainElement';
+  // Only the component writes beside the template: what merges the two comes with the host attributes of the components
+  if (merged) {
+    return component && !directed ? '_renderComponentElement' : '_renderBoundElement';
+  }
+
+  if (directed) {
+    return '_renderDirectiveElement';
+  }
+
+  return ref ? '_renderRefElement' : '_renderPlainElement';
 }
 
 /**

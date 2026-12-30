@@ -224,6 +224,13 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports.concat('_renderBoundElement', '_renderStructuralElement')), BOUND_ELEMENT_CODE)).toEqual(BOUND_ELEMENT_CODE);
   });
 
+  it('leaves what merges the sources of an element out of an application holding refs and giving attributes and classes to components declaring no host attribute', async () => {
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderRefElement', '_renderComponentElement', '_setStyling', '_setReactiveStyling', '_setReactiveProperty'];
+    const merge = BOUND_ELEMENT_CODE.concat('getAttributeState', 'keepTemplateValue', 'hostStylingFlags', 'sharesNewKey', 'insertEntry');
+    expect(found(await bundle(exports), merge)).toEqual([]);
+    expect(found(await bundle(exports.concat('HostAttribute')), ['_prepareAttributes', '_prepareStyling', 'sharesNewKey'])).toEqual(['_prepareAttributes', '_prepareStyling', 'sharesNewKey']);
+  });
+
   it('leaves the creation of components in code out of an application not calling createComponent', async () => {
     const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Property', '_renderPlainElement', '_renderText', '_scope'];
     expect(found(await bundle(exports), CREATE_COMPONENT_CODE)).toEqual([]);

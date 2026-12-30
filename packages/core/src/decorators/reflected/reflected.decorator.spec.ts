@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { InputSignal } from '../../signals/types/input-signal.type';

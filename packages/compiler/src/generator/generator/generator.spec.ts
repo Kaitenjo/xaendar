@@ -150,7 +150,7 @@ describe('Generator', () => {
       expect(code).toContain('function button0$on_click(context) {\n  this.highlight(_read(context, 0, 5));\n}');
       // The root of a render tracks no node: no element gets a slot there
       expect(code).toContain('const label1__input1$element = { tagName: \'input\', ref: \'name\', refSlot: 5 };');
-      expect(code).toContain('_renderBoundElement(label1, context, null, label1__input1$element);');
+      expect(code).toContain('_renderRefElement(label1, context, null, label1__input1$element);');
     });
 
     it('declares the variables of a block in the function rendering it', async () => {
@@ -220,7 +220,7 @@ describe('Generator', () => {
         '  const context = _scope(parentContext, _layout1);',
         '  _declare(context, 5);'
       ].join('\n'));
-      expect(code).toContain('_renderBoundElement(div0, context, null, div0__input0$element);\n  return context;\n}');
+      expect(code).toContain('_renderRefElement(div0, context, null, div0__input0$element);\n  return context;\n}');
       // Outside of its scope the name reads the component
       expect(code).toContain('function p1$text0(context) {\n  return this.inner;\n}');
     });
@@ -228,7 +228,7 @@ describe('Generator', () => {
     it('renders the children of an element without structural directives in the context of the element, declaring nothing', async () => {
       const code = await generate('<div><input #field /></div>');
 
-      expect(code).toContain('function div0Children(div0, context) {\n  _renderBoundElement(div0, context, null, div0__input0$element);\n}');
+      expect(code).toContain('function div0Children(div0, context) {\n  _renderRefElement(div0, context, null, div0__input0$element);\n}');
     });
 
     it('declares the @let and the templates of the children of an element without structural directives in the scope holding the element, creating no context for them', async () => {
@@ -342,7 +342,7 @@ describe('Generator', () => {
     it('declares the element refs and the templates of the content of a template in its scope', async () => {
       const code = await generate('<template row()><input #field /><template inner() /></template>');
 
-      expect(code).toMatch(/_scope\(parentContext, _layout1, nodeStrategy\);\n {2}_declare\(context, 5\);\n {2}_renderBoundElement\(/);
+      expect(code).toMatch(/_scope\(parentContext, _layout1, nodeStrategy\);\n {2}_declare\(context, 5\);\n {2}_renderRefElement\(/);
       expect(code).toContain('const _layout1 = { size: 7, nodes: 6, variables: [\'field\'] };');
       expect(code).toMatch(/const template_inner_(\d+)\$template = \{ render: template_inner_\1, parameters: \[\] \};/);
     });

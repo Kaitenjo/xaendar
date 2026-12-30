@@ -3,6 +3,7 @@ import type { HostStylingRun } from '../../models/host-styling-run/host-styling-
 import { addHostRun, getElementSources, removeHostRun } from '../element-sources/element-sources.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
+import { prepareWaitingElement } from '../host-merge/host-merge.util';
 import { hostKeys, hostString } from '../styling-opinions/styling-opinions.util';
 import { applyDirectStyling, createStylingState, removeStylingSource, setHostStyling, sharesNewKey } from '../styling-state/styling-state.util';
 
@@ -18,6 +19,7 @@ const stylingFlags = new WeakMap<object, number>();
  * @param run - The run, not run yet.
  */
 export function registerHostStyling(run: HostStylingRun): void {
+  prepareWaitingElement(run.element);
   addHostRun(run);
 }
 

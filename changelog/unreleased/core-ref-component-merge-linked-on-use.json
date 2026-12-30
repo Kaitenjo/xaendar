@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "compiler", "build-tools"],
+  "en": "Smaller bundles: a `#ref` on an element, and a component receiving a `class`, a `style` or attributes from a template, no longer bring into the application the code merging the attributes and the styling of several sources, unless a component declares host attributes (`@HostAttribute`, `@Reflected`): 9 to 12 KB less, 3 to 4 KB compressed.",
+  "it": "Bundle più piccoli: un `#ref` su un elemento, e un componente che riceve da un template una `class`, uno `style` o degli attributi, non portano più nell'applicazione il codice che fonde gli attributi e gli stili di più sorgenti, a meno che un componente non dichiari attributi dell'host (`@HostAttribute`, `@Reflected`): da 9 a 12 KB in meno, da 3 a 4 KB compressi."
+}

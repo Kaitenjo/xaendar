@@ -11,9 +11,11 @@ import type { RenderElement } from '../../types/render-element.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
 import { ensureAttributeState, mergeAllAttributes, removeSharedAttribute, writeSharedAttribute } from '../attribute-state/attribute-state.util';
 import { _hostAttributeNames } from '../host-attributes/host-attributes.util';
+import { isBeingAdopted } from '../hydrating-components/hydrating-components.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
-import { writeAttribute, writeAttributeText } from '../write-attribute/write-attribute.util';
+import { _attributeValue, writeAttribute, writeAttributeText } from '../write-attribute/write-attribute.util';
 
 /**
  * The functions writing and removing the attributes of the templates once some are merged (see {@link sharedAttributes}).
@@ -71,8 +73,8 @@ let sharedAttributes: SharedAttributes | undefined;
 
 /**
  * Writes the value a template binds to an attribute of an element: directly (see `writeAttribute`), unless some
- * attributes are merged with the directives and the component writing them (see {@link sharedAttributes}). An attribute
- * holding a URL the compiler flags has its value checked first by the function it gives (`RenderElementAttribute.url`,
+ * attributes are merged with the directives and the component writing them (see {@link sharedAttributes}), or the one
+ * the server wrote stays (see {@link keepsServerValue}). An attribute holding a URL the compiler flags has its value checked first by the function it gives (`RenderElementAttribute.url`,
  * `_checkUrl`), told whether it loads a resource (`RenderElementAttribute.resource`).
  *
  * @param element - The element.
@@ -82,7 +84,24 @@ let sharedAttributes: SharedAttributes | undefined;
 export function writeTemplateAttribute(element: Element, attribute: RenderElementAttribute, bound: unknown): void {
   const { name, url } = attribute;
   const value = url ? url(name, bound, attribute.resource) : bound;
-  sharedAttributes ? sharedAttributes.write(element, attribute, value) : writeAttribute(element, name, value);
+  if (sharedAttributes) {
+    sharedAttributes.write(element, attribute, value);
+  } else if (!HYDRATION || !attribute.shared || !keepsServerValue(element, name, value)) {
+    writeAttribute(element, name, value);
+  }
+}
+
+/**
+ * Tells whether an attribute the server wrote stays though the template adopting the element gives it no value: the one
+ * of a component whose class is not defined yet, and may never be (`hydrate: 'never'`), may be a host attribute of it.
+ *
+ * @param element - The element.
+ * @param name - The name of the attribute.
+ * @param value - The value the template gives.
+ * @returns `true` when it stays.
+ */
+function keepsServerValue(element: Element, name: string, value: unknown): boolean {
+  return _attributeValue(name, value) === null && isBeingAdopted(element) && isUndefinedCustomElement(element);
 }
 
 /**

@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { parseStyleDeclarations } from '@xaendar/internals';
 import type { Signal } from '@xaendar/reactivity';
 import { describe, expect, it, vi } from 'vitest';

@@ -51,6 +51,7 @@ const {
   _leavingBranch,
   _removeAttribute,
   _renderBoundElement,
+  _renderRefElement,
   _renderDirectiveElement,
   _renderElement,
   _renderPlainElement,
@@ -626,6 +627,18 @@ describe('the render functions the compiler chooses', () => {
     _renderPlainElement(server, _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host')), null, { tagName: 'button', statics: ['type', 'button', 'class', 'new'] });
     expect(server.firstChild).toBe(button);
     expect(write.mock.calls).toEqual([['class', 'new']]);
+  });
+
+  it('keeps with _renderRefElement and _renderDirectiveElement the element in the slot of its ref', () => {
+    const parent = document.createElement('div');
+    const context = createRoot();
+    _renderRefElement(parent, context, null, { tagName: 'input', statics: ['class', 'field'], ref: 'field', refSlot: HEADER });
+    expect(parent.innerHTML).toBe('<input class="field">');
+    expect(context[HEADER]).toBe(parent.firstChild);
+
+    _renderDirectiveElement(parent, context, null, { tagName: 'p', ref: 'panel', refSlot: HEADER, directives: [{ selector: 'label' }] });
+    expect(context[HEADER]).toBe(parent.lastChild);
+    expect(LabelDirective.instances.at(-1)!.element).toBe(parent.lastChild);
   });
 
   it('renders with _renderBoundElement the ref, the content and the directives', () => {

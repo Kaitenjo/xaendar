@@ -4,8 +4,11 @@ import type { HostAttributeBinding } from '../../types/host/host-attribute-bindi
 import type { HostAttributeDecorator } from '../../types/host/host-attribute-decorator.type';
 import type { HostAttributeMemberContext } from '../../types/host/host-attribute-member-context.type';
 import type { HostAttributeValue } from '../../types/host/host-attribute-value.type';
+import { _prepareAttributes } from '../../utils/attribute-binding/attribute-binding.util';
 import { _addHostMetadata, _bindHostAttributes, _bindHostStyling, _identifyMember } from '../../utils/host-bindings/host-bindings.util';
+import { installHostMerge } from '../../utils/host-merge/host-merge.util';
 import { SECURITY } from '../../utils/security/security.util';
+import { _prepareStyling } from '../../utils/styling-binding/styling-binding.util';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 
 /**
@@ -115,6 +118,7 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
 
     _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
     context.metadata[INTERNAL_BIND_HOST_STYLING] = _bindHostStyling;
+    installHostMerge('styling', _prepareStyling);
   };
 }
 
@@ -137,7 +141,7 @@ export function _reflectAttribute(name: string, context: HostAttributeMemberCont
 
 /**
  * Adds the binding of an attribute to the metadata of the class, with the function binding the attributes of its host
- * (see `_bindHost`).
+ * (see `_bindHost`), and installs what merges them with the ones of the templates (see `installHostMerge`).
  *
  * @param name - The name given to `@HostAttribute`.
  * @param context - The context of the member decorated.
@@ -149,6 +153,7 @@ function addAttribute(name: string, context: HostAttributeMemberContext, binding
   const member = _identifyMember(context);
   _addHostMetadata(context.metadata, INTERNAL_HOST_ATTRIBUTES, Object.assign({ member, read: context.access.get }, binding), other => other.member === member && bindsAlike(other, binding));
   context.metadata[INTERNAL_BIND_HOST_ATTRIBUTES] = _bindHostAttributes;
+  installHostMerge('shared', _prepareAttributes);
 }
 
 /**

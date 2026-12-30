@@ -40,6 +40,7 @@ import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, dis
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
+import { prepareHostMerge } from '../host-merge/host-merge.util';
 import { _updateText } from '../render-text/render-text.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
@@ -98,11 +99,12 @@ export function _renderElement(parentNode: Element, context: _Context, anchor: C
  * content, whose `class`, `style` and `part` no other source may write (see `RenderElement.styling`).
  *
  * N.B. Deliberate, to keep the bundle small: the compiler calls the function rendering what the element holds
- * ({@link _renderPlainElement}, {@link _renderDirectiveElement}, {@link _renderBoundElement},
- * {@link _renderStructuralElement}), so that the code of the directives, the conditional bindings, the refs, the content
- * templates, the shared attributes, the styling merged with other sources and the structural directives reaches only the bundle of an application whose
- * templates use them, which one function reading the constant would always keep. {@link _renderElement} stays for the
- * templates compiled before. Do not call {@link _renderElement} from generated code.
+ * ({@link _renderPlainElement}, {@link _renderRefElement}, {@link _renderComponentElement},
+ * {@link _renderDirectiveElement}, {@link _renderBoundElement}, {@link _renderStructuralElement}), so that the code of
+ * the directives, the conditional bindings, the refs, the content templates, the shared attributes, the styling merged
+ * with other sources and the structural directives reaches only the bundle of an application whose templates use them,
+ * which one function reading the constant would always keep. {@link _renderElement} stays for the templates compiled
+ * before. Do not call {@link _renderElement} from generated code.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
@@ -115,24 +117,54 @@ export function _renderPlainElement(parentNode: Element, context: _Context, anch
 }
 
 /**
- * Renders an element applying directives or conditional bindings, but no ref, content template, shared attribute or
- * static content, see {@link _renderPlainElement}: the elements `createComponent` creates too.
+ * Renders an element holding a ref in addition to what {@link _renderPlainElement} renders.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
  * @param anchor - The node to insert the element before, or `null` to append it.
  * @param element - The element to render, a constant of the module of the template.
- * @param prepare - Receives the element before it is bound and mounted, for `createComponent`: a template passes none.
+ * @throws In the content of a `@try`, the error of the component the element is.
+ */
+export function _renderRefElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
+  renderElement(parentNode, context, anchor, element, element.slot, prepareRef, null);
+}
+
+/**
+ * Renders the element of a component whose attributes or styling only the component may write beside the template,
+ * applying no directive, conditional binding nor content template, see {@link _renderPlainElement}. What merges the two
+ * comes with the host attributes of the components (see `prepareHostMerge`), so an application whose components declare
+ * none leaves it out of its bundle.
+ *
+ * @param parentNode - The parent HTML element to append the new element to.
+ * @param context - The current template execution scope.
+ * @param anchor - The node to insert the element before, or `null` to append it.
+ * @param element - The element to render, a constant of the module of the template.
+ * @throws In the content of a `@try`, the error of the component the element is.
+ */
+export function _renderComponentElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
+  renderElement(parentNode, context, anchor, element, element.slot, prepareComponent, null);
+}
+
+/**
+ * Renders an element applying directives or conditional bindings, holding a ref or not, but no content template, shared
+ * attribute or static content, see {@link _renderPlainElement}: the elements `createComponent` creates too.
+ *
+ * @param parentNode - The parent HTML element to append the new element to.
+ * @param context - The current template execution scope.
+ * @param anchor - The node to insert the element before, or `null` to append it.
+ * @param element - The element to render, a constant of the module of the template.
+ * @param prepare - Receives the element before it is bound and mounted, for `createComponent`. Defaults to what keeps the
+ *   ref of an element of a template.
  * @throws When no custom directive is registered for the selector of a directive, and, in the content of a `@try`, the
  *   error of the component the element is.
  */
-export function _renderDirectiveElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement, prepare: ((element: Element) => void) | null = null): void {
+export function _renderDirectiveElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement, prepare: typeof prepareElement = prepareRef): void {
   renderElement(parentNode, context, anchor, element, element.slot, prepare, ELEMENT_DIRECTIVES);
 }
 
 /**
- * Renders an element applying no structural directive, holding a ref, content templates, shared attributes, static
- * content or styling another source may write (see `RenderElement.styling`), see {@link _renderPlainElement}.
+ * Renders an element applying no structural directive, holding content templates, shared attributes, static content or
+ * styling another source may write (see `RenderElement.styling`), see {@link _renderPlainElement}.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
@@ -207,6 +239,34 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
 }
 
 /**
+ * Keeps an element in the slot of the ref naming it, if any, and registers it for the queries looking for the ref.
+ *
+ * @param element - The element created.
+ * @param context - The context the element is rendered in.
+ * @param config - The element.
+ */
+function prepareRef(element: Element, context: _Context, config: RenderElement): void {
+  const { ref } = config;
+  if (ref) {
+    context[config.refSlot!] = element;
+    _setElementRef(element, ref);
+  }
+}
+
+/**
+ * Applies what the element of a component holds before its bindings (see {@link _renderComponentElement}): its ref, then
+ * what merges its attributes and its styling with the host attributes of the component.
+ *
+ * @param element - The element created.
+ * @param context - The context the element is rendered in.
+ * @param config - The element.
+ */
+function prepareComponent(element: Element, context: _Context, config: RenderElement): void {
+  prepareRef(element, context, config);
+  prepareHostMerge(element, config, context);
+}
+
+/**
  * Applies what only some elements hold, before their bindings: the ref naming the element, the static content of a
  * standard `<template>`, the states of the attributes the component or the directives write too, the content
  * templates, passed like the inputs, before the component is connected, since its first render reads them, and the
@@ -217,11 +277,7 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
  * @param config - The element.
  */
 function prepareElement(element: Element, context: _Context, config: RenderElement): void {
-  const { ref } = config;
-  if (ref) {
-    context[config.refSlot!] = element;
-    _setElementRef(element, ref);
-  }
+  prepareRef(element, context, config);
 
   // A standard <template> the server wrote already holds its content: the parser of the browser put it there
   if (config.content && !(element as HTMLTemplateElement).content.firstChild) {

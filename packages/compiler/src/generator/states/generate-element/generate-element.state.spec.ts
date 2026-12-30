@@ -256,7 +256,7 @@ describe('generateElement', () => {
       context.addSignalClassField('count');
       const result = await run('<my-el user-id="u" title="{\'heading\'}" count="{count()}" tone="dark" id="main"></my-el>', context);
 
-      expect(result.code).toEqual(['_renderBoundElement(root, context, null, my_el0$element);']);
+      expect(result.code).toEqual(['_renderComponentElement(root, context, null, my_el0$element);']);
       expect(result.constants).toEqual([[
         'const my_el0$count$binding = {',
         '  name: \'count\',',
@@ -818,10 +818,24 @@ describe('generateElement', () => {
     expect(await constantsOf('<div style="top: 0" class="{1}" style.width.px="{1}"></div>')).not.toContain('parse');
   });
 
-  it('renders an element whose styling another source may write through the function preparing it, a plain one otherwise', async () => {
-    const renderOf = async (template: string) => (await run(template, new GeneratorContext(cacheWith({})))).code[0].split('(')[0];
-    expect(await renderOf('<my-el class="a" style.width.px="{1}"></my-el>')).toBe('_renderBoundElement');
+  it('renders each element through the function linking only what it holds', async () => {
+    const renderOf = async (template: string) => {
+      const context = new GeneratorContext(cacheWith({}));
+      context.addIdentifier('field');
+      return (await run(template, context)).code[0].split('(')[0];
+    };
     expect(await renderOf('<div class="a" style.width.px="{1}"></div>')).toBe('_renderPlainElement');
+    expect(await renderOf('<input class="a" #field />')).toBe('_renderRefElement');
+    expect(await renderOf('<my-el></my-el>')).toBe('_renderPlainElement');
+    expect(await renderOf('<my-el #field></my-el>')).toBe('_renderRefElement');
+    expect(await renderOf('<my-el class="a" style.width.px="{1}" #field></my-el>')).toBe('_renderComponentElement');
+    expect(await renderOf('<my-el attr.title="a"></my-el>')).toBe('_renderComponentElement');
+    expect(await renderOf('<input @@tip() #field />')).toBe('_renderDirectiveElement');
+    expect(await renderOf('<input @if (x) { title="a" } #field />')).toBe('_renderDirectiveElement');
+    expect(await renderOf('<input title="a" @@tip() />')).toBe('_renderBoundElement');
+    expect(await renderOf('<my-el title="a" @@tip()></my-el>')).toBe('_renderBoundElement');
+    expect(await renderOf('<my-el class="a"><template row()></template></my-el>')).toBe('_renderBoundElement');
+    expect(await renderOf('<div class="a" *visible></div>')).toBe('_renderStructuralElement');
   });
 
   it('describes the class of an element applying structural directives without slots, the runtime keeping its binding', async () => {

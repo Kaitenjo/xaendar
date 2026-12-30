@@ -5,6 +5,7 @@ import { createAttributeState, getAttributeState, isAttributeWritten, removeAttr
 import { addHostRun, removeHostRun } from '../element-sources/element-sources.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
+import { prepareWaitingElement } from '../host-merge/host-merge.util';
 import { SECURITY } from '../security/security.util';
 import { runValue } from '../styling-opinions/styling-opinions.util';
 import { checkHostUrl } from '../url-check/url-check.util';
@@ -30,6 +31,7 @@ const attributeNames = new WeakMap<object, readonly string[] | null>();
  */
 export function registerHostAttributes(run: HostAttributeRun): void {
   const { element, bindings } = run;
+  prepareWaitingElement(element);
   for (let i = 0; i < bindings.length; i++) {
     const { name } = bindings[i];
     const unsafe = SECURITY.rejectUnsafeBindings ? describeUnsafeElementAttribute(element.localName, name, element) : undefined;
