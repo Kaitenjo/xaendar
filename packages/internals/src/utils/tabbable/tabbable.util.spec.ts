@@ -221,6 +221,14 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element, { including: element.querySelector('#s3') }))).toEqual(['s3', 'c1', 'lone1', 'lone2', 'form-size', 'shadow-size', 'last']);
   });
 
+  it('goes through a form with a field named children, which the browser gives in place of its children', () => {
+    const element = container('<form><input id="adults" name="adults" /><p><input id="children" name="children" /></p><button id="search">s</button></form>');
+    // happy-dom keeps the children of the form
+    Object.defineProperty(element.firstElementChild!, 'children', { value: element.querySelector('#children') });
+
+    expect(names(collectTabbables(element))).toEqual(['adults', 'children', 'search']);
+  });
+
   it('reads the shadow root of a container that has one', () => {
     const element = container('<button id="light">l</button>');
     element.attachShadow({ mode: 'open' }).innerHTML = '<button id="shadow">s</button>';

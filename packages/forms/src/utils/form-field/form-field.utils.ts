@@ -116,9 +116,9 @@ export function writeFormValidity(internals: ElementInternals, errors: readonly 
  */
 export function findFocusable(parent: Element): HTMLElement | undefined {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements() : [];
-  const children = parent.shadowRoot?.children ?? (assigned.length ? assigned : parent.children);
-  for (let i = 0; i < children.length; i++) {
-    const child = children[i];
+  let index = 0;
+  // Never `children`: a `<form>` gives in its place its field of that name
+  for (let child = assigned.length ? assigned[0] : (parent.shadowRoot ?? parent).firstElementChild; child; child = assigned.length ? assigned[++index] : child.nextElementSibling) {
     if (child.hasAttribute('inert')) {
       continue;
     }

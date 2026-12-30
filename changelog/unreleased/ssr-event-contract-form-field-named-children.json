@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "In a server-rendered page, the events which do not leave a component (`change`, `submit`…) are no longer lost before the hydration when the component is inside a `<form>` with a field whose `name` or `id` is `children`.",
+  "it": "In una pagina renderizzata sul server, gli eventi che non escono da un componente (`change`, `submit`…) non vanno più persi prima dell'idratazione quando il componente è dentro un `<form>` con un campo che ha `children` come `name` o `id`."
+}

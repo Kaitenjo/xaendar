@@ -318,6 +318,17 @@ describe('armTriggers', () => {
     vi.mocked(window.getComputedStyle).mockRestore();
   });
 
+  it('observes the children of a form generating no box, whatever a field named children, which the browser gives in place of them', () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const field = form.appendChild(document.createElement('input'));
+    // happy-dom keeps the children of the form
+    Object.defineProperty(form, 'children', { value: field });
+    form.style.display = 'contents';
+
+    arm(['visible'], [form], vi.fn());
+    expect(FakeIntersectionObserver.last.observed).toEqual([field]);
+  });
+
   it('shares an observer among the triggers observing with the same options object, dropped once it watches nothing', () => {
     const options = { rootMargin: '10px' };
     const [first, second, third] = [document.createElement('p'), document.createElement('b'), document.createElement('i')];
@@ -635,6 +646,19 @@ describe('recordEvents', () => {
     recorded.stop();
     select.dispatchEvent(new Event('change', { bubbles: true }));
     expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('records the events of the components in a form with a field named children, which the browser gives in place of its children', () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const select = form.appendChild(document.createElement('x-select')).attachShadow({ mode: 'open' }).appendChild(document.createElement('select'));
+    // happy-dom keeps the children of the form
+    Object.defineProperty(form, 'children', { value: document.createElement('input') });
+
+    const recorded = recordEvents([form], vi.fn());
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(recorded.events.map(({ target }) => target)).toEqual([select]);
+    recorded.stop();
   });
 });
 

@@ -170,6 +170,18 @@ describe('form control', () => {
     host.remove();
   });
 
+  it('finds the element taking the focus in a form with a field named children, which the browser gives in place of its children', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    host.attachShadow({ mode: 'open' }).innerHTML = '<form><input name="children"></form>';
+    const form = host.shadowRoot!.querySelector('form')!;
+    const field = form.querySelector('input')!;
+    // happy-dom keeps the children of the form
+    Object.defineProperty(form, 'children', { value: field });
+
+    expect(findFocusable(host)).toBe(field);
+    host.remove();
+  });
+
   it('reads the files of a file field, which the validators count, rather than the path the browser makes up', () => {
     const field = input('file');
     const transfer = new DataTransfer();

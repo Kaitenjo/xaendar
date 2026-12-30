@@ -82,9 +82,9 @@ export function eventContract(root: Element, key: typeof _EVENT_CONTRACT_KEY, na
   };
 
   const visitAll = (parent: ParentNode) => {
-    const { children } = parent;
-    for (let i = 0; i < children.length; i++) {
-      visit(children[i]);
+    // Never `children`: a `<form>` gives in its place its field of that name
+    for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
+      visit(child);
     }
   };
 

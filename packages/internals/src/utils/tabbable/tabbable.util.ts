@@ -108,14 +108,14 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): Focusa
  */
 function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], including: Element | null | undefined, autofocus: boolean): void {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements() : undefined;
-  const shown = parent.shadowRoot?.children ?? (assigned?.length ? assigned : undefined);
-  if (shown && !isRendered(parent)) {
+  const listed = assigned?.length ? assigned : undefined;
+  if ((listed || parent.shadowRoot) && !isRendered(parent)) {
     return;
   }
 
-  const children = shown ?? parent.children;
-  for (let i = 0; i < children.length; i++) {
-    const child = children[i];
+  let index = 0;
+  // Never `children`: a `<form>` gives in its place its field of that name
+  for (let child = listed ? listed[0] : (parent.shadowRoot ?? parent).firstElementChild; child; child = listed ? listed[++index] : child.nextElementSibling) {
     // `hidden` and `inert` are attributes of HTML: the browser shows, and focuses, an SVG or MathML element having one
     if (child instanceof HTMLElement && (child.hasAttribute('hidden') || child.hasAttribute('inert'))) {
       continue;

@@ -284,9 +284,9 @@ function addShadowRoots(parent: Element | ShadowRoot, roots: EventTarget[]): voi
     addShadowRoots(shadowRoot, roots);
   }
 
-  const { children } = parent;
-  for (let i = 0; i < children.length; i++) {
-    addShadowRoots(children[i], roots);
+  // Never `children`: a `<form>` gives in its place its field of that name
+  for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
+    addShadowRoots(child, roots);
   }
 }
 
@@ -908,9 +908,11 @@ function boxesOf(elements: readonly Element[]): readonly Element[] {
  * @param boxes - The elements to observe.
  */
 function addBoxes(element: Element, boxes: Element[]): void {
-  const children = element instanceof HTMLSlotElement ? element.assignedElements({ flatten: true }) : (element.shadowRoot ?? element).children;
-  for (let i = 0; i < children.length; i++) {
-    getComputedStyle(children[i]).display === 'contents' ? addBoxes(children[i], boxes) : boxes.push(children[i]);
+  const assigned = element instanceof HTMLSlotElement ? element.assignedElements({ flatten: true }) : undefined;
+  let index = 0;
+  // Never `children`: a `<form>` gives in its place its field of that name
+  for (let child = assigned ? assigned[0] : (element.shadowRoot ?? element).firstElementChild; child; child = assigned ? assigned[++index] : child.nextElementSibling) {
+    getComputedStyle(child).display === 'contents' ? addBoxes(child, boxes) : boxes.push(child);
   }
 }
 

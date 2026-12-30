@@ -8,7 +8,7 @@
 /**
  * The text of `eventContract`, minified.
  */
-export const EVENT_CONTRACT_SCRIPT = 'function(e,t,n,r,i){let a=n,o=window[t]??={events:[],stops:[],add:(e,t)=>{a=[...a,...e];for(let e=0;e<t.length;e++)t[e].nodeType===1&&(c(t[e]),l(t[e]))}},s=e=>{let{events:t}=o,n=e.composedPath();t.at(-1)?.event!==e&&t.length<i&&t.push({event:e,target:n[0],path:n}),e.type===`submit`&&n.some(e=>e instanceof Element&&Element.prototype.hasAttribute.call(e,r))&&e.preventDefault()},c=e=>{for(let t=0;t<a.length;t++){let n=a[t];e.addEventListener(n,s,!0),o.stops.push(()=>e.removeEventListener(n,s,!0))}},l=e=>{let{shadowRoot:t}=e;t&&(c(t),u(t)),u(e)},u=e=>{let{children:t}=e;for(let e=0;e<t.length;e++)l(t[e])};c(e),l(e)}';
+export const EVENT_CONTRACT_SCRIPT = 'function(e,t,n,r,i){let a=n,o=window[t]??={events:[],stops:[],add:(e,t)=>{a=[...a,...e];for(let e=0;e<t.length;e++)t[e].nodeType===1&&(c(t[e]),l(t[e]))}},s=e=>{let{events:t}=o,n=e.composedPath();t.at(-1)?.event!==e&&t.length<i&&t.push({event:e,target:n[0],path:n}),e.type===`submit`&&n.some(e=>e instanceof Element&&Element.prototype.hasAttribute.call(e,r))&&e.preventDefault()},c=e=>{for(let t=0;t<a.length;t++){let n=a[t];e.addEventListener(n,s,!0),o.stops.push(()=>e.removeEventListener(n,s,!0))}},l=e=>{let{shadowRoot:t}=e;t&&(c(t),u(t)),u(e)},u=e=>{for(let t=e.firstElementChild;t;t=t.nextElementSibling)l(t)};c(e),l(e)}';
 
 /**
  * The text of `createSwap`, minified.

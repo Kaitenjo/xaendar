@@ -65,6 +65,19 @@ describe('eventContract', () => {
     expect(contract.events.map(({ target }) => target)).toEqual([input]);
   });
 
+  it('records in the components of a form with a field named children, which the browser gives in place of its children', () => {
+    const { root, nested } = createRoot('<form><input name="children" /><x-field></x-field></form>');
+    const field = nested.querySelector('x-field')!.attachShadow({ mode: 'open' });
+    field.innerHTML = '<input />';
+    // happy-dom keeps the children of the form
+    Object.defineProperty(nested.querySelector('form')!, 'children', { value: nested.querySelector('input') });
+    const contract = run(root);
+
+    field.firstElementChild!.dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(contract.events.map(({ target }) => target)).toEqual([field.firstElementChild]);
+  });
+
   it('keeps the events in the order they happened, and only the first ones past the limit', () => {
     const { root, nested } = createRoot('<button></button><a></a>');
     const contract = run(root, ['click'], 2);
