@@ -22,6 +22,7 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { generateSignalNames } from '../../utils/devtools/devtools.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
+import { removeTemplateOptions } from '../../utils/template-options/template-options.utils';
 import { reportTemplateDiagnostics } from '../../utils/template-type-check/template-type-check.utils';
 import { findWorkspaceLibrary } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
@@ -425,6 +426,9 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
     }
 
     fixDecoratorExport(magicString, jsSourceFile);
+    if (state.isBuild) {
+      removeTemplateOptions(magicString, jsSourceFile, metadatas.values());
+    }
 
     return {
       code: magicString.toString(),

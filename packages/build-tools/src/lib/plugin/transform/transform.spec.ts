@@ -153,7 +153,7 @@ function createMetadata(overrides: Partial<ComponentMetadata> = {}): ComponentMe
     templateUrl: './foo.xd.component.html',
     properties: new Map(),
     events: new Map(),
-    typescriptNodes: { klass: {} } as ComponentMetadata['typescriptNodes'],
+    typescriptNodes: { klass: {}, decorator: { expression: { expression: { getText: () => 'Component' } } } } as unknown as ComponentMetadata['typescriptNodes'],
     ...overrides
   };
 }
@@ -1240,6 +1240,16 @@ describe('createTransformHook()', () => {
       await expect(createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
       expect(state.pendingTypeChecks).toBeUndefined();
       expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/foo/value.type.ts');
+    });
+
+    it.each([[true, '@Component({ })\nclass FooComponent {}'], [false, '@Component({ templateUrl: "./foo.html" })\nclass FooComponent {}']])('removes the paths of the files of the component from the code: %s', async (isBuild, expected) => {
+      const sourceCode = '@Component({ templateUrl: "./foo.html" })\nclass FooComponent {}';
+      vi.mocked(readFile).mockResolvedValue(sourceCode);
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+
+      const result = await createTransformHook({ ...createState(), isBuild }).call(createPluginContext(), sourceCode, COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+      expect(result).toEqual({ code: expected, map: expect.anything() });
     });
 
     it('does not fail when the component compiles', async () => {

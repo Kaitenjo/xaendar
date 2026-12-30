@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "The JavaScript of a build no longer holds the `templateUrl` and the `styleUrl` of every component: some eighty bytes for each, which also published the paths of the sources.",
+  "it": "Il JavaScript di una build non contiene più il `templateUrl` e lo `styleUrl` di ogni componente: un'ottantina di byte ciascuno, che per giunta pubblicavano i percorsi dei sorgenti."
+}
