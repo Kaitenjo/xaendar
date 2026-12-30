@@ -187,6 +187,31 @@ describe('XdtPanelComponent', () => {
     expect(send).toHaveBeenLastCalledWith({ type: 'write', path: ['0', 'count'] });
   });
 
+  it('writes nothing when the field is left as it was, and keeps the text of the user while the application changes the value', async () => {
+    const holding = (json: string): InspectedNode => ({ ...COUNTER, owners: [{ name: 'Counter', kind: 'component', members: [{ name: 'user', kind: 'signal', value: value('object', json), json, readers: [] }] }] });
+    store.receive({ type: 'inspected', node: holding('{"name":"a"}') });
+    await whenStable();
+    send.mockClear();
+    for (const leave of [(field: Element) => field.dispatchEvent(new Event('blur')), (field: Element) => press(field, 'Enter')]) {
+      withText('.value--editable', '{"name":"a"}')[0].click();
+      await whenStable();
+      leave(all('.field')[0]);
+      await whenStable();
+      expect(all('.field')).toHaveLength(0);
+    }
+
+    expect(send).not.toHaveBeenCalled();
+    withText('.value--editable', '{"name":"a"}')[0].click();
+    await whenStable();
+    const [field] = all<HTMLInputElement>('.field');
+    field.value = '{"name":"c"}';
+    store.receive({ type: 'inspected', node: holding('{"name":"b"}') });
+    await whenStable();
+    expect(field.value).toBe('{"name":"c"}');
+    press(field, 'Enter');
+    expect(send.mock.calls).toEqual([[{ type: 'write', path: ['0', 'user'], json: '{"name":"c"}' }]]);
+  });
+
   it('records the updates, shows one with its causes and what ran, and what each component cost', async () => {
     store.tab.set('updates');
     await whenStable();

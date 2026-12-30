@@ -10,8 +10,8 @@
     @if (row.depth === 0) {
       <slot />
     }
-    @if (row.depth === 0 && editing()) {
-      <input class="field" value="{json()}" aria-label="{`Value of ${row.name}, as JSON`}" aria-invalid="{String(invalid())}"
+    @if (row.depth === 0 && editing() !== undefined) {
+      <input class="field" value="{editing()}" aria-label="{`Value of ${row.name}, as JSON`}" aria-invalid="{String(invalid())}"
         (keydown.enter)="commit($event)" (keydown.escape)="cancel()" (blur)="commit($event)" />
       @if (invalid()) {
         <span class="hint" role="alert">Write JSON, or undefined</span>

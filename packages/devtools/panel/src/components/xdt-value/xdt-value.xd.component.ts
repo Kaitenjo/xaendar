@@ -45,9 +45,10 @@ export class XdtValueComponent extends CustomElement {
    */
   public readonly rows = computed(() => toValueRows(this.name(), this.value(), this.path()));
   /**
-   * Whether the user is writing the value.
+   * The JSON the user started writing from, `undefined` when not writing: the field keeps the text of the user while the
+   * application changes the value.
    */
-  public readonly editing = signal(false);
+  public readonly editing = signal<string | undefined>(undefined);
   /**
    * Whether what the user wrote is no value.
    */
@@ -84,26 +85,29 @@ export class XdtValueComponent extends CustomElement {
     }
 
     this.invalid.set(false);
-    this.editing.set(true);
+    this.editing.set(json);
     queueMicrotask(() => this.shadowRoot?.querySelector('input')?.select());
   }
 
   /**
-   * Writes the value, unless the text is none.
+   * Writes the value, unless the text is none or was left as it was: a signal holding an object would get a copy of it.
    *
    * @param event - The event of the field.
    */
   public commit(event: Event): void {
     // The field removed by Escape loses the focus too
-    if (!this.editing()) {
+    const started = this.editing();
+    if (started === undefined) {
       return;
     }
 
     const edit = readEdit((event.target as HTMLInputElement).value);
     this.invalid.set(!edit);
     if (edit) {
-      this.editing.set(false);
-      this.store.send({ type: 'write', path: this.path(), ...edit });
+      this.editing.set(undefined);
+      if (edit.json !== started) {
+        this.store.send({ type: 'write', path: this.path(), ...edit });
+      }
     }
   }
 
@@ -111,6 +115,6 @@ export class XdtValueComponent extends CustomElement {
    * Leaves the value as it is.
    */
   public cancel(): void {
-    this.editing.set(false);
+    this.editing.set(undefined);
   }
 }
