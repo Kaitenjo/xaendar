@@ -209,9 +209,9 @@ const COPIES = Symbol.for('xaendar.diCopies');
 
 /**
  * The key of the node a lookup goes on from in place of the parent of an element, on the elements `@xaendar/directives`
- * adds elsewhere in the page to show what a component renders or opens: the holder of a `@@portal` (the place of the
- * element in its template), the dialog of `openDialog` (its owner). On `globalThis` it is `true` once an element holds it
- * (see {@link ownersGiven}).
+ * and `@xaendar/core` add elsewhere in the page to show what a component renders or opens: the holder of a `@@portal`
+ * (the place of the element in its template), the dialog of `openDialog` and a component `createComponent` appends out
+ * of its owner (their owner). On `globalThis` it is `true` once an element holds it (see {@link ownersGiven}).
  *
  * N.B. Deliberate: a key shared through the registry of the symbols, as {@link CONNECTED} is. Do not import one package
  * from the other.
@@ -2208,8 +2208,8 @@ function registryOf(node: InjectionNode): CustomElementRegistry | undefined {
 
 /**
  * Gives the node the lookup goes on from: the parent of a node, the host of a shadow root. From a dialog of `openDialog`
- * it is the element opening it, and from the holder of a `@@portal` the place its content is written in (see
- * {@link OWNER}).
+ * and a component `createComponent` appends out of its owner it is their owner, and from the holder of a `@@portal` the
+ * place its content is written in (see {@link OWNER}).
  *
  * N.B. The parent in the tree the node is declared in, not the slot showing it: an element projected into a component
  * finds the providers of the component, not the ones of the elements around the slot in its shadow root.

@@ -21,7 +21,8 @@ export type CreateComponentOptions<Component extends CustomDirective | CustomEle
   } | {
     /**
      * The component or the directive creating the component, which destroys it along with itself (see `onDestroy`) and
-     * suspends its bindings while it is suspended (see `onDisconnect`).
+     * suspends its bindings while it is suspended (see `onDisconnect`). Appended elsewhere in the page, as a toast in the
+     * body, the component finds the services of `@xaendar/di` its owner finds.
      */
     owner: CustomElement | CustomDirective,
     /**

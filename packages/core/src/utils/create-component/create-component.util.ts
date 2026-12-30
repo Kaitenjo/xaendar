@@ -1,4 +1,5 @@
 import { keys } from '@xaendar/common';
+import { looksUpThrough, lookUpFrom } from '@xaendar/internals';
 import { untracked } from '@xaendar/reactivity';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
 import { CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, IS_SUSPENDED } from '../../costants';
@@ -107,7 +108,8 @@ export function _createComponent<
   // The root of the component's own bindings: it is never a scope of identifiers, only the owner of their cleanup
   const context = _scope(null, ELEMENT_LAYOUT);
   // Held by the owner, when there is one, before the render, so that what a render failing halfway leaves is cleared along with the owner
-  const created = new CreatedComponent(context, owner, creator instanceof CustomElement ? creator : creator?.element);
+  const host = creator instanceof CustomElement ? creator : creator?.element;
+  const created = new CreatedComponent(context, owner, host);
   if (ownerContext !== null) {
     addOwnCleanup(ownerContext, created);
   }
@@ -117,7 +119,14 @@ export function _createComponent<
   try {
     untracked(() => {
       // Held before it is mounted: the code its first render runs may destroy it
-      _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER }, node => created.hold(element = node as Component));
+      _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER }, node => {
+        created.hold(element = node as Component);
+        // Elsewhere in the page, as a toast in the body, it finds the services of its owner, from its connection on. The
+        // place of a target out of the document is not known yet: it is left to the tree it will be in
+        if (host && options.target.isConnected && !looksUpThrough(options.target, host)) {
+          lookUpFrom(element, host);
+        }
+      });
       // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element
       if (options.content?.length) {
         element.append(...options.content);

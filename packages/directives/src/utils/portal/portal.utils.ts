@@ -1,6 +1,6 @@
 import { _DEV_MODE, _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
+import { lookUpFrom } from '@xaendar/internals';
 import type { OpenPortal } from '../../types/open-portal.type';
-import { lookUpFrom } from '../lookup-owner/lookup-owner.utils';
 
 /**
  * The tag of the element holding the content a portal moves: a plain element, never defined, whose shadow root adopts

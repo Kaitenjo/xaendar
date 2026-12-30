@@ -668,6 +668,49 @@ describe('_createComponent', () => {
     });
   });
 
+  describe('the services of the owner', () => {
+    const OWNER = Symbol.for('xaendar.owner');
+    const lookedUpFrom = (element: Element) => (element as unknown as Record<symbol, unknown>)[OWNER];
+
+    it('are found from a component created elsewhere in the page, as a toast in the body, as soon as it is connected', () => {
+      let onConnection: unknown;
+      const Toast = define(class Toast extends CustomElement {
+        public onInit(): void {
+          onConnection = lookedUpFrom(this);
+        }
+      });
+      const parent = _createComponent(null, Card, { target: document.body }).element;
+
+      const { element } = createComponent(Toast, { owner: parent, target: document.body });
+      expect(lookedUpFrom(element)).toBe(parent);
+      expect(onConnection).toBe(parent);
+    });
+
+    it('are found from the element of the directive creating it', () => {
+      _createComponent(null, Card, { target: document.body, directives: [Tooltip] });
+      const { element } = createComponent(Card, { owner: lastTooltip(), target: document.body });
+      expect(lookedUpFrom(element)).toBe(lastTooltip().element);
+    });
+
+    it('are left to the tree from what the owner shows elsewhere, as the content of a portal, whose own services come first', () => {
+      const parent = _createComponent(null, Card, { target: document.body }).element;
+      const holder = document.body.appendChild(document.createElement('div'));
+      Object.assign(holder, { [OWNER]: parent });
+      const shown = holder.appendChild(document.createElement('p'));
+      expect(lookedUpFrom(createComponent(Card, { owner: parent, target: shown }).element)).toBeUndefined();
+    });
+
+    it('are left to the tree below the owner, its shadow roots included, out of the document and without owner', () => {
+      const parent = _createComponent(null, Card, { target: document.body }).element;
+      const inside = parent.appendChild(document.createElement('div')).attachShadow({ mode: 'open' }).appendChild(document.createElement('p'));
+
+      expect(lookedUpFrom(createComponent(Card, { owner: parent }).element)).toBeUndefined();
+      expect(lookedUpFrom(createComponent(Card, { owner: parent, target: inside }).element)).toBeUndefined();
+      expect(lookedUpFrom(createComponent(Card, { owner: parent, target: document.createElement('div') }).element)).toBeUndefined();
+      expect(lookedUpFrom(createComponent(Card, { target: document.body }).element)).toBeUndefined();
+    });
+  });
+
   describe('an owner removed with the DOM APIs', () => {
     /**
      * Mounts an owner and a component it creates into the target, whose heading follows a signal.

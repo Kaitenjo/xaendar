@@ -19,8 +19,8 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    */
   readonly host?: InjectionNode | null;
   /**
-   * The node the lookups go on from in place of its parent, for a dialog of `openDialog` and the holder of a `@@portal`
-   * (see `OWNER` of `injector.utils`).
+   * The node the lookups go on from in place of its parent, for a dialog of `openDialog`, the holder of a `@@portal`
+   * and a component `createComponent` appends out of its owner (see `OWNER` of `injector.utils`).
    */
   readonly [OWNER]?: InjectionNode;
   /**
