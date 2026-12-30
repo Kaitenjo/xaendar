@@ -227,13 +227,17 @@ describe('Router on the server', () => {
     expect(router[VIEWS]()).toEqual([]);
   });
 
-  it('answers 404 for the error page of notFound(), 500 for another one', async () => {
+  it('answers 404 for the error page of notFound(), 500 for another one, whose error is written to the log', async () => {
+    const written = vi.spyOn(console, 'error').mockReturnValue();
     const gone = await render('/gone');
     expect(gone.page.status).toBe(404);
     expect(gone.router[VIEWS]().map(view => view.component)).toEqual([Failed]);
     expect(gone.page.title).toBeUndefined();
 
+    expect(written).not.toHaveBeenCalled();
     expect((await render('/broken')).page.status).toBe(500);
+    expect(written).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+    written.mockRestore();
   });
 
   it('rejects with the error of a route without error page', async () => {

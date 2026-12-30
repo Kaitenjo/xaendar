@@ -726,7 +726,7 @@
   },
   "withErrorComponent": {
     "summary": "Dà la pagina d’errore delle route che non ne dichiarano una.",
-    "description": "<p>Mostrata quando una guard, un preload o il caricamento di una route lancia un errore e né la route né le sue route madri dichiarano un <code>errorComponent</code> (vedi <a href=\"/it/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), e per le route che reindirizzano in ciclo; senza, una navigazione così fallisce.</p>",
+    "description": "<p>Mostrata quando una guard, un preload o il caricamento di una route lancia un errore e né la route né le sue route madri dichiarano un <code>errorComponent</code> (vedi <a href=\"/it/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), e per le route che reindirizzano in ciclo; senza, una navigazione così fallisce. Il router scrive l’errore nella console, anche sul server, a meno che sia quello di <a href=\"/it/reference/api/router/notFound\"><code>notFound()</code></a>.</p>",
     "members": {
       "errorComponent": "<p>La classe della pagina d’errore, che legge <code>router.error()</code>.</p>"
     }

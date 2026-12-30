@@ -4,6 +4,7 @@ import { rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { DOT_SEGMENT, encodePath, fromRoot, matchRoutes, NO_MATCH } from '../../utils/match/match.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { activeElement, autofocus, focusOn } from '../../utils/focus/focus.utils';
+import { isNotFound } from '../../utils/not-found/not-found.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
@@ -2266,7 +2267,8 @@ export class Router {
     show();
   }
   /**
-   * Sets the state of a navigation shown, and writes its title to the document.
+   * Sets the state of a navigation shown, and writes its title to the document. The error an error page stands for is
+   * written to the console, of the server too, but the one of `notFound()`, an answer as any.
    *
    * @param url - The URL.
    * @param path - Its path.
@@ -2288,6 +2290,11 @@ export class Router {
       reloads: force ? reloads + 1 : reloads,
       failure
     });
+    if (failure && !isNotFound(failure.error)) {
+      // no longer anywhere else: neither the promise of the navigation nor the browser tells it
+      console.error(failure.error);
+    }
+
     const title = this.title();
     const text = title !== undefined && this._options.title ? this._options.title(title) : title;
     if (SERVER && this._server) {

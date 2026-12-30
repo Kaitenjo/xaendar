@@ -726,7 +726,7 @@
   },
   "withErrorComponent": {
     "summary": "Gives the error page of the routes declaring none.",
-    "description": "<p>Shown when a guard, a preload or the loading of a route throws and neither the route nor its parents declare an <code>errorComponent</code> (see <a href=\"/en/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), and for the routes redirecting in a loop; without it, such a navigation fails.</p>",
+    "description": "<p>Shown when a guard, a preload or the loading of a route throws and neither the route nor its parents declare an <code>errorComponent</code> (see <a href=\"/en/reference/api/router/ViewRoute\"><code>errorComponent</code></a>), and for the routes redirecting in a loop; without it, such a navigation fails. The router writes the error to the console, on the server too, unless it is the one of <a href=\"/en/reference/api/router/notFound\"><code>notFound()</code></a>.</p>",
     "members": {
       "errorComponent": "<p>The class of the error page, which reads <code>router.error()</code>.</p>"
     }

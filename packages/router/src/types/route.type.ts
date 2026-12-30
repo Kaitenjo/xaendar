@@ -142,7 +142,8 @@ export type ViewRoute = RouteBase & {
   /**
    * The element shown in place of the route, and of the routes nested in it, when one of their guards, preloads or
    * loadings throws: the navigation then goes on to its URL, and the element reads the error with `router.error()`.
-   * The innermost route declaring one, from the one failing, wins; else the `errorComponent` of `provideRouter`.
+   * The innermost route declaring one, from the one failing, wins; else the one of `withErrorComponent()`. The router
+   * writes the error to the console, on the server too, unless it is the one of `notFound()`.
    */
   readonly errorComponent?: CustomElementConstructor;
   /**

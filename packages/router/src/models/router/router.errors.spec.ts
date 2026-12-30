@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineRouterOutlet, ROUTER_OUTLET_TAG, type RouterOutlet } from '../../elements/router-outlet/router-outlet.element';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
@@ -65,15 +65,54 @@ beforeAll(() => {
   customElements.define('errors-app-error-page', AppErrorPage);
 });
 
+beforeEach(() => {
+  // the router writes there the error of the error page it shows
+  vi.spyOn(console, 'error').mockReturnValue();
+});
+
 afterEach(() => {
   document.body.replaceChildren();
   disposeProviders(document);
   resetRoot();
   delete (globalThis as { navigation?: unknown }).navigation;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('Router errors', () => {
+  it('writes to the console the error of the error page shown, once, but the one of notFound()', async () => {
+    const written = vi.spyOn(console, 'error').mockReturnValue();
+    const error = new Error('down');
+    const router = await start([
+      { path: '', component: HomePage },
+      { path: 'preload', component: UserPage, preload: { value: () => Promise.reject(error) } },
+      { path: 'load', load: () => Promise.reject(error) },
+      { path: 'gone', component: UserPage, preload: { value: () => Promise.reject(notFound()) } }
+    ], '/', withErrorComponent(AppErrorPage));
+    for (const [index, path] of ['/preload', '/load'].entries()) {
+      await expect(router.navigate(path)).resolves.toBe('error');
+      expect(written.mock.calls).toEqual(Array(index + 1).fill([error]));
+    }
+
+    await expect(router.navigate('/gone')).resolves.toBe('error');
+    expect(written).toHaveBeenCalledTimes(2);
+  });
+
+  it('writes nothing to the console of the error of a navigation superseded', async () => {
+    const written = vi.spyOn(console, 'error').mockReturnValue();
+    const router = await start([
+      { path: '', component: HomePage },
+      { path: 'users', component: UserPage, errorComponent: ErrorPage, preload: {
+        value: ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)))
+      } }
+    ]);
+    const left = router.navigate('/users');
+    await expect(router.navigate('/?a=1')).resolves.toBe('done');
+    await expect(left).resolves.toBe('cancelled');
+    await flush();
+    expect(written).not.toHaveBeenCalled();
+  });
+
   it('shows the error page of a route whose preload throws, at its URL', async () => {
     const error = new Error('down');
     const routes: Route[] = [
