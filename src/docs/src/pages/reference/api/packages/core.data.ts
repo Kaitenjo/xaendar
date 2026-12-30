@@ -549,7 +549,7 @@ export const CORE_API: ApiPackage = {
     {
       name: 'EventOptions',
       kind: 'class',
-      signature: 'class EventOptions implements EventInit {\n  constructor(options: Partial<EventOptions>);\n  get bubbles(): boolean | undefined;\n  get cancelable(): boolean | undefined;\n  get composed(): boolean | undefined;\n}',
+      signature: 'class EventOptions {\n  constructor(options: Partial<EventOptions>);\n  get bubbles(): boolean | undefined;\n  get cancelable(): boolean | undefined;\n  get composed(): boolean | undefined;\n}',
       members: [
         {
           name: 'bubbles',

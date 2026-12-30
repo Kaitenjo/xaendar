@@ -1,8 +1,11 @@
 /**
  * The options of an event dispatched by an `@Event` output: the subset of {@link EventInit} that configures
  * how the `CustomEvent` is dispatched. The detail is not part of them, since it is passed separately to `dispatch`.
+ *
+ * N.B. Deliberate: it does not declare that it implements {@link EventInit}, whose members `exactOptionalPropertyTypes`
+ * refuses `undefined` for, so that a project turning that option on type-checks the published declarations.
  */
-export class EventOptions implements EventInit {
+export class EventOptions {
   /**
    * Whether the event bubbles up through the ancestors of the element it is dispatched on.
    */
@@ -17,8 +20,8 @@ export class EventOptions implements EventInit {
   private readonly _composed?: boolean;
 
   /**
- * Whether the event bubbles up through the ancestors of the element it is dispatched on.
- */
+   * Whether the event bubbles up through the ancestors of the element it is dispatched on.
+   */
   public get bubbles(): boolean | undefined {
     return this._bubbles;
   }

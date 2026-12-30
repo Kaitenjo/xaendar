@@ -111,10 +111,11 @@ async function checkPackages(packages: readonly PackedPackage[], folder: string,
 
   const entries = packages.flatMap(({ packageJson }) => listEntries(packageJson));
   writeFileSync(join(project, 'entries.ts'), entries.map((entry, index) => `export * as entry${index} from '${entry}';\n`).join(''));
+  // The strictest options a project may turn on: an error in a declaration of a package is one the project cannot fix.
   // The declarations of the packages of the others may want more than a project installs, as the ones of React of Storybook
   const typed = await run(
-    `Type-check the ${entries.length} entries without skipLibCheck`,
-    'npx --no-install tsc --noEmit --strict --target esnext --module esnext --moduleResolution bundler --lib esnext,dom,dom.iterable --types node --skipLibCheck false --pretty false entries.ts',
+    `Type-check the ${entries.length} entries with exactOptionalPropertyTypes, without skipLibCheck`,
+    'npx --no-install tsc --noEmit --strict --exactOptionalPropertyTypes --target esnext --module esnext --moduleResolution bundler --lib esnext,dom,dom.iterable --types node --skipLibCheck false --pretty false entries.ts',
     project, env,
     output => /error TS\d+/.test(output) && !/^(?:entries\.ts|node_modules\/@xaendar\/|error )/m.test(output)
   );

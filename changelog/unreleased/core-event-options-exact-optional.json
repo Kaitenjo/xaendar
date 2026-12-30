@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core"],
+  "en": "A project with `exactOptionalPropertyTypes` and without `skipLibCheck` no longer fails its type-check on the declaration of `EventOptions`.",
+  "it": "Un progetto con `exactOptionalPropertyTypes` e senza `skipLibCheck` non fallisce più il controllo dei tipi sulla dichiarazione di `EventOptions`."
+}

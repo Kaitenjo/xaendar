@@ -20,7 +20,7 @@ npm run pack:projects       # each package built into output/, as npm and the Ma
                             # extension.vsix; what is published are these files, never the folders packed again
 npm run check:install       # the tarballs of output/ installed from a registry on this computer (lib/package-registry.ts) in
                             # projects out of the repository: the files their package.json names, the types of every entry
-                            # without skipLibCheck, their imports, each of a package their package.json names, then an
+                            # with exactOptionalPropertyTypes and without skipLibCheck, their imports, each of a package their package.json names, then an
                             # application of `xd new` built with pnpm and yarn, then built, its pages rendered by its `server.ts`,
                             # tested and type-checked with the examples of README.md in it (lib/readme-examples.ts)
                             # (needs the network: the rest comes from npm)
