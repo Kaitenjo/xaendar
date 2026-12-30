@@ -66,10 +66,10 @@ export type RouterLinkInputs = {
  * An `<a>` (or `<area>`) is followed as any link of the page: the router intercepts the navigation of the browser, so the
  * modifier keys, `target` and `download` keep their meaning. Only the options a link cannot carry (`data`, `replace`,
  * `force`, `viewTransition`, `scroll: 'preserve'`) make it navigate through `Router.navigate` on a plain click. Any other
- * element gets the role of a link and navigates on a click or `Enter`, as a link does: `Ctrl`, `Meta` or `Shift` (and the
- * middle button) open the target in a new tab or window, `Alt` does nothing, and the events of a control it holds (a
- * button, a field, a link) stay that control's. A router that is not started (a browser without the Navigation API)
- * loads the page.
+ * element gets the role of a link and navigates on a click or `Enter`, as a link does, a button never submitting its
+ * form: `Ctrl`, `Meta` or `Shift` (and the middle button) open the target in a new tab or window, `Alt` does nothing,
+ * and the events of a control it holds (a button, a field, a link) stay that control's. A router that is not started (a
+ * browser without the Navigation API) loads the page.
  */
 export class RouterLink {
   /**
@@ -84,6 +84,10 @@ export class RouterLink {
    */
   public constructor(private readonly _inputs: RouterLinkInputs, private readonly _router: Router, private readonly _element: Element) {
     this._link = isLinkElement(_element);
+    if (_element.localName === 'button' && !_element.hasAttribute('type')) {
+      // in a form it would submit it where no listener prevents it: until its page is hydrated, or without a target
+      _element.setAttribute('type', 'button');
+    }
   }
 
   /**
@@ -155,6 +159,8 @@ export class RouterLink {
     }
 
     if (event.button === 0 && this._follows(event)) {
+      // a button of a form never submits it, whatever the key held
+      event.preventDefault();
       this._follow(to, event);
     }
   }
@@ -167,7 +173,7 @@ export class RouterLink {
    */
   public auxclick(event: MouseEvent): void {
     const to = this._inputs.to();
-    if (!this._link && to !== null && event.button === 1 && this._follows(event)) {
+    if (!this._link && to !== null && event.button === 1 && !event.altKey && this._follows(event)) {
       this._open(to);
     }
   }
@@ -187,26 +193,30 @@ export class RouterLink {
   }
 
   /**
-   * Tells whether an event on an element that is no link follows it: neither prevented by another listener nor coming
-   * from a control the element holds, and without `Alt` (which a link leaves to the browser, to download). An event
-   * replayed once the element is hydrated (`_REPLAYED_KEY`) comes prevented by the replay, which the element, having no
-   * default action, follows as the one recorded.
+   * Tells whether an event on an element that is no link is one of the link: neither prevented by another listener nor
+   * coming from a control the element holds. An event replayed once the element is hydrated (`_REPLAYED_KEY`) comes
+   * prevented by the replay, which the element follows as the one recorded.
    *
    * @param event - The click or the key pressed.
-   * @returns Whether it follows the link.
+   * @returns Whether it is.
    */
   private _follows(event: MouseEvent | KeyboardEvent): boolean {
     const prevented = event.defaultPrevented && !(event as Partial<Record<typeof _REPLAYED_KEY, true>>)[_REPLAYED_KEY];
-    return !prevented && !event.altKey && !fromInnerControl(event, this._element);
+    return !prevented && !fromInnerControl(event, this._element);
   }
 
   /**
-   * Follows the target as a link does: in a new tab or window with `Ctrl`, `Meta` or `Shift`, else in the page.
+   * Follows the target as a link does: in a new tab or window with `Ctrl`, `Meta` or `Shift`, else in the page. Nothing
+   * with `Alt`, which a link leaves to the browser, to download.
    *
    * @param to - The target.
    * @param event - The click or the key pressed.
    */
   private _follow(to: string, event: MouseEvent | KeyboardEvent): void {
+    if (event.altKey) {
+      return;
+    }
+
     if (event.ctrlKey || event.metaKey || event.shiftKey) {
       this._open(to);
     } else {

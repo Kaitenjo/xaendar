@@ -175,6 +175,24 @@ describe('RouterLink', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
+  it('gives a button the type submitting no form, unless the template gives it one', () => {
+    const [button, submit, span] = [element('button'), element('button'), element('span')];
+    submit.setAttribute('type', 'submit');
+    [button, submit, span].forEach(target => link(target, {}));
+    expect([button, submit, span].map(target => target.getAttribute('type'))).toEqual(['button', 'submit', null]);
+  });
+
+  it('prevents what the click of a button does, submitting its form, with Alt too, but for one without a target', () => {
+    vi.spyOn(router, 'navigate').mockResolvedValue('done');
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const cancel = link(element('button'), { to: '/about' });
+    const events = [click(), click({ ctrlKey: true }), click({ altKey: true })];
+    events.forEach(event => cancel.click(event));
+    const inert = click();
+    link(element('button'), {}).click(inert);
+    expect([...events, inert].map(event => event.defaultPrevented)).toEqual([true, true, true, false]);
+  });
+
   it('ignores the other buttons and the clicks prevented of an element that is no link, and any click without target', () => {
     const navigate = vi.spyOn(router, 'navigate');
     const button = link(element('span'), { to: '/about' });
