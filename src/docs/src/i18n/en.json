@@ -2032,7 +2032,7 @@
         },
         "declaring": {
           "title": "Where the providers are declared",
-          "p1": "No function gives providers to an element: its class declares them, once for all its elements, and an element keeps nothing until a value is injected below it.",
+          "p1": "The class of an element declares its providers, once for all its elements, and an element keeps nothing until a value is injected below it. A function creating elements gives them an <a href=\"/en/dependency-injection/providers\">injector created at runtime</a> instead.",
           "th1": "Where",
           "th2": "Who finds the value",
           "th3": "How many values",
@@ -2089,7 +2089,7 @@
         "lead": "A provider tells an injector how to have the value of a token: a class alone, or an object naming its <code>token</code> and one way to have the value, <code>value</code>, <code>class</code>, <code>factory</code> or <code>existing</code>.",
         "kinds": {
           "title": "Five forms",
-          "p1": "Each provider is checked against the type of its token, when it is given: a provider whose value is not a value of the token is a type error, an object without a token or with two ways to have the value throws. In a list, the provider given last wins for the same token.",
+          "p1": "Each provider is checked against the type of its token, when it is given: a provider whose value is not a value of the token is a type error, and so is an object without a token, or with no way to have the value or two, which in development throws a <code>TypeError</code> too, for the code written without types. In a list, the provider given last wins for the same token.",
           "th1": "Provider",
           "th2": "Gives",
           "th3": "Created",

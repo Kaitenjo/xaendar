@@ -5,7 +5,7 @@ import { DIToken } from '../../models/di-token/di-token.model';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectionNode } from '../../types/injection-node.type';
 import type { Provider } from '../../types/provider.type';
-import { CONNECTED, defineClassProviders, defineRootClass, DEV_SERVER, DISPOSED, disposeProviders, INITIALIZED, inject, injectInto, inspectProviders, isForgotten, MERGE, OPTIONAL, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
+import { CONNECTED, createInjector, defineClassProviders, defineRootClass, DEV_SERVER, DISPOSED, disposeProviders, INITIALIZED, inject, injectInto, inspectProviders, isForgotten, MERGE, OPTIONAL, provideInitializer, provideRoot, provideRootInitializer, resetRoot, SELF, SKIP_SELF, STATE, toFlags, waitForInitializers } from './injector.utils';
 
 // `DEV_MODE` read through a getter, so that a spec checks what a build for production leaves out
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -1918,6 +1918,37 @@ describe('provideInitializer', () => {
   });
 });
 
+describe('a provider of another shape', () => {
+  /**
+   * Declares a provider the types refuse, as plain JavaScript can write it.
+   */
+  const declare = (provider: unknown) => () => defineClassProviders(class extends HTMLElement {}, [provider as Provider]);
+
+  it('throws for one without a token', () => {
+    expect(declare({ value: '/api' })).toThrow(new TypeError('A provider has no token: { value }. A class or a token which is undefined comes from a module not evaluated yet, when two modules import each other: declare it in a module of its own'));
+    expect(declare({ token: undefined, value: '/api' })).toThrow('A provider has no token: { token, value }.');
+    expect(declare(undefined)).toThrow('A provider has no token: undefined.');
+    expect(declare(null)).toThrow('A provider has no token: null.');
+  });
+
+  it('throws for one with no way to have its value, or more than one', () => {
+    expect(declare({ token: API_URL })).toThrow(new TypeError('The provider of DIToken(API_URL) is { token }: give it one of value, class, factory and existing, the last three not undefined'));
+    expect(declare({ token: API_URL, useValue: '/api' })).toThrow('The provider of DIToken(API_URL) is { token, useValue }: ');
+    expect(declare({ token: API_URL, class: undefined })).toThrow('The provider of DIToken(API_URL) is { token, class }: ');
+    expect(declare({ token: API_URL, value: '/api', factory: () => '/other' })).toThrow('The provider of DIToken(API_URL) is { token, value, factory }: ');
+  });
+
+  it('accepts an undefined value, and the other ways written as undefined', () => {
+    expect(declare({ token: API_URL, value: undefined })).not.toThrow();
+    expect(declare({ token: API_URL, value: undefined, class: undefined, factory: () => '/api', existing: undefined })).not.toThrow();
+  });
+
+  it('is told to the root and to an injector out of the DOM too', () => {
+    expect(() => provideRoot([{ token: API_URL } as never])).toThrow(TypeError);
+    expect(() => createInjector([{ token: API_URL } as never], document)).toThrow(TypeError);
+  });
+});
+
 describe('a build for production', () => {
   afterEach(() => {
     devMode.value = true;
@@ -1955,6 +1986,7 @@ describe('a build for production', () => {
   it('leaves out the checks of the declarations', () => {
     devMode.value = false;
     const MANY = new DIToken<number>('MANY');
+    expect(() => connect([{ token: MANY } as never])).not.toThrow();
     expect(() => connect([{ token: MANY, value: 1, multi: true }, { token: MANY, value: 2 }])).not.toThrow();
 
     const Defined = class extends HTMLElement {};

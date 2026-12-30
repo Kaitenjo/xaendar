@@ -2032,7 +2032,7 @@
         },
         "declaring": {
           "title": "Dove si dichiarano i provider",
-          "p1": "Nessuna funzione dà provider a un elemento: li dichiara la sua classe, una volta per tutti i suoi elementi, e un elemento non tiene nulla finché un valore non viene iniettato sotto di lui.",
+          "p1": "I provider di un elemento li dichiara la sua classe, una volta per tutti i suoi elementi, e un elemento non tiene nulla finché un valore non viene iniettato sotto di lui. Una funzione che crea elementi dà loro invece un <a href=\"/it/dependency-injection/providers\">injector creato a runtime</a>.",
           "th1": "Dove",
           "th2": "Chi trova il valore",
           "th3": "Quanti valori",
@@ -2089,7 +2089,7 @@
         "lead": "Un provider dice a un injector come avere il valore di un token: una classe da sola, o un oggetto che nomina il suo <code>token</code> e un modo di avere il valore, <code>value</code>, <code>class</code>, <code>factory</code> o <code>existing</code>.",
         "kinds": {
           "title": "Cinque forme",
-          "p1": "Ogni provider è controllato rispetto al tipo del suo token, quando viene dato: un provider il cui valore non è un valore del token è un errore di tipo, un oggetto senza token o con due modi di avere il valore lancia un errore. In una lista, per lo stesso token vince il provider dato per ultimo.",
+          "p1": "Ogni provider è controllato rispetto al tipo del suo token, quando viene dato: un provider il cui valore non è un valore del token è un errore di tipo, e lo è anche un oggetto senza token, o con nessun modo di avere il valore o con due, che in sviluppo lancia pure un <code>TypeError</code>, per il codice scritto senza tipi. In una lista, per lo stesso token vince il provider dato per ultimo.",
           "th1": "Provider",
           "th2": "Dà",
           "th3": "Creato",

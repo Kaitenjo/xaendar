@@ -2260,17 +2260,23 @@ function rootOf(top: InjectionNode): InjectionNode {
 
 /**
  * Adds the providers given to a class or to the root after the ones it has, the initializers apart (see
- * {@link INITIALIZERS}). Their shape is checked by their types only (see `ProvidersOf`).
+ * {@link INITIALIZERS}). Their shape is checked by their types (see `ProvidersOf`), and in development by
+ * {@link checkShape}.
  *
  * @param current - The providers it has, the ones of the parent classes for a class, `null` when it has none.
  * @param given - The providers given, and the initializers among them.
  * @returns The providers it ends up with, without the initializers: a new list.
- * @throws A `TypeError` for a token given both as elements and as a whole value.
+ * @throws A `TypeError`, in development, for a provider of another shape, and for a token given both as elements and as
+ *   a whole value.
  */
 function mergeProviders(current: readonly GivenProvider[] | null, given: readonly (GivenProvider | GivenInitializer)[]): readonly GivenProvider[] {
   const providers = new Array<GivenProvider>();
   const initializers = new Array<GivenInitializer>();
   for (const entry of given) {
+    if (DEV_MODE) {
+      checkShape(entry);
+    }
+
     if (isInitializer(entry)) {
       initializers.push(entry);
     } else {
@@ -2484,6 +2490,31 @@ function tokenOf(provider: GivenProvider): Token<unknown> {
  */
 function isMultiple(provider: GivenProvider, token: Token<unknown>): boolean {
   return typeof provider !== 'function' && ((token instanceof DIToken && token.multi) || provider.multi === true);
+}
+
+/**
+ * Checks that an entry of a list of providers is a class, an initializer, or an object naming its token and one way to
+ * have the value, which the types cannot tell to plain JavaScript: read as they are, a missing token matches nothing,
+ * and a value written under another name is `undefined`.
+ *
+ * @param entry - The entry.
+ * @throws A `TypeError` for anything else.
+ */
+function checkShape(entry: GivenProvider | GivenInitializer): void {
+  if (typeof entry === 'function' || (entry && isInitializer(entry))) {
+    return;
+  }
+
+  const fields = entry ? `{ ${Object.keys(entry).join(', ')} }` : String(entry);
+  if (!entry?.token) {
+    throw new TypeError(`A provider has no token: ${fields}. A class or a token which is undefined comes from a module not evaluated yet, when two modules import each other: declare it in a module of its own`);
+  }
+
+  const { class: Class, existing, factory, value } = entry as ProviderFields;
+  const ways = [value, Class, factory, existing].filter(way => way !== undefined).length;
+  if (ways > 1 || (ways === 0 && !('value' in entry))) {
+    throw new TypeError(`The provider of ${nameOf(entry.token)} is ${fields}: give it one of value, class, factory and existing, the last three not undefined`);
+  }
 }
 
 /**

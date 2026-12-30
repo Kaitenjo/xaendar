@@ -22,7 +22,8 @@ import { defineClassProviders } from '../../utils/injector/injector.utils';
  *   `existing`, initializers (see `provideInitializer`) and `waitForInitializers()`.
  * @returns The class decorator.
  * @throws A `TypeError` for a class holding initializers, or waiting for them, already defined as a custom element, or
- *   given one nothing starts, as one written by hand past the types, once applied and in development.
+ *   given one nothing starts, as one written by hand past the types, and for a provider without a token or without
+ *   exactly one way to have its value, once applied and in development.
  *
  * @example
  * ```ts
