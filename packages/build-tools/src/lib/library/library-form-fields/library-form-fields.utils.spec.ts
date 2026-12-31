@@ -1,3 +1,4 @@
+import { LIBRARY_FORMAT, type LibraryManifest, type LibraryManifestDeclaration } from '@xaendar/compiler';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -29,6 +30,16 @@ afterAll(() => {
 });
 
 /**
+ * Describes a component of the library `@acme/base` the components under test extend, as its manifest does.
+ *
+ * @param className - The name of its class.
+ * @returns The description.
+ */
+function toBaseDeclaration(className: string): LibraryManifestDeclaration {
+  return { type: 'component', className, selector: `base-${className.toLowerCase()}`, module: '.', types: './index.d.ts', inputs: [], events: [] };
+}
+
+/**
  * The files of a library whose elements are the given classes, the packages they import included.
  *
  * @param classes - The class of each element, `Element` in its text, by tag, with its decorator.
@@ -41,6 +52,9 @@ function toFiles(classes: Record<string, string>): Record<string, string> {
     'node_modules/@xaendar/core/index.d.ts': 'export declare class CustomElement { onInit?(): void; }\nexport declare class CustomDirective { onInit?(): void; }\nexport declare const WebComponent: any;\nexport declare const Directive: any;\nexport declare const Model: any;\nexport declare const Property: any;\nexport type InputSignal<Value> = { (): Value };\nexport type ModelSignal<Value> = InputSignal<Value> & { set(value: Value): void };\n',
     'node_modules/@xaendar/forms/package.json': '{ "name": "@xaendar/forms", "types": "index.d.ts" }',
     'node_modules/@xaendar/forms/index.d.ts': 'import { CustomDirective } from \'@xaendar/core\';\nexport declare class FormAssociatedDirective extends CustomDirective { formDisabledCallback(disabled: boolean): void; }\nexport declare class OtherDirective extends CustomDirective {}\n',
+    'node_modules/@acme/base/package.json': JSON.stringify({ name: '@acme/base', version: '1.0.0', types: 'index.d.ts', exports: { '.': { types: './index.d.ts' } }, xaendar: { manifest: './xaendar-manifest.json' } }),
+    'node_modules/@acme/base/index.d.ts': 'import { CustomElement } from \'@xaendar/core\';\nexport declare class Field extends CustomElement {}\nexport declare class Card extends CustomElement {}\n',
+    'node_modules/@acme/base/xaendar-manifest.json': JSON.stringify({ schemaVersion: LIBRARY_FORMAT, name: '@acme/base', version: '1.0.0', xaendar: '1.0.0', ssr: false, exports: { '.': { Field: 'index#Field', Card: 'index#Card' } }, declarations: { 'index#Field': { ...toBaseDeclaration('Field'), formAssociated: true }, 'index#Card': toBaseDeclaration('Card') }, selectors: ['base-field', 'base-card'] } satisfies LibraryManifest),
     'src/element.html': '<p></p>',
     'src/public-api.ts': Object.keys(classes).map(selector => `export * from './${selector}';`).join('\n'),
     'src/base.ts': 'import { CustomElement } from \'@xaendar/core\';\nexport class StaticBase extends CustomElement { static formAssociated = true; }\nexport const mixin = (Base: any): any => Base;\n',
@@ -81,6 +95,14 @@ describe('collectFormFields()', () => {
       'ui-plain': 'const sealed = (klass: unknown, context: unknown) => undefined;\nconst named = () => sealed;\n@sealed @named() @WebComponent({ selector: \'ui-plain\', templateUrl: \'./element.html\' }) export class Element extends CustomElement {}'
     });
     expect(Array.from(collectFormFields(...library).keys()).sort()).toEqual(['ui-class', 'ui-decorated-parent', 'ui-getter', 'ui-object', 'ui-static', 'ui-static-parent']);
+  });
+
+  it('reads from the manifest of another library whether an ancestor is a field of a form, whose declarations do not tell', async () => {
+    const library = await readLibrary({
+      'ui-inherited': 'import { Field } from \'@acme/base\';\nclass Middle extends Field {}\n@WebComponent({ selector: \'ui-inherited\', templateUrl: \'./element.html\' }) export class Element extends Middle {}',
+      'ui-card': 'import { Card } from \'@acme/base\';\n@WebComponent({ selector: \'ui-card\', templateUrl: \'./element.html\' }) export class Element extends Card {}'
+    });
+    expect(Array.from(collectFormFields(...library).keys())).toEqual(['ui-inherited']);
   });
 
   it('gives the attributes no input has the name of, and the ones the class has a member named like, a private or an inherited one too, but no setter', async () => {

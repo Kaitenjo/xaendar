@@ -64,4 +64,9 @@ export type LibraryManifestDeclaration = {
    * manifest written before the parts were.
    */
   parts?: ComponentParts;
+  /**
+   * Whether the browser takes a component for a field of a form, by a host directive or a static `formAssociated`, its own
+   * or inherited: the library with a component extending it reads it here. Absent for any other.
+   */
+  formAssociated?: true;
 };

@@ -1,4 +1,4 @@
-import { getWebComponentDeclarations, readHostDirectives } from '@xaendar/compiler';
+import { getWebComponentDeclarations, type LibraryComponentMetadata, readHostDirectives, readLibraryClass } from '@xaendar/compiler';
 import { type ClassLikeDeclaration, type Expression, isClassLike, isPropertyDeclaration, isSetAccessorDeclaration, type Program, type Symbol, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
 import type { FormAttribute } from '../../types/form-attribute.type';
 import type { FormField } from '../../types/form-field.type';
@@ -32,6 +32,7 @@ const NULL_TYPES = TypeFlags.Null | TypeFlags.Any | TypeFlags.Unknown;
  * Finds the elements of a library the browser takes for fields of a form, which it disables, names and gives to a form
  * by their attributes `disabled`, `name` and `form`: the ones whose class, or an ancestor, declares a static
  * `formAssociated` or a host directive with a callback of the forms (`FormAssociatedDirective` of `@xaendar/forms`).
+ * The declarations of an ancestor of another library hold no decorator: its manifest tells it.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param elements - The elements of the library.
@@ -121,7 +122,8 @@ function isFormAssociated(symbol: Symbol, klass: ClassLikeDeclaration, checker: 
 }
 
 /**
- * Tells whether a component, or an ancestor, declares a host directive with a callback of the forms.
+ * Tells whether a component, or an ancestor, declares a host directive with a callback of the forms, or is one the manifest
+ * of another library tells to be a field of a form.
  *
  * @param klass - The class of the component.
  * @param checker - The checker of the program.
@@ -132,6 +134,10 @@ function hasFormDirective(klass: ClassLikeDeclaration, checker: TypeChecker): bo
   while (current) {
     const component = getWebComponentDeclarations(current.getSourceFile()).find(declaration => declaration.klass === current);
     if (component && readHostDirectives(component.decorator)?.some(({ directive }) => hasFormCallback(directive, checker))) {
+      return true;
+    }
+
+    if (current.name && (readLibraryClass(current.getSourceFile().fileName, current.name.text) as LibraryComponentMetadata | undefined)?.formAssociated) {
       return true;
     }
 

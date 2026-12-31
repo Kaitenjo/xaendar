@@ -155,6 +155,12 @@ describe('toLibraryMetadata()', () => {
     expect(toLibraryMetadata({ ...declaration, type: 'directive' }, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('contentTemplates');
   });
 
+  it('reads a component the browser takes for a field of a form', () => {
+    expect(toLibraryMetadata({ ...CARD, formAssociated: true }, MANIFEST, '/app/node_modules/@acme/ui')).toHaveProperty('formAssociated', true);
+    expect(toLibraryMetadata(CARD, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('formAssociated');
+    expect(toLibraryMetadata({ ...CARD, type: 'directive', formAssociated: true }, MANIFEST, '/app/node_modules/@acme/ui')).not.toHaveProperty('formAssociated');
+  });
+
   it('describes and reads the parts a component exposes, open or not, and none when they are not given', () => {
     const metadata = { type: 'component', className: 'Tabs', selector: 'ui-tabs', modulePath: '/lib/src/tabs.ts', properties: new Map(), events: new Map(), typescriptNodes: {} } as unknown as ComponentOrDirectiveMetadata;
     const names = ['tab', 'selected'];

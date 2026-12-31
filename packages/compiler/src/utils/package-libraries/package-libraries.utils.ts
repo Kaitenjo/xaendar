@@ -528,7 +528,7 @@ function findInvalidDeclaration({ schemaVersion, name, version, xaendar, ssr, ex
  * @returns What is wrong, `undefined` when nothing is.
  */
 function findInvalidMembers(declaration: Record<string, unknown>): string | undefined {
-  const { type, className, exportName, selector, extends: extended, module, types, typeParameters, ssr } = declaration;
+  const { type, className, exportName, selector, extends: extended, module, types, typeParameters, ssr, formAssociated } = declaration;
   if (type !== 'component' && type !== 'directive') {
     return `is a ${String(type)}, neither a component nor a directive`;
   }
@@ -563,6 +563,10 @@ function findInvalidMembers(declaration: Record<string, unknown>): string | unde
 
   if (ssr !== undefined && !(isRecord(ssr) && ssr.render === false && (ssr.hydrate === undefined || typeof ssr.hydrate === 'string'))) {
     return 'renders on the server otherwise than with render: false';
+  }
+
+  if (formAssociated !== undefined && formAssociated !== true) {
+    return `is a field of a form: ${String(formAssociated)}`;
   }
 
   return findInvalidBindings(declaration) ?? findInvalidParts(declaration);

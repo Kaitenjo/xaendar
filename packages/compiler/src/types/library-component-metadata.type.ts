@@ -15,4 +15,9 @@ export type LibraryComponentMetadata = Omit<ComponentMetadata, 'styleUrls' | 'te
    * leading to it (`@acme/ui/card/card.xd.component`).
    */
   importPath: string;
+  /**
+   * Whether the browser takes the component for a field of a form: the declarations of its class hold no host directive to
+   * tell it from.
+   */
+  formAssociated?: true;
 };

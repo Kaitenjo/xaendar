@@ -180,7 +180,7 @@ function toContentTemplates(contentTemplates: ReadonlyMap<string, ComponentConte
  * @returns The metadata.
  */
 export function toLibraryMetadata(declaration: LibraryManifestDeclaration, manifest: LibraryManifest, root: string): LibraryComponentMetadata | LibraryDirectiveMetadata {
-  const { type, className, exportName, selector, module, types, typeParameters, inputs, events, contentTemplates, ssr, parts } = declaration;
+  const { type, className, exportName, selector, module, types, typeParameters, inputs, events, contentTemplates, ssr, parts, formAssociated } = declaration;
   const metadata: LibraryComponentMetadata | LibraryDirectiveMetadata = {
     type,
     className,
@@ -205,6 +205,10 @@ export function toLibraryMetadata(declaration: LibraryManifestDeclaration, manif
 
   if (type === 'component' && parts) {
     (metadata as LibraryComponentMetadata).parts = parts;
+  }
+
+  if (type === 'component' && formAssociated) {
+    (metadata as LibraryComponentMetadata).formAssociated = true;
   }
 
   if (type === 'component' && contentTemplates?.length) {

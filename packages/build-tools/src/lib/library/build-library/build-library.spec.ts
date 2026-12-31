@@ -426,6 +426,16 @@ describe('buildLibrary()', () => {
     expect(writeElementsModule).toHaveBeenCalledTimes(2);
   });
 
+  it('tells in the manifest the elements the browser takes for fields of a form', async () => {
+    const [field, card] = ['Field', 'Card'].map(name => ({ selector: `ui-${name.toLowerCase()}`, local: name, className: name, exportName: name, module: 'ui', type: name }));
+    vi.mocked(collectLibraryElements).mockReturnValueOnce([field, card]);
+    vi.mocked(createLibraryManifest).mockReturnValueOnce({ declarations: { 'ui#Field': {}, 'ui#Card': {} } } as unknown as LibraryManifest);
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    const [, text] = vi.mocked(writeFile).mock.calls.find(([path]) => path === `${OUT_DIR}/xaendar-manifest.json`)!;
+    expect(JSON.parse(text as string)).toEqual({ declarations: { 'ui#Field': { formAssociated: true }, 'ui#Card': {} } });
+  });
+
   it('runs builds started together one after the other, in the order of the calls, the compiler keeping its registries for the process', async () => {
     let finish!: () => void;
     vi.mocked(build).mockReturnValueOnce(new Promise(resolve => finish = () => resolve(undefined as never)));

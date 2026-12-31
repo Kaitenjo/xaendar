@@ -113,6 +113,10 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const elements = collectLibraryElements(analysis);
   const formFields = collectFormFields(analysis, elements ?? [], program);
   if (elements?.length) {
+    // For the libraries with a component extending one: its declarations do not tell its host directives
+    elements.filter(({ selector }) => formFields.has(selector)).forEach(({ module, className }) => {
+      manifest.declarations[`${module}#${className}`].formAssociated = true;
+    });
     await writeLibraryElementTypes(outDir, analysis, elements, formFields, manifest.declarations);
   }
 

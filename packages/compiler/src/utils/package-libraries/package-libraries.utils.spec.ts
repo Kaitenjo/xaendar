@@ -265,7 +265,8 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     ['event-type', { card: { events: [{ name: 'done', type: null }] } }, `${card} has the event done`],
     ['template-object', { card: { contentTemplates: [null] } }, `${card} has the content template null`],
     ['template-value', { card: { contentTemplates: [{ name: 'row', type: 1, kind: 'optional' }] } }, `${card} has the content template row read as optional`],
-    ['parts-object', { card: { parts: null } }, `${card} has parts that are not a list of names`]
+    ['parts-object', { card: { parts: null } }, `${card} has parts that are not a list of names`],
+    ['form-associated', { card: { formAssociated: 'yes' } }, `${card} is a field of a form: yes`]
   ])('throws on a manifest holding what no template or class declares: %s', (name, fields, reason) => {
     expect(readEvil(name, fields)).toThrow(`The manifest of @evil/${name}, ${app}/node_modules/@evil/${name}/xaendar-manifest.json, is not one Xaendar writes: ${reason}. Build the library again with xd build.`);
   });
@@ -282,7 +283,8 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
       inputs: [{ name: 'via', property: 'città', type: 'string', required: true, exposed: true, attribute: 'via' }, { name: 'default', type: 'boolean' }],
       contentTemplates: [{ name: 'riga', type: '[]', kind: 'optional' }],
       ssr: { render: false, hydrate: 'idle' },
-      parts: { names: ['label'], open: true }
+      parts: { names: ['label'], open: true },
+      formAssociated: true
     };
 
     expect(readEvil('fields', { card, manifest: { ssr: true, xaendar: '1.0.0+build.1' } })()).toBeDefined();
