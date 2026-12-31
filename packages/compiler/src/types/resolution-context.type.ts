@@ -9,7 +9,7 @@ export type ResolutionContext = {
    */
   readonly compilerOptions: CompilerOptions;
   /**
-   * Files read to resolve the inheritance chain.
+   * Files read to resolve the inheritance chain, and the ones a missing module of the project would be.
    */
   readonly dependencies: Set<string>;
 }

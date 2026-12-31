@@ -155,6 +155,14 @@ describe('findInheritanceFiles', () => {
     })).toEqual(['barrel.ts', 'base.ts', 'middle.ts']);
   });
 
+  it('finds the files of the project a missing module would be, imported by the class or by one of its bases, not the ones of a package', () => {
+    expect(inheritanceOf('import { Base } from \'./base\';\nclass Cmp extends Base {}')).toEqual(['base.d.ts', 'base.ts', 'base/index.d.ts', 'base/index.ts']);
+    expect(inheritanceOf('import { Middle } from \'./middle\';\nclass Cmp extends Middle {}', dir => {
+      write(`${dir}/middle.ts`, 'import { Base } from \'./base.js\';\nexport class Middle extends Base {}');
+    })).toEqual(expect.arrayContaining(['base.ts', 'middle.ts']));
+    expect(inheritanceOf('import { Base } from \'missing-package\';\nclass Cmp extends Base {}')).toEqual([]);
+  });
+
   it('finds nothing for a class extending nothing, or a class of its own file, and stops on a circular inheritance', () => {
     expect(inheritanceOf('class Cmp {}')).toEqual([]);
     expect(inheritanceOf('class Base {}\nclass Cmp extends Base {}')).toEqual([]);

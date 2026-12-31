@@ -87,14 +87,18 @@ function assertModuleFile(context: ThisParameterType<LoadHook>, path: string): v
 /**
  * Links a module to a file it is read from, before reading it: editing the file invalidates the module. The dev server
  * links them only once the module is transformed, so they are recorded for the `hotUpdate` hook too, for a file saved
- * meanwhile (see `XaendarPluginState['modulesByFile']`).
+ * meanwhile, or created later: Vite refuses to link a module to a file which does not exist (see
+ * `XaendarPluginState['modulesByFile']`).
  *
  * @param context - The context of the hook.
  * @param id - The id of the module.
  * @param path - The path of the file.
  */
 function watchFile(context: ThisParameterType<LoadHook>, id: string, path: string): void {
-  context.addWatchFile(path);
+  if (state.host.fileExists(path)) {
+    context.addWatchFile(path);
+  }
+
   recordFile(id, path);
 }
 

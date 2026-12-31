@@ -605,7 +605,8 @@ export async function getImportOrExtract(imported: string, local: string, baseDi
  * that do not exist.
  *
  * The files a class of the project inherits from are watched too, and registered as dependencies of its file (see the
- * dependency registry): its inputs, outputs and models change with them, and so do the bindings of the template.
+ * dependency registry): its inputs, outputs and models change with them, and so do the bindings of the template. The ones
+ * a missing module would be are among them.
  *
  * @param importNodes - The `@import` nodes of the template.
  * @param templateDir - The directory of the template, the paths of the `@import`s are relative to.

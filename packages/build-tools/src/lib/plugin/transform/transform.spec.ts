@@ -795,8 +795,9 @@ describe('createTransformHook()', () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     const metadata = createMetadata();
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
-    vi.mocked(extractComponentMembers).mockReturnValue({ reactiveMembers: ['count'], shadowingMembers: [], dependencies: ['/src/base.ts', '/node_modules/lib/index.d.ts'] });
+    vi.mocked(extractComponentMembers).mockReturnValue({ reactiveMembers: ['count'], shadowingMembers: [], dependencies: ['/src/base.ts', '/node_modules/lib/index.d.ts', '/src/missing.ts'] });
     const state = createState();
+    vi.mocked(state.host.fileExists).mockImplementation(path => path !== '/src/missing.ts');
     const hook = createTransformHook(state);
     const ctx = createPluginContext();
 
@@ -807,6 +808,9 @@ describe('createTransformHook()', () => {
     expect(ctx.addWatchFile).toHaveBeenCalledWith('/node_modules/lib/index.d.ts');
     expect(registerDependency).toHaveBeenCalledWith('/src/base.ts', COMPONENT_PATH);
     expect(registerDependency).toHaveBeenCalledWith('/node_modules/lib/index.d.ts', COMPONENT_PATH);
+    // The one of a base class not written yet: compiled again once it is created
+    expect(ctx.addWatchFile).not.toHaveBeenCalledWith('/src/missing.ts');
+    expect(registerDependency).toHaveBeenCalledWith('/src/missing.ts', COMPONENT_PATH);
   });
 
   it('imports the style module of the styleUrl, leaving its compilation to the style module', async () => {

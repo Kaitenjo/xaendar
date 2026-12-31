@@ -144,8 +144,8 @@ export function resolveBaseClassOf(klass: ResolvedClass, compilerOptions = DEFAU
 
 /**
  * Finds the files the inheritance chain of a class is read from: the ones declaring its base classes and the modules
- * re-exporting them on the way, declaration files included. A change to one of them changes what the class inherits,
- * its inputs and outputs as much as its members.
+ * re-exporting them on the way, declaration files included, and the ones a module that does not exist would be. A change
+ * to one of them, or its creation, changes what the class inherits, its inputs and outputs as much as its members.
  *
  * @param klass - The class, with the file declaring it.
  * @param compilerOptions - Project compiler options, driving how the modules declaring the base classes are resolved.
@@ -672,8 +672,36 @@ function resolveImported<D extends Declaration>(sourceFile: SourceFile, moduleSp
 
   // import { Base } from './base' / from '@scope/pkg' (unresolvable modules and unreadable files yield undefined)
   const resolvedFileName = resolveModulePath(moduleSpecifier.text, sourceFile.fileName, context.compilerOptions);
-  const moduleSourceFile = resolvedFileName && getSourceFile(resolvedFileName, context);
+  if (!resolvedFileName) {
+    addMissingFiles(moduleSpecifier.text, sourceFile.fileName, context);
+    return;
+  }
+
+  const moduleSourceFile = getSourceFile(resolvedFileName, context);
   return moduleSourceFile ? resolveExported(moduleSourceFile, exportedName, finder, context, visitedExports) : undefined;
+}
+
+/**
+ * Records as dependencies the files of the project which would be the module a specifier leads to, when none of them
+ * exists: creating one changes what is resolved. A package is left out, as it changes only when it is installed again.
+ *
+ * @param moduleName - The module specifier.
+ * @param containingFile - The path of the file importing the module.
+ * @param context - State of the current resolution.
+ */
+function addMissingFiles(moduleName: string, containingFile: string, { compilerOptions, dependencies }: ResolutionContext): void {
+  resolveModuleName(moduleName, containingFile, compilerOptions, {
+    fileExists: path => {
+      if (path.endsWith('.ts') && !path.includes('/node_modules/')) {
+        dependencies.add(path);
+      }
+
+      return false;
+    },
+    readFile: sys.readFile,
+    // What the `paths` of options read from no file are relative to
+    getCurrentDirectory: sys.getCurrentDirectory
+  });
 }
 
 /**

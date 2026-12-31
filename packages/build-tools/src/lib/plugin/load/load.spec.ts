@@ -37,6 +37,7 @@ import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
 import { createSourceFile, ScriptTarget } from 'typescript';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
+import { clearDependencyRegistry, findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { clearTemplateRegistry, findFailedTemplateModules } from '../../registry/template-registry/template-registry';
@@ -255,7 +256,7 @@ describe('createLoadHook()', () => {
     const config = await resolveConfig({ configFile: false, logLevel: 'silent', css: { postcss: { plugins: [scan] } } }, 'build');
     const styleId = `\0${createStyleModuleSpecifier(STYLE_PATH)}`;
     const add = vi.fn();
-    const state = { ...createState({ [STYLE_PATH]: 'p { color: red }' }), server: { watcher: { add } } } as unknown as XaendarPluginState;
+    const state = { ...createState({ [STYLE_PATH]: 'p { color: red }', [partial]: '', [inside]: '', [outside]: '' }), server: { watcher: { add } } } as unknown as XaendarPluginState;
     const createContext = (): PluginContext => {
       const ctx = createPluginContext();
       ctx.environment.getTopLevelConfig = () => config;
@@ -282,6 +283,25 @@ describe('createLoadHook()', () => {
 
     expect(ctx.addWatchFile).toHaveBeenCalledWith(existing);
     expect(ctx.addWatchFile).not.toHaveBeenCalledWith(resolvePosixPath('/src/foo', './missing.xd.component.ts'));
+  });
+
+  it('does not watch the file of a missing base class, which the dev server refuses, but tells which module waits for it', async () => {
+    const kid = '/src/foo/kid.xd.component.ts';
+    const sourceFile = createSourceFile(kid, 'import { Base } from \'./missing-base\';\nexport class Kid extends Base {}', ScriptTarget.Latest, true);
+    vi.mocked(getImportOrExtract).mockResolvedValue({ type: 'component', modulePath: kid, typescriptNodes: { klass: sourceFile.statements[1] } } as never);
+    const state = createState({ [TEMPLATE_PATH]: '@import { Kid } from \'./kid.xd.component.ts\'\n<x-kid></x-kid>', [kid]: '' });
+    const ctx = createPluginContext();
+
+    try {
+      await load(state, ctx, TEMPLATE_MODULE_ID);
+
+      expect(ctx.addWatchFile).toHaveBeenCalledWith(kid);
+      expect(ctx.addWatchFile).not.toHaveBeenCalledWith('/src/foo/missing-base.ts');
+      expect(state.modulesByFile!.get('/src/foo/missing-base.ts')).toEqual(new Set([TEMPLATE_MODULE_ID]));
+      expect(findComponentPathsForDependency('/src/foo/missing-base.ts')).toEqual(new Set([kid]));
+    } finally {
+      clearDependencyRegistry();
+    }
   });
 
   it('imports, once and first, the existing modules the template imports, leaving out the declaration files', async () => {
@@ -314,7 +334,7 @@ describe('createLoadHook()', () => {
     } as never)[imported]);
     const ctx = createPluginContext();
 
-    const result = await load(createState({ [TEMPLATE_PATH]: template, [barrel]: '' }), ctx, TEMPLATE_MODULE_ID);
+    const result = await load(createState({ [TEMPLATE_PATH]: template, [barrel]: '', [card]: '', [tip]: '', '/src/foo/ui/panel/panel.directive.ts': '' }), ctx, TEMPLATE_MODULE_ID);
 
     expect((result as { code: string }).code.startsWith(`import ${JSON.stringify(card)};\nimport ${JSON.stringify(tip)};\nimport { _if,`)).toBe(true);
     expect((result as { code: string }).code).not.toContain('index.ts');

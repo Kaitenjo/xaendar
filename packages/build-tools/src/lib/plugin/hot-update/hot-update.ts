@@ -205,8 +205,9 @@ export function invalidateDependents(state: XaendarPluginState, environment: Dev
 
 /**
  * Finds the modules of the templates and of the stylesheets read from a file the dev server does not relate to them: the
- * ones whose transform did not end, and the style modules built from the sources a PostCSS plugin scans (see
- * `watchStyleDependency` of the `load` hook). A file just created was scanned by none, and may be a source of each of them.
+ * ones whose transform did not end, the ones loaded while a file created now was missing, and the style modules built from
+ * the sources a PostCSS plugin scans (see `watchStyleDependency` of the `load` hook). A file just created was scanned by
+ * none, and may be a source of each of them.
  *
  * @param state - The shared plugin state, with the files each module is read from.
  * @param moduleGraph - The modules of the environment.
@@ -216,11 +217,12 @@ export function invalidateDependents(state: XaendarPluginState, environment: Dev
  */
 function findUnlinkedModules({ modulesByFile }: XaendarPluginState, moduleGraph: EnvironmentModuleGraph, type: HotUpdateOptions['type'], file: string): EnvironmentModuleNode[] {
   const isSource = !STYLE_FILE_RE.test(file);
-  const ids = new Set(modulesByFile?.get(file));
+  const readers = modulesByFile?.get(file);
+  const ids = new Set(readers);
   if (modulesByFile && isSource && type === 'create') {
-    for (const [path, readers] of modulesByFile) {
+    for (const [path, scanners] of modulesByFile) {
       if (!STYLE_FILE_RE.test(path)) {
-        for (const id of readers) {
+        for (const id of scanners) {
           ids.add(id);
         }
       }
@@ -229,6 +231,6 @@ function findUnlinkedModules({ modulesByFile }: XaendarPluginState, moduleGraph:
 
   return [...ids].flatMap(id => {
     const module = moduleGraph.getModuleById(id);
-    return module && (!module.transformResult || (isSource && parseStyleModuleId(id))) ? [module] : [];
+    return module && (!module.transformResult || (type === 'create' && readers?.has(id)) || (isSource && parseStyleModuleId(id))) ? [module] : [];
   });
 }

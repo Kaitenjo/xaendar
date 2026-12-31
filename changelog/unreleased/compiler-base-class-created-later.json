@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core"
+  ],
+  "en": "`xd start`, `xd test` and the editor read again a component once the file of a class it inherits from is created, written after the component or deleted and restored: the templates using it went on without the inputs that class declares, and failed or set them as attributes.",
+  "it": "`xd start`, `xd test` e l'editor leggono di nuovo un componente quando si crea il file di una classe da cui eredita, scritto dopo il componente oppure eliminato e ripristinato: i template che lo usano continuavano senza gli input dichiarati da quella classe, e fallivano o li scrivevano come attributi."
+}

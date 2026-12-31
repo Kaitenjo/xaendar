@@ -368,6 +368,15 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledTimes(2);
   });
 
+  it('invalidates the modules loaded while the file created was missing, as the one of a base class', async () => {
+    vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+    const loaded = { id: '\0loaded', transformResult: { code: '' }, importers: new Set([fooModule]) } as unknown as EnvironmentModuleNode;
+    const ctx = createContext({ '\0': [loaded] });
+
+    expect(await createHotUpdateHook({ ...CLIENT_STATE, modulesByFile: new Map([[BASE_PATH, new Set(['\0loaded'])]]) }).call(ctx, createOptions([], 'create'))).toEqual([loaded, fooModule]);
+    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledExactlyOnceWith(loaded, new Set(), 42);
+  });
+
   it('leaves the update untouched when the changed file is imported by no template', async () => {
     vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
     const childModule = { id: BASE_PATH, importers: new Set([fooModule]) } as unknown as EnvironmentModuleNode;

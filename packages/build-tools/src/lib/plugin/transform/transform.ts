@@ -355,7 +355,10 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       */
       for (let j = 0; j < componentMembers.dependencies.length; j++) {
         const dependency = componentMembers.dependencies[j];
-        this.addWatchFile(dependency);
+        // Vite refuses a file which does not exist, as the one of a base class not written yet: the registry waits for it
+        if (state.host.fileExists(dependency)) {
+          this.addWatchFile(dependency);
+        }
         registerDependency(dependency, componentPath);
       }
 

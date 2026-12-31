@@ -72,6 +72,16 @@ describe('TemplateMetadataCache', () => {
     expect([...(await heir()).properties.keys()]).toEqual(['caption']);
   });
 
+  it('extracts the metadata again once the file of a missing base class is created', async () => {
+    const cache = new TemplateMetadataCache();
+    const heir = () => cache.getOrInsert('LateHeir', project.path('src/late-heir.ts'));
+    project.write('src/late-heir.ts', 'import { LateBase } from \'./late-base\';\n@Directive({ selector: \'late-heir\' })\nexport class LateHeir extends LateBase {}\n');
+    expect([...(await heir()).properties.keys()]).toEqual([]);
+
+    project.write('src/late-base.ts', 'export class LateBase {\n  @Property(\'\') accessor label!: InputSignal<string>;\n}\n');
+    expect([...(await heir()).properties.keys()]).toEqual(['label']);
+  });
+
   it('returns the metadata of every component and directive of a module, none if it cannot be resolved or read', async () => {
     const cache = new TemplateMetadataCache();
     const metadatas = await cache.getModuleMetadatas(project.path('src'), './directives');
