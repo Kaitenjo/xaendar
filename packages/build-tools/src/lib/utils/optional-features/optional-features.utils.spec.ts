@@ -1,8 +1,8 @@
-import { extractComponentsMetadataFromSourceFile } from '@xaendar/compiler';
+import { type ComponentOrDirectiveMetadata, extractComponentsMetadataFromSourceFile } from '@xaendar/compiler';
 import MagicString from 'magic-string';
 import { createSourceFile, ScriptTarget } from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { enableOptionalFeatures } from './optional-features.utils';
+import { enableLazyTriggers, enableOptionalFeatures } from './optional-features.utils';
 
 /**
  * Gives what is added at the top of the module of components declared with the given options, one component for each.
@@ -40,5 +40,26 @@ describe('enableOptionalFeatures()', () => {
 
   it('adds nothing for components declaring none', async () => {
     expect(await enable(['', 'hostDirectives: []', 'ssr: { render: false }', 'ssr: { hydrate: \'never\' }', 'ssr: { hydrate: \'load\' }'])).toBe('');
+  });
+});
+
+describe('enableLazyTriggers()', () => {
+  const installed = 'import { _enableHydrateTriggers } from \'@xaendar/core\';\n_enableHydrateTriggers();\n';
+  const metadataOf = async (options: string): Promise<ComponentOrDirectiveMetadata[]> => {
+    const source = `@WebComponent({ selector: 'a-a', templateUrl: './a.html', ${options} })\nexport class A extends CustomElement {}`;
+    return [...(await extractComponentsMetadataFromSourceFile(createSourceFile('/src/a.xd.component.ts', source, ScriptTarget.Latest, true), {}))!.values()];
+  };
+
+  it('installs what waits for the trigger of the hydration when a component declares one', async () => {
+    expect(enableLazyTriggers([...await metadataOf(''), ...await metadataOf('ssr: { hydrate: \'interaction\' }')])).toBe(installed);
+  });
+
+  it('installs it for a component of a compiled library, whose manifest does not tell the trigger', () => {
+    expect(enableLazyTriggers([{ type: 'component', selector: 'a-a' } as unknown as ComponentOrDirectiveMetadata])).toBe(installed);
+  });
+
+  it('installs nothing for components declaring none, nor for directives', async () => {
+    expect(enableLazyTriggers([...await metadataOf('ssr: { hydrate: \'never\' }'), { type: 'directive', selector: 'a-a' } as unknown as ComponentOrDirectiveMetadata])).toBe('');
+    expect(enableLazyTriggers([])).toBe('');
   });
 });

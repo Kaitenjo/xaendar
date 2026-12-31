@@ -31,10 +31,11 @@ vi.mock('../plugin-utils/plugin.utils', async (importOriginal) => {
   };
 });
 
-import { compile, createRegistry, type CompileOptions, type LoadedCompilerExtensions } from '@xaendar/compiler';
+import { compile, createRegistry, getWebComponentDeclarations, type CompileOptions, type LoadedCompilerExtensions } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
+import { createSourceFile, ScriptTarget } from 'typescript';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
@@ -270,7 +271,7 @@ describe('createLoadHook()', () => {
     vi.mocked(getImportOrExtract).mockImplementation(async imported => ({
       Card: { type: 'component', modulePath: card },
       Tip: { type: 'directive', modulePath: tip },
-      Panel: { type: 'component', modulePath: '/src/foo/ui/panel/panel.xd.component.ts' }
+      Panel: { type: 'directive', modulePath: '/src/foo/ui/panel/panel.directive.ts' }
     } as never)[imported]);
     const ctx = createPluginContext();
 
@@ -281,7 +282,7 @@ describe('createLoadHook()', () => {
     expect((result as { code: string }).code).not.toContain('panel');
     expect(ctx.addWatchFile).toHaveBeenCalledWith(card);
     expect(ctx.addWatchFile).toHaveBeenCalledWith(tip);
-    expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/foo/ui/panel/panel.xd.component.ts');
+    expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/foo/ui/panel/panel.directive.ts');
     expect(ctx.addWatchFile).toHaveBeenCalledWith(barrel);
   });
 
@@ -313,6 +314,19 @@ describe('createLoadHook()', () => {
 
     expect((result as { code: string }).code).not.toContain('lazy.xd.component');
     expect(ctx.addWatchFile).toHaveBeenCalledWith(lazy);
+  });
+
+  it('installs what waits for the trigger of the hydration in the browser module of a template importing lazily a component declaring one', async () => {
+    const lazy = resolvePosixPath('/src/foo', './lazy.xd.component.ts');
+    const source = createSourceFile(lazy, '@WebComponent({ ssr: { hydrate: \'interaction\' } })\nclass A {}', ScriptTarget.Latest, true);
+    vi.mocked(getImportOrExtract).mockResolvedValue({ type: 'component', modulePath: lazy, typescriptNodes: getWebComponentDeclarations(source)[0] } as never);
+    vi.mocked(compileServer).mockResolvedValue('function render(out) {}');
+    const files = (statement: string) => ({ [TEMPLATE_PATH]: `${statement} { A } from './lazy.xd.component.ts'\n<a-b></a-b>`, [lazy]: '' });
+    const codeOf = async (statement: string, consumer?: 'server') => (await load(createState(files(statement)), createPluginContext(consumer), TEMPLATE_MODULE_ID) as { code: string }).code;
+
+    expect((await codeOf('@import lazy')).startsWith('import { _enableHydrateTriggers } from \'@xaendar/core\';\n_enableHydrateTriggers();\nimport { _if,')).toBe(true);
+    expect(await codeOf('@import')).not.toContain('_enableHydrateTriggers');
+    expect(await codeOf('@import lazy', 'server')).not.toContain('_enableHydrateTriggers');
   });
 
   it('compiles the template with the strategy of the server in an environment of the server, importing the modules the template imports first', async () => {

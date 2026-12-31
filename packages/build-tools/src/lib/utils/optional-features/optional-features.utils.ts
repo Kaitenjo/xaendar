@@ -1,4 +1,4 @@
-import { declaresHydrateTrigger, readHostDirectives, type ComponentMetadata } from '@xaendar/compiler';
+import { declaresHydrateTrigger, readHostDirectives, type ComponentMetadata, type ComponentOrDirectiveMetadata } from '@xaendar/compiler';
 import type MagicString from 'magic-string';
 
 /**
@@ -24,7 +24,31 @@ export function enableOptionalFeatures(magicString: MagicString, metadatas: Iter
   }
 
   if (features.size) {
-    const names = [...features];
-    magicString.prepend(`import { ${names.join(', ')} } from '@xaendar/core';\n${names.map(name => `${name}();\n`).join('')}`);
+    magicString.prepend(installFeatures([...features]));
   }
+}
+
+/**
+ * Gives the code installing, at the top of the module of a template of the browser, what waits for the trigger of the
+ * hydration (`_enableHydrateTriggers`), when a component it imports with `@import lazy` declares one: the module of that
+ * component, which installs it too, may arrive once the template has adopted the element the server rendered, whose
+ * trigger and events would be lost until then.
+ *
+ * @param metadatas - The metadata of the components and of the directives the template imports lazily.
+ * @returns The code, empty when none declares a trigger. A component of a compiled library may declare one: its manifest
+ *   does not tell.
+ */
+export function enableLazyTriggers(metadatas: readonly ComponentOrDirectiveMetadata[]): string {
+  const waits = metadatas.some(metadata => metadata.type === 'component' && (!('typescriptNodes' in metadata) || declaresHydrateTrigger(metadata.typescriptNodes.decorator)));
+  return waits ? installFeatures(['_enableHydrateTriggers']) : '';
+}
+
+/**
+ * Writes the code installing features of `@xaendar/core`.
+ *
+ * @param names - The names of the functions installing them.
+ * @returns The import of the functions and their calls.
+ */
+function installFeatures(names: readonly string[]): string {
+  return `import { ${names.join(', ')} } from '@xaendar/core';\n${names.map(name => `${name}();\n`).join('')}`;
 }

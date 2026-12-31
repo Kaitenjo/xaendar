@@ -13,6 +13,7 @@ import { TemplateModuleRequest } from '../../types/template-module-request.type'
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { generateDevtoolsModule } from '../../utils/devtools/devtools.utils';
 import { generateI18nModule } from '../../utils/i18n-module/i18n-module.utils';
+import { enableLazyTriggers } from '../../utils/optional-features/optional-features.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { findWorkspaceLibrary, markClientOnly } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { describeTemplateWarning, extractImportedComponentPaths, getImportOrExtract, getMetadataOrExtract, parseStyleModuleId, parseTemplateModuleId, resolveTemplateModules } from '../plugin-utils/plugin.utils';
@@ -188,6 +189,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
     let nodes: ASTNode[];
     let compiledFunctions: string;
     let dependencies: readonly string[];
+    let features = '';
     try {
       nodes = parseTemplate(templateSource, extensions);
       /*
@@ -218,7 +220,10 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
       }
     } else {
-      const { metadatas } = await resolveTemplateImports(nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import), templateDir, cache);
+      const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
+      const { metadatas } = await resolveTemplateImports(importNodes, templateDir, cache);
+      const lazy = await resolveTemplateImports(importNodes.filter(node => node.lazy), templateDir, cache);
+      features = enableLazyTriggers(lazy.metadatas);
       const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions).concat(getTemplateLintWarnings(nodes, extensions));
       for (let i = 0; i < warnings.length; i++) {
         context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
@@ -234,7 +239,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
       TODO: replace it with a real sourcemap from the generated code back to the template.
     */
     return {
-      code: strategy.generateTemplateModule(compiledFunctions, dependencies),
+      code: features + strategy.generateTemplateModule(compiledFunctions, dependencies),
       map: { mappings: '' },
       moduleType: 'js'
     };

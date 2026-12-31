@@ -370,8 +370,8 @@ export function replayContractEvents(): void {
 /**
  * Installs what makes the elements of the components wait for the trigger their `@WebComponent` declares
  * (`ssr: { hydrate }`). `@xaendar/build-tools` writes a call to it at the top of the modules of the components declaring
- * one, before their classes, so that the other applications do not bundle it; a component compiled in any other way, as
- * in a spec of the framework, calls it itself. Installs nothing in an application not rendered on the server, which may
+ * one, before their classes, and of the templates importing one with `@import lazy`, so that the other applications do not
+ * bundle it; a component compiled in any other way, as in a spec of the framework, calls it itself. Installs nothing in an application not rendered on the server, which may
  * use a library declaring some.
  */
 export function _enableHydrateTriggers(): void {
@@ -385,7 +385,8 @@ export function _enableHydrateTriggers(): void {
  * declares fires, written by the server into the attribute `data-xd-hydrate` (see {@link waitForTrigger}). An element
  * declaring `never` waits for good, with no event recorded: recording would stop them, and it stays plain HTML.
  *
- * An element whose class is not defined yet, whose module installs what waits, is asked again once it is upgraded.
+ * An element whose class is not defined yet waits too, its events recorded until the class arrives: the module of the
+ * template importing it with `@import lazy` installs what waits.
  *
  * @param element - The element.
  * @param start - Starts the hydration of the element.

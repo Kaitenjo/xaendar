@@ -763,6 +763,27 @@ describe('hydration', () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
+  it('records the events on a component declaring a trigger while its class is not defined yet, replaying them once it is', async () => {
+    class Waiting extends CustomElement {
+      public count = signal(0);
+      public add(): void {
+        this.count.set(this.count() + 1);
+      }
+    }
+    Object.defineProperty(Waiting, Symbol.for('Symbol.metadata'), { value: { hydrate: 'interaction' } });
+    const waiting = await register('waiting', Waiting, () => '<button (click)="add()">{ count() }</button>', ['count']);
+    const card = await register('card', class extends CustomElement { }, tag => `<${tag('waiting')}></${tag('waiting')}>`);
+    const host = load(await renderToString(card.Server));
+
+    card.define();
+    const button = host.shadowRoot!.firstElementChild!.shadowRoot!.querySelector('button')!;
+    button.click();
+    waiting.define();
+    await new Promise(resolve => setTimeout(resolve));
+
+    expect(button.textContent).toBe('1');
+  });
+
   it.each([
     ['before', true],
     ['after', false]
