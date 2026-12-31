@@ -38,6 +38,12 @@ export type ViteConfigOptions = {
    */
   external?: (string | RegExp)[],
   /**
+   * The packages of the repository whose code the package holds instead of importing it, development dependencies then: for
+   * functions it alone uses, which an application would load in a file of their own when its first module and a later one
+   * both reach the package they come from.
+   */
+  bundled?: string[],
+  /**
    * A declaration file of the package (path relative to its directory) declaring the modules an application imports without
    * declarations of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
    * entry, which reference it.
@@ -192,11 +198,13 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           'magic-string',
           'typescript',
           ...(options?.external ?? [])
-        ]
+        ].filter(module => typeof module !== 'string' || !options?.bundled?.includes(module))
       },
       minify: false,
       sourcemap: false
     },
+    // The packages bundled are read from their sources, through the aliases of the root `tsconfig.json`
+    resolve: options?.bundled ? { tsconfigPaths: true } : undefined,
     logLevel: 'info',
     plugins
   };

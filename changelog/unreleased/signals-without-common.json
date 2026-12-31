@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["signals"],
+  "en": "An application no longer loads a file of JavaScript of its own for `@xaendar/common`: `@xaendar/signals` holds the few functions it used of it, and no longer depends on it. The application of `xd new` opens with a request less.",
+  "it": "Un'applicazione non carica più un file JavaScript a parte per `@xaendar/common`: `@xaendar/signals` contiene le poche funzioni che ne usava e non ne dipende più. L'applicazione di `xd new` si apre con una richiesta in meno."
+}

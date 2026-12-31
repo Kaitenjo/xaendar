@@ -23,7 +23,9 @@
     "target": "browser"
   },
   "dependencies": {
-    "@xaendar/common": "1.5.2",
     "@xaendar/types": "1.5.2"
+  },
+  "devDependencies": {
+    "@xaendar/common": "1.5.2"
   }
 }
