@@ -288,6 +288,24 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element))).toEqual(['text', 'button', 'tabindex', 'island', 'outside']);
   });
 
+  it('keeps the controls and the links of an editable text that are not edited with it', () => {
+    const element = container([
+      '<div id="text" contenteditable="true"><button id="locked" contenteditable="false">b</button><input id="field" contenteditable="true" />',
+      '<a id="link" href="#" contenteditable="false">l</a><a id="edited" href="#" contenteditable="true">l</a></div>'
+    ].join(''));
+
+    expect(names(collectTabbables(element))).toEqual(['text', 'locked', 'field', 'link']);
+  });
+
+  it('leaves out an editable text inside another one, whose text it is, but in a part not editable', () => {
+    const element = container([
+      '<div id="text" contenteditable="true"><b id="nested" contenteditable="plaintext-only">n</b><b id="tabindex" contenteditable tabindex="0">t</b>',
+      '<span contenteditable="false"><b id="island" contenteditable="true">i</b></span></div>'
+    ].join(''));
+
+    expect(names(collectTabbables(element))).toEqual(['text', 'tabindex', 'island']);
+  });
+
   it('reads the shadow root of a container that has one', () => {
     const element = container('<button id="light">l</button>');
     element.attachShadow({ mode: 'open' }).innerHTML = '<button id="shadow">s</button>';

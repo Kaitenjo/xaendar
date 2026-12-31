@@ -257,6 +257,102 @@ describe('FocusTrap', () => {
     expect(Array.from(container.children, ({ id }) => id)).toEqual(['date', 'a', 'video']);
   });
 
+  describe('with a frame at an end', () => {
+    /**
+     * Has the window lose the focus, or get it back, then lets the traps read which element holds it.
+     */
+    const tellWindow = async (type: 'blur' | 'focus') => {
+      window.dispatchEvent(new FocusEvent(type));
+      await new Promise(resolve => setTimeout(resolve, 5));
+    };
+    const ids = (container: Element) => Array.from(container.children, ({ id }) => id);
+
+    it('puts a stop beside each frame at an end while a frame holds the focus, going round from it', async () => {
+      const { container, trap } = create('<embed id="first" /><button id="b">b</button><embed id="middle" /><embed id="last" slot="media" />');
+      const element = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+      await activate(trap);
+
+      element('middle').focus();
+      await tellWindow('blur');
+      expect(ids(container)).toEqual(['', 'first', 'b', 'middle', 'last', '']);
+      const [before, after] = [container.firstElementChild as HTMLElement, container.lastElementChild as HTMLElement];
+      expect([before.tabIndex, after.tabIndex, after.slot]).toEqual([0, 0, 'media']);
+
+      after.focus();
+      expect(document.activeElement?.id).toBe('first');
+      before.focus();
+      expect(document.activeElement?.id).toBe('last');
+
+      element('b').focus();
+      await tellWindow('focus');
+      expect(ids(container)).toEqual(['first', 'b', 'middle', 'last']);
+      trap.update(false, false);
+    });
+
+    it('goes from a stop to what was rendered past the frame since it holds the focus', async () => {
+      const { container, trap } = create('<button id="a">a</button><embed id="frame" />');
+      await activate(trap);
+      container.querySelector('embed')!.focus();
+      await tellWindow('blur');
+      const stop = container.lastElementChild as HTMLElement;
+
+      stop.insertAdjacentHTML('afterend', '<button id="disabled" disabled>d</button><button id="late">l</button>');
+      stop.focus();
+      expect(document.activeElement?.id).toBe('late');
+      trap.update(false, false);
+    });
+
+    it('puts none beside an element the trap hears, nor while no frame of the container holds the focus', async () => {
+      const { container, trap } = create('<button id="a">a</button><embed id="frame" />');
+      const other = document.body.appendChild(document.createElement('embed'));
+      await activate(trap);
+
+      await tellWindow('blur');
+      expect(ids(container)).toEqual(['a', 'frame']);
+      other.focus();
+      await tellWindow('blur');
+      expect(ids(container)).toEqual(['a', 'frame']);
+      container.querySelector('embed')!.focus();
+      await tellWindow('blur');
+      expect(ids(container)).toEqual(['a', 'frame', '']);
+      trap.update(false, false);
+    });
+
+    it('puts them as it is activated, when a frame of the container holds the focus already', async () => {
+      const { container, trap } = create('<button id="a">a</button><embed id="frame" />');
+      container.querySelector('embed')!.focus();
+
+      await activate(trap);
+      expect(ids(container)).toEqual(['a', 'frame', '']);
+      trap.update(false, false);
+    });
+
+    it('removes them once deactivated, following the window no more, or under a trap activated after it', async () => {
+      const { container, trap } = create('<embed id="frame" />');
+      const inner = create('<button id="b">b</button>');
+      const frame = container.querySelector('embed')!;
+      await activate(trap);
+      expect(ids(container)).toEqual(['', 'frame', '']);
+
+      await activate(inner.trap);
+      frame.focus();
+      await tellWindow('blur');
+      expect(ids(container)).toEqual(['frame']);
+
+      inner.trap.update(false, false);
+      await tellWindow('blur');
+      expect(ids(container)).toEqual(['', 'frame', '']);
+      window.dispatchEvent(new FocusEvent('blur'));
+      trap.update(false, false);
+      expect(ids(container)).toEqual(['frame']);
+      const handled = vi.spyOn(trap, 'handleEvent');
+      await tellWindow('blur');
+      await tellWindow('focus');
+      expect(ids(container)).toEqual(['frame']);
+      expect(handled).not.toHaveBeenCalled();
+    });
+  });
+
   it('moves the focus itself to a text that scrolls at an end, going round when it does not take it, as in Safari', async () => {
     const { container, trap } = create('<button id="a">a</button><button id="b">b</button><div id="text" style="overflow-y: auto">t</div>');
     const [, second, text] = container.children as unknown as HTMLElement[];

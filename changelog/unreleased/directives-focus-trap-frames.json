@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives",
+    "internals"
+  ],
+  "en": "`@@focusTrap` goes round a panel starting or ending with an `<iframe>`, an `<embed>` or an `<object>`: Tab went on to an `<iframe>` right after the panel, and Shift+Tab never got past one at its start. An editable text inside another one no longer counts as a stop.",
+  "it": "`@@focusTrap` gira anche in un pannello che comincia o finisce con un `<iframe>`, un `<embed>` o un `<object>`: Tab passava a un `<iframe>` subito dopo il pannello, e Shift+Tab non superava mai quello all'inizio. Un testo modificabile dentro un altro non conta più come fermata."
+}

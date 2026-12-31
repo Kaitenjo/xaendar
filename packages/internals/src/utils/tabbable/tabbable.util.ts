@@ -8,9 +8,15 @@ import type { TabbableOptions } from '../../types/tabbable-options.type';
 type SignalGlobal = { Signal: { subtle: { untrack<Value>(fn: () => Value): Value } } };
 
 /**
- * The HTML elements the browser can focus by their nature, or by a `tabindex`.
+ * The HTML elements the browser can focus by their nature, wherever they are but in an editable text the links (see
+ * {@link isEdited}).
  */
-const FOCUSABLE = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, object, embed, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]';
+const CONTROLS = 'a[href], area[href], button, input:not([type="hidden"]), select, textarea, summary, iframe, object, embed, audio[controls], video[controls]';
+
+/**
+ * The HTML elements the browser can focus: the {@link CONTROLS}, an editable text and the ones with a `tabindex`.
+ */
+const FOCUSABLE = `${CONTROLS}, [contenteditable]:not([contenteditable="false"]), [tabindex]`;
 
 /**
  * The form controls a disabled `<fieldset>` disables (see `isDisabledByFieldset`).
@@ -211,7 +217,7 @@ function isTabbable(element: FocusableElement): boolean {
  * `tabindex`, even a negative one, not disabled, and shown. Of SVG and MathML, whose elements are never disabled, a
  * `tabindex` makes an element focusable, and its `href`, or `xlink:href`, a link of SVG (the `<a>` of MathML takes no
  * focus), unless SVG never renders it (see {@link isNeverRendered}). A link of an editable text takes no focus (see
- * {@link isEditedLink}). An element that scrolls and holds nothing to reach is focusable (see
+ * {@link isEdited}). An element that scrolls and holds nothing to reach is focusable (see
  * {@link isKeyboardScroller}), an `<object>` only when it shows a document. A `hidden` or `inert` ancestor is not read:
  * the walk of {@link collectTabbables} skips their content, and the strict `focus()` of `@xaendar/core/testing` reads
  * them with {@link isHiddenOrInert}.
@@ -223,7 +229,7 @@ export function isFocusable(element: FocusableElement): boolean {
   const focusable = element instanceof HTMLElement
     ? (isNaturallyFocusable(element) || isKeyboardScroller(element)) && !isDisabled(element) && !isDisabledByFieldset(element)
     : (element.hasAttribute('tabindex') || isSvgLink(element)) && !isNeverRendered(element);
-  return focusable && !isEditedLink(element) && isShown(element);
+  return focusable && !isEdited(element) && isShown(element);
 }
 
 /**
@@ -257,14 +263,17 @@ export function isKeyboardScroller(element: Element): boolean {
 }
 
 /**
- * Tells whether an element is a link, of HTML or SVG, without a `tabindex` in an editable text, whose user edits it
- * instead of following it: the browser gives it no focus.
+ * Tells whether an element without a `tabindex` is a part of the editable text it is in, which the browser gives no focus:
+ * a link, of HTML or SVG, whose user edits it instead of following it, or another `contenteditable`, whose text is the
+ * one of the outer. A control (a `<button>`), and an element with `contenteditable="false"`, is no part of it.
  *
  * @param element - The element.
- * @returns `true` when the element is a link being edited.
+ * @returns `true` when the element is edited with the text around it.
  */
-function isEditedLink(element: Element): boolean {
-  const editable = element.localName === 'a' && !element.hasAttribute('tabindex') ? element.parentElement?.closest('[contenteditable]') : null;
+function isEdited(element: Element): boolean {
+  const own = element.getAttribute('contenteditable');
+  const candidate = own !== 'false' && (element.localName === 'a' || (own !== null && !element.matches(CONTROLS)));
+  const editable = candidate && !element.hasAttribute('tabindex') ? element.parentElement?.closest('[contenteditable]') : null;
   return !!editable && editable.getAttribute('contenteditable') !== 'false';
 }
 
