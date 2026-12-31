@@ -901,10 +901,10 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** Another program, often another xd start or xd preview, listens on the port of xd preview --port, or on the one of a vite.config.ts with strictPort.
 - **Fix:** Stop that program, or give another port. Without strictPort xd start takes the next free one.
 
-### `The server answers the pages below /, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none: write <base href="/shop/" /> first in the <head> of index.html, and give renderPage() and renderToStream() the same base`
+### `The server answers the pages below /, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none, unless a proxy removes that path: write <base href="/shop/" /> first in the <head> of index.html, and give renderPage() and renderToStream() the same base`
 
 - **Cause:** A warning, not an error, of a project with `ssr`: the `base` of `vite.config.ts` and the `<base href>` of `index.html` are two paths. The build works, but the server answers a 404 to the scripts and the stylesheets of its pages, and no page of `xd prerender` below the folder.
-- **Fix:** Write the same path in both, and in the `base` of `renderPage()` and `renderToStream()`. Files served by another server below a path of their own can keep it: the warning then has nothing to correct.
+- **Fix:** Write the same path in both, and in the `base` of `renderPage()` and `renderToStream()`. Nothing to correct when the files are on another server below a path of their own or, in an application without the router, when a proxy removes the folder before the server.
 
 ### `The TypeScript configuration of the project cannot be read:`
 

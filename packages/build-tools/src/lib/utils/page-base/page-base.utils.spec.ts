@@ -3,8 +3,8 @@ import { describeBaseMismatch } from './page-base.utils';
 
 describe('describeBaseMismatch()', () => {
   it('names the <base href> to write when Vite alone has the folder, or another one', () => {
-    expect(describeBaseMismatch('<head></head>', '/shop/')).toBe('The server answers the pages below /, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none: write <base href="/shop/" /> first in the <head> of index.html, and give renderPage() and renderToStream() the same base');
-    expect(describeBaseMismatch('<head><base href="/store/"></head>', '/shop/')).toContain('below /store/, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none: write <base href="/shop/" />');
+    expect(describeBaseMismatch('<head></head>', '/shop/')).toBe('The server answers the pages below /, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none, unless a proxy removes that path: write <base href="/shop/" /> first in the <head> of index.html, and give renderPage() and renderToStream() the same base');
+    expect(describeBaseMismatch('<head><base href="/store/"></head>', '/shop/')).toContain('below /store/, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none, unless a proxy removes that path: write <base href="/shop/" />');
   });
 
   it('names the base of Vite to set when the page alone has the folder', () => {
