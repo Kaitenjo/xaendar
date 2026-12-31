@@ -21,4 +21,20 @@ describe('rememberScroll', () => {
 
     expect([element.scrollTop, light.scrollLeft, deep.scrollTop, host.scrollTop]).toEqual([10, 20, 30, 5]);
   });
+
+  it('remembers the scroll of a form with fields named as what it reads, which the browser gives in place of its members', () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const field = form.appendChild(document.createElement('input'));
+    form.scrollTop = 10;
+    // The setter stays the one of the element, as in the browser
+    const { get, set } = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop') ?? {};
+    Object.defineProperty(form, 'shadowRoot', { configurable: true, value: field });
+    Object.defineProperty(form, 'scrollTop', { configurable: true, get: () => field, set });
+    const restore = rememberScroll(form);
+    Reflect.deleteProperty(form, 'scrollTop');
+    form.scrollTop = 0;
+    restore();
+
+    expect(get!.call(form)).toBe(10);
+  });
 });

@@ -101,7 +101,7 @@ export class RowMotion implements _RowsObserver {
   public release(element: HTMLElement): void {
     const row = this._rows.get(element)!;
     if (isClasses(row.running)) {
-      element.classList.remove(...row.running);
+      membersOf(element).classList.remove(...row.running);
       row.running = undefined;
     }
   }
@@ -116,7 +116,7 @@ export class RowMotion implements _RowsObserver {
   public rowsChange(left: boolean): void {
     if (!this._measured) {
       this._measured = true;
-      const origin = this._box.getBoundingClientRect();
+      const origin = membersOf(this._box).getBoundingClientRect();
       for (const [element, row] of this._rows) {
         const rect = membersOf(element).getBoundingClientRect();
         const rendered = rect.width > 0 || rect.height > 0;
@@ -139,7 +139,7 @@ export class RowMotion implements _RowsObserver {
 
     this._measured = false;
     // Removed from the document meanwhile, nothing is rendered
-    if (!this._box.isConnected) {
+    if (!membersOf(this._box).isConnected) {
       return;
     }
 
@@ -185,7 +185,7 @@ export class RowMotion implements _RowsObserver {
    */
   private _findMoves(): Move[] {
     const moves = new Array<Move>();
-    const origin = this._box.getBoundingClientRect();
+    const origin = membersOf(this._box).getBoundingClientRect();
     for (const [element, row] of this._rows) {
       // Not measured: a new row, or one that was not rendered
       if (Number.isNaN(row.left)) {
@@ -246,7 +246,7 @@ export class RowMotion implements _RowsObserver {
     }
 
     // The browser takes the place they start from: without a layout in between, it would see no change to animate
-    this._box.getBoundingClientRect();
+    membersOf(this._box).getBoundingClientRect();
     for (let i = 0; i < transitions.length; i++) {
       const { element, row } = transitions[i];
       membersOf(element).classList.add(...row.running as readonly string[]);

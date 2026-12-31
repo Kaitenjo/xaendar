@@ -1,3 +1,5 @@
+import { membersOf } from '@xaendar/internals/dom';
+
 /**
  * Remembers the scroll of an element and of the ones inside it, through the open shadow roots: the browser forgets it
  * once they leave the document.
@@ -8,7 +10,7 @@
 export function rememberScroll(element: Element): () => void {
   const scrolled: [Element, number, number][] = [];
   const visit = (one: Element): void => {
-    const { scrollLeft, scrollTop, shadowRoot } = one;
+    const { scrollLeft, scrollTop, shadowRoot } = membersOf(one);
     if (scrollLeft || scrollTop) {
       scrolled.push([one, scrollLeft, scrollTop]);
     }

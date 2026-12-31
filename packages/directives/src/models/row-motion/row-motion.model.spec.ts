@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -46,14 +46,14 @@ function box(left: number, top: number, width: number, height: number): DOMRect 
 /**
  * Creates a list whose rows are laid out one below the other, each one followed with the move given.
  */
-function setup(moves: ReadonlyArray<unknown>, { root = false, ignoreReducedMotion = false } = {}) {
-  const host = document.createElement('ul');
+function setup(moves: ReadonlyArray<unknown>, { root = false, ignoreReducedMotion = false, tags = ['ul', 'li'] } = {}) {
+  const host = document.createElement(tags[0]);
   const parent: HTMLElement | ShadowRoot = root ? host.attachShadow({ mode: 'open' }) : host;
   document.body.append(host);
   lists.push(host);
   host.getBoundingClientRect = () => box(10, listTop, 100, 1000);
   const add = (move: unknown): HTMLElement => {
-    const row = document.createElement('li');
+    const row = document.createElement(tags[1]);
     parent.append(row);
     row.getBoundingClientRect = () => hidden.has(row)
       ? box(0, 0, 0, 0)
@@ -159,6 +159,23 @@ describe('RowMotion', () => {
     a.classList.add('slow');
     vi.advanceTimersByTime(400);
     expect(a.className).toBe('card slow');
+  });
+
+  it('moves the rows of a form, themselves forms, and lets them go, whatever the names of their fields, which the browser gives in place of their members', async () => {
+    const { host, parent, rows: [a], motions, change } = setup(['slide', 'slide'], { tags: ['form', 'form'] });
+    const measure = vi.spyOn(HTMLFormElement.prototype, 'getBoundingClientRect').mockImplementation(host.getBoundingClientRect);
+    onTestFinished(() => measure.mockRestore());
+    const field = document.createElement('input');
+    Object.defineProperty(host, 'getBoundingClientRect', { configurable: true, value: field });
+    Object.defineProperty(a, 'classList', { configurable: true, value: field });
+
+    change();
+    parent.append(a);
+    await microtask();
+    expect(a.className).toBe('slide');
+
+    motions.get(a)!.release(a);
+    expect(a.className).toBe('');
   });
 
   it('puts back the transition and the translation the style of the row declares', async () => {
