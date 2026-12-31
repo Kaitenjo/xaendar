@@ -35,6 +35,7 @@ export function start(element) {
  */
 export function discard(element) {
   element[Symbol.for('xaendar.discard')]?.();
-  element.shadowRoot?.querySelectorAll('*').forEach(discard);
+  // The one of the browser: a form gives its fields named "shadowRoot" in its place
+  Reflect.get(Element.prototype, 'shadowRoot', element)?.querySelectorAll('*').forEach(discard);
 }
 `;

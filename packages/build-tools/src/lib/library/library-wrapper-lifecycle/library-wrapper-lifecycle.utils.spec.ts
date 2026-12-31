@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LIFECYCLE_MODULE } from './library-wrapper-lifecycle.utils';
@@ -78,14 +79,29 @@ describe('start()', () => {
 });
 
 describe('discard()', () => {
+  /**
+   * Creates an element told to be destroyed as a component is, recording its name.
+   */
+  function createComponent(name: string, calls: string[], inside: readonly Element[] = []): Element {
+    const element = Object.assign(document.createElement(`x-${name}`), { [Symbol.for('xaendar.discard')]: () => calls.push(name) });
+    element.attachShadow({ mode: 'open' }).append(...inside);
+    return element;
+  }
+
   it('destroys the element, then the components in the shadow roots inside it', () => {
     const calls = new Array<string>();
-    const createComponent = (name: string, inside: readonly object[] = []) => ({
-      [Symbol.for('xaendar.discard')]: () => calls.push(name),
-      shadowRoot: { querySelectorAll: () => inside }
-    });
-    discard(createComponent('card', [{ shadowRoot: null }, createComponent('button', [createComponent('icon')]), createComponent('menu')]));
+    discard(createComponent('card', calls, [document.createElement('p'), createComponent('button', calls, [createComponent('icon', calls)]), createComponent('menu', calls)]));
 
     expect(calls).toEqual(['card', 'button', 'icon', 'menu']);
+  });
+
+  it('destroys them beside a form whose fields are named shadowRoot, which takes them for its own', () => {
+    const calls = new Array<string>();
+    const form = document.createElement('form');
+    // What a browser answers for two of them, and happy-dom does not
+    Object.defineProperty(form, 'shadowRoot', { value: form.getElementsByTagName('input') });
+    discard(createComponent('card', calls, [form, createComponent('button', calls)]));
+
+    expect(calls).toEqual(['card', 'button']);
   });
 });
