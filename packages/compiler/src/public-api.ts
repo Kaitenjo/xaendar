@@ -260,7 +260,7 @@ export * from './utils/element-namespace/element-namespace.utils';
 export * from './utils/element-selector/element-selector.utils';
 export * from './utils/expression-children/expression-children.utils';
 export * from './utils/extract-component-members/extract-component-members.utils';
-export { readHostDirectives } from './utils/host-directives/host-directives.utils';
+export { declaresHostDirectives, readHostDirectives } from './utils/host-directives/host-directives.utils';
 export * from './utils/library-manifest/library-manifest.utils';
 export * from './utils/metadata/metadata.utils';
 export { isNativeTag } from './utils/dom-members/dom-members.utils';

@@ -190,6 +190,20 @@ export function readHostDirectives(decorator: WebComponentDecorator): HostDirect
 }
 
 /**
+ * Tells whether a `@WebComponent` declares host directives: a list that is no array literal, which only a class the
+ * compiler does not compile may give, may hold some.
+ *
+ * @param decorator - The `@WebComponent` decorator to read.
+ * @returns `true` when it does.
+ */
+export function declaresHostDirectives(decorator: WebComponentDecorator): boolean {
+  const argument = decorator.expression.arguments[0];
+  const options = argument && unwrapOption(argument);
+  const list = options && isObjectLiteralExpression(options) ? getOptionExpression(options, 'hostDirectives') : undefined;
+  return !!list && !(isArrayLiteralExpression(list) && !list.elements.length);
+}
+
+/**
  * Gets the expression a property of an object literal is set to.
  *
  * @param object - The object literal to read.

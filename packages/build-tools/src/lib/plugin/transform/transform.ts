@@ -1,4 +1,4 @@
-import { compile, ComponentMembers, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getDirectiveDeclarations, TypeCheckResult } from '@xaendar/compiler';
+import { compile, ComponentMembers, type ComponentMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getDirectiveDeclarations, getWebComponentDecorators, TypeCheckResult } from '@xaendar/compiler';
 import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -194,12 +194,11 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       }
     }
 
-    const metadatas = await extractComponentsMetadataFromSourceFile(tsSource, state.compilerOptions);
-    if (!metadatas?.size) {
-      /*
-        The file match a xendar component file but no component metadata could be extracted.
-        We can safely return the original code as no operation should be performed
-      */
+    const metadatas = await extractComponentsMetadataFromSourceFile(tsSource, state.compilerOptions) ?? new Map<string, ComponentMetadata>();
+    // The ones of the classes a function declares too, which have no metadata: they still need what their options use
+    const decorators = getWebComponentDecorators(tsSource);
+    if (!metadatas.size && !decorators.length) {
+      // The file is named as the one of a component, but declares none: there is nothing to compile
       return markDirectives(state, code, componentPath, tsSource);
     }
 
@@ -432,7 +431,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       return { code: generateStaticModule(renderedModules, metadatas.values()), map: { mappings: '' } };
     }
 
-    enableOptionalFeatures(magicString, metadatas.values(), !!strategy.server);
+    enableOptionalFeatures(magicString, decorators, !!strategy.server);
     fixDecoratorExport(magicString, jsSourceFile);
     if (state.isBuild) {
       removeTemplateOptions(magicString, jsSourceFile, metadatas.values());

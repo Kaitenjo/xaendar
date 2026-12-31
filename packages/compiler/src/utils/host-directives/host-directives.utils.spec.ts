@@ -3,13 +3,29 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createSourceFile, ScriptTarget, SourceFile } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { extractComponentsMetadataFromSourceFile, findHostDirectiveErrors } from '../metadata/metadata.utils';
+import { extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, getWebComponentDecorators } from '../metadata/metadata.utils';
+import { declaresHostDirectives } from './host-directives.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
 const component = (body = '', decorator = '@WebComponent({ selector: \'my-el\', templateUrl: \'./t.xaendar\' })') => `${decorator}\nclass MyEl {\n${body}\n}`;
 const propertyType = (className: string, member: string, module = 'component') => `ReturnType<import('${module}').${className}['${member}']>`;
 const eventType = (className: string, member: string) => `(import('component').${className}['${member}'] extends import('@xaendar/core').Output<infer Value> ? Value : never)`;
+
+describe('declaresHostDirectives()', () => {
+  it.each([
+    ['{ hostDirectives: [Tip] }', true],
+    ['({ hostDirectives: [...TIPS] } as const)', true],
+    ['{ hostDirectives: TIPS }', true],
+    ['{ hostDirectives }', true],
+    ['{ hostDirectives: [] }', false],
+    ['{ selector: \'a-a\' }', false],
+    ['OPTIONS', false],
+    ['', false]
+  ])('tells whether the options %s declare some', (options, expected) => {
+    expect(declaresHostDirectives(getWebComponentDecorators(sourceFileOf(`@WebComponent(${options}) class A {}`))[0])).toBe(expected);
+  });
+});
 
 describe('addHostDirectiveBindings', () => {
   const tooltip = `

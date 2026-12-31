@@ -1151,6 +1151,15 @@ describe('createTransformHook()', () => {
     }
   });
 
+  it('installs what applies the host directives in the module of a component a function declares, which has no metadata', async () => {
+    vi.mocked(readFile).mockResolvedValue('function define(selector) { @WebComponent({ selector, extends: \'button\', hostDirectives: [Tip] }) class A {} }');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(undefined);
+
+    const result = await createTransformHook(createState()).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+    expect(result).toMatchObject({ code: 'import { _enableHostDirectives } from \'@xaendar/core\';\n_enableHostDirectives();\noriginal code' });
+  });
+
   it('processes every declared component sharing the same module imports of the file', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {} class BarComponent {}');
     const fooMetadata = createMetadata({ className: 'FooComponent' });

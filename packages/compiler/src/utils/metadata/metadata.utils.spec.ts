@@ -5,7 +5,7 @@ import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, Sourc
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import type { WebComponentDecorator } from '../../types/typescript-decorator-nodes/web-component-decorator.type';
-import { declaresHydrateTrigger, describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentWarnings, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
+import { declaresHydrateTrigger, describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentWarnings, findWebComponentErrors, getDirectiveDeclarations, getOwnerType, getWebComponentDecorators } from './metadata.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
@@ -13,6 +13,19 @@ const component = (body = '', decorator = '@WebComponent({ selector: \'my-el\', 
 const propertyType = (className: string, member: string, module = 'component') => `ReturnType<import('${module}').${className}['${member}']>`;
 const incomingType = (className: string, member: string, module = 'component') => `(import('${module}').${className}['${member}'] extends import('@xaendar/core').InputSignal<any, infer Incoming> ? Incoming : never)`;
 const eventType = (className: string, member: string) => `(import('component').${className}['${member}'] extends import('@xaendar/core').Output<infer Value> ? Value : never)`;
+
+describe('getWebComponentDecorators()', () => {
+  it('returns the ones of every class of the file, at any depth, in the order they are written', () => {
+    const source = `
+      @WebComponent({ selector: 'a-a' }) class A {}
+      @Directive({ selector: 'tip' }) class Tip {}
+      function define(selector) { return @xd.WebComponent({ selector }) class extends A {}; }
+      @Other() class B { public static Inner = @WebComponent({ selector: 'c-c' }) class {}; }`;
+
+    expect(getWebComponentDecorators(sourceFileOf(source)).map(decorator => decorator.getText())).toEqual(['@WebComponent({ selector: \'a-a\' })', '@xd.WebComponent({ selector })', '@WebComponent({ selector: \'c-c\' })']);
+    expect(getWebComponentDecorators(sourceFileOf('const count = 0;'))).toEqual([]);
+  });
+});
 
 describe('declaresHydrateTrigger()', () => {
   it.each([

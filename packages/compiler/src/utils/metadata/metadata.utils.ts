@@ -661,6 +661,28 @@ export function getWebComponentDeclarations(sourceFile: SourceFile): ComponentDe
 }
 
 /**
+ * Returns every `@WebComponent` decorator of a source file, at any depth: the ones of the classes a function declares, or
+ * with no name, too, which {@link getWebComponentDeclarations} leaves out, since the compiler gives them no template. A
+ * customized built-in element without one works all the same.
+ *
+ * @param sourceFile - The source file.
+ * @returns The decorators, in the order they are written.
+ */
+export function getWebComponentDecorators(sourceFile: SourceFile): WebComponentDecorator[] {
+  const decorators = new Array<WebComponentDecorator>();
+  const visit = (node: Node): void => {
+    const decorator = isClassLike(node) ? findClassDecorator<WebComponentDecorator>(node, 'WebComponent', sourceFile) : undefined;
+    if (decorator) {
+      decorators.push(decorator);
+    }
+
+    forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return decorators;
+}
+
+/**
  * Returns the directives declared in a source file, with their `@Directive` decorator.
  *
  * @param sourceFile - The source file.

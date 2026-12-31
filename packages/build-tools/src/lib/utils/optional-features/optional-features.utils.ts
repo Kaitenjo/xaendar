@@ -1,4 +1,4 @@
-import { declaresHydrateTrigger, readHostDirectives, type ComponentMetadata, type ComponentOrDirectiveMetadata } from '@xaendar/compiler';
+import { declaresHostDirectives, declaresHydrateTrigger, type ComponentOrDirectiveMetadata, type WebComponentDecorator } from '@xaendar/compiler';
 import type MagicString from 'magic-string';
 
 /**
@@ -8,13 +8,15 @@ import type MagicString from 'magic-string';
  * components declare none holds none of it.
  *
  * @param magicString - The `MagicString` wrapping the code of the file, transpiled by Babel.
- * @param metadatas - The metadata of the components of the file.
+ * @param decorators - The `@WebComponent` decorators of the file, the ones of the classes a function declares included (see
+ *   `getWebComponentDecorators`).
  * @param server - Whether the module is the one of the server, which hydrates nothing.
  */
-export function enableOptionalFeatures(magicString: MagicString, metadatas: Iterable<ComponentMetadata>, server: boolean): void {
+export function enableOptionalFeatures(magicString: MagicString, decorators: readonly WebComponentDecorator[], server: boolean): void {
   const features = new Set<string>();
-  for (const { typescriptNodes: { decorator } } of metadatas) {
-    if (readHostDirectives(decorator)?.length) {
+  for (let i = 0; i < decorators.length; i++) {
+    const decorator = decorators[i];
+    if (declaresHostDirectives(decorator)) {
       features.add('_enableHostDirectives');
     }
 
