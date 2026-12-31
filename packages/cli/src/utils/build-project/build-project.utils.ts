@@ -1,9 +1,10 @@
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { relative, resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { resolveBuildConfig } from '../build-config/build-config.utils';
+import { isInside } from '../directory/directory.utils';
 import { readBuildPlan, removeLocaleManifest, runI18nBuild, writeLocaleManifest } from '../i18n-build/i18n-build.utils';
 import { createPlugins } from '../plugins';
 import { readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../xaendar-config/xaendar-config.utils';
@@ -50,13 +51,13 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
     }
 
     // N.B. Deliberate: emptied whatever Vite checks on its own (`emptyOutDir: true`), a folder holding the sources would lose them
-    const held = [...sources, ssrPaths.entry].find(path => path && isWithin(path, ssrPaths.outDir)) ?? (isWithin(ssrPaths.outDir, process.cwd()) ? await findModule(ssrPaths.outDir) : undefined);
-    if (held && !isWithin(clientDir, ssrPaths.outDir)) {
+    const held = [...sources, ssrPaths.entry].find(path => path && isInside(path, ssrPaths.outDir)) ?? (isInside(ssrPaths.outDir, process.cwd()) ? await findModule(ssrPaths.outDir) : undefined);
+    if (held && !isInside(clientDir, ssrPaths.outDir)) {
       console.error(`✖  The folder of the build of the server, ${ssrPaths.outDir}, holds the sources of the project, ${held}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
       process.exit(1);
     }
 
-    if (isWithin(clientDir, ssrPaths.outDir)) {
+    if (isInside(clientDir, ssrPaths.outDir)) {
       console.error(`✖  The folder of the build of the server, ${ssrPaths.outDir}, holds the one of the browser, ${clientDir}, which its build would empty: give ssr.outDir of xaendar.json a folder of its own.`);
       process.exit(1);
     }
@@ -81,7 +82,7 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   const output = await build({
     plugins: createPlugins(undefined, i18n?.i18n),
     ...inline,
-    build: { ssr: entry, outDir, emptyOutDir: isWithin(outDir, process.cwd()), copyPublicDir: false, watch: null }
+    build: { ssr: entry, outDir, emptyOutDir: isInside(outDir, process.cwd()), copyPublicDir: false, watch: null }
   }) as Rolldown.RolldownOutput | Rolldown.RolldownOutput[];
   if (runtime && runtime.url === 'prefix') {
     for (const language of runtime.locales) {
@@ -112,18 +113,6 @@ async function findModule(folder: string): Promise<string | undefined> {
   const files = await readdir(folder, { recursive: true }).catch((error: NodeJS.ErrnoException) => error.code === 'ENOENT' ? [] : Promise.reject(error));
   const module = files.find(file => file.endsWith('.ts'));
   return module && resolve(folder, module);
-}
-
-/**
- * Tells whether a path is a folder or inside it.
- *
- * @param path - The path, absolute.
- * @param folder - The folder, absolute.
- * @returns `true` when it is.
- */
-function isWithin(path: string, folder: string): boolean {
-  const inside = relative(folder, path);
-  return inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside);
 }
 
 /**

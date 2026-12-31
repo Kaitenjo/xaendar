@@ -10,7 +10,8 @@ import type { XaendarProject } from '../../types/xaendar-project.type';
 import { createBabelPlugin } from '../babel-plugin/babel-plugin.utils';
 import { resolveBuildConfig } from '../build-config/build-config.utils';
 import { createCachePlugin } from '../cache-plugin/cache-plugin.utils';
-import { findProjectLibrary, isInside } from '../library/library.utils';
+import { isInside } from '../directory/directory.utils';
+import { findProjectLibrary } from '../library/library.utils';
 import { assertNoLibraryStyles, resolveSsrPaths } from '../xaendar-config/xaendar-config.utils';
 
 /**

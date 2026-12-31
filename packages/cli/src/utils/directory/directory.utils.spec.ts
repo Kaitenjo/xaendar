@@ -7,7 +7,7 @@ vi.mock('node:fs', () => ({
   mkdirSync: vi.fn()
 }));
 
-import { createDirectory } from './directory.utils';
+import { createDirectory, isInside } from './directory.utils';
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -39,5 +39,18 @@ describe('createDirectory()', () => {
 
     expect(() => createDirectory(resolve('/projects/shop'))).toThrow(failure);
     expect(vi.mocked(mkdirSync).mock.calls).toEqual([[resolve('/')]]);
+  });
+});
+
+describe('isInside()', () => {
+  it.each([
+    ['the folder itself', 'dist', true],
+    ['a file of the folder', 'dist/client/index.html', true],
+    ['a name starting with two dots', 'dist/..cache/a.js', true],
+    ['the parent of the folder', '.', false],
+    ['a folder whose name starts as its own', 'dist-old', false],
+    ['another folder', 'src/main.ts', false]
+  ])('tells whether a path is in a folder: %s', (_case, path, inside) => {
+    expect(isInside(resolve('/projects/shop', path), resolve('/projects/shop/dist'))).toBe(inside);
   });
 });

@@ -1,6 +1,7 @@
-import { isAbsolute, relative, resolve } from 'node:path';
+import { isAbsolute, resolve } from 'node:path';
 import type { I18nConfig } from '../../types/i18n-config.type';
 import type { XaendarI18nConfig } from '../../types/xaendar-i18n-config.type';
+import { isInside } from '../directory/directory.utils';
 
 /**
  * Writes a tag of a language in its canonical form (`pt-br` is `pt-BR`).
@@ -37,17 +38,6 @@ export function isCatalogPath(value: unknown): value is string {
 }
 
 /**
- * Tells whether a path relative to a folder stays inside of it.
- *
- * @param dir - The folder.
- * @param path - The path, relative to it.
- * @returns `false` for an absolute path or one leaving the folder.
- */
-function isInside(dir: string, path: string): boolean {
-  return !isAbsolute(path) && !relative(dir, resolve(dir, path)).split(/[\\/]/).includes('..');
-}
-
-/**
  * Looks for what is wrong in the `i18n` section of a `xaendar.json` whose fields hold values of their types (see
  * `validateXaendarConfig`): a tag that is not valid, the source language among the translated ones, a language twice
  * (`it` and `IT` are one), a path outside of the folder of the project, a file two catalogs share, a `url` without the mode
@@ -64,7 +54,7 @@ export function findI18nConfigProblem(i18n: XaendarI18nConfig, dir: string): { f
 
   const sourceLocale = canonicalizeLocale(i18n.sourceLocale);
   const source = i18n.source ?? getDefaultSourcePath(sourceLocale!);
-  if (!isInside(dir, source)) {
+  if (isAbsolute(source) || !isInside(resolve(dir, source), dir)) {
     return { field: 'i18n.source', expected: `a path inside the folder of the project, as "locale/messages.${sourceLocale}.json", not "${source}"` };
   }
 
@@ -87,7 +77,7 @@ export function findI18nConfigProblem(i18n: XaendarI18nConfig, dir: string): { f
       return { field, expected: `a language written once, "${locale}" is also ${seen.get(locale)}` };
     }
 
-    if (!isInside(dir, path)) {
+    if (isAbsolute(path) || !isInside(resolve(dir, path), dir)) {
       return { field, expected: `a path inside the folder of the project, as "locale/messages.${locale}.json", not "${path}"` };
     }
 

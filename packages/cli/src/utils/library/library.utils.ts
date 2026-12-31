@@ -1,11 +1,12 @@
 import { isValidCustomElementName } from '@xaendar/internals';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import type { ResolvedLibrary } from '../../types/resolved-library.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XaendarLibraryConfig } from '../../types/xaendar-library-config.type';
 import type { XaendarProject } from '../../types/xaendar-project.type';
+import { isInside } from '../directory/directory.utils';
 
 /**
  * The folder of a workspace holding its libraries, each one in a folder of its own.
@@ -191,7 +192,7 @@ export function findProjectLibrary(project: XaendarProject, dir: string, name?: 
   const libs = project.config.libs ?? {};
   const names = Object.keys(libs);
   if (name === undefined) {
-    const found = names.find(key => isInside(dir, resolve(project.dir, libs[key].root)));
+    const found = names.find(key => isInside(resolve(dir), resolve(project.dir, libs[key].root)));
     return found === undefined ? undefined : resolveLibrary(project, found);
   }
 
@@ -234,19 +235,6 @@ export function addLibraryExport(entry: string, componentFile: string): void {
   if (!text.includes(line)) {
     writeFileSync(entry, `${text}${text && !text.endsWith('\n') ? '\n' : ''}${line}\n`, 'utf-8');
   }
-}
-
-/**
- * Tells whether a directory is a folder, as the one of a library, or inside it.
- *
- * @param dir - The directory.
- * @param root - The folder.
- * @returns `true` when the directory is the folder or one of its descendants.
- */
-export function isInside(dir: string, root: string): boolean {
-  const path = relative(root, resolve(dir));
-  // A folder of the library may start with two dots (..cache)
-  return path !== '..' && !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }
 
 /**

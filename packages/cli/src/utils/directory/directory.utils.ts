@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, isAbsolute, relative, sep } from 'node:path';
 
 /**
  * Creates a folder that does not exist yet, with its missing parents, one at a time: a recursive creation never returns
@@ -17,4 +17,17 @@ export function createDirectory(path: string): void {
   }
 
   mkdirSync(path);
+}
+
+/**
+ * Tells whether a path is a folder or inside it.
+ *
+ * @param path - The path, absolute.
+ * @param folder - The folder, absolute.
+ * @returns `true` when it is.
+ */
+export function isInside(path: string, folder: string): boolean {
+  const inside = relative(folder, path);
+  // A name can start with two dots (`..cache`): only `..` as a whole segment leads out
+  return inside !== '..' && !inside.startsWith(`..${sep}`) && !isAbsolute(inside);
 }

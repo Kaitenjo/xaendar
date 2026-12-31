@@ -4,7 +4,7 @@ import { Command } from 'commander';
 import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
@@ -12,6 +12,7 @@ import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
 import { resolveBuildConfig } from '../../utils/build-config/build-config.utils';
 import { buildProject } from '../../utils/build-project/build-project.utils';
 import { writeContentSecurityPolicy } from '../../utils/content-security-policy/content-security-policy.utils';
+import { isInside } from '../../utils/directory/directory.utils';
 import { readBuildPlan, runI18nBuild, toBasePathname, toLocaleBase, writeLocaleManifest } from '../../utils/i18n-build/i18n-build.utils';
 import { findUnwritableRedirect, type PrerenderedRedirect, REDIRECT_FILES, writeRedirects, writeSitemap } from '../../utils/prerender-manifests/prerender-manifests.utils';
 import { findPrerenderPaths, type PrerenderParams } from '../../utils/prerender-paths/prerender-paths.utils';
@@ -518,7 +519,7 @@ function listSites(clientDir: string, i18n: LocaleBuild | RuntimeBuildPlan | und
  */
 function findRouteFiles(folder: string, routes: readonly string[], manifests: readonly string[]): string[] {
   const files = routes.map(route => resolve(folder, `.${toFilePath(route)}`, 'index.html'));
-  const escaping = routes.find((_route, index) => !isInside(folder, files[index]));
+  const escaping = routes.find((_route, index) => !isInside(files[index], folder));
   if (escaping) {
     console.error(`✖  The route ${escaping} leads outside of the build of the browser: write the path of a page of the application.`);
     process.exit(1);
@@ -742,17 +743,4 @@ function findTakenPath(folder: string, file: string): string | undefined {
   }
 
   return undefined;
-}
-
-/**
- * Tells whether a file is inside a folder: a decoded path (`/..%2F..%2Fx`) could lead outside of it.
- *
- * @param folder - The folder.
- * @param file - The file.
- * @returns `true` when the file is inside the folder.
- */
-function isInside(folder: string, file: string): boolean {
-  const path = relative(folder, file);
-  // A folder of the build can be named `..x`: only `..` followed by a separator leads out
-  return !path.startsWith(`..${sep}`) && !isAbsolute(path);
 }

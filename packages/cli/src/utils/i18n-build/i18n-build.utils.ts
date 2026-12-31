@@ -1,12 +1,13 @@
 import { XaendarPluginError, type XaendarPluginOptions } from '@xaendar/build-tools';
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import type { I18nConfig } from '../../types/i18n-config.type';
 import type { I18nUrl } from '../../types/i18n-url.type';
 import type { LocaleBuild } from '../../types/locale-build.type';
 import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
 import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { resolveBuildConfig } from '../build-config/build-config.utils';
+import { isInside } from '../directory/directory.utils';
 import { readCatalog } from '../i18n-catalog/i18n-catalog.utils';
 import { canonicalizeLocale } from '../i18n-config/i18n-config.utils';
 import { I18nCommandError } from '../i18n-tools/i18n-tools.utils';
@@ -71,8 +72,7 @@ export function findBuildRoot(clientDir: string, serverDir: string | undefined, 
     root = dirname(root);
   }
 
-  const path = relative(projectDir, root);
-  if (path === '' || path === '..' || path.startsWith(`..${sep}`) || isAbsolute(path)) {
+  if (!relative(projectDir, root) || !isInside(root, projectDir)) {
     throw new I18nCommandError(serverDir === undefined
       ? `The folder of the build, ${clientDir}, is the project or outside of it: with i18n each language is built into its own folder in it, give build.outDir of vite.config.ts a folder of the project, as dist.`
       : `The folders of the build of the browser, ${clientDir}, and of the server, ${serverDir}, share no folder of the project: with i18n each language is built into its own folder in the one they share, give outDir of vite.config.ts and ssr.outDir of xaendar.json folders in a common one, as dist/client and dist/server.`);
