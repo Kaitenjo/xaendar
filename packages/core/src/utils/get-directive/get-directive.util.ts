@@ -10,7 +10,7 @@ import { _getAppliedDirectives } from '../applied-directives/applied-directives.
  * @example
  * ```ts
  * const fixture = createFixture(SignupComponent);
- * // <input name="email" required @@formField>
+ * // <input name="email" required @@formField />
  * const email = fixture.query<HTMLInputElement>('input[name=email]')!;
  *
  * typeText(email, 'ada');

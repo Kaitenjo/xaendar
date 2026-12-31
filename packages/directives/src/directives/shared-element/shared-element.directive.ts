@@ -21,9 +21,9 @@ import { exposeSharedElement, forgetSharedName, hasSharedName, SHARED_PART, toSh
  * @import { SharedElementDirective } from '@xaendar/directives'
  *
  * <!-- the list -->
- * <img @@sharedElement(name="{`photo-${photo.id}`}") src="{photo.thumbnail}" alt="">
+ * <img @@sharedElement(name="{`photo-${photo.id}`}") src="{photo.thumbnail}" alt="" />
  * <!-- the detail, in another component -->
- * <img @@sharedElement(name="{`photo-${id()}`}") src="{photo().url}" alt="">
+ * <img @@sharedElement(name="{`photo-${id()}`}") src="{photo().url}" alt="" />
  * ```
  */
 @Directive({

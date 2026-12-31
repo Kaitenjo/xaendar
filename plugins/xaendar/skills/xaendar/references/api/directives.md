@@ -38,9 +38,9 @@ The `enter` and the `leave` of `@@animation`: CSS classes separated by spaces, o
 ### SharedElementDirective (`@@sharedElement`)
 
 ```html
-<img @@sharedElement(name="{`photo-${photo.id}`}") src="{photo.thumbnail}" alt="">
+<img @@sharedElement(name="{`photo-${photo.id}`}") src="{photo.thumbnail}" alt="" />
 <!-- in the detail, another component -->
-<img @@sharedElement(name="{`photo-${id()}`}") src="{photo().url}" alt="">
+<img @@sharedElement(name="{`photo-${id()}`}") src="{photo().url}" alt="" />
 ```
 
 Gives the element a name for the view transitions of the document: the browser moves and resizes the element of the old view into the one of the new view with the same name. Browsers ignore a `view-transition-name` declared in a shadow root (stylesheet or `style`): never write it in a component. It animates nothing by itself: change the signal in `document.startViewTransition(() => this.opened.set(id))` (enough for a plain fade of an `@if`/`@switch` too, the blocks render before the browser reads the new view), or navigate with `withViewTransitions()`.
