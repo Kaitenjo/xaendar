@@ -4,7 +4,8 @@ import { FormAssociatedDirective, min } from '@xaendar/forms';
 /**
  * A rating from 1 to 5 stars taking part in the form holding it, as a native field does: its value goes with the form,
  * its own constraint (`required`) blocks the submission, the reset of the form empties it and a disabled `<fieldset>`
- * disables it. Touched and invalid, as `FormFieldDirective` marks it, it is outlined (`:host(:state(touched):invalid)`).
+ * disables it. To assistive technologies it is a group of buttons, the one of the rating chosen being pressed. Touched
+ * and invalid, as `FormFieldDirective` marks it, it is outlined (`:host(:state(touched):invalid)`).
  */
 @WebComponent({
   selector: 'ex-rating-input',
@@ -41,6 +42,12 @@ export class RatingInputComponent extends CustomElement {
    * Gives the form the rating and its own constraint, following their signals.
    */
   public onInit(): void {
+    // The `<label>` of a component without a role names a generic element. A server has no `ElementInternals`
+    const { internals } = this.control;
+    if (internals) {
+      internals.role = 'group';
+    }
+
     // 0 is the value of no rating, not an empty one: at least 1 star is what a rating asks
     const chosen = min(1, 'Choose a rating.');
     this.control.setValue(this.value, value => value ? String(value) : null);

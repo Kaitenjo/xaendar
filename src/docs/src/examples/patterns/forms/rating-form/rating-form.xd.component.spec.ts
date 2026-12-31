@@ -62,6 +62,17 @@ describe('RatingFormComponent', () => {
     expect(fixture.query('.sent')).not.toBeNull();
   });
 
+  it('tells assistive technologies the group of the stars and the one chosen', async () => {
+    const { fixture, rating, stars } = mount();
+    const fake = getDirective(rating.element, FormAssociatedDirective)!.internals as FakeElementInternals;
+    expect(fake.role).toBe('group');
+
+    stars[2].click();
+    await fixture.whenStable();
+
+    expect(stars.map(star => star.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false', 'false']);
+  });
+
   it('shows the error of the comment once it is too long', async () => {
     const { fixture, comment } = mount();
 

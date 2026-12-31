@@ -1,6 +1,7 @@
 @for (star of stars; track star) {
   <button
     aria-label="{`${star} stars`}"
+    aria-pressed="{star === value()}"
     class="star"
     class.on="{star <= value()}"
     disabled="{control.disabled()}"
