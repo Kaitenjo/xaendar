@@ -3,7 +3,7 @@ import type { EffectCallback } from '../../types/effect-callback.type';
 import type { Effect } from '../../types/effect.type';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { DEVTOOLS } from '../../utils/devtools-hook/devtools-hook.util';
-import { createEffectWatcher, nextEffectOrder } from '../../utils/effect-queue/effect-queue.util';
+import { createEffectWatcher, effectOrder, nextEffectOrder } from '../../utils/effect-queue/effect-queue.util';
 import { rethrowLater } from '../../utils/rethrow-later/rethrow-later.util';
 
 /**
@@ -55,12 +55,17 @@ export function createEffect<First, Second, Third>(callback: EffectCallback<Firs
  * the variables of the template it reads, which are not signals (see `refresh` of the scopes of `@xaendar/core`).
  *
  * The run is the first one of a binding, or the one its scope asks for when a variable it reads changes: each run decides
- * again, since the signals a binding reads can change from one run to the next.
+ * again, since the signals a binding reads can change from one run to the next. The binding keeps the creation number of
+ * its first run, given what the previous one returned: with a new one, a block run again would come after the bindings of
+ * the content it keeps, which would run with a state it rules out before it removes them.
+ *
+ * The run is never a dependency of a computation running around it, as an effect rendering a template: a template
+ * renders untracked, so the run is untracked only when one is running, and no closure is created otherwise.
  *
  * N.B. Deliberate, to save memory: a binding reading no signal, the bindings reading only the variables of a template
- * (the item of a `@for`, a `@let`, the parameters of a template), keeps neither the computed signal nor a watcher, and
- * the watcher of the other ones is created only once the run has read a signal. Do not create the watcher before the run,
- * nor keep the computed of a binding reading no signal.
+ * (the item of a `@for`, a `@let`, the parameters of a template), keeps neither the computed signal nor a watcher,
+ * only its creation number in the place of the effect, and the watcher of the other ones is created only once the run has
+ * read a signal. Do not create the watcher before the run, nor keep the computed of a binding reading no signal.
  *
  * @template First - The type of the first argument of the callback.
  * @template Second - The type of the second argument of the callback.
@@ -69,17 +74,17 @@ export function createEffect<First, Second, Third>(callback: EffectCallback<Firs
  * @param first - The first argument of the callback.
  * @param second - The second argument of the callback.
  * @param third - The third argument of the callback.
- * The run is never a dependency of a computation running around it, as an effect rendering a template: a template
- * renders untracked, so the run is untracked only when one is running, and no closure is created otherwise.
- *
- * @returns The effect of the binding, `null` when the run read no signal.
+ * @param previous - What the previous run of the binding returned, its effect not disposed yet: omitted for the first run.
+ * @returns The effect of the binding, its creation number when the run read no signal.
  * @throws The exception thrown by the run: nothing is watched.
  */
-export function _runBinding<First, Second, Third>(callback: EffectCallback<First, Second, Third>, first: First, second?: Second, third?: Third): Effect | null {
+export function _runBinding<First, Second, Third>(callback: EffectCallback<First, Second, Third>, first: First, second?: Second, third?: Third, previous?: Effect | number): Effect | number {
   EffectClass ??= defineEffectClass();
   const effect = new EffectClass(callback, undefined, first, second, third);
-  const watched = Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => effect.track()) : effect.track();
-  return watched ? effect : null;
+  // Taken before the run: the effects it creates, the bindings of the content of a block, come after it
+  const order = typeof previous === 'number' ? previous : previous?.order ?? nextEffectOrder();
+  const watched = Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => effect.track(order)) : effect.track(order);
+  return watched ? effect : order;
 }
 
 /**
@@ -133,6 +138,13 @@ function defineEffectClass() {
     private _watcher: Signal.subtle.Watcher | undefined;
 
     /**
+     * The creation number of the effect (see `Effect`).
+     */
+    public get order(): number {
+      return effectOrder(this._watcher!);
+    }
+
+    /**
      * Creates the effect, without running it.
      *
      * @param callback - The callback.
@@ -180,13 +192,12 @@ function defineEffectClass() {
      * the callback runs again only when one of them holds another value. Left stale, the effect would never run again,
      * since a later change of the source, finding it stale already, notifies nobody.
      *
+     * @param order - The creation number of the effect.
      * @returns `true` when the effect is watched, `false` when the run read no signal.
      * @throws The exception thrown by the run, or by the one bringing the effect up to date: the effect is no longer
      *   watched.
      */
-    public track(): boolean {
-      // Taken before the run: the effects it creates, the bindings of the content of a block, come after it
-      const order = nextEffectOrder();
+    public track(order: number): boolean {
       this.get();
       if (!Signal.subtle.hasSources(this)) {
         return false;

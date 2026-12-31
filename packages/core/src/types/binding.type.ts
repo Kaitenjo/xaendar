@@ -49,7 +49,8 @@ export type Binding = {
    */
   readonly reads: readonly number[];
   /**
-   * The effect of the binding while its last run read a signal, `null` otherwise, `undefined` once its scope is cleared.
+   * The effect of the binding while its last run read a signal, its creation number otherwise (see `_runBinding`),
+   * `undefined` once its scope is cleared.
    */
-  effect: Effect | null | undefined;
+  effect: Effect | number | undefined;
 };

@@ -40,7 +40,7 @@ describe('_bindEffect', () => {
     refresh(context, [0]);
 
     expect(seen).toEqual(['a', 'b']);
-    expect(context[CLEANUP]).toMatchObject({ reads: [0], effect: null });
+    expect(context[CLEANUP]).toMatchObject({ reads: [0], effect: expect.any(Number) });
   });
 
   it('makes a binding reading a variable and a signal an effect too, running again for both, disposed with the context', async () => {

@@ -4,6 +4,10 @@
  */
 export type Effect = Signal.Computed<void> & {
   /**
+   * The creation number of the effect, which the queue runs the effects by. Not to be read once it is disposed.
+   */
+  readonly order: number;
+  /**
    * Runs the callback between the hooks: called by the computed signal the effect is, while it tracks the signals read.
    */
   run(): void;

@@ -7,9 +7,9 @@ import type { _Context } from './context.type';
  *
  * N.B. Deliberate, to save memory: what a binding needs to run again (its callback, the identifiers of the variables it
  * reads, its constant parameters) lives once in the module, and each instance of the scope keeps only what varies, in
- * slots the compiler reserves after its nodes: the effect, `null` while the binding reads no signal, and, for a binding
- * reading variables of the template, the target it writes (the node, the element, the directive). The scope finds its
- * bindings in its layout, instead of an object per binding (the callback, its three arguments, the reads, the effect)
+ * slots the compiler reserves after its nodes: the effect, or its creation number while the binding reads no signal, and,
+ * for a binding reading variables of the template, the target it writes (the node, the element, the directive). The scope
+ * finds its bindings in its layout, instead of an object per binding (the callback, its three arguments, the reads, the effect)
  * among its cleanups, which a large table paid for every text and attribute of every row. Do not register the bindings
  * of a compiled template among the cleanups again.
  */

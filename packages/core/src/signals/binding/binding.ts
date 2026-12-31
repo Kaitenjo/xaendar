@@ -8,8 +8,8 @@ import { addCleanup, bindingsBase } from '../../utils/context/context.util';
  * Runs a binding of a compiled template (see `BindingSite`), disposed with its scope: the callback, a function of the
  * runtime, receives the scope, the target and the binding itself, so that a binding allocates no closure. The first
  * run, synchronous, tracks the signals the callback reads (see `_runBinding`), and the scope keeps in the slots the
- * compiler reserved for the binding its effect, `null` when the run read no signal, and, for a binding reading variables
- * of the template, its target, with which the scope runs it again when one of them changes (see `refresh`).
+ * compiler reserved for the binding its effect, or its creation number when the run read no signal, and, for a binding
+ * reading variables of the template, its target, with which the scope runs it again when one of them changes (see `refresh`).
  *
  * The slots are counted from the first slot of the bindings of the scope, or from the first slot of the branch rendered
  * inline into it while one renders (see `bindingsBase`). A binding without slots, rendered by the runtime in a scope of
@@ -18,7 +18,7 @@ import { addCleanup, bindingsBase } from '../../utils/context/context.util';
  *
  * N.B. Deliberate, to save memory: the target is written before the run and the effect after it, so that a slot still
  * empty (`undefined`, as the array of the scope is created) tells a binding not bound yet, which a refresh passes over,
- * from one reading no signal (`null`). Do not fill the slots of the bindings when the scope is created.
+ * from one reading no signal (a number). Do not fill the slots of the bindings when the scope is created.
  *
  * @param scope - The scope the binding lives in, which disposes it when it is cleared.
  * @param site - The binding, a constant of the module of the template.
@@ -68,7 +68,7 @@ export function _bindEffect<First, Second, Third>(context: _Context, callback: E
   const effect = _runBinding(callback, first, second, third);
   if (reads) {
     addCleanup(context, { callback, first, second, third, reads, effect });
-  } else if (effect) {
+  } else if (typeof effect === 'object') {
     addCleanup(context, effect);
   }
 }

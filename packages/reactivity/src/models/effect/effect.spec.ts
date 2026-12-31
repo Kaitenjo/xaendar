@@ -106,7 +106,7 @@ describe('createEffect', () => {
       let child: Effect | null = null;
       _runBinding(() => {
         if (flag.get() || user.get()) {
-          child ??= _runBinding(() => names.push(user.get()?.name ?? 'no user'), null);
+          child ??= _runBinding(() => names.push(user.get()?.name ?? 'no user'), null) as Effect;
         } else {
           child?.dispose();
           child = null;
@@ -558,7 +558,7 @@ describe('createEffect', () => {
       const tasks = new Array<() => void>();
       const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => { tasks.push(task); });
       let shown = 0;
-      const effect = _runBinding(() => { shown = prices.get() + news.get(); }, undefined);
+      const effect = _runBinding(() => { shown = prices.get() + news.get(); }, undefined) as Effect;
       queue.mockRestore();
 
       expect(shown).toBe(2);
@@ -567,13 +567,13 @@ describe('createEffect', () => {
       news.set(4);
       await flush();
       expect(shown).toBe(7);
-      effect!.dispose();
+      (effect as Effect).dispose();
     });
 
     it('suspends and resumes the effect of a binding', async () => {
       const state = new Signal.State(0);
       const callback = vi.fn(() => state.get());
-      const effect = _runBinding(callback, undefined)!;
+      const effect = _runBinding(callback, undefined) as Effect;
 
       effect.suspend();
       state.set(1);
@@ -656,8 +656,22 @@ describe('_runBinding', () => {
     expect(callback).toHaveBeenCalledExactlyOnceWith('a', 2, true);
   });
 
-  it('keeps nothing when the run reads no signal', () => {
-    expect(_runBinding(() => undefined, null)).toBeNull();
+  it('leaves only its creation number when the run reads no signal', () => {
+    expect(_runBinding(() => undefined, null)).toEqual(expect.any(Number));
+  });
+
+  it('keeps the creation number of the previous run, whether it was an effect or not', () => {
+    const state = new Signal.State(1);
+    const read = () => { state.get(); };
+    const first = _runBinding(() => undefined, null);
+    const later = _runBinding(read, null) as Effect;
+    const again = _runBinding(read, null, undefined, undefined, first) as Effect;
+    const replaced = _runBinding(read, null, undefined, undefined, again) as Effect;
+
+    expect(later.order).toBeGreaterThan(first as number);
+    expect(again.order).toBe(first);
+    expect(replaced.order).toBe(first);
+    expect(_runBinding(() => undefined, null, undefined, undefined, replaced)).toBe(first);
   });
 
   it('is the effect of the binding when the run reads a signal: watched, it runs again when the signal changes', async () => {
@@ -670,7 +684,7 @@ describe('_runBinding', () => {
 
     state.set(2);
     await flush();
-    effect!.dispose();
+    (effect as Effect).dispose();
     state.set(3);
     await flush();
 
@@ -702,7 +716,7 @@ describe('_runBinding', () => {
     ready.set('b');
     await flush();
     expect(seen).toEqual(['a', 'b']);
-    effect!.dispose();
+    (effect as Effect).dispose();
   });
 
   it('runs again at once when a source it read changes value during the run', () => {
@@ -715,7 +729,7 @@ describe('_runBinding', () => {
     }, page);
 
     expect(seen).toEqual(['a', 'b']);
-    effect!.dispose();
+    (effect as Effect).dispose();
   });
 
   it('rethrows the exception of the run bringing it up to date, watching nothing', () => {
@@ -737,7 +751,7 @@ describe('_runBinding', () => {
     const holder: { effect?: Effect | null } = {};
     const effect = createEffect(() => {
       outer();
-      holder.effect ??= _runBinding((source: Signal.State<number>) => { source.get(); }, inner);
+      holder.effect ??= _runBinding((source: Signal.State<number>) => { source.get(); }, inner) as Effect;
     });
 
     expect(Signal.subtle.introspectSources(effect)).toEqual([]);

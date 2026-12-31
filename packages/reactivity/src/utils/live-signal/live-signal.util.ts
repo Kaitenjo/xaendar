@@ -222,7 +222,7 @@ export function connect(initial: unknown, open: (node: LiveNode, abortSignal: Ab
     }
 
     controller = undefined;
-    const current = effect = _runBinding(() => {
+    const run = _runBinding(() => {
       if (controller?.signal.aborted) {
         changed = true;
         return;
@@ -241,6 +241,7 @@ export function connect(initial: unknown, open: (node: LiveNode, abortSignal: Ab
         deliver(node, error, true);
       }
     }, undefined);
+    const current = effect = typeof run === 'object' ? run : null;
     return () => {
       try {
         current?.dispose();

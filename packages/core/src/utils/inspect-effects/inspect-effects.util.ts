@@ -156,9 +156,9 @@ function collectInline(scope: _Context, { base, sites, cleanup }: InlineBranch, 
  */
 function collectSites(scope: _Context, sites: readonly BindingSite[] | undefined, base: number, found: Effect[]): void {
   for (const { effect } of sites ?? []) {
-    // A binding reading no signal keeps no effect
-    const held = scope[base + effect!] as Effect | null | undefined;
-    if (held) {
+    // A binding reading no signal keeps no effect, only its creation number
+    const held = scope[base + effect!] as Effect | number | undefined;
+    if (typeof held === 'object') {
       found.push(held);
     }
   }
@@ -175,7 +175,9 @@ function collectCleanups(cleanups: Cleanup | ReadonlyArray<Cleanup | null> | nul
     if (cleanup instanceof Signal.Computed) {
       found.push(cleanup as unknown as Effect);
     } else if (cleanup && 'reads' in cleanup) {
-      collectCleanups(cleanup.effect, found);
+      if (typeof cleanup.effect === 'object') {
+        found.push(cleanup.effect);
+      }
     } else if (cleanup && 'scope' in cleanup) {
       collectScope(cleanup.scope, found);
     } else if (cleanup instanceof CreatedComponent) {

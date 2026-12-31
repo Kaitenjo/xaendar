@@ -943,7 +943,7 @@ describe('bindings in the slots of the scope', () => {
     target.push(site.signal ? [scope[HEADER], site.signal.get()] : scope[HEADER]);
   });
 
-  it('keeps in its slots the effect of a binding, null while it reads no signal, and the target of a binding reading variables', async () => {
+  it('keeps in its slots the effect of a binding, its creation number while it reads no signal, and the target of a binding reading variables', async () => {
     const signal = new Signal.State(1);
     const reading: BindingSite = { update: write, reads: [0], effect: 0, target: 1 };
     const watching: BindingSite & { signal: Signal.State<number> } = { update: write, signal, effect: 2 };
@@ -955,7 +955,7 @@ describe('bindings in the slots of the scope', () => {
     _bindSite(scope, reading, first);
     _bindSite(scope, watching, second);
     expect(nodesEnd(scope)).toBe(HEADER + 2);
-    expect(scope.slice(HEADER + 2)).toEqual([null, first, expect.objectContaining({ dispose: expect.any(Function) })]);
+    expect(scope.slice(HEADER + 2)).toEqual([expect.any(Number), first, expect.objectContaining({ dispose: expect.any(Function) })]);
     expect(scope[CLEANUP]).toBeNull();
 
     signal.set(2);
@@ -987,7 +987,7 @@ describe('bindings in the slots of the scope', () => {
     delete site.signal;
     update(scope, HEADER, 'c');
     refresh(scope, [0]);
-    expect(scope[HEADER + 2]).toBeNull();
+    expect(scope[HEADER + 2]).toEqual(expect.any(Number));
     expect(Signal.subtle.hasSinks(signal)).toBe(false);
   });
 
@@ -1122,7 +1122,7 @@ describe('branches rendered inline', () => {
     renderInline(scope, branch, parent, null, strategy);
 
     expect(seen).toEqual([strategy, HEADER + 1, swapped]);
-    expect(scope.slice(HEADER + 1, HEADER + 5)).toEqual([parent.lastChild, null, parent.lastChild, listener]);
+    expect(scope.slice(HEADER + 1, HEADER + 5)).toEqual([parent.lastChild, expect.any(Number), parent.lastChild, listener]);
     // Once it is rendered, the scope gets its nodes, its bindings and its cleanups again
     expect(getNodeStrategy(scope)).toBe(CREATE_NODES);
     expect(bindingsBase(scope)).toBe(HEADER + 1);

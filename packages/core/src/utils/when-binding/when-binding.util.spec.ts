@@ -44,7 +44,7 @@ describe('bindWhen', () => {
     const run = {};
 
     const cleanup = bindWhen(context, callback, run, [3]) as Binding;
-    expect(cleanup).toMatchObject({ callback, first: run, reads: [3], effect: null });
+    expect(cleanup).toMatchObject({ callback, first: run, reads: [3], effect: expect.any(Number) });
     expect(context[CLEANUP]).toBe(cleanup);
 
     refresh(context, [3]);

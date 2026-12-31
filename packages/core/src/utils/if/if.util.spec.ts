@@ -32,6 +32,11 @@ const { _renderElement } = await import('../render-element/render-element.util')
 
 type Context = _Context;
 
+/**
+ * The signal the conditions and the content of a branch both read.
+ */
+const user = signal<{ name: string } | null>(null);
+
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
 function createRoot() {
@@ -389,6 +394,41 @@ describe('_if', () => {
     expect(condition.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second', 'first', 'first']);
     expect(a.block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['first', 'second']);
     expect(b.block.mock.calls.map(call => scopes.get(call[1]))).toEqual(['second', 'first']);
+  });
+});
+
+describe('_if run again by a variable of the template', () => {
+  it.each([
+    ['read a signal', (context: Context) => user() && context[HEADER]],
+    ['read no signal', (context: Context) => context[HEADER] === 1 || user()]
+  ])('removes its content before the bindings of the content run with a state it rules out, its first run having %s', async (_, condition) => {
+    user.set({ name: 'Ada' });
+    const names = new Array<string>();
+    const { block } = branch('a');
+    const context = _scope(null, { ...layoutOf(1), variables: ['row'] });
+    context[HEADER] = 1;
+    const parent = document.createElement('div');
+    _if(parent, context, null, {
+      reads: [0],
+      branches: [{
+        condition,
+        block: (parent: HTMLElement, parentContext: Context, reference: Node | null) => {
+          const content = block(parent, parentContext, reference);
+          _bindEffect(content, () => names.push(user()?.name ?? 'no user'), null);
+          return content;
+        }
+      }]
+    });
+
+    update(context, HEADER, 2);
+    refresh(context, [0]);
+    expect(text(parent)).toEqual(['a']);
+
+    user.set(null);
+    await flush();
+
+    expect(text(parent)).toEqual([]);
+    expect(names).toEqual(['Ada']);
   });
 });
 

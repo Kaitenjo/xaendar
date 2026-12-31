@@ -404,7 +404,7 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
  * @throws The exception thrown by the default value, the parameter keeping its value.
  */
 function writeParameter(instance: _Context, site: LetBinding, slot: number, value: unknown): boolean {
-  const effect = instance[slot] as Effect | null | undefined;
+  const effect = instance[slot] as Effect | number | undefined;
   if (value !== undefined) {
     if (effect !== undefined) {
       disposeReporting(effect);

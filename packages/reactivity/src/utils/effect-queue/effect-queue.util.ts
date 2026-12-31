@@ -48,6 +48,16 @@ export function nextEffectOrder(): number {
 }
 
 /**
+ * Gives the creation number of an effect, held by its watcher.
+ *
+ * @param watcher - The watcher of the effect.
+ * @returns The number.
+ */
+export function effectOrder(watcher: Signal.subtle.Watcher): number {
+  return (watcher as OrderedWatcher)[ORDER];
+}
+
+/**
  * Creates the watcher of an effect, queued by {@link queueWatcher}.
  *
  * @param order - The creation number of the effect (see {@link nextEffectOrder}).

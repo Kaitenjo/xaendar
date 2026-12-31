@@ -19,7 +19,7 @@ import { addCleanup, disposeReporting, removeCleanup } from '../context/context.
  */
 export function bindWhen<Run>(context: _Context, callback: (run: Run) => void, run: Run, reads: readonly number[] | undefined): Cleanup | null {
   const effect = _runBinding(callback, run);
-  const cleanup: Cleanup | null = reads ? { callback, first: run, second: undefined, third: undefined, reads, effect } : effect;
+  const cleanup: Cleanup | null = reads ? { callback, first: run, second: undefined, third: undefined, reads, effect } : typeof effect === 'object' ? effect : null;
   if (cleanup) {
     addCleanup(context, cleanup);
   }

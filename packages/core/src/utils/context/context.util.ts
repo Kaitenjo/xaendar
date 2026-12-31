@@ -1038,8 +1038,8 @@ function visitScope(scope: _Context, suspending: boolean): void {
  */
 function visitSites(scope: _Context, sites: readonly BindingSite[], base: number, suspending: boolean): void {
   for (let i = 0; i < sites.length; i++) {
-    const effect = scope[base + sites[i].effect!] as Effect | null | undefined;
-    if (effect) {
+    const effect = scope[base + sites[i].effect!] as Effect | number | undefined;
+    if (typeof effect === 'object') {
       visitReporting(effect, suspending);
     }
   }
@@ -1059,7 +1059,7 @@ function visitCleanup(cleanup: Cleanup, suspending: boolean): void {
   }
 
   if ('reads' in cleanup) {
-    if (cleanup.effect) {
+    if (typeof cleanup.effect === 'object') {
       visitReporting(cleanup.effect, suspending);
     }
   } else if ('scope' in cleanup) {
@@ -1232,7 +1232,7 @@ export function appendExact<Item>(list: Item[], item: Item): Item[] {
  */
 function disposeSites(scope: _Context, sites: readonly BindingSite[], base: number): void {
   for (let i = 0; i < sites.length; i++) {
-    disposeReporting(scope[base + sites[i].effect!] as Effect | null | undefined);
+    disposeReporting(scope[base + sites[i].effect!] as Effect | number | undefined);
   }
 }
 
@@ -1240,11 +1240,15 @@ function disposeSites(scope: _Context, sites: readonly BindingSite[], base: numb
  * Disposes the effect of a binding, reporting its error (the `unwatched` callback of a signal) in a microtask: it stops
  * neither the other effects from being disposed, nor what comes after them.
  *
- * @param effect - The effect, if any.
+ * @param effect - The effect, if any: a binding whose last run read no signal keeps its creation number in its place.
  */
-export function disposeReporting(effect: Effect | null | undefined): void {
+export function disposeReporting(effect: Effect | number | null | undefined): void {
+  if (!effect || typeof effect === 'number') {
+    return;
+  }
+
   try {
-    effect?.dispose();
+    effect.dispose();
   } catch (error) {
     reportError(error);
   }
@@ -1419,7 +1423,9 @@ function runCleanup(cleanup: Cleanup): void {
     const { effect } = cleanup;
     // The run clearing its own scope finds the binding stopped (see `rerunBinding`)
     cleanup.effect = undefined;
-    effect?.dispose();
+    if (typeof effect === 'object') {
+      effect.dispose();
+    }
   } else if ('scope' in cleanup) {
     // A scope held outside of the containers renders nothing beside the nodes of the scope holding it: it removes its own
     clear(cleanup.scope);
@@ -1598,7 +1604,7 @@ function refreshCleanup(cleanup: Cleanup): void {
 
 /**
  * Runs a binding again, with the current values of the variables: the run decides again whether it is an effect (see
- * `_runBinding`), so its previous effect, if any, is disposed. When the run throws, the binding stays as it was and the
+ * `_runBinding`), so its previous effect, if any, is disposed, its creation number kept. When the run throws, the binding stays as it was and the
  * error is reported in a microtask, as the one of an effect run by the queue: the refresh goes on. When the run clears
  * the scope of the binding, as one destroying its component, the binding is over, and so is the effect of the run.
  *
@@ -1606,9 +1612,9 @@ function refreshCleanup(cleanup: Cleanup): void {
  */
 function rerunBinding(binding: Binding): void {
   const previous = binding.effect;
-  let effect: Effect | null;
+  let effect: Effect | number;
   try {
-    effect = _runBinding(binding.callback, binding.first, binding.second, binding.third);
+    effect = _runBinding(binding.callback, binding.first, binding.second, binding.third, previous);
   } catch (error) {
     queueMicrotask(() => {
       throw error;
@@ -1637,14 +1643,14 @@ function rerunBinding(binding: Binding): void {
  */
 function rerunSite(scope: _Context, site: BindingSite, base: number): void {
   const slot = base + site.effect!;
-  const previous = scope[slot] as Effect | null | undefined;
+  const previous = scope[slot] as Effect | number | undefined;
   if (previous === undefined) {
     return;
   }
 
-  let effect: Effect | null;
+  let effect: Effect | number;
   try {
-    effect = _runBinding(site.update!, scope, targetOf(scope, site, base), site);
+    effect = _runBinding(site.update!, scope, targetOf(scope, site, base), site, previous);
   } catch (error) {
     queueMicrotask(() => {
       throw error;
