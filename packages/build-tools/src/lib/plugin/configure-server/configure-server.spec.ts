@@ -1,6 +1,6 @@
 import { Writable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { RenderedPage } from '@xaendar/common';
+import { _keepFailedPageCookies, type RenderedPage } from '@xaendar/common';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 vi.mock('@xaendar/language-core', async (importOriginal) => {
@@ -497,6 +497,18 @@ describe('createConfigureServerHook()', () => {
 
       expect(server.ssrFixStacktrace).not.toHaveBeenCalled();
       expect(next).toHaveBeenCalledWith('render failed');
+    });
+
+    it('sends the cookies a page had set before it failed with the page of the error', async () => {
+      const { request } = configure(async (_url: string, page?: Request) => {
+        _keepFailedPageCookies(page!, { 'set-cookie': ['session=new'] });
+        throw new Error('render failed');
+      });
+
+      const { next, response } = await request('GET', 'text/html');
+
+      expect(response.setHeader).toHaveBeenCalledExactlyOnceWith('Set-Cookie', ['session=new']);
+      expect(next).toHaveBeenCalledOnce();
     });
   });
 });

@@ -1,3 +1,4 @@
+import { _readFailedPageCookies } from '@xaendar/common';
 import type { ComponentOrDirectiveMetadata, ContextCache } from '@xaendar/compiler';
 import type { Aliased, ComponentRef, InputSignal } from '@xaendar/core';
 import type { Resource } from '@xaendar/reactivity';
@@ -925,6 +926,35 @@ describe('renderToString', () => {
         expect(page.links).toEqual([{ rel: 'canonical', href: 'https://shop.example/login' }]);
         expect(page.meta).toEqual([{ name: 'description', content: 'Sign in' }]);
         expect(page.html).toContain('<script type="application/json" data-xd-state>{"greeting":"Hi","xaendar.router":"{\\"v\\":1}"}</script>');
+      } finally {
+        resetRoot();
+      }
+    });
+
+    it('keeps on the request the cookies a page set before it failed or ran out of time, for the server to send with the page of the failure', async () => {
+      const { provideInitializer, provideRoot, resetRoot } = await import('@xaendar/di');
+      const controller = new AbortController();
+      provideRoot([provideInitializer(async owner => {
+        const page = (owner as unknown as Record<symbol, ServerPage>)[Symbol.for('xaendar.page')];
+        page.headers = { 'Cache-Control': 'public', 'Set-Cookie': ['session=new'] };
+        if (page.url === '/late') {
+          controller.abort(new Error('late'));
+          await new Promise(() => undefined);
+        }
+
+        throw new Error('boom');
+      })]);
+
+      try {
+        const failed = new Request('https://shop.example/failed');
+        await expect(ssr.renderPage(GreetingElement, undefined, { url: '/failed', request: failed })).rejects.toThrow('boom');
+        expect(_readFailedPageCookies(failed)).toEqual(['session=new']);
+
+        const late = new Request('https://shop.example/late');
+        await expect(ssr.renderPage(GreetingElement, undefined, { url: '/late', request: late, signal: controller.signal })).rejects.toThrow('late');
+        expect(_readFailedPageCookies(late)).toEqual(['session=new']);
+
+        await expect(ssr.renderPage(GreetingElement, undefined, { url: '/failed' })).rejects.toThrow('boom');
       } finally {
         resetRoot();
       }

@@ -1,6 +1,7 @@
 export * from './array/array.util';
 export * from './case/case.util';
 export * from './early-hints/early-hints.util';
+export * from './failed-page/failed-page.util';
 export * from './html/scan-elements.util';
 export * from './indent/indent.util';
 export * from './locale/locale.util';

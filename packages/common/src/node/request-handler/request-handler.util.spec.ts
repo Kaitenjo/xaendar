@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { format } from 'node:util';
 import type { WorkerOptions } from 'node:worker_threads';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { _keepFailedPageCookies } from '../../utils/failed-page/failed-page.util';
 import type { RenderedPage } from '../../utils/rendered-page/rendered-page.util';
 import type { RenderLocale } from '../types/destination.type';
 import type { RequestHandler } from '../types/request-handler.type';
@@ -246,6 +247,30 @@ describe('createRequestHandler()', () => {
       const lines = vi.mocked(console.error).mock.calls.map(line => format(...line));
       expect(lines).toEqual(['/fail%c3%a9', '/status', '/header'].map(path => expect.stringContaining(`@xaendar/common: the page ${path} failed, answered with a 500: `)));
       expect(lines[0]).toContain('Error: boom');
+    });
+
+    it('sends the cookies a page had set before it failed, for no cache to keep, never the ones of another page failing with the same error nor its other headers', async () => {
+      const error = new Error('boom');
+      render.mockImplementation(async (url, request) => {
+        if (url === '/unwritable') {
+          return { html: '', headers: { 'X-A': 'b', 'Set-Cookie': ['session=new', 'refused=\u0001'] }, jsonLd: [{ price: 10n }] };
+        }
+
+        url === '/renewed' && _keepFailedPageCookies(request, { 'cache-control': 'public', 'set-cookie': ['session=new; Path=/', 'theme=dark'] });
+        throw error;
+      });
+      const ask = await start(SINGLE_BUILD);
+
+      const renewed = await ask('/renewed');
+      expect(renewed).toMatchObject({ status: 500, body: '<html><body><app-root></app-root></body></html>', headers: { 'set-cookie': ['session=new; Path=/', 'theme=dark'], 'cache-control': 'no-store' } });
+      const other = await ask('/other');
+      expect(other).toMatchObject({ status: 500, headers: { 'cache-control': 'private, no-cache' } });
+      expect(other.headers).not.toHaveProperty('set-cookie');
+      const unwritable = await ask('/unwritable');
+      expect(unwritable).toMatchObject({ status: 500, headers: { 'set-cookie': ['session=new'], 'cache-control': 'no-store' } });
+      expect(unwritable.headers).not.toHaveProperty('x-a');
+      // The error of the page, not what carries it
+      expect(vi.mocked(console.error).mock.calls[0].at(-1)).toBe(error);
     });
 
     it('answers the root component with a 500 when the document of a page cannot be written, whole or in parts', async () => {
@@ -597,6 +622,15 @@ describe('createRequestHandler()', () => {
           process.exit();
         }
 
+        if (url.endsWith('/unposted')) {
+          return { html: '', headers: { 'set-cookie': ['session=new'] }, jsonLd: [{ price: () => 1 }] };
+        }
+
+        if (url.endsWith('/renewed')) {
+          request.cookies = ['session=new'];
+          throw new Error('boom');
+        }
+
         if (url.endsWith('/timer') || url.endsWith('/crash') || url.endsWith('/late')) {
           setTimeout(() => { throw new Error('crash'); }, 20);
         }
@@ -633,7 +667,7 @@ describe('createRequestHandler()', () => {
     }
 
     beforeEach(async () => {
-      workers.common = pathToFileURL(join(await writeFiles({ 'common.mjs': 'export const toPageRequest = (url, headers, _secure, signal) => new Request(new URL(url, \'http://localhost\'), { headers: { cookie: headers.cookie ?? \'none\' }, signal });' }), 'common.mjs')).href;
+      workers.common = pathToFileURL(join(await writeFiles({ 'common.mjs': 'export const toPageRequest = (url, headers, _secure, signal) => new Request(new URL(url, \'http://localhost\'), { headers: { cookie: headers.cookie ?? \'none\' }, signal }); export const _readFailedPageCookies = request => request.cookies; export const _setCookiesOf = headers => headers[\'set-cookie\'];' }), 'common.mjs')).href;
     });
 
     it.each([
@@ -709,6 +743,15 @@ describe('createRequestHandler()', () => {
       expect(workers.started).toHaveLength(3);
       expect(console.error).toHaveBeenNthCalledWith(1, expect.any(String), '/it/fail', expect.objectContaining({ message: expect.stringContaining('boom') }));
       expect(console.error).toHaveBeenNthCalledWith(2, expect.any(String), '/it/stop', expect.objectContaining({ message: 'The worker rendering dist/it/server/entry-server.js stopped' }));
+    });
+
+    it('sends the cookies a page had set before it failed in its worker, or could not leave it', async () => {
+      const ask = await start(createFiles());
+
+      expect(await ask('/it/unposted')).toMatchObject({ status: 500, headers: { 'set-cookie': ['session=new'], 'cache-control': 'no-store' } });
+      vi.mocked(console.error).mockClear();
+      expect(await ask('/it/renewed')).toMatchObject({ status: 500, body: '<html lang="it"><app-root></app-root></html>', headers: { 'set-cookie': ['session=new'], 'cache-control': 'no-store' } });
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), '/it/renewed', expect.objectContaining({ message: expect.stringContaining('boom') }));
     });
 
     it('goes on with the worker after an error in a timer of a component', async () => {

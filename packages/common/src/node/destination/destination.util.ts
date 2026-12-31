@@ -2,10 +2,12 @@ import { readFile } from 'node:fs/promises';
 import type { IncomingHttpHeaders } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { _readFailedPageCookies } from '../../utils/failed-page/failed-page.util';
 import { matchLocale, negotiateLocale } from '../../utils/locale/locale.util';
 import { type RenderedPage, toPageRequest } from '../../utils/rendered-page/rendered-page.util';
 import { getBasePath } from '../base-path/base-path.util';
 import { toFileKey } from '../build-file/build-file.util';
+import { FailedPage } from '../failed-page/failed-page.model';
 import { OUTLET } from '../page-answer/page-answer.util';
 import type { Destination, PageRenderer, PageTarget, RenderLocale, Site } from '../types/destination.type';
 import type { LocaleManifest } from '../types/locale-manifest.type';
@@ -217,7 +219,15 @@ async function importRenderer(dist: string, signature: string): Promise<PageRend
     throw new Error(`dist/server/entry-server.js does not export ${signature}: export the function rendering a page on the server from src/entry-server.ts`);
   }
 
-  return async (url, headers, left, locale) => render(url, toPageRequest(url, headers, undefined, left), locale);
+  return async (url, headers, left, locale) => {
+    const request = toPageRequest(url, headers, undefined, left);
+    try {
+      return await render(url, request, locale);
+    } catch (error) {
+      const cookies = _readFailedPageCookies(request);
+      throw cookies ? new FailedPage(error, cookies) : error;
+    }
+  };
 }
 
 /**

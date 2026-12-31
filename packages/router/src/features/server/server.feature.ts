@@ -129,7 +129,7 @@ export function served(Base: typeof Router): typeof Router {
             this._respond(page, blocked);
           }
         } finally {
-          // whatever the URL answers, a redirect included (a start rejected leaves them on the page, which nothing sends)
+          // whatever the URL answers, a redirect included (a start rejected leaves them on the page, whose cookies alone are sent)
           writeHeaders(page, response.headers, own);
           // decided by a guard for the cookies of a request, a cache keeping it would give what this visitor sees to
           // another one, a browser to who moves back after a logout

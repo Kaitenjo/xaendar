@@ -2,6 +2,7 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import type { RenderedPage } from '../../utils/rendered-page/rendered-page.util';
+import { FailedPage } from '../failed-page/failed-page.model';
 import type { PageRenderer } from '../types/destination.type';
 import { getCommonUrl } from './common-url/common-url.util';
 
@@ -14,12 +15,12 @@ const { parentPort, workerData } = require('node:worker_threads');
 process.on('unhandledRejection', error => console.error(error));
 process.on('uncaughtException', error => console.error(error));
 const running = new Map();
-const ready = Promise.all([import(workerData.common), import(workerData.entry)]).then(([{ toPageRequest }, { render }]) => {
+const ready = Promise.all([import(workerData.common), import(workerData.entry)]).then(([common, { render }]) => {
   if (!render) {
     throw new Error(workerData.name + ' does not export render(url): export the function rendering a page on the server from src/entry-server.ts');
   }
 
-  return (url, headers, signal) => render(url, toPageRequest(url, headers, undefined, signal));
+  return { ...common, render };
 });
 ready.catch(() => undefined);
 parentPort.on('message', async ({ id, url, headers }) => {
@@ -31,12 +32,18 @@ parentPort.on('message', async ({ id, url, headers }) => {
 
   const left = new AbortController();
   running.set(id, left);
+  let cookies = () => undefined;
   try {
-    const page = await (await ready)(url, headers, left.signal);
+    const { toPageRequest, _readFailedPageCookies, _setCookiesOf, render } = await ready;
+    const request = toPageRequest(url, headers, undefined, left.signal);
+    cookies = () => _readFailedPageCookies(request);
+    const page = await render(url, request);
+    // One that cannot be posted, a function among its data, fails here
+    cookies = () => _setCookiesOf(page.headers);
     // The parts following a page go through a stream the server reads
     parentPort.postMessage({ id, page }, page.stream ? [page.stream] : []);
   } catch (error) {
-    parentPort.postMessage({ id, error: error instanceof Error ? error.stack ?? error.message : String(error) });
+    parentPort.postMessage({ id, error: error instanceof Error ? error.stack ?? error.message : String(error), cookies: cookies() });
   } finally {
     running.delete(id);
   }
@@ -44,9 +51,9 @@ parentPort.on('message', async ({ id, url, headers }) => {
 `;
 
 /**
- * What the worker answers to a page asked for: the page, or the text of the error rendering it.
+ * What the worker answers to a page asked for: the page, or the text of the error rendering it with the cookies it had set.
  */
-type WorkerAnswer = { readonly id: number, readonly page?: string | RenderedPage, readonly error?: string };
+type WorkerAnswer = { readonly id: number, readonly page?: string | RenderedPage, readonly error?: string, readonly cookies?: readonly string[] };
 
 /**
  * Creates the renderer of an entry running in a worker thread of its own, started once its first page is asked for, and again
@@ -77,10 +84,16 @@ export function createWorkerRenderer(entry: string, name: string): PageRenderer 
   return (url: string, headers: IncomingHttpHeaders, left: AbortSignal) => {
     if (!worker) {
       const started = new Worker(WORKER, { eval: true, workerData: { common: getCommonUrl(), entry: pathToFileURL(entry).href, name } });
-      started.on('message', ({ id, page, error }: WorkerAnswer) => {
+      started.on('message', ({ id, page, error, cookies }: WorkerAnswer) => {
         const { resolve, reject } = pending.get(id)!;
         pending.delete(id);
-        error === undefined ? resolve(page!) : reject(new Error(error));
+        if (error === undefined) {
+          resolve(page!);
+          return;
+        }
+
+        const failure = new Error(error);
+        reject(cookies ? new FailedPage(failure, cookies) : failure);
       });
       started.on('error', error => {
         // The pages waiting report it otherwise

@@ -1,4 +1,4 @@
-import { entries, getTextDirection, isNonEmpty, isRedirectPage, keys, type RenderedPage } from '@xaendar/common';
+import { _keepFailedPageCookies, entries, getTextDirection, isNonEmpty, isRedirectPage, keys, type RenderedPage } from '@xaendar/common';
 import { _assertRequiredInputs, _RESOURCE_STATE_KEY, _stringifyState, _toPropertyName, _updateInput, type CustomElement } from '@xaendar/core';
 import type { Constructor, Dictionary, NoArgsVoidFunction } from '@xaendar/types';
 import type { RenderInputs } from '../../types/render-inputs.type';
@@ -54,7 +54,8 @@ export async function renderInPageLocale<Component extends CustomElement>(compon
 }
 
 /**
- * Renders a page (see {@link renderInPageLocale}) with its runtime, and ends it.
+ * Renders a page (see {@link renderInPageLocale}) with its runtime, and ends it. The cookies one failing had set are kept on
+ * its request, for the page of the failure.
  *
  * @param component - The class of the component.
  * @param inputs - The inputs to set.
@@ -76,6 +77,10 @@ async function renderRequest<Component extends CustomElement>(component: Constru
     page.beforeSend?.();
     page.sent = true;
     return { html: result.html, status: page.status ?? 200, location: page.location, headers: page.headers, title: page.title, lang: page.lang, dir: page.dir, links: addModulePreloads(page.links, runtime.modules), meta: page.meta, jsonLd: page.jsonLd, ...stream && { stream } };
+  } catch (error) {
+    // Who answers the failure sends them (see `createRequestHandler` of `@xaendar/common/node`)
+    page.request && _keepFailedPageCookies(page.request, page.headers);
+    throw error;
   } finally {
     // Else once its last part is sent
     stream || finish();

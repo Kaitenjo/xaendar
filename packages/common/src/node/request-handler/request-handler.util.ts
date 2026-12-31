@@ -4,6 +4,7 @@ import { toSameOriginPath } from '../../utils/url/url.util';
 import { CONTENT_TYPES, decodePath, openBuildFile, readPrerendered, sendBuildFile } from '../build-file/build-file.util';
 import { createDestinationFinder } from '../destination/destination.util';
 import { answerPage, createFailedPage, reportFailedPage } from '../page-answer/page-answer.util';
+import { FailedPage } from '../failed-page/failed-page.model';
 import { createRequestQueue } from '../request-queue/request-queue.util';
 import type { Destination } from '../types/destination.type';
 import type { RequestHandlerOptions } from '../types/request-handler-options.type';
@@ -31,7 +32,7 @@ const PAGE_REQUEST = 'x-xaendar-page';
  * request with its query string, on the origin of any base it is resolved against. The pages are below the `<base href>` of the
  * template ({@link getBasePath}): with `/shop/`, `/shop` answers a redirect to `/shop/` (308) and the page of any other path is a
  * 404. The request of a page the server renders (`httpResource`), which reaches the pages when no API answers its path, gets a
- * 404 too, written on the console: its page would send it again, endlessly. A page failing to render gets `fallback` with a 500.
+ * 404 too, written on the console: its page would send it again, endlessly. A page failing to render gets `fallback` with a 500, and the cookies it had set.
  * A visitor leaving aborts the signal of their request. The requests of a connection are answered one at a time.
  *
  * In a project with `i18n`, `i18n.json` tells where the pages of each language are. With a build for each, the entry of a language
@@ -132,8 +133,9 @@ export async function createRequestHandler({ dist, fallback }: RequestHandlerOpt
         return;
       }
 
-      reportFailedPage(request, error);
-      page = createFailedPage(target, fallback);
+      const failed = error instanceof FailedPage ? error : undefined;
+      reportFailedPage(request, failed ? failed.error : error);
+      page = createFailedPage(target, fallback, failed?.cookies);
     }
 
     answerPage(response, target, page, fallback);

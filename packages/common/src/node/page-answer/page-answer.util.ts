@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
+import { _setCookiesOf } from '../../utils/failed-page/failed-page.util';
 import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate } from '../../utils/rendered-page/rendered-page.util';
 import { getTextDirection } from '../../utils/text-direction/text-direction.util';
 import { toSameOriginPath } from '../../utils/url/url.util';
@@ -36,19 +37,21 @@ export function answerPage(response: ServerResponse, target: PageTarget, page: R
     // The status refused left its reason phrase on the response, and the headers before the refused one, which the 500 would be sent with
     response.statusMessage = '';
     response.getHeaderNames().forEach(name => response.removeHeader(name));
-    sendPage(response, target, createFailedPage(target, fallback));
+    sendPage(response, target, createFailedPage(target, fallback, _setCookiesOf(page.headers)));
   }
 }
 
 /**
- * Gives the page answered when one cannot be: the root component without content, in the language asked for.
+ * Gives the page answered when one cannot be: the root component without content, in the language asked for. The cookies the page
+ * had set are sent all the same, for no cache to keep: an API that renewed the session of the visitor refuses the one before it.
  *
  * @param target - How the page is answered.
  * @param html - The HTML of the root component.
+ * @param cookies - The values of the `Set-Cookie` of the page which failed, if any.
  * @returns The page, a 500.
  */
-export function createFailedPage({ locale }: PageTarget, html: string): RenderedPage {
-  return { html, status: 500, ...(locale && { lang: locale.locale, dir: getTextDirection(locale.locale) }) };
+export function createFailedPage({ locale }: PageTarget, html: string, cookies: readonly string[] = []): RenderedPage {
+  return { html, status: 500, ...(cookies.length && { headers: { 'cache-control': 'no-store', 'set-cookie': [...cookies] } }), ...(locale && { lang: locale.locale, dir: getTextDirection(locale.locale) }) };
 }
 
 /**

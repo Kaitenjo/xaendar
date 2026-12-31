@@ -1,4 +1,4 @@
-import { fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
+import { _readFailedPageCookies, fillPageTemplate, isRedirectPage, type RenderedPage, streamPageTemplate, toPageRequest, toRenderedPage, toSameOriginPath } from '@xaendar/common';
 import { clearComponentMembersCache } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { readFile } from 'node:fs/promises';
@@ -133,6 +133,7 @@ async function renderPage(server: ViteDevServer, entry: string, devOrigin: () =>
     return;
   }
 
+  let pageRequest: Request | undefined;
   try {
     (globalThis as Record<symbol, unknown>)[DEV_SERVER] = await devOrigin() ?? true;
     const url = toSameOriginPath(request.originalUrl ?? request.url!);
@@ -144,7 +145,7 @@ async function renderPage(server: ViteDevServer, entry: string, devOrigin: () =>
       throw new Error(`${entry} does not export render(url): export the function rendering a page on the server`);
     }
 
-    const pageRequest = toPageRequest(url, request.headers, (request.socket as { readonly encrypted?: boolean }).encrypted === true);
+    pageRequest = toPageRequest(url, request.headers, (request.socket as { readonly encrypted?: boolean }).encrypted === true);
     const page = toRenderedPage(await (runtime ? render(url, pageRequest, chooseRequestLocale(runtime, url, request.headers)) : render(url, pageRequest)));
     if (runtime && !runtime.bases) {
       response.setHeader('Vary', 'Cookie, Accept-Language');
@@ -174,6 +175,13 @@ async function renderPage(server: ViteDevServer, entry: string, devOrigin: () =>
     if (error instanceof Error) {
       server.ssrFixStacktrace(error);
     }
+
+    // The session an API renewed before the page failed: the browser would send the one before it again
+    const cookies = pageRequest && _readFailedPageCookies(pageRequest);
+    if (cookies) {
+      response.setHeader('Set-Cookie', cookies);
+    }
+
     next(error);
   }
 }

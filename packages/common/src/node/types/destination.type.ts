@@ -12,7 +12,8 @@ export type RenderLocale = {
 };
 
 /**
- * Renders the page of a URL for the headers of its request, until the signal of a visitor leaving aborts.
+ * Renders the page of a URL for the headers of its request, until the signal of a visitor leaving aborts. It rejects with the
+ * error of the page, in a `FailedPage` when the page had set cookies.
  */
 export type PageRenderer = (url: string, headers: IncomingHttpHeaders, left: AbortSignal, locale?: RenderLocale) => Promise<string | RenderedPage>;
 
