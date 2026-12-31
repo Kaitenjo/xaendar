@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CoreRuntime } from '../../types/runtime.type';
 import { SignalNames } from './signal-names.util';
 
@@ -31,6 +31,14 @@ describe('SignalNames', () => {
     const { proxy, revoke } = Proxy.revocable({}, {});
     revoke();
     expect(() => names.addFieldsOf(proxy)).not.toThrow();
-    names.addFieldsOf(new Float32Array(2));
+  });
+
+  it('does not list the elements of an array, which may be millions', () => {
+    const ownKeys = vi.fn(Reflect.ownKeys);
+    const element = {};
+    names.addFieldsOf(new Proxy([{ node: element }], { ownKeys }));
+    names.addFieldsOf(Object.assign(new Float32Array(2), { extra: { node: element } }));
+    expect(names.get(element)).toBeUndefined();
+    expect(ownKeys).not.toHaveBeenCalled();
   });
 });

@@ -440,6 +440,8 @@ export class Agent {
 
     this._indexed = true;
     queueMicrotask(() => { this._indexed = false; });
+    // Every element gives the providers of the ones above it again
+    const provided = new Set<unknown>();
     for (const element of walkTree(this._core, document.documentElement, this._ids, this._host.element).elements.values()) {
       for (const owner of this._ownersOf(element)) {
         this._names.add(owner.constructor.name, this._core.inspectMembers(owner).map(({ name, value }) => [name, value] as const));
@@ -449,7 +451,12 @@ export class Agent {
         this._core.getEffects(element).forEach(effect => this._owners.set(effect, element));
       }
 
-      this._di?.inspectProviders(element).forEach(({ providers }) => providers.forEach(({ value }) => this._names.addFieldsOf(value)));
+      this._di?.inspectProviders(element).forEach(({ providers }) => providers.forEach(({ value }) => {
+        if (!provided.has(value)) {
+          provided.add(value);
+          this._names.addFieldsOf(value);
+        }
+      }));
     }
 
     return true;

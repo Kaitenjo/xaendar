@@ -415,7 +415,9 @@ describe('Agent', () => {
     expect(last('update')).toBeUndefined();
   });
 
-  it('reads the application once in a task for all the signals nothing names', async () => {
+  it('reads the application, and each value given by the injectors, once in a task for all the signals nothing names', async () => {
+    const ownKeys = vi.fn(Reflect.ownKeys);
+    void provideRoot([{ token: new DIToken<object>('settings'), value: new Proxy({}, { ownKeys }) }]);
     const inspectProviders = vi.fn(di.inspectProviders);
     agent.receive({ type: 'disconnect' });
     agent = new Agent([runtime, { ...di, inspectProviders }], host, hook, mismatches);
@@ -429,6 +431,7 @@ describe('Agent', () => {
     await writeUnnamed();
     expect(last('update')!.update.causes.map(({ name }) => name)).toEqual(['(signal)', '(signal)', '(signal)']);
     expect(inspectProviders.mock.calls.filter(([element]) => element === shell)).toHaveLength(1);
+    expect(ownKeys).toHaveBeenCalledOnce();
 
     await writeUnnamed();
     expect(inspectProviders.mock.calls.filter(([element]) => element === shell)).toHaveLength(2);
