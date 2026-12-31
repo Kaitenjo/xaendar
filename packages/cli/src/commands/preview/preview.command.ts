@@ -1,11 +1,15 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { Command, InvalidArgumentError } from 'commander';
 import { preview } from 'vite';
-import { readBuildPlan, runI18nBuild, toBasePathname } from '../../utils/i18n-build/i18n-build.utils';
+import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
+import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
+import type { XaendarSsrConfig } from '../../types/xaendar-ssr-config.type';
+import { readBuildPlan, runI18nBuild, toBasePathname, toLocaleBase } from '../../utils/i18n-build/i18n-build.utils';
 import { createPlugins } from '../../utils/plugins';
 import { previewLocales } from '../../utils/preview-locales/preview-locales.utils';
 import { previewPages } from '../../utils/preview-pages/preview-pages.utils';
-import { enterApplication, readXaendarConfig } from '../../utils/xaendar-config/xaendar-config.utils';
+import { enterApplication, readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Reads the port given to `--port`.
@@ -24,9 +28,42 @@ function toPort(value: string): number {
 }
 
 /**
+ * Checks that `xd prerender` wrote pages of a project rendered on the server, in one of its languages at least: its
+ * `prerendered.json` is in the build of the server. `xd build` alone leaves the `index.html` with the empty outlet the
+ * server fills, a blank page. Exits the process with code `1` when it wrote none.
+ *
+ * @param ssr - The rendering on the server of the project.
+ * @param plan - The builds of a project with `i18n`, `undefined` for any other.
+ */
+function checkPrerendered(ssr: XaendarSsrConfig, plan: LocaleBuildPlan | RuntimeBuildPlan | undefined): void {
+  const folders = plan && !plan.mode ? plan.builds.map(({ serverOutDir }) => serverOutDir!) : [resolveSsrPaths(ssr).outDir];
+  if (!folders.some(folder => existsSync(join(folder, 'prerendered.json')))) {
+    console.error('✖  The build holds no prerendered page: run xd prerender before xd preview, or npm run serve to render each page on request.');
+    process.exit(1);
+  }
+}
+
+/**
+ * Warns of each root page `xd prerender` did not write, left out of its routes or in a language not prerendered: its
+ * `index.html` still holds the outlet the server fills, so it is served blank, as a static host would.
+ *
+ * @param pages - The path of each root page, one for each language, and its folder.
+ */
+function warnOfBlankPages(pages: readonly (readonly [path: string, folder: string])[]): void {
+  for (const [path, folder] of pages) {
+    const file = join(folder, 'index.html');
+    if (existsSync(file) && readFileSync(file, 'utf-8').includes(SSR_OUTLET)) {
+      console.warn(`⚠  The page of ${path} is not prerendered: it is blank here, as on a static host. Have xd prerender write it, or run npm run serve to render it on request.`);
+    }
+  }
+}
+
+/**
  * The `xd preview` command: serves the build of the browser as a static host does, the files `xd build` and
  * `xd prerender` wrote, to try them before deploying: the page of each route prerendered and the `404.html` for the
- * rest in a project rendered on the server, the root page for every path in any other. A project rendering each request on the server runs its `server.ts` instead (`npm run serve`).
+ * rest in a project rendered on the server, the root page for every path in any other. A project rendering each request
+ * on the server runs its `server.ts` instead (`npm run serve`): without pages prerendered there is nothing to serve, and
+ * the command exits (see {@link checkPrerendered}), warning of a root page left out (see {@link warnOfBlankPages}).
  *
  * A project with an `i18n` section in its `xaendar.json` is served as its `server.ts` does, the folder of each language
  * below its prefix (`/it/`), `/` leading to the language the visitor prefers (see `previewLocales`); as a project without
@@ -45,7 +82,11 @@ export function previewCommand(): Command {
         const read = await readBuildPlan();
         // Every language at the same URLs in one build: the project is served as one without i18n
         const plan = read?.mode && read.url === 'none' ? undefined : read;
-        const ssr = !!readXaendarConfig()?.ssr;
+        const ssr = readXaendarConfig()?.ssr;
+        if (ssr) {
+          checkPrerendered(ssr, read);
+        }
+
         // A project rendered on the server is served as its prerendered pages are: the page of each folder, its
         // 404.html for the rest; any other one as a single page, its index.html for every path. After the plugins,
         // which leave the pages of the first to the server. With i18n the paths of each language are led to its
@@ -59,16 +100,23 @@ export function previewCommand(): Command {
             // The pages as a static host gives them, which the preview alone does not: the one of a route without its
             // slash, the 404.html of the folder for a path without page
             configurePreviewServer: ({ config, middlewares }) => {
+              const outDir = resolve(config.root, config.build.outDir);
+              let rootPages: readonly (readonly [path: string, folder: string])[] = [[toBasePathname(config.base), outDir]];
               if (plan) {
                 const { locales, sourceLocale } = plan;
                 const folders = plan.mode
                   ? { root: plan.clientDir, clientFolder: '', shared: true }
                   : { root: plan.root, clientFolder: relative(join(plan.root, sourceLocale), plan.builds[0].outDir) };
                 middlewares.use(previewLocales({ ...folders, base: toBasePathname(plan.base), locales, sourceLocale, fallback: !ssr }));
+                rootPages = locales.map(locale => [toBasePathname(toLocaleBase(plan.base, locale)), join(folders.root, locale, folders.clientFolder)]);
+              }
+
+              if (ssr) {
+                warnOfBlankPages(rootPages);
               }
 
               if (appType === 'mpa') {
-                middlewares.use(previewPages(resolve(config.root, config.build.outDir), config.base));
+                middlewares.use(previewPages(outDir, config.base));
               }
             }
           }],

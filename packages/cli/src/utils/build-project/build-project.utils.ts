@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import { build, type Rolldown } from 'vite';
 import type { LocaleBuild } from '../../types/locale-build.type';
@@ -68,6 +68,9 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   }
 
   const { entry, outDir } = ssrPaths;
+  // The pages it lists are the ones of an older build, which the build of the browser replaced: a folder not emptied below
+  // would keep it
+  await rm(resolve(outDir, 'prerendered.json'), { force: true });
   // Never watched, whatever the configuration says: the build gives its files. A folder outside of the project is not
   // emptied, as Vite does by default: it may hold more than the build
   const output = await build({

@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { build, resolveConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,6 +6,7 @@ vi.mock('node:fs/promises', () => ({
   readdir: vi.fn(),
   mkdir: vi.fn(),
   readFile: vi.fn(),
+  rm: vi.fn(),
   writeFile: vi.fn()
 }));
 
@@ -183,6 +184,8 @@ describe('buildProject()', () => {
     await buildProject();
 
     expect(build).toHaveBeenLastCalledWith(expect.objectContaining({ build: expect.objectContaining({ outDir: resolve('../dist'), emptyOutDir: false }) }));
+    // The pages prerendered by an older build are gone from the one of the browser
+    expect(rm).toHaveBeenCalledExactlyOnceWith(resolve('../dist/prerendered.json'), { force: true });
   });
 
   it.each(['dist/server', 'dist/client/server', '../dist'])('builds the server into %s, a folder apart from the browser one or inside it', async (outDir) => {

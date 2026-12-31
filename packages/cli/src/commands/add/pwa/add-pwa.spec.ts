@@ -67,6 +67,7 @@ describe('xd add pwa', () => {
     expect(log[0]).toBe('●  package.json now asks for exactly 1.2.3 of every package of Xaendar, so that they change together: xd update moves them.');
     expect(log[1]).toBe(`✔  Service worker and web app manifest added:\n   xaendar.json\n   ${join('public/manifest.webmanifest')}\n   ${join('src/pwa.ts')}\n   ${join('src/bootstrap.ts')}\n   package.json`);
     expect(log[2]).toContain('icon-192.png and icon-512.png, to public');
+    expect(log[3]).toMatch(/The service worker runs in a build: xd build, then xd preview\.$/);
   });
 
   it('writes the offline page of a project rendering on the server', async () => {
@@ -75,6 +76,8 @@ describe('xd add pwa', () => {
     expect(JSON.parse(read('xaendar.json')).pwa).toEqual({ offline: 'offline.html' });
     expect(read('public/offline.html')).toContain('<title>shop: offline</title>');
     expect(read('src/bootstrap.ts')).toContain("import { routes } from './app.routes';\nimport './pwa';\n");
+    // Built alone, it has no page for xd preview to serve
+    expect(log.at(-1)).toMatch(/The service worker runs in a build: xd build, then npm run serve\.$/);
   });
 
   it.each([

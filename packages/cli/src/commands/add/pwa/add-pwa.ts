@@ -60,7 +60,7 @@ export async function addPwa(): Promise<void> {
   }
 
   console.log(`●  Add the icons of the application, icon-192.png and icon-512.png, to ${relative(project.dir, publicFolder)}: browsers offer to install it only with them.`);
-  console.log('●  Tell the user when a new version is ready: @if (updateAvailable()) with a button calling updates.apply(), both from pwa.ts. The service worker runs in a build: xd build, then xd preview.');
+  console.log(`●  Tell the user when a new version is ready: @if (updateAvailable()) with a button calling updates.apply(), both from pwa.ts. The service worker runs in a build: xd build, then ${config.ssr ? 'npm run serve' : 'xd preview'}.`);
 }
 
 /**

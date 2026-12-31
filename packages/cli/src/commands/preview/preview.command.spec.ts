@@ -2,19 +2,24 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { preview } from 'vite';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('vite', () => ({
   preview: vi.fn()
 }));
 
-const { PLUGINS, enterApplication, readXaendarConfig } = vi.hoisted(() => ({ PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }], enterApplication: vi.fn(), readXaendarConfig: vi.fn() }));
+const { PLUGINS, enterApplication, readXaendarConfig, resolveSsrPaths } = vi.hoisted(() => ({
+  PLUGINS: [{ name: 'babel' }, { name: 'xaendar' }],
+  enterApplication: vi.fn(),
+  readXaendarConfig: vi.fn(),
+  resolveSsrPaths: vi.fn()
+}));
 
 vi.mock('../../utils/plugins', () => ({
   createPlugins: () => PLUGINS
 }));
 
-vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({ enterApplication, readXaendarConfig }));
+vi.mock('../../utils/xaendar-config/xaendar-config.utils', () => ({ enterApplication, readXaendarConfig, resolveSsrPaths, SSR_OUTLET: '<!--xd-ssr-->' }));
 
 vi.mock('../../utils/i18n-build/i18n-build.utils', async importOriginal => ({
   ...await importOriginal<typeof import('../../utils/i18n-build/i18n-build.utils')>(),
@@ -32,18 +37,48 @@ function appTypeOf(call: number): unknown {
 }
 
 import type { LocaleBuildPlan } from '../../types/locale-build-plan.type';
+import type { RuntimeBuildPlan } from '../../types/runtime-build-plan.type';
 import { I18nCommandError } from '../../utils/i18n-tools/i18n-tools.utils';
 import { readBuildPlan } from '../../utils/i18n-build/i18n-build.utils';
 import { previewCommand } from './preview.command';
 
 const printUrls = vi.fn();
 
+/**
+ * The builds of the server: `prerendered` holds what `xd prerender` writes, `built` what `xd build` alone does.
+ */
+const servers = mkdtempSync(join(tmpdir(), 'xaendar-preview-server-'));
+const prerendered = join(servers, 'prerendered');
+const built = join(servers, 'built');
+mkdirSync(prerendered);
+mkdirSync(built);
+writeFileSync(join(prerendered, 'prerendered.json'), '{}');
+
+afterAll(() => rmSync(servers, { recursive: true, force: true }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readBuildPlan).mockResolvedValue(undefined);
   readXaendarConfig.mockReturnValue(undefined);
+  resolveSsrPaths.mockReturnValue({ entry: 'src/entry-server', outDir: prerendered });
   vi.mocked(preview).mockResolvedValue({ printUrls } as unknown as Awaited<ReturnType<typeof preview>>);
 });
+
+/**
+ * The plugin of the command given to the last preview.
+ */
+function lastPlugin(): { config: () => unknown, configurePreviewServer: (server: unknown) => void } {
+  return (vi.mocked(preview).mock.lastCall![0]!.plugins as unknown as ReturnType<typeof lastPlugin>[]).at(-1)!;
+}
+
+/**
+ * The middlewares {@link lastPlugin} adds to the server of a preview with the configuration given.
+ */
+function configureServer(config: { readonly root: string, readonly base: string, readonly build: { readonly outDir: string } }): unknown[] {
+  const use = vi.fn();
+  lastPlugin().configurePreviewServer({ config, middlewares: { use } });
+  return use.mock.calls.map(([middleware]) => middleware as unknown);
+}
 
 describe('previewCommand()', () => {
   it('registers the "preview" command', () => {
@@ -67,20 +102,74 @@ describe('previewCommand()', () => {
   });
 
   it('gives the pages of such a project as a static host does, and adds nothing to any other', async () => {
-    const configure = (call: number): unknown[] => {
-      const plugin = (vi.mocked(preview).mock.calls[call][0]!.plugins as { configurePreviewServer?: (server: unknown) => void }[]).at(-1)!;
-      const use = vi.fn();
-      plugin.configurePreviewServer!({ config: { root: '/project', base: '/', build: { outDir: 'dist/client' } }, middlewares: { use } });
-      return use.mock.calls.map(([middleware]) => middleware as unknown);
-    };
-
     readXaendarConfig.mockReturnValue(undefined);
     await previewCommand().parseAsync([], { from: 'user' });
-    expect(configure(0)).toEqual([]);
+    expect(configureServer({ root: '/project', base: '/', build: { outDir: 'dist/client' } })).toEqual([]);
 
     readXaendarConfig.mockReturnValue({ ssr: { entry: 'src/entry-server' } });
     await previewCommand().parseAsync([], { from: 'user' });
-    expect(configure(1)).toEqual([expect.any(Function)]);
+    expect(configureServer({ root: '/project', base: '/', build: { outDir: 'dist/client' } })).toEqual([expect.any(Function)]);
+  });
+
+  describe('of a project rendered on the server that xd prerender wrote no page of', () => {
+    const MESSAGE = '✖  The build holds no prerendered page: run xd prerender before xd preview, or npm run serve to render each page on request.';
+
+    beforeEach(() => {
+      readXaendarConfig.mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+      resolveSsrPaths.mockReturnValue({ entry: 'src/entry-server', outDir: built });
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    /**
+     * The plan of a project with a build for each language, whose builds of the server are in the folders given.
+     */
+    function planOf(folders: Readonly<Record<string, string>>): LocaleBuildPlan {
+      const builds = Object.entries(folders).map(([locale, serverOutDir]) => ({ locale, outDir: join(servers, locale, 'client'), serverOutDir }));
+      return { root: servers, base: '/app/', sourceLocale: 'en', locales: Object.keys(folders), builds } as unknown as LocaleBuildPlan;
+    }
+
+    it.each([
+      ['without i18n', undefined],
+      ['with a build holding every language', { mode: 'runtime', url: 'none' } as unknown as RuntimeBuildPlan],
+      ['with a build for each language', planOf({ en: built, it: built })]
+    ])('asks for xd prerender instead of serving the empty template, %s', async (_name, plan) => {
+      vi.mocked(readBuildPlan).mockResolvedValue(plan);
+
+      await expect(previewCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(MESSAGE);
+      expect(process.exit).toHaveBeenCalledExactlyOnceWith(1);
+      expect(preview).not.toHaveBeenCalled();
+    });
+
+    it('serves the languages prerendered, and the pages of a project prerendering some, warning of the root pages left blank', async () => {
+      const warningOf = (path: string): string => `⚠  The page of ${path} is not prerendered: it is blank here, as on a static host. Have xd prerender write it, or run npm run serve to render it on request.`;
+      for (const [locale, page] of [['en', '<body><!--xd-ssr--></body>'], ['it', '<body><app-root></app-root></body>']]) {
+        mkdirSync(join(servers, locale, 'client'), { recursive: true });
+        writeFileSync(join(servers, locale, 'client', 'index.html'), page);
+      }
+
+      vi.mocked(readBuildPlan).mockResolvedValue(planOf({ en: built, it: prerendered, fr: built }));
+      await previewCommand().parseAsync([], { from: 'user' });
+      configureServer({ root: servers, base: '/app/', build: { outDir: '.' } });
+      expect(console.warn).toHaveBeenCalledExactlyOnceWith(warningOf('/app/en/'));
+
+      vi.mocked(readBuildPlan).mockResolvedValue(undefined);
+      resolveSsrPaths.mockReturnValue({ entry: 'src/entry-server', outDir: prerendered });
+      await previewCommand().parseAsync([], { from: 'user' });
+      configureServer({ root: servers, base: '/', build: { outDir: 'en/client' } });
+      expect(console.warn).toHaveBeenLastCalledWith(warningOf('/'));
+      configureServer({ root: servers, base: '/', build: { outDir: 'it/client' } });
+      expect(console.warn).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('listens on the port given, and on no other', async () => {
@@ -104,17 +193,15 @@ describe('previewCommand()', () => {
       base: 'https://cdn.example.com/app/',
       sourceLocale: 'en',
       locales: ['en', 'it'],
-      builds: [{ locale: 'en', base: '/app/en/', outDir: '/project/dist/en/client' }]
+      builds: [{ locale: 'en', base: '/app/en/', outDir: '/project/dist/en/client', serverOutDir: prerendered }]
     } as unknown as LocaleBuildPlan;
 
     /**
      * The middlewares the plugin adds to the server of the preview, and the folder it serves.
      */
     function configure(): { middlewares: unknown[], config: unknown } {
-      const plugin = (vi.mocked(preview).mock.calls[0][0]!.plugins as unknown as { config: () => unknown, configurePreviewServer: (server: unknown) => void }[]).at(-1)!;
-      const use = vi.fn();
-      plugin.configurePreviewServer({ config: { root: '/project/src', base: '/app/', build: { outDir: '/project/dist' } }, middlewares: { use } });
-      return { middlewares: use.mock.calls.map(([middleware]) => middleware as unknown), config: plugin.config() };
+      const middlewares = configureServer({ root: '/project/src', base: '/app/', build: { outDir: '/project/dist' } });
+      return { middlewares, config: lastPlugin().config() };
     }
 
     it('serves the folder holding the languages, each below its prefix, then the pages of a project rendered on the server', async () => {

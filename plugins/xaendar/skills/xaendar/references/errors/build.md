@@ -886,6 +886,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** Another program, often another xd start or xd preview, listens on the port of xd preview --port, or on the one of a vite.config.ts with strictPort.
 - **Fix:** Stop that program, or give another port. Without strictPort xd start takes the next free one.
 
+### `✖  The build holds no prerendered page: run xd prerender before xd preview, or npm run serve to render each page on request.`
+
+- **Cause:** xd preview in a project with ssr after xd build alone, whose index.html is the empty template the server fills: it would be served as a blank page.
+- **Fix:** Run xd prerender, which builds the project and writes its pages, then xd preview; for the pages rendered on request, run npm run serve after xd build.
+
 ### `✖  vite.config.ts: ReferenceError: prot is not defined`
 
 - **Cause:** The code of the Vite configuration of the project, or of a plugin written in it, threw the error the message gives.

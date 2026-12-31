@@ -2195,6 +2195,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: '✖  The build holds no prerendered page: run xd prerender before xd preview, or npm run serve to render each page on request.',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  vite.config.ts: ReferenceError: prot is not defined',
     page: 'tools/cli'
   },
