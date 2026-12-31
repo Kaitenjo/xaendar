@@ -3268,7 +3268,7 @@
       "security": {
         "eyebrow": "Reference",
         "title": "Security manifesto",
-        "lead": "We treat security as something to attack, not something to declare. Before Xaendar 1.6.0 we spent two rounds trying to break it. This page says what we tried, what we found and fixed, and what we have not tried.",
+        "lead": "We treat security as something to attack, not something to declare. Before Xaendar 1.6.0 we spent three rounds trying to break it. This page says what we tried, what we found and fixed, and what we have not tried.",
         "scope": "It covers version 1.6.0. The project tested itself: this is no audit by a third party, and no list of attacks proves that a weakness does not exist. The full list is in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>; to use the protections in an application, see <a href=\"/en/components/security\">Security and CSP</a>.",
         "principles": {
           "title": "What we hold ourselves to",
@@ -3439,7 +3439,7 @@
         },
         "fixed": {
           "title": "What we found, and fixed",
-          "p1": "The two rounds found 18 weaknesses. All of them were fixed before 1.6.0. These are the 9 of high and medium severity:",
+          "p1": "The three rounds found 36 weaknesses. All of them were fixed before 1.6.0. These are the 14 of high and medium severity:",
           "th1": "Severity",
           "th2": "Weakness",
           "th3": "In 1.6.0",
@@ -3513,13 +3513,13 @@
             "weakness": "A value could become the URL of an SVG animation or of a <code>&lt;meta&gt;</code> refresh written in two conditions",
             "now": "The build refuses it"
           },
-          "p2": "The other 9, of low severity, are in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
+          "p2": "The other 22, of low severity, are in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
         },
         "untested": {
           "title": "What we have not tested",
-          "browsers": "Firefox, Safari, Windows and macOS: the attacks ran in Chromium on Linux.",
-          "editor": "A real session of VS Code, or of the browser extension of the devtools.",
-          "wrappers": "The Angular and Vue wrappers, which were only read.",
+          "browsers": "Safari itself, macOS and Windows itself. The attacks on the browser also ran once in Firefox and in WebKitGTK, the engine of Safari, and the ones on the tools with Node for Windows under Wine.",
+          "editor": "VS Code on the desktop. The extension was attacked in a real session of VSCodium in a browser, and the one of the devtools in Chromium.",
+          "wrappers": "The wrappers for Angular, Vue and React inside Nuxt, Next.js and the live server of Angular.",
           "hours": "Sessions lasting hours."
         },
         "yours": {
@@ -3538,8 +3538,8 @@
         },
         "again": {
           "title": "Run the attacks yourself",
-          "p1": "43 attacks are a suite of the repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. It builds an application with the packages, attacks its server, its pages in Chromium and the tools, and runs on every pull request:",
-          "p2": "It uses fewer random inputs than the numbers above, to end in a few minutes: <code>--rounds</code> gives it more, <code>--seed</code> gives it others. To check the suite itself, we took 31 protections out of a copy of the packages and of the server they generate: 29 made an attack get through, and a second protection still stopped the other two."
+          "p1": "63 attacks are a suite of the repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. It builds an application with the packages, attacks its server, its pages in Chromium and the tools, and runs on every pull request:",
+          "p2": "It uses fewer random inputs than the numbers above, to end in a few minutes: <code>--rounds</code> gives it more, <code>--seed</code> gives it others. To check the suite itself, we took more than 120 protections out of copies of the packages and of the server they generate: each time an attack got through, or a second protection still stopped it."
         }
       },
       "templateSyntax": {

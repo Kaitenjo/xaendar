@@ -3268,7 +3268,7 @@
       "security": {
         "eyebrow": "Riferimento",
         "title": "Manifesto della sicurezza",
-        "lead": "Trattiamo la sicurezza come qualcosa da attaccare, non da dichiarare. Prima di Xaendar 1.6.0 abbiamo dedicato due giri di prove a cercare di romperlo. Questa pagina dice cosa abbiamo provato, cosa abbiamo trovato e corretto, e cosa non abbiamo provato.",
+        "lead": "Trattiamo la sicurezza come qualcosa da attaccare, non da dichiarare. Prima di Xaendar 1.6.0 abbiamo dedicato tre giri di prove a cercare di romperlo. Questa pagina dice cosa abbiamo provato, cosa abbiamo trovato e corretto, e cosa non abbiamo provato.",
         "scope": "Riguarda la versione 1.6.0. Il progetto si è messo alla prova da solo: non è una verifica di terzi, e nessun elenco di attacchi dimostra che una falla non esista. L’elenco completo è in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>; per usare le protezioni in un’applicazione, vedi <a href=\"/it/components/security\">Sicurezza e CSP</a>.",
         "principles": {
           "title": "Cosa pretendiamo da noi stessi",
@@ -3439,7 +3439,7 @@
         },
         "fixed": {
           "title": "Cosa abbiamo trovato, e corretto",
-          "p1": "I due giri hanno trovato 18 falle. Sono state corrette tutte prima della 1.6.0. Queste sono le 9 di gravità alta e media:",
+          "p1": "I tre giri hanno trovato 36 falle. Sono state corrette tutte prima della 1.6.0. Queste sono le 14 di gravità alta e media:",
           "th1": "Gravità",
           "th2": "Falla",
           "th3": "Nella 1.6.0",
@@ -3513,13 +3513,13 @@
             "weakness": "Un valore poteva diventare l’URL di un’animazione SVG o del refresh di un <code>&lt;meta&gt;</code> scritti in due condizioni",
             "now": "La build lo rifiuta"
           },
-          "p2": "Le altre 9, di gravità bassa, sono in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
+          "p2": "Le altre 22, di gravità bassa, sono in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
         },
         "untested": {
           "title": "Cosa non abbiamo provato",
-          "browsers": "Firefox, Safari, Windows e macOS: gli attacchi sono stati eseguiti in Chromium su Linux.",
-          "editor": "Una sessione reale di VS Code, o dell’estensione del browser dei devtools.",
-          "wrappers": "I wrapper per Angular e Vue, di cui è stato solo letto il codice.",
+          "browsers": "Safari vero, macOS e un Windows vero. Gli attacchi nel browser sono stati eseguiti una volta anche in Firefox e in WebKitGTK, il motore di Safari, e quelli agli strumenti con Node per Windows sotto Wine.",
+          "editor": "VS Code sul desktop. L’estensione è stata attaccata in una sessione reale di VSCodium in un browser, e quella dei devtools in Chromium.",
+          "wrappers": "I wrapper per Angular, Vue e React dentro Nuxt, Next.js e il server di sviluppo di Angular.",
           "hours": "Sessioni di molte ore."
         },
         "yours": {
@@ -3538,8 +3538,8 @@
         },
         "again": {
           "title": "Rifai gli attacchi",
-          "p1": "43 attacchi sono una suite del repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. Crea un’applicazione con i pacchetti, ne attacca il server, le pagine in Chromium e gli strumenti, e gira a ogni pull request:",
-          "p2": "Usa meno input casuali dei numeri qui sopra, per finire in pochi minuti: <code>--rounds</code> gliene dà di più, <code>--seed</code> gliene dà altri. Per verificare la suite stessa abbiamo tolto 31 protezioni da una copia dei pacchetti e del server che generano: in 29 casi un attacco è passato, negli altri due una seconda protezione lo ha fermato comunque."
+          "p1": "63 attacchi sono una suite del repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. Crea un’applicazione con i pacchetti, ne attacca il server, le pagine in Chromium e gli strumenti, e gira a ogni pull request:",
+          "p2": "Usa meno input casuali dei numeri qui sopra, per finire in pochi minuti: <code>--rounds</code> gliene dà di più, <code>--seed</code> gliene dà altri. Per verificare la suite stessa abbiamo tolto più di 120 protezioni da copie dei pacchetti e del server che generano: ogni volta un attacco è passato, o una seconda protezione lo ha fermato comunque."
         }
       },
       "templateSyntax": {

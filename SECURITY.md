@@ -1,6 +1,6 @@
 # Security
 
-Xaendar takes security as a property to be attacked, not to be declared. Before version 1.6.0, on 25 and 26 December 2026, we spent two rounds trying to break our own packages: the browser runtime, the server rendering, the compiler, the CLI, the editor and the way the packages are published. This page says what we tried, what held, what did not, and what we have not tried.
+Xaendar takes security as a property to be attacked, not to be declared. Before version 1.6.0, from 25 to 31 December 2026, we spent three rounds trying to break our own packages: the browser runtime, the server rendering, the compiler, the CLI, the editor and the way the packages are published. This page says what we tried, what held, what did not, and what we have not tried.
 
 **What it covers.** Version 1.6.0. The attacks ran on its code before the release, and all the weaknesses below were fixed in it.
 
@@ -24,7 +24,7 @@ Report it privately with [GitHub's form](https://github.com/Kaitenjo/xaendar/sec
 
 ### In the browser
 
-Run in Chromium, on applications built for production.
+Run in Chromium, on applications built for production, and once in Firefox and in WebKitGTK.
 
 | Attack | How | Result |
 | --- | --- | --- |
@@ -54,7 +54,7 @@ Run against the `server.ts` that `xd new --ssr` generates.
 
 | Attack | How | Result |
 | --- | --- | --- |
-| Open redirects and header injection | 35 variants over the two rounds: `//`, `/\`, encoded slashes, line breaks, `javascript:` | None left the site, no header was injected |
+| Open redirects and header injection | 35 variants: `//`, `/\`, encoded slashes, line breaks, `javascript:` | None left the site, no header was injected |
 | Bypassing a guard | 20 shapes of a protected URL, a nested route whose parameter has the name of the guarded one, a nested guard that fails | None reached the page, or had its data loaded |
 | Reading files | Encoded `../`, `%5c`, null bytes and `__proto__` on the static files | Nothing exposed |
 | Mixing two users | 600 interleaved requests with different cookies, 200 in four languages | Each received its own data only, in its own language |
@@ -102,11 +102,11 @@ Run against the `server.ts` that `xd new --ssr` generates.
 
 ### Checked by reading the code only
 
-These look sound, but no attack was run: messages between the page and the devtools, the browser extension, the scope of the service worker, unknown component inputs, and forged trusted values.
+These look sound, but no attack was run: the scope of the service worker, unknown component inputs, and forged trusted values.
 
 ## What did not hold, and was fixed
 
-We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were serious.
+We found 36 weaknesses. None is in 1.6.0: all were fixed before it. Three were serious, one of them only while developing.
 
 | Severity | Weakness | Now |
 | --- | --- | --- |
@@ -149,10 +149,11 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 
 ## What we did not test
 
-- Firefox, Safari, Windows and macOS.
-- A real session of VS Code, or of the browser extension.
-- The Angular and Vue wrappers, which were only read.
-- Sessions lasting hours.
+- **Safari on a Mac or an iPhone, and macOS.** The attacks of the browser also ran once in Firefox 162 and in WebKitGTK 2.52 and 2.54, made of the engine of Safari, and held there too: what only Chromium refuses is said in its row. Every pull request runs them in Chromium alone.
+- **Windows itself.** The generated server, the development server, the builds and the CLI were attacked with Node for Windows under Wine, which has neither the alternate streams nor the short names of NTFS. npm and the server of the editor did not run there.
+- **VS Code on the desktop, and Claude Code itself.** The extension was attacked in a real session of VSCodium opened in a browser, the server of the plugin with a client of ours, and the extension of the devtools in Chromium, not in Firefox.
+- **The wrappers of a library in Nuxt, in Next.js and on the live server of Angular.**
+- **Sessions lasting hours.**
 
 ## What stays with the application
 
@@ -173,7 +174,7 @@ No framework can decide these for you:
 
 Two suites run on every pull request.
 
-**The attacks themselves**, in [`attacks/`](attacks/README.md): 43 of them, run against the packages as they are published, on an application created with `xd new --ssr` and built for production. Anybody can run them again:
+**The attacks themselves**, in [`attacks/`](attacks/README.md): 63 of them, run against the packages as they are published, on an application created with `xd new --ssr` and built for production. Anybody can run them again:
 
 ```bash
 npm ci --ignore-scripts
@@ -182,13 +183,13 @@ npm run build:schematics && npm run build:projects
 npm run test:attacks
 ```
 
-- Each attack first checks that its way in is open, so that it cannot pass by attacking nothing. To check the suite itself we took 31 protections out of a copy of the packages and of the generated server: 29 made an attack get through, and without the other two a second protection still stopped it. Not every attack was checked this way.
+- Each attack first checks that its way in is open, so that it cannot pass by attacking nothing. To check the suite itself we took more than 120 protections out of copies of the packages and of the generated server: each time an attack got through, or a second protection still stopped it. Not every attack was checked this way.
 - It uses fewer random inputs than the rounds in the tables, to end in a few minutes. `--rounds` and `--seed` give it more, and others.
 - A few attacks of the tables were run by hand only: Storybook's development server, the search for secrets in the Git history, the components of a library in Angular, Vue and React, what only Windows has and a folder nobody trusted in VS Code.
 
-It paid for itself at once: while we wrote it, it found a case the two rounds had missed. A visitor leaving within a few milliseconds, while the server still looked for the page among its files, had the page rendered for nobody. It is fixed, and the attack now leaves that way too.
+It paid for itself at once: while we wrote it, it found a case the first two rounds had missed. A visitor leaving within a few milliseconds, while the server still looked for the page among its files, had the page rendered for nobody. It is fixed, and the attack now leaves that way too.
 
-**The tests of the packages**: more than 13,000, with every line and branch covered, including the ones written for the weaknesses above. Some places to start from:
+**The tests of the packages**: more than 16,000, with every line and branch covered, including the ones written for the weaknesses above. Some places to start from:
 
 - URLs and HTML: [`url-sanitizer`](packages/directives/src/utils/url-sanitizer/url-sanitizer.utils.spec.ts), [`html-sanitizer`](packages/directives/src/utils/html-sanitizer/html-sanitizer.utils.spec.ts), [`security`](packages/internals/src/utils/security/security.util.spec.ts)
 - Escaping on the server: [`escape`](packages/ssr/src/utils/escape/escape.util.spec.ts)
