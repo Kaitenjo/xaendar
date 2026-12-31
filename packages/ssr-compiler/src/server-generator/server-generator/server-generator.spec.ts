@@ -1,9 +1,8 @@
-import { ASTNodeType, parseTemplate, TemplateError, type ASTNode, type ComponentMetadata, type ContextCache, type DirectiveMetadata, type SymbolImport } from '@xaendar/compiler';
-import { describe, expect, it } from 'vitest';
-import { ServerGenerator } from './server-generator';
+import { ASTNodeType, createRegistry, parseTemplate, TemplateError, type ASTNode, type ComponentMetadata, type ContextCache, type DirectiveMetadata, type SymbolImport } from '@xaendar/compiler';
 import { compileWith, fakeExtension } from '@xaendar/compiler/testing';
-import { createRegistry } from '@xaendar/compiler';
+import { describe, expect, it } from 'vitest';
 import { compileServer } from '../../compile-server/compile-server';
+import { ServerGenerator } from './server-generator';
 
 const cache = {} as ContextCache;
 
@@ -29,7 +28,7 @@ describe('ServerGenerator', () => {
   it('writes the imports of the runtime helpers, then render creating the root context and writing the template', () => {
     expect(generate('<p>{ title() }</p>', ['title'])).toBe([
       'import { _checkLinkUrl, _checkMediaUrl, _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
-      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrAwait, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrHydrate, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';',
+      'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrAwait, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrHydrate, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTokens, _ssrTry } from \'@xaendar/ssr\';',
       'const _layout0 = { size: 5, nodes: 5 };',
       'function render(out) {',
       '  const context = _scope(null, _layout0, undefined, this);',
@@ -54,28 +53,23 @@ describe('ServerGenerator', () => {
       '  ]',
       '};',
       'const x_map0$client = {"island":true,"hydrate":"idle"};',
-      'const x_card2$element = { tagName: \'x-card\' };',
       'const if1__x_map0$element = { tagName: \'x-map\' };',
       'const if1__x_map0$client = {"island":true,"hydrate":"idle"};',
+      'const x_card2$element = { tagName: \'x-card\' };',
       'function render(out) {',
       '  const context = _scope(null, _layout0, undefined, this);',
       '  _ssrClientComponent(out, context, x_map0$element, x_map0$client);',
       '  out.push(\'</x-map>\');',
       '  if (globalThis.open) {',
       '    out.push(\'<!--xd-if:0-->\');',
-      '    if1.call(this, out, context);',
+      '    _ssrClientComponent(out, context, if1__x_map0$element, if1__x_map0$client);',
+      '    out.push(\'</x-map>\');',
       '  } else {',
       '    out.push(\'<!--xd-if-->\');',
       '  }',
       '  out.push(\'<!--/xd-if-->\');',
       '  _ssrComponent(out, context, x_card2$element);',
       '  out.push(\'</x-card>\');',
-      '}',
-      '',
-      'function if1(out, parentContext) {',
-      '  const context = _scope(parentContext, _layout0);',
-      '  _ssrClientComponent(out, context, if1__x_map0$element, if1__x_map0$client);',
-      '  out.push(\'</x-map>\');',
       '}',
       '',
       'function x_map0$centre(context) {',
@@ -121,7 +115,7 @@ describe('ServerGenerator', () => {
     const source = '<button (click)="a()"></button>@if (open) { <i (click)="b()" (focus)="c()"></i> }<p @if (on) { (keydown)="d()" }></p>';
     const code = new ServerGenerator(source, parseTemplate(source), cache).generate([], []);
 
-    expect(code).toContain('render.events = ["click","keydown","focus"];');
+    expect(code).toContain('render.events = ["click","focus","keydown"];');
   });
 
   it('writes the event of a key event for the event contract', () => {
@@ -138,7 +132,7 @@ describe('ServerGenerator', () => {
   });
 
   it('marks what listens to submit, as HTML or through the runtime', () => {
-    const source = '<form (submit)="a()"></form><form class.on="{on}" (submit)="b()"></form><form></form>';
+    const source = '<form (submit)="a()"></form><form style.top="{ top }" (submit)="b()"></form><form></form>';
     const code = new ServerGenerator(source, parseTemplate(source), cache).generate([], []);
 
     expect(code).toContain('<form data-xd-submit="">');
@@ -158,7 +152,7 @@ describe('ServerGenerator', () => {
     const source = '<x-tabs><x-tab></x-tab>@if (open) { <x-tab></x-tab> }</x-tabs><x-map><x-tab></x-tab></x-map><x-card>text { label }</x-card>';
     const metadata = { type: 'component', selector: 'x-map', clientOnly: {}, properties: new Map() } as unknown as ComponentMetadata;
     const code = new ServerGenerator(source, parseTemplate(source), cache).generate([], [], [], [], new Set(['x-tabs']), [metadata]);
-    const render = code.slice(code.indexOf('function render'), code.indexOf('\n}\n') + 2).split('\n');
+    const render = code.slice(code.indexOf('function render'), code.indexOf('\n}', code.indexOf('function render')) + 2).split('\n');
 
     expect(render).toEqual([
       'function render(out) {',
@@ -168,7 +162,8 @@ describe('ServerGenerator', () => {
       '  out.push(\'</x-tab>\');',
       '  if (globalThis.open) {',
       '    out.push(\'<!--xd-if:0-->\');',
-      '    x_tabs0__if1.call(this, out, context);',
+      '    _ssrComponent(out, context, x_tabs0__if1__x_tab0$element);',
+      '    out.push(\'</x-tab>\');',
       '  } else {',
       '    out.push(\'<!--xd-if-->\');',
       '  }',
@@ -279,15 +274,13 @@ describe('ServerGenerator', () => {
         '  _iterationVariables(context, items, index, ul0__for0Variables);',
         '  out.push(\'<li>\');',
         '  if (_read(context, 0, 5)) {',
-        '    out.push(\'<!--xd-if:0-->\');',
-        '    ul0__for0__li0__if0.call(this, out, context);',
+        '    out.push(\'<!--xd-if:0--> r \');',
         '  } else {',
         '    out.push(\'<!--xd-if-->\');',
         '  }',
         '  out.push(\'</li>\');',
         '  if (_read(context, 0, 5)) {',
-        '    out.push(\'<!--xd-if:0-->\');',
-        '    ul0__for0__if1.call(this, out, context);',
+        '    out.push(\'<!--xd-if:0--> i \');',
         '  } else {',
         '    out.push(\'<!--xd-if-->\');',
         '  }',

@@ -1,5 +1,6 @@
 import { indent } from '@xaendar/common';
-import { GeneratorContext, toStringLiteral, type ASTNode, type ResolveExpressionOptions } from '@xaendar/compiler';
+import { ASTNodeType, GeneratorContext, isStructuralElement, toStringLiteral, type ASTNode, type ResolveExpressionOptions } from '@xaendar/compiler';
+import type { GenerateChildren } from '../../types/generate-children.type';
 import type { ServerCodePiece } from '../../types/server-code-piece.type';
 import type { ServerFunctionToProcess } from '../../types/server-function-to-process.type';
 import type { ServerParent } from '../../types/server-parent.type';
@@ -55,8 +56,39 @@ export function toArrayLiteral(lines: string[]): string[] {
 }
 
 /**
- * Describes the function rendering a block of a control flow, `@if` and `@switch`: a scope of its own, whose nodes are
- * rendered where the control flow is.
+ * Writes the code rendering a branch of an `@if` or of a `@switch`: its marker, then its content, in place when it
+ * declares no name, else through a function of its own, a scope of the runtime (see {@link toBlockFunction}). The nodes
+ * have the same names in both.
+ *
+ * @param marker - The comment opening the branch.
+ * @param node - The node of the branch.
+ * @param key - The name of the branch, the one of its function.
+ * @param parent - Where the control flow is rendered.
+ * @param generatorContext - The generator context of the control flow.
+ * @param generateChildren - Generates the code of the content rendered in place.
+ * @param functionsToProcess - Collects the functions the code calls.
+ * @param last - Whether the control flow is the last node of its parent: its content ends where the parent does.
+ * @returns The lines of code.
+ */
+export function writeBranch(marker: string, node: Extract<ASTNode, { children: ASTNode[] }>, key: string, parent: ServerParent, generatorContext: GeneratorContext, generateChildren: GenerateChildren, functionsToProcess: Map<string, ServerFunctionToProcess>, last: boolean): string[] {
+  if (declaresNames(node.children)) {
+    functionsToProcess.set(key, toBlockFunction(node, key, parent, generatorContext, last));
+    return [`out.push(${toStringLiteral(marker)});`, `${key}.call(this, out, context);`];
+  }
+
+  const content = generateChildren(node.children, { id: key, tag: parent.tag, end: last }, new GeneratorContext(generatorContext, undefined, 'declarations'));
+  if (content.functionsToProcess) {
+    for (const [name, fn] of content.functionsToProcess) {
+      functionsToProcess.set(name, fn);
+    }
+  }
+
+  return toStatements([{ html: marker }, ...content.pieces]);
+}
+
+/**
+ * Describes the function rendering a block of a control flow: a scope of its own, whose nodes are rendered where the
+ * control flow is.
  *
  * @param node - The node of the block.
  * @param key - The name of the function.
@@ -70,6 +102,31 @@ export function toBlockFunction(node: Extract<ASTNode, { children: ASTNode[] }>,
     fn: { node, context: new GeneratorContext(generatorContext), parent: { id: key, tag: parent.tag, end: last } },
     args: ['out', 'parentContext']
   };
+}
+
+/**
+ * Tells whether nodes declare a name in the scope they are rendered in, which must be one of the runtime: a `@let`, a
+ * template, an element ref, the ones of the elements they hold included, or a node of an extension, which may declare one.
+ *
+ * @param nodes - The nodes.
+ * @returns `true` when one of them does.
+ */
+function declaresNames(nodes: readonly ASTNode[]): boolean {
+  return nodes.some(node => {
+    switch (node.type) {
+      case ASTNodeType.Let:
+      case ASTNodeType.Template:
+      case ASTNodeType.Extension:
+        return true;
+
+      case ASTNodeType.Element:
+        // The content of an element a structural directive is applied to is a scope of its own
+        return !!node.ref || (!isStructuralElement(node) && declaresNames(node.children));
+
+      default:
+        return false;
+    }
+  });
 }
 
 /**

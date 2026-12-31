@@ -42,7 +42,7 @@ describe('generateServerElement', () => {
   });
 
   it('writes the tag name of an element rendered by the runtime as it is, between quotes', () => {
-    const { constants } = generate('<p=x class.a="{ on() }">t</p=x>');
+    const { constants } = generate('<p=x style.top="{ on() }">t</p=x>');
 
     expect(constants.some(constant => constant.includes('tagName: \'p=x\''))).toBe(true);
   });
@@ -131,11 +131,9 @@ describe('generateServerElement', () => {
     expect(constants[0]).toContain('{ name: \'style\', keys: [\'--accent\'], values: [div0$style___accent], setter: _setExpressionStyling }');
   });
 
-  it.each(['class', 'part'])('writes a %s bound to an expression alone through _ssrStartTag, the styling setter reading its value as the client does', name => {
-    const { code, constants } = generate(`<p ${name}="{ on() }">t</p>`);
-
-    expect(code).toEqual(['_ssrStartTag(out, context, p0$element);', 'out.push(\'{children of p0}</p>\');']);
-    expect(constants).toEqual([`const p0$element = { tagName: 'p', attributes: [{ name: '${name}', string: p0$${name}, setter: _setExpressionStyling }] };`]);
+  it.each(['class', 'part'])('writes a %s bound to an expression through _ssrTokens, which reads its value as the client does, before the other attributes', name => {
+    expect(generate(`<p title="t" ${name}="{ on() }">t</p>`).code).toEqual([`out.push('<p' + _ssrTokens('${name}', this.on()) + ' title="t">{children of p0}</p>');`]);
+    expect(generate(`<p ${name}.b="{ on() }" ${name}="{ mode() }"></p>`)).toMatchObject({ code: [`out.push('<p' + _ssrTokens('${name}', this.mode(), ['b'], [this.on()]) + '></p>');`], constants: [], functions: [] });
   });
 
   it.each(['class', 'part'])('writes a static %s alone as HTML', name => {
@@ -228,7 +226,7 @@ describe('generateServerElement', () => {
     };
 
     expect(generate('<button is="sl-copy" type="button"></button>', foreign()).code).toEqual(['out.push(\'<button is="sl-copy" type="button"></button>\');']);
-    expect(generate('<button is="sl-copy" class.on="{ on() }"></button>', foreign()).constants.at(-1)).toContain('tagName: \'button\',\n  is: \'sl-copy\',');
+    expect(generate('<button is="sl-copy" style.top="{ on() }"></button>', foreign()).constants.at(-1)).toContain('tagName: \'button\',\n  is: \'sl-copy\',');
   });
 
   it('writes a custom element of another library through _ssrForeignElement, which may render its content, telling it the children the template gives it', () => {
@@ -247,26 +245,24 @@ describe('generateServerElement', () => {
     expect(filled.constants.at(-1)).toContain('children: true');
   });
 
-  it('writes the start tag of an element toggling classes through _ssrStartTag, the class string and the classes in one descriptor', () => {
-    const { code, constants, functions } = generate('<div class="a" class.is-on="{ on() }"></div>');
+  it.each(['class', 'part'])('writes the %s of an element toggling tokens as a text computed in place after its static ones', name => {
+    expect(generate(`<p ${name}=" a  b a " ${name}.is-on="{ on() }" ${name}.c="{ other }"></p>`)).toMatchObject({
+      code: [`out.push('<p ${name}="a b' + ((this.on()) ? ' is-on' : '') + ((this.other) ? ' c' : '') + '"></p>');`],
+      constants: [],
+      functions: []
+    });
+    expect(generate(`<p ${name}.c="{ on() }"></p>`).code).toEqual([`out.push('<p' + ((this.on()) ? ' ${name}="c"' : '') + '></p>');`]);
+    expect(generate(`<p ${name}="" ${name}.c="{ on() }"></p>`).code).toEqual([`out.push('<p' + ((this.on()) ? ' ${name}="c"' : '') + '></p>');`]);
+  });
 
-    expect(code).toEqual(['_ssrStartTag(out, context, div0$element);', 'out.push(\'</div>\');']);
-    expect(constants).toEqual([[
-      'const div0$element = {',
-      '  tagName: \'div\',',
-      '  attributes: [',
-      '    {',
-      '      name: \'class\',',
-      '      text: \'a\',',
-      '      statics: [\'a\', true],',
-      '      keys: [\'is-on\'],',
-      '      values: [div0$class_is_on],',
-      '      setter: _setExpressionStyling',
-      '    }',
-      '  ]',
-      '};'
-    ].join('\n')]);
-    expect(functions).toEqual([expressionFunction('div0$class_is_on', 'this.on()')]);
+  it('writes through _ssrTokens the tokens the attribute depends on together: a static one toggled too, several toggled alone', () => {
+    expect(generate('<p class="a b" class.a="{ on() }"></p>').code).toEqual(['out.push(\'<p\' + _ssrTokens(\'class\', \'a b\', [\'a\'], [this.on()]) + \'></p>\');']);
+    expect(generate('<p class.a="{ on() }" class.b="{ mode() }"></p>').code).toEqual(['out.push(\'<p\' + _ssrTokens(\'class\', undefined, [\'a\', \'b\'], [this.on(), this.mode()]) + \'></p>\');']);
+  });
+
+  it('writes the class and the part of an element one of them is bound on, and none without tokens', () => {
+    expect(generate('<p id="i" part="x" class.a="{ on() }"></p>').code).toEqual(['out.push(\'<p\' + ((this.on()) ? \' class="a"\' : \'\') + \' part="x" id="i"></p>\');']);
+    expect(generate('<p class="" part.x="{ on() }"></p>').code).toEqual(['out.push(\'<p\' + ((this.on()) ? \' part="x"\' : \'\') + \'></p>\');']);
   });
 
   it('describes the conditional bindings writing attributes or classes, nested ones included, leaving out the ones writing nothing', () => {

@@ -27,7 +27,7 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../utils/server-code/serve
  */
 const RUNTIME_IMPORTS: readonly string[] = [
   'import { _checkLinkUrl, _checkMediaUrl, _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
-  'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrAwait, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrHydrate, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTry } from \'@xaendar/ssr\';'
+  'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrAwait, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrHydrate, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTokens, _ssrTry } from \'@xaendar/ssr\';'
 ];
 
 /**
@@ -42,8 +42,8 @@ const TEXT_MARKER = `<!--${SSR_MARKERS.text}-->`;
  *
  * The code follows the structure of the code of the client: the same runtime contexts, so that the expressions read the
  * names the same way, and the same functions for the blocks, the bodies of the `@for` and the content of the templates,
- * with the same names. It reads the signals once and writes no node: there is no effect, no listener and no custom
- * directive on the server.
+ * with the same names, but for the branches declaring no name, written in place. It reads the signals once and writes
+ * no node: there is no effect, no listener and no custom directive on the server.
  *
  * The dynamic parts of the HTML are marked by the comments the browser adopts their nodes by (see `SSR_MARKERS`): the
  * blocks of the control flows, the items of a `@for`, the elements structural directives are applied to, and the texts.

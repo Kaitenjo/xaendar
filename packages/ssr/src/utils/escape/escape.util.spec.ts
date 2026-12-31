@@ -5,7 +5,9 @@ await vi.hoisted(async () => {
   loadServerDom();
 });
 
-const { _escapeAttribute, _escapeRawText, _escapeText, _ssrAttribute, writeNonceAttribute } = await import('./escape.util');
+const { _escapeAttribute, _escapeRawText, _escapeText, _ssrAttribute, _ssrTokens, writeNonceAttribute } = await import('./escape.util');
+const { _createStylingState, _setExpressionStyling } = await import('@xaendar/core');
+const { ServerElement } = await import('../../dom/server-element/server-element');
 
 describe('escape helpers', () => {
   it('converts the value of an interpolation as the browser renders it, and escapes it', () => {
@@ -35,6 +37,30 @@ describe('escape helpers', () => {
     expect(_ssrAttribute('aria-expanded', true)).toBe(' aria-expanded="true"');
     expect(_ssrAttribute('aria-expanded', false)).toBe(' aria-expanded="false"');
     expect(_ssrAttribute('draggable', false)).toBe(' draggable="false"');
+  });
+
+  it('writes the tokens of a string, then the ones toggled, escaped, and nothing without any', () => {
+    expect(_ssrTokens('class', ' b a\tb ')).toBe(' class="b a"');
+    expect(_ssrTokens('part', false)).toBe(' part="false"');
+    expect(_ssrTokens('class', 'a"b<c')).toBe(' class="a&quot;b&lt;c"');
+    expect(_ssrTokens('class', null, ['a', 'b', 'c'], [1, 0, true])).toBe(' class="a c"');
+    expect(_ssrTokens('class', 'a b', ['a'], [''])).toBe(' class="b"');
+    expect([_ssrTokens('class', undefined), _ssrTokens('class', ' '), _ssrTokens('class', 'a', ['a'], [false])]).toEqual(['', '', '']);
+  });
+
+  it('writes the class the styling setter of the client writes, whatever the values', () => {
+    const values = [undefined, null, false, true, 0, 1, Number.NaN, '', ' ', 'a', 'b  a b', ['a', 'c'], {}, 'x"<y>'];
+    for (const string of values) {
+      for (const first of values) {
+        for (const second of values) {
+          const element = new ServerElement() as unknown as Element;
+          _createStylingState(element, 'class');
+          _setExpressionStyling([] as unknown as Parameters<typeof _setExpressionStyling>[0], element, { name: 'class', string: () => string, keys: ['a', 'd'], values: [() => first, () => second], setter: _setExpressionStyling });
+          const text = element.getAttribute('class');
+          expect(_ssrTokens('class', string, ['a', 'd'], [first, second])).toBe(text === null ? '' : ` class="${_escapeAttribute(text)}"`);
+        }
+      }
+    }
   });
 
   it('writes the value of an interpolation in a raw text element as it is, except for its end tag', () => {

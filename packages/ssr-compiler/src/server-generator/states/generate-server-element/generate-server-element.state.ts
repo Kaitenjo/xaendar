@@ -1,5 +1,5 @@
-import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveCaseValues, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
-import { dropsLeadingNewline, escapeAttribute, isVoidElement } from '@xaendar/internals';
+import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveCaseValues, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ClassBindingNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
+import { dropsLeadingNewline, escapeAttribute, isVoidElement, splitClasses } from '@xaendar/internals';
 import type { Function } from '@xaendar/types';
 import { SUBMIT_ATTRIBUTE } from '../../../costants/ssr-markers.constants';
 import type { GenerateChildren } from '../../types/generate-children.type';
@@ -14,24 +14,23 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
  *
  * A native element with only static and expression attributes, the most common case, is written as HTML, each attribute
  * bound to an expression written when it is rendered by `_ssrAttribute`, which escapes its value and leaves it out for
- * `null` and `undefined`, as the client removes it. An element with a `style`, static or bound, which the runtime moves
- * into the `<style>` of its tree since a `Content-Security-Policy` blocks the `style` attributes of the HTML, with a
- * `class` or a `part` bound to an expression, whose value the styling setter reads as the client does (see
- * {@link hasRuntimeAttribute}), toggling classes or parts, setting style properties, with conditional bindings or
- * applying custom directives writes its start tag through `_ssrStartTag`, which applies the bindings and the directives
- * as the client applies them, an autonomous custom element of another library (a foreign element, declared in the
- * `customElements` of `xaendar.json`) through `_ssrForeignElement`, which also writes the content its class may render
- * on the server, such as the page of `<xd-router-outlet>`, unless its children are given (`children: true`), receiving a constant of the module describing the element (`div0$element`), whose
- * expressions are
- * functions of the module named after the element and called with the component and the context, and a component through
+ * `null` and `undefined`, as the client removes it, and a bound `class` or `part` by {@link writeTokens}. An element
+ * with a `style`, static or bound, which the runtime moves into the `<style>` of its tree since a
+ * `Content-Security-Policy` blocks the `style` attributes of the HTML, setting style properties, with conditional
+ * bindings or applying custom directives writes its start tag through `_ssrStartTag`, which applies the bindings and
+ * the directives as the client applies them; an autonomous custom element of another library (a foreign element,
+ * declared in the `customElements` of `xaendar.json`) through `_ssrForeignElement`, which also writes the content its
+ * class may render on the server, such as the page of `<xd-router-outlet>`, unless its children are given (`children:
+ * true`), receiving a constant of the module describing the element (`div0$element`), whose expressions are functions
+ * of the module named after the element and called with the component and the context, and a component through
  * `_ssrComponent`, which renders it, `_ssrIsland` for an interactive one a static template renders, or
- * `_ssrClientComponent` for one rendering only in the browser, whose class may not be there. The components the light DOM
- * of a component renders have it as their parent, as in the browser: the code of the children is written between
- * `_ssrEnterLightDom` and `_ssrLeaveLightDom` when it can construct one. The children of the element are written in the same function, since they are not
- * a scope of their own, except for the content of an element a structural directive is applied to: that element is
- * written by the function of the module `_ssrStructural` calls when every structural directive allows it (`div0$render`,
- * named by the constant `div0$structural` with the structural directives), and its content by a function of its own,
- * named like the one of the client.
+ * `_ssrClientComponent` for one rendering only in the browser, whose class may not be there. The components the light
+ * DOM of a component renders have it as their parent, as in the browser: the code of the children is written between
+ * `_ssrEnterLightDom` and `_ssrLeaveLightDom` when it can construct one. The children of the element are written in the
+ * same function, since they are not a scope of their own, except for the content of an element a structural directive
+ * is applied to: that element is written by the function of the module `_ssrStructural` calls when every structural
+ * directive allows it (`div0$render`, named by the constant `div0$structural` with the structural directives), and its
+ * content by a function of its own, named like the one of the client.
  *
  * The events are left out: the server writes HTML, the client listens to them. The custom directives of a native
  * element, its own and the ones of its conditional bindings, are applied by `_ssrStartTag` without their events: their
@@ -141,7 +140,7 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const leadingNewline = isHtml && dropsLeadingNewline(tagName);
   let runtimeStartTag = false;
   let lightDom = false;
-  if (isComponent || isForeign || classBindings.length || styleBindings.length || partBindings.length || conditionalBindings.length || directives?.length || hasRuntimeAttribute(attributes)) {
+  if (isComponent || isForeign || styleBindings.length || conditionalBindings.length || directives?.length || attributes.some(({ name }) => name === 'style')) {
     const descriptors = mapBindings(node, owner, isComponent ? selector : undefined);
     appendSubmitMark(descriptors, node);
     const members = [`tagName: '${tagName}'`];
@@ -184,10 +183,20 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     pieces.push({ statement: lightDom ? `const ${id}$parent = _ssrEnterLightDom(${call});` : `${call};` });
   } else {
     pieces.push({ html: node.is ? `<${tagName} is="${escapeAttribute(node.is)}"` : `<${tagName}` });
-    for (let i = 0; i < attributes.length; i++) {
+    // Bound, they are written first, as the runtime writes them, else where the template writes them
+    const bindsTokens = classBindings.length || partBindings.length || attributes.some(({ name, value }) => (name === 'class' || name === 'part') && typeof value !== 'string');
+    let rest = attributes;
+    if (bindsTokens) {
+      const [others, classAttribute, , partAttribute] = splitStylingAttributes(attributes, () => false);
+      rest = others;
+      writeTokens(pieces, 'class', classAttribute, classBindings.map(({ className, value }) => ({ token: className, value })), generatorContext);
+      writeTokens(pieces, 'part', partAttribute, partBindings.map(({ partName, value }) => ({ token: partName, value })), generatorContext);
+    }
+
+    for (let i = 0; i < rest.length; i++) {
       // An attribute written with `attr.` is the attribute it names
-      const { attribute, value } = attributes[i];
-      const name = attribute ?? attributes[i].name;
+      const { attribute, value } = rest[i];
+      const name = attribute ?? rest[i].name;
       if (typeof value === 'string') {
         pieces.push({ html: ` ${name}="${escapeAttribute(value)}"` });
       } else {
@@ -236,18 +245,45 @@ function hasStatement(children: readonly ServerCodePiece[]): boolean {
 }
 
 /**
- * Tells whether an element has an attribute only the runtime writes as the browser does:
- * - `style`, static or bound, which it moves into the `<style>` of the tree of the element, which a
- *   `Content-Security-Policy` allows by its nonce (see `_ssrStartTag`);
- * - `class` or `part` bound to an expression, whose value the styling setter reads as the client does (its tokens, `false`
- *   and `true` as texts), while `_ssrAttribute` reads it as the value of any attribute (`false` no attribute, the text
- *   as it is): the browser adopting the element would write another `class`.
+ * Writes the `class` or the `part` of a native element nothing else writes: neither a component, nor a directive, nor a
+ * branch of a conditional binding. The tokens of a static string and the ones toggled are a text computed in place
+ * (`' class="card' + ((this.low) ? ' low' : '') + '"'`). A string bound to an expression, a token both in the static
+ * string and toggled, and several toggled alone, whose attribute depends on them all, go through `_ssrTokens`, which
+ * reads them as the styling setter of the client does (the tokens of the string, `false` and `true` as texts), while
+ * `_ssrAttribute` reads the value of any attribute: the browser adopting the element would write another `class`.
  *
- * @param attributes - The attributes of the element.
- * @returns `true` when one of them is `style`, or a bound `class` or `part`.
+ * @param pieces - The pieces of the start tag, which the attribute is added to.
+ * @param name - The name of the attribute.
+ * @param attribute - The attribute holding the string, if any.
+ * @param toggles - The tokens bound one by one, each once (`class.low`), with the expression toggling them.
+ * @param generatorContext - The generator context of the element.
  */
-function hasRuntimeAttribute(attributes: readonly AttributeNode[]): boolean {
-  return attributes.some(({ name, value }) => name === 'style' || ((name === 'class' || name === 'part') && typeof value !== 'string'));
+function writeTokens(pieces: ServerCodePiece[], name: 'class' | 'part', attribute: AttributeNode | undefined, toggles: ReadonlyArray<{ readonly token: string, readonly value: ClassBindingNode['value'] }>, generatorContext: GeneratorContext): void {
+  const string = attribute?.value;
+  const conditions = toggles.map(({ value }) => resolve(value.expression, generatorContext));
+  const statics = typeof string === 'string' ? splitClasses(string) : undefined;
+  const bound = string !== undefined && typeof string !== 'string';
+  if (bound || (statics ? toggles.some(({ token }) => statics.includes(token)) : toggles.length > 1)) {
+    const text = bound ? resolve(string.expression, generatorContext) : statics ? toStringLiteral(statics.join(' ')) : 'undefined';
+    const tokens = toggles.length ? `, ${toArrayLiteral(toggles.map(({ token }) => toStringLiteral(token)))}, ${toArrayLiteral(conditions)}` : '';
+    pieces.push({ value: `_ssrTokens('${name}', ${text}${tokens})` });
+    return;
+  }
+
+  if (!statics) {
+    if (toggles.length) {
+      pieces.push({ value: `((${conditions[0]}) ? ${toStringLiteral(` ${name}="${escapeAttribute(toggles[0].token)}"`)} : '')` });
+    }
+
+    return;
+  }
+
+  pieces.push({ html: ` ${name}="${escapeAttribute(statics.join(' '))}` });
+  for (let i = 0; i < toggles.length; i++) {
+    pieces.push({ value: `((${conditions[i]}) ? ${toStringLiteral(` ${escapeAttribute(toggles[i].token)}`)} : '')` });
+  }
+
+  pieces.push({ html: '"' });
 }
 
 /**

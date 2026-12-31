@@ -1,8 +1,8 @@
 import type { ContextCache } from '@xaendar/compiler';
-import { describe, expect, it, vi } from 'vitest';
-import { compileServer } from './compile-server';
 import { ASTNodeType, createRegistry } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
+import { describe, expect, it, vi } from 'vitest';
+import { compileServer } from './compile-server';
 
 /**
  * A cache resolving every import to a symbol of the same module.
@@ -25,7 +25,7 @@ describe('compileServer', () => {
   });
 
   it('checks the URLs bound to the attributes holding one, on the elements written inline and by the runtime', async () => {
-    const template = '<a href="{ link }" title="{ hint }" attr.formaction="{ link }"></a><a class.on="{ on }" href="{ link }"></a>';
+    const template = '<a href="{ link }" title="{ hint }" attr.formaction="{ link }"></a><a style.top="{ top }" href="{ link }"></a>';
     const code = await compileServer(template, { signals: [], cache: createCache() });
 
     expect(code).toContain('_ssrAttribute(\'href\', _checkLinkUrl(\'href\', this.link))');
@@ -55,7 +55,7 @@ describe('compileServer', () => {
   });
 
   it('checks the origin of the URLs bound to the attributes loading a resource', async () => {
-    const template = '<iframe src="{ page }"></iframe><iframe class.on="{ on }" src="{ page }"></iframe>';
+    const template = '<iframe src="{ page }"></iframe><iframe style.top="{ top }" src="{ page }"></iframe>';
 
     const code = await compileServer(template, { signals: [], cache: createCache() });
     expect(code).toContain('_ssrAttribute(\'src\', _checkUrl(\'src\', this.page, true))');

@@ -1,5 +1,5 @@
 import { _attributeValue } from '@xaendar/core';
-import { escapeAttribute, escapeRawTextPiece, escapeText } from '@xaendar/internals';
+import { escapeAttribute, escapeRawTextPiece, escapeText, splitClasses } from '@xaendar/internals';
 
 /**
  * Escapes the value of an interpolation written as text, converted to a string as the browser converts it (see
@@ -35,6 +35,33 @@ export function _escapeAttribute(value: unknown): string {
 export function _ssrAttribute(name: string, value: unknown): string {
   const text = _attributeValue(name, value);
   return text === null ? '' : ` ${name}="${escapeAttribute(text)}"`;
+}
+
+/**
+ * Writes the `class` or the `part` of a native element in a start tag, as the client writes it (see
+ * `_setExpressionStyling`): the tokens of a string, each once, `null` and `undefined` holding none and any other value
+ * converted to a string, then the ones toggled, which win over the string: present for a truthy value, absent for any
+ * other, while `null` and `undefined` leave what the string says. Left out without tokens.
+ *
+ * @param name - The name of the attribute.
+ * @param value - The string.
+ * @param tokens - The tokens toggled, each once.
+ * @param toggles - The value toggling each token.
+ * @returns The attribute, preceded by a space, or an empty string.
+ */
+export function _ssrTokens(name: 'class' | 'part', value: unknown, tokens: readonly string[] = [], toggles: readonly unknown[] = []): string {
+  const written = (value === null || value === undefined ? undefined : splitClasses(String(value))) ?? [];
+  for (let i = 0; i < tokens.length; i++) {
+    const toggle = toggles[i];
+    const index = written.indexOf(tokens[i]);
+    if (toggle) {
+      index === -1 && written.push(tokens[i]);
+    } else if (index !== -1 && toggle !== null && toggle !== undefined) {
+      written.splice(index, 1);
+    }
+  }
+
+  return written.length ? ` ${name}="${escapeAttribute(written.join(' '))}"` : '';
 }
 
 /**

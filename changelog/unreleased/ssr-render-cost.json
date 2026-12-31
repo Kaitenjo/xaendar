@@ -2,8 +2,9 @@
   "type": "fix",
   "packages": [
     "ssr",
+    "ssr-compiler",
     "core"
   ],
-  "en": "Rendering a page on the server takes less CPU and memory, the more the larger the page and the values its resources transfer to the browser.",
-  "it": "Il render di una pagina sul server richiede meno CPU e meno memoria, tanto più quanto sono grandi la pagina e i valori che le sue risorse trasferiscono al browser."
+  "en": "Rendering a page on the server takes less CPU and memory: about half the CPU for a common page, whose elements bind a `class` or a `part`, and less for the ones binding styles, holding many components or transferring long lists to the browser.",
+  "it": "Il render di una pagina sul server richiede meno CPU e meno memoria: circa la metà della CPU per una pagina comune, i cui elementi legano una `class` o una `part`, e meno anche per quelle che legano stili, contengono molti componenti o trasferiscono lunghe liste al browser."
 }
