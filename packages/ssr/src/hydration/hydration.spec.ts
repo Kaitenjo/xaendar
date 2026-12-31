@@ -18,12 +18,14 @@ const { resource, signal } = await import('@xaendar/reactivity');
 const { compile } = await import('@xaendar/compiler');
 type ContextCache = import('@xaendar/compiler').ContextCache;
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { Attribute, CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender, _enableHostDirectives } = core;
+const { Attribute, CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender, _enableHostDirectives, _enableHydrateTriggers } = core;
 const { renderToString, _defineServerRender } = ssr;
 const { loadServerHtml, observeHydration } = await import('@xaendar/ssr/testing');
 
-// The components of this spec are not compiled by the plugin, which installs their host directives
+// The components of this spec are not compiled by the plugin, which installs their host directives and what waits for their
+// trigger
 _enableHostDirectives();
+_enableHydrateTriggers();
 
 type Component = InstanceType<typeof CustomElement>;
 

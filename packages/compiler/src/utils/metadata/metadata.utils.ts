@@ -1251,6 +1251,27 @@ function extractMetadaFromDecorator(decorator: ClassDecoratorNode): Pick<Compone
 }
 
 /**
+ * Tells whether a `@WebComponent` declares a trigger the browser waits for before hydrating the component, or rendering
+ * the one the server leaves to it: an `ssr.hydrate` that is neither `load`, which the server does not write, nor `never`,
+ * which nothing fires. One that is no string literal may be any of them.
+ *
+ * @param decorator - The `@WebComponent` decorator to read.
+ * @returns `true` when it does.
+ */
+export function declaresHydrateTrigger(decorator: WebComponentDecorator): boolean {
+  const argument = decorator.expression.arguments[0];
+  const options = argument && unwrapOption(argument);
+  const ssr = options && isObjectLiteralExpression(options) ? getOptionValue(findOption(options, 'ssr')) : undefined;
+  const hydrate = ssr && isObjectLiteralExpression(ssr) ? getOptionValue(findOption(ssr, 'hydrate')) : undefined;
+  if (!hydrate) {
+    return false;
+  }
+
+  const trigger = getStringOption(hydrate)?.text;
+  return trigger !== 'load' && trigger !== 'never';
+}
+
+/**
  * Reads whether the `ssr` option of a `@WebComponent` renders the component only in the browser.
  *
  * @param ssr - The value of the option.

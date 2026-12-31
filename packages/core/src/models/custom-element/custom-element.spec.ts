@@ -21,6 +21,7 @@ import { createComponent } from '../../utils/component-creation/component-creati
 import { _scope, addCleanup, clearInline, EMPTY_LAYOUT, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
 import { _enableHostDirectives } from '../../utils/enable-host-directives/enable-host-directives.util';
+import { _enableHydrateTriggers } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { _moveNode, _removeChildren, _removeNode, asFrameworkRemoval } from '../../utils/node-removal/node-removal.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { _stringifyState } from '../../utils/state-serialization/state-serialization.util';
@@ -31,6 +32,8 @@ import { CustomElement } from './custom-element';
 
 // The components of this spec are not compiled by the plugin, which installs what applies their host directives
 _enableHostDirectives();
+// The components of this spec are not compiled by the plugin, which installs what waits for their trigger
+_enableHydrateTriggers();
 
 /**
  * The scopes a scope holds: the ones of its containers, then the ones of the components created in code among its

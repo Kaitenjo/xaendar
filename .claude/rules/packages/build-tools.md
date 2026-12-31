@@ -26,7 +26,7 @@ The Vite plugin (`xaendarPlugin`) and `buildLibrary`.
 - `transform`:
   - reads only the files of the project: a virtual id (`\0…`; but for the helper of Vite, see below) or one with a query (`App.vue?vue&lang.ts`) of another plugin is left untouched;
   - styles: the project's `styles` (empty for `buildLibrary`, never for a workspace library component), then each `styleUrl` file, one style module per file; a missing `styleUrl` file fails (it would otherwise give no stylesheet silently), and so does the `load` of a style module whose file is gone (deleted once its component compiled);
-  - the module of a component gets, at its top, the calls installing what only its options need of core (`enableOptionalFeatures`: `_enableHostDirectives()` for `hostDirectives`), in the browser and on the server;
+  - the module of a component gets, at its top, the calls installing what only its options need of core (`enableOptionalFeatures`: `_enableHostDirectives()` for `hostDirectives`, `_enableHydrateTriggers()`, in the browser only, for `ssr.hydrate`);
   - a build takes `templateUrl` and `styleUrl` out of the options of each component (`removeTemplateOptions`): nothing at run time may read them, core tells a component without a template by its registered render;
   - event-name diagnostics and `findWebComponentWarnings` are `this.warn`, never failures; without `ssr`, `@hydrate`/`@client` fail;
   - dev server: `injectDevSource` gives each class its file path, so a re-evaluated module replaces its own class, never another file's class named alike: the components', and the directives' of any TypeScript file (`markDirectives`, `getDirectiveDeclarations` of the compiler; a file naming no `Directive` is not read).

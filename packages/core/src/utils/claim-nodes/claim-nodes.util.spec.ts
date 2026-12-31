@@ -4,13 +4,16 @@ import { HEADER, HYDRATE, LAYOUT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT, getNodeStrategy } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
-import { deferElementHydration } from '../hydration-triggers/hydration-triggers.util';
+import { _enableHydrateTriggers, deferElementHydration } from '../hydration-triggers/hydration-triggers.util';
 import { endHydration, startHydration } from '../hydrating-components/hydrating-components.util';
 import { reportError } from '../report-error/report-error.util';
 import { writeAttribute } from '../write-attribute/write-attribute.util';
 import { ClaimNodes, claimShadowRoot, isClaimed, releaseClaim } from './claim-nodes.util';
 
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
+
+// The components of this spec are not compiled by the plugin, which installs what waits for their trigger
+_enableHydrateTriggers();
 
 /**
  * The number of node slots of the contexts of the tests.

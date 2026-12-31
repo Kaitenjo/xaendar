@@ -36,6 +36,7 @@ export { _for, _iterationVariables, _runFor } from './for/for.util';
 export { _applyHostAttributes } from './host-bindings/host-bindings.util';
 export { _resolveHostDirectives } from './host-directives/host-directives.util';
 export { _hydrate } from './hydrate/hydrate.util';
+export { _enableHydrateTriggers } from './hydration-triggers/hydration-triggers.util';
 export * from './if/if.util';
 export { _toPropertyName } from './input-names/input-names.util';
 export { _peekInput } from './input-peek/input-peek.util';

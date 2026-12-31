@@ -13,6 +13,7 @@ import type { Trigger } from '../../types/triggers/trigger.type';
 import type { UseTriggerHandle } from '../../types/triggers/use-trigger-handle.type';
 import type { VisibleTriggerHandle } from '../../types/triggers/visible-trigger-handle.type';
 import type { VisibleWatch } from '../../types/triggers/visible-watch.type';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { reportError } from '../report-error/report-error.util';
 import { onStreamSwap } from '../stream-parts/stream-parts.util';
@@ -52,6 +53,16 @@ const elementEvents = new WeakMap<Element, RecordedEvents>();
  * element observed, and the element held, for good.
  */
 const elementTriggers = new WeakMap<Element, ArmedTriggers<NoArgsVoidFunction>>();
+
+/**
+ * What makes the element of a component wait for its trigger ({@link waitForTrigger}), `null` until
+ * {@link _enableHydrateTriggers} installs it.
+ *
+ * N.B. Deliberate, to keep the bundle small: every component of an application rendered on the server calls
+ * {@link deferElementHydration}, which names neither the triggers nor the recording of the events, some 5 KB only the
+ * components declaring `hydrate` need. Do not call them from there.
+ */
+let waitForElementTrigger: typeof waitForTrigger | null = null;
 
 /**
  * The top elements of the content of the `@hydrate (never)` blocks, which stays plain HTML: the components it holds
@@ -351,22 +362,62 @@ export function replayContractEvents(): void {
 }
 
 /**
+ * Installs what makes the elements of the components wait for the trigger their `@WebComponent` declares
+ * (`ssr: { hydrate }`). `@xaendar/build-tools` writes a call to it at the top of the modules of the components declaring
+ * one, before their classes, so that the other applications do not bundle it; a component compiled in any other way, as
+ * in a spec of the framework, calls it itself. Installs nothing in an application not rendered on the server, which may
+ * use a library declaring some.
+ */
+export function _enableHydrateTriggers(): void {
+  if (HYDRATION) {
+    waitForElementTrigger = waitForTrigger;
+  }
+}
+
+/**
  * Defers the hydration of the element of a component rendered on the server until the trigger its `@WebComponent`
- * declares fires, written by the server into the attribute `data-xd-hydrate`: the events on the element, and on its
- * shadow root, are recorded meanwhile. When the trigger fires, the attribute is removed and `start` runs; the events
- * are replayed once the component is hydrated (see {@link replayElementEvents}).
+ * declares fires, written by the server into the attribute `data-xd-hydrate` (see {@link waitForTrigger}). An element
+ * declaring `never` waits for good, with no event recorded: recording would stop them, and it stays plain HTML.
  *
- * An element connected again while it waits keeps waiting for the trigger armed the first time. An element declaring
- * `never` waits for good, with no event recorded: recording would stop them, and it stays plain HTML.
+ * An element whose class is not defined yet, whose module installs what waits, is asked again once it is upgraded.
  *
  * @param element - The element.
  * @param start - Starts the hydration of the element.
- * @returns `true` when the element waits for its trigger, `false` when it declares none.
+ * @returns `true` when the element waits for its trigger, `false` when it declares none, or nothing installed what waits
+ *   for it (see {@link _enableHydrateTriggers}).
  */
 export function deferElementHydration(element: Element, start: NoArgsVoidFunction): boolean {
   const trigger = element.getAttribute(_HYDRATE_ATTRIBUTE) as HydrateTrigger | null;
-  if (!trigger || trigger === 'never' || elementEvents.has(element)) {
+  if (!trigger || trigger === 'never') {
     return !!trigger;
+  }
+
+  if (waitForElementTrigger) {
+    waitForElementTrigger(element, trigger, start);
+    return true;
+  }
+
+  if (DEV_MODE && WAITS_FOR_HYDRATION in element) {
+    console.warn(`Xaendar: <${element.localName}> declares ssr: { hydrate: '${trigger}' }, but nothing installed what waits for it, so it hydrates at once: compile the .xd.component.ts file declaring it with the CLI, or with xaendarPlugin of @xaendar/build-tools`);
+  }
+
+  return false;
+}
+
+/**
+ * Makes the element of a component wait for its trigger: the events on the element, and on its shadow root, are recorded
+ * meanwhile. When the trigger fires, the attribute is removed and `start` runs; the events are replayed once the
+ * component is hydrated (see {@link replayElementEvents}).
+ *
+ * An element connected again while it waits keeps waiting for the trigger armed the first time.
+ *
+ * @param element - The element.
+ * @param trigger - The trigger, any but `never`.
+ * @param start - Starts the hydration of the element.
+ */
+function waitForTrigger(element: Element, trigger: HydrateTrigger, start: NoArgsVoidFunction): void {
+  if (elementEvents.has(element)) {
+    return;
   }
 
   const interaction = trigger === 'interaction';
@@ -382,8 +433,6 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
   if (interaction && recorded.events.some(isInteraction)) {
     queueMicrotask(() => hydrateElement(element, start, armed));
   }
-
-  return true;
 }
 
 /**

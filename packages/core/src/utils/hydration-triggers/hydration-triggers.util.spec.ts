@@ -7,7 +7,7 @@ import type { _Context } from '../../types/context.type';
 import { _scope, EMPTY_LAYOUT } from '../context/context.util';
 import { _isKey } from '../key-event/key-event.util';
 import { reportError } from '../report-error/report-error.util';
-import { armTriggers, cancelElementHydration, deferElementHydration, isInteraction, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers, whenUsed } from './hydration-triggers.util';
+import { _enableHydrateTriggers, armTriggers, cancelElementHydration, deferElementHydration, isInteraction, keepInert, recordEvents, replayContractEvents, replayElementEvents, replayEvents, toIdle, waitedForTrigger, watchedTriggers, whenUsed } from './hydration-triggers.util';
 
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
@@ -86,6 +86,9 @@ async function replays(): Promise<void> {
     await Promise.resolve();
   }
 }
+
+// The components of this spec are not compiled by the plugin, which installs what waits for their trigger
+_enableHydrateTriggers();
 
 describe('armTriggers', () => {
   it('fires load once the code running now is done, once, with its argument', () => {
@@ -874,6 +877,38 @@ describe('deferElementHydration', () => {
     expect(clicks).toHaveBeenCalledOnce();
     expect(waitedForTrigger(element)).toBe(false);
     expect(element.getAttribute('data-xd-hydrate')).toBe('never');
+  });
+
+  it('hydrates at once, with a warning in development, an element declaring a trigger nothing waits for, leaving out one not defined yet', async () => {
+    // Fresh modules: nothing installed what waits for the triggers yet
+    vi.resetModules();
+    const { _enableHydrateTriggers: enable, deferElementHydration: defer } = await import('./hydration-triggers.util');
+    const { WAITS_FOR_HYDRATION } = await import('../../costants');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const element = document.body.appendChild(document.createElement('x-a'));
+    element.setAttribute('data-xd-hydrate', 'visible');
+
+    expect(defer(element, () => undefined)).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+    Object.assign(element, { [WAITS_FOR_HYDRATION]: () => true });
+    expect(defer(element, () => undefined)).toBe(false);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^Xaendar: <x-a> declares ssr: \{ hydrate: 'visible' \}, but nothing installed what waits for it, so it hydrates at once: /));
+    element.setAttribute('data-xd-hydrate', 'timer');
+    enable();
+    expect(defer(element, () => undefined)).toBe(true);
+    warn.mockRestore();
+  });
+
+  it('installs nothing in an application not rendered on the server, whose elements wait for no trigger', async () => {
+    vi.stubGlobal('__XAENDAR_HYDRATION__', false);
+    vi.resetModules();
+    const { _enableHydrateTriggers: enable, deferElementHydration: defer } = await import('./hydration-triggers.util');
+    vi.unstubAllGlobals();
+    const element = document.body.appendChild(document.createElement('x-a'));
+    element.setAttribute('data-xd-hydrate', 'timer');
+
+    enable();
+    expect(defer(element, () => undefined)).toBe(false);
   });
 
   it('stops waiting for the trigger of an element cancelled, no longer observed nor recording, and waits for it again once deferred again', () => {

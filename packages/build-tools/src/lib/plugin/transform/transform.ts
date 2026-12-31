@@ -432,7 +432,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       return { code: generateStaticModule(renderedModules, metadatas.values()), map: { mappings: '' } };
     }
 
-    enableOptionalFeatures(magicString, metadatas.values());
+    enableOptionalFeatures(magicString, metadatas.values(), !!strategy.server);
     fixDecoratorExport(magicString, jsSourceFile);
     if (state.isBuild) {
       removeTemplateOptions(magicString, jsSourceFile, metadatas.values());

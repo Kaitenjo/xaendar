@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "build-tools"
+  ],
+  "en": "An application rendered on the server none of whose components declares `ssr: { hydrate }` no longer downloads the code waiting for the triggers and recording the events: about 5 KB less, 1.8 KB compressed.",
+  "it": "Un'applicazione con il rendering sul server i cui componenti non dichiarano `ssr: { hydrate }` non scarica più il codice che aspetta i trigger e registra gli eventi: circa 5 KB in meno, 1,8 KB compressi."
+}

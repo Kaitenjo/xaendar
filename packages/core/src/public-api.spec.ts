@@ -201,6 +201,16 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports), HYDRATION_CODE)).toEqual([]);
   });
 
+  it('leaves the triggers and the recording of the events out of an application rendered on the server whose components declare no trigger, and out of the ones not rendered there', async () => {
+    const triggers = ['armTriggers', 'recordEvents', 'requestIdleCallback', 'IntersectionObserver'];
+    const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderText', '_scope'];
+    expect(found(await bundle(exports, true), triggers)).toEqual([]);
+    expect(found(await bundle(exports.concat('_enableHydrateTriggers'), true), triggers)).toEqual(triggers);
+    expect(found(await bundle(exports.concat('_enableHydrateTriggers')), triggers)).toEqual([]);
+    expect(await bundle(exports, true, true)).toContain('nothing installed what waits for it');
+    expect(await bundle(exports, true, false)).not.toContain('nothing installed what waits for it');
+  });
+
   it('leaves the exit of the elements out of an application not calling onLeave, and the elements placed elsewhere out of one placing none', async () => {
     const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Query', '_if', '_switch', '_for', '_renderPlainElement', '_renderDirectiveElement', '_renderStructuralElement', '_scope'];
     expect(found(await bundle(exports), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual([]);

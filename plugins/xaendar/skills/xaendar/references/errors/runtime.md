@@ -271,6 +271,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** A component with hostDirectives in code the plugin of Xaendar did not compile. Thrown in development when the class is declared.
 - **Fix:** Declare the component in a .xd.component.ts file, compiled by the CLI or by xaendarPlugin().
 
+### `Xaendar: <x-card> declares ssr: { hydrate: 'visible' }, but nothing installed what waits for it, so it hydrates at once: compile the .xd.component.ts file declaring it with the CLI, or with xaendarPlugin of @xaendar/build-tools`
+
+- **Cause:** A warning in development: a component with a hydration trigger in code the plugin of Xaendar did not compile.
+- **Fix:** Declare the component in a .xd.component.ts file, compiled by the CLI or by xaendarPlugin().
+
 ### `Error: TipDirective does not declare an input named "text"`
 
 - **Cause:** A name in the properties of a host directive that is not the name one of its inputs is bound with (its alias, when it declares one); does not declare an event named "…" is the same for events. Reported by the build, thrown in development when the class is registered.

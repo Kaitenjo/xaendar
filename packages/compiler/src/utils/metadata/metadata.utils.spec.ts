@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind } from 'typescript';
+import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, SourceFile, SyntaxKind, type ClassDeclaration } from 'typescript';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
-import { describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentWarnings, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
+import type { WebComponentDecorator } from '../../types/typescript-decorator-nodes/web-component-decorator.type';
+import { declaresHydrateTrigger, describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentWarnings, findWebComponentErrors, getDirectiveDeclarations, getOwnerType } from './metadata.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
@@ -12,6 +13,25 @@ const component = (body = '', decorator = '@WebComponent({ selector: \'my-el\', 
 const propertyType = (className: string, member: string, module = 'component') => `ReturnType<import('${module}').${className}['${member}']>`;
 const incomingType = (className: string, member: string, module = 'component') => `(import('${module}').${className}['${member}'] extends import('@xaendar/core').InputSignal<any, infer Incoming> ? Incoming : never)`;
 const eventType = (className: string, member: string) => `(import('component').${className}['${member}'] extends import('@xaendar/core').Output<infer Value> ? Value : never)`;
+
+describe('declaresHydrateTrigger()', () => {
+  it.each([
+    ['{ ssr: { hydrate: \'visible\' } }', true],
+    ['({ ssr: { render: false, hydrate: `idle` } } as const)', true],
+    ['{ ssr: { hydrate: TRIGGER } }', true],
+    ['{ ssr: { hydrate: \'load\' } }', false],
+    ['{ ssr: { hydrate: \'never\' } }', false],
+    ['{ ssr: { render: false } }', false],
+    ['{ ssr: OPTIONS }', false],
+    ['{ selector: \'a-a\' }', false],
+    ['OPTIONS', false],
+    ['', false]
+  ])('tells whether the browser waits for a trigger the options %s declare', (options, expected) => {
+    const [klass] = sourceFileOf(`@WebComponent(${options}) class A {}`).statements;
+
+    expect(declaresHydrateTrigger((klass as ClassDeclaration).modifiers![0] as WebComponentDecorator)).toBe(expected);
+  });
+});
 
 describe('extractComponentsMetadataFromSourceFile', () => {
   describe('component declarations', () => {
