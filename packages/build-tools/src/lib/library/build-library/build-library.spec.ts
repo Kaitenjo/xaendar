@@ -92,8 +92,9 @@ import { type LibraryManifest, loadCompilerExtensions } from '@xaendar/compiler'
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
-import { build } from 'vite';
+import { build, type Rolldown } from 'vite';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
+import { getClientModuleFiles, registerClientModules } from '../../registry/client-module-registry/client-module-registry';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
@@ -307,9 +308,13 @@ describe('buildLibrary()', () => {
 
   it('forgets what an earlier build registered, and reads the libraries of the workspace it depends on from their builds', async () => {
     vi.mocked(readFile).mockResolvedValueOnce('{ "name": "charts", "version": "1.0.0" }');
+    // The application of the workspace, built first in the same process
+    registerClientModules({ 'charts.js': { type: 'chunk', fileName: 'charts.js', imports: [], dynamicImports: [], modules: { '/ws/libraries/charts/src/pie.ts': { code: 'pie' } } } } as unknown as Rolldown.OutputBundle, '/');
+    expect(getClientModuleFiles('/ws/libraries/charts/src/pie.ts')).toEqual(['/charts.js']);
     await buildLibrary({ name: 'charts', root: '/ws/libraries/charts', outDir: '/ws/dist/charts', dependencies: { '@acme/ui': '/ws/dist/ui' }, xaendarVersion: '1.2.0' });
 
     expect(clearMetadataRegistry).toHaveBeenCalledOnce();
+    expect(getClientModuleFiles('/ws/libraries/charts/src/pie.ts')).toBeUndefined();
     expect(disposeLanguageService).toHaveBeenCalledOnce();
     expect(createLibraryProgram).toHaveBeenCalledWith(expect.objectContaining({ name: 'charts', dependencies: { '@acme/ui': '/ws/dist/ui' } }), resolvePosixPath('/ws/dist/charts'));
     expect(createLibraryBuildConfig).toHaveBeenCalledWith(expect.objectContaining({ dependencies: { '@acme/ui': '/ws/dist/ui' } }), undefined, ANALYSIS, resolvePosixPath('/ws/dist/charts'), EXTERNAL, false);

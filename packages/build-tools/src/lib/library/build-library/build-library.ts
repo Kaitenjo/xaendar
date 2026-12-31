@@ -3,6 +3,7 @@ import { disposeLanguageService } from '@xaendar/language-core';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { build, type InlineConfig } from 'vite';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
+import { clearClientModules } from '../../registry/client-module-registry/client-module-registry';
 import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata-registry';
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { LibraryBuild } from '../../types/library-build.type';
@@ -48,7 +49,8 @@ let queue: Promise<unknown> = Promise.resolve();
  *   the library (see `copyLibraryTexts`).
  *
  * Each library is compiled on its own: the components and the directives an earlier build registered, as another
- * library of the workspace compiled from its sources, are forgotten first, and so is the program type-checking its
+ * library of the workspace compiled from its sources, are forgotten first, and so are the files of the application built
+ * before it, which the code of the library for the server would name, and the program type-checking its
  * templates, whose options were the ones of that library. The compiler keeps them for the whole process, so builds
  * started together run one after the other, in the order of the calls; a dev server of the same process is not
  * supported beside them.
@@ -75,6 +77,7 @@ export function buildLibrary(options: BuildLibraryOptions): Promise<void> {
  */
 async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   clearMetadataRegistry();
+  clearClientModules();
   disposeLanguageService();
   const library: LibraryBuild = Object.assign({ dependencies: options.dependencies, compilerExtensions: options.compilerExtensions }, resolveWorkspaceLibraries([options], process.cwd())![0]);
   const outDir = toRealPath(resolvePosixPath(process.cwd(), options.outDir));

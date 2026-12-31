@@ -64,3 +64,11 @@ export function registerClientModules(bundle: Rolldown.OutputBundle, base: strin
 export function getClientModuleFiles(path: string): readonly string[] | undefined {
   return moduleFiles.get(path);
 }
+
+/**
+ * Forgets the files of the last build of the browser: a library built after the application, in the same process, is a
+ * package of its own, which no page of that application holds.
+ */
+export function clearClientModules(): void {
+  moduleFiles.clear();
+}
