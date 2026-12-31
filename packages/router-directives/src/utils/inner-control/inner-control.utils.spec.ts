@@ -43,6 +43,16 @@ describe('fromInnerControl', () => {
     expect(inner).toBe(false);
   });
 
+  it('looks through a form with a field named as the method it calls', () => {
+    const card = document.createElement('div');
+    card.innerHTML = '<form><p>Text</p><button>Send</button></form>';
+    document.body.append(card);
+    // as a browser gives it, which happy-dom does not
+    Object.defineProperty(card.firstElementChild, 'matches', { value: document.createElement('input') });
+    expect(clickFrom(card.querySelector('p')!, card)).toBe(false);
+    expect(clickFrom(card.querySelector('button')!, card)).toBe(true);
+  });
+
   it('looks inside the shadow roots the element holds', () => {
     const host = document.createElement('div');
     const card = document.createElement('div');

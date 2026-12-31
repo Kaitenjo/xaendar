@@ -14,7 +14,9 @@ const CONTROLS = 'a[href],area[href],button,input,select,textarea,summary,label,
 export function fromInnerControl(event: Event, element: Element): boolean {
   const path = event.composedPath();
   for (let i = 0; i < path.length && path[i] !== element; i++) {
-    if ((path[i] as Partial<Element>).matches?.(CONTROLS)) {
+    const target = path[i];
+    // a form gives a field named `matches` in place of its method
+    if (target instanceof Element && Element.prototype.matches.call(target, CONTROLS)) {
       return true;
     }
   }

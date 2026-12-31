@@ -54,6 +54,17 @@ describe('endsSelection', () => {
     expect(click(card, card)).toBe(false);
   });
 
+  it('tells it of a form with fields named as the methods it calls', () => {
+    const { card, text } = page();
+    const form = document.createElement('form');
+    form.append(text);
+    card.append(form);
+    // as a browser gives them, which happy-dom does not
+    Object.defineProperties(form, { contains: { value: document.createElement('input') }, getRootNode: { value: document.createElement('input') } });
+    select({ from: () => text });
+    expect(click(form, card)).toBe(true);
+  });
+
   it('ignores a selection made elsewhere, in another part of the element too, which stays while an element is clicked', () => {
     const { card, nested, text, outside } = page();
     select({ from: () => outside });

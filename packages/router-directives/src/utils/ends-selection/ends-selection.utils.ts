@@ -17,7 +17,9 @@ export function endsSelection(event: MouseEvent): boolean {
   }
 
   const clicked = event.composedPath()[0] as Node;
-  return clicked.contains(startOf(selection, clicked.getRootNode()));
+  const { contains, getRootNode } = Node.prototype;
+  // a form gives a field with the name of a method in its place
+  return contains.call(clicked, startOf(selection, getRootNode.call(clicked)));
 }
 
 /**
