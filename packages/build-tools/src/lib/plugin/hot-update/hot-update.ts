@@ -1,3 +1,4 @@
+import { dirname } from 'node:path';
 import type { EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
 import { RESOLVED_I18N_MODULE } from '../../costants/i18n-module';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
@@ -56,8 +57,9 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
       // Once, for every environment: the first one the dev server calls the hook for
       if (this.environment.name === 'client') {
         if (type === 'delete') {
-          // The watcher forgets a file deleted, which a change of branch may write again
-          state.server!.watcher.add(file);
+          // The watcher forgets a file deleted, which a change of branch may write again. Its folder is followed: given the
+          // files of one folder, the watcher would see the first of them alone written again
+          state.server!.watcher.add(dirname(file));
         }
 
         updateCatalogs(state, catalogs, timestamp);

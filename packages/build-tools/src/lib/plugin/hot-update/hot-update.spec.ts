@@ -149,7 +149,7 @@ describe('createHotUpdateHook() of an application holding every locale', () => {
     expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
   });
 
-  it('goes on following a catalog deleted, which may be written again', async () => {
+  it('goes on following the folder of a catalog deleted, where each one may be written again', async () => {
     const { state } = createState();
     const add = vi.fn();
     Object.assign(state.server!, { watcher: { add } });
@@ -159,7 +159,7 @@ describe('createHotUpdateHook() of an application holding every locale', () => {
     expect(add).not.toHaveBeenCalled();
 
     await hook.call(createContext({}), createOptions([], 'delete', CATALOG));
-    expect(add).toHaveBeenCalledExactlyOnceWith(CATALOG);
+    expect(add).toHaveBeenCalledExactlyOnceWith('/project/locale');
     expect(reloadCatalogs).toHaveBeenCalledTimes(2);
   });
 
