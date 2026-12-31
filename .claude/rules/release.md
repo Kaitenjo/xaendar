@@ -15,7 +15,9 @@ Driven from `schematics/` (its own TS project, `npm run build:schematics`): `pac
 npm run build:projects      # each package into dist/@xaendar/<name> by "xaendar.target": Vite (browser), tsup (node,
                             # with declarations unless "xaendar.dts" is false), `xd build --libs` for a "xaendar.library"
                             # (directives, forms, router-directives: with their manifest and the secondary entries of
-                            # "xaendar.entries"; built in a workspace of their own, then moved)
+                            # "xaendar.entries"; built in a workspace of their own, then moved); each in a process of its
+                            # own, four at a time (all in one take more than the 4 GB Node has on a runner); `-- core`
+                            # builds that one alone, on the packages already built
 npm run pack:projects       # each package built into output/, as npm and the Marketplace get it: `npm pack`, the extension as
                             # extension.vsix; what is published are these files, never the folders packed again
 npm run check:install       # the tarballs of output/ installed from a registry on this computer (lib/package-registry.ts) in

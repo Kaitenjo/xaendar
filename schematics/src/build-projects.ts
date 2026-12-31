@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { TsConfigJson } from 'type-fest';
@@ -8,10 +9,22 @@ import { build as viteBuild } from 'vite';
 import { buildExtensionProject } from './lib/build-extension.js';
 import { referenceDisposable } from './lib/disposable-reference.js';
 import { assertPackageMetadata, completePublishedPackage } from './lib/published-package.js';
+import { runInOrder } from './lib/run-in-order.js';
 import { sharesTypescript, shareTypescript, writeTypescriptEntry } from './lib/shared-typescript.js';
 import { XaendarPackageJson } from './types/xaendar-package-json.type.js';
 
 const projectsPath = '../packages';
+
+/**
+ * How many packages are built at the same time, each in a process of its own.
+ */
+const PARALLEL_BUILDS = Math.min(4, availableParallelism());
+
+/**
+ * The memory the process of a package can take, in MB: the declarations of `storybook`, whose entries are read several at a
+ * time, need more than the 2 GB Node gives a process on a computer with less than 16 GB.
+ */
+const BUILD_MEMORY = 4096;
 
 /**
  * Reads and parses the `package.json` of a given package folder.
@@ -21,119 +34,113 @@ function getPackageJson(projectName: string): XaendarPackageJson {
 }
 
 /**
- * Scans the `../packages` directory and builds a map associating each project
- * with its `@xaendar`-scoped dependencies.
+ * Scans the `../packages` directory and maps each package to the ones of `@xaendar` it depends on.
  *
- * @returns A map of `projectName → { "@xaendar/pkg": "version" }`.
+ * @returns A map of `@xaendar/pkg → [@xaendar/dependency]`, by the names of their folders.
  */
-function mapProjectsDependencies(): Map<string, Record<string, string>> {
+function mapProjectsDependencies(): Map<string, string[]> {
   return new Map(
-    readdirSync(projectsPath)
-      .reduce<[string, Record<string, string>][]>((acc, folder) => {
-        try {
-          const pkg = getPackageJson(folder);
-          // A peer such as @xaendar/core of a library is built first too: the library reads its declarations
-          const dependencies = Object.assign({}, pkg.dependencies, pkg.peerDependencies);
-
-          const xaendarDependencies = Object.entries(dependencies)
-            .filter(([name]) => name.includes('@xaendar'))
-            .reduce<Record<string, string>>((deps, [name, version]) => {
-              deps[name] = version!;
-              return deps;
-            }, {});
-
-          acc.push([folder, xaendarDependencies]);
-          return acc;
-        } catch {
-          console.warn(`Error while reading package.json for project ${folder}`);
-          process.exit(1);
-        }
-      }, [])
+    readdirSync(projectsPath).map(folder => {
+      try {
+        const pkg = getPackageJson(folder);
+        // A peer such as @xaendar/core of a library is built first too: the library reads its declarations
+        const dependencies = Object.keys(Object.assign({}, pkg.dependencies, pkg.peerDependencies));
+        return [folder, dependencies.filter(name => name.startsWith('@xaendar/')).map(name => name.replace('@xaendar/', ''))];
+      } catch {
+        console.warn(`Error while reading package.json for project ${folder}`);
+        process.exit(1);
+      }
+    })
   );
 }
 
 /**
- * Starts the build for all projects with no pending `@xaendar` dependencies.
+ * Builds every package, once the ones it depends on are built, and ends with an error if any is not: its build failed, or
+ * the one of a package it waits for did, or never starts (a cycle, a name no folder of `packages` holds). Otherwise
+ * `deploy` would publish the others, pinned to versions never published.
+ *
+ * Each in a process of its own: what TypeScript reads to write the declarations stays in memory until the process ends, so
+ * the packages built in one process took more than the 4 GB Node gives it on the runners of GitHub.
+ *
+ * @returns A promise resolving once nothing is running any more.
  */
-function buildProjects(projects: Map<string, Record<string, string>>): void {
-  Array.from(projects.entries())
-    .filter(([, deps]) => Object.keys(deps).length === 0)
-    .forEach(([name]) => buildProject(name));
+async function buildProjects(): Promise<void> {
+  const unbuilt = await runInOrder(mapProjectsDependencies(), PARALLEL_BUILDS, buildInProcess);
+  unbuilt.forEach((dependencies, name) => {
+    console.error(`❌ @xaendar/${name} not built: waiting for ${dependencies.map(dependency => `@xaendar/${dependency}`).join(', ')}`);
+    process.exitCode = 1;
+  });
 }
 
 /**
- * Builds a single package using Vite (browser) or tsup (node), based on the
- * `xaendar.target` field in its `package.json`.
+ * Builds a package in a process of its own, running this script with its name.
  *
- * After a successful build, any dependent project that was waiting on this one
- * has the dependency removed; if the dependent has no more pending deps, its
- * build is triggered immediately.
+ * @param projectName - The folder name of the project.
+ * @returns A promise resolving to whether it is built, once the process ends.
+ */
+function buildInProcess(projectName: string): Promise<boolean> {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(process.execPath, [`--max-old-space-size=${BUILD_MEMORY}`, import.meta.filename, projectName], { stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('close', (code, signal) => {
+      if (signal) {
+        console.error(`❌ @xaendar/${projectName} fallito: its process ended with ${signal}`);
+      }
+
+      if (code !== 0) {
+        // The process must end with an error, so that a script running it (such as `deploy`) does not go on
+        process.exitCode = 1;
+      }
+
+      resolvePromise(code === 0);
+    });
+  });
+}
+
+/**
+ * Builds a single package using Vite (browser), tsup (node) or the CLI (library), based on the `xaendar` field in its
+ * `package.json`. The packages it depends on must be built already.
  *
  * @param projectName - The folder name of the project (e.g. `"compiler"`).
+ * @returns A promise resolving once the package is built.
+ * @throws If its `package.json` lacks what npm shows, or its build fails.
  */
-function buildProject(projectName: string): void {
+async function buildProject(projectName: string): Promise<void> {
   const projectPath = resolve(projectsPath, projectName);
   const pkg = getPackageJson(projectName);
-  try {
-    assertPackageMetadata(projectName, pkg);
-  } catch (err) {
-    console.error(`❌ @xaendar/${projectName} fallito:`, (err as Error).message);
-    process.exitCode = 1;
-    return;
-  }
+  assertPackageMetadata(projectName, pkg);
 
   // Skip packages that are not meant to be built independently
   if (pkg.xaendar?.build === false) {
     console.log(`⏭️  Skip: @xaendar/${projectName} (bundled by consumer)`);
-    markComplete(projectName);
     return;
   }
 
-  const target = pkg.xaendar?.target ?? 'browser';
+  const target = pkg.xaendar?.library ? 'library' : pkg.xaendar?.target ?? 'browser';
+  console.log(`\n▶ Build [${target}]: @xaendar/${projectName}`);
 
-  console.log(`\n▶ Build [${pkg.xaendar?.library ? 'library' : target}]: @xaendar/${projectName}`);
-
-  const onSuccess = () => {
-    // The extension declares its engine and its license itself, for the Marketplace
-    if (target !== 'extension') {
-      completePublishedPackage(projectName, pkg);
-      referenceDisposable(resolve(projectsPath, '../dist/@xaendar', projectName));
-    }
-
-    console.log(`✅ @xaendar/${projectName} completato`);
-    markComplete(projectName);
-  };
-
-  const onError = (err: Error) => {
-    console.error(`❌ @xaendar/${projectName} fallito:`, err.message);
-    // The process must end with an error, so that a script running it (such as `deploy`) does not go on
-    process.exitCode = 1;
-  };
-
-  let buildPromise: Promise<void>;
-
-  try {
-    if (pkg.xaendar?.library) {
-      buildLibraryProject(projectPath, pkg).then(onSuccess).catch(onError);
-      return;
-    }
-
-    switch (target) {
-      case 'browser':
-        buildPromise = buildBrowser(projectPath, pkg.xaendar?.panel);
-        break;
-      case 'node':
-        buildPromise = buildNode(projectName, projectPath, pkg);
-        break;
-      case 'extension':
-        buildPromise = buildExtension(projectName, projectPath, pkg);
-        break;
-    }
-
-    buildPromise.then(onSuccess).catch(onError);
-  } catch (err) {
-    onError(err as Error);
+  switch (target) {
+    case 'library':
+      await buildLibraryProject(projectPath, pkg);
+      break;
+    case 'browser':
+      await buildBrowser(projectPath, pkg.xaendar?.panel);
+      break;
+    case 'node':
+      await buildNode(projectName, projectPath, pkg);
+      break;
+    case 'extension':
+      await buildExtension(projectName, projectPath, pkg);
+      break;
   }
+
+  // The extension declares its engine and its license itself, for the Marketplace
+  if (target !== 'extension') {
+    completePublishedPackage(projectName, pkg);
+    referenceDisposable(resolve(projectsPath, '../dist/@xaendar', projectName));
+  }
+
+  console.log(`✅ @xaendar/${projectName} completato`);
 }
 
 /**
@@ -336,38 +343,13 @@ async function buildExtension(projectName: string, projectPath: string, pkg: Xae
   });
 }
 
-/**
- * Marks a project as complete and triggers dependents whose deps are now satisfied.
- */
-function markComplete(projectName: string): void {
-  projects.delete(projectName);
-
-  Array.from(projects.entries()).forEach(([dependentName, deps]) => {
-    if (`@xaendar/${projectName}` in deps) {
-      delete deps[`@xaendar/${projectName}`];
-      if (Object.keys(deps).length === 0) {
-        buildProject(dependentName);
-      }
-    }
+// A name given builds that package alone, in this process; without one, every package is built
+const [projectName] = process.argv.slice(2);
+if (projectName) {
+  buildProject(projectName).catch(err => {
+    console.error(`❌ @xaendar/${projectName} fallito:`, err.message);
+    process.exitCode = 1;
   });
+} else {
+  buildProjects();
 }
-
-/**
- * Reports the projects left unbuilt once nothing is running any more, and ends the process with an error: their
- * `@xaendar/*` dependencies never completed, as a dependency failing, a cycle, or a name no folder of `packages`
- * holds. Without it the process ended with `0` and `deploy` published the others, pinned to versions never published.
- */
-function reportUnbuiltProjects(): void {
-  if (projects.size === 0) {
-    return;
-  }
-
-  projects.forEach((deps, name) => {
-    console.error(`❌ @xaendar/${name} not built: waiting for ${Object.keys(deps).join(', ')}`);
-  });
-  process.exitCode = 1;
-}
-
-const projects = mapProjectsDependencies();
-process.once('beforeExit', reportUnbuiltProjects);
-buildProjects(projects);
