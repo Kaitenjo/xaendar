@@ -2,6 +2,21 @@ import type { HttpNext } from './http-interceptor.type';
 import type { HttpOptions } from './http-options.type';
 
 /**
+ * What the server knows of the requests of a page as its interceptors receive them.
+ */
+export type InterceptedPage = {
+  /**
+   * Tells whether a request goes with credentials.
+   */
+  readonly isCredentialed: (request: Request) => boolean;
+  /**
+   * Called with a request an interceptor answered without calling `next`, and its answer: it never reaches `fetch`,
+   * where the others are judged.
+   */
+  readonly answeredBy: (request: Request, response: Response) => void;
+};
+
+/**
  * What the requests of a document are sent with.
  */
 export type HttpScope = {
@@ -20,10 +35,9 @@ export type HttpScope = {
   /**
    * Puts the interceptors before the last step, `undefined` for an `httpResource` of an application without
    * `provideHttp`, whose bundle leaves out what they need. Each request an interceptor receives is added to `held`, what
-   * the abort of the request goes through. `isCredentialed` tells whether a request of a page goes with
-   * credentials, `undefined` out of the server.
+   * the abort of the request goes through. `page` is `undefined` out of the server.
    */
-  readonly intercept?: (last: HttpNext, held: unknown[], isCredentialed: ((request: Request) => boolean) | undefined) => HttpNext;
+  readonly intercept?: (last: HttpNext, held: unknown[], page: InterceptedPage | undefined) => HttpNext;
   /**
    * Aborts the requests still running once the page is over, on the server only: called by the root of its document.
    */

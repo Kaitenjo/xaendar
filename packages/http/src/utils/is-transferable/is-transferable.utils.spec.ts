@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ServerPage } from '../../types/server-page.type';
-import { isTransferable, type ReachedRequest } from './is-transferable.utils';
+import { isTransferable, type AnsweredRequest } from './is-transferable.utils';
 
 /**
  * A page answering a request with the headers given, `null` for none (`xd prerender`), and giving its response others.
@@ -12,7 +12,7 @@ function pageOf(request: Record<string, string> | null = {}, headers?: ServerPag
 /**
  * A request to the site, as the server sends it for a visitor without cookies.
  */
-function reach(given: Partial<ReachedRequest> = {}): ReachedRequest {
+function reach(given: Partial<AnsweredRequest> = {}): AnsweredRequest {
   return { credentialed: false, due: false, cookies: true, unset: false, language: 'page', ...given };
 }
 
@@ -64,7 +64,7 @@ describe('isTransferable()', () => {
 
   it('refuses an answer depending on the language when the request did not have the one of the visitor', () => {
     const answers = [answer({ Vary: 'Origin, Accept-Language' }), answer({ Vary: '*' }), answer({ Vary: 'Origin' }), answer()];
-    const transferable = (page: ServerPage, language: ReachedRequest['language']): boolean[] => answers.map(response => isTransferable(page, response, reach({ cookies: false, language })));
+    const transferable = (page: ServerPage, language: AnsweredRequest['language']): boolean[] => answers.map(response => isTransferable(page, response, reach({ cookies: false, language })));
     expect(transferable(pageOf(), 'page')).toEqual([true, true, true, true]);
     expect(transferable(pageOf(), undefined)).toEqual([false, false, true, true]);
     // The language of the first visitor, in a page others receive

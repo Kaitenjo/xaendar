@@ -660,6 +660,37 @@ describe('HttpClient on the server', () => {
     expect(fetched.map(({ url, headers }) => `${new URL(url).host} ${headers.get('cookie')}`).slice(0, 2)).toEqual(['internal:8080 session=abc', 'log.example null']);
   });
 
+  it('tells it by the request an interceptor answers itself, as the interceptor receives it', async () => {
+    const kept = new Map<string, Response>();
+    const authorize: HttpInterceptor = (request, next) => next(request.url.endsWith('/token') ? new Request(request, { headers: { authorization: 'Bearer t' } }) : request);
+    const cache: HttpInterceptor = async (request, next) => {
+      const response = kept.get(request.url) ?? await next(request);
+      kept.set(request.url, response.clone());
+      return response;
+    };
+    const twice = async (page: ServerPage, request: string | HttpRequest = 'api/me'): Promise<unknown[]> => {
+      kept.clear();
+      fetched.length = 0;
+      const client = await clientOf({ [PAGE]: page }, withServerOrigin('http://internal:8080'), withInterceptors([authorize, cache]));
+      const told = [await transferableOf(client, request), await transferableOf(client, request)];
+      expect(fetched).toHaveLength(1);
+      return told;
+    };
+    const visitor = pageOf({ cookie: 'session=abc', language: 'it' });
+    const shared: ServerPage = { ...visitor, headers: { 'cache-control': 'public' } };
+    expect(await twice(visitor)).toEqual([true, true]);
+    expect(await twice(shared)).toEqual([false, false]);
+    expect(await twice(shared, { url: 'api/article', credentials: 'omit' })).toEqual([true, true]);
+    expect(await twice(visitor, { url: 'https://api.example/me', credentials: 'include' })).toEqual([false, false]);
+    expect(await twice(visitor, { url: 'token', credentials: 'omit' })).toEqual([false, false]);
+    const prerendered: ServerPage = { base: '/', signal: undefined, url: '/' };
+    expect(await twice(prerendered)).toEqual([true, true]);
+    for (const [name, value] of [['Vary', 'Cookie'], ['Vary', 'Accept-Language'], ['Set-Cookie', 'basket=1']]) {
+      answer = () => new Response('{}', { headers: { [name]: value } });
+      expect(await twice(prerendered)).toEqual([false, false]);
+    }
+  });
+
   it('tells it by the page, once rendered, by the answer and by whether the browser sends its cookies there', async () => {
     const headers: Record<string, string> = {};
     answer = () => new Response('{}', { headers: { Vary: 'Cookie' } });

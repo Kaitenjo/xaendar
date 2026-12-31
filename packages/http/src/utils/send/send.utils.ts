@@ -1,9 +1,9 @@
 import type { HttpNext } from '../../types/http-interceptor.type';
-import type { HttpScope } from '../../types/http-scope.type';
+import type { HttpScope, InterceptedPage } from '../../types/http-scope.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { DEV, SERVER, SITE_ORIGIN } from '../build-flags/build-flags.utils';
 import { credentialsOf } from '../credentials/credentials.utils';
-import { isTransferable, varies, type ReachedRequest } from '../is-transferable/is-transferable.utils';
+import { isTransferable, varies, type AnsweredRequest } from '../is-transferable/is-transferable.utils';
 import { addCookies } from '../page-cookies/page-cookies.utils';
 import type { PreparedRequest } from '../request/request.utils';
 import { pageOf } from '../server-page/server-page.utils';
@@ -92,8 +92,23 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
   // `duplex` required by fetch for a body that is a stream, ignored for any other
   const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: joined, duplex: 'half' } as RequestInit);
   // An interceptor may call `next` again: the answer it gives may hold what any of them received
-  const reached: ReachedRequest[] = [];
+  const answered: AnsweredRequest[] = [];
   const held: unknown[] = [signals, joined, sent];
+  /**
+   * Tells what the server knows of a request, whether it reaches `fetch` or an interceptor answers it: its credentials
+   * (see {@link credentialsOf}); whether it goes `toSite`, the site or an origin the server cannot tell from it; whether
+   * it `follows` the languages of the visitor; what tells later whether its value is `transferable`.
+   */
+  const describe = (asked: Request, page: ServerPage) => {
+    const known = credentialsOf(asked, page, own, loaded, cookieOrigins);
+    const { origin, site, credentialed, due } = known;
+    const spoken = asked.headers.has('accept-language');
+    const toSite = site || loaded === undefined;
+    // A visitor sending none (a crawler) sends none with the requests of the page either
+    const follows = !spoken && !isShared(page) && (site || cookieOrigins.includes(origin));
+    const one: AnsweredRequest = { credentialed, due, cookies: asked.credentials !== 'omit' && toSite, unset: false, language: spoken ? 'request' : follows ? 'page' : undefined };
+    return { ...known, toSite, follows, one };
+  };
   /**
    * Calls `fetch` with a signal following the ones the request is aborted by and the one of the `Request`, to which an
    * interceptor may have given its own.
@@ -117,25 +132,17 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
     if (SERVER && page) {
       // N.B. Deliberate: the cookie added to the request reaching fetch, after the interceptors, whose URL decides it:
       // an interceptor sending the request elsewhere (`new Request(other, request)` keeps its headers) would carry it
-      const { origin, site, cookie, signed, credentialed, exchanged, due } = credentialsOf(reaching, page, own, loaded, cookieOrigins);
+      const { origin, site, cookie, signed, exchanged, due, toSite, follows, one } = describe(reaching, page);
+      answered.push(one);
       // The page a cache gives to others is written for a guest: what this visitor alone sees, and their language,
       // would reach them all
-      const shared = isShared(page);
-      const forwarded = due && !shared;
+      const forwarded = due && !isShared(page);
       if (forwarded) {
         keepForVisitor(page, reaching.url);
       } else if (DEV && due) {
         console.warn(`@xaendar/http: ${reaching.url} is requested without the cookies of the visitor, since the Cache-Control of ${new URL(page.request!.url).pathname} lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`);
       }
 
-      const spoken = reaching.headers.has('accept-language');
-      // A visitor sending none (a crawler) sends none with the requests of the page either
-      const follows = !spoken && !shared && (site || cookieOrigins.includes(origin));
-      // The site, or an origin the server cannot tell from it
-      const toSite = site || loaded === undefined;
-      const cookies = reaching.credentials !== 'omit' && toSite;
-      const one: ReachedRequest = { credentialed, due, cookies, unset: false, language: spoken ? 'request' : follows ? 'page' : undefined };
-      reached.push(one);
       if (toSite || forwarded || follows && language) {
         const headers = new Headers(reaching.headers);
         if (toSite) {
@@ -166,7 +173,7 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
         // N.B. Deliberate: never the cookies answering credentials the request gives itself, which may be the ones of
         // the server (a key of the API): the session they open is not of the visitor
         const added = exchanged && !signed && same && addCookies(page, response, from, site, loaded);
-        one.unset = cookies && !added;
+        one.unset = one.cookies && !added;
         if (DEV && page.sent && one.unset) {
           console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it`);
         }
@@ -178,13 +185,21 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
     return fetchHeld(reaching);
   };
 
-  const isCredentialed = SERVER && page ? (intercepted: Request): boolean => {
-    // The cookies a shared page keeps back count too: it may still become the page of its visitor (`keepForVisitor`)
-    const { credentialed, due } = credentialsOf(intercepted, page, own, loaded, cookieOrigins);
-    return credentialed || due;
+  const intercepted: InterceptedPage | undefined = SERVER && page ? {
+    isCredentialed(asked) {
+      // The cookies a shared page keeps back count too: it may still become the page of its visitor (`keepForVisitor`)
+      const { credentialed, due } = describe(asked, page);
+      return credentialed || due;
+    },
+    answeredBy(asked, { headers }) {
+      const { one } = describe(asked, page);
+      // Kept from another request, whose cookies the page may not have given
+      one.unset = one.cookies && headers.has('set-cookie');
+      answered.push(one);
+    }
   } : undefined;
-  const response = await (intercept ? intercept(last, held, isCredentialed) : last)(sent);
-  return { response, transferable: SERVER && page ? () => reached.every(one => isTransferable(page, response, one)) : undefined };
+  const response = await (intercept ? intercept(last, held, intercepted) : last)(sent);
+  return { response, transferable: SERVER && page ? () => answered.every(one => isTransferable(page, response, one)) : undefined };
 }
 
 /**

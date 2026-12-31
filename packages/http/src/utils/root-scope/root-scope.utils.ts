@@ -1,6 +1,6 @@
 import { inject, type InjectOptions, type Token } from '@xaendar/di';
 import { HTTP_OPTIONS } from '../../tokens/http-options.token';
-import type { HttpInject } from '../../types/http-interceptor.type';
+import type { HttpContext, HttpInject } from '../../types/http-interceptor.type';
 import type { HttpScope } from '../../types/http-scope.type';
 import { SERVER } from '../build-flags/build-flags.utils';
 import { isCredentialed } from '../credentials/credentials.utils';
@@ -21,7 +21,7 @@ export function rootScope(document: Document): HttpScope {
     document,
     options,
     over: controller?.signal,
-    intercept(last, held, credentialedOnServer) {
+    intercept(last, held, page) {
       let next = last;
       for (let i = interceptors.length - 1; i >= 0; i--) {
         const interceptor = interceptors[i];
@@ -30,7 +30,21 @@ export function rootScope(document: Document): HttpScope {
         // `finally` runs
         next = async request => {
           held.push(request);
-          return interceptor(request, after, { inject: injectRoot, credentialed: credentialedOnServer ? credentialedOnServer(request) : isCredentialed(request, document) });
+          const context: HttpContext = { inject: injectRoot, credentialed: (page?.isCredentialed ?? isCredentialed)(request, document) };
+          if (!SERVER || !page) {
+            return interceptor(request, after, context);
+          }
+
+          let passed = false;
+          const response = await interceptor(request, passing => {
+            passed = true;
+            return after(passing);
+          }, context);
+          if (!passed) {
+            page.answeredBy(request, response);
+          }
+
+          return response;
         };
       }
 

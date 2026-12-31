@@ -2,9 +2,10 @@ import type { ServerPage } from '../../types/server-page.type';
 import { isPrivate, isShared } from '../shared-page/shared-page.utils';
 
 /**
- * What the server knows of a request that reached `fetch`, for {@link isTransferable}.
+ * What the server knows of a request of a page answered by `fetch`, or by an interceptor in its place, for
+ * {@link isTransferable}.
  */
-export type ReachedRequest = {
+export type AnsweredRequest = {
   /**
    * Whether it has credentials of its own (a `Cookie` or an `Authorization` header), or the browser may send it cookies
    * the server could not.
@@ -40,13 +41,13 @@ export type ReachedRequest = {
  *
  * @param page - The page.
  * @param response - The response.
- * @param reached - The request it answers.
+ * @param answered - The request it answers.
  * @returns `false` when the browser has to load it again.
  */
-export function isTransferable(page: ServerPage, response: Response, reached: ReachedRequest): boolean {
+export function isTransferable(page: ServerPage, response: Response, answered: AnsweredRequest): boolean {
   const shared = isShared(page);
   // Without its cookie the value is of nobody: the token of a form, the basket of a guest
-  if (reached.credentialed || reached.unset || shared && reached.due) {
+  if (answered.credentialed || answered.unset || shared && answered.due) {
     return false;
   }
 
@@ -54,12 +55,12 @@ export function isTransferable(page: ServerPage, response: Response, reached: Re
   // site opened it, which the browser follows without the `SameSite=Strict` cookies it then sends with the requests of
   // the page. An answer that says it depends on them is the one of a guest
   const unknown = shared || page.request!.headers.get('sec-fetch-site') === 'cross-site';
-  if (unknown && reached.cookies && isPersonal(response)) {
+  if (unknown && answered.cookies && isPersonal(response)) {
     return false;
   }
 
   // The browser sends every request the languages of its visitor, which the one of the server may not have
-  const spoken = reached.language === 'request' || reached.language === 'page' && !shared;
+  const spoken = answered.language === 'request' || answered.language === 'page' && !shared;
   return spoken || !varies(response, 'accept-language');
 }
 
