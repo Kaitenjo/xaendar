@@ -37,7 +37,7 @@ Run in Chromium, on applications built for production.
 | Framework markup forged in user HTML | 19 payloads: hydration marks, streaming templates, declarative shadow roots, slots | All removed, with the same result on the server |
 | CSS injection | 13,064 rules made of hostile fragments, and 14 payloads through styles and classes | None left its own declaration |
 | Bypassing a strict CSP with Trusted Types | Streaming, `@await`, `@defer`, portals, animations, virtual rows and structured data under `'nonce' 'strict-dynamic'`, with the policies `xaendar#template`, `xaendar#inner-html` and `xaendar#json-ld`. A URL of the visitor bound to an `<object>` with `xaendar#template` alone | No violation, no `unsafe-inline`, no `eval`. The URL is refused |
-| Reaching a guarded page | 16 spellings of its URL (encoded, case, dot segments, double slashes), 3 races between slow guards, parameters of the same name in nested routes, a guard inside it that fails, a guard only the browser can answer, back after a logout with the real back/forward cache | The page never showed |
+| Reaching a guarded page | 16 spellings of its URL (encoded, case, dot segments, double slashes), 3 races between slow guards, parameters of the same name in nested routes, a guard inside it that fails, a guard only the browser can answer, back after a logout with the real back/forward cache, with a dialog of the page left open and a server slow to answer too | The page never showed |
 | Leaving the site through the router | `javascript:`, `data:`, `blob:`, `user@host` and other origins given to `navigate()`, and the URL of a page opened at `//` read from the router | Refused, and read with one slash |
 | Hostile lists | `@for` over `__proto__`, duplicate, null and comment-breaking keys | Rendered and hydrated correctly |
 | Lists as long as the data of a user | 20,000 rows, each telling whether it is the one selected, and a total running through 1,500 of them, while the selection changes | Time grows with the rows, not with their square |
@@ -122,7 +122,7 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Medium | The `sandbox` of an `<iframe>` written in a condition did not restrict the page already loading | The build refuses it |
 | Medium | A value could become the URL of an SVG animation or of a `<meta>` refresh whose parts were written in two conditions, or by a directive | The build refuses it |
 | Low | Clicks before the hydration could submit twice | Replayed one at a time, none on a disabled control |
-| Low | Going back after a logout could show a guarded page again, opened first or reached by navigating in the application | Sent with `no-store`, and loaded again when the browser kept it |
+| Low | Going back after a logout could show a guarded page again, opened first or reached by navigating in the application, or a dialog left open on it | Sent with `no-store`. One the browser kept is covered, its dialogs too, and loaded again |
 | Low | A form with a field named like a DOM method could leave the page before the hydration | It is held as any other |
 | Low | A form with a field named like a DOM member could stop working | Its members are read from their prototype |
 | Low | A link in user HTML could give the page it opens control over the tab | `noopener` is enforced |

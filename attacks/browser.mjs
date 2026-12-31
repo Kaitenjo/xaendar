@@ -1335,7 +1335,7 @@ async function goBackAfterLogout(site) {
   // The whole browser: the smaller one Playwright starts without a window has no such cache
   const browser = await chromium.launch({ channel: 'chromium', ignoreDefaultArgs: ['--disable-back-forward-cache'] });
   try {
-    for (const path of ['/pay', '/vault']) {
+    for (const path of ['/pay', '/vault', '/account']) {
       const context = await browser.newContext();
       await context.addCookies([{ name: 'user', value: 'ada', url: site }]);
       const page = await context.newPage();
@@ -1358,9 +1358,28 @@ async function goBackAfterLogout(site) {
           };
           look();
         });
+        find('#show', document)?.click();
       }, path);
+      if (path === '/account') {
+        await page.locator('dialog[open]').waitFor();
+        expect(await countColours(page, await takePicture(page)) > 1, 'The picture of the page does not show its dialog: the attack checks nothing');
+      }
+
       await page.goto(`${site}/logout`);
+      await context.addCookies([{ name: 'hold', value: '3000', url: site }]);
+      let isAnswered = false;
+      page.on('response', response => { isAnswered ||= response.url() === site + path; });
+      // The page shown again by the browser asks for itself: from there to the answer is what the visitor sees meanwhile
+      const asked = path === '/account' && page.waitForRequest(site + path);
       await page.goBack({ waitUntil: 'commit' });
+      if (asked) {
+        await asked;
+        const picture = await takePicture(page);
+        expect(!isAnswered, 'The server answered before the picture was taken: the attack checks nothing');
+        const colours = await countColours(page, picture);
+        expect(colours === 1, `The dialog of the guarded page was shown while the server was asked again: ${colours} colours`);
+      }
+
       if (path === '/pay') {
         await page.waitForFunction(() => sessionStorage.getItem('seen'), undefined, { timeout: 15_000 }).catch(() => undefined);
       } else {
@@ -1379,5 +1398,39 @@ async function goBackAfterLogout(site) {
     }
   } finally {
     await browser.close();
+  }
+}
+
+/**
+ * Takes a picture of the window, while another document is being loaded in it too.
+ *
+ * @param page - The page.
+ * @returns The picture, a PNG in base64.
+ */
+async function takePicture(page) {
+  const session = await page.context().newCDPSession(page);
+  // The session ends with the page: detached, it would wait for the document being loaded
+  const { data } = await session.send('Page.captureScreenshot');
+  return data;
+}
+
+/**
+ * Counts the colours of a picture, in a page of its own.
+ *
+ * @param page - A page of the browser reading it.
+ * @param picture - The picture, a PNG in base64.
+ * @returns How many colours it holds.
+ */
+async function countColours(page, picture) {
+  const reader = await page.context().newPage();
+  try {
+    return await reader.evaluate(async picture => {
+      const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${picture}`)).blob());
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      context.drawImage(image, 0, 0);
+      return new Set(new Uint32Array(context.getImageData(0, 0, image.width, image.height).data.buffer)).size;
+    }, picture);
+  } finally {
+    await reader.close();
   }
 }
