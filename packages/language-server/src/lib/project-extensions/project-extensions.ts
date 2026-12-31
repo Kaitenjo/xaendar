@@ -1,7 +1,8 @@
 import { getOrInsertComputed } from '@xaendar/common';
 import { describeUnlistedExtensions, type ExtensionRegistry, loadCompilerExtensions, type LoadCompilerExtensionsOptions } from '@xaendar/compiler';
 import { findCompilerExtensionsProject, normalizeFileName } from '@xaendar/language-core';
-import { basename, dirname, resolve } from 'node:path';
+import { existsSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { ProjectExtensionsHandlers } from '../types/project-extensions-handlers.type';
 import type { ProjectExtensionsState } from '../types/project-extensions-state.type';
 
@@ -16,6 +17,7 @@ import type { ProjectExtensionsState } from '../types/project-extensions-state.t
  * Only the extensions of a project the user opened are loaded (`trusts`): a template of another folder, reached from a
  * link or opened alone (a download, an archive), would otherwise run the code its `xaendar.json` names as soon as it is
  * shown. The folder of that `xaendar.json` must be trusted too: it can be above the project, where others write (`/tmp`).
+ * So must every folder above with a `node_modules`: Node takes from there the packages the project has not installed.
  *
  * Node never frees an ES module it imported: when the module of an extension changed, the new code is loaded under another
  * URL, but what it imports keeps its old code, so the user is told to reload the window.
@@ -52,7 +54,7 @@ export class ProjectExtensions {
     const key = [projectDir, options.configDir ?? '', ...options.compilerExtensions ?? []].join('\0');
     const state = getOrInsertComputed(this._projects, key, () => ({ loading: undefined, loaded: new Map(), watched: new Set<string>() }));
     if (!state.loading) {
-      const refused = [projectDir, options.configDir ?? projectDir].find(dir => !this._handlers.trusts(dir, projectDir));
+      const refused = [projectDir, options.configDir ?? projectDir, ...findModulesHolders(projectDir)].find(dir => !this._handlers.trusts(dir, projectDir));
       state.loading = refused === undefined ? this._load(state, projectDir, options) : this._refuse(refused);
     }
 
@@ -89,7 +91,8 @@ export class ProjectExtensions {
   /**
    * Leaves out the extensions of a project the user did not open, if it has some, and tells it.
    *
-   * @param dir - The folder that is not trusted: the one of the project, or the one of its `xaendar.json`.
+   * @param dir - The folder that is not trusted: the one of the project, the one of its `xaendar.json`, or one above
+   *   with a `node_modules`.
    * @returns No registry.
    */
   private _refuse(dir: string): Promise<undefined> {
@@ -140,4 +143,24 @@ export class ProjectExtensions {
       return undefined;
     }
   }
+}
+
+/**
+ * Finds the folders above a project holding a `node_modules`, where Node looks for the packages the project has not
+ * installed.
+ *
+ * @param projectDir - The folder of the project.
+ * @returns The folders, the nearest first.
+ */
+function findModulesHolders(projectDir: string): string[] {
+  const holders = new Array<string>();
+  let dir = projectDir;
+  while (dir !== dirname(dir)) {
+    dir = dirname(dir);
+    if (existsSync(join(dir, 'node_modules'))) {
+      holders.push(dir);
+    }
+  }
+
+  return holders;
 }

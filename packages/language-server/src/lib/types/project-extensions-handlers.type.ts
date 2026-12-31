@@ -12,7 +12,7 @@ export type ProjectExtensionsHandlers = {
   readonly warn: (message: string) => void;
   /**
    * Tells whether the code a folder names may run, as loading the extensions of a project imports their modules: asked for
-   * the folder of the project and for the one of its `xaendar.json`.
+   * the folder of the project, for the one of its `xaendar.json` and for the ones above whose `node_modules` it reaches.
    */
   readonly trusts: (dir: string, projectDir: string) => boolean;
   /**

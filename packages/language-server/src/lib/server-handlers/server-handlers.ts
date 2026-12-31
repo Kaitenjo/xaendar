@@ -1,6 +1,7 @@
 import { analyzeTemplate, COMPONENT_FILE_SUFFIX, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition, readProjectConfig } from '@xaendar/language-core';
 import { lstatSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { TextDocument } from 'vscode-languageserver-textdocument';
@@ -1079,9 +1080,10 @@ export class XaendarLanguageServer {
   /**
    * Tells whether the code a folder names may run: it is inside a folder opened, or above one (the project whose `src` is
    * opened alone, the monorepo of a package) with files of the user. The files above may be of others, as in `/tmp`, where
-   * anyone can leave a `xaendar.json`. Windows tells the owner of no file: only the project itself is trusted there.
+   * anyone can leave a `xaendar.json` or a `node_modules`. Windows tells the owner of no file: there only the project itself
+   * and the home folder of the user, where the others do not write, are trusted.
    *
-   * @param dir - The folder of the project, or the one of its `xaendar.json`.
+   * @param dir - The folder of the project, the one of its `xaendar.json`, or one above with a `node_modules`.
    * @param projectDir - The folder of the project.
    * @returns `true` if it may; `false` for every folder of a client that opened none.
    */
@@ -1090,7 +1092,7 @@ export class XaendarLanguageServer {
       return true;
     }
 
-    return this._workspaceRoots.some(root => isInside(root, dir)) && (process.getuid ? holdsOwnConfig(dir, process.getuid()) : dir === projectDir);
+    return this._workspaceRoots.some(root => isInside(root, dir)) && (process.getuid ? holdsOwnCode(dir, process.getuid()) : dir === projectDir || isInside(dir, homedir()));
   }
 
   /**
@@ -1172,15 +1174,15 @@ function toCurrentAnalysis(document: TextDocument, result: TemplateAnalysisResul
 }
 
 /**
- * Tells whether the files of a folder that name code to run, `package.json` and `xaendar.json`, belong to a user. A link
- * belongs to who made it, whatever it leads to.
+ * Tells whether what names or holds code to run in a folder, `package.json`, `xaendar.json` and `node_modules`, belongs to
+ * a user or to the administrator. A link belongs to who made it, whatever it leads to.
  *
  * @param dir - The path of the folder.
  * @param uid - The user.
  * @returns `true` if the ones it holds do.
  */
-function holdsOwnConfig(dir: string, uid: number): boolean {
-  return ['package.json', XAENDAR_CONFIG_FILE].every(name => (lstatSync(join(dir, name), { throwIfNoEntry: false })?.uid ?? uid) === uid);
+function holdsOwnCode(dir: string, uid: number): boolean {
+  return ['package.json', XAENDAR_CONFIG_FILE, 'node_modules'].every(name => [0, uid].includes(lstatSync(join(dir, name), { throwIfNoEntry: false })?.uid ?? uid));
 }
 
 /**

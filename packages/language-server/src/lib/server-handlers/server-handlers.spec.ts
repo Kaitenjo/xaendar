@@ -1,8 +1,8 @@
 import { createRegistry } from '@xaendar/compiler';
 import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
-import { lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -13,6 +13,9 @@ import { XaendarLanguageServer } from './server-handlers';
 import type { ProjectExtensionsHandlers } from '../types/project-extensions-handlers.type';
 
 const registry = vi.hoisted(() => ({ build: vi.fn(), index: vi.fn(), indexFolder: vi.fn(), remove: vi.fn(), removeFolder: vi.fn(), resolve: vi.fn() }));
+
+vi.mock('node:fs', { spy: true });
+vi.mock('node:os', { spy: true });
 
 const projects = vi.hoisted(() => ({ get: vi.fn(), invalidate: vi.fn(), watches: vi.fn(), handlers: undefined as unknown as ProjectExtensionsHandlers }));
 
@@ -311,16 +314,19 @@ describe('XaendarLanguageServer', () => {
     describe('the code a folder above the ones opened names', () => {
       const getuid = Object.getOwnPropertyDescriptor(process, 'getuid');
       const actAs = (uid: number | undefined) => Object.defineProperty(process, 'getuid', { value: uid === undefined ? undefined : () => uid, configurable: true });
+      const owner = 1000;
       let root: string;
-      let owner: number;
 
       beforeEach(() => {
         root = mkdtempSync(join(tmpdir(), 'xaendar-server-'));
         mkdirSync(join(root, 'project/src'), { recursive: true });
-        owner = lstatSync(root).uid;
+        // The real owner is the administrator where the specs run as one
+        ownAs(owner);
       });
 
       afterEach(() => {
+        vi.mocked(lstatSync).mockReset();
+        vi.mocked(homedir).mockReset();
         if (getuid) {
           Object.defineProperty(process, 'getuid', getuid);
         } else {
@@ -330,13 +336,14 @@ describe('XaendarLanguageServer', () => {
         rmSync(root, { recursive: true, force: true });
       });
 
+      const ownAs = (uid: number) => vi.mocked(lstatSync).mockImplementation(((path: string) => existsSync(path) ? { uid } : undefined) as unknown as typeof lstatSync);
       const trusts = (opened: string, dir: string, projectDir: string) => {
         const { server } = setup();
         server.onInitialize({ workspaceFolders: [{ uri: URI.file(join(root, opened)).toString(), name: 'opened' }] } as never);
         return projects.handlers.trusts(join(root, dir), join(root, projectDir));
       };
 
-      it.each(['package.json', 'xaendar.json'])('runs only when its %s belongs to the user, a folder opened asking nothing', name => {
+      it.each(['package.json', 'xaendar.json', 'node_modules'])('runs only when its %s belongs to the user or to the administrator, a folder opened asking nothing', name => {
         writeFileSync(join(root, name), '{}');
 
         actAs(owner);
@@ -344,14 +351,21 @@ describe('XaendarLanguageServer', () => {
         actAs(owner + 1);
         expect(trusts('project', '', 'project')).toBe(false);
         expect(trusts('', '', '')).toBe(true);
+        ownAs(0);
+        expect(trusts('project', '', 'project')).toBe(true);
+        ownAs(owner);
         // Nothing there names code
         expect(trusts('project/src', 'project', 'project')).toBe(true);
       });
 
-      it('runs only for the project itself where no owner is told, as on Windows', () => {
+      it('runs only for the project itself and in the home folder where no owner is told, as on Windows', () => {
         writeFileSync(join(root, 'xaendar.json'), '{}');
 
         actAs(undefined);
+        expect(trusts('project', '', 'project')).toBe(false);
+        vi.mocked(homedir).mockReturnValue(root);
+        expect(trusts('project', '', 'project')).toBe(true);
+        vi.mocked(homedir).mockReturnValue(join(root, 'project'));
         expect(trusts('project', '', 'project')).toBe(false);
         expect(trusts('project/src', 'project', 'project')).toBe(true);
       });

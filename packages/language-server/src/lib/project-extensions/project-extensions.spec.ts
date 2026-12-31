@@ -163,6 +163,24 @@ describe('ProjectExtensions', () => {
     expect(handlers.warn.mock.calls).toEqual([[expect.stringContaining('/listed-elsewhere is out of the folders opened')]]);
   });
 
+  it('never runs the code of a package a folder above holds, when that folder is not trusted, for a project that has not installed it', async () => {
+    write({
+      'shared/node_modules/@xaendar/ext-planted/package.json': packageOf('@xaendar/ext-planted'),
+      'shared/node_modules/@xaendar/ext-planted/compiler.js': `globalThis.hostileExtensionRan = true;\n${extensionOf('planted')}`,
+      'shared/project/package.json': { name: 'project', dependencies: { '@xaendar/ext-planted': '1' } }
+    });
+    const trusts = vi.spyOn(handlers, 'trusts').mockImplementation(dir => dir !== resolve(root, 'shared'));
+    expect(await projects.get(templateOf('shared/project'))).toBeUndefined();
+
+    expect(globalThis).not.toHaveProperty('hostileExtensionRan');
+    expect(handlers.warn.mock.calls).toEqual([[expect.stringContaining('shared is out of the folders opened')]]);
+
+    trusts.mockRestore();
+    projects.invalidate();
+    expect((await projects.get(templateOf('shared/project')))?.extensions.map(({ name }) => name)).toEqual(['planted']);
+    Reflect.deleteProperty(globalThis, 'hostileExtensionRan');
+  });
+
   it('loads the extensions of a project once, whatever its templates and the requests at once', async () => {
     const [first, second] = await Promise.all([projects.get(templateOf('one')), projects.get(`${root}/one/src/pages/list.xd.component.html`)]);
 
