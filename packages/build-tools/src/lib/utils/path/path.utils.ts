@@ -1,5 +1,5 @@
 import { existsSync, realpathSync } from 'node:fs';
-import { basename, dirname, posix, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 
 /**
  * Converts every backslash separator of `path` to a forward slash, matching the posix format
@@ -34,14 +34,23 @@ export function resolvePosixPath(...segments: string[]): string {
  * followed, as Vite names the modules it reads (`resolve.preserveSymlinks` off), the part that does not exist yet kept as
  * written after the real path of the folder holding it.
  *
+ * On Windows a path keeps the drive it is written with, as Vite keeps it: the case of its letter (`c:/ws`), and the one a
+ * network share is mapped to (`M:/ws`), of which the system gives the path on the server.
+ *
  * @param path - The absolute path, with forward slashes.
  * @returns The real path.
  */
 export function toRealPath(path: string): string {
-  if (existsSync(path)) {
-    return toPosixPath(realpathSync.native(path));
+  if (!existsSync(path)) {
+    const parent = dirname(path);
+    return parent === path ? path : resolvePosixPath(toRealPath(toPosixPath(parent)), basename(path));
   }
 
-  const parent = dirname(path);
-  return parent === path ? path : posix.join(toRealPath(toPosixPath(parent)), basename(path));
+  const real = toPosixPath(realpathSync.native(path));
+  if (path[1] === ':' && real.startsWith('//')) {
+    // Follows the links one folder after the other, without asking the system where the drive leads
+    return toPosixPath(realpathSync(path));
+  }
+
+  return real[0].toLowerCase() === path[0].toLowerCase() ? `${path[0]}${real.slice(1)}` : real;
 }
