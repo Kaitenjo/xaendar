@@ -339,10 +339,12 @@ export function serverAttacks({ api, port, program, rounds }) {
 
       expect(growth < 20, `The server keeps ${growth} MB more`);
 
-      const waiting = Array.from({ length: 1000 }, () => request(port, '/waiting'));
+      // A page that waits for nothing is answered before the ones waiting end, however slow the machine is
+      let ended = 0;
+      const waiting = Array.from({ length: 1000 }, () => request(port, '/waiting').finally(() => ended++));
       await wait(1500);
       const meanwhile = await request(port, '/login');
-      expect(meanwhile.status === 200 && meanwhile.ms < 3000, `A page took ${meanwhile.ms} ms while others waited`);
+      expect(meanwhile.status === 200 && ended < 500, `A page answered ${meanwhile.status} once ${ended} of the ones waiting had ended`);
       const longest = Math.max(...(await Promise.all(waiting)).map(({ ms }) => ms));
       expect(longest < 25_000, `A page waited ${longest} ms`);
       return `${count} different URLs, ${cut} streams cut (${growth} MB kept), 1000 pages waiting at once`;
