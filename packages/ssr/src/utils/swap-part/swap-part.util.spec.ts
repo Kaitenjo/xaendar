@@ -54,6 +54,18 @@ describe('createSwap()', () => {
     expect([marker.data, removed.length, added.length]).toEqual(['xd-a:0', 6, 1]);
   });
 
+  it('finds the block in a page holding a form whose fields are named shadowRoot', () => {
+    const form = document.createElement('form');
+    // What a browser answers for two of them, and happy-dom does not
+    Object.defineProperty(form, 'shadowRoot', { value: form.getElementsByTagName('input') });
+    const holder = document.createElement('p');
+    holder.innerHTML = '<!--xd-a:1:1--><i></i><!--/xd-a-->';
+    document.body.append(form, holder);
+
+    swap(part('<em></em>'), '1', '0', []);
+    expect(holder.innerHTML).toBe('<!--xd-a:0--><em></em><!--/xd-a-->');
+  });
+
   it('leaves the part in the document, until the runtime had the time to adopt it, for a block hydrated already', () => {
     vi.useFakeTimers();
     const swapped = vi.fn();

@@ -39,8 +39,12 @@ export function createSwap(kind: string, eventName: string, styleAttribute: stri
         if (data.startsWith(`${kind}:1:`)) {
           markers!.set(data, node as Comment);
         }
-      } else if ((node as Element).shadowRoot) {
-        collect((node as Element).shadowRoot!);
+      } else {
+        // The one of the browser: a form gives its fields named "shadowRoot" in its place
+        const shadowRoot = Reflect.get(Element.prototype, 'shadowRoot', node) as ShadowRoot | null;
+        if (shadowRoot) {
+          collect(shadowRoot);
+        }
       }
     }
   };
