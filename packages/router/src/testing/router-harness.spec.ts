@@ -17,6 +17,11 @@ const SESSION = new DIToken<{ user: string | null }>('session');
 class HomePage extends HTMLElement {}
 class AccountPage extends HTMLElement {}
 class LoginPage extends HTMLElement {}
+class MovedPage extends HTMLElement {
+  public connectedCallback(): void {
+    void inject(document, Router).navigate('/lazy');
+  }
+}
 
 const signedIn: CanActivate = ({ inject: read, url }) => read(SESSION).user !== null || `/login?from=${encodeURIComponent(url)}`;
 const routes: readonly Route[] = [
@@ -30,6 +35,7 @@ beforeAll(() => {
   customElements.define('harness-home-page', HomePage);
   customElements.define('harness-account-page', AccountPage);
   customElements.define('harness-login-page', LoginPage);
+  customElements.define('harness-moved-page', MovedPage);
 });
 
 afterEach(() => {
@@ -96,6 +102,40 @@ describe('startRouter()', () => {
     // no route, no page
     await app.navigate('/nowhere');
     expect(app.page()).toBeUndefined();
+  });
+
+  it('waits for a navigation the page started, its guards and lazy routes over, and for the one of the page it shows', async () => {
+    const later = <Value>(value: Value): Promise<Value> => new Promise(resolve => setTimeout(resolve, 5, value));
+    using app = await startRouter([
+      ...routes,
+      { path: 'lazy', load: () => later(AccountPage), canActivate: [() => later(true)] },
+      { path: 'moved', component: MovedPage }
+    ], { features: [withGuards()] });
+
+    void app.router.navigate('/lazy');
+    expect(app.router.navigating()?.path).toBe('/lazy');
+    await app.settled();
+    expect(app.router.navigating()).toBeNull();
+    expect(app.page()).toBeInstanceOf(AccountPage);
+
+    void app.router.navigate('/moved');
+    await app.settled();
+    expect(app.router.path()).toBe('/lazy');
+    expect(app.page()).toBeInstanceOf(AccountPage);
+  });
+
+  it('waits for the navigation superseding the one in progress', async () => {
+    const answers: ((allowed: boolean) => void)[] = [];
+    const asked: CanActivate = () => new Promise<boolean>(resolve => answers.push(resolve));
+    using app = await startRouter([...routes, { path: 'a', component: AccountPage, canActivate: [asked] }, { path: 'b', component: LoginPage, canActivate: [asked] }], { features: [withGuards()] });
+
+    void app.router.navigate('/a');
+    const settled = app.settled();
+    void app.router.navigate('/b');
+    await new Promise(resolve => setTimeout(resolve));
+    answers.at(-1)!(true);
+    await settled;
+    expect(app.page()).toBeInstanceOf(LoginPage);
   });
 
   it('runs the guards of the first URL before resolving', async () => {

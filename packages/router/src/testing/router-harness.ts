@@ -76,18 +76,36 @@ export type RouterHarness = Disposable & {
    */
   back(): Promise<void>;
   /**
-   * Waits for the outlets to show what the router decided: after a navigation the spec started itself.
+   * Waits for the navigation in progress to be over, its guards, preloads and lazy routes included, then for the outlets
+   * to show what the router decided: after a navigation the spec started itself, or a page it clicks in.
    */
   settled(): Promise<void>;
 };
 
 /**
- * Waits for the outlets, and for what the page they show queues as it connects.
+ * Waits for the navigations to be over, the one the page shown starts as it connects included, for the outlets, and for
+ * what the page they show queues as it connects.
+ *
+ * @param router - The router.
  */
-async function settled(): Promise<void> {
-  for (let i = 0; i < 10; i++) {
-    await Promise.resolve();
-  }
+async function waitForPage(router: Router): Promise<void> {
+  const navigating = new Signal.Computed(() => router.navigating());
+  do {
+    while (navigating.get()) {
+      await new Promise<void>(resolve => {
+        const watcher = new Signal.subtle.Watcher(() => {
+          resolve();
+          // nothing may be unwatched while the signals notify
+          queueMicrotask(() => watcher.unwatch(navigating));
+        });
+        watcher.watch(navigating);
+      });
+    }
+
+    for (let i = 0; i < 10; i++) {
+      await Promise.resolve();
+    }
+  } while (navigating.get());
 }
 
 /**
@@ -158,8 +176,9 @@ export async function startRouter(routes: readonly Route[], options: RouterHarne
 
   defineRouterOutlet();
   const outlet = document.body.appendChild(document.createElement(ROUTER_OUTLET_TAG)) as RouterOutlet;
-  await settled();
   const router = inject(document, Router);
+  const settled = (): Promise<void> => waitForPage(router);
+  await settled();
   return {
     router,
     navigation,
