@@ -765,7 +765,7 @@ function trimSlashes(path: string): string {
 /**
  * The router of a document, on the Navigation API: it intercepts the navigations of the document inside the base of the
  * application (links, forms excluded, back and forward, `router.navigate`), matches their path against the routes
- * `provideRouter` gives and exposes the URL as signals read by calling them, as the signals of `@xaendar/core` are.
+ * `provideRouter` gives and exposes the URL as signals read by calling them, as the signals of `@xaendar/reactivity` are.
  *
  * A change of the query, the fragment or the parameters of the same routes changes only what reads them: the outlets
  * keep their elements. A navigation to the current URL is refused, unless `force` asks for it.

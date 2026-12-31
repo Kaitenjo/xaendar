@@ -16,7 +16,7 @@ declare global {
     class State<T = any> {
       /**
        * Makes the class nominal, as the `#` fields of the implementation do: only its instances are assignable to it,
-       * not any object with the same public members, such as the signal functions of `@xaendar/core`.
+       * not any object with the same public members, such as the signal functions of `@xaendar/reactivity`.
        */
       #private;
       /**
@@ -72,7 +72,7 @@ declare global {
     class Computed<T = any> {
       /**
        * Makes the class nominal, as the `#` fields of the implementation do: only its instances are assignable to it,
-       * not any object with the same public members, such as the signal functions of `@xaendar/core`.
+       * not any object with the same public members, such as the signal functions of `@xaendar/reactivity`.
        */
       #private;
       /**
@@ -172,7 +172,7 @@ declare global {
       class Watcher {
         /**
          * Makes the class nominal, as the `#` fields of the implementation do: only its instances are assignable to it,
-         * not any object with the same public members, such as the signal functions of `@xaendar/core`.
+         * not any object with the same public members, such as the signal functions of `@xaendar/reactivity`.
          */
         #private;
         /**
