@@ -24,6 +24,7 @@ async function runBuildExtension(): Promise<void> {
       '../packages/design-tokens/**/*.ts',
       '../packages/compiler/**/*.ts',
       '../packages/common/**/*.ts',
+      '../packages/internals/**/*.ts',
       '../packages/types/**/*.ts'
     ],
   });
