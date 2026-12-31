@@ -77,6 +77,7 @@ describe('typeCheckIf', () => {
       text!: import('@xaendar/core').InputSignal<string | undefined>;
       tags!: import('@xaendar/core').InputSignal<string[] | undefined>;
       service!: string | undefined;
+      flag!: boolean;
       rows!: import('@xaendar/core').InputSignal<({ name: string } | null)[]>;
       items!: import('@xaendar/core').InputSignal<string[]>;
       show!: (text: string) => void;
@@ -102,9 +103,26 @@ describe('typeCheckIf', () => {
       ['an optional call on a member the condition around it tells', '@if (user()?.address) { @for (item of items(); track item) { @if (user().address.city?.trim()) { { user().address.city } } } }'],
       ['an optional call given another signal', '@if (index() !== null && tags()?.at(index())) { { tags().length } }'],
       ['an optional call on a member that is no signal, given one', '@if (index() !== null && service?.at(index())) { { service.length } }'],
-      ['an optional call compared, or followed by a member', '@if (text()?.trim() === \'a\' || text()?.trim().length) { { text().length } }']
+      ['an optional call compared, or followed by a member', '@if (text()?.trim() === \'a\' || text()?.trim().length) { { text().length } }'],
+      ['two members, one after ??', '@if (user()?.address ?? user()?.name) { @for (item of items(); track item) { { user().name } } { user().name } }'],
+      ['members after ??, in parentheses, negated and among other operands', '@if (index() !== null && !!((user()?.address?.city) ?? user()?.name)) { { user().name } }'],
+      ['members after ??, before an operand they tell something to', '@if (flag || ((user()?.address ?? user()?.name) && user().name)) { a }'],
+      ['members after ??, in the condition of a choice', '@if (user() || flag) { { (user()?.address ?? user()?.name) ? user().name : 1 } }'],
+      ['members after ??, in an @else if', '@if (flag) { a } @else if (user()?.address ?? user()?.name) { { user().name } }'],
+      ['a member of an optional chain in parentheses', '@if ((user()?.address)?.city) { @for (item of items(); track item) { { user().name } } }'],
+      ['an optional call on an optional chain in parentheses', '@if ((tags()?.at(0))?.trim()) { { tags().length } }'],
+      ['an element of an optional chain in parentheses, read with another signal', '@if (index() !== null && (tags()?.slice(1))?.[index()]) { { tags().length } }']
     ])('keeps what the condition tells of the value of a signal: %s', async (_case, template) => {
       expect(await check(template)).toEqual([]);
+    });
+
+    it.each([
+      ['{ user()?.address.city.trim() }'],
+      ['{ user()?.address.city ?? \'none\' }'],
+      ['{ show((user()?.address.city)?.trim() ?? \'none\') }'],
+      ['<p title="{ !user()?.address.city.trim() }"></p>']
+    ])('keeps in a @for what the condition tells of an optional chain that is no condition itself: %s', async content => {
+      expect(await check(`@if (user()?.address) { @for (item of items(); track item) { ${content} } }`)).toEqual([]);
     });
 
     it('reports what the condition does not tell, naming the signal as the template does', async () => {

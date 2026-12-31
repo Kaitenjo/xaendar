@@ -1,7 +1,7 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
-import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isNumericLiteral, isOptionalChain, isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
+import { Expression, forEachChild, Identifier, isAsExpression, isBinaryExpression, isCallExpression, isConditionalExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isNumericLiteral, isOptionalChain, isParenthesizedExpression, isPrefixUnaryExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
 import { getRuntimeHelper } from '../../../extension/utils/runtime-call/runtime-call.utils';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
@@ -226,8 +226,7 @@ function emitNode(node: Node, parent: Node, generatorContext: CompilerContext, o
  * `isAddress(user()?.address)`). TypeScript narrows such an access only when it finds the constant itself at its start,
  * and drops in a loop the narrowing of one starting with a comma (`(root.user(), __if12_user).address`).
  *
- * In an optional chain ending with a call, each operand holds its own calls (`(root.text(), __if12_text)?.trim()`): the
- * chain tells, as a condition, that its start is there only when it is the whole condition, not behind a comma.
+ * In a condition, the operands of some optional chains hold their own calls instead (see {@link tellsOnlyInPlace}).
  *
  * @param node - The node.
  * @param parent - The parent of the node, the node itself when it is the whole expression.
@@ -237,27 +236,63 @@ function emitNode(node: Node, parent: Node, generatorContext: CompilerContext, o
 function continuesAccess(node: Node, parent: Node, options: Required<ResolveExpressionOptions>): boolean {
   return parent !== node
     && !options.isDiscriminant(parent)
-    && !isInOptionalCall(parent)
+    && !tellsOnlyInPlace(parent, options)
     && (isPropertyAccessExpression(parent) || isElementAccessExpression(parent) || isNonNullExpression(parent) || isParenthesizedExpression(parent) || isCallExpression(parent));
 }
 
 /**
- * Tells whether a node is a part, from its first `?.` on, of an optional chain ending with a call (`text()?.trim()`).
+ * Tells whether a node is a part, from its first `?.` on, of an optional chain that tells a condition its start is there
+ * only when no comma comes before it, so that each of its operands holds its own calls
+ * (`(root.text(), __if12_text)?.trim()`): a chain ending with a call, one a `??` follows (`user()?.address ?? user()?.age`),
+ * and both the ones of a chain going on from another in parentheses (`(user()?.address)?.city`). Out of a condition no
+ * chain does: it tells nothing, and what a condition around it tells would be dropped in a loop.
  *
  * @param node - The node.
+ * @param options - The options of the resolution.
  * @returns `true` when it is.
  */
-function isInOptionalCall(node: Node): boolean {
+function tellsOnlyInPlace(node: Node, options: Required<ResolveExpressionOptions>): boolean {
   if (!isOptionalChain(node)) {
     return false;
   }
 
+  let start: Node = node;
+  while (isOptionalChain(start)) {
+    start = start.expression;
+  }
+
   let end: Node = node;
-  while (isOptionalChain(end.parent) && end.parent.expression === end) {
+  let inPlace = isParenthesizedExpression(start);
+  while (isParenthesizedExpression(end.parent) || (isOptionalChain(end.parent) && end.parent.expression === end)) {
+    inPlace ||= isParenthesizedExpression(end) || (isCallExpression(end) && isParenthesizedExpression(end.parent));
     end = end.parent;
   }
 
-  return isCallExpression(end);
+  inPlace ||= isCallExpression(end) || (isBinaryExpression(end.parent) && end.parent.operatorToken.kind === SyntaxKind.QuestionQuestionToken && end.parent.left === end);
+  return inPlace && isTested(end, options);
+}
+
+/**
+ * Tells whether a node is what a condition tests, or an operand of it: the condition of an `@if`, the one of a `? :`, or
+ * what is on the left of a `&&` or of a `||`, through the parentheses, the `!` and the `&&`, `||` and `??` around it.
+ *
+ * @param node - The node.
+ * @param options - The options of the resolution, telling the condition of an `@if`.
+ * @returns `true` when it is.
+ */
+function isTested(node: Node, options: Required<ResolveExpressionOptions>): boolean {
+  const { parent } = node;
+  if (options.isCondition(node) || (isConditionalExpression(parent) && parent.condition === node)) {
+    return true;
+  }
+
+  if (isBinaryExpression(parent)) {
+    const { kind } = parent.operatorToken;
+    const choice = kind === SyntaxKind.AmpersandAmpersandToken || kind === SyntaxKind.BarBarToken;
+    return (choice && parent.left === node) || ((choice || kind === SyntaxKind.QuestionQuestionToken) && isTested(parent, options));
+  }
+
+  return (isParenthesizedExpression(parent) || isPrefixUnaryExpression(parent)) && isTested(parent, options);
 }
 
 /**
@@ -846,6 +881,7 @@ function mapDefaultOptions(options?: ResolveExpressionOptions): Required<Resolve
     narrowedSignal: options?.narrowedSignal ?? (() => undefined),
     browserGlobals: options?.browserGlobals ?? '',
     isDiscriminant: options?.isDiscriminant ?? (() => false),
+    isCondition: options?.isCondition ?? (() => false),
     variableCall: options?.variableCall ?? (() => undefined)
   };
 }

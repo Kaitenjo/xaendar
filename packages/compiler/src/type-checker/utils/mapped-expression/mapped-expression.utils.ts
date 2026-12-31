@@ -37,6 +37,19 @@ export function mappedExpression(expression: Expression, context: TypeCheckConte
 }
 
 /**
+ * Resolves the condition of an `@if`, block or conditional binding alike, like {@link mappedExpression}, so that
+ * TypeScript reads what it tells of the signals it narrows (see `isCondition` of `ResolveExpressionOptions`).
+ *
+ * @param condition - The condition.
+ * @param context - The scope of the `@if` chain.
+ * @param span - The span of the template the whole fragment is mapped onto.
+ * @returns The mapped fragment.
+ */
+export function mappedCondition(condition: Expression, context: TypeCheckContext, span: Span): MappedPart {
+  return mappedExpression(condition, context, span, '', { ...ROOT_OPTIONS, isCondition: node => node === condition });
+}
+
+/**
  * Resolves the expression of an interpolation like {@link mappedExpression}, mapped as a whole onto the expression and
  * its cast, if any, and casts it to the type of its cast (see `castExpression`). The span of the interpolation ends
  * with its `}` (and the quote of an attribute): what is reported on the whole fragment, as the `satisfies` checking

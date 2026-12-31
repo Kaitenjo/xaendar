@@ -40,7 +40,7 @@ import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { castExpression } from '../../utils/cast/cast.utils';
 import { typeCheckExhaustiveDefault, typeCheckSwitchHeader } from '../../utils/exhaustive-switch/exhaustive-switch.utils';
 import { indentLines, line, mapped, mappedSegments, parenthesized, plain } from '../../utils/line-builder/line-builder.utils';
-import { mappedCaseValue, mappedExpression, mappedInterpolation, mappedRenderedValue } from '../../utils/mapped-expression/mapped-expression.utils';
+import { mappedCaseValue, mappedCondition, mappedInterpolation, mappedRenderedValue } from '../../utils/mapped-expression/mapped-expression.utils';
 import { getEventMap } from '../../utils/namespace-types/namespace-types.utils';
 import { getInstantiationSuffix, INSTANCE, typeCheckScope } from '../../utils/scope/scope.utils';
 import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
@@ -1607,7 +1607,7 @@ function typeCheckIfBinding(node: IfBindingNode, context: TypeCheckContext, bind
     lines.push(
       // Only the first branch opens the chain, only the `@else` one has no condition
       condition
-        ? line(i ? 'else if (' : 'if (', mappedExpression(condition, chainContext, span), ') {')
+        ? line(i ? 'else if (' : 'if (', mappedCondition(condition, chainContext, span), ') {')
         : plain('else {'),
       ...typeCheckBranch(branch, chainContext, bindings),
       plain('}')

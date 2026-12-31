@@ -5,7 +5,7 @@ import { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
 import { ProcessNode } from '../../types/type-checker-process-node.type';
 import { indentLines, line, plain } from '../../utils/line-builder/line-builder.utils';
-import { mappedExpression } from '../../utils/mapped-expression/mapped-expression.utils';
+import { mappedCondition } from '../../utils/mapped-expression/mapped-expression.utils';
 import { typeCheckScope } from '../../utils/scope/scope.utils';
 import { narrowSignals } from '../../utils/signal-narrowing/signal-narrowing.utils';
 
@@ -35,13 +35,13 @@ export function typeCheckIf(node: IfNode, processNode: ProcessNode, context: Typ
   }
 
   const lines = narrowSignals(conditions, `__if${node.span.start}`, context, chainContext);
-  lines.push(line('if (', mappedExpression(node.conditionNode, chainContext, node.span), ') {'));
+  lines.push(line('if (', mappedCondition(node.conditionNode, chainContext, node.span), ') {'));
   lines.push(...indentLines(typeCheckBranch(node.children, processNode, chainContext)));
   lines.push(plain('}'));
 
   alt = node.alternate;
   while (alt?.type === ASTNodeType.ElseIf) {
-    lines.push(line('else if (', mappedExpression(alt.conditionNode, chainContext, alt.span), ') {'));
+    lines.push(line('else if (', mappedCondition(alt.conditionNode, chainContext, alt.span), ') {'));
     lines.push(...indentLines(typeCheckBranch(alt.children, processNode, chainContext)));
     lines.push(plain('}'));
 

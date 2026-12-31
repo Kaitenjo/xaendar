@@ -26,6 +26,11 @@ export type ResolveExpressionOptions = {
    */
   isDiscriminant?: (node: Node) => boolean,
   /**
+   * Tells whether a node is the whole condition of an `@if`: TypeScript reads there what an optional chain tells of a
+   * narrowed signal, in some forms only when the calls are written in its operands (see `tellsOnlyInPlace`).
+   */
+  isCondition?: (node: Node) => boolean,
+  /**
    * The object the global identifiers of the browser that ECMAScript does not define are read from, e.g. `globalThis`:
    * the code rendering on the server reads `globalThis.document`, `undefined` there, where `document` would throw a
    * `ReferenceError`. A member of the component named like one of them keeps shadowing it. They are left as written
