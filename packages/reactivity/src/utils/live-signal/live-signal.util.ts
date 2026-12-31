@@ -1,5 +1,5 @@
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { createEffect } from '../../models/effect/effect';
+import { _runBinding, createEffect } from '../../models/effect/effect';
 import { COMPUTED_PROTOTYPE } from '../../signals/computed/computed';
 import { NODE } from '../../signals/node/node.symbol';
 import type { Computed } from '../../signals/types/computed.type';
@@ -161,26 +161,35 @@ export function deliverFrom(node: LiveNode, read: NoArgsFunction<unknown>): void
 }
 
 /**
- * Follows the values of a function reading signals: called with the current one, then with each other one.
+ * Follows the values of a function reading signals: called with the current one, then with each other one, a change of
+ * what the function reads giving the same value being none.
+ *
+ * N.B. Deliberate, to save memory: the effect compares the values itself. Do not read the function through a computed
+ * signal, which every signal followed would keep.
  *
  * @param source - Reads the signals.
  * @param next - Receives the value, or the error `source` threw, untracked.
  * @returns What stops following them.
  */
 export function follow(source: NoArgsFunction<unknown>, next: (value: unknown, failed: boolean) => void): NoArgsVoidFunction {
-  // A signal of its own, so that a change of what `source` reads giving the same value is none
-  const values = new Signal.Computed(source);
+  let last: unknown;
+  // `undefined` until the first value, which is told whatever it is
+  let lastFailed: boolean | undefined;
   const effect = createEffect(() => {
     let value: unknown;
     let failed = false;
     try {
-      value = values.get();
+      value = source();
     } catch (error) {
       value = error;
       failed = true;
     }
 
-    untracked(() => next(value, failed));
+    if (failed !== lastFailed || !Object.is(value, last)) {
+      last = value;
+      lastFailed = failed;
+      untracked(() => next(value, failed));
+    }
   });
   return () => effect.dispose();
 }
@@ -193,6 +202,9 @@ export function follow(source: NoArgsFunction<unknown>, next: (value: unknown, f
  * included: neither the value nor the error of the one closed is of the next, which may give nothing. Opened again with
  * the same signals, it keeps its last value.
  *
+ * N.B. Deliberate, to save memory: run as the bindings of the templates are, so that nothing is kept of an `open` reading
+ * no signal, as the one of an observable given directly, which nothing can run again.
+ *
  * @param initial - The value of the signal until the next one gives its first.
  * @param open - Opens it, tracked, for the node given.
  * @returns The `start` of the node: it gives the error opening one throws, and returns what closes the last one, and opens
@@ -200,13 +212,13 @@ export function follow(source: NoArgsFunction<unknown>, next: (value: unknown, f
  */
 export function connect(initial: unknown, open: (node: LiveNode, abortSignal: AbortSignal) => void): (node: LiveNode) => NoArgsVoidFunction {
   let controller: AbortController | undefined;
-  let effect: Effect | undefined;
+  let effect: Effect | null = null;
   let changed = false;
   return node => {
     // Disposed, the last effect runs only when a signal it read changed since, and only tells it
     effect?.get();
     controller = undefined;
-    const current = effect = createEffect(() => {
+    const current = effect = _runBinding(() => {
       if (controller?.signal.aborted) {
         changed = true;
         return;
@@ -224,10 +236,10 @@ export function connect(initial: unknown, open: (node: LiveNode, abortSignal: Ab
       } catch (error) {
         deliver(node, error, true);
       }
-    });
+    }, undefined);
     return () => {
       try {
-        current.dispose();
+        current?.dispose();
       } finally {
         // Closed all the same when the `unwatched` callback of a signal `open` read throws
         controller?.abort();

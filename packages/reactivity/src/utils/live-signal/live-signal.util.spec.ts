@@ -5,7 +5,7 @@ import { effect } from '../../signals/effect/effect';
 import { NODE } from '../../signals/node/node.symbol';
 import { signal } from '../../signals/signal/signal';
 import type { LiveNode } from '../../types/live-node.type';
-import { connect, deliver, liveSignal } from './live-signal.util';
+import { connect, deliver, follow, liveSignal } from './live-signal.util';
 
 loadSignals();
 
@@ -146,7 +146,49 @@ describe('liveSignal', () => {
   });
 });
 
+describe('follow', () => {
+  it('tells the first value, then each other one, an error included, with the effect alone reading the signals', async () => {
+    const error = new Error('negative');
+    const count = signal<number | undefined>(undefined);
+    const next = vi.fn();
+    const stop = follow(() => {
+      const value = count();
+      if (value !== undefined && value < 0) {
+        throw error;
+      }
+
+      return value === undefined ? undefined : value % 10;
+    }, next);
+    const sinks = Signal.subtle.introspectSinks((count as unknown as (key: typeof NODE) => Signal.State<number>)(NODE));
+    expect(sinks.map(sink => 'dispose' in sink)).toEqual([true]);
+
+    for (const value of [1, 11, -1, -2, 2]) {
+      count.set(value);
+      await settled();
+    }
+
+    expect(next.mock.calls).toEqual([[undefined, false], [1, false], [error, true], [2, false]]);
+    stop();
+  });
+});
+
 describe('connect', () => {
+  it('keeps an effect only for what reads a signal as it opens', () => {
+    const watch = vi.spyOn(Signal.subtle.Watcher.prototype, 'watch');
+    const room = signal('news');
+    const open = vi.fn();
+    const close = connect(undefined, open)({} as LiveNode);
+    expect(open).toHaveBeenCalledOnce();
+    expect(watch).not.toHaveBeenCalled();
+    close();
+    expect(open.mock.calls[0][1].aborted).toBe(true);
+
+    const other = connect(undefined, () => void room())({} as LiveNode);
+    expect(watch).toHaveBeenCalledOnce();
+    other();
+    watch.mockRestore();
+  });
+
   it('closes what it opened when the unwatched callback of a signal it read to open it throws', () => {
     const room = signal('news', { unwatched: () => { throw new Error('closing'); } });
     let opened: AbortSignal | undefined;
