@@ -63,7 +63,7 @@ const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<s
   },
   '@xaendar/reactivity': { Computed: [], WatchedValues: [], ObservedValue: [], EventName: [], EventOf: [] },
   '@xaendar/core/testing': { FixtureInputs: [] },
-  '@xaendar/di': { Token: [], InitializerProvider: [], ValueProvider: [], ClassProvider: [], FactoryProvider: [], ExistingProvider: [] },
+  '@xaendar/di': { Token: [], InitializerProvider: [], ValueProvider: [], ClassProvider: [], FactoryProvider: [], ExistingProvider: [], ProvidersOf: [], InjectorProvidersOf: [] },
   '@xaendar/router': {
     RouteTarget: [],
     ActiveTarget: [],
