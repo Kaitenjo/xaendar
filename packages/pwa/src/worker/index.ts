@@ -333,7 +333,9 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
         if (offlineUrl) {
           event.respondWith((async () => {
             try {
-              return await event.preloadResponse ?? await scope.fetch(request);
+              const preloaded = await event.preloadResponse;
+              // Firefox gives an error response where the other browsers reject
+              return preloaded && preloaded.type !== 'error' ? preloaded : await scope.fetch(request);
             } catch (error) {
               return await read(offlineUrl) ?? Promise.reject(error);
             }

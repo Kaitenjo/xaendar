@@ -492,6 +492,8 @@ describe('runServiceWorker', () => {
     expect(worker.ask('/assets/other.js')).toBeUndefined();
     server = {};
     expect(await read(worker.ask('/orders', { mode: 'navigate' }))).toBe('offline');
+    // Firefox gives the failure of the request made in advance as a response
+    expect(await read(worker.ask('/orders', { mode: 'navigate', preload: Response.error() }))).toBe('offline');
     caches.stores.clear();
     await expect(worker.ask('/orders', { mode: 'navigate' })).rejects.toThrow('Failed to fetch');
   });
