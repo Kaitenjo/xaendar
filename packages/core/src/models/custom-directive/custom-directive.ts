@@ -50,7 +50,7 @@ export abstract class CustomDirective<T extends Element = Element> {
 
   /**
    * Whether the directive is suspended, from {@link DIRECTIVE_SUSPEND} to {@link DIRECTIVE_RESUME} (see
-   * {@link IS_SUSPENDED}).
+   * {@link IS_SUSPENDED}): its `onDisconnect` ran, and its `onConnect` did not yet.
    *
    * N.B. Deliberate, to save memory: declared only, so that a directive never suspended has no such field. Do not give it
    * a value, nor ask the component of the context: a directive `createComponent` applies has none.
@@ -124,6 +124,11 @@ export abstract class CustomDirective<T extends Element = Element> {
    *   is cleared.
    */
   public [DIRECTIVE_CONNECT](context: _Context): void {
+    // A host directive starts again with its component, which the framework may have destroyed while it was suspended
+    if (this._xdSuspended) {
+      this._xdSuspended = false;
+    }
+
     // What was created before the connection waits in the staging context: it moves to the one of the element
     const staging = this._xdContext;
     this._xdContext = context;
@@ -165,20 +170,26 @@ export abstract class CustomDirective<T extends Element = Element> {
   /**
    * Suspends the directive, invoked as the component holding its element is removed from the document with the DOM APIs:
    * invokes `onDisconnect`, if declared, while the runtime suspends the effects created via {@link effect}, which keep
-   * what they did.
+   * what they did. Does nothing while it is suspended: the component was removed again as it resumed, before the turn of
+   * this directive.
    */
   public [DIRECTIVE_SUSPEND](): void {
-    this._xdSuspended = true;
-    this.onDisconnect?.();
+    if (!this._xdSuspended) {
+      this._xdSuspended = true;
+      this.onDisconnect?.();
+    }
   }
 
   /**
    * Resumes the directive, invoked as the component holding its element is inserted again after its suspension:
-   * invokes `onConnect`, if declared, once the runtime resumed the effects created via {@link effect}.
+   * invokes `onConnect`, if declared, once the runtime resumed the effects created via {@link effect}. Does nothing once
+   * it resumed: the component was moved as it resumed, and its nested connection resumed this directive.
    */
   public [DIRECTIVE_RESUME](): void {
-    this._xdSuspended = false;
-    this.onConnect?.();
+    if (this._xdSuspended) {
+      this._xdSuspended = false;
+      this.onConnect?.();
+    }
   }
 
   /**

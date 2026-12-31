@@ -75,20 +75,6 @@ function suspendHostDirective(directive: CustomDirective): void {
 }
 
 /**
- * Resumes a host directive of a component resuming, running its `onConnect`, its error reported in a microtask so that
- * the other ones resume too.
- *
- * @param directive - The directive.
- */
-function resumeHostDirective(directive: CustomDirective): void {
-  try {
-    directive[DIRECTIVE_RESUME]();
-  } catch (error) {
-    reportError(error);
-  }
-}
-
-/**
  * Runs the `onDestroy` of a component being destroyed, as outside of the removal destroying it (see `outsideRemoval`):
  * a node it removes with the DOM APIs suspends its components, as anywhere else.
  *
@@ -250,6 +236,12 @@ export class CustomElement extends HTMLElement {
    * removal then destroys it (see `_DISCARD_KEY`). Written only then: no other element has the field.
    */
   private declare _xdDiscarded?: boolean;
+  /**
+   * Whether the `onDisconnect` of the component ran and its `onConnect` did not yet: until the end of its resumption,
+   * during which its state is `rendered` already, and which its code may interrupt by removing or moving it (see
+   * {@link _xdResume}). Written only once it is suspended: no other element has the field.
+   */
+  private declare _xdDisconnected?: boolean;
 
   /**
    * What is bound to the component when `createComponent` created it: declared only, so that the ones of the templates
@@ -496,6 +488,26 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
+   * Resumes a host directive of a component resuming, the component being the one the function is called on (see
+   * {@link _xdConnectHostDirective}), running its `onConnect`, its error reported in a microtask so that the other ones
+   * resume too. Does nothing once the code run before removed the component again.
+   *
+   * @param this - The component.
+   * @param directive - The directive.
+   */
+  private static _xdResumeHostDirective(this: CustomElement, directive: CustomDirective): void {
+    if (this._xdState !== 'rendered') {
+      return;
+    }
+
+    try {
+      directive[DIRECTIVE_RESUME]();
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  /**
    * Called by the browser engine each time the element is inserted into the DOM.
    *
    * An element rendered on the server inside the shadow root of another component waits for it: that component adopts
@@ -616,6 +628,11 @@ export class CustomElement extends HTMLElement {
    */
   private _xdDestroy(): void {
     this._xdState = 'destroyed';
+    // Inserted again, it renders again, resuming nothing
+    if (this._xdDisconnected) {
+      this._xdDisconnected = false;
+    }
+
     // The component is disposed also when `onDestroy` throws, whose error is reported as the browser reports the one of
     // a reaction: thrown here, another DOM (happy-dom, where the tests run) throws it to the code removing the element,
     // which stops halfway
@@ -635,11 +652,18 @@ export class CustomElement extends HTMLElement {
    * signals. Its render, its state and its effects stay: the effects stop watching the signals, and every listener of
    * the window or of the document leaves, so that nothing outside of the component holds it, and a component never
    * inserted again is collected without being destroyed (see `suspendScope`).
+   *
+   * Removed again by its code while it resumes, `onDisconnect` runs only for the host directives whose `onConnect` ran,
+   * and not for the component, whose `onConnect` is the last.
    */
   private _xdSuspend(): void {
     this._xdState = 'suspended';
     noteSuspension();
-    runConnectionHook(this, true);
+    if (!this._xdDisconnected) {
+      this._xdDisconnected = true;
+      runConnectionHook(this, true);
+    }
+
     suspendScope(this._xdContext);
     this.hostDirectives.forEach(suspendHostDirective);
     if (this._xdHostDirectivesContext) {
@@ -656,8 +680,10 @@ export class CustomElement extends HTMLElement {
    * component was out of the document is rendered now. Nothing renders again, and neither `onInit` nor `afterRender`
    * runs.
    *
-   * An effect resuming may remove the component again: it is suspended again once the others resumed, or destroyed by
-   * the framework, whose clearing the rest of the visit passes over.
+   * An effect resuming, or the `onConnect` of a host directive, may remove the component again: no other `onConnect`
+   * runs, and it is suspended again once the effects of the scope being visited resumed, or destroyed by the framework,
+   * whose clearing the rest of the visit passes over. One moving it leaves to the nested connection the rest of the
+   * resumption.
    */
   private _xdResume(): void {
     this._xdState = 'rendered';
@@ -665,14 +691,22 @@ export class CustomElement extends HTMLElement {
       resumeScope(this._xdHostDirectivesContext);
     }
 
-    this.hostDirectives.forEach(resumeHostDirective);
-    resumeScope(this._xdContext);
+    this.hostDirectives.forEach(CustomElement._xdResumeHostDirective, this);
+    if (this._xdState === 'rendered') {
+      resumeScope(this._xdContext);
+    }
+
     if (this._xdState !== 'rendered') {
       // Removed again meanwhile with the DOM APIs: suspended halfway, what resumed after its suspension is suspended too
       if (this._xdState === 'suspended') {
         this._xdSuspendAgain();
       }
 
+      return;
+    }
+
+    // Moved meanwhile: its nested connection resumed it to the end
+    if (!this._xdDisconnected) {
       return;
     }
 
@@ -685,6 +719,7 @@ export class CustomElement extends HTMLElement {
       queries.connect();
     }
 
+    this._xdDisconnected = false;
     runConnectionHook(this, false);
   }
 

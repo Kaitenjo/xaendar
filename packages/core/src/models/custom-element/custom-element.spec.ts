@@ -1451,6 +1451,111 @@ describe('CustomElement', () => {
       destroy(element);
     });
 
+    describe('removed or moved again by its code while it resumes', () => {
+      /**
+       * Creates an element with three host directives, in the document, whose hooks and the ones of its directives are
+       * recorded, taken out and ready to be inserted again.
+       *
+       * @param act - Run by an effect of the first directive as it resumes.
+       * @param connected - Run by the `onConnect` of the second directive.
+       * @returns The element and the calls recorded from then on.
+       */
+      function createLeft(act: (element: CustomElement) => void, connected: (element: CustomElement) => void = () => undefined): { element: CustomElement, calls: string[] } {
+        const source = new Signal.State(0);
+        const calls = new Array<string>();
+        const record = (name: string) => class extends CustomDirective {
+          public onInit(): void {
+            if (name === 'one') {
+              this.effect(() => source.get() && act(this.element as CustomElement));
+            }
+          }
+
+          public onConnect(): void {
+            calls.push(`${name} onConnect`);
+            if (name === 'two') {
+              connected(this.element as CustomElement);
+            }
+          }
+
+          public onDisconnect(): void {
+            calls.push(`${name} onDisconnect`);
+          }
+        };
+        const name = `x-base-${counter++}`;
+        const klass = class extends CustomElement {
+          public onConnect(): void {
+            calls.push('onConnect');
+          }
+
+          public onDisconnect(): void {
+            calls.push('onDisconnect');
+          }
+        };
+        Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: { hostDirectives: [record('one'), record('two'), record('three')] } });
+        _defineRender(klass, () => _scope(null, EMPTY_LAYOUT));
+        customElements.define(name, klass);
+        const element = document.createElement(name) as CustomElement;
+        document.body.appendChild(element);
+        element.remove();
+        source.set(1);
+        calls.length = 0;
+        return { element, calls };
+      }
+
+      const RESUMED = ['one onConnect', 'two onConnect', 'three onConnect', 'onConnect'];
+
+      it('runs no onConnect out of the document, then each one once when it is inserted again', () => {
+        let acting = true;
+        const { element, calls } = createLeft(current => acting && current.remove());
+
+        document.body.appendChild(element);
+        expect(calls).toEqual([]);
+
+        acting = false;
+        document.body.appendChild(element);
+        expect(calls).toEqual(RESUMED);
+        destroy(element);
+      });
+
+      it('runs the onDisconnect of the host directives whose onConnect ran, and no other onConnect', () => {
+        const { element, calls } = createLeft(() => undefined, current => current.remove());
+
+        document.body.appendChild(element);
+
+        expect(element.isConnected).toBe(false);
+        expect(calls).toEqual(['one onConnect', 'two onConnect', 'one onDisconnect', 'two onDisconnect']);
+      });
+
+      it('runs each onConnect once when an effect moves it', () => {
+        let acting = true;
+        const target = document.body.appendChild(document.createElement('div'));
+        const { element, calls } = createLeft(current => {
+          if (acting) {
+            acting = false;
+            target.appendChild(current);
+          }
+        });
+
+        document.body.appendChild(element);
+
+        expect(element.parentNode).toBe(target);
+        expect(calls).toEqual(RESUMED);
+        element.remove();
+        expect(calls.slice(RESUMED.length)).toEqual(['onDisconnect', 'one onDisconnect', 'two onDisconnect', 'three onDisconnect']);
+        target.remove();
+      });
+
+      it('runs every onDisconnect again once it rendered again, destroyed while it was suspended', () => {
+        const { element, calls } = createLeft(() => undefined);
+        element[_DISCARD_KEY]();
+
+        document.body.appendChild(element);
+        element.remove();
+
+        expect(calls).toEqual(['onDisconnect', 'one onDisconnect', 'two onDisconnect', 'three onDisconnect']);
+      });
+    });
+
     it('reports the error of the onDisconnect and of the onConnect of a host directive, the other ones going on', async () => {
       const error = new Error('directive');
       const calls = new Array<string>();
