@@ -295,6 +295,13 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports.concat('_checkUrl', '_renderBoundElement')), URL_AND_SHARED_CODE)).toEqual(URL_AND_SHARED_CODE);
   });
 
+  it('leaves the conversion of the values bound to the attributes out of an application whose attributes are all static', async () => {
+    const code = ['function _attributeValue', 'ENUMERATED_ATTRIBUTES'];
+    const exports = ['CustomElement', 'WebComponent', '_renderPlainElement', '_scope'];
+    expect(found(await bundle(exports, true), code)).toEqual([]);
+    expect(found(await bundle(exports.concat('_setExpressionAttribute')), code)).toEqual(code);
+  });
+
   it('leaves the reader of the lists of URLs, the check of the origins and the explanations out of an application binding single URLs', async () => {
     const code = ['everySrcsetUrl', 'isUntrustedResourceUrl', 'holdsUnsafeUrl', 'describeProblem', 'describeFix'];
     expect(found(await bundle(['CustomElement', '_checkLinkUrl', '_checkMediaUrl'], false, false), code)).toEqual([]);
