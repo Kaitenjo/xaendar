@@ -15,7 +15,6 @@ import { normalizeFileName } from '../utils/path/path.utils';
  *   each versioned so the LanguageService can tell when to re-check them
  * - a persistent ts.LanguageService that sees both the real files on disk
  *   and the virtual shim files
- * - dispose/reinitialization when compilerOptions change mid-session
  * - cleanup helpers for virtual files whose source DSL file has disappeared
  *
  * The functions exported at module level work on the default instance, shared by

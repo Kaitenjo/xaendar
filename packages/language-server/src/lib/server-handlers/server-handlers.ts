@@ -384,7 +384,7 @@ export class XaendarLanguageServer {
       }
 
       if (PROJECT_CONFIG_FILE.test(basename(fileName))) {
-        // The analyses made with its former options hold a language service the next analysis disposes
+        // Made with its former options: a request coming before the templates are validated again must not be answered from them
         this._analyses.clear();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
