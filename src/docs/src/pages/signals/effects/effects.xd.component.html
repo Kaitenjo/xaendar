@@ -9,7 +9,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { EFFECT_API, INFINITE_LOOP } from './effects.snippets.ts'
+@import { EFFECT_API, INFINITE_LOOP, SCROLL_TO_END } from './effects.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.signals.effects.eyebrow') }
@@ -36,6 +36,7 @@
 <docs-example name="signals/effects/batching" heading="{i18n.translations().pages.signals.effects.batching.example1}">
   <ex-effect-batching />
 </docs-example>
+<p @@htmlTranslation(key="pages.signals.effects.batching.p2") />
 
 <h2>
   { t(i18n.translations(), 'pages.signals.effects.effectsOfAComponent.title') }
@@ -46,6 +47,14 @@
   <ex-component-effects />
 </docs-example>
 <p @@htmlTranslation(key="pages.signals.effects.effectsOfAComponent.p2") />
+
+<h2>
+  { t(i18n.translations(), 'pages.signals.effects.order.title') }
+</h2>
+<p @@htmlTranslation(key="pages.signals.effects.order.p1") />
+<p @@htmlTranslation(key="pages.signals.effects.order.p2") />
+<docs-code snippet="{SCROLL_TO_END}" />
+<p @@htmlTranslation(key="pages.signals.effects.order.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.signals.effects.options.title') }

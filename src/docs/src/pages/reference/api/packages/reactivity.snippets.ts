@@ -181,7 +181,7 @@ import { effect, signal } from '@xaendar/reactivity';
 /**
  * The text being written, shared by the whole application.
  */
-const draft = signal('');
+const draft = signal(globalThis.localStorage?.getItem('draft') ?? '');
 
 // A standalone effect at module level: it runs as long as the page, or until its disposer is called
 effect(() => localStorage.setItem('draft', draft()));

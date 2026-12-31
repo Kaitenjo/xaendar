@@ -28,14 +28,32 @@ dispose();`
 export const INFINITE_LOOP: SourceFile = {
   name: 'infinite-loop.ts',
   lang: 'ts',
-  code: `// ✗ The effect reads count and writes it: every run schedules another one, forever.
+  code: `// ✗ Each effect writes the signal the other one reads, a new value every time: they run each other forever.
 //   The microtask queue never empties and the page freezes.
-this.effect(() => {
-  this.count.set(this.count() + 1);
-});
+this.effect(() => this.rows.set(this.columns() + 1));
+this.effect(() => this.columns.set(this.rows() + 1));
 
-// ✓ update() reads the previous value without tracking it: the effect does not depend on count.
+// ✓ update() reads the previous value without tracking it: the effect does not depend on log.
 this.effect(() => {
   this.log.update(log => [...log, \`seen \${this.other()}\`]);
+});`
+};
+
+/**
+ * The snippet `scroll-to-end.ts`, shown by the page signals/effects.
+ */
+export const SCROLL_TO_END: SourceFile = {
+  name: 'scroll-to-end.ts',
+  lang: 'ts',
+  code: `// In onInit, with log a @Query.refRequired of the list
+this.effect(() => {
+  // Read here, so that the effect runs at every change
+  this.messages();
+
+  // Every effect has run: the new messages are in the page
+  queueMicrotask(() => {
+    const log = this.log();
+    log.scrollTop = log.scrollHeight;
+  });
 });`
 };

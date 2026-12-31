@@ -3554,7 +3554,7 @@
         "edgeCases": {
           "title": "Casi limite",
           "callout2": {
-            "heading": "Osservare due volte lancia un errore",
+            "heading": "Osservare due volte non fa nulla, smettere due volte lancia un errore",
             "body": "<code>watch()</code> passa oltre un signal che lo stesso watcher osserva già, come fa la proposta, riarmando soltanto il watcher; <code>unwatch()</code> su un signal che non osserva lancia <code>Cannot unwatch a signal that is not being watched</code>. Entrambi lanciano un errore mentre i signal sono congelati."
           }
         },
@@ -3648,7 +3648,14 @@
         "batching": {
           "title": "Raggruppamento",
           "p1": "Tutti i cambiamenti fatti nello stesso blocco sincrono causano una sola esecuzione, che vede i valori finali. L’esecuzione viene programmata appena una dipendenza cambia, e avviene anche se alla fine i valori sono uguali a quelli dell’esecuzione precedente.",
-          "example1": "Esecuzioni di un effetto"
+          "example1": "Esecuzioni di un effetto",
+          "p2": "Anche la pagina viene aggiornata da effetti. Il codice a cui serve già aggiornata subito dopo aver cambiato un signal, come quello che chiama <code>window.print()</code>, prima li aspetta: <code>await Promise.resolve()</code>."
+        },
+        "order": {
+          "title": "L’ordine degli effetti",
+          "p1": "Gli effetti da eseguire vengono eseguiti insieme, in un solo microtask, nell’ordine in cui sono stati creati. Anche i binding e i blocchi di un template sono effetti, creati mentre viene renderizzato: un effetto creato in <code>onInit</code> viene eseguito prima di loro, e trova la pagina com’era prima del cambiamento.",
+          "p2": "Per leggere la pagina già aggiornata, per scorrere una chat fino all’ultimo messaggio o misurare un elemento, fallo in un <code>queueMicrotask</code> dentro l’effetto, che arriva quando tutti gli effetti sono stati eseguiti, anche la prima volta:",
+          "p3": "I signal letti in quella funzione non vengono seguiti: leggi fuori da essa quelli da cui l’effetto dipende."
         },
         "effectsOfAComponent": {
           "title": "Gli effetti di un componente",
@@ -3695,7 +3702,7 @@
           "td1": "<a href=\"/it/reference/api/reactivity/effect\"><code>effect(fn, opzioni?)</code></a>",
           "td2": "Esegue <code>fn</code> subito e dopo ogni cambiamento di ciò che ha letto; restituisce la funzione di eliminazione.",
           "td3": "<a href=\"/it/reference/api/core/CustomElement\"><code>this.effect(fn, opzioni?)</code></a>",
-          "td4": "Uguale, eliminato insieme al componente o alla direttiva. La sua funzione di eliminazione lancia un errore se l’effetto è già eliminato.",
+          "td4": "Uguale, eliminato insieme al componente o alla direttiva. La sua funzione di eliminazione non fa nulla se l’effetto è già eliminato.",
           "td5": "<a href=\"/it/reference/api/reactivity/EffectOptions\"><code>opzioni.onBeforeRun</code></a>",
           "td6": "Chiamata prima di ogni esecuzione.",
           "td7": "<a href=\"/it/reference/api/reactivity/EffectOptions\"><code>opzioni.onAfterRun</code></a>",

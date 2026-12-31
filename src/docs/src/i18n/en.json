@@ -3554,7 +3554,7 @@
         "edgeCases": {
           "title": "Edge cases",
           "callout2": {
-            "heading": "Watching twice throws",
+            "heading": "Watching twice does nothing, unwatching twice throws",
             "body": "<code>watch()</code> passes over a signal the same watcher already watches, as the proposal does, only re-arming the watcher; <code>unwatch()</code> on a signal it does not watch throws <code>Cannot unwatch a signal that is not being watched</code>. Both throw while signals are frozen."
           }
         },
@@ -3648,7 +3648,14 @@
         "batching": {
           "title": "Batching",
           "p1": "All the changes made in the same synchronous block cause a single run, which sees the final values. The run is scheduled as soon as a dependency changes, and happens even if the values end up equal to the ones of the previous run.",
-          "example1": "Runs of an effect"
+          "example1": "Runs of an effect",
+          "p2": "The page is updated by effects too. Code that needs it updated right after changing a signal, as the one calling <code>window.print()</code>, waits for them first: <code>await Promise.resolve()</code>."
+        },
+        "order": {
+          "title": "Order of the effects",
+          "p1": "The effects to run are run together, in one microtask, in the order they were created. The bindings and the blocks of a template are effects too, created as it renders: an effect created in <code>onInit</code> runs before them, and finds the page as it was before the change.",
+          "p2": "To read the page once it is updated, to scroll a chat to its last message or to measure an element, do it in a <code>queueMicrotask</code> inside the effect, which comes after every effect has run, the first time too:",
+          "p3": "The signals read in that function are not followed: read outside of it the ones the effect depends on."
         },
         "effectsOfAComponent": {
           "title": "Effects of a component",
@@ -3695,7 +3702,7 @@
           "td1": "<a href=\"/en/reference/api/reactivity/effect\"><code>effect(fn, options?)</code></a>",
           "td2": "Runs <code>fn</code> now and after every change of what it read; returns a disposer.",
           "td3": "<a href=\"/en/reference/api/core/CustomElement\"><code>this.effect(fn, options?)</code></a>",
-          "td4": "Same, disposed with the component or directive. Its disposer throws once the effect is disposed.",
+          "td4": "Same, disposed with the component or directive. Its disposer does nothing once the effect is disposed.",
           "td5": "<a href=\"/en/reference/api/reactivity/EffectOptions\"><code>options.onBeforeRun</code></a>",
           "td6": "Called before each run.",
           "td7": "<a href=\"/en/reference/api/reactivity/EffectOptions\"><code>options.onAfterRun</code></a>",
