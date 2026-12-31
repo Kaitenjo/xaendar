@@ -53,9 +53,10 @@ async function open() {
    * Tells the server of a change, then waits for the validation it starts.
    */
   const report = async (path: string, type: FileChangeType): Promise<string[]> => {
-    connection.sendDiagnostics.mockClear();
+    const { promise, resolve } = Promise.withResolvers<void>();
+    connection.sendDiagnostics.mockImplementationOnce(() => resolve());
     await server.onDidChangeWatchedFiles({ changes: [{ uri: URI.file(join(root, path)).toString(), type }] });
-    await vi.waitFor(() => expect(connection.sendDiagnostics).toHaveBeenCalled(), { timeout: 15_000 });
+    await promise;
     return problems();
   };
   return { server, document, refresh, problems, report };
