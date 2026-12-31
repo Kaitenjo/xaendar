@@ -174,6 +174,14 @@ describe('pwa', () => {
     expect(Object.keys(files).filter(url => url.endsWith('.html') || url === './')).toEqual(['offline.html']);
   });
 
+  it('knows a file by its extension in capitals too', async () => {
+    const root = project({ 'public/LOGO.PNG': 'logo', 'public/PAGE.HTML': 'page' });
+    const stored = async (options: PwaOptions) => Object.keys((await run(root, options)).worker().files).filter(url => /LOGO|PAGE/.test(url));
+    expect(await stored({})).toEqual(['LOGO.PNG', 'PAGE.HTML']);
+    expect(await stored({ pages: 'network' })).toEqual(['LOGO.PNG']);
+    expect((await run(root, { exclude: ['PAGE.HTML'] })).worker().excludedPages).toEqual(['PAGE.HTML']);
+  });
+
   it('opens the page of each folder of a build with none at its root', async () => {
     const { worker } = await run(project({ 'index.html': '', 'public/en/index.html': 'en', 'public/it/index.html': 'it' }), undefined, { build: { rolldownOptions: { input: 'main.js' } } });
     expect([worker().pages, Object.keys(worker().files).filter(url => url.endsWith('/'))]).toEqual(['shell', ['en/', 'it/']]);

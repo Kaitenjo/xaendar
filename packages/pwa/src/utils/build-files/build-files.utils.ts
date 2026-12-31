@@ -8,7 +8,7 @@ import { encodePath, patternToRegExp } from '../path-pattern/path-pattern.utils'
  * The files an application needs to run: what search engines, servers and debuggers read (`robots.txt`, `sitemap.xml`, `_headers`, source
  * maps) and media, which browsers ask for in parts, are left out.
  */
-const APPLICATION_FILE = /\.(?:m?js|css|html|wasm|json|webmanifest|svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|otf)$/;
+const APPLICATION_FILE = /\.(?:m?js|css|html|wasm|json|webmanifest|svg|png|jpe?g|webp|avif|gif|ico|woff2?|ttf|otf)$/i;
 
 /**
  * Hashes a content.
@@ -18,6 +18,16 @@ const APPLICATION_FILE = /\.(?:m?js|css|html|wasm|json|webmanifest|svg|png|jpe?g
  */
 export function hash(content: string | Buffer): string {
   return createHash('sha256').update(content).digest('base64').slice(0, 12);
+}
+
+/**
+ * Tells whether a file is a page.
+ *
+ * @param path - The path of the file.
+ * @returns Whether it is, however its extension is written.
+ */
+export function isHtml(path: string): boolean {
+  return /\.html$/i.test(path);
 }
 
 /**
@@ -43,7 +53,7 @@ export function listBuildFiles(dir: string, exclude: readonly string[], pages: b
   const isExcluded = createMatcher(exclude);
   return listPaths(dir)
     .filter(path => {
-      const listed = isApplicationFile(path) && (pages || !path.endsWith('.html')) && !isExcluded(path);
+      const listed = isApplicationFile(path) && (pages || !isHtml(path)) && !isExcluded(path);
       return (listed || keep.includes(path)) && statSync(join(dir, path)).isFile();
     })
     .sort()
@@ -67,7 +77,7 @@ export function listExcludedPages(dir: string, exclude: readonly string[], store
   // Whether the page of each folder is left out
   const folders = new Map(stored.filter(({ url }) => url.endsWith('/')).map(({ url }) => [url, false]));
   // Sorted, a folder comes before what it holds
-  return listPaths(dir).filter(path => path.endsWith('.html') && isApplicationFile(path) && isExcluded(path)).map(toUrl).sort().filter(url => {
+  return listPaths(dir).filter(path => isHtml(path) && isApplicationFile(path) && isExcluded(path)).map(toUrl).sort().filter(url => {
     let folder = url;
     do {
       folder = folder.replace(/[^/]*\/?$/, '') || './';

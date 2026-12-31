@@ -27,7 +27,7 @@ const MATCH: CacheQueryOptions = { ignoreVary: true };
 /**
  * The URL of a page of the build: the `index.html` of a folder, or a page of its own.
  */
-const PAGE = /(?:\/|\.html)$/;
+const PAGE = /(?:\/|\.html)$/i;
 
 /**
  * The headers of a page the script of its workers (`new Worker()`) comes with too: a browser blocks one without the

@@ -350,13 +350,14 @@ describe('runServiceWorker', () => {
 
   it('downloads each page again, whole, for the headers the server sends now', async () => {
     publish('/about.html', 'about', 'text/html');
-    const files = ['./', 'about.html', 'logo.svg'];
+    publish('/HELP.HTML', 'help', 'text/html');
+    const files = ['./', 'HELP.HTML', 'about.html', 'logo.svg'];
     await release('1', { files });
     fetched = [];
     cacheModes = [];
     server['/'] = () => new Response('page', { headers: { 'x-frame-options': 'DENY' } });
     const worker = await release('2', { files });
-    expect([fetched.sort(), cacheModes]).toEqual([['/', '/about.html'], ['reload', 'reload']]);
+    expect([fetched.sort(), cacheModes]).toEqual([['/', '/HELP.HTML', '/about.html'], ['reload', 'reload', 'reload']]);
     expect((await worker.ask('/', { mode: 'navigate' }))?.headers.get('x-frame-options')).toBe('DENY');
     publish('/logo.svg', 'logo2', 'image/svg+xml');
     cacheModes = [];
