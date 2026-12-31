@@ -1348,13 +1348,13 @@ function runCleanupReporting(cleanup: Cleanup): void {
  * @param base - The slot their slots are counted from.
  */
 function refreshSites(scope: _Context, sites: readonly BindingSite[], base: number): void {
-  refreshSitesReading(scope, sites, base, sites.length, null);
+  refreshSitesReading(scope, sites, base, sites.length, 0);
 }
 
 /**
- * Runs again the bindings among the first ones of a scope reading some identifiers, the ones of the refresh running when
- * none are given. When one of them, a `@let`, adds identifiers, the bindings after it read them at their turn, and the
- * ones before it reading them run again.
+ * Runs again the bindings among the first ones of a scope reading the identifiers of the refresh running, from one of them
+ * on, read at each binding. When one of the bindings, a `@let`, adds identifiers, the bindings after it read them at their
+ * turn, and the ones before it reading them run again.
  *
  * N.B. Deliberate: the compiler lists the bindings of a scope in the order it generates them, the children of an
  * element after the siblings of the element, not in the order they render, so a `@let` nested in an element is listed
@@ -1365,16 +1365,16 @@ function refreshSites(scope: _Context, sites: readonly BindingSite[], base: numb
  * @param sites - The bindings.
  * @param base - The slot their slots are counted from.
  * @param end - How many of the first bindings are visited.
- * @param ids - The identifiers, `null` for the ones of the refresh running, read at each binding.
+ * @param from - The index of the first identifier read: the ones before it already reached the bindings.
  */
-function refreshSitesReading(scope: _Context, sites: readonly BindingSite[], base: number, end: number, ids: readonly number[] | null): void {
+function refreshSitesReading(scope: _Context, sites: readonly BindingSite[], base: number, end: number, from: number): void {
   for (let i = 0; i < end; i++) {
     const site = sites[i];
-    if (site.reads && readsAny(site.reads, ids ?? changedIds!)) {
+    if (site.reads && readsAny(site.reads, changedIds!, from)) {
       const before = changedIds!;
       rerunSite(scope, site, base);
       if (changedIds !== before) {
-        refreshSitesReading(scope, sites, base, i, changedIds!.slice(before.length));
+        refreshSitesReading(scope, sites, base, i, before.length);
       }
     }
   }
@@ -1593,11 +1593,12 @@ function clearChild(child: _Context, parent: _Context | null): void {
  *
  * @param reads - The identifiers of the variables the binding reads.
  * @param ids - The identifiers of the variables changed.
+ * @param from - The index of the first of them to look at.
  * @returns `true` when one identifier is in both.
  */
-function readsAny(reads: readonly number[], ids: readonly number[]): boolean {
+function readsAny(reads: readonly number[], ids: readonly number[], from = 0): boolean {
   for (let i = 0; i < reads.length; i++) {
-    for (let j = 0; j < ids.length; j++) {
+    for (let j = from; j < ids.length; j++) {
       if (reads[i] === ids[j]) {
         return true;
       }

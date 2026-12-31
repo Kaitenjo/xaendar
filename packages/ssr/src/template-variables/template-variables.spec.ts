@@ -639,6 +639,25 @@ describe('the scopes of a template', () => {
     expect(texts(root, 'b')).toEqual(['c!', 'a!']);
   });
 
+  it('updates every binding reading a @let computed from one nested in an element, wherever they are in the template', async () => {
+    class Rows extends CustomElement {
+      public count = signal(1);
+      public rows = signal<Row[]>([{ id: 1, name: 'a', value: 1 }]);
+    }
+    const { element, root } = await mount([
+      '@let a = count();<div>@let b = a + 1;</div>@let c = b * 2;<p title="{ `${c}` }">{ c }</p>@if (c > 5) {<i>{ c }</i>}',
+      '@for (row of rows(); track row.id) {@let d = row.value;<div>@let e = d + 1;</div>@let f = e * 2;<b title="{ `${f}` }">{ f }</b>}'
+    ].join(''), Rows, ['count', 'rows']);
+
+    element.count.set(10);
+    element.rows.set([{ id: 1, name: 'a', value: 10 }]);
+    await flush();
+
+    expect(root.querySelector('p')!.outerHTML).toBe('<p title="22">22</p>');
+    expect(texts(root, 'i')).toEqual(['22']);
+    expect(root.querySelector('b')!.outerHTML).toBe('<b title="22">22</b>');
+  });
+
   it('refreshes the reused rows of a @for in place, keeping their nodes and the blocks they hold, which follow the new values', async () => {
     class Rows extends CustomElement {
       public rows = signal<Row[]>([{ id: 1, name: 'a', done: false }, { id: 2, name: 'b', done: true }]);
