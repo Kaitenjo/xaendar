@@ -68,6 +68,20 @@ describe('createVueComponent()', () => {
     expect(dts).toContain('  modelValue?: types.InputValue<_Element, "value">;\n  "onUpdate:modelValue"?: (value: types.InputValue<_Element, "value">) => void;');
   });
 
+  it('names a prop and a listener holding a hyphen as the types of the templates of Vue read them', () => {
+    const hint: ElementWrapperInput = { name: 'hint-text', doc: '', required: true, boolean: false, change: 'hint-textChange' };
+    const { js, dts } = createVueComponent({ ...CARD, inputs: [hint], events: [{ name: 'hint-shown', doc: '' }] });
+
+    expect(js).toContain('{ "hint-text": { required: true } }, { "hint-text": "hint-textChange" }, ["hint-shown"]');
+    expect(dts).toContain([
+      '  hintText: types.InputValue<_Element, "hint-text">;',
+      '  "onUpdate:hintText"?: (value: types.InputValue<_Element, "hint-text">) => void;',
+      '  onHintTextChange?: (event: CustomEvent<types.InputValue<_Element, "hint-text">>) => void;',
+      '  hintTextModifiers?: ModelModifiers;',
+      '  onHintShown?: (event: types.EventOf<_Element, "hint-shown">) => void;'
+    ].join('\n'));
+  });
+
   it('takes the modifiers of v-model as props, which Vue would else write as attributes of the element', () => {
     const { dts } = createVueComponent(FIELD);
 

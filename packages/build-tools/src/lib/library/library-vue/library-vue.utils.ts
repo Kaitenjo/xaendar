@@ -1,7 +1,7 @@
 import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import type { ElementWrapper } from '../../types/element-wrapper.type';
 import type { GeneratedModule } from '../../types/generated-module.type';
-import { toKey, writeDoc } from '../library-wrapper-code/library-wrapper-code.utils';
+import { toKey, toVueName, writeDoc } from '../library-wrapper-code/library-wrapper-code.utils';
 
 /**
  * The code the Vue components of the elements share.
@@ -210,10 +210,11 @@ function toObject(entries: readonly string[]): string {
 function writeDeclarations({ exportName, module, type, name, doc, inputs, events, form, formAttributes = [] }: ElementWrapper): string {
   const lines = new Array<string>();
   for (const input of inputs) {
+    const name = toVueName(input.name);
     const value = `types.InputValue<${type}, ${JSON.stringify(input.name)}>`;
-    lines.push(`${writeDoc(input.doc, '  ')}  ${toKey(input.name)}${input.required && input !== form ? '' : '?'}: ${value};`);
+    lines.push(`${writeDoc(input.doc, '  ')}  ${toKey(name)}${input.required && input !== form ? '' : '?'}: ${value};`);
     if (input.change !== undefined) {
-      lines.push(`  ${JSON.stringify(`onUpdate:${input.name}`)}?: (value: ${value}) => void;`, `  ${toHandler(input.change)}?: (event: CustomEvent<${value}>) => void;`, `  ${toKey(`${input.name}Modifiers`)}?: ModelModifiers;`);
+      lines.push(`  ${JSON.stringify(`onUpdate:${name}`)}?: (value: ${value}) => void;`, `  ${toHandler(input.change)}?: (event: CustomEvent<${value}>) => void;`, `  ${toKey(`${name}Modifiers`)}?: ModelModifiers;`);
     }
   }
 
@@ -248,5 +249,6 @@ function writeDeclarations({ exportName, module, type, name, doc, inputs, events
  * @returns The key (`onClosed` for `closed`).
  */
 function toHandler(event: string): string {
-  return toKey(`on${event[0].toUpperCase()}${event.slice(1)}`);
+  const name = toVueName(event);
+  return toKey(`on${name[0].toUpperCase()}${name.slice(1)}`);
 }
