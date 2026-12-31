@@ -95,6 +95,7 @@ Run against the `server.ts` that `xd new --ssr` generates.
 | Reading private files of a build | 14 paths aimed at the server bundle, `package.json` and `.env`, the files sent to the browser, and what the first commit of a new project would publish | Nothing exposed |
 | A folder opened in the editor | Templates of a folder that was not opened, and a configuration, a compiler extension and a TypeScript another user left above the project | None of their code ran |
 | A hostile repository in the editor | Links to the folders above, tens of thousands of patterns of custom elements, a tag name of 240,000 characters, `</`, `>` and an expression typed after at least 40,000 tags or type arguments left open; translations, names, values and comments written as markdown | The editor answers, and shows them as text. Only JSDoc comments are read as markdown, as in the hovers of TypeScript |
+| Opening the devtools on a hostile page | Forms with fields named as the members the page is read with, two of them making the way through it a circle, and names of 5,000,000 characters | The panel shows the page, which goes on answering, and receives the names cut |
 | Secrets in the packages | The contents of the 25 npm packages, the whole Git history, a production bundle | None found, and no package runs a script when it is installed |
 | Tampered dependencies | Every lockfile | All from npmjs, with integrity hashes |
 
@@ -140,6 +141,7 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Low | A repository only opened in the editor could stall it, with its links or its patterns of custom elements | Bounded, in linear time |
 | Low | A hostile template could keep the compiler or the editor busy for minutes, or stop the editor for seconds each time a tag was typed | In linear time |
 | Low | An image of another site, named by a hostile project, could load in the hovers of the editor | The names and the values of a project, and the comments of its messages and tokens, are shown as text |
+| Low, development only | A page could freeze the devtools looking at it, or send them names of millions of characters | Its forms are read as any other, and the names are cut |
 | Low | The editor skills could have run a stranger's npm package | They never download one |
 
 ## What we did not test

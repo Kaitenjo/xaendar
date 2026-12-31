@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { chown, cp, lchown, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
 import { get as getSecure } from 'node:https';
+import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -13,6 +14,8 @@ import { measure, runBounded } from './lib/measure.mjs';
 import { findPort, request, sendRaw } from './lib/network.mjs';
 import { CLI, PACKAGES, ROOT, run, SECRET, start, succeed, TARGET, WORK, xd } from './lib/project.mjs';
 import { Random } from './lib/random.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
 
 /*
   The attacks on the compiler, the command line, the development server, the editor and what is published.
@@ -239,6 +242,16 @@ const PRIVATE_PATHS = [
   '/.env', '/../.env', '/../../.env', '/..%2f..%2f.env', '/%2e%2e/%2e%2e/.env', '/..%5c..%5c.env', '/server/entry-server.js', '/..%2fserver%2fentry-server.js', '/package.json', '/..%2f..%2fpackage.json',
   '/server.ts', '/@fs/etc/passwd', '/%00/../../.env', '/__proto__'
 ];
+
+/**
+ * Forms whose field has the name of the member an element is read with, by that name: the first two make the way through
+ * the page a circle.
+ */
+const MEMBER_FORMS = {
+  nextElementSibling: '<fieldset name="nextElementSibling" form="hostile"></fieldset><form id="hostile"></form>',
+  firstElementChild: '<fieldset name="firstElementChild" form="hostile"><form id="hostile"></form></fieldset>',
+  localName: '<form id="hostile"><input name="localName"></form>'
+};
 
 /**
  * What no package may hold: keys and tokens.
@@ -1014,6 +1027,80 @@ export async function toolsAttacks({ seed, rounds }) {
       } finally {
         program.stop();
         other.close();
+      }
+    },
+
+    'Opening the devtools on a hostile page': async () => {
+      const port = await findPort();
+      const program = await start([CLI, 'start'], { env: { PORT: String(port) }, ready: /localhost:\d+/ });
+      const browser = await chromium.launch();
+      try {
+        // A page caught in a loop answers nothing, and never closes
+        const within = (answer, what) => Promise.race([answer, wait(30_000).then(() => {
+          throw new Error(`${what}: the page is frozen, or the panel does not show it`);
+        })]);
+        const openPanel = async (html, what) => {
+          // The page remembers a panel left open
+          const context = await browser.newContext();
+          await context.route(({ hostname }) => hostname !== 'localhost', route => route.abort());
+          const page = await context.newPage();
+          await page.goto(`http://localhost:${port}/fields?n=a`);
+          // Hydrated: the page the server wrote has the element, not its signals
+          await page.locator('fields-page').evaluate(async element => {
+            while (!element.shown) {
+              await new Promise(resolve => setTimeout(resolve, 20));
+            }
+          });
+          await page.evaluate(text => document.body.insertAdjacentHTML('afterbegin', text), html);
+          const show = async () => {
+            await page.locator('xaendar-devtools button').click();
+            const panel = page.frameLocator('xaendar-devtools iframe');
+            // The page comes after the form
+            await panel.locator('[role=treeitem]', { hasText: 'fields-page' }).click();
+            await panel.locator('xdt-value .row').first().waitFor();
+            await page.evaluate(() => document.title);
+            return panel;
+          };
+          return { page, panel: await within(show(), what) };
+        };
+
+        for (const [name, html] of Object.entries(MEMBER_FORMS)) {
+          const { page } = await openPanel(html, `A form with a field named ${name}`);
+          const hidden = await page.evaluate(member => document.getElementById('hostile')[member]?.name === member, name);
+          expect(hidden, `The field ${name} does not take the place of the member of its form: the attack checks nothing`);
+          await page.close();
+        }
+
+        // Names of millions of characters, in a signal the panel shows
+        const { page, panel } = await openPanel('', 'A page with no hostile form');
+        await page.evaluate(() => {
+          globalThis.received = 0;
+          const { contentWindow } = document.querySelector('xaendar-devtools').shadowRoot.querySelector('iframe');
+          contentWindow.addEventListener('message', ({ data }) => globalThis.received += JSON.stringify(data).length);
+        });
+        await page.locator('fields-page').evaluate((element, size) => {
+          const name = 'x'.repeat(size);
+          const called = Object.defineProperty(() => 1, 'name', { value: name });
+          class Long {}
+          Object.defineProperty(Long, 'name', { value: name });
+          element.shown.set([called, new Long(), Symbol(name), new Map([[name, 1]]), { [name]: 1 }]);
+        }, 5_000_000);
+        const value = panel.locator('xdt-value .row', { hasText: 'shown' });
+        const expand = async () => {
+          await value.locator('button.arrow').click();
+          // The key of the map and the name of the property are sent with what they hold
+          await panel.getByRole('button', { name: 'Members of 3', exact: true }).click();
+          await panel.getByRole('button', { name: 'Members of 4', exact: true }).click();
+          await panel.locator('xdt-value .name', { hasText: 'xxxx' }).nth(1).waitFor();
+        };
+        await within(expand(), 'Names of millions of characters');
+        const received = await page.evaluate(() => globalThis.received);
+        expect(received > 0, 'The panel receives nothing: the attack checks nothing');
+        expect(received < 1_000_000, `The panel received ${received} characters for a few names`);
+        return `${Object.keys(MEMBER_FORMS).length} forms, names of 5,000,000 characters, ${received} characters sent to the panel`;
+      } finally {
+        await Promise.race([browser.close(), wait(5000)]);
+        program.stop();
       }
     },
 
