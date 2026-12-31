@@ -1,6 +1,6 @@
 {
   "type": "fix",
   "packages": ["core", "cli", "directives"],
-  "en": "An application using `@@class`, `@@style`, `@@sharedElement` or `@@virtualRows`, or binding the whole style of a host with `@HostAttribute('style')`, no longer downloads the code of the host attributes and the checks of their URLs, where nothing else binds an attribute of its host: about 10 KB less, 3.4 KB compressed.",
-  "it": "Un'applicazione che usa `@@class`, `@@style`, `@@sharedElement` o `@@virtualRows`, o che lega tutto lo stile di un host con `@HostAttribute('style')`, non scarica più il codice degli attributi dell'host e i controlli dei loro URL, se nient'altro lega un attributo del proprio host: circa 10 KB in meno, 3,4 KB compressi."
+  "en": "An application using `@@class` or `@@style`, or binding the whole style of a host with `@HostAttribute('style')`, no longer downloads the code of the host attributes and the checks of their URLs, where nothing else binds an attribute of its host: about 10 KB less, 3.4 KB compressed.",
+  "it": "Un'applicazione che usa `@@class` o `@@style`, o che lega tutto lo stile di un host con `@HostAttribute('style')`, non scarica più il codice degli attributi dell'host e i controlli dei loro URL, se nient'altro lega un attributo del proprio host: circa 10 KB in meno, 3,4 KB compressi."
 }
