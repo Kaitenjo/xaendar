@@ -511,12 +511,16 @@ export class CustomElement extends HTMLElement {
   /**
    * Suspends a host directive of a component being suspended, the component being the one the function is called on (see
    * {@link _xdConnectHostDirective}), running its `onDisconnect`, its error reported in a microtask so that the other
-   * ones are suspended too.
+   * ones are suspended too. Does nothing once the code run before put the component back or destroyed it.
    *
    * @param this - The component.
    * @param directive - The directive.
    */
   private static _xdSuspendHostDirective(this: CustomElement, directive: CustomDirective): void {
+    if (this._xdState !== 'suspended') {
+      return;
+    }
+
     try {
       directive[DIRECTIVE_SUSPEND]();
     } catch (error) {
@@ -761,7 +765,8 @@ export class CustomElement extends HTMLElement {
    * Removed by what it is rendering, refreshing or resuming, it goes on past the suspension, which the bindings after that
    * point missed: it is suspended again once the run is over, among the effects, before the ones notified from now on.
    *
-   * Removed as its connection ends (see
+   * Put back into the document by an `onDisconnect`, of the component or of a directive, it resumes at once, then what
+   * was still to suspend is resumed too; destroyed by one, it is over. Removed as its connection ends (see
    * {@link BUSY}), neither the component nor its host directives are told: it goes on if it is back in the
    * document by then, and is destroyed otherwise.
    */
@@ -777,7 +782,11 @@ export class CustomElement extends HTMLElement {
 
     this._xdVisitContexts(suspendScope);
     told && this.hostDirectives.forEach(CustomElement._xdSuspendHostDirective, this);
-    this._xdDisconnectQueries();
+    if (this[IS_RENDERED]()) {
+      this._xdVisitContexts(resumeScope);
+    } else {
+      this._xdDisconnectQueries();
+    }
   }
 
   /**

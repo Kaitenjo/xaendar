@@ -1423,6 +1423,74 @@ describe('CustomElement', () => {
       destroy(other);
     });
 
+    describe('put back or destroyed by an onDisconnect', () => {
+      /**
+       * Creates an element in the document, with two host directives and a cleanup of its context, as a directive of its
+       * template, whose suspension and resumption are recorded with the hooks, the one named by `at` running `act`.
+       */
+      function createActing(at: string, act: (element: CustomElement) => void): { element: CustomElement, calls: string[], source: Signal.State<number> } {
+        const source = new Signal.State(0);
+        const calls = new Array<string>();
+        const run = (name: string) => {
+          calls.push(name);
+          if (name === at) {
+            act(element);
+          }
+        };
+        const record = (name: string) => class extends CustomDirective {
+          public onInit(): void {
+            this.effect(() => calls.push(`${name} ${source.get()}`));
+          }
+
+          public onDisconnect = () => run(`${name} disc`);
+          public onConnect = () => run(`${name} conn`);
+          public onDestroy = () => run(`${name} destroy`);
+        };
+        const klass = class extends CustomElement {
+          public onDisconnect = () => run('disc');
+          public onConnect = () => run('conn');
+          public onDestroy = () => run('destroy');
+        };
+        Object.defineProperty(klass, Symbol.for('Symbol.metadata'), { value: { hostDirectives: [record('one'), record('two')] } });
+        _defineRender(klass, () => {
+          const context = _scope(null, EMPTY_LAYOUT);
+          _bindEffect(context, () => calls.push(`first ${source.get()}`), null);
+          addCleanup(context, { dispose: () => undefined, suspend: () => run('template disc'), resume: () => undefined });
+          _bindEffect(context, () => calls.push(`last ${source.get()}`), null);
+          return context;
+        });
+        const name = `x-base-${counter++}`;
+        customElements.define(name, klass);
+        const element = document.createElement(name) as CustomElement;
+        document.body.appendChild(element);
+        calls.length = 0;
+        return { element, calls, source };
+      }
+
+      it.each(['disc', 'one disc', 'template disc'])('goes on when the one recorded as "%s" puts it back', async at => {
+        const { element, calls, source } = createActing(at, current => document.body.appendChild(current));
+
+        element.remove();
+
+        expect(element.isConnected).toBe(true);
+        expect(element[IS_RENDERED]()).toBe(true);
+        expect(calls.filter(call => /^(one|two)? ?conn$/.test(call)).length).toBe(calls.filter(call => /^(one|two)? ?disc$/.test(call)).length);
+        calls.length = 0;
+        source.set(1);
+        await flush();
+        expect(calls.toSorted()).toEqual(['first 1', 'last 1', 'one 1', 'two 1']);
+        destroy(element);
+      });
+
+      it('runs no onDisconnect of a host directive once an onDisconnect destroyed the element', () => {
+        const { element, calls } = createActing('disc', current => current[_DISCARD_KEY]());
+
+        element.remove();
+
+        expect(calls).toEqual(['disc', 'destroy', 'one destroy', 'two destroy']);
+      });
+    });
+
     it('reports the error of onDisconnect and of onConnect, suspending and resuming it all the same', async () => {
       const source = new Signal.State('a');
       const error = new Error('hook');
