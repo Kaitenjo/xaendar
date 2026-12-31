@@ -1,4 +1,5 @@
 import type { DevEnvironment, EnvironmentModuleGraph, EnvironmentModuleNode, HookHandler, HotUpdateOptions, Plugin } from 'vite';
+import { STYLE_FILE_RE } from '../../costants/style-file-regex';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
@@ -8,11 +9,7 @@ import { findComponentPathsForTemplate, findFailedTemplateModules } from '../../
 import { findFailedComponents } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import type { IsImported } from '../../utils/failed-modules/failed-modules.utils';
-
-/**
- * A stylesheet, which a style module that failed to load may need.
- */
-const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
+import { parseStyleModuleId } from '../plugin-utils/plugin.utils';
 
 /**
  * Fully invalidates the components depending on the changed file, and the ones whose template or style was just created,
@@ -24,8 +21,9 @@ const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
  * invalidated instead, so that the `load` hook compiles it again, and its components, so that it is type-checked again.
  *
  * A module being loaded, or loaded and not transformed yet, is related to no file by the dev server (see
- * {@link findLoadingModules}): a template or a stylesheet saved meanwhile would leave its module as it was read, on every
- * page, until the next change.
+ * {@link findUnlinkedModules}): a template or a stylesheet saved meanwhile would leave its module as it was read, on every
+ * page, until the next change. Nor is a style module related to the sources a PostCSS plugin scans to write it, as Tailwind
+ * does.
  *
  * A component depends on files the dev server does not relate to it (see the dependency registry): the
  * classes it inherits from, whose signal members are encoded in the template module specifier injected
@@ -74,8 +72,8 @@ export function invalidateDependents(state: XaendarPluginState, environment: Dev
 
   const strategy = state.strategies[environment.config.consumer];
   const { moduleGraph } = environment;
-  const loading = findLoadingModules(state, moduleGraph, file);
-  if (modules.length || loading.length) {
+  const unlinked = findUnlinkedModules(state, moduleGraph, type, file);
+  if (modules.length || unlinked.length) {
     strategy.hotUpdate?.(file, environment, state.server!);
   }
 
@@ -90,7 +88,7 @@ export function invalidateDependents(state: XaendarPluginState, environment: Dev
 
   const updatedModules = new Set<EnvironmentModuleNode>(modules);
   let modulesInvalidated = false;
-  for (const module of loading) {
+  for (const module of unlinked) {
     // Not as an update (`isHmr`), which would still keep the result of the load in progress
     moduleGraph.invalidateModule(module, new Set(), timestamp);
     updatedModules.add(module);
@@ -161,7 +159,7 @@ export function invalidateDependents(state: XaendarPluginState, environment: Dev
   }
 
   // The style modules that failed to load watch no file: any stylesheet may be the one they need, created or fixed
-  const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules(isImported) : undefined;
+  const failedStyleModules = STYLE_FILE_RE.test(file) ? findFailedStyleModules(isImported) : undefined;
   if (failedStyleModules) {
     for (const [id, stylePath] of failedStyleModules) {
       // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
@@ -206,17 +204,31 @@ export function invalidateDependents(state: XaendarPluginState, environment: Dev
 }
 
 /**
- * Finds the modules of the templates and of the stylesheets read from a file whose transform did not end: the others are
- * related to it by the dev server.
+ * Finds the modules of the templates and of the stylesheets read from a file the dev server does not relate to them: the
+ * ones whose transform did not end, and the style modules built from the sources a PostCSS plugin scans (see
+ * `watchStyleDependency` of the `load` hook). A file just created was scanned by none, and may be a source of each of them.
  *
  * @param state - The shared plugin state, with the files each module is read from.
  * @param moduleGraph - The modules of the environment.
+ * @param type - What happened to the file.
  * @param file - The path of the file.
  * @returns The modules.
  */
-function findLoadingModules({ modulesByFile }: XaendarPluginState, moduleGraph: EnvironmentModuleGraph, file: string): EnvironmentModuleNode[] {
-  return [...modulesByFile?.get(file) ?? []].flatMap(id => {
+function findUnlinkedModules({ modulesByFile }: XaendarPluginState, moduleGraph: EnvironmentModuleGraph, type: HotUpdateOptions['type'], file: string): EnvironmentModuleNode[] {
+  const isSource = !STYLE_FILE_RE.test(file);
+  const ids = new Set(modulesByFile?.get(file));
+  if (modulesByFile && isSource && type === 'create') {
+    for (const [path, readers] of modulesByFile) {
+      if (!STYLE_FILE_RE.test(path)) {
+        for (const id of readers) {
+          ids.add(id);
+        }
+      }
+    }
+  }
+
+  return [...ids].flatMap(id => {
     const module = moduleGraph.getModuleById(id);
-    return module && !module.transformResult ? [module] : [];
+    return module && (!module.transformResult || (isSource && parseStyleModuleId(id))) ? [module] : [];
   });
 }

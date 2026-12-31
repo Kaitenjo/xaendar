@@ -247,6 +247,32 @@ describe('createLoadHook()', () => {
     expect(build.modulesByFile).toBeUndefined();
   });
 
+  it('watches in the dev server only the stylesheets among the files a style is built from, telling it the sources a PostCSS plugin scans apart', async () => {
+    const partial = '/project/src/partial.css';
+    const inside = '/project/src/main.ts';
+    const outside = '/shared/notes.html';
+    const scan = { postcssPlugin: 'scan', Once: (_root: unknown, { result }: { result: { messages: object[] } }) => void result.messages.push(...[partial, inside, outside].map(file => ({ type: 'dependency', plugin: 'scan', file }))) };
+    const config = await resolveConfig({ configFile: false, logLevel: 'silent', css: { postcss: { plugins: [scan] } } }, 'build');
+    const styleId = `\0${createStyleModuleSpecifier(STYLE_PATH)}`;
+    const add = vi.fn();
+    const state = { ...createState({ [STYLE_PATH]: 'p { color: red }' }), server: { watcher: { add } } } as unknown as XaendarPluginState;
+    const createContext = (): PluginContext => {
+      const ctx = createPluginContext();
+      ctx.environment.getTopLevelConfig = () => config;
+      return ctx;
+    };
+    const dev = createContext();
+    const build = createContext();
+
+    await load(state, dev, styleId);
+    await load({ ...state, isBuild: true }, build, styleId);
+
+    expect(new Set(vi.mocked(dev.addWatchFile).mock.calls.flat())).toEqual(new Set([STYLE_PATH, partial]));
+    expect(add).toHaveBeenCalledExactlyOnceWith(outside);
+    expect(state.modulesByFile).toEqual(new Map([STYLE_PATH, partial, inside, outside].map(path => [path, new Set([styleId])])));
+    expect(new Set(vi.mocked(build.addWatchFile).mock.calls.flat())).toEqual(new Set([STYLE_PATH, partial, inside, outside]));
+  });
+
   it('watches the imported components that exist on disk', async () => {
     const existing = resolvePosixPath('/src/foo', './existing.xd.component.ts');
     const template = '@import { A } from \'./existing.xd.component.ts\'\n@import { B } from \'./missing.xd.component.ts\'\n<a-b></a-b>';

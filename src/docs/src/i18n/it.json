@@ -5199,7 +5199,7 @@
         },
         "devServer": {
           "title": "Dev server",
-          "p1": "Il plugin osserva, per ogni componente, il suo template, il suo foglio di stile e i file che questo importa con Sass o Less, le classi che estende e i componenti importati dal suo template. Modificare uno di essi ricompila ciò che ne dipende, e la pagina si ricarica."
+          "p1": "Il plugin osserva, per ogni componente, il suo template, il suo foglio di stile e i file da cui questo è costruito, quelli che importa e quelli che legge un plugin di PostCSS, le classi che estende e i componenti importati dal suo template. Modificare uno di essi ricompila ciò che ne dipende, e la pagina si ricarica."
         },
         "edgeCases": {
           "title": "Casi limite",

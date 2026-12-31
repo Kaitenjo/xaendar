@@ -5199,7 +5199,7 @@
         },
         "devServer": {
           "title": "Dev server",
-          "p1": "The plugin watches, for each component, its template, its stylesheet and the files the stylesheet imports with Sass or Less, the classes it extends and the components its template imports. Editing any of them recompiles what depends on it, and the page reloads."
+          "p1": "The plugin watches, for each component, its template, its stylesheet and the files the stylesheet is built from, the ones it imports and the ones a PostCSS plugin reads, the classes it extends and the components its template imports. Editing any of them recompiles what depends on it, and the page reloads."
         },
         "edgeCases": {
           "title": "Edge cases",

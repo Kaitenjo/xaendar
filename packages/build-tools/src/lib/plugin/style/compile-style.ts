@@ -1,15 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { extname } from 'node:path';
 import { preprocessCSS, type ResolvedConfig } from 'vite';
+import { STYLE_FILE_RE } from '../../costants/style-file-regex';
 import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { StyleCompileResult } from '../../types/style-compile-result.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { KEPT_FEATURES } from './minify-css/minify-css.utils';
-
-/**
- * The formats of the stylesheets of the components.
- */
-const STYLESHEET = /\.(?:css|scss|sass|less)$/;
 
 /**
  * The end of the name of a CSS module, whose classes Vite renames: a template names them as they are written.
@@ -39,7 +35,7 @@ const preparedConfigs = new WeakSet<ResolvedConfig>();
  * @throws If the extension of the stylesheet is not supported, its preprocessor is not installed, or it does not compile.
  */
 export async function compileStyle(entryPath: string, host: NodeCompilerHost, config: ResolvedConfig): Promise<StyleCompileResult> {
-  if (!STYLESHEET.test(entryPath)) {
+  if (!STYLE_FILE_RE.test(entryPath)) {
     throw new Error(`Unsupported stylesheet extension "${extname(entryPath) || '(none)'}" for ${entryPath}.`);
   }
 

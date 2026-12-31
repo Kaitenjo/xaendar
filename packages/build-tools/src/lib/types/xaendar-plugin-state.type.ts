@@ -89,7 +89,7 @@ export type XaendarPluginState = {
   /**
    * The modules of the templates and of the stylesheets the dev server loaded, by the files they were read from: Vite relates
    * a module to its files only once it is transformed, so a file saved while its module loads would be missed by the
-   * `hotUpdate` hook.
+   * `hotUpdate` hook, and never to the sources a PostCSS plugin scans to write a stylesheet.
    */
   modulesByFile?: Map<string, Set<string>>;
   /**

@@ -26,6 +26,7 @@ import { findComponentPathsForStyleDependency, findFailedStyleModules } from '..
 import { findComponentPathsForTemplate, findFailedTemplateModules } from '../../registry/template-registry/template-registry';
 import { clearTransformRegistry, registerTransformedFile, setFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { createStyleModuleSpecifier } from '../plugin-utils/plugin.utils';
 import { createHotUpdateHook } from './hot-update';
 
 /**
@@ -345,6 +346,26 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     expect(await createHotUpdateHook(state).call(ctx, createOptions([]))).toEqual([loading, fooModule]);
     expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledExactlyOnceWith(loading, new Set(), 42);
     expect(await createHotUpdateHook(state).call(ctx, createOptions([], 'update', '/src/other.css'))).toBeUndefined();
+  });
+
+  it('compiles again the stylesheets built from the sources a PostCSS plugin scans, once one changes or a file is created', async () => {
+    vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+    const styleId = `\0${createStyleModuleSpecifier('/src/tw.css')}`;
+    const style = { id: styleId, transformResult: { code: '' }, importers: new Set([fooModule]) } as unknown as EnvironmentModuleNode;
+    const template = { id: '\0template', transformResult: { code: '' }, importers: new Set() } as unknown as EnvironmentModuleNode;
+    const state = { ...CLIENT_STATE, modulesByFile: new Map([['/src/tw.css', new Set([styleId])], ['/src/notes.html', new Set([styleId, '\0template'])]]) };
+    const ctx = createContext({ '\0': [style, template] });
+    const update = (type: HotUpdateOptions['type'], file: string) => createHotUpdateHook(state).call(ctx, createOptions([], type, file));
+
+    expect(await update('update', '/src/notes.html')).toEqual([style, fooModule]);
+    expect(await update('create', '/src/new.html')).toEqual([style, fooModule]);
+    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledTimes(2);
+
+    // The dev server relates a stylesheet to its module, and what no style was built from changes none
+    expect(await update('update', '/src/tw.css')).toBeUndefined();
+    expect(await update('update', '/src/other.html')).toBeUndefined();
+    expect(await update('create', '/src/new.css')).toBeUndefined();
+    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledTimes(2);
   });
 
   it('leaves the update untouched when the changed file is imported by no template', async () => {

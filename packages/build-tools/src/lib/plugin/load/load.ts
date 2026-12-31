@@ -4,6 +4,7 @@ import { escapeControls } from '@xaendar/internals';
 import { getExportPartsWarnings, getTemplateLintWarnings, getTemplateWarnings } from '@xaendar/language-core';
 import { dirname, resolve } from 'node:path';
 import { RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
+import { STYLE_FILE_RE } from '../../costants/style-file-regex';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { setFailedStyleModule } from '../../registry/style-registry/style-registry';
 import { setFailedTemplateModule } from '../../registry/template-registry/template-registry';
@@ -94,6 +95,39 @@ function assertModuleFile(context: ThisParameterType<LoadHook>, path: string): v
  */
 function watchFile(context: ThisParameterType<LoadHook>, id: string, path: string): void {
   context.addWatchFile(path);
+  recordFile(id, path);
+}
+
+/**
+ * Links a style module to a file its stylesheet was built from. In the dev server only a stylesheet is watched as the other
+ * files are: Vite takes a watched file for a module the style module imports, and a PostCSS plugin scanning the sources, as
+ * Tailwind does, names the modules of the application, the one the page starts from too. Imported by the style module they
+ * import themselves, no change would reach the page. The others are recorded alone, for the `hotUpdate` hook (see
+ * `findUnlinkedModules`).
+ *
+ * @param context - The context of the hook.
+ * @param id - The id of the style module.
+ * @param path - The path of the file.
+ */
+function watchStyleDependency(context: ThisParameterType<LoadHook>, id: string, path: string): void {
+  if (state.isBuild || STYLE_FILE_RE.test(path)) {
+    return watchFile(context, id, path);
+  }
+
+  recordFile(id, path);
+  // Vite watches its root alone
+  if (!path.startsWith(`${state.root}/`)) {
+    state.server!.watcher.add(path);
+  }
+}
+
+/**
+ * Records in the dev server that a module is read from a file (see `XaendarPluginState['modulesByFile']`).
+ *
+ * @param id - The id of the module.
+ * @param path - The path of the file.
+ */
+function recordFile(id: string, path: string): void {
   if (!state.isBuild) {
     getOrInsertComputed(state.modulesByFile ??= new Map(), path, () => new Set()).add(id);
   }
@@ -134,7 +168,7 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, id: string,
   }
 
   for (let i = 0; i < styleResult.dependencyPaths.length; i++) {
-    watchFile(context, id, styleResult.dependencyPaths[i]);
+    watchStyleDependency(context, id, styleResult.dependencyPaths[i]);
   }
 
   setFailedStyleModule(environment, id, undefined);
