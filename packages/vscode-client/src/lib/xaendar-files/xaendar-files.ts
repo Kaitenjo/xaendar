@@ -1,4 +1,4 @@
-import { Disposable, type TextDocument, workspace } from 'vscode';
+import { Disposable, RelativePattern, type TextDocument, type Uri, workspace } from 'vscode';
 
 /**
  * The files only a project using Xaendar holds. The watchers of VS Code read no braces inside braces.
@@ -12,7 +12,8 @@ const XAENDAR_FILE = /(?:^|\/)(?:xaendar\.json|[^/]*\.xd\.component\.(?:ts|html)
 
 /**
  * Calls back once, as soon as the workspace holds a file of Xaendar or one is opened: now, when a file is created, or when
- * a folder is added to the workspace, whose files no watcher reports. The packages in `node_modules` do not count.
+ * a folder is added to the workspace, whose files no watcher reports. The packages in `node_modules` do not count, nor do
+ * the files that are not on the disk, as the ones of a repository opened without a clone: the language server reads the disk.
  *
  * @param callback - What to do then.
  * @returns What stops waiting.
@@ -31,11 +32,12 @@ export function onceXaendarIsUsed(callback: () => void): Disposable {
   };
 
   /**
-   * Looks for a file of Xaendar in the workspace.
+   * Looks for a file of Xaendar in the folders of the workspace that are on the disk.
    */
   const search = async (): Promise<void> => {
-    const files = await workspace.findFiles(XAENDAR_FILES, '**/node_modules/**', 1);
-    if (files.length) {
+    const folders = (workspace.workspaceFolders ?? []).filter(({ uri }) => isOnDisk(uri));
+    const files = await Promise.all(folders.map(folder => workspace.findFiles(new RelativePattern(folder, XAENDAR_FILES), '**/node_modules/**', 1)));
+    if (files.some(({ length }) => length)) {
       found();
     }
   };
@@ -43,7 +45,7 @@ export function onceXaendarIsUsed(callback: () => void): Disposable {
   const watcher = workspace.createFileSystemWatcher(XAENDAR_FILES, false, true, true);
   const subscriptions = Disposable.from(
     watcher,
-    watcher.onDidCreate(found),
+    watcher.onDidCreate(uri => isOnDisk(uri) && found()),
     workspace.onDidOpenTextDocument(document => isXaendarFile(document) && found()),
     workspace.onDidChangeWorkspaceFolders(search),
     { dispose: () => waiting = false }
@@ -65,5 +67,15 @@ export function onceXaendarIsUsed(callback: () => void): Disposable {
  * @returns Whether it is one.
  */
 function isXaendarFile({ uri }: TextDocument): boolean {
-  return uri.scheme === 'file' && XAENDAR_FILE.test(uri.path);
+  return isOnDisk(uri) && XAENDAR_FILE.test(uri.path);
+}
+
+/**
+ * Tells whether a file is on the disk, where the language server reads it.
+ *
+ * @param uri - The URI of the file.
+ * @returns Whether it is.
+ */
+function isOnDisk({ scheme }: Uri): boolean {
+  return scheme === 'file';
 }
