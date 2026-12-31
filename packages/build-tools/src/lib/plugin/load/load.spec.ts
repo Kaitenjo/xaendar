@@ -445,10 +445,10 @@ describe('createLoadHook()', () => {
   it('registers a template module failing to load in its environment, until it loads', async () => {
     try {
       await expect(load(createState({}), createPluginContext(), TEMPLATE_MODULE_ID)).rejects.toThrow('Could not find template');
-      expect(findFailedTemplateModules()).toEqual(new Map([[TEMPLATE_MODULE_ID, TEMPLATE_PATH]]));
+      expect(findFailedTemplateModules(() => true)).toEqual(new Map([[TEMPLATE_MODULE_ID, TEMPLATE_PATH]]));
 
       await load(createState({ [TEMPLATE_PATH]: 'template source' }), createPluginContext(), TEMPLATE_MODULE_ID);
-      expect(findFailedTemplateModules()).toEqual(new Map());
+      expect(findFailedTemplateModules(() => true)).toEqual(new Map());
     } finally {
       clearTemplateRegistry();
     }
@@ -485,11 +485,11 @@ describe('createLoadHook()', () => {
       await expect(load(createState({}), createPluginContext(), STYLE_MODULE_ID)).rejects.toThrow(`Could not find style at ${STYLE_PATH}`);
       await expect(load(createState({ '/src/foo/foo.unknown': '' }), createPluginContext('server'), failing)).rejects.toThrow('Failed to compile style - /src/foo/foo.unknown');
 
-      expect(findFailedStyleModules()).toEqual(new Map([[STYLE_MODULE_ID, STYLE_PATH], [failing, '/src/foo/foo.unknown']]));
+      expect(findFailedStyleModules(() => true)).toEqual(new Map([[STYLE_MODULE_ID, STYLE_PATH], [failing, '/src/foo/foo.unknown']]));
 
       await load(createState({ [STYLE_PATH]: '.a {}' }), createPluginContext(), STYLE_MODULE_ID);
 
-      expect(findFailedStyleModules()).toEqual(new Map([[failing, '/src/foo/foo.unknown']]));
+      expect(findFailedStyleModules(() => true)).toEqual(new Map([[failing, '/src/foo/foo.unknown']]));
     } finally {
       clearStyleRegistry();
     }

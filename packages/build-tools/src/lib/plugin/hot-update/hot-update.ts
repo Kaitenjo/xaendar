@@ -10,6 +10,7 @@ import { findComponentPathsForTemplate, findFailedTemplateModules } from '../../
 import { findFailedComponents } from '../../registry/transform-registry/transform-registry';
 import type { I18nLocaleState } from '../../types/i18n-locale-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import type { IsImported } from '../../utils/failed-modules/failed-modules.utils';
 import { reloadLocaleCatalog } from '../../utils/i18n-locale/i18n-locale.utils';
 import { reloadCatalogs } from '../../utils/i18n-runtime/i18n-runtime.utils';
 
@@ -51,6 +52,7 @@ const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
  * @returns The `hotUpdate` hook handler.
  */
 export function createHotUpdateHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['hotUpdate']>> {
+  const isImported: IsImported = (environment, id) => !!state.server!.environments[environment].moduleGraph.getModuleById(id)?.importers.size;
   return function hotUpdate({ type, file, modules, timestamp }) {
     const catalogs = state.i18nRuntime ?? state.i18nLocale;
     if (catalogs?.files.has(file)) {
@@ -127,7 +129,7 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
         componentPaths.add(componentPath);
       }
 
-      for (const [id, templatePath] of findFailedTemplateModules()) {
+      for (const [id, templatePath] of findFailedTemplateModules(isImported)) {
         // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
         const templateModule = moduleGraph.getModuleById(id);
         if (templateModule) {
@@ -145,7 +147,7 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
     }
 
     // The style modules that failed to load watch no file: any stylesheet may be the one they need, created or fixed
-    const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules() : undefined;
+    const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules(isImported) : undefined;
     if (failedStyleModules) {
       for (const [id, stylePath] of failedStyleModules) {
         // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one

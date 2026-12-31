@@ -1,4 +1,5 @@
 import { getOrInsertComputed } from '@xaendar/common';
+import { findImportedModules, type IsImported } from '../../utils/failed-modules/failed-modules.utils';
 
 /**
  * Tracks which component files depend on which style files.
@@ -85,12 +86,14 @@ export function setFailedStyleModule(environment: string, id: string, stylePath:
 }
 
 /**
- * Returns the style modules whose `load` failed, whatever the environment (see `findFailedComponents`).
+ * Returns the style modules whose `load` failed, whatever the environment, forgetting the ones no longer imported (see
+ * {@link findImportedModules}).
  *
+ * @param isImported - Tells whether a module is still imported.
  * @returns The paths of their stylesheets, by the ids of the modules.
  */
-export function findFailedStyleModules(): Map<string, string> {
-  return new Map([...failedStyleModules.values()].flatMap(modules => [...modules]));
+export function findFailedStyleModules(isImported: IsImported): Map<string, string> {
+  return findImportedModules(failedStyleModules, isImported);
 }
 
 /**

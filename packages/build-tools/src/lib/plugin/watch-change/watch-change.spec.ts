@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { findFailedComponents, setFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 
 vi.mock('@xaendar/compiler', async (importOriginal) => {
@@ -95,9 +96,12 @@ describe('handleTsDelete()', () => {
     const state = createState();
     vi.mocked(findComponentsForImport).mockReturnValue(undefined);
 
+    setFailedComponent('client', '/src/foo.xd.component.ts', true);
+    setFailedComponent('ssr', '/src/foo.xd.component.ts', true);
 
     handleTsDelete('/src/foo.xd.component.ts', state);
 
+    expect(findFailedComponents()).toEqual(new Set());
     expect(removeShims).toHaveBeenCalledWith('/src/foo.xd.component.ts');
     expect(removeRealFile).toHaveBeenCalledWith('/src/foo.xd.component.ts');
     expect(removeComponentPath).toHaveBeenCalledWith('/src/foo.xd.component.ts');

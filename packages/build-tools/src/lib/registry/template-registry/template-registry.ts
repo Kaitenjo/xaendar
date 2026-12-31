@@ -1,4 +1,5 @@
 import { getOrInsertComputed } from '@xaendar/common';
+import { findImportedModules, type IsImported } from '../../utils/failed-modules/failed-modules.utils';
 
 /**
  * template-registry.ts
@@ -101,12 +102,14 @@ export function setFailedTemplateModule(environment: string, id: string, templat
 }
 
 /**
- * Returns the template modules whose `load` failed, whatever the environment (see `findFailedComponents`).
+ * Returns the template modules whose `load` failed, whatever the environment, forgetting the ones no longer imported (see
+ * {@link findImportedModules}).
  *
+ * @param isImported - Tells whether a module is still imported.
  * @returns The paths of their templates, by the ids of the modules.
  */
-export function findFailedTemplateModules(): Map<string, string> {
-  return new Map([...failedTemplateModules.values()].flatMap(modules => [...modules]));
+export function findFailedTemplateModules(isImported: IsImported): Map<string, string> {
+  return findImportedModules(failedTemplateModules, isImported);
 }
 
 /**

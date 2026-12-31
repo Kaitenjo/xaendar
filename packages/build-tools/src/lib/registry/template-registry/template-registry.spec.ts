@@ -36,16 +36,16 @@ describe('template-registry', () => {
 
   it('gives the template modules an environment failed to load, until every environment loads them', () => {
     setFailedTemplateModule('client', 'card', undefined);
-    expect(findFailedTemplateModules()).toEqual(new Map());
+    expect(findFailedTemplateModules(() => true)).toEqual(new Map());
 
     setFailedTemplateModule('client', 'card', '/src/card.html');
     setFailedTemplateModule('ssr', 'card', '/src/card.html');
     setFailedTemplateModule('client', 'tabs', '/src/tabs.html');
     setFailedTemplateModule('client', 'card', undefined);
-    expect(findFailedTemplateModules()).toEqual(new Map([['tabs', '/src/tabs.html'], ['card', '/src/card.html']]));
+    expect(findFailedTemplateModules(() => true)).toEqual(new Map([['tabs', '/src/tabs.html'], ['card', '/src/card.html']]));
 
     setFailedTemplateModule('ssr', 'card', undefined);
-    expect(findFailedTemplateModules()).toEqual(new Map([['tabs', '/src/tabs.html']]));
+    expect(findFailedTemplateModules(() => true)).toEqual(new Map([['tabs', '/src/tabs.html']]));
   });
 
   it('resets every mapping', () => {
@@ -54,7 +54,7 @@ describe('template-registry', () => {
 
     clearTemplateRegistry();
 
-    expect(findFailedTemplateModules()).toEqual(new Map());
+    expect(findFailedTemplateModules(() => true)).toEqual(new Map());
     expect(findComponentPathsForTemplate('/src/card.html')).toBeUndefined();
   });
 });

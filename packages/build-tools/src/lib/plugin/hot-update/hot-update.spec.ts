@@ -336,6 +336,16 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
       expect(typeCheckQueue.clearFailure).toHaveBeenCalledOnce();
     });
 
+    it('is asked for by the graph of the environment it failed in, which tells whether a module still imports it', async () => {
+      const graphs = { client: new Map(), ssr: new Map([['kept', { importers: new Set([barModule]) }], ['left', { importers: new Set() }]]) };
+      const environments = Object.fromEntries(Object.entries(graphs).map(([name, graph]) => [name, { moduleGraph: { getModuleById: (id: string) => graph.get(id) } }]));
+
+      await createHotUpdateHook({ ...CLIENT_STATE, server: { environments } } as unknown as XaendarPluginState).call(createContext({}), createOptions([], 'update', '/src/card.ts'));
+
+      const isImported = vi.mocked(findFailedTemplateModules).mock.lastCall![0];
+      expect([isImported('ssr', 'kept'), isImported('ssr', 'left'), isImported('client', 'kept')]).toEqual([true, false, false]);
+    });
+
     it('stays as it is when another file changes, or in an environment not holding it', async () => {
       const modules = { '/src/foo.xd.component.ts': [fooModule], [TEMPLATE_ID]: [failedModule] };
 

@@ -60,6 +60,17 @@ export function setFailedComponent(environment: string, file: string, failed: bo
 }
 
 /**
+ * Forgets a file deleted, whose components no environment compiles again.
+ *
+ * @param file - The absolute path of the file.
+ */
+export function clearFailedComponent(file: string): void {
+  for (const files of failedComponents.values()) {
+    files.delete(file);
+  }
+}
+
+/**
  * Returns the files whose components could not be compiled, whatever the environment: the browser is not given the page
  * the server fails to render, and its environment must know them all the same to load the page again.
  *

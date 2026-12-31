@@ -8,6 +8,7 @@ import { clearMetadataForFile } from '../../registry/metadata-registry/metadata-
 import { removeShims } from '../../registry/shim-registry/shim-registry';
 import { clearStyleDependenciesForComponent, findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate, removeComponentPath } from '../../registry/template-registry/template-registry';
+import { clearFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { invalidateResolvedPaths } from '../../utils/path-resolvers/path-resolvers.utils';
 
@@ -85,6 +86,7 @@ export function handleTsDelete(componentPath: string, state: XaendarPluginState)
   clearStyleDependenciesForComponent(componentPath);
   clearDependenciesForComponent(componentPath);
   clearMetadataForFile(componentPath);
+  clearFailedComponent(componentPath);
 
   const components = findComponentsForImport(componentPath);
   if (components?.size) {
