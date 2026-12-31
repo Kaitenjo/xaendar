@@ -1,4 +1,4 @@
-import { holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUntrustedResourceUrl, readUrlOrigin, type ExtensionWarning } from '@xaendar/compiler/extension';
+import { holdsUnsafeUrl, holdsUrlList, holdsUrls, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, readUrlOrigin, showsUrl, type ExtensionWarning } from '@xaendar/compiler/extension';
 import type { I18nBuildModeOptions } from '../../types/i18n-build-mode-options.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
@@ -76,9 +76,9 @@ export function parseTranslation(message: I18nMessage, translation: string, loca
 
 /**
  * Tells whether the translation of an attribute writes a URL its message has nothing of: one running code
- * (`javascript:`), or, for an attribute loading a resource into the page (the `src` of an `<iframe>`), one of another
- * origin than the message. A catalog comes back from the translators: a build in one language writes its texts as the
- * template does its own, which no check reads.
+ * (`javascript:`; an SVG image as a `data:` URL too, but where it is shown as an image), or, for an attribute loading a
+ * resource into the page (the `src` of an `<iframe>`), one of another origin than the message. A catalog comes back from
+ * the translators: a build in one language writes its texts as the template does its own, which no check reads.
  *
  * @param tagName - The tag name of the element, lowercase.
  * @param name - The name of the attribute, lowercase.
@@ -92,7 +92,8 @@ function isUnsafeTranslatedUrl(tagName: string, name: string, source: string, va
   }
 
   if (!isResourceUrlAttribute(tagName, name)) {
-    return holdsUrls(name) && holdsUnsafeUrl(name, value);
+    // Asked with the element, which alone tells the `href` of an SVG image from the one of a link
+    return showsUrl(tagName, name) && !holdsUrlList(name) ? isUnsafeUrl(value, true) : holdsUrls(name) && holdsUnsafeUrl(name, value);
   }
 
   const origin = readUrlOrigin(source.startsWith('//') ? `https:${source}` : source);

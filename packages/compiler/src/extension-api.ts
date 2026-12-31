@@ -83,7 +83,7 @@ export type * from './extension/types/extension-signal-exports.type';
 export type * from './extension/types/extension-signal-module.type';
 export type * from './extension/types/extension-state-name.type';
 
-export { describeUnsafeAttribute, describeUnsafeElementAttribute, holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUntrustedResourceUrl, readUrlOrigin } from '@xaendar/internals';
+export { describeUnsafeAttribute, describeUnsafeElementAttribute, holdsUnsafeUrl, holdsUrlList, holdsUrls, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, readUrlOrigin, showsUrl } from '@xaendar/internals';
 export type * from './extension/types/extension-transform-context.type';
 export type * from './extension/types/extension-transform-entry.type';
 export type * from './extension/types/extension-transform-function.type';

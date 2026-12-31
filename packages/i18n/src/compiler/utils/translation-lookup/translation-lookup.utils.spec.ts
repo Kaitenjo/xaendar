@@ -42,6 +42,34 @@ describe('parseTranslation', () => {
   });
 });
 
+describe('parseTranslation of an attribute', () => {
+  const refused = 'a URL running code, or loading a resource from an origin the message does not';
+  const svg = 'data:image/svg+xml,<svg/>'.replace('<', '\\<');
+  const translate = (tagName: string, attribute: string, translation: string) => () => parseTranslation({ ...message, kind: 'attribute', attribute, text: '/en', placeholders: [] } as I18nMessage, translation, 'it', tagName);
+
+  it.each([
+    ['image', 'href'], ['image', 'xlink:href'], ['img', 'src'], ['video', 'poster'], ['td', 'background'], ['img', 'srcset'], ['link', 'imagesrcset']
+  ])('takes an SVG image for <%s %s>, which shows it, and no URL running code', (tagName, attribute) => {
+    expect(translate(tagName, attribute, svg)).not.toThrow();
+    expect(translate(tagName, attribute, 'javascript:x')).toThrow(refused);
+    expect(translate(tagName, attribute, 'data:text/html,x')).toThrow(refused);
+  });
+
+  it.each([
+    ['a', 'href'], ['a', 'xlink:href'], ['use', 'href'], ['animate', 'href'], ['a', 'ping'], ['form', 'action'], ['button', 'formaction'], ['image', 'action'],
+    ['q', 'cite'], ['img', 'longdesc'], ['img', 'lowsrc'], ['img', 'dynsrc'], ['html', 'manifest'], ['div', 'itemtype'], ['menuitem', 'icon'],
+    ['base', 'href'], ['embed', 'code'], ['embed', 'src'], ['frame', 'src'], ['iframe', 'src'], ['link', 'href'], ['object', 'codebase'], ['object', 'data']
+  ])('takes for <%s %s>, which opens it, no SVG image nor another URL running code', (tagName, attribute) => {
+    expect(translate(tagName, attribute, '/it')).not.toThrow();
+    expect(translate(tagName, attribute, svg)).toThrow(refused);
+    expect(translate(tagName, attribute, 'javascript:x')).toThrow(refused);
+  });
+
+  it('takes any text for an attribute holding no URL', () => {
+    expect(translate('image', 'title', 'javascript:x')).not.toThrow();
+  });
+});
+
 describe('checkTranslations', () => {
   it('checks the message in every catalog, naming the locale of what is missing', () => {
     const report = vi.fn();
