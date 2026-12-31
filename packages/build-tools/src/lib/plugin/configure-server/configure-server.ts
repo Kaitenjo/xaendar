@@ -19,6 +19,7 @@ import { clearTemplateRegistry } from '../../registry/template-registry/template
 import { clearTransformRegistry } from '../../registry/transform-registry/transform-registry';
 import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { followCatalogs } from '../../utils/catalog-updates/catalog-updates.utils';
 import { createPanelMiddleware } from '../../utils/devtools/devtools.utils';
 import { createDevOrigin } from '../../utils/dev-origin/dev-origin.utils';
 import { chooseRequestLocale, createLocaleMiddleware, isPageRequest } from '../../utils/locale-requests/locale-requests.utils';
@@ -32,7 +33,7 @@ import { resolvePosixPath } from '../../utils/path/path.utils';
  * When the plugin renders on the server, it adds the middleware rendering each page (see {@link renderPage}), after
  * the ones of Vite, so that it only receives the requests no other middleware serves.
  *
- * It watches the catalogs of the application and the sources of the libraries of the workspace (the folders of their
+ * It follows the catalogs of the application (see `followCatalogs`) and watches the sources of the libraries of the workspace (the folders of their
  * entries), which are outside of the root of Vite: it would watch the files of a library it read alone, never one created
  * later, as the template a class already names. In an application holding every locale whose URLs
  * tell it, it leads each page to the path of one before (see `createLocaleMiddleware`).
@@ -73,7 +74,8 @@ export function createConfigureServerHook(state: XaendarPluginState): NonNullabl
     const { ssr, i18nRuntime, libraries } = state;
     const catalogs = i18nRuntime ?? state.i18nLocale;
     if (catalogs) {
-      server.watcher.add([...catalogs.files]);
+      const stopFollowing = followCatalogs(state, catalogs);
+      server.httpServer?.on('close', stopFollowing);
     }
 
     if (libraries) {

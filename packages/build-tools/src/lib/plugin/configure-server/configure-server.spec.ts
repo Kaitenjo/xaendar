@@ -1,3 +1,4 @@
+import { EventEmitter } from 'node:events';
 import { Writable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { _keepFailedPageCookies, type RenderedPage } from '@xaendar/common';
@@ -43,6 +44,10 @@ vi.mock('../../registry/transform-registry/transform-registry', () => ({
   clearTransformRegistry: vi.fn()
 }));
 
+vi.mock('../../utils/catalog-updates/catalog-updates.utils', () => ({
+  followCatalogs: vi.fn(() => vi.fn())
+}));
+
 vi.mock('node:fs/promises', () => ({
   readFile: vi.fn()
 }));
@@ -57,6 +62,7 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import { clearStyleRegistry } from '../../registry/style-registry/style-registry';
 import { clearTemplateRegistry } from '../../registry/template-registry/template-registry';
 import { clearTransformRegistry } from '../../registry/transform-registry/transform-registry';
+import { followCatalogs } from '../../utils/catalog-updates/catalog-updates.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { createConfigureServerHook } from './configure-server';
 
@@ -324,7 +330,7 @@ describe('createConfigureServerHook()', () => {
 
       const { response } = await request('GET', 'text/html', '/it/about?tab=a');
 
-      expect(server.watcher.add).toHaveBeenCalledExactlyOnceWith(['/project/locale/it.json']);
+      expect(followCatalogs).toHaveBeenCalledExactlyOnceWith(expect.anything(), expect.objectContaining({ files: new Set(['/project/locale/it.json']) }));
       // The one leading the pages to the path of a locale comes first
       expect(middlewares).toHaveLength(2);
       expect(server.transformIndexHtml).toHaveBeenCalledWith('/index.html', expect.any(String), '/it/about?tab=a');
@@ -343,13 +349,19 @@ describe('createConfigureServerHook()', () => {
       expect(response.setHeader).toHaveBeenCalledWith('Vary', 'Cookie, Accept-Language');
     });
 
-    it('watches the catalog of an application compiled in one locale, leading its pages nowhere', () => {
-      const watcher = { add: vi.fn() };
-      const server = { config: { logger: {} }, httpServer: null, watcher, middlewares: { use: vi.fn() } } as unknown as ViteDevServer;
-      const i18nLocale = { files: new Set(['/project/locale/it.json']), messageModules: new Set<string>() };
+    it('follows the catalog of an application compiled in one locale until the server closes, leading its pages nowhere', () => {
+      const httpServer = new EventEmitter();
+      const server = { config: { logger: {} }, httpServer, watcher: { add: vi.fn() }, middlewares: { use: vi.fn() } } as unknown as ViteDevServer;
+      const state = { ...createState(), i18nLocale: { files: new Set(['/project/locale/it.json']), messageModules: new Set<string>() } };
+      const stop = vi.fn();
+      vi.mocked(followCatalogs).mockReturnValueOnce(stop);
 
-      expect(createConfigureServerHook({ ...createState(), i18nLocale }).call({} as unknown as MinimalPluginContextWithoutEnvironment, server)).toBeUndefined();
-      expect(watcher.add).toHaveBeenCalledExactlyOnceWith(['/project/locale/it.json']);
+      expect(createConfigureServerHook(state).call({} as unknown as MinimalPluginContextWithoutEnvironment, server)).toBeUndefined();
+      expect(followCatalogs).toHaveBeenLastCalledWith(state, state.i18nLocale);
+      expect(stop).not.toHaveBeenCalled();
+
+      httpServer.emit('close');
+      expect(stop).toHaveBeenCalledOnce();
     });
 
     it('leads the pages of an application rendering in the browser only to the path of a locale', () => {

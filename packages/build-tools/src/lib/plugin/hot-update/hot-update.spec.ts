@@ -26,12 +26,7 @@ import { findComponentPathsForStyleDependency, findFailedStyleModules } from '..
 import { findComponentPathsForTemplate, findFailedTemplateModules } from '../../registry/template-registry/template-registry';
 import { clearTransformRegistry, registerTransformedFile, setFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
-import { reloadLocaleCatalog } from '../../utils/i18n-locale/i18n-locale.utils';
-import { reloadCatalogs } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { createHotUpdateHook } from './hot-update';
-
-vi.mock('../../utils/i18n-locale/i18n-locale.utils', () => ({ reloadLocaleCatalog: vi.fn() }));
-vi.mock('../../utils/i18n-runtime/i18n-runtime.utils', () => ({ reloadCatalogs: vi.fn() }));
 
 /**
  * `this` context the `hotUpdate` hook is invoked with.
@@ -101,77 +96,11 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe('createHotUpdateHook() of an application holding every locale', () => {
-  /**
-   * The path of a catalog.
-   */
-  const CATALOG = '/project/locale/it.json';
+describe('createHotUpdateHook() of an application with catalogs', () => {
+  it.each(['i18nRuntime', 'i18nLocale'] as const)('updates nothing for a catalog, followed on its own (%s)', async key => {
+    const state = { ...CLIENT_STATE, [key]: { files: new Set(['/project/locale/it.json']), messageModules: new Set() } } as unknown as XaendarPluginState;
 
-  /**
-   * Builds the state of a dev server with two environments, whose graphs hold the same modules.
-   */
-  function createState() {
-    const createGraph = () => ({
-      idToModuleMap: new Map(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&chunk=/a.js', '/src/texts.ts', '/src/other.ts'].map(id => [id, { id }])),
-      invalidateModule: vi.fn()
-    });
-    const client = { moduleGraph: createGraph(), hot: { send: vi.fn() } };
-    const ssr = { moduleGraph: createGraph() };
-    const state = { ...CLIENT_STATE, logError: vi.fn(), server: { environments: { client, ssr } }, i18nRuntime: { files: new Set([CATALOG]), messageModules: new Set(['/src/texts.ts']) } } as unknown as XaendarPluginState;
-    return { state, client, ssr };
-  }
-
-  it('reads a catalog changed again and reloads the page, once what is made from it is invalidated in every environment', async () => {
-    const { state, client, ssr } = createState();
-    const hook = createHotUpdateHook(state);
-
-    expect(await hook.call(createContext({}), createOptions([], 'update', CATALOG))).toEqual([]);
-    expect(await hook.call(createContext({}, 'server'), createOptions([], 'update', CATALOG))).toEqual([]);
-
-    expect(reloadCatalogs).toHaveBeenCalledExactlyOnceWith(state, state.i18nRuntime);
-    for (const { moduleGraph } of [client, ssr]) {
-      expect(moduleGraph.invalidateModule.mock.calls.map(([{ id }]) => id)).toEqual(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&chunk=/a.js', '/src/texts.ts']);
-      expect(moduleGraph.invalidateModule).toHaveBeenCalledWith({ id: '/src/texts.ts' }, new Set(), 42, true);
-    }
-    expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
-  });
-
-  it('does the same with the catalog of an application compiled in one locale', async () => {
-    const { state, client, ssr } = createState();
-    state.i18nLocale = state.i18nRuntime;
-    state.i18nRuntime = undefined;
-
-    expect(await createHotUpdateHook(state).call(createContext({}), createOptions([], 'update', CATALOG))).toEqual([]);
-
-    expect(reloadLocaleCatalog).toHaveBeenCalledExactlyOnceWith(state);
-    expect(reloadCatalogs).not.toHaveBeenCalled();
-    expect(ssr.moduleGraph.invalidateModule).toHaveBeenCalledWith({ id: '/src/texts.ts' }, new Set(), 42, true);
-    expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
-  });
-
-  it('goes on following the folder of a catalog deleted, where each one may be written again', async () => {
-    const { state } = createState();
-    const add = vi.fn();
-    Object.assign(state.server!, { watcher: { add } });
-    const hook = createHotUpdateHook(state);
-
-    await hook.call(createContext({}), createOptions([], 'update', CATALOG));
-    expect(add).not.toHaveBeenCalled();
-
-    await hook.call(createContext({}), createOptions([], 'delete', CATALOG));
-    expect(add).toHaveBeenCalledExactlyOnceWith('/project/locale');
-    expect(reloadCatalogs).toHaveBeenCalledTimes(2);
-  });
-
-  it('reports a catalog it cannot read in the terminal and over the page, which stays', async () => {
-    const { state, client } = createState();
-    vi.mocked(reloadCatalogs).mockImplementationOnce(() => { throw new Error('Cannot read it.json'); });
-
-    expect(await createHotUpdateHook(state).call(createContext({}), createOptions([], 'update', CATALOG))).toEqual([]);
-
-    expect(state.logError).toHaveBeenCalledWith('', 'Cannot read it.json');
-    expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'error', err: { message: 'Cannot read it.json', stack: '' } });
-    expect(client.moduleGraph.invalidateModule).not.toHaveBeenCalled();
+    expect(await createHotUpdateHook(state).call(createContext({}), createOptions([baseModule], 'update', '/project/locale/it.json'))).toEqual([]);
   });
 });
 
