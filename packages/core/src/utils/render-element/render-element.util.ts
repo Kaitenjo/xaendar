@@ -491,6 +491,24 @@ function bindProperties(target: Element | BindingHost, context: _Context, attrib
 }
 
 /**
+ * Gives an element without children some of its attributes once it is inserted, as the function rendering its children
+ * (see `RenderElement.children`): the `src` and the `srcset` of the `<img>` of a `<picture>`, which WebKit asks for as
+ * soon as they are written, before the image is in the `<picture>` whose `<source>` it shows instead.
+ *
+ * N.B. Deliberate, for the size of the bundles: only the templates holding such an image import it, and
+ * {@link renderElement} knows nothing of it.
+ *
+ * @param attributes - The attributes, constants of the module of the template.
+ * @returns The function writing them, or binding them.
+ */
+export function _bindOnceInserted(attributes: readonly _RenderElementBinding[]): RenderChildren {
+  return (element, context) => {
+    bindProperties(element, context, attributes);
+    return undefined;
+  };
+}
+
+/**
  * Binds a list of event listeners to an HTML element: each one is an object calling the handler of the template (see
  * `TemplateListener`), removed from the element when the context is cleared.
  *

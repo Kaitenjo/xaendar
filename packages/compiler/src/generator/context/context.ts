@@ -29,6 +29,10 @@ export class GeneratorContext extends CompilerContext {
    */
   public deferredModules?: ReadonlyMap<HydrateNode | DeferNode, readonly string[]>;
   /**
+   * Whether the nodes of the scope are inside a `<picture>`, whatever the blocks between them.
+   */
+  public inPicture = false;
+  /**
    * Whether the function being generated renders the nodes at the top of the block of this scope, whose runtime scope
    * tracks them in slots of its own (see {@link allocateNodeSlot}): set by the generator while it generates the body of
    * a function creating the runtime scope, other than the root of the render, which tracks none. The children of an
@@ -198,6 +202,7 @@ export class GeneratorContext extends CompilerContext {
       super(parentContextOrCache, namespace, scopeKind);
       this.cache = parentContextOrCache.cache;
       this.deferredModules = parentContextOrCache.deferredModules;
+      this.inPicture = parentContextOrCache.inPicture;
     } else {
       super(undefined, namespace);
       this.cache = parentContextOrCache;

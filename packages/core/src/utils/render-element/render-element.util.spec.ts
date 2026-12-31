@@ -48,6 +48,7 @@ function childrenOf(context: Context): Context[] {
   return children;
 }
 const {
+  _bindOnceInserted,
   _leavingBranch,
   _removeAttribute,
   _renderBoundElement,
@@ -961,6 +962,27 @@ describe('_renderElement', () => {
   });
 
   describe('attributes', () => {
+    it('writes the ones given to _bindOnceInserted once the element is in its parent, following what they read', async () => {
+      const parent = document.createElement('picture');
+      const src = signal('/a.png');
+      const seen = new Array<unknown>();
+      const context = createRoot();
+      const setter: typeof _setReactiveProperty = (scope, target, attribute) => {
+        seen.push((target as Element).parentNode === parent, (target as Element).getAttribute('alt'));
+        _setReactiveProperty(scope, target, attribute);
+      };
+      const image = render(parent, context, {
+        statics: ['alt', 'a'],
+        children: _bindOnceInserted([{ name: 'src', value: () => src(), setter }])
+      });
+
+      expect(seen).toEqual([true, 'a']);
+      expect(image.getAttribute('src')).toBe('/a.png');
+      src.set('/b.png');
+      await flush();
+      expect(image.getAttribute('src')).toBe('/b.png');
+    });
+
     it('applies attributes through their setter, which receives the whole descriptor', () => {
       const setter = vi.fn(_setProperty);
       const attribute: RenderElementAttribute = { name: 'title', value: 'hi', setter };

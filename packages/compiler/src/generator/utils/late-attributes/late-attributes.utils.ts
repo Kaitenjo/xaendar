@@ -66,6 +66,19 @@ export function deferLateAttributes<Bindings extends Pick<ConditionalBindingBran
 }
 
 /**
+ * Takes from the attributes of the `<img>` of a `<picture>` the ones to write once it is inserted: its `src` and its
+ * `srcset`, which WebKit asks for as soon as they are written, then asks for the image of the `<source>` it chooses once
+ * the image is in the `<picture>`.
+ *
+ * @param attributes - The attributes of the image.
+ * @returns The attributes to write before the image is inserted, and the ones to write after, in the order declared.
+ */
+export function splitPictureAttributes(attributes: readonly AttributeNode[]): [before: AttributeNode[], after: AttributeNode[]] {
+  const isLate = (attribute: AttributeNode): boolean => nameOf(attribute) === 'src' || nameOf(attribute) === 'srcset';
+  return [attributes.filter(attribute => !isLate(attribute)), attributes.filter(isLate)];
+}
+
+/**
  * Creates a conditional binding writing an attribute whatever the state of the application is.
  *
  * @param attribute - The attribute.

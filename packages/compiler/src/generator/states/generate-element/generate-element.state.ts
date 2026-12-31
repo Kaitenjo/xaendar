@@ -23,13 +23,14 @@ import { handlerReadsEvent, readsEvent } from '../../../utils/event-reads/event-
 import { GeneratorContext } from '../../context/context';
 import type { DescriptorOwner } from '../../types/descriptor-owner.type';
 import { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
+import type { ScopeKind } from '../../types/scope-kind.type';
 import type { StylingAttributeName } from '../../types/styling-attribute-name.type';
 import type { StylingExpressions } from '../../types/styling-expressions.type';
 import type { TemplateListenerCode } from '../../types/template-listener-code.type';
 import { appendBlockPosition, appendContainer, rendersBlock } from '../../utils/block-position/block-position.utils';
 import { resolveCaseValues } from '../../utils/case-values/case-values.utils';
 import { getElementIdentifier, isConstantExpression, joinVariables, resolveExpression, toStringLiteral } from '../../utils/generator/generator.utils';
-import { deferLateAttributes, orderLateAttributes } from '../../utils/late-attributes/late-attributes.utils';
+import { deferLateAttributes, orderLateAttributes, splitPictureAttributes } from '../../utils/late-attributes/late-attributes.utils';
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
 import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
 import { readScopeReference } from '../../utils/scope-reference/scope-reference.utils';
@@ -124,7 +125,8 @@ async function describeElement(node: ElementNode, parentNode: string, index: str
   const statics = shared || node.is || selector.includes('-') ? undefined : new Array<string>();
   // Its static `class` and `part` join them when no other source of the template writes them (see `stylingFlags`)
   const liftable = statics && !structural ? ~branchStyling(node.conditionalBindings) & 5 : 0;
-  const bindings = deferLateAttributes(tagName, node);
+  const [early, late] = statics && tagName === 'img' && generatorContext.inPicture ? splitPictureAttributes(node.attributes) : [node.attributes, []];
+  const bindings = deferLateAttributes(tagName, { ...node, attributes: early });
   const [attributes, written] = await mapBindings(bindings, elementOwner, selector, isCustomElement, false, false, shared, statics, liftable);
   const events = mapEvents(node.events, elementOwner);
   const conditionalBindings = await mapConditionalBindings(bindings.conditionalBindings, elementOwner, selector, isCustomElement, false, shared);
@@ -137,7 +139,7 @@ async function describeElement(node: ElementNode, parentNode: string, index: str
   const childrenNamespace = getChildrenNamespace(tagName, namespace, node.attributes);
   const text = hasChildren ? describeOnlyText(node, nodeName, structural, childrenNamespace, generatorContext) : undefined;
   const listed = hasChildren && text === undefined && !structural && isListable(node, childrenNamespace, generatorContext)
-    ? await listChildren(node, nodeName, getChildrenContext(generatorContext, childrenNamespace), functionsToProcess)
+    ? await listChildren(node, nodeName, getChildrenContext(generatorContext, tagName, childrenNamespace), functionsToProcess)
     : undefined;
   const members = [`tagName: '${tagName}'`];
   // An element of a scope is created by the registry of the scope, which decides its class
@@ -176,6 +178,11 @@ async function describeElement(node: ElementNode, parentNode: string, index: str
     members.push(`children: ${toArrayLiteral(listed)}`);
   } else if (hasChildren) {
     members.push(`children: ${nodeName}Children`);
+  }
+
+  if (late.length) {
+    generatorContext.addRuntimeHelper({ module: '@xaendar/core', name: '_bindOnceInserted' });
+    members.push(`children: /* @__PURE__ */ _bindOnceInserted(${toArrayLiteral(await mapAttributes(late, elementOwner, selector, false, false, false))})`);
   }
 
   if (node.content) {
@@ -217,7 +224,9 @@ async function describeElement(node: ElementNode, parentNode: string, index: str
           directive is applied to rendering a block opens a runtime scope even without names, which holds the container of
           the block (see `allocateContainer`)
         */
-        context: structural ? new GeneratorContext(elementOwner.generatorContext, childrenNamespace, rendersBlock(node.children) ? 'scope' : 'declarations') : getChildrenContext(generatorContext, childrenNamespace)
+        context: structural
+          ? createChildrenContext(elementOwner.generatorContext, tagName, childrenNamespace, rendersBlock(node.children) ? 'scope' : 'declarations')
+          : getChildrenContext(generatorContext, tagName, childrenNamespace)
       },
       // The function takes the context of the element instead, when it renders the children in it (see `Generator`)
       args: [nodeName, 'parentContext']
@@ -229,14 +238,32 @@ async function describeElement(node: ElementNode, parentNode: string, index: str
 
 /**
  * Gives the context generating the children of an element applying no structural directive: the one of the element,
- * unless it opens a namespace, whose elements name it.
+ * unless it opens a namespace, whose elements name it, or it is a `<picture>`, whose image is written differently.
  *
  * @param generatorContext - The context of the element.
+ * @param tagName - The tag name of the element.
  * @param childrenNamespace - The namespace of its children.
  * @returns The context.
  */
-function getChildrenContext(generatorContext: GeneratorContext, childrenNamespace: ElementNamespace): GeneratorContext {
-  return childrenNamespace === generatorContext.namespace ? generatorContext : new GeneratorContext(generatorContext, childrenNamespace, 'declarations');
+function getChildrenContext(generatorContext: GeneratorContext, tagName: string, childrenNamespace: ElementNamespace): GeneratorContext {
+  return childrenNamespace === generatorContext.namespace && tagName !== 'picture'
+    ? generatorContext
+    : createChildrenContext(generatorContext, tagName, childrenNamespace, 'declarations');
+}
+
+/**
+ * Creates a context generating the children of an element.
+ *
+ * @param generatorContext - The context of the element.
+ * @param tagName - The tag name of the element.
+ * @param childrenNamespace - The namespace of its children.
+ * @param scopeKind - Whether the children have a scope of the runtime (see `ScopeKind`).
+ * @returns The context.
+ */
+function createChildrenContext(generatorContext: GeneratorContext, tagName: string, childrenNamespace: ElementNamespace, scopeKind: ScopeKind): GeneratorContext {
+  const context = new GeneratorContext(generatorContext, childrenNamespace, scopeKind);
+  context.inPicture = tagName === 'picture';
+  return context;
 }
 
 /**

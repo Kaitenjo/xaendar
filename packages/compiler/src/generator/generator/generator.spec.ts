@@ -14,6 +14,31 @@ const parse = (template: string) => new Parser(template, new Lexer(template).tok
 const generate = (template: string, signals: string[] = []) => new Generator(template, parse(template), cache).generate(signals);
 
 describe('Generator', () => {
+  it('writes the src and the srcset of the image of a <picture> once it is inserted, whatever the block holding it, and of no other image', async () => {
+    const code = await generate(`<picture>
+      @if (wide()) {<source srcset="/wide.png" />}
+      @for (image of images(); track image) {<img alt="a" src="/a.png" srcset="{ image }" loading="lazy" />}
+    </picture><picture><source srcset="/b.webp" /><img src="/b.png" /></picture><img src="/c.png" />`);
+
+    expect(code.match(/_bindOnceInserted\(/g)).toHaveLength(2);
+    expect(code).toMatch(/statics: \['alt', 'a', 'loading', 'lazy'\],[^}]*children: \/\* @__PURE__ \*\/ _bindOnceInserted\(\[/);
+    expect(code).toContain('children: /* @__PURE__ */ _bindOnceInserted([{ name: \'src\', value: \'/b.png\', setter: _setProperty }])');
+    expect(code).toContain('statics: [\'src\', \'/c.png\']');
+    expect(code.indexOf('name: \'srcset\'')).toBeLessThan(code.indexOf('value: \'/a.png\''));
+  });
+
+  it('writes the image of a <picture> applying a structural directive once it is inserted too, and as any other the one another source writes', async () => {
+    expect(await generate('<picture *visible><img src="/a.png" /></picture>')).toContain('_bindOnceInserted');
+    expect(await generate('<picture><img src="/a.png" @@style /></picture>')).not.toContain('_bindOnceInserted');
+  });
+
+  it('writes the src of the image of a <picture> after the attributes of a conditional binding it waits for, once it is inserted', async () => {
+    const code = await generate('<picture><img src="/a.png" @if (far()) { loading="lazy" } /></picture>');
+
+    expect(code).toContain('children: /* @__PURE__ */ _bindOnceInserted([{ name: \'src\', value: \'/a.png\', setter: _setProperty }])');
+    expect(code.match(/name: 'src'/g)).toHaveLength(1);
+  });
+
   it('keeps as written the comment markers of a static attribute value and of the strings of an expression', async () => {
     const code = await generate('<p title="a<!-- x -->b"><!-- note -->{ "<!-- y -->" + x() }</p>');
 

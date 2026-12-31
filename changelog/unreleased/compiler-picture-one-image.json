@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "core"
+  ],
+  "en": "In Safari a `<picture>` created in the browser asks for one image: it downloaded the one of its `<img>` too, then showed the one of the `<source>`.",
+  "it": "In Safari una `<picture>` creata nel browser chiede una sola immagine: scaricava anche quella del suo `<img>`, poi mostrava quella del `<source>`."
+}
