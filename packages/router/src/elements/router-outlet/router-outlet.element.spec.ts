@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { ELEMENTS, Router } from '../../models/router/router.model';
 import { FakeNavigation } from '../../testing';
@@ -251,6 +251,57 @@ describe('RouterOutlet', () => {
       const page = new AnchoredPage();
       await serve('/about#our%20team', page);
       expect(scrollIntoView.mock.contexts).toEqual([page.shadowRoot!.getElementById('our team')]);
+    });
+  });
+
+  describe('the autofocus of the first URL', () => {
+    /**
+     * Creates the page the server rendered, holding a field with `autofocus` in its shadow root.
+     */
+    function renderPage() {
+      const page = new HomePage();
+      const root = page.shadowRoot ?? page.attachShadow({ mode: 'open' });
+      const field = root.appendChild(document.createElement('input'));
+      field.setAttribute('autofocus', '');
+      return { page, root, field };
+    }
+
+    it('gives it the focus once an outlet shows the page holding it, in its shadow root too', async () => {
+      const { page, root, field } = renderPage();
+      await serve('/', page);
+      expect(root.activeElement).toBe(field);
+    });
+
+    it('leaves the focus the page or the reader gave, and a reader who scrolled, where they are', async () => {
+      const { page, field } = renderPage();
+      const focus = vi.spyOn(field, 'focus');
+      const other = document.body.appendChild(document.createElement('input'));
+      other.focus();
+      await serve('/', page);
+      expect(document.activeElement).toBe(other);
+
+      disposeProviders(document);
+      resetRoot();
+      document.body.replaceChildren();
+      vi.stubGlobal('scrollY', 120);
+      await serve('/', page);
+      expect(focus).not.toHaveBeenCalled();
+    });
+
+    it('leaves it to the browser for a fragment, a reload and a move in the history', async () => {
+      const { page, field } = renderPage();
+      const focus = vi.spyOn(field, 'focus');
+      onTestFinished(() => void delete (FakeNavigation.prototype as { activation?: unknown }).activation);
+      await serve('/#missing', page);
+      for (const navigationType of ['reload', 'traverse']) {
+        disposeProviders(document);
+        resetRoot();
+        document.body.replaceChildren();
+        Object.assign(FakeNavigation.prototype, { activation: { navigationType } });
+        await serve('/', page);
+      }
+
+      expect(focus).not.toHaveBeenCalled();
     });
   });
 

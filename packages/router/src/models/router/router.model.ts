@@ -535,8 +535,8 @@ export const ELEMENTS: unique symbol = Symbol('elements');
 export const PENDING: unique symbol = Symbol('pending');
 
 /**
- * The key of the method scrolling to the element of the fragment of the first URL once it exists: called by
- * `<xd-router-outlet>` only, each time it shows an element.
+ * The key of the method scrolling to the element of the fragment of the first URL once it exists, or giving the focus to
+ * the one with `autofocus`: called by `<xd-router-outlet>` only, each time it shows an element.
  */
 export const ANCHOR: unique symbol = Symbol('anchor');
 
@@ -979,7 +979,8 @@ export class Router {
    */
   protected _over: (() => void) | undefined;
   /**
-   * The fragment of the first URL, decoded, until its element is found or another navigation starts.
+   * The fragment of the first URL, decoded, empty for none, until its element is found, or the one with `autofocus`
+   * took the focus, or another navigation starts.
    *
    * @internal
    */
@@ -1190,10 +1191,10 @@ export class Router {
         this._realign();
       }
     };
-    // the browser looked for the element of the fragment before the outlets showed its page; a reload and a move in
-    // the history restore their scroll position instead
+    // the browser looked for the element of the fragment, and for the one with `autofocus`, before the outlets showed
+    // the page; a reload and a move in the history restore their scroll position instead
     const activation = navigation.activation?.navigationType;
-    if (url.hash.length > 1 && activation !== 'reload' && activation !== 'traverse') {
+    if (activation !== 'reload' && activation !== 'traverse') {
       this._anchor = decodeFragment(url.hash.slice(1));
     }
 
@@ -1210,14 +1211,27 @@ export class Router {
    * Scrolls to the element of the fragment of the first URL, once an outlet shows the page holding it: the browser
    * looked for it when the document loaded, before the application rendered anything, and never in the shadow roots
    * of a page the server rendered. A reader who scrolled meanwhile, or a page the browser scrolled, stays where it is.
-   * Tab goes on from there, unless the page gave the focus to something.
+   * Tab goes on from there, unless the page gave the focus to something. Without a fragment, the first element with
+   * `autofocus` takes the focus the same way, unless something has it.
    */
   public [ANCHOR](): void {
     const id = this._anchor;
     if (id !== undefined) {
       // once the element shown rendered what it holds
       queueMicrotask(() => {
-        const target = this._anchor === id ? findById(document, id) : null;
+        if (this._anchor !== id) {
+          return;
+        }
+
+        if (!id) {
+          if (scrollY || deepActiveElement() !== document.body || autofocus(document)) {
+            this._anchor = undefined;
+          }
+
+          return;
+        }
+
+        const target = findById(document, id);
         if (target) {
           this._anchor = undefined;
           if (!scrollY) {
@@ -1637,6 +1651,11 @@ export class Router {
    * @internal
    */
   protected _onNavigate(event: NavigateEvent): void {
+    // WebKit tells a document it shows again of the move back to its entry
+    if (!this._isAstray() && event.destination.key !== this._entry.get()) {
+      this._scrolled.set(this._entry.get(), { left: scrollX, top: scrollY, behavior: 'instant' });
+    }
+
     if (this._isReturn(event)) {
       // the page stays, with what was asked of the router since
       this._untracked?.moves.push([event.navigationType, event.destination.url]);
@@ -1651,11 +1670,6 @@ export class Router {
       }
 
       // only once the browser made the entry
-    // WebKit tells a document it shows again of the move back to its entry
-    if (!this._isAstray() && event.destination.key !== this._entry.get()) {
-      this._scrolled.set(this._entry.get(), { left: scrollX, top: scrollY, behavior: 'instant' });
-    }
-
       event.intercept({ focusReset: 'manual', scroll: 'manual', handler: () => Signal.subtle.untrack(async () => this._adopt(event)) });
       return;
     }
@@ -2047,6 +2061,11 @@ export class Router {
    * in the next task: WebKit makes its entry the current one only once the handlers ran, and until then the document is
    * on the entry left, whose scroll `event.scroll()` would restore.
    *
+   * N.B. Deliberate: a move in the history and a reload go where the router saw the reader leave the entry, instead of
+   * calling `event.scroll()`, which restores something else: Chromium the scroll of the page left, once the layout of the
+   * new one was read, Firefox no more than the page left could scroll, and Firefox and WebKit the top after a move back
+   * refused once. It stays for an entry left by another document, which the router did not see.
+   *
    * @param event - The event of the navigation.
    * @param url - Its destination.
    * @param commit - Shows its page.
@@ -2061,11 +2080,6 @@ export class Router {
       await nextTask();
     }
 
-   * N.B. Deliberate: a move in the history and a reload go where the router saw the reader leave the entry, instead of
-   * calling `event.scroll()`, which restores something else: Chromium the scroll of the page left, once the layout of the
-   * new one was read, Firefox no more than the page left could scroll, and Firefox and WebKit the top after a move back
-   * refused once. It stays for an entry left by another document, which the router did not see.
-   *
     const announce = this._announcement(this._state.get());
     const isShown = (): boolean => !event.signal.aborted && !this._isAstray();
     try {
@@ -2092,6 +2106,9 @@ export class Router {
     await Promise.resolve();
     // `scroll: 'preserve'` leaves the reader where they are: a switch of language, a tab or a filter in the query
     let target: Element | null = null;
+    const entry = this._entry.get();
+    const scrolled = this._scrolled.get(entry);
+    this._scrolled.delete(entry);
     if (!keepScroll) {
       target = url.hash.length > 1 && !restoresScroll(event) ? findById(document, decodeFragment(url.hash.slice(1))) : null;
       const left = deepActiveElement();
@@ -2110,9 +2127,6 @@ export class Router {
   }
 
 
-    const entry = this._entry.get();
-    const scrolled = this._scrolled.get(entry);
-    this._scrolled.delete(entry);
   /**
    * Prepares the announcement of the page a navigation shows: none without `withAnnouncer()`.
    *
