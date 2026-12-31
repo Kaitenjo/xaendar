@@ -249,6 +249,14 @@ describe('createRequestHandler()', () => {
       expect(lines[0]).toContain('Error: boom');
     });
 
+    it('answers the root component with a 500 when the entry gives no page, telling it', async () => {
+      const ask = await start(SINGLE_BUILD);
+      render.mockResolvedValueOnce(undefined as unknown as RenderedPage);
+
+      expect(await ask('/')).toMatchObject({ status: 500, body: '<html><body><app-root></app-root></body></html>' });
+      expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), '/', expect.objectContaining({ message: expect.stringContaining('render(url) gave no page') }));
+    });
+
     it('sends the cookies a page had set before it failed, for no cache to keep, never the ones of another page failing with the same error nor its other headers', async () => {
       const error = new Error('boom');
       render.mockImplementation(async (url, request) => {
@@ -635,6 +643,10 @@ describe('createRequestHandler()', () => {
           process.exit();
         }
 
+        if (url.endsWith('/nothing')) {
+          return;
+        }
+
         if (url.endsWith('/unposted')) {
           return { html: '', headers: { 'set-cookie': ['session=new'] }, jsonLd: [{ price: () => 1 }] };
         }
@@ -680,7 +692,7 @@ describe('createRequestHandler()', () => {
     }
 
     beforeEach(async () => {
-      workers.common = pathToFileURL(join(await writeFiles({ 'common.mjs': 'export const toPageRequest = (url, headers, _secure, signal) => new Request(new URL(url, \'http://localhost\'), { headers: { cookie: headers.cookie ?? \'none\' }, signal }); export const _readFailedPageCookies = request => request.cookies; export const _setCookiesOf = headers => headers[\'set-cookie\'];' }), 'common.mjs')).href;
+      workers.common = pathToFileURL(join(await writeFiles({ 'common.mjs': 'export const toRenderedPage = page => { if (!page) { throw new Error(\'gave no page\'); } return page; }; export const toPageRequest = (url, headers, _secure, signal) => new Request(new URL(url, \'http://localhost\'), { headers: { cookie: headers.cookie ?? \'none\' }, signal }); export const _readFailedPageCookies = request => request.cookies; export const _setCookiesOf = headers => headers[\'set-cookie\'];' }), 'common.mjs')).href;
     });
 
     it.each([
@@ -748,7 +760,7 @@ describe('createRequestHandler()', () => {
     it('answers the root component with a 500 when a page fails or its worker stops, another worker rendering the next', async () => {
       const ask = await start(createFiles());
 
-      for (const url of ['/it/fail', '/it/stop', '/it/crash']) {
+      for (const url of ['/it/fail', '/it/stop', '/it/crash', '/it/nothing']) {
         expect(await ask(url), url).toMatchObject({ status: 500, body: '<html lang="it"><app-root></app-root></html>' });
       }
 
@@ -756,6 +768,7 @@ describe('createRequestHandler()', () => {
       expect(workers.started).toHaveLength(3);
       expect(console.error).toHaveBeenNthCalledWith(1, expect.any(String), '/it/fail', expect.objectContaining({ message: expect.stringContaining('boom') }));
       expect(console.error).toHaveBeenNthCalledWith(2, expect.any(String), '/it/stop', expect.objectContaining({ message: 'The worker rendering dist/it/server/entry-server.js stopped' }));
+      expect(console.error).toHaveBeenNthCalledWith(4, expect.any(String), '/it/nothing', expect.objectContaining({ message: expect.stringContaining('gave no page') }));
     });
 
     it('sends the cookies a page had set before it failed in its worker, or could not leave it', async () => {

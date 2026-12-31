@@ -260,9 +260,16 @@ const STREAM_TEMPLATES = /* @__PURE__ */ new Map<string, StreamTemplate>();
  *
  * @param value - What `render(url)` gives: the page, or its HTML.
  * @returns The page.
+ * @throws An `Error` for anything else, such as the `undefined` of an entry missing a `return`: no server could answer with it.
  */
 export function toRenderedPage(value: string | RenderedPage): RenderedPage {
-  return typeof value === 'string' ? { html: value } : value;
+  const page = typeof value === 'string' ? { html: value } : value;
+  // An entry without types may give anything
+  if (typeof (page as RenderedPage | null | undefined)?.html !== 'string') {
+    throw new Error('render(url) gave no page: return its HTML, or what renderPage() or renderToStream() of @xaendar/ssr resolves to');
+  }
+
+  return page;
 }
 
 /**

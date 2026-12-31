@@ -254,7 +254,7 @@
   },
   "toRenderedPage": {
     "summary": "Gives the page a server entry renders from its result: a string is the HTML of a page answering 200.",
-    "description": "<p>A page is given back as it is, so that a server reads alike the entries giving a <code>RenderedPage</code> and the ones giving a string.</p>"
+    "description": "<p>A page is given back as it is, so that a server reads alike the entries giving a <code>RenderedPage</code> and the ones giving a string. It throws for anything else, such as the <code>undefined</code> of an entry missing a <code>return</code>: call it inside the <code>try</code> which answers a page that fails.</p>"
   },
   "toPageRequest": {
     "summary": "Makes the Fetch <code>Request</code> of a page a Node server renders, from its path and the headers of the request received.",

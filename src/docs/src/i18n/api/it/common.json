@@ -254,7 +254,7 @@
   },
   "toRenderedPage": {
     "summary": "Restituisce la pagina renderizzata da un'entry server a partire dal suo risultato: una stringa è l'HTML di una pagina che risponde 200.",
-    "description": "<p>Una pagina viene restituita così com'è, così un server legge allo stesso modo le entry che restituiscono una <code>RenderedPage</code> e quelle che restituiscono una stringa.</p>"
+    "description": "<p>Una pagina viene restituita così com'è, così un server legge allo stesso modo le entry che restituiscono una <code>RenderedPage</code> e quelle che restituiscono una stringa. Per qualsiasi altro valore lancia un errore, per esempio per l'<code>undefined</code> di un'entry senza un <code>return</code>: chiamala dentro il <code>try</code> che risponde a una pagina che fallisce.</p>"
   },
   "toPageRequest": {
     "summary": "Crea la <code>Request</code> Fetch di una pagina renderizzata da un server Node, dal suo path e dagli header della richiesta ricevuta.",

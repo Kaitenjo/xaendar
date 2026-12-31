@@ -15,6 +15,10 @@ describe('toRenderedPage()', () => {
     const page = { html: '', status: 302, location: '/login' };
     expect(toRenderedPage(page)).toBe(page);
   });
+
+  it.each([undefined, null, 3, {}])('refuses %s, which is no page', value => {
+    expect(() => toRenderedPage(value as unknown as RenderedPage)).toThrow('render(url) gave no page');
+  });
 });
 
 describe('toPageRequest()', () => {

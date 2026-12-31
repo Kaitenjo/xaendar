@@ -34,10 +34,10 @@ parentPort.on('message', async ({ id, url, headers }) => {
   running.set(id, left);
   let cookies = () => undefined;
   try {
-    const { toPageRequest, _readFailedPageCookies, _setCookiesOf, render } = await ready;
+    const { toPageRequest, toRenderedPage, _readFailedPageCookies, _setCookiesOf, render } = await ready;
     const request = toPageRequest(url, headers, undefined, left.signal);
     cookies = () => _readFailedPageCookies(request);
-    const page = await render(url, request);
+    const page = toRenderedPage(await render(url, request));
     // One that cannot be posted, a function among its data, fails here
     cookies = () => _setCookiesOf(page.headers);
     // The parts following a page go through a stream the server reads
@@ -53,7 +53,7 @@ parentPort.on('message', async ({ id, url, headers }) => {
 /**
  * What the worker answers to a page asked for: the page, or the text of the error rendering it with the cookies it had set.
  */
-type WorkerAnswer = { readonly id: number, readonly page?: string | RenderedPage, readonly error?: string, readonly cookies?: readonly string[] };
+type WorkerAnswer = { readonly id: number, readonly page?: RenderedPage, readonly error?: string, readonly cookies?: readonly string[] };
 
 /**
  * Creates the renderer of an entry running in a worker thread of its own, started once its first page is asked for, and again
@@ -66,7 +66,7 @@ type WorkerAnswer = { readonly id: number, readonly page?: string | RenderedPage
 export function createWorkerRenderer(entry: string, name: string): PageRenderer {
   let worker: Worker | undefined;
   let last = 0;
-  const pending = new Map<number, PromiseWithResolvers<string | RenderedPage>>();
+  const pending = new Map<number, PromiseWithResolvers<RenderedPage>>();
   const fail = (stopped: Worker, error: unknown): void => {
     // Its exit follows its error, when another worker may already render the next pages
     if (worker !== stopped) {
@@ -107,7 +107,7 @@ export function createWorkerRenderer(entry: string, name: string): PageRenderer 
       worker = started;
     }
 
-    const waiting = Promise.withResolvers<string | RenderedPage>();
+    const waiting = Promise.withResolvers<RenderedPage>();
     const id = ++last;
     pending.set(id, waiting);
     const rendering = worker;
