@@ -1704,6 +1704,23 @@ describe('CustomElement', () => {
         destroy(element);
       });
 
+      it('stays as it is once its render threw, instead of rendering again over what it rendered', () => {
+        const onInit = vi.fn();
+        const { element, render } = createWithHooks({ onInit });
+        render.mockImplementation(() => {
+          element.shadowRoot!.append('before');
+          throw new Error('render');
+        });
+        expect(() => document.body.appendChild(element)).toThrow('render');
+
+        moveAsBrowser(element);
+
+        expect(onInit).toHaveBeenCalledOnce();
+        expect(render).toHaveBeenCalledOnce();
+        expect(element.shadowRoot!.textContent).toBe('before');
+        destroy(element);
+      });
+
       it('is suspended when the code run meanwhile removes it from the document', () => {
         const hooks = { onDisconnect: vi.fn(), onConnect: vi.fn() };
         const { element } = defineSuspendable(new Signal.State('a'), hooks);

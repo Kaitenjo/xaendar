@@ -543,8 +543,9 @@ export class CustomElement extends HTMLElement {
    * before. A component of that content does not: the browser connects it along with the element holding it, after the
    * element has emptied its shadow root, so it is no longer in the DOM, and stays destroyed.
    *
-   * Called again while it is rendered and in the document, with no removal in between, it does nothing: happy-dom does
-   * that for an element it upgrades as it inserts it, which would render twice.
+   * Called again while it is rendered, or once its render threw, and in the document, with no removal in between, it does
+   * nothing: the framework moved it (see `_moveNode`), or happy-dom does that for an element it upgrades as it inserts
+   * it, which would render twice.
    *
    * @throws When no render function is registered for this component class, when a field of the component has the name
    *   an input of a host directive is exposed with, and the error of the code of the component, unless a template mounts
@@ -553,15 +554,16 @@ export class CustomElement extends HTMLElement {
   private connectedCallback(): void {
     /*
       Nothing to do for a reaction the browser runs late, once the element was removed again (suspended or destroyed
-      still), nor for one run again with no removal in between (rendered and in the document): happy-dom calls it twice
-      for an element it upgrades as it inserts it, created before its class was defined or in another document
+      still), nor for one run again with no removal in between (rendered, or its render threw, and in the document): the
+      framework moved it, or happy-dom calls it twice for an element it upgrades as it inserts it, created before its
+      class was defined or in another document
     */
     const { isConnected } = membersOf(this);
     if (this._xdState === 'suspended') {
       if (isConnected) {
         this._xdResume();
       }
-    } else if (isConnected ? this._xdState !== 'rendered' : this._xdState !== 'destroyed') {
+    } else if (isConnected ? this._xdState !== 'rendered' && this._xdState !== 'rendering' : this._xdState !== 'destroyed') {
       runConnection(() => DEV_MODE && DEVTOOLS.connection ? DEVTOOLS.connection(this, () => this._xdConnect()) : this._xdConnect());
     }
   }
