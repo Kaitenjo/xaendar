@@ -460,6 +460,32 @@ describe('FormFieldDirective', () => {
     expect([own.mock.calls.length, outer.mock.calls.length]).toEqual([2, 2]);
   });
 
+  it('validates again at the input of an element inside a component, which a validator may read and no signal tells', async () => {
+    const selector = `x-element-read-${counter++}`;
+
+    @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
+    class Component extends CustomElement {
+      public readonly value = signal('');
+      public readonly control = this.hostDirectives.get(FormAssociatedDirective)!;
+      public badInput = false;
+
+      public onInit(): void {
+        this.control.setValue(this.value);
+        this.control.setValidators([() => this.badInput ? { number: 'Not a number.' } : undefined]);
+      }
+    }
+    _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.body.appendChild(document.createElement(selector) as Component);
+    const component = apply(element, []);
+    await flush();
+    expect(component.valid()).toBe(true);
+
+    element.badInput = true;
+    element.shadowRoot!.appendChild(document.createElement('input')).dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    await flush();
+    expect(component.errors()).toEqual([{ name: 'number', message: 'Not a number.' }]);
+  });
+
   it('validates every radio of a group before the listeners of the form, also when the code chooses one', async () => {
     const form = document.body.appendChild(document.createElement('form'));
     form.innerHTML = '<input type="radio" name="size" value="s"><input type="radio" name="size" value="m">';

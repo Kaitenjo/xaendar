@@ -305,6 +305,10 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * Gives the form the value and the validity the component has now, running its validators again once for each edit:
    * the directive and `FormFieldDirective` both hear an event, either of them first.
    *
+   * N.B. Deliberate: also for an event of an element inside the component, though the handler of the component, coming
+   * later, may change the value and have them run again: a validator may read that element, whose `validity.badInput` (the
+   * letters typed in a number field) changes with no value telling it.
+   *
    * @param edit - The event telling the change, or a new object when there is none.
    */
   public _edited(edit: object): void {
