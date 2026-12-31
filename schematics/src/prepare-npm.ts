@@ -42,7 +42,8 @@ type Preparation = {
   missing: PackageJson | undefined;
 
   /**
-   * The id of the trusted publisher to take away, when it has one: npm keeps one alone for each package.
+   * The id of the trusted publisher to take away, when it has one: the one of the workflow takes its place, since npm lets
+   * the packages of some accounts have one alone, and the ones of others up to 10.
    */
   revoked: string | undefined;
 };
