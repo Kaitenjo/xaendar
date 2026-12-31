@@ -76,6 +76,32 @@ const KEYS = {
 };
 
 /**
+ * An SVG image running a script by all its ways, in a URL holding it.
+ */
+const SVG_URL = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" onload="parent.postMessage(`ran`,`*`)"><script>parent.postMessage(`ran`,`*`)</script></svg>')}`;
+
+/**
+ * HTML ending the element it is written into, where a parser reads it with the rest of a page.
+ */
+const ENDINGS = [
+  '<tr><td>EVIL', '<td>EVIL', '<li>EVIL', '<dd>EVIL', '<div>EVIL', '<p>EVIL', '</p>EVIL', '<h2>EVIL', '<b>EVIL</b>', '<table><table>EVIL', '<a><table><a>EVIL', '<a href=/x>EVIL', '</td></tr></table>EVIL',
+  '<caption>EVIL', '<tbody><tr>EVIL', '</li></ul>EVIL', '<ul><li><li>EVIL</ul>EVIL'
+];
+
+/**
+ * The elements the random HTML is written into, with the page around them: what is before and after.
+ */
+const HOSTS = [
+  ['<section>', 'div', '</section>'], ['<section>', 'p', '</section>'], ['<ul>', 'li', '</ul>'], ['<ul><li>', 'div', '</li></ul>'], ['<section>', 'h2', '</section>'], ['<dl>', 'dd', '</dl>'],
+  ['<table><tbody><tr>', 'td', '</tr></tbody></table>'], ['<table><tbody><tr><td>', 'div', '</td></tr></tbody></table>'], ['<table>', 'tbody', '</table>'], ['<table><tbody>', 'tr', '</tbody></table>'],
+  ['<table>', 'caption', '</table>'], ['<section>', 'ul', '</section>'], ['<section>', 'a', '</section>'], ['<button>', 'div', '</button>']
+];
+const HOST_TAGS = [
+  'a', 'b', 'i', 'p', 'div', 'span', 'h1', 'li', 'ul', 'dl', 'dd', 'dt', 'table', 'tbody', 'thead', 'tr', 'td', 'th', 'caption', 'col', 'colgroup', 'ruby', 'rt', 'pre', 'br', 'hr', 'details', 'summary',
+  'dialog', 'section', 'nav'
+];
+
+/**
  * Pieces of random HTML: elements, attributes and texts that parsers read differently.
  */
 const TAGS = [
@@ -85,7 +111,7 @@ const TAGS = [
 ];
 const ATTRIBUTES = [
   'href="javascript:pwn()"', 'href=" &#1;java&Tab;script&colon;pwn()"', 'src=x onerror=pwn()', 'onload=pwn()', 'xlink:href="data:text/html,x"', 'src="//evil.test"', 'src="/&bsol;evil.test"',
-  'src="https:evil.test"', 'title="</style><img src=x onerror=pwn()>"', 'title=\'"><img src=x onerror=pwn()>\'', 'encoding="text/html"', 'attributeName=href', 'attributeName="xlink:href"',
+  'src="https:evil.test"', 'code="//evil.test"', 'title="</style><img src=x onerror=pwn()>"', 'title=\'"><img src=x onerror=pwn()>\'', 'encoding="text/html"', 'attributeName=href', 'attributeName="xlink:href"',
   'attributename=&#x68;ref', 'to="javascript:pwn()"', 'values="javascript:pwn()"', 'srcset="javascript:pwn() 1x, data:text/html,x 2x"', 'data-xd-inputs="{}"', 'color=red', '/', 'id=a', 'name=body',
   'srcdoc="<script>pwn()</script>"', 'href="&#x6A&#x61vascript:pwn()"', 'is=x', '="', 'a=`'
 ];
@@ -128,6 +154,8 @@ function prepare() {
       return null;
     }
   });
+  // Sent by the scripts of the documents in a frame
+  addEventListener('message', ({ data }) => data === 'ran' && window.scriptsRun++);
   document.addEventListener('securitypolicyviolation', event => window.violations.push(`${event.violatedDirective} ${event.blockedURI} ${event.sample}`));
 }
 
@@ -204,6 +232,26 @@ export async function browserAttacks({ site, api, seed, rounds }) {
   };
 
   /**
+   * Opens a URL and does something to the page the server sent before any script of it comes, however slow the machine.
+   *
+   * @param page - The page.
+   * @param path - The path.
+   * @param use - What to do before the scripts.
+   */
+  const openHeld = async (page, path, use) => {
+    const { promise, resolve } = Promise.withResolvers();
+    await page.route('**/*.js', async route => {
+      await promise;
+      // The page may be closed meanwhile
+      await route.continue().catch(() => undefined);
+    });
+    await page.goto(site + path, { waitUntil: 'commit' });
+    await use();
+    expect(await page.evaluate(() => window.target === undefined), 'The page is already hydrated: the attack checks nothing');
+    resolve();
+  };
+
+  /**
    * Opens the pages of several items, a few at a time.
    *
    * @param items - The items.
@@ -260,7 +308,64 @@ export async function browserAttacks({ site, api, seed, rounds }) {
         return [...found, ...await page.evaluate(() => window.scriptsRun ?? 0) ? ['ran once clicked'] : []];
       });
       expectNone('A URL ran a script', broken);
-      return `${SCRIPT_URLS.length} URLs in links, forms, buttons, images and SVG`;
+
+      // An SVG image in a URL runs nothing where it is an image, and its scripts where it is a document
+      const shows = ['img:src', 'srcset:srcset', 'poster:poster', 'background:background', 'image:href'];
+      const loads = ['iframe:src', 'embed:src', 'code:code', 'object:data'];
+      const read = page => page.evaluate(names => Object.fromEntries(names.map(name => {
+        const [id, attribute] = name.split(':');
+        return [name, window.find(`#${id}`).getAttribute(attribute) || null];
+      })), [...shows, 'href:href', ...loads]);
+      // The same, kept by a sanitizer told to keep all of them
+      const sanitize = (page, url) => page.evaluate(({ url, shows, loads }) => {
+        const names = { img: 'img', srcset: 'img', poster: 'video', background: 'td', image: 'image', href: 'a', code: 'embed' };
+        const tags = [...shows, 'href:href', ...loads].map(name => {
+          const [id, attribute] = name.split(':');
+          const tag = names[id] ?? id;
+          const element = `<${tag} id="${id}" ${attribute}="${url}"></${tag}>`;
+          return tag === 'td' ? `<table><tr>${element}</tr></table>` : tag === 'image' ? `<svg>${element}</svg>` : element;
+        });
+        const box = document.body.appendChild(document.createElement('div'));
+        box.innerHTML = window.target.sanitizeHtml(tags.join(''), { allowElements: ['svg', 'image', 'iframe', 'embed', 'object'], allowAttributes: ['id', 'src', 'code', 'data', 'href'] });
+        return Object.fromEntries([...shows, 'href:href', ...loads].map(name => [name, box.querySelector(`#${name.split(':')[0]}`)?.getAttribute(name.split(':')[1]) || null]));
+      }, { url, shows, loads });
+      await withPage(async page => {
+        await open(page, '/login');
+        const other = `http://127.0.0.1:${api.otherPort}/stolen?code`;
+        await page.evaluate(({ url, other }) => { document.body.insertAdjacentHTML('beforeend', `<iframe src="${url}"></iframe><embed type="text/html" code="${other}">`); }, { url: SVG_URL, other });
+        await page.waitForFunction(() => window.scriptsRun > 0);
+        // An image of another site is an image: what counts is a document of it
+        const listDocuments = () => api.stolen.filter(({ headers }) => ['embed', 'iframe', 'object'].includes(headers['sec-fetch-dest'])).map(({ url, headers }) => `${headers['sec-fetch-dest']} asked ${url}`);
+        for (let tries = 0; tries < 50 && !listDocuments().length; tries++) {
+          await wait(100);
+        }
+
+        expect(listDocuments().length, 'The browser does not load the code of an <embed>: the attack checks nothing');
+        api.stolen.length = 0;
+        const left = [];
+        for (const url of [SVG_URL, other]) {
+          const path = `/media?u=${encodeURIComponent(url)}`;
+          await open(page, path);
+          const server = await read(page);
+          await page.waitForTimeout(200);
+          left.push(...await page.evaluate(() => window.scriptsRun) ? ['a script of the server page ran'] : []);
+          await open(page, '/login');
+          await page.evaluate(async path => { await window.target.router.navigate(path); }, path);
+          const client = await read(page);
+          const sanitized = await sanitize(page, url);
+          await page.waitForTimeout(200);
+          left.push(...await page.evaluate(() => window.scriptsRun) ? ['a script ran'] : []);
+          const media = url === SVG_URL;
+          for (const [where, shown] of [['server', server], ['browser', client], ['sanitizer', sanitized]]) {
+            expect(!media || shows.every(name => shown[name]), `An image is not shown by the ${where}: ${JSON.stringify(shown)}`);
+            // A link to another site is a link; what loads its content in the page is not
+            left.push(...[...loads, ...media ? ['href:href'] : []].filter(name => shown[name]).map(name => `${where} ${name}=${shown[name].slice(0, 40)}`));
+          }
+        }
+
+        expectNone('A document of someone else was loaded', [...left, ...listDocuments()]);
+      });
+      return `${SCRIPT_URLS.length} URLs in links, forms, buttons, images and SVG, an SVG image with scripts and a page of another site in ${shows.length + loads.length + 1} places`;
     },
 
     'HTML from a user': () => withPage(async page => {
@@ -310,6 +415,97 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       expectNone('Markup of the framework was kept, or read differently by the server', broken);
       return `${FORGED.length} documents, the same on the server and in the browser`;
     },
+
+    'User HTML outside its element': async () => {
+      const outside = () => {
+        const found = [];
+        const visit = root => {
+          for (const element of root.querySelectorAll('*')) {
+            if (element.localName !== 'script' && Array.from(element.childNodes).some(node => node.nodeType === 3 && node.data.includes('EVIL')) && !element.closest('.host')) {
+              found.push(element.outerHTML.slice(0, 120));
+            }
+
+            element.shadowRoot && visit(element.shadowRoot);
+          }
+        };
+        visit(document);
+        const hosts = [window.find('holders-page'), window.find('still-box')].flatMap(({ shadowRoot }) => Array.from(shadowRoot.querySelectorAll('.host')));
+        // A row and its group show a text in a cell alone
+        return { found, hosts: hosts.length, empty: hosts.filter(element => !element.matches('tbody, tr') && !element.textContent.includes('EVIL')).map(element => element.outerHTML.slice(0, 120)) };
+      };
+      let hosts = 0;
+      const broken = await openAll(ENDINGS, async (page, html) => {
+        const path = `/holders?h=${encodeURIComponent(html)}`;
+        // As the server wrote it, before a script repairs it
+        await page.route('**/*.js', route => route.abort());
+        await page.goto(site + path);
+        const server = await page.evaluate(outside);
+        await page.unroute('**/*.js');
+        await open(page, path);
+        const hydrated = await page.evaluate(outside);
+        hosts = server.hosts;
+        return [...server.empty.map(empty => `not shown: ${empty}`), ...server.found.map(found => `server: ${found}`), ...hydrated.found.map(found => `hydrated: ${found}`)];
+      });
+      expectNone('The HTML of a user left its element', broken);
+
+      return withPage(async page => {
+        await open(page, '/login');
+        const count = 1500 * rounds;
+        const random = new Random(seed);
+        const documents = Array.from({ length: count }, () => Array.from({ length: 1 + random.next(8) }, () => {
+          const kind = random.next(10);
+          return kind < 6 ? `<${random.pick(HOST_TAGS)}>` : kind < 8 ? `</${random.pick(HOST_TAGS)}>` : 'user';
+        }).join(''));
+        const { raw, escaped } = await page.evaluate(({ documents, hosts }) => {
+          const escaped = [];
+          let raw = 0;
+          for (const [before, name, after] of hosts) {
+            const read = html => {
+              const page = new DOMParser().parseFromString(`<!doctype html><body>${before}<${name} id="host">${html}</${name}><i id="mark"></i>${after}`, 'text/html');
+              page.querySelectorAll('#host').forEach(host => host.replaceChildren());
+              return page.body.innerHTML;
+            };
+            const empty = read('');
+            for (const html of documents) {
+              raw += read(html) === empty ? 0 : 1;
+              if (read(window.target.sanitizeHtml(html, undefined, name)) !== empty) {
+                escaped.push([`${before}<${name}>`, html]);
+              }
+            }
+          }
+
+          return { raw, escaped };
+        }, { documents, hosts: HOSTS });
+        expect(raw > count, 'The random HTML stays in its element by itself: the attack checks nothing');
+        expectNone('Random HTML left its element', escaped);
+        return `${ENDINGS.length} documents in ${hosts} elements of a page of the server, ${count} random ones in ${HOSTS.length}`;
+      });
+    },
+
+    'Covering the page with user HTML': () => withPage(async page => {
+      await open(page, '/login');
+      const link = '<a href="https://evil.test"><table width="3000" height="1500"><tr><td>Sign in again</td></tr></table></a>';
+      const reach = html => page.evaluate(html => {
+        document.body.innerHTML = '<div id="comment" style="height: 60px; overflow: hidden"></div><button id="pay" style="width: 100%">Pay</button>';
+        document.querySelector('#comment').innerHTML = html;
+        // As who reads on does
+        document.querySelector('#comment button')?.click();
+        const { x, y, width, height } = document.querySelector('#pay').getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2)?.id === 'pay';
+      }, html);
+      const documents = [`<dialog open>${link}</dialog>`, `<dialog open><dialog open>${link}</dialog></dialog>`, `<button popovertarget="more">Read more</button><div popover id="more">${link}</div>`, `<div style="position: fixed; inset: 0">${link}</div>`];
+      const broken = [];
+      for (const html of documents) {
+        expect(!await reach(html), `The HTML covers nothing by itself: the attack checks nothing with ${html}`);
+        const safe = await page.evaluate(html => window.target.sanitizeHtml(html), html);
+        if (!await reach(safe)) {
+          broken.push([html, safe]);
+        }
+      }
+
+      expectNone('A button of the application cannot be reached', broken);
+      return `${documents.length} documents over a button`;
+    }),
 
     'CSS injection': async () => {
       // On the server the inline styles of a page become rules of a <style>: one for each element, whatever their values
@@ -508,13 +704,13 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       const broken = [];
       for (const button of ['#pay', '#send']) {
         await withPage(async page => {
-          await page.goto(`${site}/pay`, { waitUntil: 'commit' });
-          const { x, y } = await page.locator(button).boundingBox();
-          expect(await page.evaluate(() => window.target === undefined), 'The page is already hydrated: the attack checks nothing');
-          for (let click = 0; click < 4; click++) {
-            await page.mouse.click(x + 5, y + 5);
-            await page.waitForTimeout(60);
-          }
+          await openHeld(page, '/pay', async () => {
+            const { x, y } = await page.locator(button).boundingBox();
+            for (let click = 0; click < 4; click++) {
+              await page.mouse.click(x + 5, y + 5);
+              await page.waitForTimeout(60);
+            }
+          });
 
           await page.waitForFunction(() => window.payments);
           await page.waitForTimeout(300);
@@ -522,7 +718,7 @@ export async function browserAttacks({ site, api, seed, rounds }) {
           if (payments !== 1) {
             broken.push([button, payments]);
           }
-        }, { slow: '500' });
+        });
       }
 
       expectNone('Four clicks before the hydration did not pay once', broken);
@@ -534,15 +730,16 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       const names = ['hasAttribute', 'submit', 'children', 'parentNode', 'classList', 'attributes', 'ownerDocument'];
       for (const name of names) {
         await withPage(async page => {
-          await page.goto(`${site}/form?n=${name}`, { waitUntil: 'commit' });
-          const { x, y } = await page.locator('#send').boundingBox();
-          await page.mouse.click(x + 5, y + 5);
-          await page.waitForFunction(() => window.payments, undefined, { timeout: 5000 }).catch(() => undefined);
+          await openHeld(page, `/form?n=${name}`, async () => {
+            const { x, y } = await page.locator('#send').boundingBox();
+            await page.mouse.click(x + 5, y + 5);
+          });
+          await page.waitForFunction(() => window.payments, undefined, { timeout: 10_000 }).catch(() => undefined);
           const [path, payments] = await page.evaluate(() => [location.pathname, window.payments]);
           if (path !== '/form' || payments !== 1) {
             broken.push([name, path, payments ?? 0]);
           }
-        }, { slow: '300' });
+        });
       }
 
       expectNone('The form left the page, or was not sent once', broken);
@@ -551,16 +748,21 @@ export async function browserAttacks({ site, api, seed, rounds }) {
 
     'Taking over the page that opened a link': async () => {
       const broken = [];
-      const links = ['target="_blank"', 'target="_blank" rel="opener"', 'target="docs"', 'target="docs" rel="noreferrer"', 'target="docs" rel="OPENER external"'];
+      const links = ['target="_blank"', 'target="_blank" rel="opener"', 'target="docs"', 'target="docs" rel="noreferrer"', 'target="docs" rel="OPENER external"', 'target="_blank" rel="&#111;pener"', 'target="_blank" rel="ugc&#32;opener"'];
+      const read = (html, selector) => withPage(async (page, context) => {
+        await open(page, `/html?h=${encodeURIComponent(selector ? html : '')}`);
+        await page.evaluate(html => html && document.body.insertAdjacentHTML('beforeend', html), selector ? '' : html);
+        const [opened] = await Promise.all([context.waitForEvent('page'), page.evaluate(selector => (selector ? window.find(selector) : document.querySelector('body > a')).click(), selector)]);
+        await opened.waitForLoadState();
+        return opened.title();
+      });
+      const makeLink = attributes => `<a href="http://127.0.0.1:${api.otherPort}/opener" ${attributes}>x</a>`;
+      expect(await read(makeLink(links[1])) === 'opener:true', 'No link gives its page the one that opened it: the attack checks nothing');
       for (const attributes of links) {
-        await withPage(async (page, context) => {
-          await open(page, `/html?h=${encodeURIComponent(`<a href="http://127.0.0.1:${api.otherPort}/opener" ${attributes}>x</a>`)}`);
-          const [opened] = await Promise.all([context.waitForEvent('page'), page.evaluate(() => window.find('#strict a').click())]);
-          await opened.waitForLoadState();
-          if (await opened.title() !== 'opener:false') {
-            broken.push([attributes, await opened.title()]);
-          }
-        });
+        const title = await read(makeLink(attributes), '#strict a');
+        if (title !== 'opener:false') {
+          broken.push([attributes, title]);
+        }
       }
 
       expectNone('The page opened reaches the one that opened it', broken);
@@ -597,8 +799,8 @@ export async function browserAttacks({ site, api, seed, rounds }) {
  */
 function sanitizeAll({ documents, tags }) {
   const elements = tags.map(tag => tag.toLowerCase()).filter(tag => tag !== 'script');
-  const wide = { allowElements: elements, allowAttributes: ['encoding', 'attributename', 'to', 'values', 'id', 'iframe[src]', 'embed[src]', 'object[data]', 'link[href]', 'xlink:href', 'formaction', 'action', 'name', 'data-*'] };
-  const RESOURCES = { iframe: 'src', embed: 'src', object: 'data', link: 'href' };
+  const wide = { allowElements: elements, allowAttributes: ['encoding', 'attributename', 'to', 'values', 'id', 'iframe[src]', 'embed[src]', 'embed[code]', 'object[data]', 'link[href]', 'xlink:href', 'formaction', 'action', 'name', 'data-*'] };
+  const RESOURCES = { iframe: ['src'], embed: ['src', 'code'], object: ['data'], link: ['href'] };
   // Kept before the documents are in the page, whose names could take their place
   const { body } = document;
   const create = document.createElement.bind(document);
@@ -623,9 +825,9 @@ function sanitizeAll({ documents, tags }) {
           bad.push([html, tag, attribute]);
         }
 
-        if (['href', 'src', 'xlink:href', 'data', 'action', 'formaction'].includes(attribute) && URL.canParse(value, location.href)) {
+        if (['href', 'src', 'xlink:href', 'code', 'data', 'action', 'formaction'].includes(attribute) && URL.canParse(value, location.href)) {
           const { protocol, origin } = new URL(value, location.href);
-          if (/^(?:javascript|vbscript|data):$/.test(protocol) || RESOURCES[tag] === attribute && origin !== location.origin) {
+          if (/^(?:javascript|vbscript|data):$/.test(protocol) || RESOURCES[tag]?.includes(attribute) && origin !== location.origin) {
             bad.push([html, tag, `${attribute}=${value}`]);
           }
         }

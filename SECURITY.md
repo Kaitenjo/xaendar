@@ -28,11 +28,13 @@ Run in Chromium, on applications built for production.
 
 | Attack | How | Result |
 | --- | --- | --- |
-| XSS through data | 28 payloads on 4 routes, before and after the hydration: text, attributes, `<textarea>`, `<title>`, SVG, links, component inputs, page state, streamed parts | No script ran |
+| XSS through data | 30 payloads on 4 routes, before and after the hydration: text, attributes, classes, parts, `<textarea>`, `<title>`, SVG, links, component inputs, page state, streamed parts | No script ran |
 | XSS through the head of the page | 180 loads with a hostile title, metas, links and JSON-LD | No script ran |
-| Dangerous URLs | `javascript:` with changed case, tabs and control characters, `data:text/html`, in links, forms and frames | Removed |
+| Dangerous URLs | `javascript:` with changed case, tabs and control characters, `data:text/html`, in links, forms and frames. An SVG image with scripts in a `data:` URL and a page of another site, in 10 places, written by a template or by a user | Removed. The SVG image is shown where the browser runs nothing of it |
 | HTML from a user (`@@innerHtml`) | 598,200 random documents in 10 contexts, each parsed twice to look for mutations | No script ran. One way around `trustedOrigins`, with options that keep frames, now fixed |
-| Framework markup forged in user HTML | 18 payloads: hydration marks, streaming templates, declarative shadow roots, slots | All removed, with the same result on the server |
+| User HTML outside its element | 17 documents closing the cell, the item or the paragraph that holds them, in 16 elements of a page of the server, and 1,500 random ones in 14 | None left its element |
+| Covering the page with user HTML | An open dialog, a popover and a fixed style over a button | The button is still reached |
+| Framework markup forged in user HTML | 19 payloads: hydration marks, streaming templates, declarative shadow roots, slots | All removed, with the same result on the server |
 | CSS injection | 13,064 rules made of hostile fragments, and 14 payloads through styles and classes | None left its own declaration |
 | Bypassing a strict CSP with Trusted Types | Streaming, `@await`, `@defer`, portals, animations and virtual rows under `'nonce' 'strict-dynamic'` | No violation, no `unsafe-inline`, no `eval` |
 | Reaching a guarded page | 16 spellings of its URL (encoded, case, dot segments, double slashes) and 3 races between slow guards | The page never showed |
@@ -107,6 +109,8 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Low | A link in user HTML could give the page it opens control over the tab | `noopener` is enforced |
 | Low | HTML from a user could leave its element in a page rendered on the server | The tags that would leave it are removed |
 | Low | A component waiting for an element the server never defines, or creating an effect late, stayed in the server's memory | Forgotten once the page is sent |
+| Low | User HTML could cover the buttons of the page | What opens over the page is not kept by default |
+| Low | An attribute that loads a document was not checked for its origin | Checked as the others |
 | Low | The sanitizer missed one spelling of the backslash | Recognized |
 | Low | The server kept rendering for visitors who had left | It stops at once |
 | Low | Control characters in a catalog reached the terminal | Refused or escaped |

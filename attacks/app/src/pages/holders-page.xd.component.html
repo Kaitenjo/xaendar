@@ -1,0 +1,16 @@
+@import { InnerHtmlDirective } from "@xaendar/directives"
+@import { StillBox } from "./still-box.xd.component"
+
+<section>
+  <div class="host" @@innerHtml(html="{ html() }")></div>
+  <p class="host" @@innerHtml(html="{ html() }")></p>
+  <h2 class="host" @@innerHtml(html="{ html() }")></h2>
+  <a class="host" href="/login" @@innerHtml(html="{ html() }")></a>
+  <ul><li class="host" @@innerHtml(html="{ html() }")></li><li><div class="host" @@innerHtml(html="{ html() }")></div></li></ul>
+  <dl><dd class="host" @@innerHtml(html="{ html() }")></dd></dl>
+  <table><tbody><tr><td class="host" @@innerHtml(html="{ html() }")></td><td><div class="host" @@innerHtml(html="{ html() }")></div></td></tr></tbody></table>
+  <table><tbody class="host" @@innerHtml(html="{ html() }")></tbody></table>
+  <table><tbody><tr class="host" @@innerHtml(html="{ html() }")></tr></tbody></table>
+  <svg><text class="host" @@innerHtml(html="{ html() }")></text><g class="host" @@innerHtml(html="{ html() }")></g></svg>
+</section>
+<still-box html="{ html() }" />
