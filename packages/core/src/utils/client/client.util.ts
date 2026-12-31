@@ -1,7 +1,7 @@
 import { _SSR_MARKERS, CONTENT, POSITION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { Block } from '../../types/if/block.type';
-import { containerSlot, getNodeStrategy } from '../context/context.util';
+import { containerSlot, getNodeStrategy, renderBlock } from '../context/context.util';
 
 /**
  * Renders a `@client` block, whose content only the browser renders.
@@ -26,5 +26,5 @@ export function _client(parentNode: HTMLElement, parentContext: _Context, refere
   const nodeBlock = nodeStrategy.block(parentContext, parentNode, referenceNode, 'client', _SSR_MARKERS.client, last, slot);
   const position = containerSlot(parentContext, container);
   parentContext[position + POSITION] = nodeBlock.anchor;
-  parentContext[position + CONTENT] = content(parentNode, parentContext, nodeBlock.anchor, nodeStrategy.replace(parentNode, nodeBlock));
+  parentContext[position + CONTENT] = renderBlock(content, parentNode, parentContext, nodeBlock.anchor, nodeStrategy.replace(parentNode, nodeBlock), undefined);
 }

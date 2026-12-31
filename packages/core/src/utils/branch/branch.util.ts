@@ -9,7 +9,7 @@ import type { Branches } from '../../types/if/branches.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
-import { blockAnchor, blockParent, clear, clearedMeanwhile, clearInline, containerSlot, endBlockRender, getNodeStrategy, renderInline, startBlockRender } from '../context/context.util';
+import { blockAnchor, blockParent, clear, clearedMeanwhile, clearInline, containerSlot, getNodeStrategy, renderBlock, renderInline } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { isInTryScope } from '../try-scope/try-scope.util';
 
@@ -132,18 +132,15 @@ function renderBranch(context: _Context, config: Branches, container: number, se
 
   const anchor = blockAnchor(position);
   if (branch.base === undefined) {
-    // The scope of the branch, held by the container only once rendered (see `startBlockRender`)
-    const outer = startBlockRender();
+    // The scope of the branch, held by the container only once rendered
     let scope: _Context | undefined;
     try {
-      scope = branch.block(parentNode, context, anchor, nodeStrategy, value);
+      scope = renderBlock(branch.block, parentNode, context, anchor, nodeStrategy, value);
     } catch (error) {
       context[container + BRANCH] = null;
-      endBlockRender(outer, true);
       throw error;
     }
 
-    endBlockRender(outer, false);
     context[container + CONTENT] = scope;
   } else {
     // Held before it renders, so that clearing the context empties what a render failing halfway leaves

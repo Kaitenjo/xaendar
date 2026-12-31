@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, LAYOUT, PARENT_NODE } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderChildren } from '../../types/render-children.type';
@@ -2438,6 +2438,48 @@ describe('_renderElement', () => {
       expect(target(parent)!.textContent).toBe('a');
       read.mockClear();
       label.set('b');
+    it.each([['in the context of the element', false], ['in a context of its own', true]])('removes the element whose children, %s, throw in an update, their bindings stopped, and renders it again at the next outcome', async (_case, own) => {
+      const shown = signal(false);
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      let failing = true;
+      const parent = document.createElement('section');
+      renderStructural(parent, createRoot(), { structuralDirectives: [structural('visible', [visible(() => shown())])], children: (element, elementContext) => {
+        const context = own ? _scope(elementContext, EMPTY_LAYOUT) : elementContext;
+        _renderText(element as HTMLElement, context, { value: read }, null);
+        if (failing) {
+          throw new Error('children');
+        }
+
+        return own ? context : undefined;
+      } });
+      const errors = new Array<unknown>();
+      const native = globalThis.queueMicrotask.bind(globalThis);
+      const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+        try {
+          callback();
+        } catch (error) {
+          errors.push(error);
+        }
+      }));
+      onTestFinished(() => queue.mockRestore());
+
+      shown.set(true);
+      await settle();
+      expect(errors).toEqual([new Error('children')]);
+      expect(target(parent)).toBeNull();
+      label.set('b');
+      await settle();
+      expect(read).toHaveBeenCalledOnce();
+
+      failing = false;
+      shown.set(false);
+      await settle();
+      shown.set(true);
+      await settle();
+      expect(target(parent)!.textContent).toBe('b');
+    });
+
       await settle();
       expect(read).not.toHaveBeenCalled();
 

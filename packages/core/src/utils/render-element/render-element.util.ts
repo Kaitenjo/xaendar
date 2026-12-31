@@ -1,7 +1,7 @@
 import { membersOf } from '@xaendar/internals/dom';
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { _createEffect as createEffect, _queueUpdate as queueUpdate, untracked } from '@xaendar/reactivity';
-import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, MAX_BLOCK_RENDERS, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, LAYOUT, MAX_BLOCK_RENDERS, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { AppliedDirective } from '../../models/applied-directive/applied-directive';
 import { AttributeUnbinding } from '../../models/attribute-unbinding/attribute-unbinding';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
@@ -39,7 +39,7 @@ import type { TextBinding } from '../../types/text-binding.type';
 import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
-import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, setNodeStrategy, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode } from '../context/context.util';
+import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, renderBlock, setNodeStrategy, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { copyElement, writeStatics } from '../element-copy/element-copy.util';
@@ -426,7 +426,8 @@ function renderElementChildren(element: Element, context: _Context, nodeStrategy
  */
 function renderChildren(element: Element, context: _Context, children: RenderChildren | readonly RenderElementChild[]): _Context | undefined {
   if (typeof children === 'function') {
-    return children(element, context);
+    // Only the content of an element structural directives are applied to may create a scope, held once it is rendered
+    return context[LAYOUT] === STRUCTURAL_LAYOUT ? renderBlock(renderHeldChildren, element, context, undefined, undefined, children) : children(element, context);
   }
 
   let followsText = false;
@@ -447,6 +448,21 @@ function renderChildren(element: Element, context: _Context, children: RenderChi
 }
 
 /**
+/**
+ * Renders the children of an element structural directives are applied to with the function its description names: the
+ * block given to `renderBlock`, which holds the context the function creates for them, if any.
+ *
+ * @param element - The element.
+ * @param context - The context the element is rendered in.
+ * @param _anchor - Unused: the children are appended.
+ * @param _nodeStrategy - Unused: the context has its own.
+ * @param children - The function.
+ * @returns The context the function creates for the children, if any.
+ */
+function renderHeldChildren(element: Element, context: _Context, _anchor: undefined, _nodeStrategy: undefined, children: RenderChildren): _Context | undefined {
+  return children(element, context);
+}
+
  * Renders the text an element holds alone (see `RenderElement.text`), as `_renderLiteralText` or `_renderText` would in
  * a function rendering its children: adopted from the HTML of the server, a static value written only when it differs,
  * an interpolation bound to its node.
@@ -949,7 +965,18 @@ function updateStructuralElement(element: StructuralElement): void {
   const position = context[slot + POSITION] as Node;
   // The element registered with `onLeave` leaves, while a new one may be inserted at the anchor
   clear(elementContext, true, context);
-  shouldRender && renderElement(blockParent(position) as Element, elementContext, blockAnchor(position), config, HEADER, prepareElement, ELEMENT_DIRECTIVES);
+  if (shouldRender) {
+    try {
+      renderElement(blockParent(position) as Element, elementContext, blockAnchor(position), config, HEADER, prepareElement, ELEMENT_DIRECTIVES);
+    } catch (error) {
+      // Half of the element would stay, alive: the next outcome that changes renders it again
+      element.rendered = false;
+      clear(elementContext);
+      throw error;
+    }
+  }
+
+ * @throws The error of the render of the element, which is cleared.
   if (context[slot + POSITION] === undefined) {
     // The scope holding the element was cleared by what it rendered: what it rendered since goes too
     clear(elementContext, false);

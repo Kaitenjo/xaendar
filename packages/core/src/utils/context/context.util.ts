@@ -330,6 +330,32 @@ export function endBlockRender(outer: _Context | null | undefined, failed: boole
 }
 
 /**
+ * Renders a block whose container receives its scope once rendered, holding the scope meanwhile (see
+ * {@link startBlockRender}): one whose render throws halfway is cleared.
+ *
+ * @template Scope - The scope of the block, `undefined` for a render creating none.
+ * @param block - Renders the block.
+ * @param parentNode - The node the block is rendered into.
+ * @param context - The scope holding the block.
+ * @param anchor - The node the block is rendered before, `null` to append it.
+ * @param nodeStrategy - The strategy the block gets its nodes with.
+ * @param value - What the block receives besides: the error, for a `@catch`.
+ * @returns The scope of the block.
+ * @throws The error of the render of the block.
+ */
+export function renderBlock<ParentNode, Anchor, Strategy, Value, Scope extends _Context | undefined>(block: (parentNode: ParentNode, context: _Context, anchor: Anchor, nodeStrategy: Strategy, value: Value) => Scope, parentNode: ParentNode, context: _Context, anchor: Anchor, nodeStrategy: Strategy, value: Value): Scope {
+  const outer = startBlockRender();
+  let failed = true;
+  try {
+    const scope = block(parentNode, context, anchor, nodeStrategy, value);
+    failed = false;
+    return scope;
+  } finally {
+    endBlockRender(outer, failed);
+  }
+}
+
+/**
  * Clears a scope a block rendered before its render threw, which its container does not hold: its nodes are removed,
  * unless it adopted the ones of the server, since a hydration throwing leaves the DOM as it is (see
  * {@link renderComponent}). In the first render of the content of a `@try`, which clears every scope created meanwhile,

@@ -10,7 +10,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RecordedEvents } from '../../types/recorded-events.type';
 import type { _StreamSwap } from '../../types/stream-swap.type';
 import { ClaimNodes, hostOf } from '../claim-nodes/claim-nodes.util';
-import { _scope, addCleanup, clear, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, suspendScope, trackNode } from '../context/context.util';
+import { _scope, addCleanup, clear, containerSlot, getNodeStrategy, removeCleanup, renderBlock, setNodeStrategy, suspendScope, trackNode } from '../context/context.util';
 import { setAdopted } from '../hydrating-components/hydrating-components.util';
 import { armTriggers, isInteraction, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
@@ -67,7 +67,7 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
   if (nodeBlock.marker === undefined) {
     // Rendered in the browser with nothing to load: as if the block were not there
     if (!block.load) {
-      parentContext[slot] = untracked(() => block.content(parentNode, parentContext, nodeBlock.anchor, nodeStrategy.adopt(parentNode, nodeBlock, '')));
+      parentContext[slot] = untracked(() => renderBlock(block.content, parentNode, parentContext, nodeBlock.anchor, nodeStrategy.adopt(parentNode, nodeBlock, ''), undefined));
       return;
     }
 
@@ -331,7 +331,7 @@ function load(run: HydrateRun, onLoad: NoArgsVoidFunction, onError?: NoArgsVoidF
  */
 function show(run: HydrateRun, strategy: NodeStrategy): _Context {
   const { parentContext } = run;
-  const content = untracked(() => run.block.content(run.parentNode, parentContext, run.nodeBlock.anchor, strategy));
+  const content = untracked(() => renderBlock(run.block.content, run.parentNode, parentContext, run.nodeBlock.anchor, strategy, undefined));
   parentContext[run.slot] = content;
   if (!run.active) {
     // The component was destroyed by what the content rendered: the bindings after it stop too (see `clearedMeanwhile`)

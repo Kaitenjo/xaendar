@@ -10,7 +10,7 @@ import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RowPlace } from '../../types/row-place.type';
-import { blockAnchor, blockParent, clear, clearAbandoned, clearedMeanwhile, containerSlot, endBlockRender, getNodeStrategy, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
+import { blockAnchor, blockParent, clear, clearAbandoned, clearedMeanwhile, containerSlot, endBlockRender, getNodeStrategy, nextStaying, nodesEnd, refresh, renderBlock, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
 import { _moveNode, _removeNode } from '../node-removal/node-removal.util';
@@ -213,7 +213,7 @@ function renderItems(context: _Context, config: ForConfig, container: number, it
  */
 function renderContent(context: _Context, config: ForConfig, container: number, parentNode: HTMLElement, items: unknown[], newKeys: Array<string | number>, anchor: Comment | null, nodeStrategy: NodeStrategy): void {
   if (!items.length && config.empty) {
-    context[container + CONTENT] = renderEmpty(config.empty, parentNode, context, anchor, nodeStrategy);
+    context[container + CONTENT] = renderBlock(config.empty, parentNode, context, anchor, nodeStrategy, undefined);
     context[container + KEYS] = null;
     return;
   }
@@ -433,32 +433,6 @@ function renderRow(config: ForConfig, parentNode: HTMLElement, parentContext: _C
 
   endBlockRender(outer, false);
   return row;
-}
-
-/**
- * Renders the content of the `@empty`. One whose render throws halfway is cleared, its nodes removed (see
- * `startBlockRender`), as a row is: the container holds it only once rendered.
- *
- * @param empty - The content of the `@empty`.
- * @param parentNode - The node the `@for` is rendered into.
- * @param parentContext - The context holding the `@for`.
- * @param reference - The node the content is rendered before, `null` to append it.
- * @param nodeStrategy - The strategy the content gets its nodes with.
- * @returns The scope of the content.
- * @throws The error of the render of the content.
- */
-function renderEmpty(empty: NonNullable<ForConfig['empty']>, parentNode: HTMLElement, parentContext: _Context, reference: Node | null, nodeStrategy: NodeStrategy): _Context {
-  const outer = startBlockRender();
-  let content: _Context;
-  try {
-    content = empty(parentNode, parentContext, reference, nodeStrategy);
-  } catch (error) {
-    endBlockRender(outer, true);
-    throw error;
-  }
-
-  endBlockRender(outer, false);
-  return content;
 }
 
 /**

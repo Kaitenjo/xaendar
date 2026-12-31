@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "When the content of a `@client`, of a `@hydrate`, of the `@catch` of a `@try` or of an element with a structural directive throws while rendering in an update, what it had rendered is now removed and stops following the signals it read, instead of staying in the page for good.",
+  "it": "Quando il contenuto di un `@client`, di un `@hydrate`, del `@catch` di un `@try` o di un elemento con una direttiva strutturale lancia un errore mentre viene renderizzato in un aggiornamento, ciò che aveva renderizzato ora viene rimosso e smette di seguire i signal che leggeva, invece di restare per sempre nella pagina."
+}

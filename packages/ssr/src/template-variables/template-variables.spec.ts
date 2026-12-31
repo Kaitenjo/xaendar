@@ -501,6 +501,54 @@ describe('the variables of a template', () => {
     }
   });
 
+  it.each([
+    ['@client', '@client {CONTENT}'],
+    ['@hydrate', '@hydrate (interaction) {CONTENT}'],
+    ['@catch', '@try {<b>{ missing() }</b>} @catch {CONTENT}']
+  ])('removes the content of a %s whose render throws halfway in an update, which stops following the signals it read', async (_block, block) => {
+    const errors = new Array<unknown>();
+    const queue = globalThis.queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    class Toggle extends CustomElement {
+      public show = signal(false);
+      public count = signal(1);
+      public user = signal<{ name: string } | null>(null);
+      public marks = 0;
+
+      public mark(value: number): number {
+        this.marks++;
+        return value;
+      }
+
+      public missing(): never {
+        throw new Error('missing');
+      }
+    }
+    const { element, root } = await mount(`<p>@if (show()) {@let zero = 0;${block.replace('CONTENT', '<i>{ mark(count()) }</i><u>{ user()!.name }</u>')}}</p>`, Toggle, ['show', 'count', 'user']);
+
+    element.show.set(true);
+    await flush();
+    expect(errors).toHaveLength(1);
+    expect(root.querySelector('p')!.innerHTML).toBe('');
+
+    element.count.set(2);
+    await flush();
+    expect(element.marks).toBe(1);
+
+    element.user.set({ name: 'Ada' });
+    element.show.set(false);
+    await flush();
+    element.show.set(true);
+    await flush();
+    expect(texts(root, 'i, u')).toEqual(['2', 'Ada']);
+  });
+
   it('removes the rows a @for of a branch rendered before one threw, with the branch, rendering them once when it is selected again', async () => {
     const errors = new Array<unknown>();
     const queue = globalThis.queueMicrotask;

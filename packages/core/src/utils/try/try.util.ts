@@ -2,7 +2,7 @@ import { _SSR_MARKERS, CONTENT as CONTENT_SLOT, POSITION } from '../../costants'
 import { TryScope } from '../../models/try-scope/try-scope';
 import type { _Context } from '../../types/context.type';
 import type { TryBlock } from '../../types/try-block.type';
-import { clear, containerSlot, getNodeStrategy } from '../context/context.util';
+import { clear, containerSlot, getNodeStrategy, renderBlock } from '../context/context.util';
 
 /**
  * The detail of the marker of a `@try` whose content the server rendered.
@@ -60,7 +60,7 @@ export function _try(parentNode: HTMLElement, parentContext: _Context, reference
     }
 
     const fallback = replaced ? strategy : nodeStrategy.adopt(parentNode, nodeBlock, CATCH);
-    rendered = block.catch(parentNode, parentContext, nodeBlock.anchor, fallback, failure.error);
+    rendered = renderBlock(block.catch, parentNode, parentContext, nodeBlock.anchor, fallback, failure.error);
   }
 
   const container = containerSlot(parentContext, block.container);
