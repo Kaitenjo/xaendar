@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["di"],
+  "en": "A provider `{ token, existing }` no longer keeps the value of its token as its own: after `disposeProviders` of the node holding that value, the alias kept giving the value disposed of, while the token itself gave a new one. It now gives what its token gives at each lookup. The elements of a `multi` token are still collected once.",
+  "it": "Un provider `{ token, existing }` non tiene più come proprio il valore del suo token: dopo `disposeProviders` del nodo che tiene quel valore, l'alias continuava a dare il valore distrutto, mentre il token ne dava uno nuovo. Ora dà ciò che il suo token dà a ogni ricerca. Gli elementi di un token `multi` restano raccolti una volta sola."
+}

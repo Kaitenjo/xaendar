@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["di"],
+  "en": "Importing `@xaendar/di` runs nothing: the function the server calls to dispose of the providers of a page was set on `globalThis` when the module was evaluated, which kept the injector (about 2 kB minified) in the bundle of an application importing a `DIToken` alone. It is now set by what creates a value to dispose of.",
+  "it": "Importare `@xaendar/di` non esegue nulla: la funzione che il server chiama per rilasciare i provider di una pagina veniva impostata su `globalThis` alla valutazione del modulo, e teneva l'injector (circa 2 kB minificati) nel bundle di un'applicazione che importa soltanto un `DIToken`. Ora la imposta ciò che crea un valore da rilasciare."
+}
