@@ -5,6 +5,6 @@
     "vscode-client",
     "claude-plugin"
   ],
-  "en": "The templates are checked in a repository with links to a folder above them too: with two of them the search of the components never ended, with no error shown and a processor busy.",
-  "it": "I template vengono controllati anche in un repository con collegamenti a una cartella che li contiene: con due di essi la ricerca dei componenti non finiva mai, senza mostrare errori e con un processore occupato."
+  "en": "The templates are checked in a repository with links to a folder above them too: with two of them the search of the components never ended, with no error shown and a processor busy. The search follows no link to a folder any more: one leading to the whole disk filled the memory.",
+  "it": "I template vengono controllati anche in un repository con collegamenti a una cartella che li contiene: con due di essi la ricerca dei componenti non finiva mai, senza mostrare errori e con un processore occupato. La ricerca non segue più i collegamenti a una cartella: uno che portava all'intero disco riempiva la memoria."
 }

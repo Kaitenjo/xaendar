@@ -39,26 +39,16 @@ describe('findComponentFiles()', () => {
     expect(await find('missing')).toEqual([]);
   });
 
-  it('ends with links to the folders above them, or to each other', async () => {
-    write('src/a.xd.component.ts', 'examples/b.xd.component.ts', 'x/c.xd.component.ts', 'y/d.xd.component.ts');
-    link('', 'examples/first');
-    link('', 'examples/second');
-    link('y', 'x/y');
-    link('x', 'y/x');
-
-    expect(await find()).toEqual(['examples/b.xd.component.ts', 'src/a.xd.component.ts', 'x/c.xd.component.ts', 'y/d.xd.component.ts']);
-  });
-
-  it('follows a link leading out of the folder, once, and one the folder itself is, leaving out a broken one', async () => {
+  it('follows no link to another folder, above or out of the one searched, but the one the search starts from', async () => {
     write('shared/ui/card.xd.component.ts', 'app/src/app.xd.component.ts');
+    link('app', 'app/src/first');
+    link('app', 'app/src/second');
     link('shared', 'app/src/shared');
-    link('shared', 'app/src/shared-again');
     link('missing', 'app/src/broken');
     link('app', 'linked-app');
 
-    expect(await find('app')).toEqual(['app/src/app.xd.component.ts', 'app/src/shared/ui/card.xd.component.ts']);
-    expect(await find('linked-app/src')).toHaveLength(2);
-    expect(await find('linked-app')).toContain('linked-app/src/app.xd.component.ts');
+    expect(await find('app')).toEqual(['app/src/app.xd.component.ts']);
+    expect(await find('linked-app')).toEqual(['linked-app/src/app.xd.component.ts']);
   });
 
   it.skipIf(process.platform === 'win32')('follows a link to a component file, leaving out a broken one', async () => {

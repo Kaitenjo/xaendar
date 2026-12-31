@@ -1,6 +1,6 @@
 import { analyzeTemplate, COMPONENT_FILE_SUFFIX, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition, readProjectConfig } from '@xaendar/language-core';
 import { lstatSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { lstat, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -793,8 +793,8 @@ export class XaendarLanguageServer {
    * Completes what the index knows of the components of a template. A client that watches no file reports neither the
    * component files created nor the ones changed on disk: the ones known to use the template are read again, as their
    * classes may have been renamed. When none is known, the ones next to it are indexed; for the other clients only in a
-   * folder of the workspace, whose template can be opened before the index is ready, or through a link (the index holds
-   * what a link leads to at its own path, see `findComponentFiles`).
+   * folder of the workspace, whose template can be opened before the index is ready, or through a link (the index follows
+   * none, see `findComponentFiles`).
    *
    * @param templatePath - The path of the template.
    */
@@ -1046,7 +1046,8 @@ export class XaendarLanguageServer {
         this._onModulesCreated();
       } else if (this._isIndexed(path)) {
         const isFolder = await isDirectory(path);
-        if (isFolder) {
+        // A link to a folder is not searched, as the ones `findComponentFiles` meets
+        if (await isDirectory(path, lstat)) {
           await this._registry.indexFolder(path);
         }
 
@@ -1155,10 +1156,11 @@ export class XaendarLanguageServer {
  * Tells whether a path is a directory.
  *
  * @param path - The path.
+ * @param readStats - How it is read: `lstat` for a link to a directory to be something else.
  * @returns `true` if it is a directory, `false` if it is something else or nothing.
  */
-async function isDirectory(path: string): Promise<boolean> {
-  return stat(path).then(stats => stats.isDirectory(), () => false);
+async function isDirectory(path: string, readStats: typeof stat | typeof lstat = stat): Promise<boolean> {
+  return readStats(path).then(stats => stats.isDirectory(), () => false);
 }
 
 /**

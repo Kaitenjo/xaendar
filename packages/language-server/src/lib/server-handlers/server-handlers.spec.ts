@@ -1,7 +1,7 @@
 import { createRegistry } from '@xaendar/compiler';
 import { analyzeTemplate, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateAttributeValueCompletions, getTemplateCompletions, getTemplateDefinition, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, type TemplateAnalysis, type TemplateAnalysisResult } from '@xaendar/language-core';
 import { DiagnosticCategory } from 'typescript';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -749,6 +749,19 @@ describe('XaendarLanguageServer', () => {
 
         expect(registry.indexFolder).not.toHaveBeenCalled();
         expect(resolveModulesAgain).toHaveBeenCalledOnce();
+        expect(analyzeTemplate).toHaveBeenCalledOnce();
+      });
+
+      it('checks the open templates again when a link to a folder is created, searching nothing of what it leads to', async () => {
+        symlinkSync(join(root, 'src/cards'), join(root, 'src/linked'), 'junction');
+        const { server } = setup(template());
+        vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+        server.onInitialize({ workspaceFolders: [{ uri: URI.file(root).toString(), name: 'root' }] } as never);
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/linked'), type: FileChangeType.Created }] });
+        await vi.runAllTimersAsync();
+
+        expect(registry.indexFolder).not.toHaveBeenCalled();
         expect(analyzeTemplate).toHaveBeenCalledOnce();
       });
 
