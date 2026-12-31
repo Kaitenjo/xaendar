@@ -1,6 +1,7 @@
-# Checks every push to main and every pull request: lint, type-checks, tests with the coverage enforced at 100%,
-# the specs of the documentation site, then the builds of the packages and of the site, whose output is discarded with
-# the runner; the tests and the packages on the older versions of Node too. release.yml runs this workflow on the commit it releases, and publishes nothing when a check fails.
+# Checks every push to main and every pull request, in jobs that run side by side: lint, type-checks and tests with the
+# coverage enforced at 100%; the packages, built, installed and attacked, and the documentation site, whose builds are
+# discarded with the runner; the tests and the packages on the older versions of Node too. release.yml runs this workflow
+# on the commit it releases, and publishes nothing when a check fails.
 name: CI
 
 on:
@@ -85,6 +86,38 @@ jobs:
       - name: Check the dependencies of the packages
         run: npm run check:dependencies -- --check
 
+  # The packages as they are published, and the site: one job took half an hour for them and the checks above
+  packages:
+    name: Build, install and attack the packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # The commit, npm and the packages of the job above
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            src/docs/package-lock.json
+
+      - name: Go back to the commit of the release stopped halfway
+        if: inputs.stopped
+        run: npm run checkout-release --prefix schematics
+
+      - name: Update npm
+        run: npm install --global npm@12.2.3
+
+      - name: Install
+        run: |
+          npm ci --ignore-scripts
+          npm ci --ignore-scripts --prefix src/docs
+
       - name: Test the documentation site
         run: npm test --prefix src/docs
 
@@ -94,7 +127,9 @@ jobs:
 
       # The builds the release runs, so that a package failing to bundle fails here and not halfway through a release
       - name: Build the packages
-        run: npm run build:projects
+        run: |
+          npm run build:schematics
+          npm run build:projects
 
       # As a user has them: from a registry, with npm, pnpm and yarn. The tests above read their sources, the ones below
       # copy their folders: only here their dependencies and the files of their tarballs count
@@ -138,7 +173,7 @@ jobs:
       matrix:
         node: [22, 24]
     steps:
-      # The commit, npm and the packages of the job above
+      # The commit, npm and the packages of the jobs above
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
