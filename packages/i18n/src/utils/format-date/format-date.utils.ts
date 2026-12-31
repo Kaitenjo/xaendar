@@ -12,7 +12,8 @@ const dateFormats = new Map<string, Intl.DateTimeFormat>();
  * @param value - The `Date`, or its time in milliseconds; `null` and `undefined` (a value not loaded yet) give an empty
  *   string.
  * @param options - The `Intl.DateTimeFormat` options (`dateStyle`, `timeStyle`, `timeZone`, `month: 'long'`…) and a
- *   `locale`. Without any option the date alone is formatted, numerically.
+ *   `locale`. Without any option the date alone is formatted, numerically; without `timeZone` it is written in the one of
+ *   the machine, so that a page rendered on the server can show another day or hour once it hydrates.
  * @returns The formatted date.
  * @throws A `RangeError` for an invalid `Date`.
  * @example

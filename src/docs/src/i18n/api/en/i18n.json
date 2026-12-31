@@ -75,7 +75,7 @@
   },
   "formatDate": {
     "summary": "Formats a date, a time or both for the locale of the application.",
-    "description": "<p>Over <code>Intl.DateTimeFormat</code>, as <a href=\"/en/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> over <code>Intl.NumberFormat</code>. Without options only the date is written, numerically. It throws a <code>RangeError</code> for an invalid <code>Date</code>.</p>",
+    "description": "<p>Over <code>Intl.DateTimeFormat</code>, as <a href=\"/en/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> over <code>Intl.NumberFormat</code>. Without options only the date is written, numerically. Without <code>timeZone</code> it is in the time zone of the machine: a page rendered on the server can show another day or hour once it hydrates. It throws a <code>RangeError</code> for an invalid <code>Date</code>.</p>",
     "members": {
       "value": "<p>The <code>Date</code>, or its time in milliseconds. <code>null</code> and <code>undefined</code> give an empty string.</p>",
       "options": "<p>The <code>Intl.DateTimeFormat</code> options (<code>dateStyle</code>, <code>timeStyle</code>, <code>timeZone</code>, <code>month: 'long'</code>…) and a <code>locale</code>.</p>"

@@ -75,7 +75,7 @@
   },
   "formatDate": {
     "summary": "Formatta una data, un’ora o entrambe per il locale dell’applicazione.",
-    "description": "<p>Sopra <code>Intl.DateTimeFormat</code>, come <a href=\"/it/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> sopra <code>Intl.NumberFormat</code>. Senza opzioni scrive solo la data, in numeri. Lancia un <code>RangeError</code> per una <code>Date</code> non valida.</p>",
+    "description": "<p>Sopra <code>Intl.DateTimeFormat</code>, come <a href=\"/it/reference/api/i18n/formatNumber\"><code>formatNumber()</code></a> sopra <code>Intl.NumberFormat</code>. Senza opzioni scrive solo la data, in numeri. Senza <code>timeZone</code> usa il fuso orario della macchina: una pagina renderizzata sul server può mostrare un altro giorno o un’altra ora dopo l’idratazione. Lancia un <code>RangeError</code> per una <code>Date</code> non valida.</p>",
     "members": {
       "value": "<p>La <code>Date</code>, o il suo tempo in millisecondi. <code>null</code> e <code>undefined</code> danno una stringa vuota.</p>",
       "options": "<p>Le opzioni di <code>Intl.DateTimeFormat</code> (<code>dateStyle</code>, <code>timeStyle</code>, <code>timeZone</code>, <code>month: 'long'</code>…) e un <code>locale</code>.</p>"
