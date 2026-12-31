@@ -89,6 +89,17 @@ describe('buildProject()', () => {
     });
   });
 
+  it('removes the languages a build with i18n wrote, which the server would look for, from a project without it', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+
+    await buildProject(undefined, createLocaleBuild('it'));
+    expect(removeLocaleManifest).not.toHaveBeenCalled();
+
+    await buildProject();
+    expect(removeLocaleManifest).toHaveBeenCalledExactlyOnceWith(resolve('dist/server'));
+  });
+
   it('copies the index.html of the build of the browser into the build of the server once built, which empties its folder', async () => {
     vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server', outDir: 'build/server' } });
     vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
@@ -319,16 +330,6 @@ describe('buildLocales()', () => {
     expect(build).toHaveBeenCalledExactlyOnceWith({ plugins: PLUGINS });
     expect(writeLocaleManifest).not.toHaveBeenCalled();
     expect(removeLocaleManifest).not.toHaveBeenCalled();
-  });
-
-  it('removes the languages a build with i18n wrote, which the server would look for, from a project without it', async () => {
-    vi.mocked(readBuildPlan).mockResolvedValue(undefined);
-    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
-    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
-
-    await buildLocales();
-
-    expect(removeLocaleManifest).toHaveBeenCalledExactlyOnceWith(resolve('dist/server'));
   });
 
   it('builds each language one after the other, reports each, then writes the manifest', async () => {

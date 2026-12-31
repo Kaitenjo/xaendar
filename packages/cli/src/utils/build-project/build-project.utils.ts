@@ -23,7 +23,8 @@ import { readXaendarConfig, resolveSsrPaths, SSR_OUTLET } from '../xaendar-confi
  * With the build of a locale (a project with `i18n`, see {@link buildLocales}), the plugins compile in that language and the
  * builds go into its folders, under its `base`, with the layout the project has without `i18n`. With the one build of the mode
  * `runtime` the `base` and the folders are the ones of the project; when the URLs tell the language, the build of the browser
- * holds an `index.html` for each in its folder (`it/index.html`), and so does the one of the server.
+ * holds an `index.html` for each in its folder (`it/index.html`), and so does the one of the server. Without `i18n` the
+ * `i18n.json` of an older build is removed (see `removeLocaleManifest`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
  * @param i18n - The build of one language of a project with `i18n`, or the one holding them all, `undefined` for any other.
@@ -71,6 +72,10 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   // The pages it lists are the ones of an older build, which the build of the browser replaced: a folder not emptied below
   // would keep it
   await rm(resolve(outDir, 'prerendered.json'), { force: true });
+  if (!i18n) {
+    await removeLocaleManifest(outDir);
+  }
+
   // Never watched, whatever the configuration says: the build gives its files. A folder outside of the project is not
   // emptied, as Vite does by default: it may hold more than the build
   const output = await build({
@@ -171,11 +176,6 @@ export function buildLocales(staticReport?: boolean, only?: string): Promise<boo
     const plan = await readBuildPlan(only);
     if (!plan) {
       await buildProject(staticReport);
-      const ssr = readXaendarConfig()?.ssr;
-      if (ssr) {
-        await removeLocaleManifest(resolveSsrPaths(ssr).outDir);
-      }
-
       return;
     }
 
