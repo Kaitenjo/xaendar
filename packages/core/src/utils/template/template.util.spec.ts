@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CLEANUP, CONTAINER_SLOTS, HEADER, LAYOUT, MAX_BLOCK_RENDERS, PARENT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
@@ -19,7 +21,7 @@ vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importO
   return devMode.value;
 } }));
 
-const { _read, _scope, forEachChild, clear, mountNode, refresh, update } = await import('../context/context.util');
+const { _read, _scope, addCleanup, forEachChild, clear, mountNode, refresh, resumeScope, suspendScope, update } = await import('../context/context.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _parameter, _renderTemplate, _renderTemplateRef, _runRenderRef, _templateRef } = await import('./template.util');
 const { _for } = await import('../for/for.util');
@@ -894,6 +896,104 @@ describe('_renderTemplateRef', () => {
     refresh(declarationContext, [0]);
     expect(second.innerHTML).toBe('');
     expect(render).toHaveBeenCalledTimes(2);
+  });
+
+  describe('an instance another scope renders', () => {
+    /**
+     * Declares a scope with two variables and a template showing the first one and a signal, whose bindings record their
+     * runs.
+     */
+    function declare() {
+      const owner = _scope(null, layoutOf('item', 'other'));
+      owner[HEADER] = 'a';
+      const tick = signal(0);
+      const runs = new Array<string>();
+      const template: _Template = {
+        parameters: [],
+        render: (parentNode, parentContext, referenceNode) => {
+          const context = _scope(parentContext, { size: HEADER + 1, nodes: HEADER });
+          const span = document.createElement('span');
+          mountNode(span, parentNode, context, referenceNode, HEADER);
+          _bindEffect(context, (scope: _Context) => {
+            span.textContent = String(_read(scope, 1, HEADER));
+            runs.push(`item ${span.textContent}`);
+          }, context, undefined, undefined, [0]);
+          _bindEffect(context, () => runs.push(`other ${String(_read(context, 1, HEADER + 1))}`), null, undefined, undefined, [1]);
+          _bindEffect(context, () => runs.push(`tick ${tick()}`), null);
+          return context;
+        }
+      };
+      return { owner, tick, runs, bound: _templateRef(owner, 0, template) };
+    }
+
+    /**
+     * Renders the instance in the scope of a component, whose element is in the document.
+     */
+    function renderIn(bound: unknown) {
+      const holder = _scope(null, HOLDER);
+      const parent = document.createElement('div');
+      document.body.append(parent);
+      onTestFinished(() => parent.remove());
+      _renderTemplateRef(parent, holder, null, { ref: () => bound as never, last: true });
+      return { holder, parent };
+    }
+
+    it('is refreshed as it resumes with the variables of the declaring scope changed while it was suspended, and with no other', () => {
+      const { owner, runs, bound } = declare();
+      const { holder, parent } = renderIn(bound);
+      const other = renderIn(bound);
+      suspendScope(holder);
+      suspendScope(holder);
+      runs.length = 0;
+      update(owner, HEADER, 'b');
+      refresh(owner, [0]);
+      expect(runs).toEqual(['item b']);
+      expect(parent.textContent).toBe('a');
+
+      resumeScope(holder);
+      resumeScope(holder);
+      expect(runs).toEqual(['item b', 'item b']);
+      expect(parent.textContent).toBe('b');
+
+      // Nothing changed since: the second suspension misses nothing
+      suspendScope(holder);
+      resumeScope(holder);
+      expect(runs).toHaveLength(2);
+
+      clear(other.holder);
+      update(owner, HEADER, 'c');
+      refresh(owner, [0]);
+      expect(runs).toEqual(['item b', 'item b', 'item c']);
+      clear(holder);
+    });
+
+    it('is refreshed no more once cleared while suspended', () => {
+      const { owner, runs, bound } = declare();
+      const { holder } = renderIn(bound);
+      suspendScope(holder);
+      clear(holder);
+      runs.length = 0;
+      update(owner, HEADER, 'b');
+      refresh(owner, [0]);
+      expect(runs).toEqual([]);
+    });
+
+    it('is collected when it is suspended and never resumed, while the scope declaring the template lives', async () => {
+      setFlagsFromString('--expose-gc');
+      const collect: () => void = runInNewContext('gc');
+      const { owner, bound } = declare();
+      const suspended = (() => {
+        const holder = _scope(null, HOLDER);
+        _renderTemplateRef(document.createElement('div'), holder, null, { ref: () => bound as never, last: true });
+        suspendScope(holder);
+        // Its nodes lead to the component rendering it
+        return new WeakRef(childrenOf(holder)[0]);
+      })();
+      await new Promise(resolve => setTimeout(resolve, 5));
+      collect();
+      expect(suspended.deref()).toBeUndefined();
+      expect(owner[HEADER]).toBe('a');
+    });
   });
 
   it('refreshes once an instance rendered inside the scope declaring the template, which holds it in its containers', () => {

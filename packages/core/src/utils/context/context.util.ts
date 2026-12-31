@@ -84,6 +84,26 @@ const strategies = new WeakMap<_Context, NodeStrategy>();
 let strategyCount = 0;
 
 /**
+ * The instances of the templates of a scope that other scopes render (see {@link holdInstance}).
+ */
+type HeldInstances = {
+  /**
+   * The instances a refresh of the scope reaches: not the suspended ones, which nothing of the scope may hold.
+   */
+  readonly instances: _Context[];
+  /**
+   * The variables changed since the first instance was suspended, each one with the number of the refresh that changed
+   * it last, so that an instance resuming catches up with them: `null` until one is suspended. At most one entry per
+   * variable of the template, however many instances are never resumed.
+   */
+  changes: Map<number, number> | null;
+  /**
+   * The number of refreshes in {@link changes}.
+   */
+  refreshes: number;
+};
+
+/**
  * The instances of templates rendered outside of the scope declaring them (a content template, a `TemplateRef` input
  * another component renders), by that scope: a refresh of the scope reaches them, as it reaches the instances rendered
  * inside it through its containers (see {@link holdInstance}).
@@ -91,12 +111,13 @@ let strategyCount = 0;
  * N.B. Deliberate, to save memory: a map of the module, weak, holding only the scopes declaring such an instance,
  * instead of a slot of every scope. Do not give the scopes a slot for it.
  */
-const heldInstances = new WeakMap<_Context, _Context[]>();
+const heldInstances = new WeakMap<_Context, HeldInstances>();
 
 /**
- * The number of instances {@link heldInstances} holds: `0` while no template is rendered outside of the scope declaring
- * it, so that a refresh visits a scope without a lookup. An instance whose declaring scope is dropped before it keeps
- * it above `0`, which costs a lookup, never a wrong refresh.
+ * The number of instances {@link heldInstances} counts, the suspended ones included: `0` while no template is rendered
+ * outside of the scope declaring it, so that a refresh visits a scope without a lookup. An instance whose declaring
+ * scope is dropped before it, or one suspended and never resumed, keeps it above `0`, which costs a lookup, never a
+ * wrong refresh.
  */
 let heldCount = 0;
 
@@ -435,14 +456,15 @@ export function refresh(scope: _Context, ids: readonly number[]): void {
  * Lets the scope declaring a template refresh an instance of it another scope renders and owns, outside of the
  * containers of the first one: a content template, or a `TemplateRef` input, rendered by another component. Its
  * bindings read the variables of the declaring scope (the item of a `@for`, a `@let`), so a refresh of that scope must
- * reach them. The instance unregisters itself when it is cleared.
+ * reach them. The instance unregisters itself when it is cleared, and while the component rendering it is suspended (see
+ * {@link HeldInstance}).
  *
  * @param owner - The scope declaring the template, the parent of the instance.
  * @param instance - The instance.
  */
 export function holdInstance(owner: _Context, instance: _Context): void {
   const held = heldInstances.get(owner);
-  held ? held.push(instance) : heldInstances.set(owner, [instance]);
+  held ? held.instances.push(instance) : heldInstances.set(owner, { instances: [instance], changes: null, refreshes: 0 });
   heldCount++;
   addCleanup(instance, new HeldInstance(owner, instance));
 }
@@ -1443,11 +1465,21 @@ function refreshScope(scope: _Context): void {
  */
 function refreshHeld(scope: _Context): void {
   const held = heldInstances.get(scope);
-  if (held) {
-    const instances = held.slice();
-    for (let i = 0; i < instances.length; i++) {
-      refreshChild(instances[i]);
+  if (!held) {
+    return;
+  }
+
+  // For the instances suspended, which catch up once they resume
+  if (held.changes) {
+    held.refreshes++;
+    for (let i = 0; i < changedIds!.length; i++) {
+      held.changes.set(changedIds![i], held.refreshes);
     }
+  }
+
+  const instances = held.instances.slice();
+  for (let i = 0; i < instances.length; i++) {
+    refreshChild(instances[i]);
   }
 }
 
@@ -1589,9 +1621,16 @@ function targetOf(scope: _Context, { target, indexed }: BindingSite, base: numbe
 
 /**
  * The cleanup of an instance of a template rendered outside of the scope declaring it (see {@link holdInstance}): once
- * the instance is cleared, the declaring scope no longer refreshes it.
+ * the instance is cleared, the declaring scope no longer refreshes it. While the component rendering it is suspended,
+ * the declaring scope does not hold it either, so that a component never inserted again is collected.
  */
 class HeldInstance {
+  /**
+   * The number of refreshes of the declaring scope counted when the instance was suspended (see
+   * {@link HeldInstances}), -1 while it is not.
+   */
+  private suspendedAt = -1;
+
   /**
    * @param owner - The scope declaring the template.
    * @param instance - The instance.
@@ -1599,14 +1638,51 @@ class HeldInstance {
   constructor(private readonly owner: _Context, private readonly instance: _Context) { }
 
   /**
+   * Takes the instance out of the ones the declaring scope holds and refreshes.
+   */
+  suspend(): void {
+    if (this.suspendedAt === -1) {
+      const held = heldInstances.get(this.owner)!;
+      held.changes ??= new Map();
+      this.suspendedAt = held.refreshes;
+      held.instances.splice(held.instances.indexOf(this.instance), 1);
+    }
+  }
+
+  /**
+   * Gives the instance back to the declaring scope, and refreshes it with the variables changed meanwhile.
+   */
+  resume(): void {
+    if (this.suspendedAt === -1) {
+      return;
+    }
+
+    const held = heldInstances.get(this.owner)!;
+    const missed = new Array<number>();
+    held.changes!.forEach((at, id) => {
+      if (at > this.suspendedAt) {
+        missed.push(id);
+      }
+    });
+    held.instances.push(this.instance);
+    this.suspendedAt = -1;
+    if (missed.length) {
+      refresh(this.instance, missed);
+    }
+  }
+
+  /**
    * Unregisters the instance from the scope declaring its template.
    */
   dispose(): void {
     const held = heldInstances.get(this.owner)!;
-    if (held.length === 1) {
+    if (this.suspendedAt === -1) {
+      held.instances.splice(held.instances.indexOf(this.instance), 1);
+    }
+
+    // The changes are kept for the other instances suspended, of which nothing holds a list
+    if (!held.instances.length && !held.changes) {
       heldInstances.delete(this.owner);
-    } else {
-      held.splice(held.indexOf(this.instance), 1);
     }
 
     heldCount--;
