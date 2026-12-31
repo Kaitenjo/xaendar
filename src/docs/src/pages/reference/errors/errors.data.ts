@@ -2215,6 +2215,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
+    message: 'The TypeScript configuration of the project cannot be read:',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'CLI',
     message: '✖  The build holds no page to serve: run xd build before xd preview, or xd prerender in a project with ssr, whose npm run serve renders each page on request.',
     page: 'tools/cli'
   },

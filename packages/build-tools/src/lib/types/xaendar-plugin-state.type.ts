@@ -33,6 +33,10 @@ export type XaendarPluginState = {
    */
   readonly projectFileNames: readonly string[];
   /**
+   * Why the `tsconfig.json` of the project could not be read, `undefined` when it was.
+   */
+  readonly projectError?: string;
+  /**
    * Patterns of the tag names of the custom elements of other libraries, used by templates like native elements.
    */
   customElements: readonly string[];

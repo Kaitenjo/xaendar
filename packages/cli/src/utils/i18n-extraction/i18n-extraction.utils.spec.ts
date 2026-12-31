@@ -122,6 +122,12 @@ describe('findSourceFiles()', () => {
     expect(messages.map(({ message, file, line }) => [message.text, file, line])).toEqual([['Saved', '../shared/texts.ts', 2]]);
   });
 
+  it('stops on a tsconfig.json that cannot be read, which would leave the catalog without messages', () => {
+    write({ 'copied/tsconfig.json': { files: [], references: [{ path: './tsconfig.app.json' }] } });
+
+    expect(() => findSourceFiles(`${root}/copied`)).toThrow(expect.objectContaining({ name: 'I18nCommandError', message: expect.stringMatching(/cannot be read:\n.*tsconfig\.app\.json' not found\.$/) }));
+  });
+
   it('finds nothing without a tsconfig.json', () => {
     expect(findSourceFiles(`${root}/empty`)).toEqual([]);
   });

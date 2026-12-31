@@ -1,0 +1,11 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "build-tools",
+    "cli",
+    "vscode-client"
+  ],
+  "en": "A `tsconfig.json` that cannot be read (a syntax error, a file it extends or one of its `references` that is missing) stops `xd build` and `xd prerender`, with the file and what TypeScript says: they went on with the default options, and without the files of the project. `xd start` and the editor warn once and go on.",
+  "it": "Un `tsconfig.json` che non si riesce a leggere (un errore di sintassi, un file che estende o uno dei suoi `references` che manca) ferma `xd build` e `xd prerender`, con il file e quello che dice TypeScript: andavano avanti con le opzioni di default e senza i file del progetto. `xd start` e l’editor avvisano una volta e vanno avanti."
+}

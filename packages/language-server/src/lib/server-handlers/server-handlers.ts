@@ -1,4 +1,4 @@
-import { analyzeTemplate, COMPONENT_FILE_SUFFIX, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition } from '@xaendar/language-core';
+import { analyzeTemplate, COMPONENT_FILE_SUFFIX, disposeProjectLanguageServices, findUnusedImports, getComponentDefinition, getComponentDiagnostics, getTemplateCompletions, getTemplateAttributeValueCompletions, getTemplateDefinition, getTemplateContentTemplateCompletions, getTemplateDiagnostics, getTemplateDirectiveValueCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateFormatting, getTemplateHover, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSemanticTokens, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions, invalidateTemplateMetadata, normalizeFileName, organizeTemplateImports, removeDocumentOverlay, removeTemplateAnalysis, removeTemplateImport, resolveModulesAgain, setDocumentOverlay, TEMPLATE_SEMANTIC_TOKEN_MODIFIERS, TEMPLATE_SEMANTIC_TOKEN_TYPES, type ExtensionErrorReporter, type TemplateAnalysis, type TemplateAnalysisResult, type TemplateCompletion, type TemplateDefinition, readProjectConfig } from '@xaendar/language-core';
 import { lstatSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { basename, dirname, extname, join, relative, sep } from 'node:path';
@@ -120,6 +120,11 @@ export class XaendarLanguageServer {
     trusts: (dir, projectDir) => this._isTrusted(dir, projectDir),
     watch: files => void this._watchExtensionFiles(files)
   });
+  /**
+   * Why the `tsconfig.json` of each folder of templates analyzed cannot be read, `undefined` for one that can (see
+   * {@link _reportConfigError}).
+   */
+  private readonly _configErrors = new Map<string, string | undefined>();
   /**
    * The design tokens of each project listing some.
    */
@@ -384,6 +389,7 @@ export class XaendarLanguageServer {
       }
 
       if (PROJECT_CONFIG_FILE.test(basename(fileName))) {
+        this._configErrors.clear();
         // Made with its former options: a request coming before the templates are validated again must not be answered from them
         this._analyses.clear();
         this._scheduleOpenTemplatesValidation();
@@ -513,6 +519,28 @@ export class XaendarLanguageServer {
     }
 
     return actions;
+  }
+
+  /**
+   * Writes in the log of the server why the `tsconfig.json` of a folder of templates cannot be read, once for all the
+   * folders sharing it: the templates are analyzed all the same, with the options and the files TypeScript understood.
+   *
+   * N.B. The configuration is read for the first template of each folder alone, until one changes: finding its files walks
+   * every folder it includes.
+   *
+   * @param dir - The folder.
+   */
+  private _reportConfigError(dir: string): void {
+    if (this._configErrors.has(dir)) {
+      return;
+    }
+
+    const { error } = readProjectConfig(dir);
+    if (error && !Array.from(this._configErrors.values()).includes(error)) {
+      this._connection.console.warn(`Xaendar: ${error}`);
+    }
+
+    this._configErrors.set(dir, error);
   }
 
   /**
@@ -683,6 +711,7 @@ export class XaendarLanguageServer {
     const registry = await this._projects.get(templatePath);
     const { version } = document;
     const result = await analyzeTemplate(templatePath, document.getText(), components, registry);
+    this._reportConfigError(dirname(templatePath));
     if (!this._documents.get(uri)) {
       // Closed meanwhile: its diagnostics are cleared, and nothing else would forget this analysis
       removeTemplateAnalysis(templatePath);

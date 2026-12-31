@@ -1,6 +1,6 @@
 import { createRegistry } from '@xaendar/compiler';
 import { i18nExtension } from '@xaendar/i18n/compiler';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -64,6 +64,27 @@ beforeAll(() => {
 
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
+});
+
+describe('XaendarLanguageServer on a project', () => {
+  it('tells why its tsconfig.json cannot be read, once until it changes, and analyzes its templates all the same', async () => {
+    const { server, connection } = setup();
+    const tsconfig = readFileSync(join(root, 'tsconfig.json'), 'utf-8');
+    write('tsconfig.json', tsconfig.replace('"include":', '"include"'));
+    try {
+      await server.validate(uri);
+      await server.validate(uri);
+      expect(connection.console.warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^Xaendar: The TypeScript configuration of the project cannot be read:\n\S+tsconfig\.json:1 - TS1005: ':' expected\.$/));
+      expect(connection.sendDiagnostics).toHaveBeenCalledTimes(2);
+
+      // Saved, and still broken
+      await server.onDidChangeWatchedFiles({ changes: [{ uri: pathToFileURL(join(root, 'tsconfig.json')).href, type: 2 }] });
+      await server.validate(uri);
+      expect(connection.console.warn).toHaveBeenCalledTimes(2);
+    } finally {
+      write('tsconfig.json', tsconfig);
+    }
+  });
 });
 
 describe('XaendarLanguageServer with the extension of @xaendar/i18n', () => {

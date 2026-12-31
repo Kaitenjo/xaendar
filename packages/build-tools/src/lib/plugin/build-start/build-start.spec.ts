@@ -71,6 +71,17 @@ describe('createBuildStartHook()', () => {
     expect(state.logInfo).toHaveBeenCalledWith('the report');
   });
 
+  it('stops the build of a project whose tsconfig.json cannot be read, and warns of it in the dev server', async () => {
+    const warn = vi.fn();
+
+    await expect(run(createState({ projectError: 'cannot be read' }), 'client', warn)).rejects.toThrow('cannot be read');
+    expect(findStaticComponents).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+
+    await run(createState({ projectError: 'cannot be read', isBuild: false }), 'client', warn);
+    expect(warn).toHaveBeenCalledExactlyOnceWith('cannot be read');
+  });
+
   it('reports nothing from the server, which finds them too', async () => {
     const state = createState({});
 

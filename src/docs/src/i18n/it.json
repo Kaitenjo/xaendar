@@ -8375,6 +8375,10 @@
       "cause": "Un altro programma, spesso un altro xd start o xd preview, è in ascolto sulla porta di xd preview --port, o su quella di un vite.config.ts con strictPort.",
       "fix": "Ferma quel programma, o indica un’altra porta. Senza strictPort xd start prende la prima libera successiva."
     },
+    "The TypeScript configuration of the project cannot be read:": {
+      "cause": "Il tsconfig.json del progetto o di una libreria, un file che estende o uno dei suoi references manca o non è valido: le righe dopo il messaggio danno il file, la riga e quello che dice TypeScript (TS6053: File '&lt;path&gt;/tsconfig.app.json' not found). I file del progetto e le sue opzioni sarebbero quelli di default, e xd extract-i18n scriverebbe un catalogo vuoto: xd build, xd prerender e xd extract-i18n si fermano prima di scrivere qualsiasi cosa. xd start, xd test e l’editor lo dicono una volta e vanno avanti con quello che TypeScript ha capito.",
+      "fix": "Correggi il file, o rimetti al suo posto quello che manca, per esempio un tsconfig.app.json rinominato o non copiato: npx tsc -b mostra gli stessi errori."
+    },
     "✖  The build holds no page to serve: run xd build before xd preview, or xd prerender in a project with ssr, whose npm run serve renders each page on request.": {
       "cause": "xd preview in un progetto mai costruito oppure, con ssr, dopo il solo xd build, il cui index.html è il template vuoto che il server riempie: verrebbe servito come una pagina bianca.",
       "fix": "Esegui xd build, poi xd preview. In un progetto con ssr esegui invece xd prerender, che costruisce il progetto e ne scrive le pagine; per le pagine renderizzate su richiesta, esegui npm run serve dopo xd build."

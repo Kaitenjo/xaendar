@@ -60,9 +60,14 @@ const STORIES_RE = /\.stories\.tsx?$/;
  * @param library - The library.
  * @param outDir - The folder of the build.
  * @returns The program.
+ * @throws A {@link XaendarPluginError} when the `tsconfig.json` of the library cannot be read.
  */
 export function createLibraryProgram(library: LibraryBuild, outDir: string): Program {
-  const { options, fileNames } = loadTsConfig(library.root);
+  const { options, fileNames, error } = loadTsConfig(library.root);
+  if (error) {
+    throw new XaendarPluginError(error);
+  }
+
   return createProgram(fileNames.filter(fileName => !STORIES_RE.test(fileName)), Object.assign({}, withLibraryDependencies(options, library.dependencies), {
     noEmit: false,
     declaration: true,

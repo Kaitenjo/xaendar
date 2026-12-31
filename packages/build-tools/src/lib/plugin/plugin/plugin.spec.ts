@@ -162,7 +162,7 @@ describe('xaendarPlugin()', () => {
     const state = vi.mocked(createTransformHook).mock.calls[0][0];
     const forgetTsConfig = vi.mocked(createWatchChangeHook).mock.calls[0][1];
     expect(state.compilerOptions).toBe(state.compilerOptions);
-    vi.mocked(loadTsConfig).mockClear().mockReturnValue({ options: { strict: true }, fileNames: ['/project/src/build-info.d.ts'], configPath: '/project/tsconfig.json' });
+    vi.mocked(loadTsConfig).mockClear().mockReturnValue({ options: { strict: true }, fileNames: ['/project/src/build-info.d.ts'], configPath: '/project/tsconfig.json', error: 'cannot be read' });
 
     forgetTsConfig();
     forgetTsConfig();
@@ -170,6 +170,7 @@ describe('xaendarPlugin()', () => {
     expect(loadTsConfig).not.toHaveBeenCalled();
     expect(state.compilerOptions).toEqual({ strict: true });
     expect(state.projectFileNames).toEqual(['/project/src/build-info.d.ts']);
+    expect(state.projectError).toBe('cannot be read');
     expect(loadTsConfig).toHaveBeenCalledTimes(1);
   });
 

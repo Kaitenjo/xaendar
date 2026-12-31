@@ -35,10 +35,17 @@ const IGNORED_FOLDERS = new Set(['node_modules', 'dist']);
  *
  * @param dir - The folder of the project.
  * @returns The absolute paths, with forward slashes, sorted.
+ * @throws An {@link I18nCommandError} when the `tsconfig.json` cannot be read: the catalog written from the files found would
+ *   lose the messages of the others.
  */
 export function findSourceFiles(dir: string): string[] {
   const root = toPosixPath(dir);
-  return loadTsConfig(dir).fileNames
+  const { fileNames, error } = loadTsConfig(dir);
+  if (error) {
+    throw new I18nCommandError(error);
+  }
+
+  return fileNames
     .map(toPosixPath)
     .filter(file => {
       const folders = relative(root, dirname(file)).split(/[\\/]/);
@@ -59,7 +66,7 @@ export function findSourceFiles(dir: string): string[] {
  *   its dependencies too.
  * @param tools - The tools of the messages of the project (see `loadI18nTools`).
  * @returns The messages with where they are written, and the problems.
- * @throws An {@link I18nCommandError} when the compiler extensions of the project cannot be loaded.
+ * @throws An {@link I18nCommandError} when the compiler extensions of the project, or its `tsconfig.json`, cannot be read.
  */
 export async function extractProjectMessages(dir: string, compilerExtensions: readonly string[] | undefined, tools: I18nTools): Promise<ProjectMessages> {
   let registry: Awaited<ReturnType<typeof loadCompilerExtensions>>['registry'];

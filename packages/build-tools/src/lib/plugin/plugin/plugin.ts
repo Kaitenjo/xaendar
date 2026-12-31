@@ -132,6 +132,9 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     get projectFileNames() {
       return readTsConfig().fileNames;
     },
+    get projectError() {
+      return readTsConfig().error;
+    },
     customElements: options.customElements ?? [],
     strictEvents: options.strictEvents ?? true,
     security: options.security ?? {},
