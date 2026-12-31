@@ -923,6 +923,20 @@ describe('createRequestHandler()', () => {
       expect(await ask('/old')).toMatchObject({ status: 302, headers: { vary: 'Cookie, Accept-Language', location: '/new' } });
     });
 
+    it.each([
+      [{ vary: 'X-Device' }, 'X-Device, Cookie, Accept-Language'],
+      [{ VARY: ['Origin', 'cookie'] }, 'Origin, cookie, Accept-Language'],
+      [{ Vary: '' }, 'Cookie, Accept-Language'],
+      [{ Vary: 'Origin, *' }, '*']
+    ])('adds the headers telling the language to the ones a page and a redirect vary on, %o', async (headers, vary) => {
+      const ask = await start(SHARED_BUILD);
+
+      render.mockResolvedValue({ html: '', headers });
+      expect((await ask('/')).headers.vary).toBe(vary);
+      render.mockResolvedValue({ html: '', status: 302, location: '/new', headers });
+      expect(await ask('/old')).toMatchObject({ status: 302, headers: { vary, location: '/new' } });
+    });
+
     it('does not start without the template of a language or a render', async () => {
       const { 'server/it/index.html': _template, ...files } = createPrefixed();
 

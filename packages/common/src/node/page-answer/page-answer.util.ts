@@ -79,15 +79,14 @@ export function reportFailedPage(request: IncomingMessage, error: unknown): void
  * @param document - The document of a page `xd prerender` wrote, sent as it is.
  */
 function sendPage(response: ServerResponse, { template, vary }: PageTarget, page: RenderedPage, document?: string): void {
-  const varying = vary === undefined ? undefined : { Vary: vary };
   if (isRedirectPage(page)) {
-    response.writeHead(page.status!, { ...headersBut(page, 'location'), ...varying, Location: page.location }).end();
+    response.writeHead(page.status!, { ...headersBut(page, 'location', vary), Location: page.location }).end();
     return;
   }
 
   const body = document ?? (page.stream ? streamPageTemplate(template, OUTLET, page) : fillPageTemplate(template, OUTLET, page));
   const status = page.status ?? 200;
-  response.writeHead(status, { ...headersBut(page, 'content-type'), ...varying, 'Content-Type': 'text/html; charset=utf-8' });
+  response.writeHead(status, { ...headersBut(page, 'content-type', vary), 'Content-Type': 'text/html; charset=utf-8' });
   if (response.req.method === 'HEAD' || status < 200 || status === 204 || status === 304) {
     response.end();
     // Its parts are rendered for nobody
@@ -108,12 +107,34 @@ function sendPage(response: ServerResponse, { template, vary }: PageTarget, page
 
 /**
  * Gives the headers of a page without the one the server writes itself, whatever its case: a route or a guard naming it too
- * (`content-type`, `location`) would have Node send it twice.
+ * (`content-type`, `location`) would have Node send it twice. What the server varies the page on is added to the `Vary` of
+ * the page: a cache reading one of the two alone would give the page to who asks for another.
  *
  * @param page - The page.
  * @param own - The name of the header the server writes, in lower case.
+ * @param vary - The headers of the request the server chose the page by, if any.
  * @returns The other headers.
  */
-function headersBut(page: RenderedPage, own: string): Record<string, string | string[]> {
-  return Object.fromEntries(Object.entries(page.headers ?? {}).filter(([name]) => name.toLowerCase() !== own));
+function headersBut(page: RenderedPage, own: string, vary: string | undefined): Record<string, string | string[]> {
+  const headers = Object.fromEntries(Object.entries(page.headers ?? {}).filter(([name]) => name.toLowerCase() !== own));
+  if (vary !== undefined) {
+    const name = Object.keys(headers).find(name => name.toLowerCase() === 'vary') ?? 'Vary';
+    headers[name] = addVary([headers[name] ?? []].flat().join(', '), vary);
+  }
+
+  return headers;
+}
+
+/**
+ * Adds the fields of a `Vary` to another one, but the ones it names already, whatever their case. `*`, by which no request gets
+ * the answer to another, stays alone: a cache may read it only so.
+ *
+ * @param given - The `Vary` of a page, empty without any.
+ * @param vary - The fields to add.
+ * @returns The value of the header.
+ */
+function addVary(given: string, vary: string): string {
+  const fields = given.split(',').map(field => field.trim()).filter(Boolean);
+  const named = new Set(fields.map(field => field.toLowerCase()));
+  return named.has('*') ? '*' : [...fields, ...vary.split(', ').filter(field => !named.has(field.toLowerCase()))].join(', ');
 }

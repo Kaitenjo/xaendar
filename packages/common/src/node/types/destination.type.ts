@@ -62,7 +62,8 @@ export type PageTarget = {
    */
   readonly locale?: RenderLocale;
   /**
-   * The headers of the request the page depends on, when its URL does not tell its language: a cache keeps one page for each.
+   * The headers of the request the page depends on, when its URL does not tell its language: a cache keeps one page for each. Added
+   * to the `Vary` of the page.
    */
   readonly vary?: string;
 };
