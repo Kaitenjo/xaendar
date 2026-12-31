@@ -1041,6 +1041,13 @@ describe('provideInitializer', () => {
     return (globalThis as Record<symbol, (node: object, run?: <Result>(fn: () => Result) => Result) => Promise<void> | undefined>)[Symbol.for('xaendar.connected')](node, run);
   }
 
+  /**
+   * An element as the server starts it: in the tree of its page, without a `connectedCallback` telling it.
+   */
+  function inPage(element: HTMLElement): HTMLElement {
+    return Object.defineProperty(element, 'isConnected', { value: true });
+  }
+
   it('calls the initializers of an element once, in their order, as it is connected, whether a value is injected or not', () => {
     const owners = new Array<Node>();
     const log = new Array<string>();
@@ -1183,7 +1190,7 @@ describe('provideInitializer', () => {
     ]);
     customElements.define(`x-element-${tags++}`, Element);
     // Started as the server does, which gives the promise of an element waiting for its injectors
-    const pending = serverConnect(new Element());
+    const pending = serverConnect(inPage(new Element()));
     expect(order).toEqual(['first']);
     first.resolve();
     await expect(pending).rejects.toThrow('failed');
@@ -1200,7 +1207,7 @@ describe('provideInitializer', () => {
       waitForInitializers()
     ]);
     customElements.define(`x-element-${tags++}`, Element);
-    await expect(serverConnect(new Element())).rejects.toThrow('thrown');
+    await expect(serverConnect(inPage(new Element()))).rejects.toThrow('thrown');
   });
 
   it('starts the injectors below once the asynchronous initializers above are over, the root included', async () => {
@@ -1245,11 +1252,11 @@ describe('provideInitializer', () => {
     const Rejecting = class extends HTMLElement {};
     defineClassProviders(Rejecting, [provideInitializer(() => Promise.reject(new Error('rejected'))), waitForInitializers()]);
     customElements.define(`x-element-${tags++}`, Rejecting);
-    const rejecting = new Rejecting();
+    const rejecting = inPage(new Rejecting());
     const Below = class extends HTMLElement {};
     defineClassProviders(Below, [provideInitializer(below)]);
     customElements.define(`x-element-${tags++}`, Below);
-    const element = new Below();
+    const element = inPage(new Below());
     rejecting.append(element);
     const pending = serverConnect(rejecting);
     expect(serverConnect(element)).toBeUndefined();
@@ -1385,6 +1392,82 @@ describe('provideInitializer', () => {
     first.resolve();
     await flush();
     expect(last).not.toHaveBeenCalled();
+  });
+
+  it('calls no initializer of an element removed while it waits for the injector above, and starts it at its next connection', async () => {
+    const loaded = deferred();
+    const connected = new Array<boolean>();
+    const names = new Array<string>();
+    const NAME = new DIToken<string>('NAME', { factory: () => 'root' });
+    const page = connect([{ token: NAME, value: 'page' }, provideInitializer(() => loaded.promise)]);
+    const panel = connect([provideInitializer(owner => {
+      connected.push(owner.isConnected);
+      names.push(inject(NAME));
+    })], page);
+    panel.remove();
+    loaded.resolve();
+    await flush();
+    expect(connected).toEqual([]);
+    expect((panel as InjectionNode)[INITIALIZED]).toBeUndefined();
+    page.append(panel);
+    expect(connected).toEqual([true]);
+    expect(names).toEqual(['page']);
+  });
+
+  it('starts no injector of an element removed before the browser tells it of its connection, but at its next one', () => {
+    const NAME = new DIToken<string>('NAME', { factory: () => 'root' });
+    const page = connect([{ token: NAME, value: 'page' }]);
+    const log = new Array<string>();
+    const Plain = class extends HTMLElement {
+      public connectedCallback(): void {
+        log.push('connected');
+      }
+
+      public disconnectedCallback(): void {
+        log.push('disconnected');
+      }
+    };
+    const Waiting = class extends Plain {};
+    const starting = provideInitializer(() => void log.push(inject(NAME)));
+    Provide([starting])(Plain);
+    Provide([waitForInitializers()])(Waiting);
+    for (const [Element, late, connected] of [[Plain, ['connected', 'disconnected'], ['page', 'connected']], [Waiting, [], ['page', 'connected']]] as const) {
+      customElements.define(`x-element-${tags++}`, Element);
+      const element = new Element();
+      // As the browser calls them for an element another one removes in its `connectedCallback`
+      element.connectedCallback();
+      element.disconnectedCallback();
+      expect(log.splice(0)).toEqual(late);
+      page.append(element);
+      expect(log.splice(0)).toEqual(connected);
+    }
+  });
+
+  it('calls none of the initializers left of an element removed during an asynchronous one, all of them again once it is back', async () => {
+    const pending = new Array<PromiseWithResolvers<void>>();
+    const last = vi.fn();
+    const load = vi.fn(() => {
+      pending.push(deferred());
+      return pending.at(-1)!.promise;
+    });
+    const element = connect([provideInitializer(load), provideInitializer(last)]);
+    element.remove();
+    pending[0].resolve();
+    await flush();
+    expect(last).not.toHaveBeenCalled();
+    document.body.append(element);
+    expect(load).toHaveBeenCalledTimes(2);
+    pending[1].resolve();
+    await flush();
+    expect(last).toHaveBeenCalledOnce();
+    // With none left to call, it is over: back in the page, it is not started again
+    const loaded = connect([provideInitializer(load)]);
+    loaded.remove();
+    pending[2].resolve();
+    await flush();
+    document.body.append(loaded);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect((loaded as InjectionNode)[INITIALIZED]).toBe(true);
   });
 
   it('starts the injectors below one ended while pending once it starts again, at once when connected, else at their next connection', async () => {
@@ -1878,7 +1961,7 @@ describe('provideInitializer', () => {
       };
       customElements.define(`x-element-${tags++}`, Connecting);
       // The browser calls the callback of the subclass: only the one holding the connection tells it
-      expect(() => Parent.prototype.connectedCallback.call(new Connecting())).toThrow(new TypeError('Connecting declares its own connectedCallback and extends a class waiting for its injectors: apply @Provide to it, @Provide([]) at least, so that its callbacks wait for them too'));
+      expect(() => Parent.prototype.connectedCallback.call(inPage(new Connecting()))).toThrow(new TypeError('Connecting declares its own connectedCallback and extends a class waiting for its injectors: apply @Provide to it, @Provide([]) at least, so that its callbacks wait for them too'));
       const Disconnecting = class extends Plain {
         public disconnectedCallback(): void {
           log.push('never connected');
