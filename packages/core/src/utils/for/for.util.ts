@@ -271,7 +271,8 @@ function renderContent(context: _Context, config: ForConfig, container: number, 
  *
  * The rows kept are moved as few times as possible: when their order changed, the longest run of them still in their
  * previous order stays where it is (see {@link stayingRows}), and only the others move, so that swapping two rows moves
- * two of them, not every row between them. Where the browser has no `moveBefore`, the row holding the focus is one of
+ * two of them, not every row between them. One of that run code brought elsewhere among the others, as a library sorting
+ * the list does, moves too (see {@link precedes}). Where the browser has no `moveBefore`, the row holding the focus is one of
  * those staying (see {@link focusedRow}).
  *
  * When no row is kept, the ones of the new items are rendered in order, as in the first run (see
@@ -346,7 +347,7 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
 
       first = firstNode;
       // The rows leaving (see `onLeave`) are no longer part of the @for: a row followed by them is in place
-      if (lastNode && nextStaying(membersOf(lastNode).nextSibling) !== nextReference && !staying?.[i]) {
+      if (lastNode && nextStaying(membersOf(lastNode).nextSibling) !== nextReference && !(staying?.[i] && precedes(lastNode, nextReference))) {
         moveItem(parentNode, first!, lastNode, nextReference);
       }
 
@@ -658,6 +659,17 @@ function stayingRows(sources: Int32Array, held: number): Uint8Array {
   }
 
   return staying;
+}
+
+/**
+ * Tells whether a node comes before another one of the same parent, in DOM order.
+ *
+ * @param node - The node.
+ * @param reference - The other one, `null` for the end of the parent.
+ * @returns `true` when it does.
+ */
+function precedes(node: Node, reference: Node | null): boolean {
+  return !reference || (membersOf(node).compareDocumentPosition(reference) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 }
 
 /**

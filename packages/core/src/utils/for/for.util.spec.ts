@@ -736,6 +736,28 @@ describe('_for', () => {
     });
   });
 
+  it('puts the rows in the order of the list whatever order code gave them in their parent', async () => {
+    const orders = ['a', 'b', 'c', 'd'].reduce<string[][]>((all, letter) => all.flatMap(order => Array.from({ length: order.length + 1 }, (_, i) => order.toSpliced(i, 0, letter))), [[]]);
+    const wrong = new Array<string>();
+    for (const given of orders) {
+      for (const next of orders) {
+        const { parent, texts, change } = setup(['a', 'b', 'c', 'd']);
+        const rows = Array.from(parent.querySelectorAll('li'));
+        const anchor = parent.lastChild;
+        given.forEach(text => parent.insertBefore(rows.find(row => row.textContent === text)!, anchor));
+
+        await change(next);
+        if (texts().join('') !== next.join('')) {
+          wrong.push(`${given.join('')} to ${next.join('')}: ${texts().join('')}`);
+        }
+
+        parent.remove();
+      }
+    }
+
+    expect(wrong).toEqual([]);
+  });
+
   it('places the rows in order when moving one of them updates another @for, as a component resuming does', async () => {
     const { texts, change } = setup(['a', 'b', 'c', 'd']);
     const inner = document.createElement('ul');
