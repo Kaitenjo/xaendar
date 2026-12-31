@@ -111,63 +111,54 @@ export type RouteParams<Path extends string> = string extends Path
   : { readonly [Name in ParamNames<Segments<Path>>]: string };
 
 /**
- * Tells whether a segment of a target matches one of a pattern: a parameter takes any segment, a static segment only
- * itself, which a segment computed by a template literal (`${string}`) never is.
+ * The key of the patterns whose next segment is a parameter, in the tree of the patterns: no segment holds a slash.
  */
-type SegmentMatches<Segment extends string, Pattern extends string> = Pattern extends `:${string}`
-  ? true
-  : string extends Segment ? false : Segment extends Pattern ? true : false;
+type ParamKey = '/param';
 
 /**
- * Tells whether the segments of a target match the ones of a pattern, a `**` or a computed path taking every segment
+ * The key of the patterns whose next segment takes every segment left: a `**` or a computed path.
+ */
+type RestKey = '/rest';
+
+/**
+ * The key of the pattern with no segment left.
+ */
+type EndKey = '/end';
+
+/**
+ * The key of a pattern by its next segment: the segment itself when it is static. The union of the keys for the patterns
+ * of a table.
+ */
+type KeyOf<Pattern> = Pattern extends readonly [infer Head extends string, ...unknown[]]
+  ? Head extends Rest ? RestKey : Head extends `:${string}` ? ParamKey : Head
+  : EndKey;
+
+/**
+ * The segments of a pattern after its next one.
+ */
+type TailOf<Pattern> = Pattern extends readonly [unknown, ...infer Tail] ? Tail : never;
+
+/**
+ * What is left of the patterns after their next segment, by the key of that segment, built once for the same patterns: a
+ * target is matched against the patterns its segments lead to, not against every pattern of the table, wherever the
+ * segments telling them apart are (`:lang/users`, `admin/users`).
+ */
+type Branches<Patterns> = { [Pattern in Patterns as KeyOf<Pattern>]: TailOf<Pattern> };
+
+/**
+ * Tells whether the segments of a target match one of the patterns. A parameter takes any segment, a static segment only
+ * itself, which a segment computed by a template literal (`${string}`) never is, a `**` or a computed path every segment
  * left.
  *
- * @template Prefix - Whether the target may match only the beginning of the pattern.
+ * @template Prefix - Whether the target may match only the beginning of a pattern.
  */
-type SegmentsMatch<Target extends readonly string[], Pattern extends readonly string[], Prefix extends boolean> = Pattern extends readonly [Rest, ...unknown[]]
+type MatchesAny<Target extends readonly string[], Patterns, Prefix extends boolean> = RestKey extends KeyOf<Patterns>
   ? true
   : Target extends readonly [infer Head extends string, ...infer Tail extends string[]]
-    ? Pattern extends readonly [infer PatternHead extends string, ...infer PatternTail extends string[]]
-      ? SegmentMatches<Head, PatternHead> extends true ? SegmentsMatch<Tail, PatternTail, Prefix> : false
-      : false
-    : Prefix extends true ? true : Pattern extends readonly [] ? true : false;
-
-/**
- * The first segment of a pattern a target is looked up by: never for a parameter, a `**` or a computed path, which take
- * any segment, `''` for the empty pattern.
- */
-type StaticHead<Pattern> = Pattern extends readonly [infer Head extends string, ...unknown[]]
-  ? Head extends `:${string}` | Rest ? never : Head
-  : '';
-
-/**
- * The patterns of a table by their first static segment, built once for a table: a target is matched only against the
- * patterns its first segment can match, not against every pattern.
- */
-type PatternIndex<Patterns> = { [Pattern in Patterns as StaticHead<Pattern>]: Pattern };
-
-/**
- * The first static segments of the patterns, the keys of {@link PatternIndex}, built once for a table.
- */
-type StaticHeads<Patterns> = StaticHead<Patterns>;
-
-/**
- * The patterns whose first segment takes any segment: a parameter, a `**`, a computed path.
- */
-type AnyHeadPatterns<Patterns> = Patterns extends readonly [`:${string}` | Rest, ...unknown[]] ? Patterns : never;
-
-/**
- * The patterns a target may match, by its first segment: the empty target may match every pattern (the beginning of
- * every route), a segment the patterns beginning with it, if static, and the ones beginning with any segment.
- */
-type Candidates<Target extends readonly string[], Patterns> = Target extends readonly [infer Head extends string, ...unknown[]]
-  ? AnyHeadPatterns<Patterns> | (Head extends StaticHeads<Patterns> ? PatternIndex<Patterns>[Head] : never)
-  : Patterns;
-
-/**
- * Tells whether the segments of a target match one of the patterns.
- */
-type MatchesAny<Target extends readonly string[], Patterns, Prefix extends boolean> = Patterns extends readonly string[] ? SegmentsMatch<Target, Patterns, Prefix> : never;
+    ? (ParamKey extends KeyOf<Patterns> ? MatchesAny<Tail, Branches<Patterns>[ParamKey], Prefix> : false) extends true
+      ? true
+      : Head extends KeyOf<Patterns> ? MatchesAny<Tail, Branches<Patterns>[Head], Prefix> : false
+    : Prefix extends true ? true : EndKey extends KeyOf<Patterns> ? true : false;
 
 /**
  * The path of a target, without its query and its fragment.
@@ -188,7 +179,7 @@ type Checked<Target extends string, Prefix extends boolean, Routes> = string ext
     ? Target
     : Target extends RelativeTarget
       ? Target
-      : true extends MatchesAny<Segments<PathOf<Target>>, Candidates<Segments<PathOf<Target>>, CheckedPatterns<Routes>>, Prefix> ? Target : `No route matches "${Target}"`;
+      : MatchesAny<Segments<PathOf<Target>>, CheckedPatterns<Routes>, Prefix> extends true ? Target : `No route matches "${Target}"`;
 
 /**
  * A target of `navigate`, `href`, `prefetch`, `back` and `@@routerLink`, checked against the table of
