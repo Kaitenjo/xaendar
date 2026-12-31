@@ -373,7 +373,7 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 
 ### `@HostAttribute('part.') names no part` / `@HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'`
 
-- **Cause:** Thrown when the class is declared: nothing, or more than one name, after `part.`.
+- **Cause:** Thrown in development, when the class is declared: nothing, or more than one name, after `part.`.
 - **Fix:** `@HostAttribute('part.selected')`, or the whole string with `@HostAttribute('part')`.
 
 ### `[Parser] class.on cannot be bound inside a directive: bind it on the element`

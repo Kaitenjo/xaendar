@@ -1106,7 +1106,7 @@
           },
           "callout5": {
             "heading": "Errori",
-            "p1": "TypeScript rifiuta i decoratori su una direttiva strutturale, e <code>@HostListener</code> su un metodo con più di un parametro, o il cui parametro non ha relazione con l’evento del nome. Un nome vuoto, un prefisso che non nomina un evento (<code>window:</code>), <code>class.</code> da solo e un membro statico lanciano un errore quando la classe viene definita."
+            "p1": "TypeScript rifiuta i decoratori su una direttiva strutturale, e <code>@HostListener</code> su un metodo con più di un parametro, o il cui parametro non ha relazione con l’evento del nome. Un nome vuoto, un prefisso che non nomina un evento (<code>window:</code>), <code>class.</code> da solo e un membro statico lanciano un errore in sviluppo, quando la classe viene definita."
           }
         },
         "summary": {
@@ -7544,7 +7544,7 @@
       "fix": "Usa il nome di un input o di un input esposto; imposta qualsiasi altro membro direttamente sull’elemento."
     },
     "Error: @HostAttribute('class.') names no class": {
-      "cause": "Un @HostAttribute con class. senza una classe dopo. Viene lanciato quando la classe viene definita, appena il suo modulo viene importato; un nome vuoto lancia @HostAttribute('') names no attribute.",
+      "cause": "Un @HostAttribute con class. senza una classe dopo. Viene lanciato in sviluppo, quando la classe viene definita, appena il suo modulo viene importato; un nome vuoto lancia @HostAttribute('') names no attribute.",
       "fix": "Indica il nome dell’attributo, o quello della classe dopo class.: @HostAttribute('class.on')."
     },
     "Error: @HostListener('') names no event": {
@@ -7556,7 +7556,7 @@
       "fix": "Usa alt, control, meta, shift e code, una volta ciascuno, poi il tasto: @HostListener('document:keydown.control.s')."
     },
     "Error: @HostAttribute('role') cannot decorate the static member defaultRole": {
-      "cause": "Un @HostAttribute su un campo, un getter o un accessor statico: l’elemento host appartiene a un’istanza.",
+      "cause": "Un @HostAttribute su un campo, un getter o un accessor statico: l’elemento host appartiene a un’istanza. Viene lanciato solo in sviluppo.",
       "fix": "Decora un membro d’istanza, che può leggere quello statico."
     },
     "Error: @HostListener('click') cannot decorate the static method handle": {
@@ -7828,11 +7828,11 @@
       "fix": "Scrivi un’unità del CSS in minuscolo, oppure lega la proprietà senza unità e scrivi l’unità nel valore: style.width.px, style.width=\"{ `${w}px` }\"."
     },
     "Error: @HostAttribute('style.width.foo') sets width in \"foo\", which is not a unit of CSS: write one of them, e.g. px, rem, %, vh": {
-      "cause": "Un @HostAttribute di una proprietà di stile la cui unità non è un’unità del CSS. Viene lanciato quando la classe viene definita.",
+      "cause": "Un @HostAttribute di una proprietà di stile la cui unità non è un’unità del CSS. Viene lanciato in sviluppo, quando la classe viene definita.",
       "fix": "Scrivi un’unità del CSS in minuscolo: @HostAttribute('style.width.px')."
     },
     "Error: @HostAttribute('class.on') on second binds the class on, which another member binds already": {
-      "cause": "Due membri di una classe, o delle classi che estende, che legano con @HostAttribute la stessa classe, la stessa proprietà di stile o la stessa stringa di class o style. Viene lanciato quando la classe viene definita.",
+      "cause": "Due membri di una classe, o delle classi che estende, che legano con @HostAttribute la stessa classe, la stessa proprietà di stile o la stessa stringa di class o style. Viene lanciato in sviluppo, quando la classe viene definita.",
       "fix": "Lega ogni classe e ogni proprietà con un solo membro, calcolando il suo valore dagli altri in un getter."
     },
     "@switch is not exhaustive: no @case covers \"delivered\". Add the missing @case, or replace @default never; with a @default branch.": {
@@ -7868,11 +7868,11 @@
       "fix": "Scrivi part.on sull’elemento, o fai esporre la parte alla direttiva con @HostAttribute('part.on')."
     },
     "Error: @HostAttribute('part.') names no part": {
-      "cause": "@HostAttribute('part.') senza nulla dopo il punto.",
+      "cause": "@HostAttribute('part.') senza nulla dopo il punto. Viene lanciato in sviluppo, quando la classe viene definita.",
       "fix": "Nomina la parte: @HostAttribute('part.selected'), o lega tutta la stringa con @HostAttribute('part')."
     },
     "Error: @HostAttribute('part.a:b') names a part holding whitespace, a comma or a colon, which exportparts could not forward: write one name, e.g. 'part.selected'": {
-      "cause": "@HostAttribute('part.nome') con un nome che contiene uno spazio, una virgola o due punti.",
+      "cause": "@HostAttribute('part.nome') con un nome che contiene uno spazio, una virgola o due punti. Viene lanciato in sviluppo, quando la classe viene definita.",
       "fix": "Scrivi un solo nome senza di essi: @HostAttribute('part.selected')."
     },
     "[Parser] <legacy:div> names a scope, which holds only components: div is not a custom element name": {

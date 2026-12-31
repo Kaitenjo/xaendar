@@ -98,17 +98,17 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `Error: @HostAttribute('style.width.foo') sets width in "foo", which is not a unit of CSS: write one of them, e.g. px, rem, %, vh`
 
-- **Cause:** A @HostAttribute of a style property whose unit is not one of CSS. Thrown when the class is defined.
+- **Cause:** A @HostAttribute of a style property whose unit is not one of CSS. Thrown in development, when the class is defined.
 - **Fix:** Write a unit of CSS in lowercase: @HostAttribute('style.width.px').
 
 ### `Error: @HostAttribute('class.on') on second binds the class on, which another member binds already`
 
-- **Cause:** Two members of a class, or of the classes it extends, binding the same class, style property or string of class/style with @HostAttribute. Thrown when the class is defined.
+- **Cause:** Two members of a class, or of the classes it extends, binding the same class, style property or string of class/style with @HostAttribute. Thrown in development, when the class is defined.
 - **Fix:** Bind each class and property with one member, computing its value in a getter.
 
 ### `Error: @HostAttribute('class.') names no class`
 
-- **Cause:** A @HostAttribute with class. and no class after it. Thrown when the class is defined, as soon as its module is imported; an empty name throws @HostAttribute('') names no attribute.
+- **Cause:** A @HostAttribute with class. and no class after it. Thrown in development, when the class is defined, as soon as its module is imported; an empty name throws @HostAttribute('') names no attribute.
 - **Fix:** Name the attribute, or the class after class.: @HostAttribute('class.on').
 
 ### `Error: @HostListener('') names no event`
@@ -123,7 +123,7 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `Error: @HostAttribute('role') cannot decorate the static member defaultRole`
 
-- **Cause:** A @HostAttribute on a static field, getter or accessor: the host element belongs to an instance.
+- **Cause:** A @HostAttribute on a static field, getter or accessor: the host element belongs to an instance. Thrown in development only.
 - **Fix:** Decorate an instance member, which may read the static one.
 
 ### `Error: @HostListener('click') cannot decorate the static method handle`

@@ -79,10 +79,11 @@ const STYLE_PROPERTY_RE = /^(-?[a-zA-Z][a-zA-Z-]*)(?:\.([a-z]+|%))?$/;
  *   followed by the name of the style property and its unit, if any, `part`, or `part.` followed by the name of the
  *   part.
  * @returns A decorator for a field, a getter or an accessor, not static.
- * @throws If the name is empty, `class.` is followed by no class, `style.` by no style property or by a unit CSS does
- *   not have, `part.` by no part or by a name holding whitespace, `,` or `:`, or names an attribute the browser runs
- *   (`on*`, `srcdoc`) while the `rejectUnsafeBindings` of the `security` of `xaendar.json` is on, and, once applied, if
- *   the member is static or the class binds the same class or property twice.
+ * @throws If `style.` is followed by no style property, or the name is the one of an attribute the browser runs (`on*`,
+ *   `srcdoc`) while the `rejectUnsafeBindings` of the `security` of `xaendar.json` is on. In development, also if the
+ *   name is empty, `class.` is followed by no class, `style.` by a unit CSS does not have, `part.` by no part or by a name
+ *   holding whitespace, `,` or `:`, and, once applied, if the member is static or the class binds the same class or
+ *   property twice.
  *
  * @example
  * ```ts
@@ -170,8 +171,8 @@ export function _HostStyle(name: 'style'): HostAttributeDecorator<HostAttributeV
  *
  * @param name - The name of the attribute.
  * @param context - The context of the accessor of the input.
- * @throws If the name is empty or names an attribute the browser runs while the `rejectUnsafeBindings` of the `security`
- *   of `xaendar.json` is on, or the accessor is static.
+ * @throws If the name is the one of an attribute the browser runs while the `rejectUnsafeBindings` of the `security` of
+ *   `xaendar.json` is on, and, in development, if it is empty or the accessor is static.
  */
 export function _reflectAttribute(name: string, context: HostAttributeMemberContext): void {
   addAttribute(name, context, toAttributeBinding(name, checkHostUrl));
@@ -209,7 +210,7 @@ function decorateStyling(name: string, parse?: StyleParser): HostAttributeDecora
  * @param name - The name given to `@HostAttribute`.
  * @param context - The context of the member decorated.
  * @param binding - The binding of the attribute, without the member reading it.
- * @throws If the member is static.
+ * @throws In development, if the member is static.
  */
 function addAttribute(name: string, context: HostAttributeMemberContext, binding: Omit<HostAttributeBinding, 'member' | 'read'>): void {
   checkMember(name, context);
@@ -224,7 +225,7 @@ function addAttribute(name: string, context: HostAttributeMemberContext, binding
  *
  * @param name - The name given to `@HostAttribute`.
  * @param context - The context of the member decorated.
- * @throws If the member is static.
+ * @throws In development, if the member is static.
  */
 function checkMember(name: string, context: HostAttributeMemberContext): void {
   if (DEV_MODE && context.static) {
@@ -239,8 +240,8 @@ function checkMember(name: string, context: HostAttributeMemberContext): void {
  * @param name - The name given to `@HostAttribute`.
  * @param parse - The parser of the declarations, for the string of `style`.
  * @returns The binding, without the member reading it.
- * @throws If `class.` is followed by no class, `style.` by no style property or by an unknown unit, `part.` by no part
- *   or by a name `exportparts` could not forward.
+ * @throws If `style.` is followed by no style property, and, in development, if `class.` is followed by no class, `style.`
+ *   by an unknown unit, `part.` by no part or by a name `exportparts` could not forward.
  */
 function toStylingBinding(name: string, parse: StyleParser | undefined): Omit<HostAttributeBinding, 'member' | 'read'> {
   switch (name) {
@@ -283,8 +284,8 @@ function toStylingBinding(name: string, parse: StyleParser | undefined): Omit<Ho
  * @param name - The name of the attribute.
  * @param check - What checks the URLs the attribute may hold (see `HostAttributeBinding.check`).
  * @returns The binding, without the member reading it.
- * @throws If the name is empty, or names an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of
- *   `xaendar.json` asks.
+ * @throws If the name is the one of an attribute the browser runs, as `rejectUnsafeBindings` of the `security` of
+ *   `xaendar.json` asks, and, in development, if it is empty.
  */
 function toAttributeBinding(name: string, check?: HostAttributeBinding['check']): Omit<HostAttributeBinding, 'member' | 'read'> {
   if (DEV_MODE && !name) {
@@ -305,7 +306,7 @@ function toAttributeBinding(name: string, check?: HostAttributeBinding['check'])
  * @param name - The name given to `@HostAttribute`.
  * @param property - What follows `style.`.
  * @returns The binding, without the member reading it.
- * @throws If the property is not valid, or its unit is not one of CSS.
+ * @throws If the property is not valid, and, in development, if its unit is not one of CSS.
  */
 function toStyleBinding(name: string, property: string): Omit<HostAttributeBinding, 'member' | 'read'> {
   // A custom property is set as it is written, without unit
