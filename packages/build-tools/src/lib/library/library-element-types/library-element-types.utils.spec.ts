@@ -62,7 +62,8 @@ const declarationsOf = (elements: readonly LibraryElement[], bindings: ElementBi
   Object.fromEntries(elements.map(({ module, className, selector }) => [`${module}#${className}`, (bindings[selector] ?? { inputs: [], events: [] }) as unknown as LibraryManifestDeclaration]));
 
 /**
- * The bindings of `ui-field`: an input and an output of its class, and the ones a host directive of a generic class exposes.
+ * The bindings of `ui-field`, an input and an output of its class, and the ones a host directive of a generic class exposes,
+ * and the ones of `ui-note`, whose input `heading` is required, bound as `title` in the templates of Xaendar.
  */
 const FIELD_BINDINGS: ElementBindings = {
   'ui-field': {
@@ -78,6 +79,13 @@ const FIELD_BINDINGS: ElementBindings = {
       { name: 'opened', exposed: true, type: 'void' },
       { name: 'hint-moved', exposed: true, type: 'number' }
     ]
+  },
+  'ui-note': {
+    inputs: [
+      { name: 'title', property: 'heading', required: true, type: 'ReturnType<import(\'./note\').Note[\'heading\']>' },
+      { name: 'tone', type: 'ReturnType<import(\'./note\').Note[\'tone\']>' }
+    ],
+    events: []
   }
 };
 
@@ -102,7 +110,7 @@ export interface GlobalComponents {}`
 /**
  * Type-checks a module of an application against the declarations of a library with a field, `ui-field`, that has the
  * input `value`, the outputs `change`, `input`, `keyDown` and `closed`, a member `form`, and what a directive exposes on it
- * (see {@link FIELD_BINDINGS}).
+ * (see {@link FIELD_BINDINGS}), and with `ui-note`.
  *
  * @param name - The name of the module.
  * @param content - Its content.
@@ -111,9 +119,10 @@ export interface GlobalComponents {}`
 function check(name: string, content: string): string[] {
   const root = outDir = toPosixPath(realpathSync.native(mkdtempSync(`${tmpdir()}/xaendar-element-types-`)));
   const fields = new Map<string, FormField>([['ui-field', { attributes: ['disabled', 'name', 'form'], members: ['form'] }]]);
-  const elements = collectLibraryElements(analysisOf([['field#Field', metadata('component', 'ui-field')]]))!;
+  const elements = collectLibraryElements(analysisOf([['field#Field', metadata('component', 'ui-field')], ['note#Note', metadata('component', 'ui-note')]]))!;
   const files: Record<string, string> = {
     'field.d.ts': 'export declare class Field extends HTMLElement { inputs: { value: string }; events: { change: string; input: string; keyDown: number; closed: boolean }; }',
+    'note.d.ts': 'import type { InputSignal } from \'@xaendar/core\';\nexport declare class Note extends HTMLElement { inputs: { heading: string | undefined; tone: string }; heading: InputSignal<string | undefined>; }',
     'tip/tip.d.ts': 'import type { InputSignal, Output } from \'@xaendar/core\';\nexport declare class Tip<Item, Key> { text: InputSignal<string, string | number>; shown: Output<string>; item: Item; key: Key; }',
     'jsx.d.ts': createJsxDeclarations(elements, fields, declarationsOf(elements, FIELD_BINDINGS)),
     'vue.d.ts': createVueDeclarations(elements, fields, declarationsOf(elements, FIELD_BINDINGS)),
@@ -201,7 +210,7 @@ describe('createJsxDeclarations', () => {
 });
 
 describe('the types of the tags', () => {
-  it('type in JSX an output named like a native event, in place of the listener of React, the attributes of a field and what a host directive exposes, by its exposed name', () => {
+  it('type in JSX an output named like a native event, in place of the listener of React, the attributes of a field, what a host directive exposes, by its exposed name, and a required input, by the name of its property', () => {
     expect(check('app.tsx', `import type {} from './jsx';
 export const typed = <ui-field id="a" value="b" name="c" disabled={false} onchange={event => event.detail.length} oninput={event => event.detail.length} onkeyDown={event => event.detail.toFixed()} onclosed={event => event.detail === true} />;
 export const wrong = <ui-field onchange={event => event.detail.toFixed()} />;
@@ -213,6 +222,8 @@ export const exposed = <ui-field hint={3} hint-size={1} onshown={event => event.
 export const hint = <ui-field hint={true} />;
 export const shown = <ui-field onshown={event => event.detail.toFixed()} />;
 export const inner = <ui-field text="a" />;
+export const required = [<ui-note heading="a" />, <ui-note heading={undefined} tone="b" />];
+export const missing = <ui-note tone="b" />;
 `)).toEqual([
       'app.tsx:3 Property \'toFixed\' does not exist on type \'string\'. Did you mean \'fixed\'?',
       expect.stringMatching(/^app\.tsx:4 Property 'onChange' does not exist on type .* Did you mean 'onchange'\?$/),
@@ -221,11 +232,12 @@ export const inner = <ui-field text="a" />;
       expect.stringMatching(/^app\.tsx:7 Property 'form' does not exist/),
       'app.tsx:9 Type \'true\' is not assignable to type \'string | number | undefined\'.',
       'app.tsx:10 Property \'toFixed\' does not exist on type \'string\'. Did you mean \'fixed\'?',
-      expect.stringMatching(/^app\.tsx:11 Property 'text' does not exist/)
+      expect.stringMatching(/^app\.tsx:11 Property 'text' does not exist/),
+      expect.stringMatching(/^app\.tsx:13 Property 'heading' is missing in type/)
     ]);
   });
 
-  it('type in Vue an output named like a native event, the attributes of a field, never disabled by false, and what a host directive exposes, by its exposed name', () => {
+  it('type in Vue an output named like a native event, the attributes of a field, never disabled by false, what a host directive exposes, by its exposed name, and a required input, by the name of its property', () => {
     expect(check('app.ts', `import type { GlobalComponents } from 'vue';
 import type {} from './vue';
 type Props = InstanceType<GlobalComponents['ui-field']>['$props'];
@@ -236,11 +248,14 @@ export const disabled: Props = { disabled: false };
 export const exposed: Props = { hint: 3, hintSize: 1, 'aria-place': 'top', onShown: event => event.detail.length, onHintMoved: event => event.detail.toFixed() };
 export const hint: Props = { hint: true };
 export const shown: Props = { onShown: event => event.detail.toFixed() };
+export const required: InstanceType<GlobalComponents['ui-note']>['$props'] = { heading: undefined };
+export const missing: InstanceType<GlobalComponents['ui-note']>['$props'] = { tone: 'b' };
 `)).toEqual([
       'app.ts:5 Property \'toFixed\' does not exist on type \'string\'. Did you mean \'fixed\'?',
       expect.stringMatching(/^app\.ts:7 Type 'false' is not assignable to type 'true/),
       'app.ts:9 Type \'true\' is not assignable to type \'string | number | undefined\'.',
-      'app.ts:10 Property \'toFixed\' does not exist on type \'string\'. Did you mean \'fixed\'?'
+      'app.ts:10 Property \'toFixed\' does not exist on type \'string\'. Did you mean \'fixed\'?',
+      expect.stringMatching(/^app\.ts:12 Property 'heading' is missing in type/)
     ]);
   });
 });

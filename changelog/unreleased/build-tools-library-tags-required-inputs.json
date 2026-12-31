@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The types of the tags of a library in React and in Vue (`<library>/jsx`, `<library>/vue`) require its required inputs (`@Property.required()`): `<ui-field />` without its `heading`, which rendered with `undefined`, is a type error. The input is given by the name of its property (`userId`), not by the one of its attribute (`user-id`).",
+  "it": "I tipi dei tag di una libreria in React e in Vue (`<libreria>/jsx`, `<libreria>/vue`) richiedono gli input obbligatori (`@Property.required()`): `<ui-field />` senza il suo `heading`, che si renderizzava con `undefined`, è un errore di tipo. L'input va dato con il nome della sua proprietà (`userId`), non con quello del suo attributo (`user-id`)."
+}

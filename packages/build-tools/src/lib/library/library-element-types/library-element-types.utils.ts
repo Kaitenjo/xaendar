@@ -198,7 +198,7 @@ export function createJsxDeclarations(elements: LibraryElement[], formFields: Re
     '',
     '/**',
     ' * The props of an element in JSX: the attributes of React, its inputs, the attributes it takes as a field of a form, and',
-    ' * a listener of each of its events. `Inputs` and `Events` are the ones its host directives expose.',
+    ' * a listener of each of its events. `Inputs` holds the required ones and, as `Events`, what its host directives expose.',
     ' */',
     'type XaendarJsxProps<Element, Attribute extends keyof XaendarFieldAttributes = never, Inputs = {}, Events = {}> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element> | keyof Inputs | XaendarReplacedListener<XaendarEventName<Element> | keyof Events & string>>',
     '  & ElementProperties<Element>',
@@ -246,7 +246,8 @@ export function createVueDeclarations(elements: LibraryElement[], formFields: Re
     '',
     '/**',
     ' * An element as Vue reads a component of its templates: the attributes of Vue, its inputs, the attributes it takes as a',
-    ' * field of a form, and a listener of each of its events. `Inputs` and `Events` are the ones its host directives expose.',
+    ' * field of a form, and a listener of each of its events. `Inputs` holds the required ones and, as `Events`, what its host',
+    ' * directives expose.',
     ' */',
     'type XaendarVueElement<Element, Attribute extends keyof XaendarFieldAttributes = never, Inputs = {}, Events = {}> = new () => Element & {',
     '  $props: Omit<HTMLAttributes, keyof ElementProperties<Element> | keyof Inputs | `on${Capitalize<XaendarEventName<Element> | keyof Events & string>}`>',
@@ -269,7 +270,8 @@ export function createVueDeclarations(elements: LibraryElement[], formFields: Re
 
 /**
  * Writes the type arguments telling what the class of an element does not: the attributes it takes as a field of a form,
- * then the inputs and the events its host directives expose, with the types its manifest gives them.
+ * then the inputs a tag must have and the ones its host directives expose, and the events these expose, with the types its
+ * manifest gives them.
  *
  * @param element - The element.
  * @param formFields - The elements the browser takes for fields of a form, by tag.
@@ -282,7 +284,8 @@ function toTypeArguments({ selector, module, className }: LibraryElement, formFi
   const field = formFields.get(selector);
   const attributes = field?.attributes.filter(attribute => written.includes(attribute) || !field.members.includes(attribute)) ?? [];
   const { inputs, events } = declarations[`${module}#${className}`];
-  const inputTypes = inputs.filter(({ exposed }) => exposed).map(({ name, required, type }) => `${toKey(toName(name))}${required ? '' : '?'}: ${toDeclarationType(type)}`);
+  // The element holds an input of its class under the name of the property, one of a host directive under the one it is exposed with
+  const inputTypes = inputs.filter(({ exposed, required }) => exposed || required).map(({ name, property = name, exposed, required, type }) => `${toKey(toName(exposed ? name : property))}${required ? '' : '?'}: ${toDeclarationType(type)}`);
   const eventTypes = events.filter(({ exposed }) => exposed).map(({ name, type }) => `${toKey(toName(name))}: CustomEvent<${toDeclarationType(type)}>`);
   const typeArguments = [attributes.map(attribute => `'${attribute}'`).join(' | ') || 'never', toObjectType(inputTypes), toObjectType(eventTypes)];
   while (typeArguments.at(-1) === '{}' || typeArguments.at(-1) === 'never') {
