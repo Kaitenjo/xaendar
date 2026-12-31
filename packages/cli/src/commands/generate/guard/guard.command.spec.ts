@@ -26,7 +26,7 @@ describe('generateGuard()', () => {
 
     generateGuard('has-role', path);
 
-    expect(readFileSync(join(path, 'has-role.guard.ts'), 'utf8')).toContain('export const hasRoleGuard: CanActivate = _context => {\n  return true;\n};');
+    expect(readFileSync(join(path, 'has-role.guard.ts'), 'utf8')).toContain('export const hasRoleGuard: CanActivate = () => {\n  return true;\n};');
     expect(readFileSync(join(path, 'has-role.guard.spec.ts'), 'utf8')).toContain('import { hasRoleGuard } from \'./has-role.guard\';');
     expect(readFileSync(join(path, 'has-role.guard.spec.ts'), 'utf8')).toContain('expect(hasRoleGuard(guardContext({ url: \'/\' }))).toBe(true);');
   });

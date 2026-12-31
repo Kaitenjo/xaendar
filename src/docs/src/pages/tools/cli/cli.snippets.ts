@@ -46,7 +46,7 @@ export const GENERATED_GUARD: SourceFile = {
   code: `// auth.guard.ts
 import type { CanActivate } from '@xaendar/router';
 
-export const authGuard: CanActivate = _context => {
+export const authGuard: CanActivate = () => {
   return true;
 };
 

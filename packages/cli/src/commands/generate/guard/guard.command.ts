@@ -56,9 +56,10 @@ function guardTemplate(guard: string): string {
 
 /**
  * Declared in the \`canActivate\` of a route (\`canActivate: [${guard}]\`), with \`withGuards()\` among the features of the
- * router: \`true\` lets the navigation go on, \`false\` refuses it, a path redirects it.
+ * router: \`true\` lets the navigation go on, \`false\` refuses it, a path redirects it. Its parameter, \`context\`, tells the
+ * URL the navigation goes to, its parameters and its query.
  */
-export const ${guard}: CanActivate = _context => {
+export const ${guard}: CanActivate = () => {
   return true;
 };
 `;
