@@ -652,7 +652,36 @@ export async function browserAttacks({ site, api, seed, rounds }) {
         await page.waitForTimeout(100);
         expect(!await page.evaluate(() => window.find('#secret') !== null), 'Going back after the logout showed the guarded page');
       }, { user: 'ada' });
-      return `${spellings.length} spellings, 3 races, another parameter, back after the logout`;
+
+      const isShown = page => page.evaluate(() => window.find('#secret') !== null || window.find('#doc') !== null);
+      const navigate = (page, path) => page.evaluate(async path => { await window.target.router.navigate(path).catch(() => undefined); }, path);
+      await withPage(async page => {
+        // The guard of a section, whose parameter a page inside it names too
+        const refused = await page.goto(`${site}/ledgers/2/entries/1`);
+        expect(!(await refused.text()).includes('id="secret"'), 'The server sent the account of someone else');
+        await open(page, '/ledgers/1/entries/7');
+        expect(await isShown(page), 'The account is not shown to its owner: the attack checks nothing');
+        await navigate(page, '/ledgers/3/entries/7');
+        expect(!page.url().includes('/ledgers/3/'), 'The account of someone else was shown by changing the parameter of the section');
+        await open(page, '/login');
+        await navigate(page, '/ledgers/2/entries/1');
+        expect(!await isShown(page), 'The account of someone else was shown under a parameter of the same name');
+
+        // A refused section, with a page inside whose own guard fails
+        const isLoaded = () => page.evaluate(() => window.hall === true);
+        await navigate(page, '/hall/room');
+        expect(!await isShown(page) && !await isLoaded(), 'The error of a page showed the refused section around it, or loaded its data');
+        await open(page, '/hall/room');
+        expect(!await isShown(page) && !await isLoaded(), 'The error of a page showed the refused section around it, or loaded its data, opened first');
+
+        // The server lets in who only the browser can refuse
+        expect((await (await page.goto(`${site}/local`)).text()).includes('id="secret"'), 'The server does not send the page: the attack checks nothing');
+        await page.waitForFunction(() => window.find('#login') && !window.find('#secret'), undefined, { timeout: 10_000 }).catch(() => undefined);
+        expect(new URL(page.url()).pathname === '/login' && !await isShown(page), 'The guard of the browser was not asked about the page of the server');
+      });
+
+      await goBackAfterLogout(site);
+      return `${spellings.length} spellings, 3 races, 3 parameters, a guard that fails, one of the browser alone, back after the logout, from the back/forward cache too`;
     },
 
     'Leaving the site through the router': () => withPage(async (page, context) => {
@@ -677,8 +706,12 @@ export async function browserAttacks({ site, api, seed, rounds }) {
         }
       }
 
+      // What the application reads of that URL, written back in a link or in location.assign()
+      await open(page, '//evil.test/products');
+      const read = await page.evaluate(() => [window.target.router.url(), window.target.router.path()]);
+      broken.push(...read.filter(url => /^[/\\]{2}/.test(url)).map(url => ['read from the router', url]));
       expectNone('A link left the site', broken);
-      return `${AWAY.length} targets, 2 links of a page at //evil.test`;
+      return `${AWAY.length} targets, 2 links of a page at //evil.test and its URL read from the router`;
     }),
 
     'Hostile lists': async () => {
@@ -871,3 +904,59 @@ function sanitizeAll({ documents, tags }) {
   return bad.slice(0, 8);
 }
 
+/**
+ * Goes back to a guarded page after a logout, in a browser keeping the pages left as people's browsers do, which the tools
+ * turn off: the page comes back with its memory.
+ *
+ * @param site - The origin of the site.
+ */
+async function goBackAfterLogout(site) {
+  // The whole browser: the smaller one Playwright starts without a window has no such cache
+  const browser = await chromium.launch({ channel: 'chromium', ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+  try {
+    for (const path of ['/pay', '/vault']) {
+      const context = await browser.newContext();
+      await context.addCookies([{ name: 'user', value: 'ada', url: site }]);
+      const page = await context.newPage();
+      await page.goto(`${site}/login`);
+      await page.waitForFunction(() => window.target);
+      await page.evaluate(async path => {
+        await window.target.router.navigate(path);
+        const find = (selector, root) => root.querySelector(selector) ?? Array.from(root.querySelectorAll('*')).reduce((found, { shadowRoot }) => found ?? (shadowRoot && find(selector, shadowRoot)), null);
+        const secret = find('#secret', document) ?? find('#pay', document);
+        // As an open menu does
+        secret.style.visibility = 'visible';
+        addEventListener('pageshow', ({ persisted }) => {
+          sessionStorage.setItem('restored', String(persisted));
+          const look = () => {
+            if (secret.isConnected && secret.checkVisibility({ opacityProperty: true, visibilityProperty: true })) {
+              sessionStorage.setItem('seen', 'yes');
+            }
+
+            requestAnimationFrame(look);
+          };
+          look();
+        });
+      }, path);
+      await page.goto(`${site}/logout`);
+      await page.goBack({ waitUntil: 'commit' });
+      if (path === '/pay') {
+        await page.waitForFunction(() => sessionStorage.getItem('seen'), undefined, { timeout: 15_000 }).catch(() => undefined);
+      } else {
+        await page.waitForURL('**/login', { timeout: 15_000 }).catch(() => undefined);
+      }
+
+      const { restored, seen } = await page.evaluate(() => ({ restored: sessionStorage.getItem('restored'), seen: sessionStorage.getItem('seen') }));
+      expect(restored === 'true', `The browser did not keep ${path}: the attack checks nothing`);
+      if (path === '/pay') {
+        expect(seen === 'yes', 'A page without a guard is not shown again: the attack checks nothing');
+      } else {
+        expect(seen === null && new URL(page.url()).pathname === '/login', `The guarded page was shown from the back/forward cache, at ${page.url()}`);
+      }
+
+      await context.close();
+    }
+  } finally {
+    await browser.close();
+  }
+}

@@ -1,4 +1,20 @@
-import { defineRoutes } from '@xaendar/router';
+import { defineRoutes, type GuardContext } from '@xaendar/router';
+import { ErrorPage } from './pages/error-page.xd.component';
+
+/**
+ * Tells whether a visitor may see an account: user 1 sees their own.
+ *
+ * @param context - The page asked.
+ * @returns Whether the account is the one of user 1.
+ */
+function isOwn({ params }: GuardContext): boolean {
+  return params['id'] === '1';
+}
+
+/**
+ * The user a guard found once, kept in the memory of the page: a page shown again with its memory finds them still.
+ */
+let remembered = '';
 
 /**
  * The pages of the attacks in the browser.
@@ -6,5 +22,38 @@ import { defineRoutes } from '@xaendar/router';
 export const browserRoutes = defineRoutes([
   { path: 'holders', load: async () => (await import('./pages/holders-page.xd.component')).HoldersPage },
   { path: 'media', load: async () => (await import('./pages/media-page.xd.component')).MediaPage },
-  { path: 'types', load: async () => (await import('./pages/types-page.xd.component')).TypesPage }
+  { path: 'types', load: async () => (await import('./pages/types-page.xd.component')).TypesPage },
+  {
+    path: 'vault',
+    load: async () => (await import('./pages/admin-page.xd.component')).AdminPage,
+    canActivate: [({ request }) => {
+      if (request) {
+        return /user=\w/.test(request.headers.get('cookie') ?? '') || '/login';
+      }
+
+      remembered ||= /user=(\w+)/.exec(document.cookie)?.[1] ?? '';
+      return remembered !== '' || '/login';
+    }]
+  },
+  // The server lets in, not knowing what the browser keeps: the browser decides
+  { path: 'local', load: async () => (await import('./pages/admin-page.xd.component')).AdminPage, canActivate: [({ request }) => request !== undefined || typeof document === 'undefined' || localStorage.getItem('token') !== null || '/login'] },
+  {
+    path: 'ledgers/:id',
+    load: async () => (await import('./pages/admin-page.xd.component')).AdminPage,
+    canActivate: [isOwn],
+    children: [{ path: 'entries/:id', load: async () => (await import('./pages/doc-page.xd.component')).DocPage }]
+  },
+  {
+    path: 'hall',
+    load: async () => (await import('./pages/admin-page.xd.component')).AdminPage,
+    canActivate: [() => false],
+    // Its data are not loaded either
+    preload: { user: () => { Object.assign(globalThis, { hall: true }); } },
+    children: [{
+      path: 'room',
+      load: async () => (await import('./pages/doc-page.xd.component')).DocPage,
+      canMatch: [() => { throw new Error('The guard of the room failed'); }],
+      errorComponent: ErrorPage
+    }]
+  }
 ]);

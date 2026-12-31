@@ -37,8 +37,8 @@ Run in Chromium, on applications built for production.
 | Framework markup forged in user HTML | 19 payloads: hydration marks, streaming templates, declarative shadow roots, slots | All removed, with the same result on the server |
 | CSS injection | 13,064 rules made of hostile fragments, and 14 payloads through styles and classes | None left its own declaration |
 | Bypassing a strict CSP with Trusted Types | Streaming, `@await`, `@defer`, portals, animations, virtual rows and structured data under `'nonce' 'strict-dynamic'`, with the policies `xaendar#template`, `xaendar#inner-html` and `xaendar#json-ld`. A URL of the visitor bound to an `<object>` with `xaendar#template` alone | No violation, no `unsafe-inline`, no `eval`. The URL is refused |
-| Reaching a guarded page | 16 spellings of its URL (encoded, case, dot segments, double slashes) and 3 races between slow guards | The page never showed |
-| Leaving the site through the router | `javascript:`, `data:`, `blob:`, `user@host` and other origins given to `navigate()` | Refused |
+| Reaching a guarded page | 16 spellings of its URL (encoded, case, dot segments, double slashes), 3 races between slow guards, parameters of the same name in nested routes, a guard inside it that fails, a guard only the browser can answer, back after a logout with the real back/forward cache | The page never showed |
+| Leaving the site through the router | `javascript:`, `data:`, `blob:`, `user@host` and other origins given to `navigate()`, and the URL of a page opened at `//` read from the router | Refused, and read with one slash |
 | Hostile lists | `@for` over `__proto__`, duplicate, null and comment-breaking keys | Rendered and hydrated correctly |
 | Freezing the page | 47 hostile patterns in the sanitizer, up to 80,000 repetitions | Time grows with the size only |
 
@@ -104,7 +104,7 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Medium | One visitor could fill the memory of the server of `xd new --ssr` | One answer at a time on each connection, read from the disk as it is sent |
 | Medium | A wrong `ssr.outDir` could make the build delete sources | Refused |
 | Low | Clicks before the hydration could submit twice | Replayed one at a time, none on a disabled control |
-| Low | Going back after a logout could show a guarded page again | Sent with `no-store` |
+| Low | Going back after a logout could show a guarded page again, opened first or reached by navigating in the application | Sent with `no-store`, and loaded again when the browser kept it |
 | Low | A form with a field named like a DOM method could leave the page before the hydration | It is held as any other |
 | Low | A link in user HTML could give the page it opens control over the tab | `noopener` is enforced |
 | Low | HTML from a user could leave its element in a page rendered on the server | The tags that would leave it are removed |
@@ -121,7 +121,6 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 
 - Firefox, Safari, Windows and macOS.
 - A real session of VS Code, or of the browser extension.
-- The real back/forward cache of browsers, which our tools disable.
 - The Angular and Vue wrappers, which were only read.
 - Sessions lasting hours.
 
