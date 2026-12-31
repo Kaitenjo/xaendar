@@ -417,10 +417,47 @@ describe('FormFieldDirective', () => {
     validator.mockClear();
     own.mockClear();
     element.value.set('b');
-    element.dispatchEvent(new Event('input'));
     dispatch(component, 'input');
     await flush();
     expect([own.mock.calls, validator.mock.calls]).toEqual([[['b']], [['b']]]);
+  });
+
+  it('validates again at each event and update() of a component what no signal tells, as a list changed in place', async () => {
+    let limit = 1;
+    const own = vi.fn((value: unknown) => (value as string[]).length < limit ? { tooFew: 'Too few.' } : undefined);
+    const outer = vi.fn((value: unknown) => (value as string[]).length < limit ? { few: 'Few.' } : undefined);
+    const selector = `x-changed-in-place-${counter++}`;
+
+    @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
+    class Component extends CustomElement {
+      public readonly value = signal<string[]>([]);
+      public readonly control = this.hostDirectives.get(FormAssociatedDirective)!;
+
+      public onInit(): void {
+        this.control.setValue(this.value, value => value.join());
+        this.control.setValidators([own]);
+      }
+    }
+    _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.body.appendChild(document.createElement(selector) as Component);
+    const component = apply(element, [outer]);
+    await flush();
+    expect(component.errors().map(({ name }) => name)).toEqual(['tooFew', 'few']);
+
+    own.mockClear();
+    outer.mockClear();
+    element.value().push('a');
+    dispatch(component, 'input');
+    expect([component.valid(), element.control.errors()]).toEqual([true, []]);
+    await flush();
+    expect([own.mock.calls.length, outer.mock.calls.length]).toEqual([1, 1]);
+
+    limit = 2;
+    element.control.update();
+    expect(element.control.errors()).toEqual([{ name: 'tooFew', message: 'Too few.' }]);
+    await flush();
+    expect(component.errors().map(({ name }) => name)).toEqual(['tooFew', 'few']);
+    expect([own.mock.calls.length, outer.mock.calls.length]).toEqual([2, 2]);
   });
 
   it('validates every radio of a group before the listeners of the form, also when the code chooses one', async () => {

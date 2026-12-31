@@ -107,7 +107,7 @@ export class ComponentFieldTarget implements FormFieldTarget {
       this._changedInside = true;
     }
 
-    bridge.update();
+    bridge._edited(event);
   }
 
   /**

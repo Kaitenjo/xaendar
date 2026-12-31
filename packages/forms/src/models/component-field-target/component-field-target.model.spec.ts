@@ -16,7 +16,7 @@ type Bridge = ConstructorParameters<typeof ComponentFieldTarget>[0];
  */
 function bridgeOf(internals: Partial<ElementInternals> | null, source: (() => unknown) | null): Bridge {
   const errors = signal([{ name: 'valueMissing', message: 'Required' }]);
-  return { element: document.createElement('x-field'), internals, source, errors: errors.asReadonly(), willValidate: signal(true), setCustomErrors: vi.fn(), update: vi.fn() } as unknown as Bridge;
+  return { element: document.createElement('x-field'), internals, source, errors: errors.asReadonly(), willValidate: signal(true), setCustomErrors: vi.fn(), _edited: vi.fn() } as unknown as Bridge;
 }
 
 describe('ComponentFieldTarget', () => {
@@ -38,9 +38,9 @@ describe('ComponentFieldTarget', () => {
     target.writeState('touched', false);
     expect([...states]).toEqual([]);
     expect(() => target.reset()).not.toThrow();
-    expect(bridge.update).not.toHaveBeenCalled();
+    expect(bridge._edited).not.toHaveBeenCalled();
     target.edited(new Event('input'));
-    expect(bridge.update).toHaveBeenCalledOnce();
+    expect(bridge._edited).toHaveBeenCalledOnce();
   });
 
   it('takes any event inside a component giving no value for a change of the user, until the reset', () => {

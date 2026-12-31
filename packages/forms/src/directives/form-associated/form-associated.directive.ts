@@ -75,12 +75,17 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private readonly _validators = signal<readonly FormValidator[]>(NO_FORM_VALIDATORS);
   /**
+   * What last told that the component changed (see `_edited`): an event of the user, or an object of each `update`. Read
+   * with the value, so that the validators run again for what no signal tells, as a list changed in place.
+   */
+  private readonly _edit = signal<object>({});
+  /**
    * The errors the validators of the component find in its value now.
    *
-   * N.B. Deliberate: a computed signal, so that a change runs the validators once: `update` asks for their errors at the
+   * N.B. Deliberate: a computed signal, so that a change runs the validators once: `_edited` asks for their errors at the
    * event, `FormFieldDirective` calling it too, and the effect later, in a microtask. Do not call them from `_update`.
    */
-  private readonly _found = computed(() => findFormErrors(this._validators(), this._source()?.()));
+  private readonly _found = computed(() => findFormErrors(this._validators(), this.source?.()));
   /**
    * The errors the code using the component gives it, after its own ones (see `setCustomErrors`).
    *
@@ -122,14 +127,14 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    */
   private _transform: ((value: never) => FormValue) | undefined = undefined;
   /**
-   * Hears the `input` and `change` of the element (see `update`), in the capture phase, which comes first on the element
+   * Hears the `input` and `change` of the element (see `_edited`), in the capture phase, which comes first on the element
    * itself and before the form, where the event bubbles later.
    *
    * N.B. Deliberate: added to the element by `afterRender` instead of `@HostListener`, whose code (the key events, the
    * listeners shared by the window and the document) would come with every component being a field. It is never removed,
    * the element holding the directive anyway, and the one added again at a later connection is the same.
    */
-  private readonly _onEdit = (): void => this.update();
+  private readonly _onEdit = (event: Event): void => this._edited(event);
   /**
    * Hears the `invalid` of the element (see `_giveAnchor`), added as `_onEdit` is.
    */
@@ -152,11 +157,13 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
   /**
    * The signal whose value goes to the form, the one given to {@link setValue}: `FormFieldDirective` checks its value.
-   * Read in an effect or a computed signal, it is followed: they run again once the component gives it.
+   * Read in an effect or a computed signal, it is followed: they run again once the component gives it, and at each
+   * `input`, `change` and {@link update}, which may tell of a value changed in place.
    *
    * @returns The signal, `null` before `setValue`.
    */
   public get source(): FormValueSource<unknown> | null {
+    this._edit();
     return this._source();
   }
 
@@ -291,8 +298,21 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * event calls it before dispatching it.
    */
   public update(): void {
+    this._edited({});
+  }
+
+  /**
+   * Gives the form the value and the validity the component has now, running its validators again once for each edit:
+   * the directive and `FormFieldDirective` both hear an event, either of them first.
+   *
+   * @param edit - The event telling the change, or a new object when there is none.
+   */
+  public _edited(edit: object): void {
     // The event may be dispatched inside an effect, which must not follow what is read here
-    untracked(() => this._update());
+    untracked(() => {
+      this._edit.set(edit);
+      this._update();
+    });
   }
 
   /**
@@ -343,7 +363,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
 
   /**
    * Gives the form the value of the signal, then the errors of the validators for it and the validity, none while the
-   * browser does not validate the component: the run of the effect `afterRender` starts, and of {@link update}.
+   * browser does not validate the component: the run of the effect `afterRender` starts, and of `_edited`.
    */
   private _update(): void {
     const source = this._source();
