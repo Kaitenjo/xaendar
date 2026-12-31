@@ -495,6 +495,30 @@ export function serverAttacks({ api, port, program, rounds }) {
       return `no-store when guarded, private otherwise, and ${Object.keys(SHARED).length} pages of routes a cache may keep`;
     },
 
+    'Pages that leave something behind': async () => {
+      await askMany(300, 20, () => request(port, '/kept'));
+      const grown = [];
+      const cookie = `user=ada; filler=${'x'.repeat(8000)}`;
+      for (const how of ['defined', 'defined-later', 'effect', 'timer']) {
+        const ask = count => askMany(count, 20, () => request(port, `/kept?how=${how}`, { headers: { cookie, 'x-tongue': 'it' } }));
+        await ask(100);
+        const before = await readUsage(program.child);
+        await ask(1500);
+        let growth = Infinity;
+        for (let second = 0; second < 10 && growth >= 12; second++) {
+          await wait(second && 1000);
+          growth = await readUsage(program.child) - before;
+        }
+
+        grown.push([how, growth]);
+      }
+
+      expectNone('The server keeps the pages it has sent, in MB', grown.filter(([, growth]) => growth >= 12));
+      return `6000 pages (${grown.map(([, growth]) => growth).join(', ')} MB kept)`;
+    },
+
+    'Flooding a connection': async () => await floodConnections(api),
+
     'Visitors who never read': async () => {
       const read = await holdConnections(api);
       expectNone('A connection nobody read stayed open', read.filter(complete => complete));
@@ -553,4 +577,85 @@ async function holdConnections(api) {
   }));
   program.stop();
   return complete;
+}
+
+/**
+ * Asks much on connections whose answers nobody reads, on a server of their own, and measures what it holds for them.
+ *
+ * @param api - The API of the server.
+ * @returns What was asked.
+ */
+async function floodConnections(api) {
+  const files = { small: join(TARGET, 'dist/client/flood-small.bin'), large: join(TARGET, 'dist/client/flood-large.bin') };
+  await Promise.all(Object.entries(files).map(async ([name, path]) => {
+    await writeFile(path, '');
+    await truncate(path, name === 'small' ? 1_500_000 : 100_000_000);
+  }));
+  const { port, program } = await startServer(api);
+  const sockets = new Set();
+  const open = (path, count) => {
+    const socket = connect(port, 'localhost');
+    sockets.add(socket);
+    socket.on('error', () => undefined);
+    socket.on('close', () => sockets.delete(socket));
+    socket.pause();
+    socket.write(`GET ${path} HTTP/1.1\r\nHost: a\r\n\r\n`.repeat(count));
+    return socket;
+  };
+  const closeAll = async () => {
+    sockets.forEach(socket => socket.destroy());
+    await wait(500);
+  };
+  try {
+    const whole = await request(port, '/flood-small.bin');
+    expect(whole.body.length === 1_500_000, 'The file is not served: the attack checks nothing');
+    await request(port, '/big');
+    const before = await readUsage(program.child);
+    const descriptors = await countDescriptors(program.child.pid);
+    const held = [];
+    const asked = { '20 connections with 90 requests for a file': ['/flood-small.bin', 90, 20], '2 connections with 40 requests for a page': ['/big', 40, 2], '20 slow readers of a file of 100 MB': ['/flood-large.bin', 1, 20] };
+    for (const [name, [path, count, connections]] of Object.entries(asked)) {
+      Array.from({ length: connections }, () => open(path, count));
+      await wait(3000);
+      expect(!program.exited, `The server ended with ${name}:\n${program.output.slice(-800)}`);
+      const { status, ms } = await request(port, '/login');
+      expect(status === 200 && ms < 10_000, `With ${name} another visitor got ${status} after ${Math.round(ms)} ms`);
+      const growth = await readUsage(program.child) - before;
+      expect(growth < 90, `${name} hold ${growth} MB`);
+      held.push(growth);
+      await closeAll();
+    }
+
+    const flooding = open('/flood-small.bin', 1000);
+    await wait(1000);
+    // Its end is seen only once what came is read, and every answer read would close it too
+    let read = 0;
+    flooding.on('data', chunk => read += chunk.length);
+    flooding.resume();
+    for (let tenth = 0; tenth < 100 && !flooding.destroyed && read < 200_000_000; tenth++) {
+      await wait(100);
+    }
+
+    expect(flooding.destroyed && read < 200_000_000, 'A connection with 1000 requests waiting stays open');
+
+    for (let round = 0; round < 10; round++) {
+      Array.from({ length: 40 }, () => open('/flood-small.bin', 90));
+      await wait(30);
+      sockets.forEach(socket => socket.destroy());
+    }
+
+    let left = Infinity;
+    for (let second = 0; second < 10 && left > 10; second++) {
+      await wait(1000);
+      left = await countDescriptors(program.child.pid) - descriptors;
+    }
+
+    expect(left <= 10, `The server holds ${left} files or connections of visitors who left`);
+    expect(!program.output.includes('FileHandle'), `A file was closed by the garbage collector:\n${program.output.slice(-800)}`);
+    return `${Object.keys(asked).join(', ')} (${held.join(', ')} MB held), 1000 requests at once, 400 connections cut`;
+  } finally {
+    await closeAll();
+    program.stop();
+    await Promise.all(Object.values(files).map(path => rm(path)));
+  }
 }
