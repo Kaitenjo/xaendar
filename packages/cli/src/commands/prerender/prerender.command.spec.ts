@@ -277,6 +277,18 @@ describe('prerenderCommand()', () => {
     expect(existsSync(join(projectDir, 'dist', 'client', 'search'))).toBe(false);
   });
 
+  it.each(['/users/..', '/..%2F..%2Fescaped', '/users/a%2Fb', '/about?x=1', '/sitemap.xml', '/index.html'])('refuses the route %s xaendar.json lists before building the project', async route => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/about', route], sitemap: 'https://example.com' } }));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^✖ {2}The routes? /));
+    expect(buildProject).not.toHaveBeenCalled();
+  });
+
   it('writes into each page the policy of the project, with the hashes of its inline styles', async () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', csp: 'default-src \'self\'' } }));
     writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head></head><body><!--xd-ssr--></body>');

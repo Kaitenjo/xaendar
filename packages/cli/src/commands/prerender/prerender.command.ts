@@ -227,6 +227,8 @@ type PrerenderSite = {
  * the files listing them (`prerendered.json`, `sitemap.xml`, the redirects) hold the ones of every language. With `"url": "none"`
  * the languages share their URLs, so only the pages of the source one are written.
  *
+ * The routes `xaendar.json` lists are checked before the build, but for the ones naming one of its files other than `index.html`.
+ *
  * Exits the process with code `1`, writing no `prerendered.json`, when the project does not render on the server, its
  * `index.html` holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files
  * (`/index.html`, `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), a page answers
@@ -299,9 +301,6 @@ function prerenderInProcess(locale: string): Promise<number> {
  */
 async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | RuntimeBuildPlan): Promise<void> {
   waitingFor = 'The build of the project';
-  // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
-  const builtEntry = (await buildProject(undefined, i18n))!;
-
   // In the mode of the build, whose configuration may name another folder; below the root of the language for one
   let clientDir: string;
   if (i18n) {
@@ -312,6 +311,14 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   }
 
   const sites = listSites(clientDir, i18n);
+  // What the command writes besides the pages: no route is a folder named after one of them
+  const manifests = [ssr.sitemap && 'sitemap.xml', ssr.redirects && REDIRECT_FILES[ssr.redirects]].filter(name => !!name).map(name => resolve(clientDir, name as string));
+  // A route written wrong in xaendar.json is told before the build, which takes longer: the ones of a table only it gives
+  const listed = ssr.prerender ?? ['/'];
+  let plan = listed === true ? undefined : planRoutes(listed, [], sites, manifests);
+
+  // The entry of the server, as Vite names it: `.mjs` in a package not declaring "type": "module"
+  const builtEntry = (await buildProject(undefined, i18n))!;
   // Read before any page is written: the one of the root takes the place of the template of its language
   const templates = new Array<string>();
   const bases = new Array<string>();
@@ -345,9 +352,8 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     return page;
   };
 
-  let listed = ssr.prerender ?? ['/'];
   let notFound: readonly string[] = [];
-  if (listed === true) {
+  if (!plan) {
     if (!Array.isArray(entry.routes)) {
       console.error(`✖  ${ssr.entry} does not export routes, which "prerender": true reads: export the route table of the application.`);
       process.exit(1);
@@ -359,25 +365,14 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
       console.warn(`⚠  ${pattern} has no function in the prerenderParams ${ssr.entry} exports: its pages are not prerendered.`);
     }
 
-    listed = [...paths];
     notFound = prefixes;
+    plan = planRoutes([...paths], notFound, sites, manifests);
   }
 
-  // A dot segment (a parameter `..` taken from data) is resolved by the URL below: its page would be the one of another route
-  const climbing = [...listed, ...notFound].find(path => holdsDotSegment(path));
-  if (climbing !== undefined) {
-    console.error(`✖  The route ${climbing} holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`);
-    process.exit(1);
+  const { routes, folders, files: siteFiles } = plan;
+  for (let i = 0; i < sites.length; i++) {
+    refuseTakenPaths(sites[i].folder, [...routes, ...folders], siteFiles[i]);
   }
-
-  // The entry gets the path the servers give it, starting with a single slash
-  const routes = listed.map(route => toSameOriginPath(route));
-  // What the command writes besides the pages: no route is a folder named after one of them
-  const manifests = [ssr.sitemap && 'sitemap.xml', ssr.redirects && REDIRECT_FILES[ssr.redirects]].filter(name => !!name).map(name => resolve(clientDir, name as string));
-  // The folder of a 404.html is checked as the ones of the pages, among which a group of routes has none
-  const pages = new Set(routes);
-  const folders = notFound.map(path => toSameOriginPath(path || '/')).filter(path => !pages.has(path));
-  const siteFiles = sites.map(({ folder }) => findRouteFiles(folder, [...routes, ...folders], manifests));
 
   const listedPages = new Array<string>();
   const redirects = new Array<PrerenderedRedirect>();
@@ -507,10 +502,39 @@ function listSites(clientDir: string, i18n: LocaleBuild | RuntimeBuildPlan | und
 }
 
 /**
+ * Gives the routes of the pages with the files they are written into, told from their text alone, so that the ones
+ * `xaendar.json` lists are checked before the build.
+ *
+ * Exits the process with code `1` for a route holding a dot segment, or that {@link findRouteFiles} refuses.
+ *
+ * @param listed - The routes, as they are listed or as `findPrerenderPaths` gives them.
+ * @param notFound - The paths of the routes holding a `**` route, whose folder gets a `404.html`.
+ * @param sites - What the command writes pages for.
+ * @param manifests - The other files the command writes.
+ * @returns The routes, the folders of a `404.html` that are the page of no route, and, for each site, the files of the first
+ *   ones, then of the others.
+ */
+function planRoutes(listed: readonly string[], notFound: readonly string[], sites: readonly PrerenderSite[], manifests: readonly string[]): { readonly routes: string[], readonly folders: string[], readonly files: string[][] } {
+  // A dot segment (a parameter `..` taken from data) is resolved by the URL below: its page would be the one of another route
+  const climbing = [...listed, ...notFound].find(path => holdsDotSegment(path));
+  if (climbing !== undefined) {
+    console.error(`✖  The route ${climbing} holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.`);
+    process.exit(1);
+  }
+
+  // The entry gets the path the servers give it, starting with a single slash
+  const routes = listed.map(route => toSameOriginPath(route));
+  // The folder of a 404.html is checked as the ones of the pages, among which a group of routes has none
+  const pages = new Set(routes);
+  const folders = notFound.map(path => toSameOriginPath(path || '/')).filter(path => !pages.has(path));
+  return { routes, folders, files: sites.map(({ folder }) => findRouteFiles(folder, [...routes, ...folders], manifests)) };
+}
+
+/**
  * Gives the file of the page of each route.
  *
- * Exits the process with code `1` for a route leading outside of the folder, or whose page another file of the build or of
- * the command is written in place of.
+ * Exits the process with code `1` for a route leading outside of the folder, or whose page another one, the `index.html` of
+ * the build, or another file of the command is written in place of.
  *
  * @param folder - The folder of the build of the browser, or the one of a language in it.
  * @param routes - The routes, as {@link toSameOriginPath} gives them.
@@ -543,12 +567,11 @@ function findRouteFiles(folder: string, routes: readonly string[], manifests: re
     written.set(files[i], routes[i]);
   }
 
-  for (let i = 0; i < routes.length; i++) {
-    const taken = findTakenPath(folder, files[i]);
-    if (taken) {
-      console.error(`✖  The route ${routes[i]} names ${taken}, which the build of the browser holds: write the path of a page of the application.`);
-      process.exit(1);
-    }
+  // The one file every build holds
+  const template = resolve(folder, 'index.html');
+  const holding = files.findIndex(file => file.startsWith(template + sep));
+  if (holding !== -1) {
+    exitTaken(routes[holding], template);
   }
 
   const naming = routes.find((_route, index) => manifests.some(manifest => files[index].startsWith(manifest + sep)));
@@ -558,6 +581,34 @@ function findRouteFiles(folder: string, routes: readonly string[], manifests: re
   }
 
   return files;
+}
+
+/**
+ * Exits the process with code `1` for a route whose page would take the place of a file of the build, known once it is
+ * built (see {@link findTakenPath}).
+ *
+ * @param folder - The folder of the build of the browser, or the one of a language in it.
+ * @param routes - The routes, as {@link toSameOriginPath} gives them.
+ * @param files - The files of their pages, in the same order.
+ */
+function refuseTakenPaths(folder: string, routes: readonly string[], files: readonly string[]): void {
+  for (let i = 0; i < routes.length; i++) {
+    const taken = findTakenPath(folder, files[i]);
+    if (taken) {
+      exitTaken(routes[i], taken);
+    }
+  }
+}
+
+/**
+ * Exits the process with code `1` for a route whose page would take the place of a file of the build.
+ *
+ * @param route - The route.
+ * @param taken - The path of the file.
+ */
+function exitTaken(route: string, taken: string): never {
+  console.error(`✖  The route ${route} names ${taken}, which the build of the browser holds: write the path of a page of the application.`);
+  process.exit(1);
 }
 
 /**
