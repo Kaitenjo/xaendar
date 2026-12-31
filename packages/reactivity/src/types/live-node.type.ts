@@ -17,7 +17,8 @@ export type LiveNode = Signal.State<undefined> & {
    */
   value: unknown;
   /**
-   * Whether something read another value than {@link value}: the next one is then told, whatever it is.
+   * Whether something read another value than {@link value}, or the error of `idle`: the next one is then told, whatever it
+   * is.
    */
   diverged: boolean;
   /**

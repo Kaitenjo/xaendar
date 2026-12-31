@@ -222,6 +222,64 @@ describe('liveSignal', () => {
     expect(value()).toBe(1);
   });
 
+  it('tells what caught its error once it stops, the value it had before being the next one too', async () => {
+    let node!: LiveNode;
+    const value = liveSignal<number>(live => { node = live; }, undefined, 1);
+    const outcome = computed(() => {
+      try {
+        return value();
+      } catch (thrown) {
+        return thrown;
+      }
+    });
+    const read = vi.fn();
+    const running = createEffect(() => read(outcome()));
+    await settled();
+    const error = new Error('lost');
+    deliver(node, error, true);
+    await settled();
+    running.suspend();
+    await settled();
+    expect(outcome()).toBe(1);
+
+    running.resume();
+    await settled();
+    expect(deliver(node, 1)).toBe(false);
+    expect(read.mock.calls).toEqual([[1], [error], [1]]);
+    running.dispose();
+  });
+
+  it.each([
+    ['before it is followed', false],
+    ['since the first of its readers', true]
+  ])('tells what caught the error of `idle` of the next value, even if it is the one kept: thrown %s', async (_when, wanted) => {
+    let missing = false;
+    const current = (): number => {
+      if (missing) {
+        throw new Error('not there');
+      }
+
+      return 1;
+    };
+    const value = liveSignal(node => void deliver(node, current()), current);
+    expect(value()).toBe(1);
+    const other = wanted ? effect(() => void value()) : undefined;
+    missing = true;
+    const read = vi.fn();
+    const dispose = effect(() => {
+      try {
+        read(value());
+      } catch (error) {
+        read((error as Error).message);
+      }
+    });
+    missing = false;
+    await settled();
+    expect(read.mock.calls).toEqual([['not there'], [1]]);
+    dispose();
+    other?.();
+  });
+
   it('holds the error thrown at its start', async () => {
     const error = new Error('refused');
     const value = liveSignal(() => { throw error; });

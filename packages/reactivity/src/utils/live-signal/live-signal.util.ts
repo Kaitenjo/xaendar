@@ -53,7 +53,8 @@ function defineLiveClass(): new (start: LiveNode['start'], idle: LiveNode['idle'
      */
     public value: unknown;
     /**
-     * Whether something read another value than {@link value}: the next one is then told, whatever it is.
+     * Whether something read another value than {@link value}, or the error of `idle`: the next one is then told, whatever it
+     * is.
      */
     public diverged = false;
     /**
@@ -271,7 +272,7 @@ function read(node: LiveNode): unknown {
     if (node.wanted) {
       node.get();
       // Not kept, nor told to the readers there are, which have the one kept: the first value followed is told to them all
-      const value = untracked(node.idle);
+      const value = readIdle(node, node.idle);
       node.diverged ||= !Object.is(value, node.value);
       return value;
     }
@@ -296,6 +297,23 @@ function read(node: LiveNode): unknown {
 }
 
 /**
+ * Calls the `idle` of a signal, remembering that a reader got its error when it throws.
+ *
+ * @param node - The node of the signal.
+ * @param idle - Its `idle`.
+ * @returns The value.
+ * @throws The error of `idle`.
+ */
+function readIdle(node: LiveNode, idle: NoArgsFunction<unknown>): unknown {
+  try {
+    return untracked(idle);
+  } catch (error) {
+    node.diverged = true;
+    throw error;
+  }
+}
+
+/**
  * Gives a signal nothing reads the value of its `idle`, told as any change to what read the last one and is no longer
  * live (a computed signal, the effect of a component out of the page), which would keep it otherwise: the first value
  * followed, being the one kept here, would be no change.
@@ -305,7 +323,7 @@ function read(node: LiveNode): unknown {
  * @throws The error of `idle`.
  */
 function refreshIdle(node: LiveNode, idle: NoArgsFunction<unknown>): void {
-  const value = untracked(idle);
+  const value = readIdle(node, idle);
   if (node.diverged || !Object.is(value, node.value)) {
     node.diverged = false;
     node.value = value;
@@ -375,8 +393,13 @@ function settle(node: LiveNode): void {
   } else {
     const { stop } = node;
     node.stop = undefined;
-    node.failed = false;
-    node.error = undefined;
+    if (node.failed) {
+      node.failed = false;
+      node.error = undefined;
+      // Reading it gives the value again: what caught the error and is no longer live would keep it otherwise
+      node.set(undefined);
+    }
+
     stop?.();
   }
 }
