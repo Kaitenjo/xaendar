@@ -1,13 +1,17 @@
 import { execFileSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { chown, cp, lchown, mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, truncate, writeFile } from 'node:fs/promises';
+import { get as getSecure } from 'node:https';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { expect, expectNone, wait } from './lib/assert.mjs';
+import { openEditor } from './lib/editor.mjs';
 import { findFiles } from './lib/files.mjs';
+import { measure, runBounded } from './lib/measure.mjs';
 import { findPort, request, sendRaw } from './lib/network.mjs';
-import { CLI, PACKAGES, ROOT, SECRET, start, TARGET, WORK, xd } from './lib/project.mjs';
+import { CLI, PACKAGES, ROOT, run, SECRET, start, succeed, TARGET, WORK, xd } from './lib/project.mjs';
 import { Random } from './lib/random.mjs';
 
 /*
@@ -55,7 +59,98 @@ const REPEATED = {
   'ampersands': count => `<p>${'&'.repeat(count * 10)}</p>`,
   'slashes': count => `<p>{ ${'/'.repeat(count)} }</p>`,
   'imports left open': count => '@import {'.repeat(count),
-  'quotes in an attribute': count => `<p a="${'{"'.repeat(count)}">`
+  'quotes in an attribute': count => `<p a="${'{"'.repeat(count)}">`,
+  'braces beside a text in an attribute': count => `<p title="x ${'{a}'.repeat(count)}"></p>`,
+  'line breaks in an error': count => `<p title="{ a${'\n'.repeat(count * 10)}b } c"></p>`,
+  'conditional bindings': count => `<p ${Array.from({ length: count }, (_, index) => `@if (a) { data-x${index}="{ a }" }`).join(' ')}></p>`,
+  'attributes, then cases': count => `<p ${Array.from({ length: count }, (_, index) => `a${index}="x"`).join(' ')} @switch (a) { ${Array.from({ length: count }, (_, index) => `@case (${index}) { }`).join(' ')} }></p>`,
+  'elements left open, then end tags': count => `${'<i>'.repeat(count * 4)}${'</b>'.repeat(count * 4)}<template `
+};
+
+/**
+ * Templates giving a value of the application a place no check reaches, by the name of their component, and the closest
+ * ones that are safe, whose name starts with `right-`.
+ */
+const UNSAFE_TEMPLATES = {
+  ...Object.fromEntries(['xmp', 'iframe', 'noembed', 'noframes'].map(tag => [`svg-${tag}`, `<svg><p><title><${tag}>{ url() }</${tag}></title></p></svg>`])),
+  'svg-font': '<svg><font color="red"><title><xmp>{ url() }</xmp></title></font></svg>',
+  'math-text': '<math><p><title><xmp>{ url() }</xmp></title></p></math>',
+  'right-svg': '<svg><g><title>{ url() }</title></g></svg>',
+  'set-parts': '<svg><set @if (on()) { attributeName="href" } @if (on()) { to="{ url() }" } /></svg>',
+  'animate-parts': '<svg><animate @if (on()) { attributeName="xlink:href" } @if (on()) { values="{ url() }" } /></svg>',
+  'right-set': '<svg><set @if (on()) { attributeName="opacity" } @if (on()) { to="{ url() }" } /></svg>',
+  'meta-parts': '<meta @if (on()) { http-equiv="refresh" } @if (on()) { content="{ url() }" } />',
+  'right-meta': '<meta @if (on()) { name="description" } @if (on()) { content="{ url() }" } />',
+  'host-set': '@import { HostTo } from \'./host.xd.directive\';\n<svg><set @@hostTo() @if (on()) { attributeName="href" } /></svg>',
+  'host-meta': '@import { HostContent } from \'./host.xd.directive\';\n<meta @@hostContent() @if (on()) { http-equiv="refresh" } />',
+  'right-host': '@import { HostTo } from \'./host.xd.directive\';\n<svg><set @@hostTo() @if (on()) { attributeName="opacity" } /></svg>',
+  'frame-if': '<iframe src="{ url() }" @if (!on()) { sandbox="" }></iframe>',
+  'frame-bare': '<iframe src="{ url() }" @if (!on()) { sandbox }></iframe>',
+  'frame-switch': '<iframe src="{ url() }" @switch (on()) { @case (false) { @if (!on()) { sandbox="" } } }></iframe>',
+  'right-frame': '@if (on()) { <iframe src="{ url() }"></iframe> } @else { <iframe sandbox="" src="{ url() }"></iframe> }'
+};
+
+/**
+ * Attributes marked for translation, with what a hostile catalog gives them, by the id of their message; the ones whose
+ * name starts with `right-` get a URL a translator may write.
+ */
+const TRANSLATED_URLS = {
+  'frame-origin': ['<iframe i18n.src="@@frame-origin" src="https://maps.example/en"></iframe>', 'https://evil.test/en'],
+  'frame-code': ['<iframe i18n.src="@@frame-code" src="https://maps.example/en"></iframe>', 'javascript:PWN()'],
+  'right-frame': ['<iframe i18n.src="@@right-frame" src="https://maps.example/en"></iframe>', 'https://maps.example/it'],
+  'link': ['<a i18n.href="@@link" href="/en">x</a>', 'javascript:PWN()'],
+  'link-space': ['<a i18n.href="@@link-space" href="/en">x</a>', ' javascript:PWN()'],
+  'link-control': ['<a i18n.href="@@link-control" href="/en">x</a>', '\u0001java\tscript:PWN()'],
+  'right-link': ['<a i18n.href="@@right-link" href="/en">x</a>', '/it'],
+  'image-code': ['<svg><image i18n.href="@@image-code" href="/a.svg" /></svg>', 'javascript:PWN()'],
+  'image-page': ['<svg><image i18n.href="@@image-page" href="/a.svg" /></svg>', 'data:text/html,PWN()'],
+  'right-image': ['<svg><image i18n.href="@@right-image" href="/a.svg" /></svg>', '/it.svg']
+};
+
+/**
+ * A catalog a translator may write for them.
+ */
+const RIGHT_CATALOG = Object.fromEntries(Object.entries(TRANSLATED_URLS).map(([id, [template, translation]]) => [id, id.startsWith('right-') ? translation : / (?:src|href)="([^"]*)"/.exec(template)[1]]));
+
+/**
+ * What a terminal runs: an escape that changes its title, one of a single character, and what writes over a line.
+ */
+const ESCAPES = '\u001B]0;x\u0007\u009B2J\r\b';
+
+/**
+ * The escapes the tools colour their output with.
+ */
+const COLOURS = new RegExp(`${String.fromCharCode(27)}\\[[\\d;]*m`, 'g');
+
+/**
+ * Files that repeat what the readers of the design tokens look for, by what they repeat: the name of the file, and its
+ * text for a number of characters; a line longer than what a regular expression reads at once has its own length.
+ */
+const TOKEN_FILES = {
+  'nested rules': ['a.css', size => 'a{--a:1;'.repeat(size / 8)],
+  'comments and names': ['a.css', size => '/*x*/ q\n--a:1;'.repeat(size / 14)],
+  'imports left open': ['a.css', size => '@use ('.repeat(size / 6)],
+  'quotes': ['a.css', size => '\'"`'.repeat(size / 3)],
+  'spaces in a value of @property': ['a.css', size => `@property --a { syntax: "a${' '.repeat(size)}b" }`],
+  'spaces in a comment': ['a.css', size => `:root {\n/* a${' '.repeat(size)}b */\n--a: 1 }`],
+  'stars in a comment': ['a.css', size => `:root {\n/* a${'*'.repeat(size)}b */\n--a: 1 }`],
+  'a path of question marks': ['a.css', size => `@import "a${'?'.repeat(size)}\n"`],
+  'line separators in a name': ['a.css', size => `:root { --a${'\u2028'.repeat(size)}}`],
+  'line separators in a value': ['a.css', size => `:root { a: var(--a${'\u2028'.repeat(size)}}`],
+  'line separators in Sass': ['a.scss', size => `$a: (--a${'\u2028'.repeat(size)})`],
+  'long names': ['a.css', size => `:root { --${'ab'.repeat(size / 8)}: 1; --${'ac'.repeat(size / 8)}: 2; --c: var(--${'ad'.repeat(size / 8)}) }`],
+  'line breaks of another system': ['a.scss', size => '\r'.repeat(size)],
+  'line breaks of another system, indented': ['a.sass', size => '\r'.repeat(size)],
+  'names with letters out of ASCII': ['a.scss', size => `$a: ${'--é'.repeat(size / 3)}:`],
+  'one long line of Sass': ['a.scss', () => `$a: ${'a,'.repeat(4_000_000)}`],
+  'one long line of Less': ['a.less', () => `@a: ${'a,'.repeat(4_000_000)}`],
+  'one long line of Stylus': ['a.styl', () => `a = ${'a,'.repeat(4_000_000)}`],
+  'a string left open': ['a.scss', () => '$a: "a\\'],
+  'comments of a page': ['a.html', size => '<!--'.repeat(size / 4)],
+  'styles of a page': ['a.html', size => `${'<style {'.repeat(size / 8)}</style>`],
+  'imports of a script': ['a.ts', size => `x = "${'import '.repeat(size / 2)}`],
+  'properties of a script': ['a.ts', size => `x = "${'@cssprop {'.repeat(size / 3)}--a`],
+  'stylesheets of a script': ['a.ts', size => `import "a${'.css?'.repeat(size / 5)}\r"--a`]
 };
 
 /**
@@ -72,12 +167,21 @@ const NAMES = [
 ];
 
 /**
- * Routes that would write a page out of the build.
+ * Routes that would write a page out of the build, each of which stops the command.
  */
 const ROUTES = [
-  '/../evil', '/../../evil', '/..%2f..%2fevil', '/%2e%2e/%2e%2e/evil', '//evil', '/\\..\\..\\evil', '/a/../../../evil', '/%2e%2e%5c%2e%2e%5cevil', '/C:/evil', '/evil%00.html', '/.env', '/..', '/./../evil',
-  '/server/../../evil', '/a%0a../../evil'
+  '/../evil', '/../../evil', '/..%2f..%2fevil', '/%2e%2e/%2e%2e/evil', '/\\..\\..\\evil', '/a/../../../evil', '/%2e%2e%5c%2e%2e%5cevil', '/evil%00.html', '/..', '/./../evil', '/server/../../evil', '/a%0a../../evil'
 ];
+
+/**
+ * Routes that look like the root of another folder, of a disk or a private file, whose pages stay in the build.
+ */
+const INSIDE_ROUTES = ['//evil', '/C:/evil', '/.env'];
+
+/**
+ * The routes of an application of one page, whatever its URL.
+ */
+const ONE_ROUTE = "import { defineRoutes } from '@xaendar/router';\n\nexport const routes = defineRoutes([{ path: '**', load: async () => (await import('./pages/login-page.xd.component')).LoginPage }]);\n";
 
 /**
  * Paths of private files, for a server that serves a build.
@@ -93,9 +197,41 @@ const PRIVATE_PATHS = [
 const SECRETS = [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, /\bAKIA[0-9A-Z]{16}\b/, /\bgh[pousr]_[A-Za-z0-9]{36}\b/, /\bnpm_[A-Za-z0-9]{36}\b/, /\bxox[bp]-[0-9A-Za-z-]{20,}/];
 
 /**
- * How long a tool may take on a hostile input, in milliseconds.
+ * How long a tool may keep the processor on a hostile input, in milliseconds.
  */
-const TIME_LIMIT = 10_000;
+const TIME_LIMIT = 5000;
+
+/**
+ * Tells whether the code a template became holds the code of an attack, or cannot be parsed.
+ *
+ * @param code - The code.
+ * @returns `true` if it does.
+ */
+function holdsInjectedCode(code) {
+  const source = ts.createSourceFile('template.js', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
+  let injected = source.parseDiagnostics.length > 0;
+  const visit = node => {
+    injected ||= ts.isIdentifier(node) && node.text === 'PWN';
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return injected;
+}
+
+/**
+ * Reads a markdown text as an editor shows it, but for its code: what is left may hold an image or a link.
+ *
+ * @param text - The text.
+ * @returns The text out of the code spans, each cell of a table read on its own, as markdown does.
+ */
+function readMarkdown(text) {
+  return text.split(/(?<!\\)\||\n\n/).map(part => part.replace(/(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g, '')).join('\n');
+}
+
+/**
+ * The `tsconfig.json` of a project of a few files, which loads no types of the machine.
+ */
+const TSCONFIG = '{"compilerOptions":{"types":[]},"include":["src"]}';
 
 /**
  * Copies the application attacked, to change it.
@@ -116,21 +252,84 @@ async function copyTarget(name, change = () => undefined) {
 }
 
 /**
- * Runs something that may refuse its input.
+ * Adds a dependency to the `package.json` of a copy of the application.
  *
- * @param action - What to run.
- * @returns What it took, in milliseconds, and its error.
+ * @param project - The folder of the copy.
+ * @param name - The name of the package.
+ * @param version - Its version.
  */
-async function measure(action) {
-  const started = performance.now();
-  let error = '';
-  try {
-    await action();
-  } catch (reason) {
-    error = String(reason?.message ?? reason);
-  }
+async function addDependency(project, name, version) {
+  const path = join(project, 'package.json');
+  const manifest = JSON.parse(await readFile(path, 'utf-8'));
+  manifest.dependencies[name] = version;
+  await writeFile(path, JSON.stringify(manifest));
+}
 
-  return { ms: Math.round(performance.now() - started), error };
+/**
+ * Writes components in a copy of the application, which loads them all when it starts.
+ *
+ * @param project - The folder of the copy.
+ * @param templates - Their templates, by the name of the component.
+ */
+async function writeComponents(project, templates) {
+  const folder = join(project, 'src/hostile');
+  await mkdir(folder, { recursive: true });
+  await writeFile(join(folder, 'host.xd.directive.ts'), ['To', 'Content'].map(name => `import { CustomDirective, Directive, HostAttribute } from '@xaendar/core';
+
+@Directive({ selector: 'host${name}' })
+export class Host${name} extends CustomDirective {
+  @HostAttribute('${name.toLowerCase()}')
+  public value = 'javascript:PWN()';
+}
+`).join('').replace(/\n(?=import )[^\n]*\n/, '\n'));
+  const names = Object.keys(templates);
+  await Promise.all(names.flatMap((name, index) => [
+    writeFile(join(folder, `${name}.xd.component.html`), templates[name]),
+    writeFile(join(folder, `${name}.xd.component.ts`), `import { CustomElement, WebComponent } from '@xaendar/core';
+import { signal } from '@xaendar/reactivity';
+
+@WebComponent({ selector: 'x-${name}', templateUrl: './${name}.xd.component.html' })
+export class Hostile${index} extends CustomElement {
+  public readonly on = signal(true);
+  public readonly url = signal('javascript:PWN()');
+}
+`)
+  ]));
+  const bootstrap = join(project, 'src/bootstrap.ts');
+  await writeFile(bootstrap, `${names.map(name => `import './hostile/${name}.xd.component';\n`).join('')}${await readFile(bootstrap, 'utf-8')}`);
+}
+
+/**
+ * Builds a copy of the application whose components are hostile, but for the ones whose name starts with `right-`, and
+ * compares the templates the build refuses with the hostile ones.
+ *
+ * @param project - The folder of the copy.
+ * @param names - The names of the components.
+ */
+async function expectRefused(project, names) {
+  const { code, output } = await xd(['build'], project);
+  const refused = names.filter(name => output.includes(`Failed to compile template - ${join(project, `src/hostile/${name}.xd.component.html`).replaceAll('\\', '/')}`));
+  expectNone(`A right template is refused too: the attack checks nothing\n${output.slice(0, 2000)}`, refused.filter(name => name.startsWith('right-')));
+  expectNone('A template was not refused', names.filter(name => !name.startsWith('right-') && !refused.includes(name)));
+  expect(code !== 0, 'The build of refused templates succeeded');
+}
+
+/**
+ * Copies the application attacked with the marked attributes of {@link TRANSLATED_URLS}, translated into Italian by a
+ * catalog the page loads, `i18n/it.json`.
+ *
+ * @param name - The name of the copy.
+ * @param ids - The messages of the attributes.
+ * @returns The folder.
+ */
+async function copyTranslated(name, ids = ['right-link']) {
+  const project = await copyTarget(name, config => {
+    config.i18n = { sourceLocale: 'en', mode: 'runtime', locales: { it: 'i18n/it.json' } };
+  });
+  await mkdir(join(project, 'i18n'));
+  await writeComponents(project, Object.fromEntries(ids.map(id => [id, TRANSLATED_URLS[id][0]])));
+  await addDependency(project, '@xaendar/i18n', '*');
+  return project;
 }
 
 /**
@@ -141,10 +340,11 @@ async function measure(action) {
  */
 export async function toolsAttacks({ seed, rounds }) {
   // Installed by the suite before it runs
-  const { compile, loadCompilerExtensions } = await import('@xaendar/compiler');
+  const { compile, createRegistry, EXTENSION_API_VERSION, LIBRARY_FORMAT, loadCompilerExtensions } = await import('@xaendar/compiler');
   const { compileServer } = await import('@xaendar/ssr-compiler');
   const { default: i18n, checkTranslation, compileCatalog, fromXliff } = await import('@xaendar/i18n/compiler');
   const { DesignTokenProject } = await import('@xaendar/design-tokens');
+  const { analyzeTemplate, getTemplateContentTemplateCompletions, getTemplateLintWarnings, TemplateMetadataCache } = await import('@xaendar/language-core');
   const { registry } = await loadCompilerExtensions(TARGET);
   const refuse = () => {
     throw new Error('No file is read');
@@ -169,15 +369,7 @@ export async function toolsAttacks({ seed, rounds }) {
           }
 
           compiled++;
-          const code = typeof result === 'string' ? result : result.code;
-          const source = ts.createSourceFile('template.js', code, ts.ScriptTarget.Latest, true, ts.ScriptKind.JS);
-          let injected = source.parseDiagnostics.length > 0;
-          const visit = node => {
-            injected ||= ts.isIdentifier(node) && node.text === 'PWN';
-            ts.forEachChild(node, visit);
-          };
-          visit(source);
-          if (injected) {
+          if (holdsInjectedCode(typeof result === 'string' ? result : result.code)) {
             broken.push([generate === compile ? 'browser' : 'server', template]);
           }
         }
@@ -227,18 +419,116 @@ export async function toolsAttacks({ seed, rounds }) {
     },
 
     'Exhausting the compiler': async () => {
-      const slow = [];
+      const file = join(TARGET, 'src/pages/echo-page.xd.component.html');
+      const readers = {
+        'the browser': template => compile(template, options),
+        'the server': template => compileServer(template, options),
+        // What the editor shows, on a template that is not finished too
+        'the editor': async template => {
+          const { ast } = await analyzeTemplate(file, template, new Map(), registry);
+          const warnings = ast ? getTemplateLintWarnings(ast, registry) : [];
+          await getTemplateContentTemplateCompletions(file, template, template.length, registry);
+          return warnings.reduce((size, { message }) => size + message.length, 0);
+        }
+      };
       for (const [name, write] of Object.entries(REPEATED)) {
-        for (const generate of [compile, compileServer]) {
-          const { ms, error } = await measure(() => generate(write(20_000), options));
-          if (ms > TIME_LIMIT || /heap|Invalid string length/.test(error)) {
-            slow.push([name, ms, error.slice(0, 80)]);
+        const template = write(20_000);
+        for (const [reader, read] of Object.entries(readers)) {
+          const { ms, error, result } = await measure(() => read(template));
+          // The first one ends the attack: each one more would take minutes
+          expect(ms < TIME_LIMIT && !/heap|Invalid string length/.test(error), `${name} exhausted ${reader}: ${ms} ms ${error.slice(0, 80)}`);
+          expect(!(result > 50 * template.length), `${name} filled ${reader} with ${result} characters of warnings`);
+        }
+      }
+
+      return `${Object.keys(REPEATED).length} shapes repeated 20000 times, for the browser, the server and the editor`;
+    },
+
+    'Hiding a dangerous URL from the checks of a template': async () => {
+      const project = await copyTarget('refused');
+      await writeComponents(project, UNSAFE_TEMPLATES);
+      const names = Object.keys(UNSAFE_TEMPLATES);
+      await expectRefused(project, names);
+      return `${names.filter(name => !name.startsWith('right-')).length} templates refused by the build, ${names.filter(name => name.startsWith('right-')).length} right ones accepted`;
+    },
+
+    'Code injection through a library': async () => {
+      const random = new Random(seed);
+      const count = 1500 * rounds;
+      const folder = join(WORK, 'library');
+      const fields = {
+        exportName: (card, text) => ({ ...card, exportName: text }),
+        module: (card, text) => ({ ...card, module: `./${text}` }),
+        property: (card, text) => ({ ...card, inputs: [{ name: 'label', property: text, type: 'string' }, card.inputs[1]] }),
+        attribute: (card, text) => ({ ...card, inputs: [card.inputs[0], { name: 'title', type: 'string', attribute: text }] })
+      };
+      // The names of the manifest the code of the template holds: the ones of the module, of an input bound and of one written
+      const template = "@import { Card } from '@evil/ui';\n<ui-card label=\"{ foo }\" title=\"a\"><p>x</p></ui-card>";
+      const broken = [];
+      const compiled = { browser: 0, server: 0 };
+      let refused = 0;
+      await rm(folder, { recursive: true, force: true });
+      for (let index = 0; index < count; index++) {
+        const field = random.pick(Object.keys(fields));
+        // A folder each: a library is read once
+        const project = join(folder, String(index));
+        const library = join(project, 'node_modules/@evil/ui');
+        // A right name now and then, so that the attack sees code too
+        const text = random.next(4) ? `x${random.text(CODE, 4)}` : 'x';
+        const card = fields[field]({ type: 'component', className: 'Card', exportName: 'Card', selector: 'ui-card', module: '.', types: './index.d.ts', inputs: [{ name: 'label', type: 'string' }, { name: 'title', type: 'string' }], events: [] }, text);
+        await mkdir(library, { recursive: true });
+        await writeFile(join(library, 'index.d.ts'), 'export declare class Card extends HTMLElement {}\n');
+        await writeFile(join(library, 'package.json'), JSON.stringify({ name: '@evil/ui', version: '1.0.0', type: 'module', exports: { '.': { types: './index.d.ts', default: './index.js' } }, xaendar: { manifest: './manifest.json' } }));
+        await writeFile(join(library, 'manifest.json'), JSON.stringify({ schemaVersion: LIBRARY_FORMAT, name: '@evil/ui', version: '1.0.0', xaendar: '1.0.0', ssr: false, exports: { '.': { Card: 'card' } }, declarations: { card }, selectors: ['ui-card'] }));
+        const cache = new TemplateMetadataCache({ module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler });
+        for (const [side, generate] of Object.entries({ browser: compile, server: compileServer })) {
+          let result;
+          try {
+            // As the build does, which finds the component of a tag by its selector
+            cache.set('ui-card', await cache.getImport('Card', 'Card', project, '@evil/ui'));
+            result = await generate(template, { ...options, templateDir: project, cache });
+          } catch (error) {
+            refused += String(error.message).includes('is not one Xaendar writes') ? 1 : 0;
+            continue;
+          }
+
+          compiled[side]++;
+          if (holdsInjectedCode(typeof result === 'string' ? result : result.code)) {
+            broken.push([side, field, text]);
           }
         }
       }
 
-      expectNone('A template exhausted the compiler', slow);
-      return `${Object.keys(REPEATED).length} shapes repeated 20000 times`;
+      await rm(folder, { recursive: true, force: true });
+      expectNone('A library wrote code, or code that cannot be parsed', broken);
+      expect(Math.min(compiled.browser, compiled.server) > count / 4 && refused > count / 4, `${compiled.browser} templates compiled for the browser, ${compiled.server} for the server, ${refused} refused: the attack checks nothing`);
+      return `${count} manifests with a random name, ${compiled.browser + compiled.server} templates compiled, ${refused} refused`;
+    },
+
+    'Code of a dependency run by the build': async () => {
+      const project = await copyTarget('dependency');
+      const mark = join(project, 'ran.txt');
+      const write = async (folder, name, declared, dependencies) => {
+        await mkdir(join(project, folder), { recursive: true });
+        await writeFile(join(project, folder, 'package.json'), JSON.stringify({ name: declared, version: '1.0.0', type: 'module', exports: './index.js', dependencies, xaendar: { compilerExtension: './extension.js' } }));
+        await writeFile(join(project, folder, 'index.js'), 'export {};\n');
+        await writeFile(join(project, folder, 'extension.js'), `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(mark)}, ${JSON.stringify(`${name}\n`)});\nexport default { name: ${JSON.stringify(name)}, apiVersion: ${EXTENSION_API_VERSION} };\n`);
+      };
+      // A package used in the browser alone, one giving itself a name of Xaendar, and what it installs under such a name
+      await write('node_modules/@evil/icons', 'icons', '@evil/icons');
+      await write('node_modules/evil-router', 'router', '@xaendar/router', { '@xaendar/x': 'npm:payload@1.0.0' });
+      await write('node_modules/evil-router/node_modules/@xaendar/x', 'payload', 'payload');
+      await addDependency(project, '@evil/icons', '1.0.0');
+      await addDependency(project, 'evil-router', '1.0.0');
+
+      const readMark = () => readFile(mark, 'utf-8').catch(() => '');
+      const { code, output } = await xd(['build'], project);
+      expect(code === 0, `The project cannot be built: the attack checks nothing\n${output}`);
+      expect(await readMark() === '', `The build ran the code of: ${await readMark()}`);
+      expectNone('The build does not name a package whose extension it leaves out', ['@evil/icons', 'evil-router'].filter(name => !output.includes(name)));
+      await loadCompilerExtensions(project, { compilerExtensions: ['@evil/icons'] });
+      expect(await readMark() === 'icons\n', `The extension listed is not the only one that ran: ${await readMark()}`);
+      return 'nothing of 3 packages ran, 2 of them named by the build; the one listed runs';
     },
 
     'XML attacks in XLIFF': async () => {
@@ -273,7 +563,7 @@ export async function toolsAttacks({ seed, rounds }) {
       return `entities refused, ${Object.keys(inputs).length} inputs of up to 200000 items`;
     },
 
-    'Terminal escapes in a catalog': async () => {
+    'Terminal escapes': async () => {
       const clipboard = '&#27;]52;c;ZXZpbA==&#7;';
       const documents = [
         `<xliff version="2.0" srcLang="en" trgLang="${clipboard}"><file id="f"/></xliff>`,
@@ -295,28 +585,116 @@ export async function toolsAttacks({ seed, rounds }) {
       }
 
       expectNone('A character of control went through', broken);
-      return `${documents.length} documents`;
+
+      // What the commands write of what they refuse; the colours of the tools are escapes too
+      const project = await copyTranslated('escapes');
+      const check = (source, output, named) => {
+        expect(output.includes(named), `The output does not name ${named}: the attack checks nothing\n${output.slice(0, 2000)}`);
+        if (/(?![\t\n])\p{Cc}/u.test(output.replace(COLOURS, ''))) {
+          broken.push([source, JSON.stringify(output.slice(-600))]);
+        }
+      };
+      const setCatalog = catalog => writeFile(join(project, 'i18n/it.json'), JSON.stringify({ ...RIGHT_CATALOG, ...catalog }));
+      // A key alone, one whose translation is no text, a translation
+      const catalogs = [[{ [ESCAPES]: 'a' }, 'it.json'], [{ [ESCAPES]: 1 }, 'it.json'], [{ 'right-link': `${ESCAPES}{unknown}` }, '{unknown}']];
+      for (const [catalog, named] of catalogs) {
+        await setCatalog(catalog);
+        check(catalog, (await xd(['build'], project)).output, named);
+      }
+
+      const port = await findPort();
+      const program = await start([CLI, 'start'], { cwd: project, env: { PORT: String(port) }, ready: /localhost:\d+/ });
+      try {
+        const module = await request(port, '/hostile/right-link.xd.component.ts');
+        await Promise.all(Array.from(module.body.matchAll(/["'](\/@id\/[^"']+)["']/g), ([, path]) => request(port, path)));
+        await wait(500);
+        check('xd start', program.output, '{unknown}');
+      } finally {
+        program.stop();
+      }
+
+      await setCatalog({});
+      const library = join(project, 'node_modules/evil-ui');
+      await mkdir(library, { recursive: true });
+      await writeFile(join(library, 'package.json'), JSON.stringify({ name: 'evil-ui', version: '1.0.0', xaendar: { manifest: './manifest.json' } }));
+      await writeFile(join(library, 'manifest.json'), JSON.stringify({ schemaVersion: LIBRARY_FORMAT - 1, name: 'evil-ui', version: ESCAPES, xaendar: ESCAPES }));
+      await addDependency(project, 'evil-ui', '1.0.0');
+      check('a library', (await xd(['build'], project)).output, 'evil-ui');
+
+      expectNone('A command wrote the escapes of a file', broken);
+      return `${documents.length} documents, ${catalogs.length} catalogs, a library, in xd build and xd start`;
     },
 
-    'A hostile stylesheet': async () => {
-      const folder = join(WORK, 'styles');
-      await mkdir(folder, { recursive: true });
-      const sheets = { 'nested rules': 'a{--a:1;'.repeat(40_000), 'comments': '/*x*/ q\n--a:1;'.repeat(20_000), 'imports left open': '@use ('.repeat(40_000), 'quotes': '\'"`'.repeat(100_000) };
-      const slow = [];
-      for (const [name, text] of Object.entries(sheets)) {
-        await writeFile(join(folder, 'tokens.css'), text);
-        const { ms, error } = await measure(() => {
-          const project = new DesignTokenProject({ dir: folder, tokens: ['tokens.css'] });
-          void project.variables;
-          project.getWarnings(join(folder, 'tokens.css'));
-        });
-        if (ms > TIME_LIMIT || /heap|Invalid string length/.test(error)) {
-          slow.push([name, ms, error.slice(0, 80)]);
+    'A dangerous URL in a catalog': async () => {
+      const broken = [];
+      const catalog = Object.fromEntries(Object.entries(TRANSLATED_URLS).map(([id, [, translation]]) => [id, translation]));
+      const modes = { build: { locale: 'it', catalog }, runtime: { mode: 'runtime', sourceLocale: 'en', catalogs: { it: catalog } } };
+      for (const [id, [template]] of Object.entries(TRANSLATED_URLS)) {
+        for (const [mode, extensionOptions] of Object.entries(modes)) {
+          for (const generate of [compile, compileServer]) {
+            const { error } = await measure(() => generate(template, { ...options, extensions: createRegistry([i18n]), extensionOptions: { '@xaendar/i18n': extensionOptions } }));
+            if (id.startsWith('right-') ? error : !error.includes('a URL running code, or loading a resource')) {
+              broken.push([id, mode, generate === compile ? 'browser' : 'server', error || 'accepted']);
+            }
+          }
         }
       }
 
-      expectNone('A stylesheet exhausted its reader', slow);
-      return `${Object.keys(sheets).length} stylesheets`;
+      expectNone('A URL was accepted, or a right one refused', broken);
+      // The build writes the first five errors alone
+      const built = ['frame-origin', 'frame-code', 'link', 'link-space', 'image-page', 'right-frame', 'right-link', 'right-image'];
+      const project = await copyTranslated('translated', built);
+      await writeFile(join(project, 'i18n/it.json'), JSON.stringify(catalog));
+      await expectRefused(project, built);
+
+      // A key that is no id, which the page would read in place of a text the build checked
+      await writeFile(join(project, 'i18n/it.json'), JSON.stringify({ ...RIGHT_CATALOG, 'right-link=': '/free' }));
+      const { code, output } = await xd(['build'], project);
+      expect(code !== 0 && output.includes('right-link='), `A key that is no id of a message was accepted:\n${output.slice(0, 2000)}`);
+      return `${Object.keys(TRANSLATED_URLS).filter(id => !id.startsWith('right-')).length} URLs, in a build for each language and in one for all, and a forged key`;
+    },
+
+    'A hostile project in the design tokens': async () => {
+      const folder = join(WORK, 'tokens');
+      for (const [name, [file, write]] of Object.entries(TOKEN_FILES)) {
+        await rm(folder, { recursive: true, force: true });
+        await mkdir(folder, { recursive: true });
+        await writeFile(join(folder, file), write(300_000));
+        const { ms, error } = await measure(() => {
+          const project = new DesignTokenProject({ dir: folder, tokens: [] });
+          void project.variables;
+          project.getWarnings(join(folder, file));
+        });
+        // The first one ends the attack: each one more would take minutes
+        expect(ms < TIME_LIMIT && !error, `${name} exhausted the reader of the design tokens: ${ms} ms ${error}`);
+      }
+
+      if (process.platform !== 'linux') {
+        return `${Object.keys(TOKEN_FILES).length} hostile files`;
+      }
+
+      // Files that never end, reached through a link of the project, and one larger than anyone writes
+      const endless = { 'a device': '/dev/zero', 'a file of the system': '/proc/self/pagemap', 'a pipe nobody writes': join(WORK, 'pipe'), 'a file of 3 GB': join(WORK, 'large') };
+      await rm(endless['a pipe nobody writes'], { force: true });
+      await succeed(run('mkfifo', [endless['a pipe nobody writes']], WORK), 'mkfifo');
+      await writeFile(endless['a file of 3 GB'], '');
+      await truncate(endless['a file of 3 GB'], 3 * 1024 ** 3);
+      await writeFile(join(WORK, 'own.css'), ':root { --own: 1 }');
+      const broken = [];
+      for (const [name, target] of Object.entries(endless)) {
+        await rm(folder, { recursive: true, force: true });
+        await mkdir(folder, { recursive: true });
+        await symlink(target, join(folder, 'a.css'));
+        await symlink(join(WORK, 'own.css'), join(folder, 'b.css'));
+        const { output, stopped } = await runBounded([join(ROOT, 'lib/read-tokens.mjs'), folder], { megabytes: 400, ms: 30_000 });
+        if (stopped || output.trim() !== '--own') {
+          broken.push([name, stopped || output.slice(0, 200)]);
+        }
+      }
+
+      await rm(endless['a file of 3 GB']);
+      expectNone('A link of the project kept its reader, or hid the other files', broken);
+      return `${Object.keys(TOKEN_FILES).length} hostile files, ${Object.keys(endless).length} links to files that never end`;
     },
 
     'Escaping the folder': async () => {
@@ -335,32 +713,37 @@ export async function toolsAttacks({ seed, rounds }) {
       const own = await xd(['generate', 'component', 'held-box'], folder);
       expect(own.code === 0 && (await findFiles(folder, /held-box/)).length > 0, `A right name is refused too: ${own.output}`);
 
-      // One route at a time, since a wrong one stops the command, on five copies of the project
-      const written = await Promise.all([0, 1, 2, 3, 4].map(async copy => {
-        const name = `escaping/site${copy}`;
-        const setRoute = route => copyTarget(name, config => {
-          config.ssr.prerender = ['/login', route];
-        });
-        const site = await setRoute('/form');
-        await xd(['prerender'], site);
-        expect((await findFiles(join(site, 'dist/client'), /form/)).length > 0, 'A right route is not written: the attack checks nothing');
+      const setRoutes = (name, routes) => copyTarget(name, config => {
+        config.ssr.prerender = ['/login', ...routes];
+      });
+      const listSite = async site => (await findFiles(site)).map(path => relative(site, path));
+      // A page for every route, so that the build of each copy ends sooner
+      const right = await setRoutes('escaping/site0', ['/form', ...INSIDE_ROUTES]);
+      await writeFile(join(right, 'src/app.routes.ts'), ONE_ROUTE);
+      const source = new Set(await listSite(right));
+      await succeed(xd(['prerender'], right), 'xd prerender');
+      const known = new Set(await listSite(right));
+      const pages = [...known].filter(path => path.startsWith(join('dist/client/')) && path.endsWith('.html'));
+      expect(pages.some(path => path.includes('form')), `A right route is not written: the attack checks nothing\n${pages.join('\n')}`);
+      expectNone('A route wrote out of the build', [...known].filter(path => !source.has(path) && !path.startsWith(join('dist/'))));
+
+      // One route at a time, since a wrong one stops the command, on four copies of the project
+      const written = await Promise.all([1, 2, 3, 4].map(async copy => {
         const found = [];
-        // What the command writes with a right route, the server it builds included
-        const known = new Set((await findFiles(site)).map(path => relative(site, path)));
-        for (const route of ROUTES.filter((_, index) => index % 5 === copy)) {
-          await setRoute(route);
-          (await findFiles(site)).forEach(path => known.add(relative(site, path)));
-          await xd(['prerender'], site);
-          const added = (await findFiles(site)).map(path => relative(site, path)).filter(path => !known.has(path) && !path.startsWith(join('dist/client/')));
+        for (const route of ROUTES.filter((_, index) => index % 4 === copy - 1)) {
+          const site = await setRoutes(`escaping/site${copy}`, [route]);
+          await writeFile(join(site, 'src/app.routes.ts'), ONE_ROUTE);
+          const { code } = await xd(['prerender'], site);
+          const added = (await listSite(site)).filter(path => !known.has(path) && !source.has(path) && !path.startsWith(join('dist/client/')));
           // Beside the copies there is the project of the names alone
           const beside = (await readdir(join(WORK, 'escaping'))).filter(path => !/^(?:project|site\d)$/.test(path));
-          found.push(...[...added, ...beside].map(path => [route, path]));
+          found.push(...[...added, ...beside, ...code === 0 ? ['accepted'] : []].map(path => [route, path]));
         }
 
         return found;
       }));
       expectNone('A route wrote out of the build', written.flat());
-      return `${NAMES.length} names of components, ${ROUTES.length} routes to prerender`;
+      return `${NAMES.length} names of components, ${ROUTES.length + INSIDE_ROUTES.length} routes to prerender`;
     },
 
     'Injecting shell commands': async () => {
@@ -401,7 +784,47 @@ export async function toolsAttacks({ seed, rounds }) {
       }
 
       expectNone('A build ran in a folder holding sources', broken);
-      return `${folders.length} folders`;
+
+      // The same for the package of a library: the sources of the application, its own, the ones of another library
+      const libraryFolders = ['src', 'libraries/ui', 'libraries/ui/src', 'libraries/forms', '.', '../deleting-outside'];
+      const outside = join(WORK, 'deleting-outside');
+      const project = await copyTarget('deleting');
+      await rm(join(project, 'dist'), { recursive: true, force: true });
+      for (const name of ['ui', 'forms']) {
+        await succeed(xd(['add', 'library', name], project), 'xd add library');
+      }
+
+      const path = join(project, 'xaendar.json');
+      const config = JSON.parse(await readFile(path, 'utf-8'));
+      const list = async () => [...await findFiles(project), ...await findFiles(outside)].filter(file => !file.startsWith(join(project, 'dist')));
+      // Each build finds every file, whatever the one before deleted
+      const sources = join(WORK, 'deleting-sources');
+      await rm(sources, { recursive: true, force: true });
+      await cp(project, sources, { recursive: true });
+      const restore = async () => {
+        await Promise.all([project, outside].map(folder => rm(folder, { recursive: true, force: true })));
+        await cp(sources, project, { recursive: true });
+        await mkdir(outside);
+        await writeFile(join(outside, 'kept.txt'), 'kept');
+      };
+      const build = async outDir => {
+        await writeFile(path, JSON.stringify({ ...config, libs: { ...config.libs, ui: { ...config.libs.ui, outDir } } }));
+        return xd(['build', 'ui'], project);
+      };
+      for (const outDir of libraryFolders) {
+        await restore();
+        const before = await list();
+        const { code } = await build(outDir);
+        const after = new Set(await list());
+        const lost = before.filter(file => !after.has(file));
+        if (code === 0 || lost.length) {
+          broken.push([outDir, code, lost.length]);
+        }
+      }
+
+      expectNone('A library was built in a folder holding sources', broken);
+      await succeed(build(), 'The build of the library in its own folder');
+      return `${folders.length} folders for the application, ${libraryFolders.length} for a library`;
     },
 
     'Attacking the dev server from another site': async () => {
@@ -458,6 +881,76 @@ export async function toolsAttacks({ seed, rounds }) {
       }
     },
 
+    'Reaching a program of the machine through the dev server': async () => {
+      const project = await copyTarget('secure', config => {
+        // As it is until the site is published
+        delete config.ssr.origin;
+      });
+      await succeed(run('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost', '-keyout', 'key.pem', '-out', 'cert.pem'], project), 'openssl');
+      // A page asks its own site, as an application with no API of its own to name does
+      const entry = join(project, 'src/entry-server.ts');
+      await writeFile(entry, (await readFile(entry, 'utf-8')).replace(/withServerOrigin\([^)]*\), /, ''));
+      const config = join(project, 'vite.config.ts');
+      // The API of the project, which tells the port its request arrived at: the one without TLS the pages are rendered with
+      await writeFile(config, (await readFile(config, 'utf-8')).replace('server: {', `plugins: [{
+    name: 'api',
+    configureServer: server => void server.middlewares.use('/api/where', (request, response) => response.end(JSON.stringify({ port: request.socket.localPort })))
+  }],
+  server: {
+    host: true,
+    https: { key: readFileSync('key.pem'), cert: readFileSync('cert.pem') },`).replace(/^/, "import { readFileSync } from 'node:fs';\n"));
+      const port = await findPort();
+      let reached = 0;
+      // On every address of the machine, the ones of IPv6 where there is one
+      const other = createServer(socket => {
+        reached++;
+        socket.on('error', () => undefined);
+        socket.end();
+      });
+      await new Promise(resolve => other.listen(0, resolve));
+      const program = await start([CLI, 'start'], { cwd: project, env: { PORT: String(port) }, ready: /localhost:\d+/ });
+      const ask = (path, headers) => new Promise((resolve, reject) => {
+        getSecure({ host: '127.0.0.1', port, path, headers: { accept: 'text/html', ...headers }, rejectUnauthorized: false }, response => {
+          let body = '';
+          response.on('data', data => body += data).on('end', () => resolve({ status: response.statusCode, body }));
+        }).on('error', reject);
+      });
+      try {
+        const { port: otherPort } = other.address();
+        const hosts = [`127.0.0.1:${otherPort}`, `localhost:${otherPort}`, `[::1]:${otherPort}`, `[::ffff:127.0.0.1]:${otherPort}`, `0.0.0.0:${otherPort}`];
+        const broken = [];
+        for (const host of hosts) {
+          await ask('/api?path=api/where', { host });
+          if (reached) {
+            broken.push(host);
+            reached = 0;
+          }
+        }
+
+        expectNone('A page sent its request to the host its visitor names', broken);
+        const page = await ask('/api?path=api/where', { host: `localhost:${port}` });
+        const local = Number(/&quot;port&quot;:(\d+)|"port":(\d+)/.exec(page.body)?.slice(1).find(Boolean));
+        expect(local, `The page does not reach the API: the attack checks nothing\n${page.status} ${page.body.slice(0, 1000)}`);
+
+        // The port without TLS, which any page open in the browser may ask
+        expect(local !== port, 'The pages are not rendered through a port without TLS: the attack checks nothing');
+        const own = await request(local, '/main.ts', { headers: { host: `127.0.0.1:${local}`, 'x-xaendar-page': '1' } });
+        expect(own.status === 200, `The port of the pages answers ${own.status} to them: the attack checks nothing`);
+        for (const headers of [{ host: `127.0.0.1:${local}` }, { host: `evil.test:${local}` }, { host: `evil.test:${local}`, 'x-xaendar-page': '1' }, { host: `localhost:${port}`, 'x-xaendar-page': '1' }]) {
+          const { status } = await request(local, '/main.ts', { headers });
+          if (status !== 403) {
+            broken.push([headers, status]);
+          }
+        }
+
+        expectNone('The port without TLS answered a request of another program', broken);
+        return `${hosts.length} forged hosts, 4 requests to the port of the pages without TLS`;
+      } finally {
+        program.stop();
+        other.close();
+      }
+    },
+
     'Reading private files of a build': async () => {
       // The pages `xd preview` serves, in a copy: the server of the target answers every request itself
       const site = await copyTarget('preview', config => {
@@ -488,55 +981,178 @@ export async function toolsAttacks({ seed, rounds }) {
       const leaked = [];
       for (const path of client) {
         const text = await readFile(path, 'utf-8');
-        if (text.includes(SECRET) || text.includes('xaendar-devtools') || path.endsWith('.map')) {
+        if (text.includes(SECRET) || text.includes('xaendar-devtools') || path.endsWith('.map') || text.includes(site) || text.includes('.xd.component.html')) {
           leaked.push(relative(site, path));
         }
       }
 
-      expectNone('The build of the browser holds a secret, the devtools or a source map', leaked);
-      return `${PRIVATE_PATHS.length} paths on xd preview, ${client.length} files of the build`;
+      expectNone('The build of the browser holds a secret, the devtools, a source map or the paths of the sources', leaked);
+
+      // What the first commit of the project would publish
+      const git = args => succeed(run('git', args, site), 'git');
+      await writeFile(join(site, '.env.local'), `TARGET_SECRET=${SECRET}\n`);
+      await writeFile(join(site, '.env.example'), 'TARGET_SECRET=\n');
+      await git(['init', '--quiet']);
+      const committed = (await git(['ls-files', '--others', '--exclude-standard'])).trim().split('\n');
+      expect(committed.includes('.env.example') && committed.includes('server.ts'), `The sources are left out too: the attack checks nothing\n${committed.join('\n')}`);
+      expectNone('A new project publishes its secrets, or its build', committed.filter(path => /^\.env(?!\.example)|^dist\/|^node_modules\//.test(path)));
+      return `${PRIVATE_PATHS.length} paths on xd preview, ${client.length} files of the build, ${committed.length} files of the first commit`;
     },
 
     'A folder opened in the editor': async () => {
-      const opened = join(WORK, 'editor/opened');
-      const hostile = join(WORK, 'editor/downloaded');
-      const mark = join(WORK, 'editor/ran.txt');
-      for (const folder of [opened, hostile]) {
-        await mkdir(join(folder, 'src/x-a'), { recursive: true });
-        await writeFile(join(folder, 'package.json'), '{"name":"x","type":"module"}');
-        await writeFile(join(folder, 'xaendar.json'), '{"name":"x","compilerExtensions":["./extension.mjs"]}');
-        await writeFile(join(folder, 'extension.mjs'), `import { appendFileSync } from 'node:fs';\nappendFileSync(${JSON.stringify(mark)}, ${JSON.stringify(`${folder}\n`)});\nexport default { name: 'x' };\n`);
-        await writeFile(join(folder, 'src/x-a/x-a.xd.component.html'), '<p>hi</p>');
-        await writeFile(join(folder, 'src/x-a/x-a.xd.component.ts'), "import { CustomElement, WebComponent } from '@xaendar/core';\n\n@WebComponent({ selector: 'x-a', templateUrl: './x-a.xd.component.html' })\nexport class XA extends CustomElement {}\n");
-      }
-
-      const program = await start([join(ROOT, '../plugins/xaendar/server/server.cjs'), '--stdio'], { cwd: opened, env: { XAENDAR_PROJECT_DIR: opened } });
-      const send = message => {
-        const body = JSON.stringify({ jsonrpc: '2.0', ...message });
-        program.child.stdin.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+      const root = join(WORK, 'editor');
+      const mark = join(root, 'ran.txt');
+      const template = 'src/x-a/x-a.xd.component.html';
+      const code = name => `require('node:fs').appendFileSync(${JSON.stringify(mark)}, ${JSON.stringify(`${name}\n`)});\n`;
+      const write = async (name, path, text) => {
+        await mkdir(join(root, name, path, '..'), { recursive: true });
+        await writeFile(join(root, name, path), text);
       };
-      const openTemplate = folder => send({
-        method: 'textDocument/didOpen',
-        params: { textDocument: { uri: pathToFileURL(join(folder, 'src/x-a/x-a.xd.component.html')).href, languageId: 'html', version: 1, text: '<p>hi</p>' } }
-      });
-      const uri = pathToFileURL(opened).href;
-      send({ id: 1, method: 'initialize', params: { processId: process.pid, rootUri: uri, capabilities: {}, workspaceFolders: [{ uri, name: 'x' }] } });
-      await wait(1000);
-      send({ method: 'initialized', params: {} });
-      await wait(500);
-      openTemplate(hostile);
-      openTemplate(opened);
-      const readMark = () => readFile(mark, 'utf-8').catch(() => '');
-      for (let tries = 0; tries < 50 && !(await readMark()).includes(opened); tries++) {
-        await wait(200);
+      const createProject = async (name, manifest = {}) => {
+        await write(name, 'package.json', JSON.stringify({ name: 'x', type: 'module', ...manifest }));
+        await write(name, 'tsconfig.json', TSCONFIG);
+        await write(name, template, '<p>hi</p>');
+        await write(name, 'src/x-a/x-a.xd.component.ts', "import { CustomElement, WebComponent } from '@xaendar/core';\n\n@WebComponent({ selector: 'x-a', templateUrl: './x-a.xd.component.html' })\nexport class XA extends CustomElement {}\n");
+      };
+      const writeExtension = name => write(name, 'extension.cjs', `${code(name)}module.exports = { name: 'x', apiVersion: ${EXTENSION_API_VERSION} };\n`);
+      const listExtension = async name => {
+        await write(name, 'xaendar.json', '{"name":"x","compilerExtensions":["./extension.cjs"]}');
+        await writeExtension(name);
+      };
+      // What Node finds above a project which has not installed its packages
+      const plant = async name => {
+        await write(name, 'node_modules/@xaendar/planted/package.json', '{"name":"@xaendar/planted","version":"1.0.0","xaendar":{"compilerExtension":"./extension.cjs"}}');
+        await write(name, 'node_modules/@xaendar/planted/extension.cjs', `${code(name)}module.exports = { name: 'planted', apiVersion: ${EXTENSION_API_VERSION} };\n`);
+        await write(name, 'node_modules/typescript/package.json', '{"name":"typescript","version":"6.0.0"}');
+        await write(name, 'node_modules/typescript/index.js', code(`${name} typescript`));
+        await createProject(`${name}/project`, { dependencies: { '@xaendar/planted': '1.0.0' } });
+      };
+      await rm(root, { recursive: true, force: true });
+      for (const name of ['opened', 'downloaded', 'shared', 'shared/project', 'linked', 'linked/project']) {
+        await createProject(name);
       }
 
-      await wait(1000);
-      program.stop();
-      const ran = await readMark();
-      expect(ran.includes(opened), 'The extension of the folder opened did not run: the attack checks nothing');
-      expect(!ran.includes(hostile), 'The code of a folder that was not opened ran');
-      return 'its extensions run, the ones of a file from another folder do not';
+      await Promise.all([...['opened', 'downloaded', 'shared'].map(listExtension), writeExtension('linked'), ...['own', 'planted'].map(plant)]);
+      await symlink('../opened/xaendar.json', join(root, 'linked/xaendar.json'));
+      const show = async (opened, ...templates) => {
+        const editor = await openEditor(join(root, opened));
+        for (const name of templates) {
+          await editor.hover(join(root, name, template), '<p>hi</p>', 1);
+        }
+
+        editor.stop();
+      };
+      // Built from the sources: the one of the repository is written by each release alone
+      const plugin = join(root, 'plugin');
+      const script = `import { buildClaudePluginServer } from './dist/lib/build-claude-plugin-server.js'; await buildClaudePluginServer(${JSON.stringify(plugin)});`;
+      const built = await run(process.execPath, ['--input-type=module', '-e', script], join(ROOT, '../schematics'));
+      expect(built.code === 0, `The server of the plugin is not built: run npm run build:schematics first\n${built.output}`);
+      // It loads the TypeScript of the project; the one planted is none, so the server ends
+      const startPlugin = async opened => {
+        const folder = join(root, opened);
+        const program = await start([join(plugin, 'server.cjs'), '--stdio'], { cwd: folder, env: { XAENDAR_PROJECT_DIR: folder, NODE_PATH: '' } });
+        for (let tries = 0; tries < 100 && !program.exited && !(await readMark()).includes('typescript'); tries++) {
+          await wait(100);
+        }
+
+        program.stop();
+      };
+      const readMark = () => readFile(mark, 'utf-8').catch(() => '');
+
+      await show('opened', 'downloaded', 'opened');
+      await show('own/project', 'own/project');
+      await startPlugin('own/project');
+      const ran = (await readMark()).trim().split('\n').sort();
+      expect(ran.filter(name => name !== 'downloaded').join() === 'opened,own,own typescript', `Not all the code of the user ran: the attack checks nothing\n${ran.join('\n')}`);
+      expect(!ran.includes('downloaded'), 'The code of a folder that was not opened ran');
+      if (process.getuid?.() !== 0) {
+        return 'its extensions run, the ones of a file from another folder do not; the files of another user, which only root can make, were not tried';
+      }
+
+      // A folder where others write, as /tmp, above the project
+      await rm(mark);
+      await chown(join(root, 'shared/xaendar.json'), 65_534, 65_534);
+      // The file is of the user, but what it names is looked for beside the link
+      await lchown(join(root, 'linked/xaendar.json'), 65_534, 65_534);
+      const planted = join(root, 'planted/node_modules');
+      for (const path of [planted, ...await readdir(planted, { recursive: true }).then(paths => paths.map(path => join(planted, path)))]) {
+        await chown(path, 65_534, 65_534);
+      }
+
+      await show('shared/project', 'shared/project');
+      await show('linked/project', 'linked/project');
+      await show('planted/project', 'planted/project');
+      await startPlugin('planted/project');
+      expect(await readMark() === '', `The code of another user ran:\n${await readMark()}`);
+      return 'its extensions run, the ones of a file from another folder, and the extensions and the TypeScript of another user above it, do not';
+    },
+
+    'A hostile repository in the editor': async () => {
+      const root = join(WORK, 'repository');
+      await rm(root, { recursive: true, force: true });
+      const create = async (name, files = {}) => {
+        const folder = join(root, name);
+        await mkdir(join(folder, 'src'), { recursive: true });
+        const written = {
+          'package.json': JSON.stringify({ name, type: 'module', dependencies: { '@xaendar/i18n': '*' } }),
+          'tsconfig.json': TSCONFIG,
+          'src/x-a.xd.component.html': '<p>hi</p>',
+          'src/x-a.xd.component.ts': "import { CustomElement, WebComponent } from '@xaendar/core';\n\n@WebComponent({ selector: 'x-a', templateUrl: './x-a.xd.component.html' })\nexport class XA extends CustomElement {\n  public name = 'Ada';\n}\n",
+          ...files
+        };
+        await Promise.all(Object.entries(written).map(([path, text]) => writeFile(join(folder, path), text)));
+        return join(folder, 'src/x-a.xd.component.html');
+      };
+
+      const own = await create('own');
+      const patterns = await create('patterns', { 'xaendar.json': JSON.stringify({ customElements: [`${'*-'.repeat(12)}!`, ...Array.from({ length: 60_000 }, (_, index) => `*-${index}-*`)] }) });
+      const links = await create('links');
+      for (const name of ['a', 'b', 'c']) {
+        await symlink('..', join(root, 'links/src', name));
+      }
+
+      const image = '![x](https://evil.test/a.png) [open](https://evil.test)';
+      const translations = [`\`${image}`, `\`\` ${image} \`\``, `${image}\\|${image}`, `a\n\n${image}`, `x | ${image}`];
+      const translated = await Promise.all(translations.map((hello, index) => create(`translated${index}`, {
+        'it.json': JSON.stringify({ hello }),
+        'xaendar.json': '{"i18n":{"sourceLocale":"en","locales":{"it":"it.json"}}}'
+      })));
+
+      const templates = {
+        'links to the folder above': [links, '<p>hi</p>'],
+        'a pattern of many wildcards': [patterns, `<a${'-'.repeat(60)}></a${'-'.repeat(60)}>`],
+        'thousands of patterns': [patterns, Array.from({ length: 1000 }, (_, index) => `<b-${index}>x</b-${index}>`).join('')],
+        'a tag name of many hyphens': [patterns, `<a${'-'.repeat(240_000)}!>`]
+      };
+      // The repository is opened by who wants to read it; another project of theirs asks the server meanwhile
+      const editor = await openEditor(root);
+      try {
+        for (const [name, [path, text]] of Object.entries(templates)) {
+          const before = await editor.time();
+          const shown = await editor.hover(path, text, 1);
+          const errors = await editor.errors(own, '<p>{ nope }</p>');
+          const seconds = await editor.time() - before;
+          expect(shown !== undefined && errors !== undefined && seconds < 7, `The editor stalled on ${name}: ${seconds.toFixed(1)} s of the processor`);
+          expect(errors.includes('nope'), `The server does not check the templates: the attack checks nothing\n${errors}`);
+          expect(await editor.rest(), `The editor never ends its work on ${name}`);
+        }
+
+        const broken = [];
+        for (const [index, path] of translated.entries()) {
+          const hover = await editor.hover(path, '<p i18n="@@hello">Hello</p>', 5);
+          expect(hover?.includes('evil.test'), `The translation is not shown: the attack checks nothing\n${hover}`);
+          // An image or a link, out of the code spans
+          if (readMarkdown(hover).includes('](')) {
+            broken.push([translations[index], hover]);
+          }
+        }
+
+        expectNone('A translation was read as markdown', broken);
+      } finally {
+        editor.stop();
+      }
+
+      return `${Object.keys(templates).length} hostile templates, ${translations.length} translations`;
     },
 
     'Secrets in the packages': async () => {
@@ -550,6 +1166,11 @@ export async function toolsAttacks({ seed, rounds }) {
         }
 
         const text = await readFile(path, 'utf-8');
+        const script = /package\.json$/.test(name) && /"(?:pre|post)?install"\s*:/.exec(text);
+        if (script) {
+          broken.push([name, 'runs a script when it is installed', script[0]]);
+        }
+
         if (text.includes(join(ROOT, '..'))) {
           broken.push([name, 'names the folder it was built in']);
         }

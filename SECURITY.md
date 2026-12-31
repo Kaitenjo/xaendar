@@ -78,18 +78,28 @@ Run against the `server.ts` that `xd new --ssr` generates.
 | --- | --- | --- |
 | Code injection through a template | 60,000 random templates, for the browser and the server | None broke out of the generated code |
 | Code injection through a translation | 20,000 random translations with backticks, `${`, backslashes and separators | Each gave back its exact text |
-| Exhausting the compiler | 29 hostile shapes at 20,000 repetitions | About half a second at most |
+| Exhausting the compiler | 34 hostile shapes at 20,000 repetitions, built, and open in the editor before they are finished | Time grows with the size only |
+| Hiding a dangerous URL from the checks of a template | 14 templates: the parts of an SVG animation or of a `<meta>` refresh in two conditions, or written by a directive; the `sandbox` of an `<iframe>` in a condition; HTML elements that close an `<svg>` | The build refuses each |
+| Code injection through a library | 1,500 random names in the manifest of a compiled library | Refused, or none broke out of the generated code |
+| Code of a dependency run by the build | A package installed for the browser alone, one taking a name of Xaendar, and what it depends on, each declaring a compiler extension | None ran, and the build names the ones the project installs |
 | XML attacks in XLIFF | External entities, entity expansion, 200,000 references | Entities refused, 0.3 s at most |
-| Escaping the folder | 13 hostile names to `xd generate`, 18 hostile routes to `xd prerender` | Nothing written outside |
+| A dangerous URL in a catalog | `javascript:`, `data:text/html` and other origins given to translated links, frames and images, and a key that is no message | The build fails |
+| Terminal escapes | Control characters in the languages, the keys and the texts of a catalog, and in the manifest of a library, quoted by `xd build` and `xd start` | Refused, or written as escapes |
+| A hostile project in the design tokens | 24 hostile files, most of them repeating what their reader looks for, and links to a device, a pipe, a file without end and one of 3 GB | Time and memory grow with the size only, and none of those the links lead to is read |
+| Escaping the folder | 15 hostile names to `xd generate`, 15 hostile routes to `xd prerender` | Nothing written outside |
 | Injecting shell commands | Separators, substitutions and extra options in `xd update <version>` | Refused before the shell |
+| A build that deletes the sources | 4 output folders of an application and 6 of a library that hold sources or other files | Refused, nothing deleted |
 | Attacking the dev server from another site | DNS rebinding, cross-origin reads, hijacking the reload WebSocket, on `xd start` and Storybook | Refused |
-| Reading private files of a build | 14 paths aimed at the server bundle, `package.json` and `.env` | Nothing exposed |
-| Secrets in the packages | The contents of the 24 npm packages, the whole Git history, a production bundle | None found |
+| Reaching a program of the machine through the dev server | 5 forged `Host` headers on a page asking its own site, and requests to the local port the pages are rendered through over HTTPS | No other program was asked, and that port answered 403 |
+| Reading private files of a build | 14 paths aimed at the server bundle, `package.json` and `.env`, the files sent to the browser, and what the first commit of a new project would publish | Nothing exposed |
+| A folder opened in the editor | Templates of a folder that was not opened, and a configuration, a compiler extension and a TypeScript another user left above the project | None of their code ran |
+| A hostile repository in the editor | Links to the folders above, tens of thousands of patterns of custom elements, a tag name of 240,000 characters, translations written as markdown | The editor answers, and shows the translations as text |
+| Secrets in the packages | The contents of the 25 npm packages, the whole Git history, a production bundle | None found, and no package runs a script when it is installed |
 | Tampered dependencies | Every lockfile | All from npmjs, with integrity hashes |
 
 ### Checked by reading the code only
 
-These look sound, but no attack was run: messages between the page and the devtools, the browser extension, the scope of the service worker, unknown component inputs, forged trusted values, and editor hovers.
+These look sound, but no attack was run: messages between the page and the devtools, the browser extension, the scope of the service worker, unknown component inputs, and forged trusted values.
 
 ## What did not hold, and was fixed
 
@@ -108,6 +118,9 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Medium | Visitors who never read their answer could fill the server's memory | They are closed within two minutes |
 | Medium | One visitor could fill the memory of the server of `xd new --ssr` | One answer at a time on each connection, read from the disk as it is sent |
 | Medium | A wrong `ssr.outDir` could make the build delete sources | Refused |
+| Medium | A wrong `outDir` of a library could make its build delete sources, or files outside the project | Refused |
+| Medium | The `sandbox` of an `<iframe>` written in a condition did not restrict the page already loading | The build refuses it |
+| Medium | A value could become the URL of an SVG animation or of a `<meta>` refresh whose parts were written in two conditions, or by a directive | The build refuses it |
 | Low | Clicks before the hydration could submit twice | Replayed one at a time, none on a disabled control |
 | Low | Going back after a logout could show a guarded page again, opened first or reached by navigating in the application | Sent with `no-store`, and loaded again when the browser kept it |
 | Low | A form with a field named like a DOM method could leave the page before the hydration | It is held as any other |
@@ -123,6 +136,8 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Low | The server kept rendering for visitors who had left | It stops at once |
 | Low | Control characters in a catalog reached the terminal | Refused or escaped |
 | Low | A hostile stylesheet could exhaust or stall the editor | Bounded, in linear time |
+| Low | A repository only opened in the editor could stall it, with its links or its patterns of custom elements | Bounded, in linear time |
+| Low | A hostile template could keep the compiler or the editor busy for minutes | In linear time |
 | Low | The editor skills could have run a stranger's npm package | They never download one |
 
 ## What we did not test
@@ -145,7 +160,7 @@ No framework can decide these for you:
 - **Custom headers.** `fetch` drops `Authorization` when an API redirects to another site, but not headers such as `X-Api-Key`.
 - **A script that got into an application usable offline.** A release repairs the files it wrote in the cache, unless it still runs in an open page and writes them again: a release with `remove: true` in the options of `pwa` ends it.
 - **Classes in user HTML.** The sanitizer keeps `class`: with utility CSS, user HTML could cover the page.
-- **Compiler extensions run code** during the build, as Vite plugins do: install them with the same care.
+- **Compiler extensions run code** during the build, as Vite plugins do, and in the editor for a folder you open. Only two kinds run: the ones of the `@xaendar/*` packages the project depends on, and the ones `compilerExtensions` of `xaendar.json` lists. Any other dependency declaring one is named in a warning, and left out: list it with the care you take to install a plugin.
 
 ## What keeps it true
 
@@ -161,7 +176,7 @@ npm run test:attacks
 ```
 
 - Each attack first checks that its way in is open, so that it cannot pass by attacking nothing. To check the suite itself we took 31 protections out of a copy of the packages and of the generated server: 29 made an attack get through, and without the other two a second protection still stopped it. Not every attack was checked this way.
-- It uses fewer random inputs than the rounds in the tables, to end in about three minutes. `--rounds` and `--seed` give it more, and others.
+- It uses fewer random inputs than the rounds in the tables, to end in a few minutes. `--rounds` and `--seed` give it more, and others.
 - A few attacks of the tables were run by hand only: Storybook's development server and the search for secrets in the Git history.
 
 It paid for itself at once: while we wrote it, it found a case the two rounds had missed. A visitor leaving within a few milliseconds, while the server still looked for the page among its files, had the page rendered for nobody. It is fixed, and the attack now leaves that way too.

@@ -8,12 +8,13 @@ pull request.
 - `server.mjs`, `browser.mjs` (Chromium), `tools.mjs` (compiler, CLI, development server, editor, packages): one function
   for each attack, by its name in `SECURITY.md`.
 - `app`: the pages attacked, copied over the application.
-- `lib`: the programs, the network, the API the pages ask, an application usable offline, the random numbers.
+- `lib`: the programs, the network, the API the pages ask, an application usable offline, the editor, what a program takes
+  of the machine, the random numbers.
 
 ```bash
 npm run build:projects                     # the packages, first and after each change of theirs
 (cd attacks && npm ci --ignore-scripts && npx playwright install chromium)   # the browser, once
-npm run test:attacks                       # every attack, in two or three minutes
+npm run test:attacks                       # every attack, in a few minutes
 node attacks/verify.mjs browser            # one group: server, browser or tools
 node attacks/verify.mjs --only=guard       # the attacks whose name holds a text
 node attacks/verify.mjs --seed=7 --rounds=20   # other random inputs, and twenty times as many
@@ -23,6 +24,9 @@ node attacks/verify.mjs --skip-build       # with the application of the run bef
 The random attacks start from a seed, written at the end of the run: the same seed gives the same inputs.
 
 The attacks stay on this machine: the browser reaches no other host.
+
+Only root can leave files of another user above a project: run by anyone else, the attack on the folder opened in the
+editor does not try them, and says so.
 
 ## Adding an attack
 
