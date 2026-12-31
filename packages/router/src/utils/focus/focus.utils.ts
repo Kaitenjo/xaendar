@@ -1,22 +1,4 @@
-/**
- * Gives the element holding the focus, through the open shadow roots (the walk of `deepActiveElement` of
- * `@xaendar/internals`, which the router does not depend on).
- *
- * @returns The element: the `body` for none, `null` in a document without one.
- */
-export function activeElement(): Element | null {
-  let active = document.activeElement;
-  try {
-    while (active?.shadowRoot?.activeElement) {
-      active = active.shadowRoot.activeElement;
-    }
-  } catch {
-    // happy-dom's `activeElement` of a shadow root the focus is not in throws, where the browser gives `null`, when the
-    // element holding the focus is in another shadow root: `active`, a host in a shadow root, holds it itself
-  }
-
-  return active;
-}
+import { deepActiveElement, membersOf } from '@xaendar/internals/dom';
 
 /**
  * Gives the focus to an element without scrolling to it, the navigation having scrolled the page: one that cannot
@@ -28,15 +10,16 @@ export function activeElement(): Element | null {
  */
 export function focusOn(target: Element | null | undefined, focusVisible?: boolean): void {
   if (target instanceof HTMLElement) {
-    if (target.tabIndex < 0 && !target.hasAttribute('tabindex')) {
-      target.setAttribute('tabindex', '-1');
+    const members = membersOf(target);
+    if (members.tabIndex < 0 && !members.hasAttribute('tabindex')) {
+      members.setAttribute('tabindex', '-1');
     }
 
-    target.focus({ preventScroll: true, focusVisible });
+    members.focus({ preventScroll: true, focusVisible });
     return;
   }
 
-  (activeElement() as Partial<HTMLElement> | null)?.blur?.();
+  (deepActiveElement() as Partial<HTMLElement> | null)?.blur?.();
 }
 
 /**
@@ -48,10 +31,11 @@ export function focusOn(target: Element | null | undefined, focusVisible?: boole
  * @param target - The element.
  */
 export function startFrom(target: Element): void {
-  const held = target instanceof HTMLElement && target.tabIndex < 0 && !target.hasAttribute('tabindex');
+  const members = membersOf(target);
+  const held = members instanceof HTMLElement && members.tabIndex < 0 && !members.hasAttribute('tabindex');
   focusOn(target, held ? false : undefined);
-  if (held && target.matches(':focus-visible')) {
-    target.blur();
+  if (held && members.matches(':focus-visible')) {
+    members.blur();
   }
 }
 
@@ -66,17 +50,18 @@ export function startFrom(target: Element): void {
  */
 export function autofocus(root: Document | ShadowRoot, preventScroll = false): boolean {
   for (const element of root.querySelectorAll<HTMLElement>('*')) {
-    if (element.hasAttribute('autofocus')) {
-      const left = activeElement();
-      element.focus({ preventScroll });
-      const active = activeElement();
+    const members = membersOf(element);
+    if (members.hasAttribute('autofocus')) {
+      const left = deepActiveElement();
+      members.focus({ preventScroll });
+      const active = deepActiveElement();
       // the host of a shadow root may give it to an element inside
       if (active === element || active !== left) {
         return true;
       }
     }
 
-    if (element.shadowRoot && autofocus(element.shadowRoot, preventScroll)) {
+    if (members.shadowRoot && autofocus(members.shadowRoot, preventScroll)) {
       return true;
     }
   }

@@ -80,6 +80,7 @@ beforeAll(() => {
           '@xaendar/router-directives': ['./stubs/router-directives.ts'],
           '@xaendar/router': [`${REPOSITORY}/packages/router/src/public-api.ts`],
           '@xaendar/di': [`${REPOSITORY}/packages/di/src/public-api.ts`],
+          '@xaendar/internals/dom': [`${REPOSITORY}/packages/internals/src/dom/index.ts`],
           '@xaendar/types': [`${REPOSITORY}/packages/types/src/public-api.ts`]
         }
       },

@@ -127,6 +127,23 @@ describe('Router scroll and announcements', () => {
     expect(navigation.scrolls).toEqual([`${ORIGIN}/#bio`, `${ORIGIN}/users/1#top%20section`]);
   });
 
+  it('goes to a form with fields named as its members, and past it, which the browser gives in place of them', async () => {
+    const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
+    const router = await start();
+    const form = document.createElement('form');
+    form.id = 'filters';
+    for (const name of ['matches', 'scrollIntoView', 'focus', 'hasAttribute', 'shadowRoot']) {
+      Object.defineProperty(form, name, { configurable: true, value: form.appendChild(document.createElement('input')) });
+    }
+
+    document.body.append(form);
+    const deep = deepTarget('bio');
+    expect(await router.navigate('#filters')).toBe('done');
+    expect(document.activeElement).toBe(form);
+    expect(await router.navigate('#bio')).toBe('done');
+    expect(scrollIntoView.mock.contexts).toEqual([form, deep]);
+  });
+
   it('goes to the fragment shown again, for a link and `navigate`, adding no entry', async () => {
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     const router = await start('/users/1');

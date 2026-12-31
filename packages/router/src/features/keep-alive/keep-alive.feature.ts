@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import { DROP, type KeepingOutlet, type Router, SWAP, SWEEP } from '../../models/router/router.model';
 import type { RouteMatch } from '../../types/route-match.type';
@@ -89,8 +90,9 @@ function paramsKey({ records, levels }: RouteMatch, record: RouteRecord): string
 function walk(root: ParentNode, visit: (element: Element) => void): void {
   for (const element of root.querySelectorAll('*')) {
     visit(element);
-    if (element.shadowRoot) {
-      walk(element.shadowRoot, visit);
+    const { shadowRoot } = membersOf(element);
+    if (shadowRoot) {
+      walk(shadowRoot, visit);
     }
   }
 }

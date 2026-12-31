@@ -25,7 +25,9 @@
     "install": "npm install @xaendar/router @xaendar/di @xaendar/signals",
     "compilerExtension": "./dist/compiler.js"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@xaendar/internals": "1.5.2"
+  },
   "peerDependencies": {
     "@xaendar/compiler": "1.5.2",
     "@xaendar/di": "1.5.2",

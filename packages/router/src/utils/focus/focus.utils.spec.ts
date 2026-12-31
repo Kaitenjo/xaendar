@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { deepActiveElement } from '@xaendar/internals/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { activeElement, autofocus, focusOn, startFrom } from './focus.utils';
+import { autofocus, focusOn, startFrom } from './focus.utils';
 
 /**
  * Appends a host whose open shadow root holds an element.
@@ -14,19 +15,37 @@ function hostOf(element: Element): HTMLElement {
   return host;
 }
 
+/**
+ * Appends a form with fields of the names given, each one in place of the member of the form as in a browser: happy-dom
+ * keeps the members.
+ *
+ * @param names - The names of the fields.
+ * @returns The form.
+ */
+function withFields(...names: string[]): HTMLFormElement {
+  const form = document.body.appendChild(document.createElement('form'));
+  for (const name of names) {
+    const field = form.appendChild(document.createElement('input'));
+    field.name = name;
+    Object.defineProperty(form, name, { configurable: true, value: field });
+  }
+
+  return form;
+}
+
 afterEach(() => document.body.replaceChildren());
 
 describe('focusOn()', () => {
-  it('gives the focus to an element, made focusable when it is not, found by activeElement() in its shadow root', () => {
+  it('gives the focus to an element, made focusable when it is not, in a shadow root too', () => {
     const heading = document.createElement('h2');
     hostOf(heading);
     focusOn(heading);
-    expect(activeElement()).toBe(heading);
+    expect(deepActiveElement()).toBe(heading);
     expect(heading.getAttribute('tabindex')).toBe('-1');
 
     const button = document.body.appendChild(document.createElement('button'));
     focusOn(button);
-    expect(activeElement()).toBe(button);
+    expect(deepActiveElement()).toBe(button);
     expect(button.hasAttribute('tabindex')).toBe(false);
   });
 
@@ -35,7 +54,7 @@ describe('focusOn()', () => {
     for (const target of [null, undefined, document.createElementNS('http://www.w3.org/2000/svg', 'svg')]) {
       button.focus();
       focusOn(target);
-      expect(activeElement()).toBe(document.body);
+      expect(deepActiveElement()).toBe(document.body);
     }
   });
 });
@@ -52,7 +71,7 @@ describe('startFrom()', () => {
       const focus = vi.spyOn(target, 'focus');
       startFrom(target);
       expect(focus.mock.calls).toEqual([[{ preventScroll: true, focusVisible }]]);
-      expect(activeElement()).toBe(target);
+      expect(deepActiveElement()).toBe(target);
     }
   });
 
@@ -64,7 +83,22 @@ describe('startFrom()', () => {
     heading.addEventListener('focus', focused);
     startFrom(heading);
     expect(focused).toHaveBeenCalledOnce();
-    expect(activeElement()).toBe(document.body);
+    expect(deepActiveElement()).toBe(document.body);
+  });
+});
+
+describe('a form with fields named as its members', () => {
+  it('takes the focus, and lets Tab go on from it', () => {
+    // happy-dom shows the ring on it: startFrom() takes the focus away
+    for (const [give, active] of [[focusOn, 'form'], [startFrom, 'body']] as const) {
+      const form = withFields('hasAttribute', 'setAttribute', 'focus', 'matches', 'tabIndex');
+      const focused = vi.fn();
+      form.addEventListener('focus', focused);
+      give(form);
+      expect(focused).toHaveBeenCalledOnce();
+      expect(deepActiveElement()!.localName).toBe(active);
+      expect(form.getAttribute('tabindex')).toBe('-1');
+    }
   });
 });
 
@@ -78,10 +112,10 @@ describe('autofocus()', () => {
     hostOf(hostOf(inner));
     document.body.append(field);
     expect(autofocus(document)).toBe(true);
-    expect(activeElement()).toBe(inner);
+    expect(deepActiveElement()).toBe(inner);
     // the one holding it already
     expect(autofocus(document)).toBe(true);
-    expect(activeElement()).toBe(inner);
+    expect(deepActiveElement()).toBe(inner);
   });
 
   it('skips the elements that do not take it, as in a closed dialog', () => {
@@ -95,7 +129,7 @@ describe('autofocus()', () => {
     expect(autofocus(document)).toBe(false);
     document.body.append(field);
     expect(autofocus(document)).toBe(true);
-    expect(activeElement()).toBe(field);
+    expect(deepActiveElement()).toBe(field);
   });
 
   it('takes a host giving the focus to an element of its shadow root', () => {
@@ -104,6 +138,14 @@ describe('autofocus()', () => {
     host.setAttribute('autofocus', '');
     host.focus = () => input.focus();
     expect(autofocus(document)).toBe(true);
-    expect(activeElement()).toBe(input);
+    expect(deepActiveElement()).toBe(input);
+  });
+
+  it('looks past the forms, one with fields named as what it reads too, which the browser gives in place of its members', () => {
+    const form = withFields('hasAttribute', 'shadowRoot');
+    const input = form.appendChild(document.createElement('input'));
+    input.setAttribute('autofocus', '');
+    expect(autofocus(document)).toBe(true);
+    expect(deepActiveElement()).toBe(input);
   });
 });

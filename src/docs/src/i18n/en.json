@@ -2796,7 +2796,7 @@
       "router": {
         "eyebrow": "Patterns",
         "title": "Router",
-        "lead": "The package <code>@xaendar/router</code> routes an application on real paths, with the Navigation API of the browser. It works with any web component: it depends on <a href=\"/en/dependency-injection/overview\"><code>@xaendar/di</code></a> only, and its state is made of the global <code>Signal</code> that <code>loadSignals()</code> installs. Three pieces:",
+        "lead": "The package <code>@xaendar/router</code> routes an application on real paths, with the Navigation API of the browser. It works with any web component: it needs nothing but <a href=\"/en/dependency-injection/overview\"><code>@xaendar/di</code></a>, and its state is made of the global <code>Signal</code> that <code>loadSignals()</code> installs. Three pieces:",
         "leadLi1": "the routes, plain data typed by <a href=\"/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>: a path, a component or a lazy <code>load</code>, nested routes, guards and redirects;",
         "leadLi2": "the <a href=\"/en/reference/api/router/Router\"><code>Router</code></a>, given to the root by <code>provideRouter</code>: the URL as signals (<code>params()</code>, <code>query()</code>, <code>data()</code>…), <code>navigate()</code>, <code>href()</code> and <code>isActive()</code>;",
         "leadLi3": "<a href=\"/en/reference/api/router/RouterOutlet\"><code>&lt;xd-router-outlet&gt;</code></a>, a plain custom element showing the page of the route of its depth.",

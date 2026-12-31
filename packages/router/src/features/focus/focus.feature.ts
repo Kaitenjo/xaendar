@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { INITIAL_STATE, NOTHING, type Router } from '../../models/router/router.model';
 import { autofocus, focusOn } from '../../utils/focus/focus.utils';
 import type { RouterFeature } from '../../types/router-feature.type';
@@ -66,7 +67,8 @@ function findDeep(root: Document | ShadowRoot, selector: string): Element | null
   }
 
   for (const element of root.querySelectorAll('*')) {
-    const inner = element.shadowRoot && findDeep(element.shadowRoot, selector);
+    const { shadowRoot } = membersOf(element);
+    const inner = shadowRoot && findDeep(shadowRoot, selector);
     if (inner) {
       return inner;
     }

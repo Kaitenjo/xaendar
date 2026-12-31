@@ -1,4 +1,5 @@
 import { inject } from '@xaendar/di';
+import { deepActiveElement, membersOf } from '@xaendar/internals/dom';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
 import type { Getter } from '../../types/getter.type';
@@ -17,7 +18,7 @@ import type { Untracked } from '../../types/untracked.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
-import { activeElement, autofocus, focusOn, startFrom } from '../../utils/focus/focus.utils';
+import { autofocus, focusOn, startFrom } from '../../utils/focus/focus.utils';
 import { DOT_SEGMENT, encodePath, matchRoutes, pathUnder } from '../../utils/match/match.utils';
 import { rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
@@ -688,7 +689,8 @@ function findById(root: Document | ShadowRoot, id: string): Element | null {
   }
 
   for (const element of root.querySelectorAll('*')) {
-    const inner = element.shadowRoot && findById(element.shadowRoot, id);
+    const { shadowRoot } = membersOf(element);
+    const inner = shadowRoot && findById(shadowRoot, id);
     if (inner) {
       return inner;
     }
@@ -717,9 +719,10 @@ function restoresScroll({ navigationType }: NavigateEvent): boolean {
  * @param left - The element holding the focus before the browser was asked.
  */
 function goTo(target: Element, left: Element | null): void {
-  target.scrollIntoView();
+  const members = membersOf(target);
+  members.scrollIntoView();
   // an element that cannot take the focus takes it away from the link followed, Tab going on from the element
-  if (!target.matches(':target') || (left !== document.body && activeElement() === left)) {
+  if (!members.matches(':target') || (left !== document.body && deepActiveElement() === left)) {
     focusOn(target);
   }
 }
@@ -1195,9 +1198,9 @@ export class Router {
         if (target) {
           this._anchor = undefined;
           if (!scrollY) {
-            target.scrollIntoView();
+            membersOf(target).scrollIntoView();
             // until the document is loaded the browser goes there itself, but in a shadow root
-            if (activeElement() === document.body && (document.readyState === 'complete' || target.getRootNode() !== document)) {
+            if (deepActiveElement() === document.body && (document.readyState === 'complete' || membersOf(target).getRootNode() !== document)) {
               startFrom(target);
             }
           }
@@ -1965,9 +1968,9 @@ export class Router {
       // the reset of the browser would take the focus back from the element of the fragment
       focusReset: stays || unshown || toFragment ? 'manual' : undefined,
       handler: () => Signal.subtle.untrack(async () => {
-        const left = activeElement();
+        const left = deepActiveElement();
         if (await this._show(event, url, commit, keepScroll) && !stays && !(unshown && this._state.get().match === NOTHING.match)) {
-          const active = activeElement();
+          const active = deepActiveElement();
           if ((!active || active === left || active === document.body) && !autofocus(document, keepsScroll) && (unshown || toFragment)) {
             focusOn(null);
           }
@@ -2049,7 +2052,7 @@ export class Router {
     let target: Element | null = null;
     if (!keepScroll) {
       target = url.hash.length > 1 && !restoresScroll(event) ? findById(document, decodeFragment(url.hash.slice(1))) : null;
-      const left = activeElement();
+      const left = deepActiveElement();
       event.scroll();
       if (target) {
         goTo(target, left);
