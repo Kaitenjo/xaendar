@@ -729,7 +729,8 @@ function toSelectorCompletion(metadata: DeclarationSummary): string {
 /**
  * Proposes what a module exports where a symbol is being written between the braces of an `@import` statement, the
  * ones the statement already imports excluded: its components and directives first, with their selector, then its
- * other exports (functions, constants, enums, classes, types), the default one as `default as …`.
+ * other exports (functions, constants, enums, classes, types), the default one as `default as …`. The names starting
+ * with `_` of the packages of Xaendar are left out: only the compiled templates use them.
  *
  * @param templatePath - The path of the template.
  * @param source - The current source of the template.
@@ -761,7 +762,8 @@ export async function getTemplateImportCompletions(templatePath: string, source:
   if (exported?.length) {
     for (let i = 0; i < exported.length; i++) {
       const { name, kind } = exported[i];
-      if (!proposed.has(name)) {
+      const internal = name.startsWith('_') && path.startsWith('@xaendar/');
+      if (!internal && !proposed.has(name)) {
         // The default export needs a name to be imported as
         completions.push(name === 'default'
           ? { name, kind, sortText: '1', replacementSpan: span, snippet: 'default as $1' }

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core"
+  ],
+  "en": "The completions between the braces of an `@import` from a package of Xaendar propose its public names alone, no longer the ones starting with `_` that only the compiled templates use.",
+  "it": "I completamenti tra le graffe di un `@import` da un pacchetto di Xaendar propongono solo i suoi nomi pubblici, non più quelli che iniziano con `_`, usati solo dai template compilati."
+}

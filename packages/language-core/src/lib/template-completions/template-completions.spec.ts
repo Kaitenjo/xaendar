@@ -706,6 +706,18 @@ describe('getTemplateImportCompletions', () => {
     expect(await completionsOf('@import { formatPrice, | } from \'@acme/format\';')).toEqual(['CURRENCY:const:undefined@23-23']);
   });
 
+  it('leaves out the names the compiled templates alone use of the packages of Xaendar, not the ones of others', async () => {
+    const lib = createFixtureProject();
+    const lines = 'export const _internal: number;\nexport const shared: number;\n';
+    lib.write('stubs/core.ts', lines.replaceAll(': number', ' = 1'));
+    lib.write('src/utils.ts', lines.replaceAll(': number', ' = 1'));
+    const namesOf = async (path: string) => (await getTemplateImportCompletions(lib.path('src/app.html'), `@import {  } from '${path}';`, 10))?.map(({ name }) => name);
+
+    expect(await namesOf('@xaendar/core')).toEqual(['shared']);
+    expect(await namesOf('./utils')).toEqual(['_internal', 'shared']);
+    lib.dispose();
+  });
+
   it('proposes the exports of a module whose metadata cannot be extracted as they are, the analysis telling the error of the class', async () => {
     project.write('src/clash.ts', [
       'import { InputSignal, Property, WebComponent } from \'@xaendar/core\';',
