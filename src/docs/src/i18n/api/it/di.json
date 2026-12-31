@@ -236,7 +236,7 @@
     "usage": {
       "using": {
         "title": "Con using",
-        "body": "<p>Un injector è rilasciabile: dichiarato con <code>using</code>, viene rilasciato alla fine del suo blocco.</p>"
+        "body": "<p>Un injector è rilasciabile: dichiarato con <code>using</code>, viene rilasciato alla fine del suo blocco, come in questo test. Nel codice del browser chiama invece <code>[Symbol.dispose]()</code>: <code>using</code> ha bisogno di <code>Symbol.dispose</code>, che Firefox ha dalla 141 e Safari dalla 27.3.</p>"
       }
     }
   },

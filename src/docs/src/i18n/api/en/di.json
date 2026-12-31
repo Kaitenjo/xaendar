@@ -236,7 +236,7 @@
     "usage": {
       "using": {
         "title": "With using",
-        "body": "<p>An injector is disposable: declared with <code>using</code>, it is disposed of at the end of its block.</p>"
+        "body": "<p>An injector is disposable: declared with <code>using</code>, it is disposed of at the end of its block, as in this test. In the code of the browser call <code>[Symbol.dispose]()</code> instead: <code>using</code> needs <code>Symbol.dispose</code>, which Firefox has from 141 and Safari from 27.3.</p>"
       }
     }
   },
