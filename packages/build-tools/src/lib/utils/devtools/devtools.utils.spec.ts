@@ -53,6 +53,10 @@ export function read() { const local = signal(2); return { local }; }
     expect(generateSignalNames('/src/state/cart.service.ts', code)).toBe('\n;globalThis.__XAENDAR_DEVTOOLS__?.names("cart.service", { count, user });');
   });
 
+  it.each(['signal([]) as Signal<string[]>', 'signal(0) satisfies Signal<number>', 'signal(0)!', '(signal(0))', '<Signal<number>>signal(0)', '((signal([]) as unknown) as Signal<string[]>)!'])('names a constant set to %s', value => {
+    expect(generateSignalNames('/src/state.ts', `export const items = ${value};`)).toBe('\n;globalThis.__XAENDAR_DEVTOOLS__?.names("state", { items });');
+  });
+
   it('adds nothing to a module declaring none, to the ones of a package and to what is no script', () => {
     const code = 'const count = signal(0);';
     expect(generateSignalNames('/src/state.ts', 'const limit = 3;')).toBe('');

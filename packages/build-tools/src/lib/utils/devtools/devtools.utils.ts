@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, resolve, sep } from 'node:path';
-import { createSourceFile, isCallExpression, isIdentifier, isVariableStatement, NodeFlags, ScriptKind, ScriptTarget } from 'typescript';
+import { createSourceFile, type Expression, isAsExpression, isCallExpression, isIdentifier, isNonNullExpression, isParenthesizedExpression, isSatisfiesExpression, isTypeAssertionExpression, isVariableStatement, NodeFlags, ScriptKind, ScriptTarget } from 'typescript';
 import type { Connect, ViteDevServer } from 'vite';
 import { DEVTOOLS_PACKAGE, DEVTOOLS_PANEL_PATH } from '../../costants/devtools-module';
 
@@ -87,9 +87,24 @@ export function generateSignalNames(id: string, code: string): string {
     .filter(isVariableStatement)
     .filter(({ declarationList }) => declarationList.flags & NodeFlags.Const)
     .flatMap(({ declarationList }) => declarationList.declarations)
-    .flatMap(({ name, initializer }) => isIdentifier(name) && initializer && isCallExpression(initializer) ? [name.text] : []);
+    .flatMap(({ name, initializer }) => isIdentifier(name) && initializer && isCall(initializer) ? [name.text] : []);
   const module = id.slice(id.lastIndexOf('/') + 1).replace(/\.\w+$/, '');
   return names.length ? `\n;globalThis.__XAENDAR_DEVTOOLS__?.names(${JSON.stringify(module)}, { ${names.join(', ')} });` : '';
+}
+
+/**
+ * Tells whether an expression is a call, for the runtime: the parentheses and what only TypeScript reads (`as`, `satisfies`,
+ * `!`, `<T>`) change nothing there.
+ *
+ * @param expression - The expression.
+ * @returns `true` when it is.
+ */
+function isCall(expression: Expression): boolean {
+  while (isParenthesizedExpression(expression) || isAsExpression(expression) || isSatisfiesExpression(expression) || isNonNullExpression(expression) || isTypeAssertionExpression(expression)) {
+    expression = expression.expression;
+  }
+
+  return isCallExpression(expression);
 }
 
 /**
