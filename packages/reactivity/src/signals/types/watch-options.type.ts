@@ -17,8 +17,8 @@ export type WatchOptions<Value, Immediate extends boolean = boolean> = {
    */
   readonly immediate?: Immediate;
   /**
-   * Tells whether a value is the previous one, so that the callback does not run. Defaults to `Object.is`, on each value
-   * when several sources are watched.
+   * Tells whether a value is the previous one, given first as the `equals` of a signal gives it, so that the callback does
+   * not run. Defaults to `Object.is`, on each value when several sources are watched.
    */
-  readonly equals?: (value: Value, previous: Value) => boolean;
+  readonly equals?: (previous: Value, value: Value) => boolean;
 };

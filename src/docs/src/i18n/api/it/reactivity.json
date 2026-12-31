@@ -141,7 +141,7 @@
       "callback": "<p>Una <a href=\"/it/reference/api/reactivity/WatchCallback\"><code>WatchCallback</code></a>: riceve il valore, il precedente e <code>onCleanup</code>.</p>",
       "owner": "<p>Il componente o la direttiva a cui appartiene (<code>this</code>).</p>",
       "immediate": "<p>Chiama la callback anche con il primo valore, con il precedente <code>undefined</code>. <code>false</code> per impostazione predefinita.</p>",
-      "equals": "<p>Dice se un valore è quello precedente. Per impostazione predefinita <code>Object.is</code>, su ogni valore di un array di sorgenti.</p>"
+      "equals": "<p>Dice se un valore, il secondo argomento, è quello precedente, il primo. Per impostazione predefinita <code>Object.is</code>, su ogni valore di un array di sorgenti.</p>"
     },
     "usage": {
       "cleanup": {
@@ -363,7 +363,7 @@
     "members": {
       "owner": "<p>Il componente o la direttiva a cui appartiene (<code>this</code>).</p>",
       "immediate": "<p>Chiama la callback anche con il primo valore, con il precedente <code>undefined</code>. <code>false</code> per impostazione predefinita.</p>",
-      "equals": "<p>Dice se un valore è quello precedente. Per impostazione predefinita <code>Object.is</code>, su ogni valore di un array di sorgenti.</p>"
+      "equals": "<p>Dice se un valore, il secondo argomento, è quello precedente, il primo. Per impostazione predefinita <code>Object.is</code>, su ogni valore di un array di sorgenti.</p>"
     }
   },
   "WatchedValues": {

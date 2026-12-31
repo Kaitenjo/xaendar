@@ -80,7 +80,7 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
   const run = (): void => {
     const value = read();
     const called = untracked(() => {
-      if (started ? equals(value, previous) : !options?.immediate) {
+      if (started ? equals(previous, value) : !options?.immediate) {
         // The first value only starts the watch
         previous = started ? previous : value;
         started = true;
@@ -124,10 +124,10 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
 /**
  * Tells whether two arrays hold the same values, by `Object.is`.
  *
- * @param values - The values.
- * @param previous - The previous ones, as many.
+ * @param previous - The previous values.
+ * @param values - The values, as many.
  * @returns `true` when they do.
  */
-function sameValues(values: readonly unknown[], previous: readonly unknown[]): boolean {
-  return values.every((value, index) => Object.is(value, previous[index]));
+function sameValues(previous: readonly unknown[], values: readonly unknown[]): boolean {
+  return values.every((value, index) => Object.is(previous[index], value));
 }

@@ -141,7 +141,7 @@
       "callback": "<p>A <a href=\"/en/reference/api/reactivity/WatchCallback\"><code>WatchCallback</code></a>: it receives the value, the previous one and <code>onCleanup</code>.</p>",
       "owner": "<p>The component or the directive it belongs to (<code>this</code>).</p>",
       "immediate": "<p>Calls the callback with the first value too, the previous one being <code>undefined</code>. <code>false</code> by default.</p>",
-      "equals": "<p>Tells whether a value is the previous one. <code>Object.is</code> by default, on each value of an array of sources.</p>"
+      "equals": "<p>Tells whether a value, the second argument, is the previous one, the first. <code>Object.is</code> by default, on each value of an array of sources.</p>"
     },
     "usage": {
       "cleanup": {
@@ -363,7 +363,7 @@
     "members": {
       "owner": "<p>The component or the directive it belongs to (<code>this</code>).</p>",
       "immediate": "<p>Calls the callback with the first value too, the previous one being <code>undefined</code>. <code>false</code> by default.</p>",
-      "equals": "<p>Tells whether a value is the previous one. <code>Object.is</code> by default, on each value of an array of sources.</p>"
+      "equals": "<p>Tells whether a value, the second argument, is the previous one, the first. <code>Object.is</code> by default, on each value of an array of sources.</p>"
     }
   },
   "WatchedValues": {

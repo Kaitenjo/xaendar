@@ -46,12 +46,22 @@ describe('watch', () => {
   it('does not run for a value equal to the previous one', async () => {
     const size = signal({ width: 1 });
     const seen: number[] = [];
-    const stop = watch(size, ({ width }, previous) => void seen.push(width, previous.width), { equals: (value, previous) => value.width === previous.width });
+    const stop = watch(size, ({ width }, previous) => void seen.push(width, previous.width), { equals: (previous, value) => value.width === previous.width });
     size.set({ width: 1 });
     await settled();
     size.set({ width: 2 });
     await settled();
     expect(seen).toEqual([2, 1]);
+    stop();
+  });
+
+  it('gives equals the previous value first, as a signal does', async () => {
+    const count = signal(1);
+    const equals = vi.fn(() => false);
+    const stop = watch(count, vi.fn(), { equals });
+    count.set(2);
+    await settled();
+    expect(equals.mock.calls).toEqual([[1, 2]]);
     stop();
   });
 

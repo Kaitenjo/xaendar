@@ -224,7 +224,7 @@ function watch<const Sources extends readonly (() => unknown)[], Immediate exten
         {
           name: 'equals',
           group: 'options',
-          signature: 'readonly equals?: (value: Value, previous: Value) => boolean'
+          signature: 'readonly equals?: (previous: Value, value: Value) => boolean'
         }
       ],
       usage: [
@@ -692,7 +692,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
       signature: `type WatchOptions<Value, Immediate extends boolean = boolean> = {
   readonly owner?: EffectOwner;
   readonly immediate?: Immediate;
-  readonly equals?: (value: Value, previous: Value) => boolean;
+  readonly equals?: (previous: Value, value: Value) => boolean;
 }`,
       members: [
         {
@@ -708,7 +708,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
         {
           name: 'equals',
           group: 'properties',
-          signature: 'readonly equals?: (value: Value, previous: Value) => boolean'
+          signature: 'readonly equals?: (previous: Value, value: Value) => boolean'
         }
       ],
       guides: ['signals/utilities']
