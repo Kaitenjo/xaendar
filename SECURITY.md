@@ -8,7 +8,7 @@ Xaendar takes security as a property to be attacked, not to be declared. Before 
 
 ## Reporting a vulnerability
 
-Report it privately with [GitHub's form](https://github.com/Kaitenjo/xaendar/security/advisories/new), never in a public issue: only the maintainers read it, and the fix is prepared there before anything is published. Say which package and version it is in, how to reproduce it, and what an attacker gets from it. The fix goes into the next release.
+Report it privately with [GitHub's form](https://github.com/Kaitenjo/xaendar/security/advisories/new), never in a public issue: only the maintainers read it, and the fix is prepared there before anything is published. Say which package and version it is in, how to reproduce it, and what an attacker gets from it. The fix goes into the next release. Only the last release receives fixes: none is published for an older version.
 
 ## What we hold ourselves to
 
@@ -47,15 +47,23 @@ Run against the `server.ts` that `xd new --ssr` generates.
 | Attack | How | Result |
 | --- | --- | --- |
 | Open redirects and header injection | 35 variants over the two rounds: `//`, `/\`, encoded slashes, line breaks, `javascript:` | None left the site, no header was injected |
-| Bypassing a guard | 12 shapes of a protected URL | None reached the page |
+| Bypassing a guard | 20 shapes of a protected URL, a nested route whose parameter has the name of the guarded one, a nested guard that fails | None reached the page, or had its data loaded |
 | Reading files | Encoded `../`, `%5c`, null bytes and `__proto__` on the static files | Nothing exposed |
-| Mixing two users | 600 interleaved requests with different cookies | Each received its own data only |
+| Mixing two users | 600 interleaved requests with different cookies, 200 in four languages | Each received its own data only, in its own language |
+| Failing pages and the cookies of others | 48 visitors at once, 36 with a session the API renews, 36 whose page fails or runs out of time | Each received its own cookies only, in an answer no cache keeps |
+| Personal pages kept by a cache | 16 pages of routes a shared cache may keep, asked with a session: guards, preloads, layouts, streamed parts, cookies written, the headers of a CDN and of nginx | Those showing something of the visitor are sent with `no-store`, the others hold nothing of them |
+| Data written for the browser | Answers that depend on the cookies, on a token of the server or on another visitor, in pages opened from another site or prerendered | None is written among the data of the page |
 | Stealing cookies through an API | An API redirecting to another site | `Cookie` and `Authorization` do not follow |
+| Requests a page makes the server send | Addresses that look like the ones of the site, `..` in the path of an API, an API whose requests come back to the server, failures | None reached another address, and the page does not tell where the API is |
 | Forged `Host` header | On a site with `ssr.origin` set | It changes neither the canonical URL nor the server's own requests |
 | Request smuggling and malformed requests | 19 raw requests: conflicting lengths, `CONNECT`, bad URLs | The server stayed up |
 | Exhausting the server | 12,000 different URLs, 2,500 pages kept waiting, 1,120 streams cut half-way | Memory stayed flat, waiting pages ended at their 10 s limit |
-| Slow patterns | Sanitizer, URLs, languages and styles on up to 320,000 repeated tokens | Time grows with the size only |
-| Errors on purpose | Exceptions in effects and timers, components nested without end | At most a 500 for that page |
+| Flooding a connection | Up to 1,000 requests on one connection with nobody reading the answers, 20 slow readers of a file of 100 MB, 400 connections cut | One answer at a time, as fast as it is read, with less than 90 MB held; a connection with more than 100 waiting is closed, and no file stayed open |
+| Pages that leave something behind | 6,000 pages with a timer, an effect or a wait that outlives them | Memory stayed flat |
+| Slow patterns | Sanitizer, URLs, languages and styles on up to 320,000 repeated tokens, links keeping 3,200 parameters | Time grows with the size only |
+| Errors on purpose | Exceptions in effects and timers, components nested without end, 1,500 waiting one in another, data 20,000 levels deep | At most a 500 for that page |
+| Forging the console of the server | Line breaks, terminal escapes and formats in the URL of a request, formats in the path of a page that fails | No line was forged, and each error kept its text |
+| HTML written by the server | 23 documents of a user in 12 kinds of element, parsed by Chromium, and 5 texts in 9 attributes: classes, parts, links, frames and images | Nothing left its element or its attribute, and no `data:` page can be opened |
 
 ### In the compiler, the CLI and the publishing
 
@@ -82,7 +90,8 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 
 | Severity | Weakness | Now |
 | --- | --- | --- |
-| High | A request nobody awaited could stop the rendering server | The error is reported and the server goes on |
+| High | A request nobody awaited could stop the rendering server | The error is reported and the server goes on, also when the page ends while it reads the body of an answer |
+| High | An error thrown in a timer or in the listener of an event could stop the server of `xd new --ssr` | The error is reported and the server goes on |
 | High, development only | The dev server could read files outside the project | Only the templates and styles of its components |
 | Medium | Opening a template could run code named by a folder that was not opened | Only the folders opened may run extensions |
 | Medium | A translation could give a link a dangerous URL | The build fails |
@@ -90,11 +99,14 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Medium | Links could leave the site when the page's own path started with `//` | They stay on the site |
 | Medium | A guard was not asked again when only a route parameter changed | It is asked again |
 | Medium | Visitors who never read their answer could fill the server's memory | They are closed within two minutes |
+| Medium | One visitor could fill the memory of the server of `xd new --ssr` | One answer at a time on each connection, read from the disk as it is sent |
 | Medium | A wrong `ssr.outDir` could make the build delete sources | Refused |
 | Low | Clicks before the hydration could submit twice | Replayed one at a time, none on a disabled control |
 | Low | Going back after a logout could show a guarded page again | Sent with `no-store` |
 | Low | A form with a field named like a DOM method could leave the page before the hydration | It is held as any other |
 | Low | A link in user HTML could give the page it opens control over the tab | `noopener` is enforced |
+| Low | HTML from a user could leave its element in a page rendered on the server | The tags that would leave it are removed |
+| Low | A component waiting for an element the server never defines, or creating an effect late, stayed in the server's memory | Forgotten once the page is sent |
 | Low | The sanitizer missed one spelling of the backslash | Recognized |
 | Low | The server kept rendering for visitors who had left | It stops at once |
 | Low | Control characters in a catalog reached the terminal | Refused or escaped |
@@ -115,7 +127,7 @@ No framework can decide these for you:
 
 - **Authorization belongs to the server.** A guard in the browser decides what is shown, not who may read the data.
 - **Cross-site request forgery.** There is no built-in token. JSON bodies make browsers ask first, but an API using cookies needs `SameSite` and a token of its own.
-- **Values in API paths.** Route parameters are decoded: pass them through `encodeURIComponent()`.
+- **Values in API paths.** The parameters of a route and of the query are decoded, and written by whoever made the link: pass them, as any text from a user, through `pathSegment()` of `@xaendar/http`. `encodeURIComponent()` alone leaves `..` as it is, and the URL then leads to another address of the API.
 - **What you declare trusted.** `trustHtml()` and its siblings turn the checks off for that value.
 - **The locale on the server.** Without the locale of the page, `setLocale()` changes the one of every request being rendered: give each page its own.
 - **Error messages.** The message of a failed `resource` with a key is sent to the page: keep internal details out of it.
@@ -144,10 +156,10 @@ It paid for itself at once: while we wrote it, it found a case the two rounds ha
 
 **The tests of the packages**: more than 13,000, with every line and branch covered, including the ones written for the weaknesses above. Some places to start from:
 
-- URLs and HTML: [`url-sanitizer`](packages/directives/src/utils/url-sanitizer/url-sanitizer.utils.spec.ts), [`html-sanitizer`](packages/directives/src/utils/html-sanitizer/html-sanitizer.utils.spec.ts), [`security`](packages/core/src/utils/security/security.util.spec.ts)
+- URLs and HTML: [`url-sanitizer`](packages/directives/src/utils/url-sanitizer/url-sanitizer.utils.spec.ts), [`html-sanitizer`](packages/directives/src/utils/html-sanitizer/html-sanitizer.utils.spec.ts), [`security`](packages/internals/src/utils/security/security.util.spec.ts)
 - Escaping on the server: [`escape`](packages/ssr/src/utils/escape/escape.util.spec.ts)
 - Guards and responses: [`router.guards`](packages/router/src/models/router/router.guards.spec.ts), [`router.server`](packages/router/src/models/router/router.server.spec.ts)
-- The generated server: [`server-ts`](packages/cli/src/commands/new/templates/server-ts/server-ts.spec.ts)
+- The generated server: [`server-ts`](packages/cli/src/commands/new/templates/server-ts/server-ts.spec.ts), [`request-handler`](packages/common/src/node/request-handler/request-handler.util.spec.ts)
 - The dev server and the editor: [`load`](packages/build-tools/src/lib/plugin/load/load.spec.ts), [`project-extensions`](packages/language-server/src/lib/project-extensions/project-extensions.spec.ts)
 
 ```bash
