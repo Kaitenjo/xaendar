@@ -43,6 +43,13 @@ const KEY_CONTROLS = 'a[href],button,input,select,textarea,summary';
 const WAITING_EVENTS: readonly string[] = /* @__PURE__ */ _RECORDED_EVENTS.concat('toggle', 'close');
 
 /**
+ * The events of {@link WAITING_EVENTS} that may never leave the shadow root they happen in: the ones that are not
+ * `composed`, and the ones of the focus, which stop there when it moves between two elements of that root. The others
+ * of the user reach the content from the outside, before the shadow roots it holds.
+ */
+const SHADOW_EVENTS: readonly string[] = ['change', 'submit', 'focusin', 'focusout', 'toggle', 'close'];
+
+/**
  * The events recorded on the elements of components waiting for the trigger their `@WebComponent` declares, replayed
  * once they are hydrated (see {@link deferElementHydration}).
  */
@@ -1086,26 +1093,39 @@ function disarmEvents(this: ListenerTriggerHandle, armed: TriggerList): void {
 
 /**
  * Listens to the events recorded on content waiting for its hydration, in the capture phase, before any listener of the
- * content.
+ * content: all of them on the elements, on their shadow roots only the ones that may stop there, since every listener
+ * takes memory as long as the content waits.
  *
- * @param targets - The nodes to listen on.
+ * @param targets - The elements of the content, and the shadow roots of the components it holds.
  * @param listener - The listener.
  * @returns Removes the listeners.
  */
 function listen(targets: readonly EventTarget[], listener: (event: Event) => void): NoArgsVoidFunction {
   for (let i = 0; i < targets.length; i++) {
-    for (let j = 0; j < WAITING_EVENTS.length; j++) {
-      membersOf(targets[i]).addEventListener(WAITING_EVENTS[j], listener, true);
+    const events = waitingEventsOf(targets[i]);
+    for (let j = 0; j < events.length; j++) {
+      membersOf(targets[i]).addEventListener(events[j], listener, true);
     }
   }
 
   return () => {
     for (let i = 0; i < targets.length; i++) {
-      for (let j = 0; j < WAITING_EVENTS.length; j++) {
-        membersOf(targets[i]).removeEventListener(WAITING_EVENTS[j], listener, true);
+      const events = waitingEventsOf(targets[i]);
+      for (let j = 0; j < events.length; j++) {
+        membersOf(targets[i]).removeEventListener(events[j], listener, true);
       }
     }
   };
+}
+
+/**
+ * Gives the events to listen to on a node of content waiting for its hydration.
+ *
+ * @param target - An element of the content, or the shadow root of a component it holds.
+ * @returns The events.
+ */
+function waitingEventsOf(target: EventTarget): readonly string[] {
+  return target instanceof ShadowRoot ? SHADOW_EVENTS : WAITING_EVENTS;
 }
 
 /**

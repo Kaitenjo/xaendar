@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The components of a server-rendered page waiting for their hydration take less memory: on their shadow roots the runtime listens only to the events that may stop there.",
+  "it": "I componenti di una pagina renderizzata sul server che attendono l'idratazione occupano meno memoria: sui loro shadow root il runtime ascolta solo gli eventi che possono fermarsi lì."
+}

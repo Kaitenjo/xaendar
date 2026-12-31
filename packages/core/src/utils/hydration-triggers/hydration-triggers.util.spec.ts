@@ -666,6 +666,26 @@ describe('recordEvents', () => {
     expect(onChange).toHaveBeenCalledOnce();
   });
 
+  it('listens on a shadow root only to the events that may stop there, the others reaching the element holding it first', () => {
+    const outer = document.body.appendChild(document.createElement('x-outer'));
+    const root = outer.attachShadow({ mode: 'open' });
+    const button = root.appendChild(document.createElement('button'));
+    const onElement = vi.spyOn(outer, 'addEventListener');
+    const onRoot = vi.spyOn(root, 'addEventListener');
+    const offRoot = vi.spyOn(root, 'removeEventListener');
+
+    const recorded = recordEvents([outer], vi.fn());
+    expect(onElement.mock.calls.map(([name]) => name)).toEqual(['click', 'dblclick', 'input', 'change', 'submit', 'keydown', 'keyup', 'focusin', 'focusout', 'toggle', 'close']);
+    expect(onRoot.mock.calls.map(([name]) => name)).toEqual(['change', 'submit', 'focusin', 'focusout', 'toggle', 'close']);
+
+    button.click();
+    button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    button.dispatchEvent(new Event('toggle'));
+    expect(recorded.events.map(({ event, target }) => [event.type, target])).toEqual([['click', button], ['focusin', button], ['toggle', button]]);
+    recorded.stop();
+    expect(offRoot.mock.calls).toEqual(onRoot.mock.calls);
+  });
+
   it('records the events of the components in a form with fields named like the members leading to them, which the browser gives in place of those', () => {
     const form = document.body.appendChild(document.createElement('form'));
     const select = form.appendChild(document.createElement('x-select')).attachShadow({ mode: 'open' }).appendChild(document.createElement('select'));
@@ -829,7 +849,7 @@ describe('deferElementHydration', () => {
     expect(waitedForTrigger(element)).toBe(false);
     expect(deferElementHydration(element, start)).toBe(true);
     expect(deferElementHydration(element, start)).toBe(true);
-    inner.dispatchEvent(new Event('click'));
+    inner.click();
     vi.runAllTimers();
 
     expect(start).toHaveBeenCalledOnce();
