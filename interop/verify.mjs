@@ -171,6 +171,7 @@ async function drive(root, field, checkMore) {
     const state = { name: 'Ada', email: 'ada@acme.com', on: true, changes: 0, closed: '', picked: '', options: [true, false] };
     await waitForState('The first state', state);
     await waitFor('The inputs at the start', readInputs, ['Hi Ada', 'danger', true, 'Ada', 'ada@acme.com', true, ['a', 'b']]);
+    assertEqual('The class made from an input', find('ui-card').shadowRoot.querySelector('h2').className, 'tone-danger');
     await waitFor('The inputs in onInit and in the first render', () => [find('ui-user').startedWith, find('ui-user').shadowRoot.textContent.trim()], ['Ada of blue', 'Ada: admin']);
 
     find('#model').value.set('Bob');
