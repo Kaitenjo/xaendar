@@ -18,7 +18,7 @@ import { fromUri, getDocument, toCompletionItemKind, toRange, toSeverity } from 
 const TEMPLATE_SUFFIX = '.xd.component.html';
 
 /**
- * Suffix of the TypeScript files the client watches.
+ * Suffix of the TypeScript files that can declare the components.
  */
 const TYPESCRIPT_SUFFIX = '.ts';
 
@@ -29,9 +29,9 @@ const XAENDAR_CONFIG_FILE = 'xaendar.json';
 
 /**
  * The files of a project whose change can change its compiler extensions: the dependencies providing them are declared in
- * its `package.json`, and installed from its lock file.
+ * its `package.json`, and installed from the lock file of its package manager.
  */
-const PACKAGE_FILE = /^package(-lock)?\.json$/;
+const PACKAGE_FILE = /^(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lock)$/;
 
 /**
  * The folders of the packages, created when one is installed: `node_modules`, a package or a scope, and what a package of a
@@ -65,14 +65,11 @@ const STYLESHEET_FILE = /\.(css|scss|sass|less|pcss|postcss|sss|styl|stylus)$/;
 const WATCHERS: FileSystemWatcher[] = [
   // The client reports a folder created, moved or deleted alone, not the files it holds
   { globPattern: '**/*', kind: WatchKind.Create | WatchKind.Delete },
-  { globPattern: '**/*.ts', kind: WatchKind.Change },
+  // The modules, and with the .json ones the configuration of the project and what it depends on
+  { globPattern: '**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx,json}', kind: WatchKind.Change },
   { globPattern: '**/*.{html,css,scss,sass,less,pcss,postcss,sss,styl,stylus}', kind: WatchKind.Change },
-  { globPattern: `**/${XAENDAR_CONFIG_FILE}`, kind: WatchKind.Change },
-  // The extensions of the compiler a project depends on
-  { globPattern: '**/package.json', kind: WatchKind.Change },
-  { globPattern: '**/package-lock.json', kind: WatchKind.Change },
-  { globPattern: '**/tsconfig*.json', kind: WatchKind.Change },
-  { globPattern: '**/jsconfig*.json', kind: WatchKind.Change }
+  // The lock files that are no .json
+  { globPattern: '**/{pnpm-lock.yaml,yarn.lock,bun.lock}', kind: WatchKind.Change }
 ];
 
 /**
@@ -351,12 +348,11 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Applies the changes of the TypeScript files watched by the client to the templates depending on them (a file created to
-   * every open template: any may have been waiting for it), the changes of a `xaendar.json` or of a `tsconfig.json` to every
-   * open template, the folders created and deleted to the index, and the changes of the other files, the templates and the
-   * stylesheets a decorator can lead to, to every open component file, and the ones of a template to the open templates
-   * whose analysis reads it. A stylesheet of a project with design tokens can declare a name any of its open documents
-   * reads.
+   * Applies the changes of the modules watched by the client, the ones of a `xaendar.json` or of a `tsconfig.json` to every
+   * open template (any can read the types of a module through its component, and no analysis lists the ones between them),
+   * the folders created and deleted to the index, and the changes of the other files, the templates and the stylesheets a
+   * decorator can lead to, to every open component file, and the ones of a template to the open templates whose analysis
+   * reads it. A stylesheet of a project with design tokens can declare a name any of its open documents reads.
    *
    * @param params - The changes.
    */
@@ -406,7 +402,7 @@ export class XaendarLanguageServer {
         if (DECORATOR_FILE.test(fileName)) {
           this._scheduleDependentTemplates(normalizeFileName(fileName));
         } else {
-          await this._onFolderChanged(fileName, type);
+          await this._onPathChanged(fileName, type);
         }
 
         this._scheduleOpenComponentsValidation();
@@ -420,6 +416,8 @@ export class XaendarLanguageServer {
       await this._onTypeScriptFileChanged(fileName);
       if (type === FileChangeType.Created) {
         this._onModulesCreated();
+      } else {
+        this._scheduleOpenTemplatesValidation();
       }
     }
   }
@@ -997,30 +995,44 @@ export class XaendarLanguageServer {
   }
 
   /**
-   * Applies to the index a folder created or deleted, a move or a rename being both: the client reports the folder alone,
-   * not the files it holds. The folder of a package only holds modules to import, as a module that is no TypeScript file
-   * (`.js`, `.tsx`) is one. The other files reported change nothing, and so does what else the index leaves out, such as
-   * the hidden folders.
+   * Applies the change of a path that is no TypeScript file: a folder created or deleted, a move or a rename being both, or
+   * a module that is not a `.ts` one (`.js`, `.mts`, `.tsx`). The client reports the folder alone, not the files it holds:
+   * the index takes or leaves its components, and the open templates may import its modules. The folder of a package only
+   * holds modules to import. The other files created change nothing, and so does what else the index leaves out, such as
+   * the hidden folders, but for the templates importing the very module.
    *
    * @param path - The path of the folder, or of a file that is no TypeScript file.
    * @param type - The change.
    */
-  private async _onFolderChanged(path: string, type: FileChangeType): Promise<void> {
-    if (type === FileChangeType.Deleted) {
-      if (this._registry.removeFolder(path)) {
-        this._scheduleOpenTemplatesValidation();
-      }
-    } else if (type === FileChangeType.Created && PACKAGE_FOLDER.test(path)) {
-      this._onModulesCreated();
-    } else if (type === FileChangeType.Created && this._isIndexed(path)) {
-      const isFolder = await isDirectory(path);
-      if (isFolder) {
-        await this._registry.indexFolder(path);
+  private async _onPathChanged(path: string, type: FileChangeType): Promise<void> {
+    const isModule = MODULE_FILE.test(path);
+    if (isModule) {
+      invalidateTemplateMetadata(path);
+      this._scheduleDependentTemplates(normalizeFileName(path));
+    }
+
+    if (type === FileChangeType.Created) {
+      if (PACKAGE_FOLDER.test(path)) {
+        this._onModulesCreated();
+      } else if (this._isIndexed(path)) {
+        const isFolder = await isDirectory(path);
+        if (isFolder) {
+          await this._registry.indexFolder(path);
+        }
+
+        if (isFolder || isModule) {
+          this._onModulesCreated();
+        }
       }
 
-      if (isFolder || MODULE_FILE.test(path)) {
-        this._onModulesCreated();
-      }
+      return;
+    }
+
+    const isDeleted = type === FileChangeType.Deleted;
+    const heldComponents = isDeleted && this._registry.removeFolder(path);
+    // Nothing tells what a path deleted was: any may be a folder, which held modules
+    if (heldComponents || ((isModule || isDeleted) && this._isIndexed(path))) {
+      this._scheduleOpenTemplatesValidation();
     }
   }
 

@@ -262,13 +262,9 @@ describe('XaendarLanguageServer', () => {
       expect(connection.client.register).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ method: 'workspace/didChangeWatchedFiles' }), {
         watchers: [
           { globPattern: '**/*', kind: 5 },
-          { globPattern: '**/*.ts', kind: 2 },
+          { globPattern: '**/*.{ts,cts,mts,tsx,js,cjs,mjs,jsx,json}', kind: 2 },
           { globPattern: '**/*.{html,css,scss,sass,less,pcss,postcss,sss,styl,stylus}', kind: 2 },
-          { globPattern: '**/xaendar.json', kind: 2 },
-          { globPattern: '**/package.json', kind: 2 },
-          { globPattern: '**/package-lock.json', kind: 2 },
-          { globPattern: '**/tsconfig*.json', kind: 2 },
-          { globPattern: '**/jsconfig*.json', kind: 2 }
+          { globPattern: '**/{pnpm-lock.yaml,yarn.lock,bun.lock}', kind: 2 }
         ]
       });
       expect(onFolders).toHaveBeenCalledWith({ added: [], removed: [] });
@@ -654,7 +650,7 @@ describe('XaendarLanguageServer', () => {
       expect(invalidateTemplateMetadata).toHaveBeenCalledWith(pathOf('file:///src/base.ts'));
     });
 
-    it('validates every open template again when a TypeScript file is created: the ones importing it found nothing until then', async () => {
+    it('validates every open template again when a TypeScript file changes, whatever lists it, or is created: the ones importing it found nothing until then', async () => {
       const document = template('@import { Child } from \'./child.xd.component\'');
       const { server } = setup(document);
       vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf(document.getText()));
@@ -664,12 +660,13 @@ describe('XaendarLanguageServer', () => {
       const uri = 'file:///src/child.xd.component.ts';
       await server.onDidChangeWatchedFiles({ changes: [{ uri, type: FileChangeType.Changed }] });
       await vi.runAllTimersAsync();
-      expect(analyzeTemplate).not.toHaveBeenCalled();
+      expect(resolveModulesAgain).not.toHaveBeenCalled();
+      expect(analyzeTemplate).toHaveBeenCalledOnce();
 
       await server.onDidChangeWatchedFiles({ changes: [{ uri, type: FileChangeType.Created }] });
       await vi.runAllTimersAsync();
       expect(resolveModulesAgain).toHaveBeenCalledOnce();
-      expect(analyzeTemplate).toHaveBeenCalledOnce();
+      expect(analyzeTemplate).toHaveBeenCalledTimes(2);
     });
 
     it.each(['tsconfig.json', 'tsconfig.app.json', 'jsconfig.json'])('analyzes every open template again when a %s changes, also for its hover', async name => {
@@ -741,19 +738,40 @@ describe('XaendarLanguageServer', () => {
         expect(analyzeTemplate).toHaveBeenCalledOnce();
       });
 
-      it('removes the components of a folder deleted, moved or renamed, validating the open templates only if it held some', async () => {
+      it.each(['node_modules/lib/index.js', 'dist/index.d.mts'])('checks again only the templates importing %s, which the index doesn\'t cover, when it changes', async path => {
         const { server } = setup(template());
-        vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
-        registry.removeFolder.mockReturnValueOnce(false).mockReturnValueOnce(true);
+        vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>', [normalizeFileName(pathOf(uriOf(path)))]));
+        server.onInitialize({ workspaceFolders: [{ uri: URI.file(root).toString(), name: 'root' }] } as never);
 
-        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/empty'), type: FileChangeType.Deleted }] });
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf(path), type: FileChangeType.Changed }] });
         await vi.runAllTimersAsync();
         expect(analyzeTemplate).not.toHaveBeenCalled();
 
-        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/cards'), type: FileChangeType.Deleted }] });
+        await server.validate(TEMPLATE_URI);
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf(path), type: FileChangeType.Changed }] });
         await vi.runAllTimersAsync();
-        expect(registry.removeFolder).toHaveBeenLastCalledWith(pathOf(uriOf('src/cards')));
+        expect(invalidateTemplateMetadata).toHaveBeenCalledWith(pathOf(uriOf(path)));
+        expect(analyzeTemplate).toHaveBeenCalledTimes(2);
+      });
+
+      it('removes the components of a folder deleted, moved or renamed, validating the open templates if it held some, or was in the workspace, where it may have held modules', async () => {
+        const { server } = setup(template());
+        server.onInitialize({ workspaceFolders: [{ uri: URI.file(root).toString(), name: 'root' }] } as never);
+        vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
+        registry.removeFolder.mockReturnValueOnce(false).mockReturnValueOnce(true).mockReturnValueOnce(false);
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('dist/app'), type: FileChangeType.Deleted }] });
+        await vi.runAllTimersAsync();
+        expect(analyzeTemplate).not.toHaveBeenCalled();
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('dist/cards'), type: FileChangeType.Deleted }] });
+        await vi.runAllTimersAsync();
+        expect(registry.removeFolder).toHaveBeenLastCalledWith(pathOf(uriOf('dist/cards')));
         expect(analyzeTemplate).toHaveBeenCalledOnce();
+
+        await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('src/models.v1'), type: FileChangeType.Deleted }] });
+        await vi.runAllTimersAsync();
+        expect(analyzeTemplate).toHaveBeenCalledTimes(2);
       });
     });
 
@@ -1512,7 +1530,7 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
   });
 
   describe('when a file of a project changes', () => {
-    it.each(['file:///work/package.json', 'file:///work/package-lock.json', 'file:///xaendar.json'])('loads the extensions of the projects again and validates the open files again when %s changes', async uri => {
+    it.each(['file:///work/package.json', 'file:///work/package-lock.json', 'file:///work/pnpm-lock.yaml', 'file:///work/yarn.lock', 'file:///work/bun.lock', 'file:///xaendar.json'])('loads the extensions of the projects again and validates the open files again when %s changes', async uri => {
       const { server } = setup(template(), TextDocument.create(COMPONENT_URI, 'typescript', 1, ''));
       vi.mocked(analyzeTemplate).mockResolvedValue(analysisOf('<b>{ title }</b>'));
       await server.validate(TEMPLATE_URI);

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-server",
+    "vscode-client"
+  ],
+  "en": "In the editor, an open template is checked again when any module of the project changes on disk or is deleted: a `.js`, `.mts` or `.tsx` file, or a `.ts` one only the class of its component reads. It showed the former errors until it was edited. An install made with pnpm, Yarn or Bun is followed as one of npm.",
+  "it": "Nell'editor, un template aperto viene ricontrollato quando un qualsiasi modulo del progetto cambia su disco o viene eliminato: un file `.js`, `.mts` o `.tsx`, oppure un `.ts` letto solo dalla classe del suo componente. Prima mostrava i vecchi errori finché non lo si modificava. Un'installazione fatta con pnpm, Yarn o Bun viene seguita come una di npm."
+}
