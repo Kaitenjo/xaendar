@@ -1119,18 +1119,19 @@ describe('Router guards', () => {
       expect(router.matches()).toEqual([]);
     });
 
-    it('starts showing nothing, asking its guards once, when one of them loads another document by itself', async () => {
-      for (const answer of [async () => false, async () => true, () => Promise.reject(new Error('late'))]) {
+    it('is shown as its guards say, asked once, when a script loads another document, one of them maybe', async () => {
+      const error = new Error('late');
+      for (const [answer, shown] of [[async () => false, 0], [async () => true, 1], [() => Promise.reject(error), error]] as const) {
         navigation = new FakeNavigation(`${ORIGIN}/slow`);
         (globalThis as { navigation?: unknown }).navigation = navigation;
         const guard = vi.fn<CanActivate>(() => {
           navigation.dispatch('https://id.example.com/', { navigationType: 'push', canIntercept: false });
           return answer();
         });
-        await provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [guard] }], withGuards()));
+        const started = Promise.resolve(provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [guard] }], withGuards())));
+        expect(await started.then(() => inject(document, Router).matches().length, (thrown: unknown) => thrown)).toBe(shown);
         await flush();
         expect(guard).toHaveBeenCalledOnce();
-        expect(inject(document, Router).matches()).toEqual([]);
         disposeProviders(document);
         resetRoot();
       }

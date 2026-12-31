@@ -199,8 +199,9 @@ export function guarded(Base: typeof Router): typeof Router {
      * @param data - The data of its history entry.
      * @returns A promise fulfilled once a page is shown, rejected with what a guard throws without error page; superseded,
      *   once the navigation superseding it is over, whatever its guards still wait for, when it shows a page: when it
-     *   shows none (refused, failed), the first URL is shown, as in a table without guards. A link to another document
-     *   supersedes nothing: a file downloaded leaves the application where it is.
+     *   shows none (refused, failed), the first URL is shown, as in a table without guards. Another document asked for
+     *   supersedes nothing: a file downloaded leaves the application where it is, and a guard sending to a login page
+     *   by itself (`location.assign`), called again, would load it again without end.
      */
     protected override async _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
       if (!this._guarded) {
@@ -214,13 +215,6 @@ export function guarded(Base: typeof Router): typeof Router {
       });
       const answer = await Promise.race([superseded, Promise.resolve(guarded).then(result => ({ result }), (error: unknown) => ({ error }))]);
       if (signal.aborted || !answer) {
-        if (this._leaving) {
-          // by a script loading another document, maybe a guard sending to a login page by itself: called again, it
-          // would load that page again without end
-          await Promise.resolve(guarded).catch(ignore);
-          return;
-        }
-
         return this._firstAgain(navigation, url, data);
       }
 

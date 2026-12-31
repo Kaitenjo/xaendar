@@ -1634,9 +1634,9 @@ export class Router {
     const url = new URL(event.destination.url);
     const path = loading || !event.canIntercept || event.formData ? undefined : this._pathOf(url);
     const leaving = this._leaving = path === undefined || this._leftToServer(path);
-    if (!leaving || !event.sourceElement || this._navigating.get()?.navigationType !== 'initial') {
-      // a navigation supersedes the guarding running, but the one of the first URL when a link asks for another
-      // document: a file downloaded leaves the application where it is, which nothing tells
+    if (!leaving || this._navigating.get()?.navigationType !== 'initial') {
+      // a navigation supersedes the guarding running, but the one of the first URL when another document is
+      // asked for: a file downloaded leaves the application where it is, which nothing tells
       this._pending?.abort();
       this._pending = undefined;
     }
