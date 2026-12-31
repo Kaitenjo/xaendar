@@ -300,11 +300,11 @@ describe('FormFieldDirective', () => {
     @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
     class Component extends CustomElement {
       public readonly value = signal(0);
-      public readonly form = this.hostDirectives.get(FormAssociatedDirective)!;
+      public readonly control = this.hostDirectives.get(FormAssociatedDirective)!;
 
       public onInit(): void {
-        this.form.setValue(this.value, value => String(value));
-        this.form.setValidators([value => value ? undefined : { valueMissing: 'Choose.' }]);
+        this.control.setValue(this.value, value => String(value));
+        this.control.setValidators([value => value ? undefined : { valueMissing: 'Choose.' }]);
       }
     }
     _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));

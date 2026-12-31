@@ -35,7 +35,7 @@ export class RatingInputComponent extends CustomElement {
   /**
    * The bridge with the form, a host directive: the template reads its disabled state.
    */
-  public readonly form = this.hostDirectives.get(FormAssociatedDirective)!;
+  public readonly control = this.hostDirectives.get(FormAssociatedDirective)!;
 
   /**
    * Gives the form the rating and its own constraint, following their signals.
@@ -43,8 +43,8 @@ export class RatingInputComponent extends CustomElement {
   public onInit(): void {
     // 0 is the value of no rating, not an empty one: at least 1 star is what a rating asks
     const chosen = min(1, 'Choose a rating.');
-    this.form.setValue(this.value, value => value ? String(value) : null);
-    this.form.setValidators([value => this.required() ? chosen(value) : undefined], () => this.firstStar() ?? undefined);
+    this.control.setValue(this.value, value => value ? String(value) : null);
+    this.control.setValidators([value => this.required() ? chosen(value) : undefined], () => this.firstStar() ?? undefined);
   }
 
   /**

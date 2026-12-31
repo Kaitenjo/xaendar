@@ -18,9 +18,10 @@ import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ER
  * A host directive: declared in the `hostDirectives` of the `@WebComponent` of the component, it declares the form
  * callbacks the browser calls on a form-associated element, which makes the class form-associated and which the
  * component forwards to it. The component keeps it in a field, gives it its value and its own validators in `onInit`, as
- * a native field has its `required` or `minlength`, and reads `disabled`. The states and the validators of the code
- * using the component (touched, dirty, the errors of a form) are `FormFieldDirective`'s, which that code applies, on
- * the component as on a native field. On the server there are no `ElementInternals` nor effects: it does nothing there.
+ * a native field has its `required` or `minlength`, and reads `disabled`. The field is not named `form`, which is the
+ * property where a native field has its `<form>`. The states and the validators of the code using the component
+ * (touched, dirty, the errors of a form) are `FormFieldDirective`'s, which that code applies, on the component as on a
+ * native field. On the server there are no `ElementInternals` nor effects: it does nothing there.
  *
  * @example
  * ```ts
@@ -28,11 +29,11 @@ import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ER
  * export class RatingInputComponent extends CustomElement {
  *   \@Model(0)
  *   public accessor value!: ModelSignal<number>;
- *   public readonly form = this.hostDirectives.get(FormAssociatedDirective)!;
+ *   public readonly control = this.hostDirectives.get(FormAssociatedDirective)!;
  *
  *   public onInit(): void {
- *     this.form.setValue(this.value, value => value ? String(value) : null);
- *     this.form.setValidators([value => value ? undefined : { valueMissing: 'Choose a rating.' }]);
+ *     this.control.setValue(this.value, value => value ? String(value) : null);
+ *     this.control.setValidators([value => value ? undefined : { valueMissing: 'Choose a rating.' }]);
  *   }
  * }
  * ```
@@ -43,7 +44,7 @@ import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ER
 export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   /**
    * Whether the form, a `<fieldset disabled>` holding the element or its own `disabled` attribute disables it, as
-   * `formDisabledCallback` says: the template of the component binds it (`disabled="{form.disabled()}"`).
+   * `formDisabledCallback` says: the template of the component binds it (`disabled="{control.disabled()}"`).
    */
   public readonly disabled: ReadonlySignal<boolean>;
   /**

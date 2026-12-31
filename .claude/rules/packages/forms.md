@@ -5,7 +5,7 @@ paths:
 
 # @xaendar/forms
 
-Split as Angular splits a `ControlValueAccessor` from `ngModel`/`formControl`: `FormAssociatedDirective` makes a component a field of the native forms (form-associated custom elements); `FormFieldDirective` adds Angular's states, validators and errors to any field, native or such a component. Plus the standard validators (`utils/validators`, exported one by one, no namespace).
+Split as Angular splits a `ControlValueAccessor` from `ngModel`/`formControl`: `FormAssociatedDirective` makes a component a field of the native forms (form-associated custom elements), the component holding it in a member named `control` in every example, never `form`, which hides the property where a native field has its `<form>`; `FormFieldDirective` adds Angular's states, validators and errors to any field, native or such a component. Plus the standard validators (`utils/validators`, exported one by one, no namespace).
 
 Build and specs: as `@xaendar/directives` (see `directives.md`).
 
