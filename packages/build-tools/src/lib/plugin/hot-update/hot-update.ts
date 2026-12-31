@@ -1,4 +1,4 @@
-import type { EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
+import type { EnvironmentModuleGraph, EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
@@ -22,6 +22,10 @@ const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
  * models and selectors decide how each binding is written): its module imports their files, statically, so the dev
  * server only soft-invalidates it when one of them changes, reusing the render function compiled before. It is hard
  * invalidated instead, so that the `load` hook compiles it again, and its components, so that it is type-checked again.
+ *
+ * A module being loaded, or loaded and not transformed yet, is related to no file by the dev server (see
+ * {@link findLoadingModules}): a template or a stylesheet saved meanwhile would leave its module as it was read, on every
+ * page, until the next change.
  *
  * A component depends on files the dev server does not relate to it (see the dependency registry): the
  * classes it inherits from, whose signal members are encoded in the template module specifier injected
@@ -55,7 +59,9 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
     }
 
     const strategy = state.strategies[this.environment.config.consumer];
-    if (modules.length) {
+    const moduleGraph = this.environment.moduleGraph;
+    const loading = findLoadingModules(state, moduleGraph, file);
+    if (modules.length || loading.length) {
       strategy.hotUpdate?.(file, this.environment, state.server!);
     }
 
@@ -68,9 +74,19 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
       }
     }
 
-    const moduleGraph = this.environment.moduleGraph;
     const updatedModules = new Set<EnvironmentModuleNode>(modules);
-    let templatesInvalidated = false;
+    let modulesInvalidated = false;
+    for (const module of loading) {
+      // Not as an update (`isHmr`), which would still keep the result of the load in progress
+      moduleGraph.invalidateModule(module, new Set(), timestamp);
+      updatedModules.add(module);
+      // Vite tells the page nothing of a module it did not analyse yet: its components do
+      for (const importer of module.importers) {
+        updatedModules.add(importer);
+      }
+      modulesInvalidated = true;
+    }
+
     // The templates importing the file, compiled from the metadata it declares
     const fileModules = moduleGraph.getModulesByFile(file);
     if (fileModules?.size) {
@@ -79,7 +95,7 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
           if (importer.id?.startsWith(RESOLVED_TEMPLATE_MODULE_PREFIX)) {
             moduleGraph.invalidateModule(importer, new Set(), timestamp, true);
             updatedModules.add(importer);
-            templatesInvalidated = true;
+            modulesInvalidated = true;
           }
         }
       }
@@ -150,7 +166,7 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
       }
     }
 
-    if (!componentPaths.size && !templatesInvalidated) {
+    if (!componentPaths.size && !modulesInvalidated) {
       return;
     }
 
@@ -174,4 +190,20 @@ export function createHotUpdateHook(state: XaendarPluginState): NonNullable<Hook
 
     return [...updatedModules];
   };
+}
+
+/**
+ * Finds the modules of the templates and of the stylesheets read from a file whose transform did not end: the others are
+ * related to it by the dev server.
+ *
+ * @param state - The shared plugin state, with the files each module is read from.
+ * @param moduleGraph - The modules of the environment.
+ * @param file - The path of the file.
+ * @returns The modules.
+ */
+function findLoadingModules({ modulesByFile }: XaendarPluginState, moduleGraph: EnvironmentModuleGraph, file: string): EnvironmentModuleNode[] {
+  return [...modulesByFile?.get(file) ?? []].flatMap(id => {
+    const module = moduleGraph.getModuleById(id);
+    return module && !module.transformResult ? [module] : [];
+  });
 }

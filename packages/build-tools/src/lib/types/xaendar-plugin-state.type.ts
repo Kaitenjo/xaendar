@@ -83,6 +83,12 @@ export type XaendarPluginState = {
    */
   moduleFiles?: Set<string>;
   /**
+   * The modules of the templates and of the stylesheets the dev server loaded, by the files they were read from: Vite relates
+   * a module to its files only once it is transformed, so a file saved while its module loads would be missed by the
+   * `hotUpdate` hook.
+   */
+  modulesByFile?: Map<string, Set<string>>;
+  /**
    * Whether the plugin serves the specs of Vitest: the browser (happy-dom, browser mode) then registers on each class
    * of a component rendering on the server its render of the server too (see the `transform` hook), so that a spec
    * renders it into HTML and hydrates that HTML. Set once the Vite config is resolved.

@@ -335,6 +335,18 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledExactlyOnceWith(templateModule, new Set(), 42, true);
   });
 
+  it('invalidates the modules still loading from the changed file, which the dev server relates to it once transformed', async () => {
+    vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
+    const loading = { id: '\0loading', transformResult: null, importers: new Set([fooModule]) } as unknown as EnvironmentModuleNode;
+    const loaded = { id: '\0loaded', transformResult: { code: '' } } as EnvironmentModuleNode;
+    const state = { ...CLIENT_STATE, modulesByFile: new Map([[BASE_PATH, new Set(['\0loading', '\0loaded', '\0other-environment'])]]) };
+    const ctx = createContext({ '\0': [loading, loaded] });
+
+    expect(await createHotUpdateHook(state).call(ctx, createOptions([]))).toEqual([loading, fooModule]);
+    expect(ctx.environment.moduleGraph.invalidateModule).toHaveBeenCalledExactlyOnceWith(loading, new Set(), 42);
+    expect(await createHotUpdateHook(state).call(ctx, createOptions([], 'update', '/src/other.css'))).toBeUndefined();
+  });
+
   it('leaves the update untouched when the changed file is imported by no template', async () => {
     vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
     const childModule = { id: BASE_PATH, importers: new Set([fooModule]) } as unknown as EnvironmentModuleNode;
@@ -428,6 +440,15 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
 
       expect(unread.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
       expect(read.send).not.toHaveBeenCalled();
+    });
+
+    it('reloads the page for a file a module of the server is still loading from', async () => {
+      const { state, send } = createServerState({});
+      const loading = { id: '\0loading', transformResult: null, importers: new Set<EnvironmentModuleNode>() } as unknown as EnvironmentModuleNode;
+
+      await createHotUpdateHook({ ...state, modulesByFile: new Map([[BASE_PATH, new Set(['\0loading'])]]) }).call(createContext({ '\0': [loading] }, 'server'), createOptions([]));
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
     });
 
     it('reloads the page for a component only the server evaluates, compiled again for a file it does not evaluate', async () => {

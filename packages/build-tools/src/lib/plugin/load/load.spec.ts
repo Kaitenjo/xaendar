@@ -234,6 +234,24 @@ describe('createLoadHook()', () => {
     expect(await vi.mocked(compile).mock.calls[0][1].cache?.getImport('Card', 'Card', '/src/foo', '@acme/ui')).toEqual({ ...card, clientOnly: {} });
   });
 
+  it('tells the dev server the files each module is read from, before it reads them, and a build nothing', async () => {
+    const existing = resolvePosixPath('/src/foo', './existing.xd.component.ts');
+    const state = createState({ [TEMPLATE_PATH]: "@import { A } from './existing.xd.component.ts'\n<a-b></a-b>", [existing]: '', [STYLE_PATH]: 'p { color: red }' });
+    vi.mocked(state.host.readFile).mockImplementationOnce(() => {
+      expect(state.modulesByFile).toEqual(new Map([[TEMPLATE_PATH, new Set([TEMPLATE_MODULE_ID])]]));
+      return "@import { A } from './existing.xd.component.ts'\n<a-b></a-b>";
+    });
+    const styleId = `\0${createStyleModuleSpecifier(STYLE_PATH)}`;
+    const build = { ...state, isBuild: true };
+
+    await load(state, createPluginContext(), TEMPLATE_MODULE_ID);
+    await load(state, createPluginContext(), styleId);
+    await load(build, createPluginContext(), TEMPLATE_MODULE_ID);
+
+    expect(state.modulesByFile).toEqual(new Map([[TEMPLATE_PATH, new Set([TEMPLATE_MODULE_ID])], [existing, new Set([TEMPLATE_MODULE_ID])], [STYLE_PATH, new Set([styleId])]]));
+    expect(build.modulesByFile).toBeUndefined();
+  });
+
   it('watches the imported components that exist on disk', async () => {
     const existing = resolvePosixPath('/src/foo', './existing.xd.component.ts');
     const template = '@import { A } from \'./existing.xd.component.ts\'\n@import { B } from \'./missing.xd.component.ts\'\n<a-b></a-b>';

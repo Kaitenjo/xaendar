@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "A template or a stylesheet saved while the dev server is loading it for the first time, as in the first seconds of `xd start`, is read again: the page kept showing what was there before, through every reload, until the file was saved another time.",
+  "it": "Un template o un foglio di stile salvato mentre il server di sviluppo lo sta caricando per la prima volta, come nei primi secondi di `xd start`, viene letto di nuovo: la pagina teneva il contenuto di prima, a ogni ricaricamento, finché il file non veniva salvato un'altra volta."
+}

@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { type ASTNode, ASTNodeType, type ContextCache, type ExtensionWarning, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
 import { escapeControls } from '@xaendar/internals';
 import { getExportPartsWarnings, getTemplateLintWarnings, getTemplateWarnings } from '@xaendar/language-core';
@@ -85,6 +86,22 @@ function assertModuleFile(context: ThisParameterType<LoadHook>, path: string): v
 }
 
 /**
+ * Links a module to a file it is read from, before reading it: editing the file invalidates the module. The dev server
+ * links them only once the module is transformed, so they are recorded for the `hotUpdate` hook too, for a file saved
+ * meanwhile (see `XaendarPluginState['modulesByFile']`).
+ *
+ * @param context - The context of the hook.
+ * @param id - The id of the module.
+ * @param path - The path of the file.
+ */
+function watchFile(context: ThisParameterType<LoadHook>, id: string, path: string): void {
+  context.addWatchFile(path);
+  if (!state.isBuild) {
+    getOrInsertComputed(state.modulesByFile ??= new Map(), path, () => new Set()).add(id);
+  }
+}
+
+/**
  * Compiles a style file into the module exporting its stylesheet, watching every file the
  * compiled CSS depends on: editing any of them invalidates the module. A module failing to load watches no file: it is
  * registered (see `setFailedStyleModule`), so that the `hotUpdate` hook loads it again once a stylesheet changes, the
@@ -101,6 +118,7 @@ function assertModuleFile(context: ThisParameterType<LoadHook>, path: string): v
 async function loadStyleModule(context: ThisParameterType<LoadHook>, id: string, stylePath: string, strategy: XaendarPluginStrategy): Promise<ReturnType<LoadHook>> {
   const environment = context.environment.name;
   setFailedStyleModule(environment, id, stylePath);
+  watchFile(context, id, stylePath);
   let styleResult: StyleCompileResult;
   try {
     const config = context.environment.getTopLevelConfig();
@@ -118,7 +136,7 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, id: string,
   }
 
   for (let i = 0; i < styleResult.dependencyPaths.length; i++) {
-    context.addWatchFile(styleResult.dependencyPaths[i]);
+    watchFile(context, id, styleResult.dependencyPaths[i]);
   }
 
   setFailedStyleModule(environment, id, undefined);
@@ -153,7 +171,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
       Watching the template, and the components it imports whose metadata shape the generated bindings,
       links them to this module: editing any of them invalidates the compiled render function.
     */
-    context.addWatchFile(templatePath);
+    watchFile(context, id, templatePath);
     const templateSource = state.host.readFile(templatePath);
     if (templateSource === undefined) {
       return context.error(`Could not find template at ${templatePath}`);
@@ -171,7 +189,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
     for (let i = 0; i < importedPaths.length; i++) {
       const importedPath = importedPaths[i];
       if (state.host.fileExists(importedPath)) {
-        context.addWatchFile(importedPath);
+        watchFile(context, id, importedPath);
       }
     }
 
@@ -201,7 +219,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
       */
       const modules = await resolveTemplateModules(nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import), templateDir, cache, state.host, state.compilerOptions);
       for (let i = 0; i < modules.watched.length; i++) {
-        context.addWatchFile(modules.watched[i]);
+        watchFile(context, id, modules.watched[i]);
       }
 
       dependencies = modules.imported;
