@@ -682,7 +682,7 @@ describe('extractComponentsMetadataFromSourceFile', () => {
               'button#AcmeButton': {
                 type: 'component', className: 'AcmeButton', selector: 'acme-button', module: './public-api', types: './public-api.d.ts',
                 inputs: [{ name: 'label', type: 'string', required: true }, { name: 'tone', property: 'variant', type: "'a' | 'b'", attribute: 'tone' }, { name: 'hint', type: 'string', exposed: true }, { name: 'value', type: 'number' }],
-                events: [{ name: 'pressed', type: 'void' }, { name: 'valueChange', type: 'number' }],
+                events: [{ name: 'pressed', type: 'void' }, { name: 'valueChange', type: 'number' }, { name: 'shown', type: 'void', exposed: true }],
                 contentTemplates: [{ name: 'icon', type: '[]', kind: 'optional' }]
               },
               'list#AcmeList': {
@@ -703,8 +703,9 @@ describe('extractComponentsMetadataFromSourceFile', () => {
           expect(metadata?.properties.get('label')).toMatchObject({ name: 'label', type: 'string', required: true, declaration: undefined });
           expect(metadata?.properties.get('tone')).toMatchObject({ name: 'variant', alias: 'tone', type: "'a' | 'b'", attribute: 'tone' });
           expect(metadata?.properties.get('hint')).toMatchObject({ exposed: true });
-          expect([...metadata!.events.keys()]).toEqual(['pressed', 'valueChange', 'done']);
+          expect([...metadata!.events.keys()]).toEqual(['pressed', 'valueChange', 'shown', 'done']);
           expect(metadata?.events.get('pressed')).toEqual({ type: 'void' });
+          expect(metadata?.events.get('shown')).toEqual({ type: 'void', exposed: true });
           expect(metadata?.contentTemplates?.get('icon')).toEqual({ type: '[]', kind: 'optional' });
           expect(metadata).not.toHaveProperty('unknownContentTemplates');
         });

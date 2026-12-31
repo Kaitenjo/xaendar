@@ -71,21 +71,21 @@ export function collectInputTypes(analysis: LibraryAnalysis, elements: readonly 
   for (let i = 0; i < elements.length; i++) {
     const { selector, module, className } = elements[i];
     const source = toElementSource(analysis.entries[module], className, analysis.base, program);
-    for (const [key, { name: property, declaration, exposed }] of analysis.declarations.get(`${module}#${className}`)!.properties) {
-      const accessor = findAccessor(property, declaration, source);
+    for (const [key, input] of analysis.declarations.get(`${module}#${className}`)!.properties) {
+      const accessor = findAccessor(input.name, input, source);
       const type = accessor && findValueType(checker.getTypeOfSymbol(accessor), checker, 'InputSignal', 'ModelSignal');
       if (!type) {
         continue;
       }
 
       // The element holds an input of a host directive under the name it is exposed with
-      const input = `${selector}.${exposed ? key : property}`;
+      const name = `${selector}.${input.exposed ? key : input.name}`;
       if ((type.isUnion() ? type.types : [type]).some(({ flags }) => flags & NULL_TYPES)) {
-        nulls.add(input);
+        nulls.add(name);
       }
 
       if (checker.isTypeAssignableTo(checker.getTrueType(), type) && !checker.isTypeAssignableTo(checker.getStringLiteralType(''), type)) {
-        booleans.add(input);
+        booleans.add(name);
       }
     }
   }

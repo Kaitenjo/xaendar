@@ -1,5 +1,5 @@
 import { getOrInsertComputed } from '@xaendar/common';
-import { type ComponentMetadata, type ExtensionRegistry, type MemberDeclaration, parseTemplate, walkTemplate } from '@xaendar/compiler';
+import { type ComponentMetadata, type ComponentEventMetadata, type ExtensionRegistry, listTypeReferences, parseTemplate, walkTemplate } from '@xaendar/compiler';
 import { getComponentParts } from '@xaendar/language-core';
 import { toModelName } from '@xaendar/internals';
 import { posix } from 'node:path';
@@ -23,6 +23,11 @@ import { toPosixPath } from '../../utils/path/path.utils';
  * The file of the package holding the Custom Elements Manifest of the library.
  */
 export const CUSTOM_ELEMENTS_MANIFEST = 'custom-elements.json';
+
+/**
+ * The name of the accessor a type of the metadata reads, from the class declaring it.
+ */
+const ACCESSOR_NAME = /\['([^']+)'\]/;
 
 /**
  * The content of a JSDoc tag naming something of an element (`{<color>} [--card-color=black] - The colour`): its syntax,
@@ -166,8 +171,9 @@ function describeInputs({ properties }: ComponentMetadata, source: ElementSource
   const { checker } = source;
   const fields = new Array<CustomElementsManifestField>();
   const attributes = new Array<CustomElementsManifestAttribute>();
-  for (const [key, { name: property, declaration, exposed, attribute }] of properties) {
-    const symbol = findAccessor(property, declaration, source);
+  for (const [key, input] of properties) {
+    const { name: property, exposed, attribute } = input;
+    const symbol = findAccessor(property, input, source);
     const type = symbol && findValueType(checker.getTypeOfSymbol(symbol), checker, 'InputSignal', 'ModelSignal');
     const value = symbol && readDefault(symbol, checker);
     const described = {
@@ -196,9 +202,9 @@ function describeInputs({ properties }: ComponentMetadata, source: ElementSource
  */
 function describeEvents({ properties, events }: ComponentMetadata, source: ElementSource): CustomElementsManifestTyped[] {
   const { checker } = source;
-  return Array.from(events, ([name, { declaration }]) => {
+  return Array.from(events, ([name, event]) => {
     const model = properties.get(toModelName(name)!);
-    const symbol = findAccessor(name, declaration, source) ?? (model && findAccessor(model.name, model.declaration, source));
+    const symbol = findAccessor(name, event, source) ?? (model && findAccessor(model.name, model, source));
     const type = symbol && checker.getTypeOfSymbol(symbol);
     const detail = type && findValueType(type, checker, 'Output', 'ModelSignal');
     return { name, type: { text: `CustomEvent<${detail ? writeType(detail, checker) : 'unknown'}>` }, ...(type?.symbol?.name === 'Output' && readJsDoc(symbol!, checker)) };
@@ -207,21 +213,38 @@ function describeEvents({ properties, events }: ComponentMetadata, source: Eleme
 
 /**
  * Finds the accessor of an input or of an event: where the metadata tell it is declared, in the class of a host
- * directive too, or, for one of a compiled library, in the type of the class of the element.
+ * directive too, or, for one of a compiled library, in the type of the class of the element, or in the class of the host
+ * directive its type names.
  *
  * @param name - The name of the accessor.
- * @param declaration - Where it is declared, unknown for one of a compiled library.
+ * @param binding - The metadata of the input or of the event.
  * @param source - The class of the element.
- * @returns The accessor, `undefined` when a host directive of a compiled library declares it.
+ * @returns The accessor, `undefined` when it declares no type of its value and a host directive of a compiled library holds it.
  */
-export function findAccessor(name: string, declaration: MemberDeclaration | undefined, { checker, program, type }: ElementSource): TypeScriptSymbol | undefined {
+export function findAccessor(name: string, { declaration, exposed, type: text }: Pick<ComponentEventMetadata, 'declaration' | 'type'> & { readonly exposed?: boolean }, { checker, program, type }: ElementSource): TypeScriptSymbol | undefined {
   if (!declaration) {
-    return type.getProperty(name);
+    return exposed ? findExposedAccessor(text, checker, program) : type.getProperty(name);
   }
 
   const find = (node: Node): Node | undefined => (isPropertyDeclaration(node) && node.name.getStart() === declaration.span.start ? node.name : forEachChild(node, find));
   const accessor = find(program.getSourceFile(declaration.fileName)!);
   return accessor && checker.getSymbolAtLocation(accessor);
+}
+
+/**
+ * Finds the accessor a host directive of a compiled library declares, in the declarations of its package.
+ *
+ * @param text - The type of its value in the metadata, which reads it from the class
+ *   (`ReturnType<import('/kit/tip').Tip['text']>`).
+ * @param checker - The type checker of the program.
+ * @param program - The program of the library.
+ * @returns The accessor, `undefined` when the type names none.
+ */
+function findExposedAccessor(text: string, checker: TypeChecker, program: Program): TypeScriptSymbol | undefined {
+  const reference = listTypeReferences(text)?.[0];
+  const file = reference && program.getSourceFile(`${reference.module}.d.ts`);
+  const directive = file && checker.getExportsOfModule(checker.getSymbolAtLocation(file)!).find(({ name }) => name === reference.name);
+  return directive && checker.getDeclaredTypeOfSymbol(directive).getProperty(ACCESSOR_NAME.exec(text)![1]);
 }
 
 /**

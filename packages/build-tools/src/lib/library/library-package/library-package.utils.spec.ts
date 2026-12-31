@@ -169,6 +169,20 @@ describe('createLibraryManifest()', () => {
     }]);
   });
 
+  it('names a component or a directive of another compiled library by the path its package exports it from, not a file of any other package', () => {
+    for (const [name, xaendar] of [['kit', { manifest: './xaendar-manifest.json' }], ['plain', { signals: ['./signals'] }]] as const) {
+      mkdirSync(`${root}/packages/${name}/tip`, { recursive: true });
+      writeFileSync(`${root}/packages/${name}/package.json`, JSON.stringify({ name: `@acme/${name}`, xaendar }));
+    }
+
+    const typeOf = (name: string) => `ReturnType<import('${root}/packages/${name}/tip/tip.directive').Tip['text']>`;
+
+    expect(createLibraryManifest({}, analysisOf([['card#Card', component('Card', typeOf('kit'))]]), program, LIBRARY, '1.2.0').declarations['card#Card'].inputs).toEqual([
+      { name: 'size', type: 'ReturnType<import(\'@acme/kit/tip/tip.directive\').Tip[\'text\']>' }
+    ]);
+    expect(() => createLibraryManifest({}, analysisOf([['card#Card', component('Card', typeOf('plain'))]]), program, LIBRARY, '1.2.0')).toThrow(`reads Tip from ${root}/packages/plain/tip/tip.directive`);
+  });
+
   it('throws on a type reaching through an alias a name its module does not export, or a source file outside of the library', () => {
     const analysis = analysisOf([['tile#Tile', component('Tile', 'import(\'@ui/tile\').Hidden | import(\'@shared/kind\').Kind')]]);
 

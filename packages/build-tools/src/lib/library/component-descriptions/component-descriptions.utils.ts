@@ -84,8 +84,9 @@ export function createComponentDescriber({ dir = process.cwd(), libraries, compi
 function describeInputs({ properties, events }: ComponentMetadata, source: ElementSource, members: ReturnType<typeof describeElement>['members']): ComponentInputDescription[] {
   const { checker } = source;
   const models = new Map(Array.from(events.keys(), event => [toModelName(event), event]));
-  return Array.from(properties, ([name, { name: property, declaration, exposed, required }]) => {
-    const symbol = findAccessor(property, declaration, source);
+  return Array.from(properties, ([name, input]) => {
+    const { name: property, exposed, required } = input;
+    const symbol = findAccessor(property, input, source);
     const type = symbol && findValueType(checker.getTypeOfSymbol(symbol), checker, 'InputSignal', 'ModelSignal');
     const field = members!.find(member => member.kind === 'field' && member.name === (exposed ? name : property))!;
     const { type: written, description, deprecated, default: value } = field as Extract<typeof field, { kind: 'field' }>;

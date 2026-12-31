@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "compiler"
+  ],
+  "en": "A component of a library can expose the inputs and the events of a host directive of another package (`hostDirectives: [{ directive: RovingFocusDirective, properties: ['orientation'] }]`): `xd build` refused it, asking to export a type of that package.",
+  "it": "Un componente di una libreria può esporre gli input e gli eventi di una host directive di un altro pacchetto (`hostDirectives: [{ directive: RovingFocusDirective, properties: ['orientation'] }]`): `xd build` la rifiutava, chiedendo di esportare un tipo di quel pacchetto."
+}

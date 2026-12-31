@@ -1,4 +1,4 @@
-import { type ComponentOrDirectiveMetadata, type ExtensionRegistry, type LibraryManifest, type LibraryManifestDeclaration, LIBRARY_FORMAT, listTypeReferences, toLibraryDeclaration } from '@xaendar/compiler';
+import { type ComponentOrDirectiveMetadata, type ExtensionRegistry, findPackageRoot, type LibraryManifest, type LibraryManifestDeclaration, LIBRARY_FORMAT, listTypeReferences, readPackageJson, toLibraryDeclaration } from '@xaendar/compiler';
 import { getComponentParts } from '@xaendar/language-core';
 import { posix } from 'node:path';
 import { type Program, resolveModuleName, sys } from 'typescript';
@@ -203,11 +203,12 @@ function isFilePath(module: string): boolean {
 }
 
 /**
- * Resolves a module a type of a binding references by a name rather than by a path, as the compiler keeps the
- * specifiers that are not relative: an alias of the `paths` of `tsconfig.json`, or the name of the library itself,
- * leading to a file of the library, or to a source file outside of it, becomes the absolute path of that file, which the
- * manifest writes relative to the package (or rejects, outside of the library), as the applications have neither; a
- * package, or the declarations of a library of the workspace the library depends on, keeps its name.
+ * Resolves a module a type of a binding references. The compiler keeps the specifiers that are not relative: an alias of
+ * the `paths` of `tsconfig.json`, or the name of the library itself, leading to a file of the library, or to a source file
+ * outside of it, becomes the absolute path of that file, which the manifest writes relative to the package (or rejects,
+ * outside of the library), as the applications have neither; a package, or the declarations of a library of the workspace
+ * the library depends on, keeps its name. It gives the path of a component or of a directive read from another compiled
+ * library, whose bindings a host directive or a base class brings here: it becomes the path its package exports it from.
  *
  * @param module - The module, as the type references it.
  * @param program - The program of the library.
@@ -216,12 +217,29 @@ function isFilePath(module: string): boolean {
  */
 function resolveTypeModule(module: string, program: Program, base: string): string {
   if (isFilePath(module)) {
-    return module;
+    return module.startsWith(`${base}/`) ? module : toLibraryExport(module);
   }
 
   const { resolvedModule } = resolveModuleName(module, `${base}/index.ts`, program.getCompilerOptions(), sys);
   const fileName = resolvedModule && !resolvedModule.isExternalLibraryImport ? toPosixPath(resolvedModule.resolvedFileName) : undefined;
   return fileName && (fileName.startsWith(`${base}/`) || !DECLARATION_FILE.test(fileName)) ? fileName.replace(/(?:\.d)?\.[cm]?tsx?$/, '') : module;
+}
+
+/**
+ * Names a module of another compiled library as its package exports it: its manifest names the module of each component
+ * and of each directive by its path, which its `exports` hold.
+ *
+ * @param module - The absolute path of the module, without extension.
+ * @returns The specifier of the module (`@acme/kit/tip/tip.directive`), the path when the file is of no compiled library.
+ */
+function toLibraryExport(module: string): string {
+  const root = findPackageRoot(posix.dirname(module));
+  if (root === undefined) {
+    return module;
+  }
+
+  const { name, xaendar } = readPackageJson(root);
+  return xaendar?.manifest ? `${name}${module.slice(root.length)}` : module;
 }
 
 /**

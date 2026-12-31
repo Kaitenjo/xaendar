@@ -876,8 +876,8 @@ function collectLibraryBindings(library: LibraryComponentMetadata | LibraryDirec
     properties.set(name, new ComponentPropertyMetadata(property, bind(type), { required, alias, exposed, attribute }));
   }
 
-  for (const [name, { type }] of library.events) {
-    events.set(name, { type: bind(type) });
+  for (const [name, { type, exposed }] of library.events) {
+    events.set(name, { type: bind(type), ...(exposed && { exposed }) });
   }
 
   const templates = (library as LibraryComponentMetadata).contentTemplates;

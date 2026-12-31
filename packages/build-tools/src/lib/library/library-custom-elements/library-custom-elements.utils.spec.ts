@@ -294,7 +294,7 @@ describe('createCustomElementsManifest()', () => {
     expect(element.events).toEqual([{ name: 'shown', type: { text: 'CustomEvent<number>' } }]);
   });
 
-  it('describes what a class inherits from the component of a compiled library, and an input of one of its directives without a type', async () => {
+  it('describes what a class inherits from the component of a compiled library, and what one of its directives exposes, without a type when its manifest names no accessor', async () => {
     const manifest = {
       schemaVersion: 2,
       name: '@acme/base',
@@ -304,29 +304,31 @@ describe('createCustomElementsManifest()', () => {
       exports: { '.': { Field: 'field#Field', Tip: 'field#Tip' } },
       declarations: {
         'field#Field': { type: 'component', className: 'Field', selector: 'base-field', module: './field', types: './field.d.ts', inputs: [{ name: 'label', type: 'string' }, { name: 'text', property: 'value', type: 'string' }], events: [{ name: 'cleared', type: 'void' }, { name: 'textChange', type: 'string' }] },
-        'field#Tip': { type: 'directive', className: 'Tip', selector: 'baseTip', module: './field', types: './field.d.ts', inputs: [{ name: 'hint', type: 'string' }], events: [{ name: 'shown', type: 'void' }] }
+        'field#Tip': { type: 'directive', className: 'Tip', selector: 'baseTip', module: './field', types: './field.d.ts', inputs: [{ name: 'hint', property: 'text', type: 'ReturnType<import(\'./field\').Tip[\'text\']>' }, { name: 'tone', type: 'any' }], events: [{ name: 'shown', type: '(import(\'./field\').Tip[\'shown\'] extends import(\'@xaendar/core\').Output<infer Value> ? Value : never)' }, { name: 'hidden', type: 'void' }] }
       },
       selectors: ['base-field', '@@baseTip']
     };
     const element = await describeClass(`import { Field, Tip } from '@acme/base';
-      @WebComponent({ selector: 'ui-card', templateUrl: './card.html', hostDirectives: [{ directive: Tip, properties: ['hint'], events: ['shown'] }] })
+      @WebComponent({ selector: 'ui-card', templateUrl: './card.html', hostDirectives: [{ directive: Tip, properties: ['hint', 'tone'], events: [{ name: 'shown', alias: 'hintShown' }, 'hidden'] }] })
       export class Card extends Field {}
     `, '', {
       'node_modules/@acme/base/package.json': JSON.stringify({ name: '@acme/base', version: '1.0.0', types: './field.d.ts', xaendar: { manifest: './xaendar-manifest.json' } }),
       'node_modules/@acme/base/xaendar-manifest.json': JSON.stringify(manifest),
-      'node_modules/@acme/base/field.d.ts': 'import { CustomElement, InputSignal, ModelSignal, Output } from \'@xaendar/core\';\nexport declare class Field extends CustomElement {\n  /** The label. */\n  accessor label: InputSignal<string>;\n  get value(): ModelSignal<string>;\n  accessor cleared: Output;\n  focus(): void;\n}\nexport declare class Tip {}\n'
+      'node_modules/@acme/base/field.d.ts': 'import { CustomElement, InputSignal, ModelSignal, Output } from \'@xaendar/core\';\nexport declare class Field extends CustomElement {\n  /** The label. */\n  accessor label: InputSignal<string>;\n  get value(): ModelSignal<string>;\n  accessor cleared: Output;\n  focus(): void;\n}\nexport declare class Tip {\n  /** The hint. */\n  accessor text: InputSignal<string | number>;\n  accessor shown: Output<string>;\n}\n'
     });
 
     expect(element.superclass).toEqual({ name: 'Field', package: '@acme/base' });
     expect(element.members).toEqual([
       { kind: 'field', name: 'label', type: { text: 'string' }, description: 'The label.' },
       { kind: 'field', name: 'value', type: { text: 'string' } },
-      { kind: 'field', name: 'hint' }
+      { kind: 'field', name: 'hint', type: { text: 'string | number' }, description: 'The hint.' },
+      { kind: 'field', name: 'tone' }
     ]);
     expect(element.events).toEqual([
       { name: 'cleared', type: { text: 'CustomEvent<void>' } },
       { name: 'textChange', type: { text: 'CustomEvent<string>' } },
-      { name: 'shown', type: { text: 'CustomEvent<unknown>' } }
+      { name: 'hintShown', type: { text: 'CustomEvent<string>' } },
+      { name: 'hidden', type: { text: 'CustomEvent<unknown>' } }
     ]);
   });
 });
