@@ -3287,7 +3287,7 @@
             "title": "Nel browser",
             "xss": {
               "case": "XSS attraverso i dati",
-              "how": "28 payload su 4 pagine, prima e dopo l’idratazione: testo, attributi, SVG, link, input dei componenti, parti in streaming. Nessuno script è stato eseguito."
+              "how": "30 payload su 4 pagine, prima e dopo l’idratazione: testo, attributi, classi, SVG, link, input dei componenti, parti in streaming. Nessuno script è stato eseguito."
             },
             "head": {
               "case": "XSS attraverso l’head della pagina",
@@ -3295,11 +3295,11 @@
             },
             "urls": {
               "case": "URL pericolosi",
-              "how": "<code>javascript:</code> con maiuscole alternate, tabulazioni e caratteri di controllo, e <code>data:text/html</code>, in link, form e frame."
+              "how": "<code>javascript:</code> con maiuscole alternate, tabulazioni e caratteri di controllo, e <code>data:text/html</code>, in link, form e frame, e un’immagine SVG con degli script, mostrata solo dove non esegue nulla."
             },
             "html": {
               "case": "HTML di un utente",
-              "how": "598.200 documenti casuali dati a <a href=\"/it/directives/inner-html\">@@innerHtml</a>, ciascuno interpretato due volte per cercare mutazioni, e 18 che imitano il markup del framework. Nessuno script è stato eseguito."
+              "how": "598.200 documenti casuali dati a <a href=\"/it/directives/inner-html\">@@innerHtml</a>, ciascuno interpretato due volte per cercare mutazioni, e 19 che imitano il markup del framework. Nessuno script è stato eseguito. Altri hanno provato a uscire dall’elemento che li contiene, o a coprire la pagina: nessuno ci è riuscito."
             },
             "css": {
               "case": "CSS injection",
@@ -3307,11 +3307,11 @@
             },
             "csp": {
               "case": "Una Content-Security-Policy rigida con Trusted Types",
-              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portali, animazioni e righe virtuali: nessuna violazione, nessun <code>unsafe-inline</code>, nessun <code>eval</code>."
+              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portali, animazioni, righe virtuali e dati strutturati: nessuna violazione, nessun <code>unsafe-inline</code>, nessun <code>eval</code>."
             },
             "guard": {
               "case": "Raggiungere una pagina protetta",
-              "how": "16 modi di scriverne l’URL e 3 corse tra guard lenti: la pagina non si è mai vista."
+              "how": "16 modi di scriverne l’URL, 3 corse tra guard lenti, un guard che fallisce e il ritorno indietro dopo un logout, anche dalla back/forward cache del browser: la pagina non si è mai vista."
             },
             "leave": {
               "case": "Uscire dal sito tramite il router",
@@ -3319,7 +3319,15 @@
             },
             "freeze": {
               "case": "Bloccare la pagina",
-              "how": "47 testi ostili fino a 80.000 ripetizioni: il tempo cresce solo con la dimensione."
+              "how": "47 testi ostili fino a 80.000 ripetizioni, immagini di 20 MB scritte in un URL, una lista di 20.000 righe e una pagina inviata in 2.000 parti: il tempo cresce solo con la dimensione."
+            },
+            "names": {
+              "case": "Nomi scelti da un utente",
+              "how": "Un form con 387 campi, uno per ciascuno dei suoi membri, e 6 frammenti di HTML i cui <code>id</code> e <code>name</code> prendono il posto di una variabile globale o di un membro del documento: l’applicazione si avvia e il form funziona."
+            },
+            "offline": {
+              "case": "Avvelenare un’applicazione usabile offline",
+              "how": "Un login al posto della pagina durante un rilascio, una pagina con il nome del suo utente, un file salvato e riscritto da uno script, una policy più severa: nulla di un utente viene salvato, e il rilascio successivo ripara il resto."
             }
           },
           "server": {

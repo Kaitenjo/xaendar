@@ -3287,7 +3287,7 @@
             "title": "In the browser",
             "xss": {
               "case": "XSS through data",
-              "how": "28 payloads on 4 pages, before and after the hydration: text, attributes, SVG, links, inputs of components, streamed parts. No script ran."
+              "how": "30 payloads on 4 pages, before and after the hydration: text, attributes, classes, SVG, links, inputs of components, streamed parts. No script ran."
             },
             "head": {
               "case": "XSS through the head of the page",
@@ -3295,11 +3295,11 @@
             },
             "urls": {
               "case": "Dangerous URLs",
-              "how": "<code>javascript:</code> in changed case, with tabs and control characters, and <code>data:text/html</code>, in links, forms and frames."
+              "how": "<code>javascript:</code> in changed case, with tabs and control characters, and <code>data:text/html</code>, in links, forms and frames, and an SVG image with scripts, shown only where it runs nothing."
             },
             "html": {
               "case": "HTML from a user",
-              "how": "598,200 random documents given to <a href=\"/en/directives/inner-html\">@@innerHtml</a>, each parsed twice to look for mutations, and 18 imitating the markup of the framework. No script ran."
+              "how": "598,200 random documents given to <a href=\"/en/directives/inner-html\">@@innerHtml</a>, each parsed twice to look for mutations, and 19 imitating the markup of the framework. No script ran. Others tried to leave the element holding them, or to cover the page: none did."
             },
             "css": {
               "case": "CSS injection",
@@ -3307,11 +3307,11 @@
             },
             "csp": {
               "case": "A strict Content-Security-Policy with Trusted Types",
-              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portals, animations and virtual rows: no violation, no <code>unsafe-inline</code>, no <code>eval</code>."
+              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portals, animations, virtual rows and structured data: no violation, no <code>unsafe-inline</code>, no <code>eval</code>."
             },
             "guard": {
               "case": "Reaching a guarded page",
-              "how": "16 spellings of its URL and 3 races between slow guards: the page never showed."
+              "how": "16 spellings of its URL, 3 races between slow guards, a guard that fails, and back after a logout, from the back/forward cache of the browser too: the page never showed."
             },
             "leave": {
               "case": "Leaving the site through the router",
@@ -3319,7 +3319,15 @@
             },
             "freeze": {
               "case": "Freezing the page",
-              "how": "47 hostile texts of up to 80,000 repetitions: the time grows with the size only."
+              "how": "47 hostile texts of up to 80,000 repetitions, images of 20 MB written in a URL, a list of 20,000 rows and a page sent in 2,000 parts: the time grows with the size only."
+            },
+            "names": {
+              "case": "Names chosen by a user",
+              "how": "A form with 387 fields, one for each of its own members, and 6 pieces of HTML whose <code>id</code> and <code>name</code> take the place of a global or of a member of the document: the application starts and the form works."
+            },
+            "offline": {
+              "case": "Poisoning an application usable offline",
+              "how": "A login in place of the page during a release, a page holding the name of its user, a stored file overwritten by a script, a policy tightened: nothing of a user is stored, and the next release repairs the rest."
             }
           },
           "server": {
