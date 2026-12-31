@@ -46,6 +46,7 @@ Run in Chromium, on applications built for production.
 | A field that takes the name of a method | A form with 387 fields, one for each of its members, sent by the server or reached by navigating, before and after the hydration, with 5 directives around and inside it | The form works, and never leaves the page |
 | Names that take the place of a global | 6 pieces of HTML, frames included, whose `id` and `name` take the place of a global or of a member of the document, before the application | It starts and works |
 | Poisoning an application usable offline | A login in place of the page during a release, a page holding the name of its user, a stored file overwritten by a script, a policy tightened | Neither the login nor the page of the user is stored, and the next release repairs the file and brings the policy |
+| The components of a library in Angular, Vue and React | 40 hostile texts given as text, URL, HTML, colour, name of a field, attribute and child, through the wrappers for Angular and Vue and the tags in React, rendered on the server too. Run by hand, in Chromium, Firefox and WebKit | No script ran. An object of the visitor given whole to `v-bind` is not among them: Vue writes its `innerHTML`, as on any element |
 
 ### On the server
 
@@ -177,7 +178,7 @@ npm run test:attacks
 
 - Each attack first checks that its way in is open, so that it cannot pass by attacking nothing. To check the suite itself we took 31 protections out of a copy of the packages and of the generated server: 29 made an attack get through, and without the other two a second protection still stopped it. Not every attack was checked this way.
 - It uses fewer random inputs than the rounds in the tables, to end in a few minutes. `--rounds` and `--seed` give it more, and others.
-- A few attacks of the tables were run by hand only: Storybook's development server and the search for secrets in the Git history.
+- A few attacks of the tables were run by hand only: Storybook's development server, the search for secrets in the Git history and the components of a library in Angular, Vue and React.
 
 It paid for itself at once: while we wrote it, it found a case the two rounds had missed. A visitor leaving within a few milliseconds, while the server still looked for the page among its files, had the page rendered for nobody. It is fixed, and the attack now leaves that way too.
 
