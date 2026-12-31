@@ -61,7 +61,8 @@
     },
     "configurationDefaults": {
       "[xaendar-template]": {
-        "editor.defaultFormatter": "xaendar.language-service"
+        "editor.defaultFormatter": "xaendar.language-service",
+        "editor.suggest.insertMode": "replace"
       },
       "emmet.includeLanguages": {
         "xaendar-template": "html"

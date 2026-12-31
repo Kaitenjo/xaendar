@@ -79,7 +79,11 @@ describe('extension', () => {
 
     expect(contributes.languages[0]).toMatchObject({ id: TEMPLATE_LANGUAGE, filenamePatterns: ['*.xd.component.html'] });
     expect(contributes.grammars[0].language).toBe(TEMPLATE_LANGUAGE);
-    expect(contributes.configurationDefaults[`[${TEMPLATE_LANGUAGE}]`]).toEqual({ 'editor.defaultFormatter': 'xaendar.language-service' });
+    expect(contributes.configurationDefaults[`[${TEMPLATE_LANGUAGE}]`]).toEqual({
+      'editor.defaultFormatter': 'xaendar.language-service',
+      // As VS Code sets it for HTML, whose completions the templates have
+      'editor.suggest.insertMode': 'replace'
+    });
     expect(Object.keys(contributes.configurationDefaults).filter(key => key.startsWith('html.') || key === '[html]')).toEqual([]);
     expect(activationEvents).toContain(`onLanguage:${TEMPLATE_LANGUAGE}`);
   });
