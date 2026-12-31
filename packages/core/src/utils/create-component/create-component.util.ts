@@ -144,10 +144,22 @@ export function _createComponent<
     created.suspend();
   }
 
-  return {
-    element,
-    destroy: () => created.destroy()
-  };
+  return createReference(element, created);
+}
+
+/**
+ * Creates the reference of a component created.
+ *
+ * N.B. Deliberate, to save memory: `destroy` is created here, where it closes over the component alone, instead of in
+ * {@link _createComponent}, whose closures share one scope: the reference, kept as long as the component, would hold the
+ * options too, with the content and the bindings given. Do not inline it.
+ *
+ * @param element - The element of the component.
+ * @param created - What holds the component.
+ * @returns The reference.
+ */
+function createReference<Component extends CustomElement>(element: Component, created: CreatedComponent): ComponentRef<Component> {
+  return { element, destroy: () => created.destroy() };
 }
 
 /**

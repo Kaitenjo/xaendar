@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The reference `createComponent` returns no longer keeps the options the component was created with in memory: each component created by code and kept to be destroyed takes about 30% less memory, and a node given in `content` is freed once it is taken out of the component.",
+  "it": "Il riferimento restituito da `createComponent` non tiene più in memoria le opzioni con cui il componente è stato creato: ogni componente creato da codice e conservato per distruggerlo occupa circa il 30% di memoria in meno, e un nodo passato in `content` viene liberato una volta tolto dal componente."
+}

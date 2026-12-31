@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import type { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
 import { CLEANUP, INSTALL_HOST_DIRECTIVES, IS_SUSPENDED } from '../../costants';
@@ -876,6 +878,23 @@ describe('_createComponent', () => {
 
       expect(span.parentNode).toBe(element);
     });
+  });
+
+  it('keeps none of its options in its reference: a node of the content taken out of the component is collected', async () => {
+    setFlagsFromString('--expose-gc');
+    const collect: () => void = runInNewContext('gc');
+    const content = new Array<WeakRef<Element>>();
+    const reference = (() => {
+      const span = document.createElement('span');
+      content.push(new WeakRef(span));
+      const created = _createComponent(null, Card, { target: document.body, content: [span] });
+      span.remove();
+      return created;
+    })();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    collect();
+    expect(content[0].deref()).toBeUndefined();
+    reference.destroy();
   });
 
   it('types the bindings after the inputs and the events of the component and of each directive', () => {
