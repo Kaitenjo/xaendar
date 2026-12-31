@@ -1,9 +1,16 @@
+import { type LibraryManifestDeclaration, mapTypeModules } from '@xaendar/compiler';
 import { readFile, writeFile } from 'node:fs/promises';
 import { posix } from 'node:path';
 import type { FormAttribute } from '../../types/form-attribute.type';
 import type { FormField } from '../../types/form-field.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
+import { toKey, toVueName } from '../library-wrapper-code/library-wrapper-code.utils';
+
+/**
+ * The components and the directives of a library as its manifest describes them, by the module and the name of their class.
+ */
+type LibraryDeclarations = Readonly<Record<string, LibraryManifestDeclaration>>;
 
 /**
  * The name of the module defining the elements of a library, which its package exports as `./elements`, without
@@ -39,6 +46,11 @@ const EVENT_TYPES: readonly string[] = [
   ' */',
   'type XaendarEventName<Element> = { [Name in keyof ElementEventMap<Element> & string]: ElementEventMap<Element>[Name] extends CustomEvent ? Name : never }[keyof ElementEventMap<Element> & string];'
 ];
+
+/**
+ * The type arguments of the class an accessor is read from, by the names of its type parameters.
+ */
+const ACCESSOR_TYPE_ARGUMENTS = /<([^<>]+)>(?=\[)/g;
 
 /**
  * Gives the elements a library defines: its components, a customized built-in element excepted, since its tag is the
@@ -84,12 +96,13 @@ export function collectLibraryElements(analysis: LibraryAnalysis): LibraryElemen
  * @param analysis - The analysis of the library.
  * @param elements - The elements of the library.
  * @param formFields - The ones the browser takes for fields of a form, by tag (see `collectFormFields`).
+ * @param declarations - The components of the library as its manifest describes them.
  * @returns A promise resolving once the files are written.
  */
-export async function writeLibraryElementTypes(outDir: string, analysis: LibraryAnalysis, elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>): Promise<void> {
+export async function writeLibraryElementTypes(outDir: string, analysis: LibraryAnalysis, elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>, declarations: LibraryDeclarations): Promise<void> {
   await writeFile(`${outDir}/${ELEMENTS_DECLARATIONS}`, createElementsDeclarations(elements), 'utf-8');
-  await writeFile(`${outDir}/${JSX_DECLARATIONS}`, createJsxDeclarations(elements, formFields), 'utf-8');
-  await writeFile(`${outDir}/${VUE_DECLARATIONS}`, createVueDeclarations(elements, formFields), 'utf-8');
+  await writeFile(`${outDir}/${JSX_DECLARATIONS}`, createJsxDeclarations(elements, formFields, declarations), 'utf-8');
+  await writeFile(`${outDir}/${VUE_DECLARATIONS}`, createVueDeclarations(elements, formFields, declarations), 'utf-8');
   const entry = `${outDir}/${analysis.entry}.d.ts`;
   const path = posix.relative(posix.dirname(entry), `${outDir}/${ELEMENTS_DECLARATIONS}`);
   await writeFile(entry, `/// <reference path="${path.startsWith('.') ? path : `./${path}`}" />\n${await readFile(entry, 'utf-8')}`, 'utf-8');
@@ -159,9 +172,10 @@ export function createElementsDeclarations(elements: LibraryElement[]): string {
  *
  * @param elements - The elements of the library.
  * @param formFields - The ones the browser takes for fields of a form, by tag.
+ * @param declarations - The components of the library as its manifest describes them.
  * @returns The content of `xaendar-jsx.d.ts`.
  */
-export function createJsxDeclarations(elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>): string {
+export function createJsxDeclarations(elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>, declarations: LibraryDeclarations): string {
   return [
     'import type { DetailedHTMLProps, HTMLAttributes } from \'react\';',
     'import type { ElementEventMap, ElementProperties } from \'@xaendar/core\';',
@@ -178,23 +192,25 @@ export function createJsxDeclarations(elements: LibraryElement[], formFields: Re
     ' * The listeners of React for the native events an element has an output named like (`onChange` for `change`), which',
     ' * `on` followed by the name of the output replaces.',
     ' */',
-    'type XaendarReplacedListener<Element, Key = keyof HTMLAttributes<Element>> = Key extends string',
-    '  ? Lowercase<Key> extends `on${Lowercase<XaendarEventName<Element>>}${\'\' | \'capture\'}` ? Key : never',
+    'type XaendarReplacedListener<Name extends string, Key = keyof HTMLAttributes<unknown>> = Key extends string',
+    '  ? Lowercase<Key> extends `on${Lowercase<Name>}${\'\' | \'capture\'}` ? Key : never',
     '  : never;',
     '',
     '/**',
     ' * The props of an element in JSX: the attributes of React, its inputs, the attributes it takes as a field of a form, and',
-    ' * a listener of each of its events.',
+    ' * a listener of each of its events. `Inputs` and `Events` are the ones its host directives expose.',
     ' */',
-    'type XaendarJsxProps<Element, Attribute extends keyof XaendarFieldAttributes = never> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element> | XaendarReplacedListener<Element>>',
+    'type XaendarJsxProps<Element, Attribute extends keyof XaendarFieldAttributes = never, Inputs = {}, Events = {}> = Omit<DetailedHTMLProps<HTMLAttributes<Element>, Element>, keyof ElementProperties<Element> | keyof Inputs | XaendarReplacedListener<XaendarEventName<Element> | keyof Events & string>>',
     '  & ElementProperties<Element>',
+    '  & Inputs',
     '  & Pick<XaendarFieldAttributes, Attribute>',
-    '  & { [Name in XaendarEventName<Element> as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void };',
+    '  & { [Name in XaendarEventName<Element> as `on${Name}`]?: (event: ElementEventMap<Element>[Name]) => void }',
+    '  & { [Name in keyof Events & string as `on${Name}`]?: (event: Events[Name]) => void };',
     '',
     'declare module \'react\' {',
     '  namespace JSX {',
     '    interface IntrinsicElements {',
-    toEntries(elements, '      ', element => `XaendarJsxProps<${element.type}${toAttributes(formFields.get(element.selector), [])}>`),
+    toEntries(elements, '      ', element => `XaendarJsxProps<${element.type}${toTypeArguments(element, formFields, declarations)}>`),
     '    }',
     '  }',
     '}',
@@ -211,9 +227,10 @@ export function createJsxDeclarations(elements: LibraryElement[], formFields: Re
  *
  * @param elements - The elements of the library.
  * @param formFields - The ones the browser takes for fields of a form, by tag.
+ * @param declarations - The components of the library as its manifest describes them.
  * @returns The content of `xaendar-vue.d.ts`.
  */
-export function createVueDeclarations(elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>): string {
+export function createVueDeclarations(elements: LibraryElement[], formFields: ReadonlyMap<string, FormField>, declarations: LibraryDeclarations): string {
   return [
     'import type { HTMLAttributes, PublicProps } from \'vue\';',
     'import type { ElementEventMap, ElementProperties } from \'@xaendar/core\';',
@@ -229,19 +246,21 @@ export function createVueDeclarations(elements: LibraryElement[], formFields: Re
     '',
     '/**',
     ' * An element as Vue reads a component of its templates: the attributes of Vue, its inputs, the attributes it takes as a',
-    ' * field of a form, and a listener of each of its events.',
+    ' * field of a form, and a listener of each of its events. `Inputs` and `Events` are the ones its host directives expose.',
     ' */',
-    'type XaendarVueElement<Element, Attribute extends keyof XaendarFieldAttributes = never> = new () => Element & {',
-    '  $props: Omit<HTMLAttributes, keyof ElementProperties<Element> | `on${Capitalize<XaendarEventName<Element>>}`>',
+    'type XaendarVueElement<Element, Attribute extends keyof XaendarFieldAttributes = never, Inputs = {}, Events = {}> = new () => Element & {',
+    '  $props: Omit<HTMLAttributes, keyof ElementProperties<Element> | keyof Inputs | `on${Capitalize<XaendarEventName<Element> | keyof Events & string>}`>',
     '    & ElementProperties<Element>',
+    '    & Inputs',
     '    & Pick<XaendarFieldAttributes, Attribute>',
     '    & PublicProps',
-    '    & { [Name in XaendarEventName<Element> as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void };',
+    '    & { [Name in XaendarEventName<Element> as `on${Capitalize<Name>}`]?: (event: ElementEventMap<Element>[Name]) => void }',
+    '    & { [Name in keyof Events & string as `on${Capitalize<Name>}`]?: (event: Events[Name]) => void };',
     '};',
     '',
     'declare module \'vue\' {',
     '  interface GlobalComponents {',
-    toEntries(elements, '    ', element => `XaendarVueElement<${element.type}${toAttributes(formFields.get(element.selector), ['form'])}>`),
+    toEntries(elements, '    ', element => `XaendarVueElement<${element.type}${toTypeArguments(element, formFields, declarations, ['form'], toVueName)}>`),
     '  }',
     '}',
     ''
@@ -249,15 +268,51 @@ export function createVueDeclarations(elements: LibraryElement[], formFields: Re
 }
 
 /**
- * Writes the type argument naming the attributes an element takes as a field of a form.
+ * Writes the type arguments telling what the class of an element does not: the attributes it takes as a field of a form,
+ * then the inputs and the events its host directives expose, with the types its manifest gives them.
  *
- * @param field - What is known of the field, `undefined` when the element is none.
- * @param written - The ones the framework writes as attributes even when the element has a member named like them.
- * @returns The argument after a comma, empty without attributes.
+ * @param element - The element.
+ * @param formFields - The elements the browser takes for fields of a form, by tag.
+ * @param declarations - The components of the library as its manifest describes them.
+ * @param written - The attributes the framework writes even when the element has a member named like them.
+ * @param toName - Writes the name of an input or of an event as the types of the framework read it.
+ * @returns The arguments, each one after a comma, the last ones left out when they tell nothing.
  */
-function toAttributes(field: FormField | undefined, written: readonly FormAttribute[]): string {
-  const attributes = field?.attributes.filter(attribute => written.includes(attribute) || !field.members.includes(attribute));
-  return attributes?.length ? `, ${attributes.map(attribute => `'${attribute}'`).join(' | ')}` : '';
+function toTypeArguments({ selector, module, className }: LibraryElement, formFields: ReadonlyMap<string, FormField>, declarations: LibraryDeclarations, written: readonly FormAttribute[] = [], toName = (name: string): string => name): string {
+  const field = formFields.get(selector);
+  const attributes = field?.attributes.filter(attribute => written.includes(attribute) || !field.members.includes(attribute)) ?? [];
+  const { inputs, events } = declarations[`${module}#${className}`];
+  const inputTypes = inputs.filter(({ exposed }) => exposed).map(({ name, required, type }) => `${toKey(toName(name))}${required ? '' : '?'}: ${toDeclarationType(type)}`);
+  const eventTypes = events.filter(({ exposed }) => exposed).map(({ name, type }) => `${toKey(toName(name))}: CustomEvent<${toDeclarationType(type)}>`);
+  const typeArguments = [attributes.map(attribute => `'${attribute}'`).join(' | ') || 'never', toObjectType(inputTypes), toObjectType(eventTypes)];
+  while (typeArguments.at(-1) === '{}' || typeArguments.at(-1) === 'never') {
+    typeArguments.pop();
+  }
+
+  return typeArguments.map(argument => `, ${argument}`).join('');
+}
+
+/**
+ * Writes the type of an object.
+ *
+ * @param members - Its members.
+ * @returns The type.
+ */
+function toObjectType(members: readonly string[]): string {
+  return members.length ? `{ ${members.join('; ')} }` : '{}';
+}
+
+/**
+ * Writes a type of the manifest of a library in the declarations at the root of its package: its modules with their
+ * extension, which the applications resolving modules as Node does need, and the type parameters of a generic class, which
+ * have no name here, as `any`.
+ *
+ * @param type - The type.
+ * @returns The type.
+ */
+function toDeclarationType(type: string): string {
+  return mapTypeModules(type, module => module.startsWith('.') ? `${module}.js` : module)
+    .replace(ACCESSOR_TYPE_ARGUMENTS, (_, names: string) => `<${names.split(',').map(() => 'any').join(', ')}>`);
 }
 
 /**

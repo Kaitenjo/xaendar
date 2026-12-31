@@ -109,7 +109,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const elements = collectLibraryElements(analysis);
   const formFields = collectFormFields(analysis, elements ?? [], program);
   if (elements?.length) {
-    await writeLibraryElementTypes(outDir, analysis, elements, formFields);
+    await writeLibraryElementTypes(outDir, analysis, elements, formFields, manifest.declarations);
     await writeElementsModule(outDir, analysis, library.ssr);
   }
 

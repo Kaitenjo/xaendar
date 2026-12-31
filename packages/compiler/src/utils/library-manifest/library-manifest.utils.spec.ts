@@ -57,7 +57,7 @@ describe('toLibraryDeclaration()', () => {
         ['count', new ComponentPropertyMetadata('count', 'number', { required: true })],
         ['tip', new ComponentPropertyMetadata('tip', 'string', { alias: 'tip', exposed: true })]
       ]),
-      events: new Map([['pressed', { type: 'import(\'/lib/src/card\').Card<Item>[\'pressed\']' }], ['closed', { type: 'void' }]]),
+      events: new Map([['pressed', { type: 'import(\'/lib/src/card\').Card<Item>[\'pressed\']' }], ['closed', { type: 'void', exposed: true }]]),
       typeParameters: [{ name: 'Item', hasDefault: true }],
       clientOnly: { hydrate: 'idle' },
       typescriptNodes: {}
@@ -74,7 +74,7 @@ describe('toLibraryDeclaration()', () => {
         { name: 'count', required: true, type: 'number' },
         { name: 'tip', exposed: true, type: 'string' }
       ],
-      events: [{ name: 'pressed', type: 'import(\'./card\').Card<Item>[\'pressed\']' }, { name: 'closed', type: 'void' }],
+      events: [{ name: 'pressed', type: 'import(\'./card\').Card<Item>[\'pressed\']' }, { name: 'closed', type: 'void', exposed: true }],
       typeParameters: [{ name: 'Item', hasDefault: true }],
       ssr: { render: false, hydrate: 'idle' }
     });
@@ -105,7 +105,7 @@ const CARD: LibraryManifestDeclaration = {
     { name: 'count', required: true, type: 'number' },
     { name: 'tip', exposed: true, type: 'import(\'./tip/size\').Size | import(\'@xaendar/core\').Output<string>' }
   ],
-  events: [{ name: 'pressed', type: 'import(\'./card/card.xd.component\').Card<Item>[\'pressed\']' }]
+  events: [{ name: 'pressed', type: 'import(\'./card/card.xd.component\').Card<Item>[\'pressed\']' }, { name: 'shown', type: 'string', exposed: true }]
 };
 
 /**
@@ -196,7 +196,7 @@ describe('toLibraryMetadata()', () => {
       ['count', new ComponentPropertyMetadata('count', 'number', { required: true, alias: undefined, exposed: false })],
       ['tip', new ComponentPropertyMetadata('tip', 'import(\'/app/node_modules/@acme/ui/tip/size\').Size | import(\'@xaendar/core\').Output<string>', { required: false, alias: undefined, exposed: true })]
     ]);
-    expect([...metadata.events]).toEqual([['pressed', { type: 'import(\'/app/node_modules/@acme/ui/card/card.xd.component\').Card<Item>[\'pressed\']' }]]);
+    expect([...metadata.events]).toEqual([['pressed', { type: 'import(\'/app/node_modules/@acme/ui/card/card.xd.component\').Card<Item>[\'pressed\']' }], ['shown', { type: 'string', exposed: true }]]);
     expect(metadata).not.toHaveProperty('clientOnly');
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toAccess, toDocText, toKey, writeDoc } from './library-wrapper-code.utils';
+import { toAccess, toDocText, toKey, toVueName, writeDoc } from './library-wrapper-code.utils';
 
 describe('toDocText()', () => {
   it('gives the description and the deprecation of a member', () => {
@@ -19,6 +19,12 @@ describe('writeDoc()', () => {
 
   it('never ends the comment inside the text', () => {
     expect(writeDoc('Matches a/*/b')).toBe('/**\n * Matches a/*\\/b\n */\n');
+  });
+});
+
+describe('toVueName()', () => {
+  it('writes a name as the templates of Vue read it, an attribute of ARIA as it is', () => {
+    expect(['heading', 'hint-text', 'hint-valueChange', 'aria-label'].map(toVueName)).toEqual(['heading', 'hintText', 'hintValueChange', 'aria-label']);
   });
 });
 

@@ -45,6 +45,17 @@ export function toKey(name: string): string {
 }
 
 /**
+ * Writes the name of an input or of an event as the types of the templates of Vue read it: `hint-text` is `hintText`, and
+ * `aria-label` itself.
+ *
+ * @param name - The name.
+ * @returns The name in the types of a component of Vue.
+ */
+export function toVueName(name: string): string {
+  return name.startsWith('aria-') ? name : name.replace(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
+}
+
+/**
  * Writes the access to a member of an object.
  *
  * @param name - The name of the member.

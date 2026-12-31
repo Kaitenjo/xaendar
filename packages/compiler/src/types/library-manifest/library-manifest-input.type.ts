@@ -14,10 +14,6 @@ export type LibraryManifestInput = LibraryManifestBinding & {
    */
   required?: true;
   /**
-   * Whether a host directive of the component exposes it.
-   */
-  exposed?: true;
-  /**
    * The name of the attribute writing it, declared by `@Attribute`.
    */
   attribute?: string;

@@ -261,6 +261,7 @@ describe('readLibrary() of a manifest Xaendar does not write', () => {
     ['input-exposed', { card: { inputs: [{ name: 'label', property: 'text', type: 'string', exposed: 'yes' }] } }, `${card} has the input text described otherwise than by a type`],
     ['event-object', { card: { events: [null] } }, `${card} has the event null`],
     ['event-name', { card: { events: [{ name: 7, type: 'void' }] } }, `${card} has the event 7`],
+    ['event-exposed', { card: { events: [{ name: 'done', type: 'void', exposed: 'yes' }] } }, `${card} has the event done`],
     ['event-type', { card: { events: [{ name: 'done', type: null }] } }, `${card} has the event done`],
     ['template-object', { card: { contentTemplates: [null] } }, `${card} has the content template null`],
     ['template-value', { card: { contentTemplates: [{ name: 'row', type: 1, kind: 'optional' }] } }, `${card} has the content template row read as optional`],

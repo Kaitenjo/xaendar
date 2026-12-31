@@ -610,7 +610,7 @@ function findInvalidBindings({ inputs, events, contentTemplates }: Record<string
 
   for (let i = 0; i < events.length; i++) {
     const event: unknown = events[i];
-    if (!isRecord(event) || !isName(event.name) || typeof event.type !== 'string') {
+    if (!isRecord(event) || !isName(event.name) || typeof event.type !== 'string' || (event.exposed !== undefined && event.exposed !== true)) {
       return `has the event ${isRecord(event) ? String(event.name) : String(event)}`;
     }
   }

@@ -40,6 +40,7 @@ describe('addHostDirectiveBindings', () => {
     expect(metadata?.properties.get('label')).toMatchObject({ name: 'text', alias: 'label', required: true, exposed: true });
     expect(metadata?.properties.get('place')).toMatchObject({ name: 'position', alias: 'place' });
     expect([...metadata!.events.keys()]).toEqual(['shown']);
+    expect(metadata!.events.get('shown')?.exposed).toBe(true);
   });
 
   it('ignores an object without a literal name and alias, and the colon syntax', async () => {
@@ -71,6 +72,7 @@ describe('addHostDirectiveBindings', () => {
 
     expect(metadata?.properties.get('text')?.type).toBe(propertyType('MyEl', 'text'));
     expect(metadata?.events.get('opened')?.type).toBe(eventType('MyEl', 'opened'));
+    expect(metadata?.events.get('opened')?.exposed).toBeUndefined();
     expect(metadata?.properties.size).toBe(1);
     expect(metadata?.events.size).toBe(1);
   });
@@ -136,7 +138,7 @@ ${component('', decorator)}`;
       const metadata = (await extractComponentsMetadataFromSourceFile(createSourceFile(`${root}/my-el.ts`, code, ScriptTarget.Latest, true)))?.get('MyEl');
 
       expect(metadata?.properties.get('hint')).toMatchObject({ name: 'text', type: 'string', alias: 'hint', exposed: true });
-      expect(metadata?.events.get('opened')).toEqual({ type: 'number' });
+      expect(metadata?.events.get('opened')).toEqual({ type: 'number', exposed: true });
     });
   });
 

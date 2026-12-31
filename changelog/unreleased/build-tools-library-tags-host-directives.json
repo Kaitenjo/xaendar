@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "compiler"
+  ],
+  "en": "The types of the tags of a library in React and in Vue (`<library>/jsx`, `<library>/vue`) take the inputs and the events a component exposes from its host directives (`hostDirectives`), by the name they are exposed with: the type-check refused them.",
+  "it": "I tipi dei tag di una libreria in React e in Vue (`<libreria>/jsx`, `<libreria>/vue`) accettano gli input e gli eventi che un componente espone dalle sue `hostDirectives`, con il nome con cui sono esposti: il controllo dei tipi li rifiutava."
+}

@@ -86,7 +86,7 @@ vi.mock('../library-tokens/library-tokens.utils', () => ({
   readLibraryTokens: vi.fn()
 }));
 
-import { loadCompilerExtensions } from '@xaendar/compiler';
+import { type LibraryManifest, loadCompilerExtensions } from '@xaendar/compiler';
 import { disposeLanguageService } from '@xaendar/language-core';
 import { existsSync, realpathSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
@@ -395,9 +395,11 @@ describe('buildLibrary()', () => {
     expect(writeLibraryElementTypes).not.toHaveBeenCalled();
     expect(writeElementsModule).not.toHaveBeenCalled();
 
+    const declarations = {};
+    vi.mocked(createLibraryManifest).mockReturnValueOnce({ declarations } as LibraryManifest);
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(collectLibraryElements).toHaveBeenCalledWith(ANALYSIS);
-    expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements, new Map([['ui-field', { attributes: ['name'], members: [] }]]));
+    expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements, new Map([['ui-field', { attributes: ['name'], members: [] }]]), declarations);
     expect(collectFormFields).toHaveBeenLastCalledWith(ANALYSIS, elements, PROGRAM);
     expect(writeElementsModule).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, false);
   });

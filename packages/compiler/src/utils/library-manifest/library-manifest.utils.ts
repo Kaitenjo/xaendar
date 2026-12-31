@@ -146,7 +146,7 @@ function toInputs({ properties }: ComponentOrDirectiveMetadata, mapModule: (modu
 function toEvents({ events }: ComponentOrDirectiveMetadata, mapModule: (module: string) => string): LibraryManifestBinding[] {
   const bindings = new Array<LibraryManifestBinding>();
   for (const [name, event] of events) {
-    bindings.push({ name, type: mapTypeModules(event.type, mapModule) });
+    bindings.push({ name, type: mapTypeModules(event.type, mapModule), ...(event.exposed && { exposed: true }) });
   }
 
   return bindings;
@@ -254,7 +254,8 @@ function toPropertiesMetadata(inputs: readonly LibraryManifestInput[], root: str
 function toEventsMetadata(events: readonly LibraryManifestBinding[], root: string): Map<string, ComponentEventMetadata> {
   const metadata = new Map<string, ComponentEventMetadata>();
   for (let i = 0; i < events.length; i++) {
-    metadata.set(events[i].name, { type: mapTypeModules(events[i].type, module => toPackagePath(module, root)) });
+    const { name, type, exposed } = events[i];
+    metadata.set(name, { type: mapTypeModules(type, module => toPackagePath(module, root)), ...(exposed && { exposed }) });
   }
 
   return metadata;

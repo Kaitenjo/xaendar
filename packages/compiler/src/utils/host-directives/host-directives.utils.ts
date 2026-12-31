@@ -60,7 +60,7 @@ export function addHostDirectiveBindings({ properties, events }: Pick<ComponentM
           const { name, alias } = dirEvents[k];
           const event = exposed.events.get(name);
           if (event && !events.has(alias)) {
-            events.set(alias, event);
+            events.set(alias, { ...event, exposed: true });
           }
         }
       }
