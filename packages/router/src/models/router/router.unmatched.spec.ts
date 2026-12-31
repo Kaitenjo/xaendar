@@ -2,8 +2,11 @@
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withGuards } from '../../features/guards/guards.feature';
+import { withKeepAlive } from '../../features/keep-alive/keep-alive.feature';
+import { withPreloadCache } from '../../features/preload-cache/preload-cache.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { startRouter } from '../../testing';
+import type { Route } from '../../types/route.type';
 
 /**
  * Whether the build is the one of the dev server.
@@ -78,6 +81,30 @@ describe('the warning of a path no route matches', () => {
     using app = await startRouter([{ path: '', component: Page, canActivate: [() => true] }], { features: [withGuards()] });
     await app.navigate('/nowhere');
 
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('the warning of what the routes declare without the feature applying it', () => {
+  const routes: readonly Route[] = [{ path: '', component: Page, children: [{ path: 'kept', component: Page, keepAlive: true }, { path: 'user', component: Page, preload: { user: () => 1 }, preloadKeep: true }] }];
+
+  it('tells each once in development, as the router starts', async () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    dev = true;
+    using app = await startRouter(routes, { features: [withPreloads()] });
+    await app.navigate('/kept');
+    expect(warn.mock.calls.flat()).toEqual([expect.stringContaining('withKeepAlive()'), expect.stringContaining('withPreloadCache()')]);
+  });
+
+  it('tells nothing with the features, nor out of development', async () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    dev = true;
+    {
+      using _app = await startRouter(routes, { features: [withPreloads(), withPreloadCache(), withKeepAlive()] });
+    }
+
+    dev = false;
+    using _app = await startRouter(routes, { features: [withPreloads()] });
     expect(warn).not.toHaveBeenCalled();
   });
 });

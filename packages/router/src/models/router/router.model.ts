@@ -16,7 +16,7 @@ import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
 import type { Untracked } from '../../types/untracked.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
-import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
+import { DEV, warnIgnored, warnUnmatched } from '../../utils/dev/dev.utils';
 import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
 import { autofocus, focusOn, startFrom } from '../../utils/focus/focus.utils';
 import { DOT_SEGMENT, encodePath, matchRoutes, pathUnder } from '../../utils/match/match.utils';
@@ -1147,6 +1147,15 @@ export class Router {
 
     if (this._navigation) {
       return undefined;
+    }
+
+    // The pages show all the same, created or preloaded again at each visit: told rather than refused
+    if (DEV && !this[SWAP] && anyDeclares(this._records, ({ route }) => !!route.keepAlive)) {
+      warnIgnored('keepAlive', 'withKeepAlive');
+    }
+
+    if (DEV && !this._reused && anyDeclares(this._records, ({ route }) => route.preloadKeep !== undefined)) {
+      warnIgnored('preloadKeep', 'withPreloadCache');
     }
 
     this._document = owner;

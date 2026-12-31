@@ -25,4 +25,10 @@ describe('the development flag of the router', () => {
     (await import('./dev.utils')).warnUnmatched('/abuot');
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/no route matches "\/abuot".*path: '\*\*'/));
   });
+
+  it('warns that a property of the routes needs a feature', async () => {
+    const warn = vi.spyOn(console, 'warn').mockReturnValue();
+    (await import('./dev.utils')).warnIgnored('keepAlive', 'withKeepAlive');
+    expect(warn).toHaveBeenCalledExactlyOnceWith('@xaendar/router: the keepAlive of the routes does nothing without withKeepAlive() in provideRouter');
+  });
 });

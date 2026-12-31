@@ -23,3 +23,13 @@ export const DEV = typeof __XAENDAR_DEV__ === 'boolean' && __XAENDAR_DEV__;
 export function warnUnmatched(path: string): void {
   console.warn(`@xaendar/router: no route matches "${path}", the outlets show nothing there: add a last route { path: '**', component: … } for the page not found`);
 }
+
+/**
+ * Warns that the routes declare what no feature given to `provideRouter` applies.
+ *
+ * @param declared - The property of the routes.
+ * @param feature - The name of the feature applying it.
+ */
+export function warnIgnored(declared: string, feature: string): void {
+  console.warn(`@xaendar/router: the ${declared} of the routes does nothing without ${feature}() in provideRouter`);
+}
