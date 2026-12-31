@@ -29,4 +29,10 @@ type Disposable = {
    * Takes back what {@link suspend} let go of.
    */
   resume?(): void;
+  /**
+   * Does at once what a signal changed asks of the object, instead of at its turn in the queue of the effects: called
+   * before a refresh enters what the object decides to keep (see `refreshScope`). Declared by an effect and by an
+   * element structural directives are applied to.
+   */
+  settle?(): void;
 };

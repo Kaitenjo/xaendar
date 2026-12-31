@@ -881,9 +881,9 @@ function bindDirectives(element: Element, context: _Context, directives: readonl
  * applies the first outcome, synchronously: the element is rendered, if it has to be, before the function returns.
  *
  * From then on an outcome that changes queues the update of the element among the effects (see `queueUpdate`), which
- * renders or destroys the element once the effects that ran before it are over. Queued once however many outcomes
- * change at the same time, e.g. when a branch is selected in place of another, it never creates or destroys the element
- * by an intermediate state.
+ * renders or destroys the element once its directives are evaluated, before the bindings of its content run. Queued once
+ * however many outcomes change at the same time, e.g. when a branch is selected in place of another, it never creates or
+ * destroys the element by an intermediate state.
  *
  * In the hydration of a component, the element the server rendered is adopted when the first outcome renders it too, and
  * when the outcome is asynchronous and still pending: the element follows the outcome once it settles.
@@ -908,7 +908,7 @@ export function _renderStructuralElement(parentNode: Element, context: _Context,
   const slot = containerSlot(context, config.container);
   context[slot + CONTENT] = _scope(context, STRUCTURAL_LAYOUT);
   context[slot + POSITION] = block.anchor ?? parentNode;
-  const element: StructuralElement = { context, config, rendered: false, suspended: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement, suspend: suspendStructuralElement, resume: resumeStructuralElement };
+  const element: StructuralElement = { context, config, rendered: false, suspended: false, state: 'binding', directive: null, effect: null, evaluation: 0, outcome: true, others: null, dispose: disposeStructuralElement, suspend: suspendStructuralElement, resume: resumeStructuralElement, settle: settleStructuralElement };
   if (structuralDirectives?.length) {
     element.directive = createStructuralDirective(context, structuralDirectives[0]);
     element.outcome = undefined;
@@ -949,14 +949,16 @@ function adoptStructuralElement(element: StructuralElement, parentNode: Element,
 
 /**
  * Queues the update of an element one of whose structural directives changed its outcome, was applied or was removed,
- * unless one is queued already, its first outcome is not applied yet or the scope holding it was cleared.
+ * unless one is queued already, its first outcome is not applied yet or the scope holding it was cleared. It takes the
+ * place of the last directive applied: after the evaluations of the others, and before the bindings of what the element
+ * renders, which it may destroy. While a branch applies one, not created yet, it follows what is queued.
  *
  * @param element - The element.
  */
 function queueStructuralUpdate(element: StructuralElement): void {
   if (element.state === 'idle') {
     element.state = 'queued';
-    queueUpdate(updateStructuralElement, element);
+    queueUpdate(updateStructuralElement, element, (element.others?.at(-1) ?? element).effect?.order);
   }
 }
 
@@ -1022,6 +1024,21 @@ function disposeStructuralElement(this: StructuralElement): void {
 }
 
 /**
+ * Evaluates again the structural directives of an element queued to be, then updates the element if one changed its
+ * outcome, before the queue does (see `StructuralElement.settle`): the update queued then finds nothing to do.
+ *
+ * @param this - The element.
+ * @throws The error of a directive, or of the render of the element.
+ */
+function settleStructuralElement(this: StructuralElement): void {
+  this.effect?.settle();
+  this.others?.forEach(({ effect }) => effect?.settle());
+  if (this.state === 'queued') {
+    updateStructuralElement(this);
+  }
+}
+
+/**
  * Suspends the evaluation of the first structural directive of an element, and what the element renders until it
  * resumes (see `StructuralElement.suspended`), as the component holding it is suspended.
  *
@@ -1034,14 +1051,16 @@ function suspendStructuralElement(this: StructuralElement): void {
 
 /**
  * Resumes the evaluation of the first structural directive of an element, suspended by
- * {@link suspendStructuralElement}.
+ * {@link suspendStructuralElement}, then updates the element at once when its outcome changed.
  *
  * @param this - The element.
- * @throws The error of the evaluation.
+ * @throws The error of the evaluation, or of the render of the element.
  */
 function resumeStructuralElement(this: StructuralElement): void {
   this.suspended = false;
   resumeStructural.call(this);
+  // Before the bindings of what the element renders, whose turn comes with the containers
+  settleStructuralElement.call(this);
 }
 
 /**

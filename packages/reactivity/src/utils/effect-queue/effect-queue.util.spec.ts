@@ -5,7 +5,8 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { createEffectWatcher, nextEffectOrder, queueUpdate, queueWatcher } = await import('./effect-queue.util');
+const { createEffectWatcher, nextEffectOrder, effectsQueued, queueUpdate, queueWatcher } = await import('./effect-queue.util');
+const { createEffect } = await import('../../models/effect/effect');
 
 /**
  * The watcher of an effect created now, recording its calls, whose pending computed signal runs `run`.
@@ -166,6 +167,35 @@ describe('queueUpdate', () => {
 
     expect(order).toEqual(['first', 'update', 'last']);
     expect(update).toHaveBeenCalledExactlyOnceWith('update');
+  });
+
+  it('calls the update given a creation number after the effect holding it, notified later or not, and before the ones created later', () => {
+    const tasks = captureMicrotasks();
+    const order = new Array<string>();
+    const state = new Signal.State(0);
+    const old = createEffect(() => { order.push(`old ${ state.get() }`); });
+    const recent = createEffect(() => { order.push(`recent ${ state.get() }`); });
+    order.length = 0;
+    queueUpdate(argument => order.push(argument), 'update', old.order);
+    state.set(1);
+    tasks.shift()!();
+
+    expect(order).toEqual(['old 1', 'update', 'recent 1']);
+    old.dispose();
+    recent.dispose();
+  });
+
+  it('tells whether others are queued behind the one running', () => {
+    const tasks = captureMicrotasks();
+    const queued = new Array<boolean>();
+    expect(effectsQueued()).toBe(false);
+    queueUpdate(() => queued.push(effectsQueued()), undefined);
+    queueUpdate(() => queued.push(effectsQueued()), undefined);
+    expect(effectsQueued()).toBe(true);
+    tasks.shift()!();
+
+    expect(queued).toEqual([true, false]);
+    expect(effectsQueued()).toBe(false);
   });
 
   it('schedules the microtask when nothing else is queued, and runs the updates queued while it runs', () => {

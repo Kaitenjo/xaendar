@@ -12,6 +12,11 @@ export type Effect = Signal.Computed<void> & {
    */
   run(): void;
   /**
+   * Runs the effect at once, instead of at its turn in the queue, when a signal it read changed: what decides whether
+   * some work is still to be done (the binding of a block), before the work.
+   */
+  settle(): void;
+  /**
    * Disposes the effect: it calls `onCleanup`, then stops watching, so the callback never runs again.
    */
   dispose(): void;

@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "reactivity"
+  ],
+  "en": "A block whose condition changes in the same update as a variable its content reads (a `@let`, the item or the `$count` of a `@for`) is changed before that content is refreshed: `@let user = session();@if (session()) { … }` no longer reports a `TypeError` as the session ends, and a `@defer` or a `@hydrate` no longer misses its `when` for a value read out of turn. The same for an element with a structural directive: `<p *can(user=\"{ user() }\")>{ user().name }</p>` is removed before its content reads the user no longer there.",
+  "it": "Un blocco la cui condizione cambia nello stesso aggiornamento di una variabile letta dal suo contenuto (un `@let`, l'elemento o il `$count` di un `@for`) ora cambia prima che quel contenuto venga aggiornato: `@let user = session();@if (session()) { … }` non segnala più un `TypeError` quando la sessione finisce, e un `@defer` o un `@hydrate` non perde più il suo `when` per un valore letto fuori turno. Lo stesso per un elemento con una direttiva strutturale: `<p *can(user=\"{ user() }\")>{ user().name }</p>` viene rimosso prima che il suo contenuto legga l'utente che non c'è più."
+}

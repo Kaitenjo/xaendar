@@ -1,6 +1,6 @@
 import { membersOf } from '@xaendar/internals/dom';
 import type { _Effect as Effect } from '@xaendar/reactivity';
-import { _runBinding } from '@xaendar/reactivity';
+import { _effectsQueued, _runBinding } from '@xaendar/reactivity';
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, PARENT, PARENT_NODE, POSITION } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import type { BindingSite } from '../../types/binding-site.type';
@@ -15,6 +15,7 @@ import type { LeavingHooks } from '../../types/leaving-hooks.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderFunction } from '../../types/render-function.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
+import type { Unlistener } from '../../types/unlistener.type';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _removeNode } from '../node-removal/node-removal.util';
@@ -55,6 +56,12 @@ export const STRUCTURAL_LAYOUT: _ScopeLayout = /* @__PURE__ */ Object.freeze({ s
  * instead of an argument of every scope visited, and the scope keeps no list of its own.
  */
 let changedIds: readonly number[] | null = null;
+
+/**
+ * Whether the scopes of a component are resuming (see {@link resumeScope}): the effects not resumed yet are in no queue,
+ * though a signal they read may have changed while they were suspended.
+ */
+let resuming = false;
 
 /**
  * The scopes the refresh running refreshed, and the ones it created, which render with the values already changed: none
@@ -1022,11 +1029,14 @@ export function suspendScope(scope: _Context): void {
 export function resumeScope(scope: _Context): void {
   const outerIds = changedIds;
   const outerScopes = refreshedScopes;
+  const outerResuming = resuming;
   changedIds = null;
   refreshedScopes = new Set();
+  resuming = true;
   try {
     visitScope(scope, false);
   } finally {
+    resuming = outerResuming;
     changedIds = outerIds;
     refreshedScopes = outerScopes;
   }
@@ -1367,14 +1377,15 @@ function runCleanupReporting(cleanup: Cleanup): void {
 /**
  * Runs again the bindings a scope keeps in its slots reading a variable changed in the refresh running, reading the
  * identifiers at each binding: the ones a `@let` adds while the scope runs reach the bindings after it, and the ones
- * before it reading them run again (see {@link refreshSitesReading}).
+ * before it reading them run again (see {@link refreshSitesReading}). The bindings queued for a signal are settled too
+ * (see {@link refreshScope}).
  *
  * @param scope - The scope.
  * @param sites - The bindings, in the order the compiler generated them.
  * @param base - The slot their slots are counted from.
  */
 function refreshSites(scope: _Context, sites: readonly BindingSite[], base: number): void {
-  refreshSitesReading(scope, sites, base, sites.length, 0);
+  refreshSitesReading(scope, sites, base, sites.length, 0, isSettling());
 }
 
 /**
@@ -1393,17 +1404,49 @@ function refreshSites(scope: _Context, sites: readonly BindingSite[], base: numb
  * @param base - The slot their slots are counted from.
  * @param end - How many of the first bindings are visited.
  * @param from - The index of the first identifier read: the ones before it already reached the bindings.
+ * @param settling - Whether the effects of the bindings reading none of them are settled.
  */
-function refreshSitesReading(scope: _Context, sites: readonly BindingSite[], base: number, end: number, from: number): void {
+function refreshSitesReading(scope: _Context, sites: readonly BindingSite[], base: number, end: number, from: number, settling: boolean): void {
   for (let i = 0; i < end; i++) {
     const site = sites[i];
-    if (site.reads && readsAny(site.reads, changedIds!, from)) {
-      const before = changedIds!;
+    const before = changedIds!;
+    if (site.reads && readsAny(site.reads, before, from)) {
       rerunSite(scope, site, base);
-      if (changedIds !== before) {
-        refreshSitesReading(scope, sites, base, i, before.length);
-      }
+    } else if (settling) {
+      settle(scope[base + site.effect!] as Effect | number | undefined);
     }
+
+    if (changedIds !== before) {
+      refreshSitesReading(scope, sites, base, i, before.length, false);
+    }
+  }
+}
+
+/**
+ * Tells whether the effects of a scope being refreshed have to be settled (see {@link refreshScope}): only when some are
+ * queued, or may have missed a change while they were suspended.
+ *
+ * @returns `true` when they have to.
+ */
+function isSettling(): boolean {
+  return resuming || _effectsQueued();
+}
+
+/**
+ * Runs before its turn an effect queued for a signal, or not resumed yet, its error reported as the queue does.
+ *
+ * @param item - The effect, or anything else a scope may keep in its place, passed over when it has nothing to settle.
+ */
+function settle(item: Unlistener | number | null | undefined): void {
+  if (typeof item !== 'object' || !item?.settle) {
+    return;
+  }
+
+  try {
+    resuming && item.resume?.();
+    item.settle();
+  } catch (error) {
+    reportError(error);
   }
 }
 
@@ -1499,6 +1542,13 @@ function setHeldNodeStrategy(cleanup: Cleanup, nodeStrategy: NodeStrategy): void
  * it it has not refreshed yet (see {@link refresh}). The identifiers a `@let` of the scope adds while it runs (see
  * {@link propagate}) are dropped once the scope is done: the scopes beside it cannot read it.
  *
+ * The effects of the scope still queued run before the scopes inside it are entered: a block whose condition changed
+ * along with the variables, as the ones of a row whose list and another signal were set together, then removes a content
+ * it rules out, instead of the refresh running the bindings of that content with a state it was never meant for
+ * (`@if (user()) {{ user().name }}` with no user). One rule for every block, applied to the bindings and to the elements
+ * with structural directives alike; the ones a component created by itself (`this.effect()`), held by the root scope,
+ * keep their turn. Nothing is looked at while no effect is queued, as in the update of a list alone.
+ *
  * @param scope - The scope.
  */
 function refreshScope(scope: _Context): void {
@@ -1509,7 +1559,7 @@ function refreshScope(scope: _Context): void {
     refreshSites(scope, sites, bindings!);
   }
 
-  forEachCleanup(scope, CLEANUP, refreshCleanup, undefined);
+  forEachCleanup(scope, CLEANUP, refreshCleanup, scope[PARENT] !== null && isSettling());
   if (heldCount !== 0) {
     refreshHeld(scope);
   }
@@ -1640,14 +1690,19 @@ function readsAny(reads: readonly number[], ids: readonly number[], from = 0): b
  * refreshes the scope it holds, if any (see {@link refresh}).
  *
  * @param cleanup - The cleanup.
+ * @param settling - Whether what the cleanup has queued runs first (see {@link refreshScope}).
  */
-function refreshCleanup(cleanup: Cleanup): void {
+function refreshCleanup(cleanup: Cleanup, settling: boolean): void {
   if ('reads' in cleanup) {
     if (readsAny(cleanup.reads, changedIds!)) {
       rerunBinding(cleanup);
+    } else if (settling) {
+      settle(cleanup.effect);
     }
   } else if ('scope' in cleanup) {
     refreshChild(cleanup.scope);
+  } else if (settling) {
+    settle(cleanup);
   }
 }
 

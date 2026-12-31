@@ -262,6 +262,18 @@ function defineEffectClass() {
     }
 
     /**
+     * Runs the effect at once, untracked by a computation running around it, when a signal it read changed since its last
+     * run: its turn in the queue then finds it up to date. An effect running, suspended or disposed is left as it is.
+     *
+     * @throws The exception thrown by the run.
+     */
+    public settle(): void {
+      if (this._watcher?.getPending().length) {
+        Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
+      }
+    }
+
+    /**
      * Disposes the effect: it calls `onCleanup`, untracked, then stops watching, severing the dependency chain, so the callback
      * never runs again, also when a run was already queued. An effect already disposed is left as it is, `onCleanup`
      * included, as a disposer called twice (a cleanup and the code of the application) expects.

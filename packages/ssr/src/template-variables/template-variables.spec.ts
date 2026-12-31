@@ -416,6 +416,87 @@ describe('the variables of a template', () => {
     expect(element.runs).toEqual(['default', 'content undefined null']);
   });
 
+  it('reports the error of a binding queued along with a @let, and refreshes the ones after it all the same', async () => {
+    const errors = new Array<unknown>();
+    const queue = globalThis.queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    class Checker extends CustomElement {
+      public count = signal(1);
+      public user = signal<{ name: string } | null>({ name: 'Ada' });
+    }
+    const { element, root } = await mount('@let shown = count();<i>{ user()!.name }</i><b>{ shown }</b>', Checker, ['count', 'user']);
+
+    element.count.set(2);
+    element.user.set(null);
+    await flush();
+    expect(errors).toHaveLength(1);
+    expect(root.querySelector('b')!.textContent).toBe('2');
+  });
+
+  it('gives the condition of a @defer all its new values at once, the ones of a row included', async () => {
+    class Lister extends CustomElement {
+      public list = signal([1, 2]);
+      public limit = signal(1);
+    }
+    const { element, root } = await mount('@for (item of list(); track item) {<p>@defer (when $index > limit()) {late}</p>}', Lister, ['list', 'limit']);
+
+    element.list.set([3, 1, 2]);
+    element.limit.set(2);
+    await flush();
+    expect(root.textContent).toBe('');
+  });
+
+  it.each([
+    ['a @let', '@let name = user()?.name;@if (user()) {<p>{ name!.trim() }{ user()!.name }</p>}'],
+    ['the $count of a @for', '@for (item of list(); track item) {@if (user()) {<p>{ $count + user()!.name }</p>}}'],
+    ['the $count of a @for, in a branch rendered inline', '@for (item of list(); track item) {@if (item) {@if (user()) {<p>{ $count + user()!.name }</p>}}}'],
+    ['the $count of a @for, whose row has an attribute', '@for (item of list(); track item) {<p @if (user()) { title="{ $count + user()!.name }" }></p>}']
+  ])('changes the block whose condition changed along with %s before it refreshes what the block holds, resuming too', async (_case, template) => {
+    const errors = new Array<unknown>();
+    const queue = globalThis.queueMicrotask;
+    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    class Greeter extends CustomElement {
+      public user = signal<{ name: string } | null>({ name: 'Ada' });
+      public list = signal([1]);
+    }
+    const { element, root } = await mount(template, Greeter, ['user', 'list']);
+    const shown = root.innerHTML;
+    expect(shown).toContain('Ada');
+
+    element.list.set([1, 2]);
+    element.user.set(null);
+    await flush();
+    expect(errors).toEqual([]);
+    expect(root.innerHTML).not.toContain('Ada');
+
+    element.user.set({ name: 'Ada' });
+    element.list.set([1]);
+    await flush();
+    expect(root.innerHTML).toBe(shown);
+
+    // Suspended while both change, then resumed
+    element.remove();
+    await flush();
+    element.list.set([1, 2, 3]);
+    element.user.set(null);
+    document.body.append(element);
+    await flush();
+    expect(errors).toEqual([]);
+    expect(root.innerHTML).not.toContain('Ada');
+  });
+
   it('removes the instance of a template whose render throws halfway, which stops following the signals it read, and renders the next template given', async () => {
     const errors = new Array<unknown>();
     const queue = globalThis.queueMicrotask;

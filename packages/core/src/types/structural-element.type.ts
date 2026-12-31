@@ -57,4 +57,9 @@ export type StructuralElement = StructuralEvaluation & {
    * Resumes the evaluation of the directive, as the component holding the element resumes.
    */
   readonly resume: (this: StructuralElement) => void;
+  /**
+   * Evaluates the directives again and updates the element at once, when they are queued to: before the scope holding the
+   * element refreshes what the element renders.
+   */
+  readonly settle: (this: StructuralElement) => void;
 };

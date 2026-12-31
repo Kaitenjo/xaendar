@@ -2438,6 +2438,74 @@ describe('_renderElement', () => {
       expect(target(parent)).toBeNull();
     });
 
+    it('is destroyed before the bindings of its content run, by a directive whose input changes along with what they read', async () => {
+      const user = signal<{ name: string } | null>({ name: 'Ada' });
+      const parent = document.createElement('section');
+      const names = new Array<string>();
+      renderStructural(parent, createRoot(), {
+        structuralDirectives: [structural('visible', [visible(() => user() !== null)]), structural('visible', [visible(() => user()?.name !== 'Bob')])],
+        children: (element, elementContext) => void _renderText(element as HTMLElement, elementContext, { value: () => names.push(user()!.name) }, null)
+      });
+      expect(names).toEqual(['Ada']);
+
+      user.set(null);
+      await settle();
+      expect(target(parent)).toBeNull();
+      user.set({ name: 'Bob' });
+      await settle();
+      expect(target(parent)).toBeNull();
+      user.set({ name: 'Eve' });
+      await settle();
+      expect(names).toEqual(['Ada', 'Eve']);
+    });
+
+    it('is destroyed, as its component resumes, before the bindings of its content do', async () => {
+      const user = signal<{ name: string } | null>({ name: 'Ada' });
+      const parent = document.createElement('section');
+      const context = createRoot();
+      const names = new Array<string>();
+      renderStructural(parent, context, {
+        structuralDirectives: [structural('visible', [visible(() => user() !== null)])],
+        children: (element, elementContext) => void _renderText(element as HTMLElement, elementContext, { value: () => names.push(user()!.name) }, null)
+      });
+
+      suspendScope(context);
+      user.set(null);
+      resumeScope(context);
+      expect(target(parent)).toBeNull();
+      await settle();
+      expect(names).toEqual(['Ada']);
+    });
+
+    it('is updated by a directive queued to rule it out before the scope around it refreshes what it renders', async () => {
+      const user = signal<{ name: string } | null>({ name: 'Ada' });
+      const count = signal(1);
+      const parent = document.createElement('section');
+      const names = new Array<string>();
+      const row = _scope(createRoot(), ROOT_LAYOUT);
+      const stop = effect(() => {
+        row[HEADER] = count();
+        refresh(row, [0]);
+      });
+      onTestFinished(() => stop());
+      renderStructural(parent, row, {
+        structuralDirectives: [structural('visible', [visible(() => user() !== null)]), structural('visible', [visible(() => count() < 9)])],
+        children: (element, elementContext) => void _renderText(element as HTMLElement, elementContext, { value: () => names.push(`${ user()!.name }${ row[HEADER] }`), reads: [0] }, null)
+      });
+      expect(names).toEqual(['Ada1']);
+
+      count.set(2);
+      user.set(null);
+      await settle();
+      expect(target(parent)).toBeNull();
+      expect(names).toEqual(['Ada1']);
+
+      count.set(3);
+      user.set({ name: 'Bob' });
+      await settle();
+      expect(new Set(names)).toEqual(new Set(['Ada1', 'Bob3']));
+    });
+
     it.each([['in the context of the element', false], ['in a context of its own', true]])('removes the element whose children, %s, throw in an update, their bindings stopped, and renders it again at the next outcome', async (_case, own) => {
       const shown = signal(false);
       const label = signal('a');
@@ -2644,13 +2712,15 @@ describe('_renderElement', () => {
         return undefined;
       });
       const parent = document.createElement('section');
-      renderStructural(parent, createRoot(), { structuralDirectives: [structural('gate')], children });
+      const context = createRoot();
+      renderStructural(parent, context, { structuralDirectives: [structural('gate')], children });
       expect(target(parent)).not.toBeNull();
 
       await settle();
 
       expect(children).toHaveBeenCalledOnce();
       expect(target(parent)).toBeNull();
+      clear(context);
     });
 
     it('evaluates a structural directive again when the element it renders later writes a signal the directive read', async () => {
@@ -2660,7 +2730,8 @@ describe('_renderElement', () => {
         return undefined;
       });
       const parent = document.createElement('section');
-      renderStructural(parent, createRoot(), { structuralDirectives: [structural('gate')], children });
+      const context = createRoot();
+      renderStructural(parent, context, { structuralDirectives: [structural('gate')], children });
       expect(target(parent)).toBeNull();
 
       GateDirective.source.set(1);
@@ -2668,23 +2739,28 @@ describe('_renderElement', () => {
 
       expect(children).toHaveBeenCalledOnce();
       expect(target(parent)).toBeNull();
+      clear(context);
     });
 
     it('does not render the element when its context is destroyed while its update is queued', async () => {
       GateDirective.source.set(0);
       const context = createRoot();
       const parent = document.createElement('section');
-      renderStructural(parent, context, { structuralDirectives: [structural('gate')] });
-      // Runs after the effect of the directive, which queues the update, and before the update
-      const dispose = effect(() => {
-        GateDirective.source() > 0 && clear(context);
+      const children = vi.fn<RenderChildren>();
+      // The input of the second directive runs after the effect of the first one, which queues the update, and before the update
+      renderStructural(parent, context, {
+        structuralDirectives: [structural('gate'), structural('visible', [visible(() => {
+          GateDirective.source() > 0 && clear(context);
+          return true;
+        })])],
+        children
       });
 
       GateDirective.source.set(1);
       await settle();
 
+      expect(children).not.toHaveBeenCalled();
       expect(parent.childNodes).toHaveLength(0);
-      dispose();
     });
 
     it('renders the element untracked when a computation runs around the render', () => {

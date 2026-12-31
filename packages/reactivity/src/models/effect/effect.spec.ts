@@ -401,6 +401,53 @@ describe('createEffect', () => {
     });
   });
 
+  describe('settle', () => {
+    it('runs before its turn in the queue when a signal it read changed, and only then', async () => {
+      const state = new Signal.State(0);
+      const seen = new Array<number>();
+      const effect = createEffect(() => { seen.push(state.get()); });
+      effect.settle();
+      expect(seen).toEqual([0]);
+
+      state.set(1);
+      effect.settle();
+      expect(seen).toEqual([0, 1]);
+      await flush();
+      expect(seen).toEqual([0, 1]);
+
+      state.set(2);
+      await flush();
+      expect(seen).toEqual([0, 1, 2]);
+    });
+
+    it('is untracked by a computation running around it, and throws the error of its run once', () => {
+      const state = new Signal.State(0);
+      const effect = createEffect(() => {
+        if (state.get()) {
+          throw new Error('one');
+        }
+      });
+      const outer = new Signal.Computed(() => effect.settle());
+      state.set(1);
+
+      expect(() => outer.get()).toThrow('one');
+      expect(Signal.subtle.introspectSources(outer)).toEqual([]);
+      expect(() => effect.settle()).not.toThrow();
+    });
+
+    it('leaves alone an effect suspended or disposed', () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => state.get());
+      const effect = createEffect(callback);
+      effect.suspend();
+      state.set(1);
+      effect.settle();
+      effect.dispose();
+      effect.settle();
+      expect(callback).toHaveBeenCalledOnce();
+    });
+  });
+
   describe('suspend and resume', () => {
     it('stops watching while suspended, keeping what it did, then runs at once resuming when a signal it read changed', async () => {
       const state = new Signal.State(0);

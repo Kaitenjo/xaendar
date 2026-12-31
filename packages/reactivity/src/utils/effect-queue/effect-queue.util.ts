@@ -3,7 +3,7 @@ import type { QueuedUpdate } from '../../types/queued-update.type';
 /**
  * The watchers of the effects to run, in the order {@link queueWatcher} tells: shared by every effect, so that a round of
  * changes schedules a single microtask however many effects it reaches. Among them, the updates queued (see
- * {@link queueUpdate}), each one a function followed by its argument.
+ * {@link queueUpdate}), each one a function followed by its argument, or an object holding a number.
  */
 const queue = /* @__PURE__ */ new Array<unknown>();
 
@@ -13,7 +13,7 @@ const queue = /* @__PURE__ */ new Array<unknown>();
 let position = 0;
 
 /**
- * The index after the last update of {@link queue}: the entries from there on are watchers, sorted by creation number.
+ * The index after the last update of {@link queue}: the entries from there on hold a creation number, which sorts them.
  */
 let sorted = 0;
 
@@ -31,6 +31,11 @@ const ORDER = Symbol('order');
  * The watcher of an effect, holding the number telling when the effect was created.
  */
 type OrderedWatcher = Signal.subtle.Watcher & { [ORDER]: number };
+
+/**
+ * An update queued among the effects, after the one created before its number (see {@link queueUpdate}).
+ */
+type OrderedUpdate = { readonly [ORDER]: number; readonly update: QueuedUpdate<unknown>; readonly argument: unknown };
 
 /**
  * The number of the last effect created (see {@link nextEffectOrder}).
@@ -78,7 +83,7 @@ export function createEffectWatcher(order: number): Signal.subtle.Watcher {
  * Effects run in the order they were created, not notified: a watcher goes before the watchers queued after an effect
  * created after its own, so that the effect of a block (an `@if` reading a signal again after its content) runs before
  * the bindings of its content, which it may remove, and which would run with a state it rules out. An update queued
- * (see {@link queueUpdate}) stays in place: the effects queued before it run before it.
+ * with no number (see {@link queueUpdate}) stays in place: the effects queued before it run before it.
  *
  * Its place is found by halving: a `@for` creates its rows from the last to the first, so a list updated in the order
  * it shows notifies them all from the newest, and a step back for each one queued after would cost the square of the rows.
@@ -86,21 +91,38 @@ export function createEffectWatcher(order: number): Signal.subtle.Watcher {
  * @param this - The watcher of the effect.
  */
 export function queueWatcher(this: OrderedWatcher): void {
-  const order = this[ORDER];
+  enqueue(this);
+}
+
+/**
+ * Queues an entry holding a creation number after the ones with the same number or a lower one, and schedules the
+ * microtask running the queue unless it already is (see {@link queueWatcher}).
+ *
+ * @param entry - The watcher of an effect, or an update.
+ */
+function enqueue(entry: OrderedWatcher | OrderedUpdate): void {
+  const order = entry[ORDER];
   let low = Math.max(position, sorted);
   let high = queue.length;
   // Notified mostly in creation order: most watchers are appended after one comparison
   if (low === high || orderOf(queue[high - 1]) <= order) {
-    queue.push(this);
+    queue.push(entry);
   } else {
     while (low < high) {
       const middle = (low + high) >>> 1;
       orderOf(queue[middle]) > order ? high = middle : low = middle + 1;
     }
 
-    queue.splice(low, 0, this);
+    queue.splice(low, 0, entry);
   }
 
+  schedule();
+}
+
+/**
+ * Schedules the microtask running the queue, unless it already is.
+ */
+function schedule(): void {
   if (!scheduled) {
     scheduled = true;
     queueMicrotask(runQueue);
@@ -113,20 +135,37 @@ export function queueWatcher(this: OrderedWatcher): void {
  * a signal the effect read, written while the update is applied, as by the content it renders, runs the effect again,
  * while one written during the run of the effect itself would not.
  *
- * N.B. Deliberate, to save memory: the function and its argument take two entries of the queue, so that what is updated
- * needs neither an effect of its own, reading a signal written only to have it run, nor a closure, nor a method the
- * queue would call. Do not queue an object, nor create an effect for it.
+ * Given the creation number of an effect, the update runs right after its place among the ones queued instead: what decides whether
+ * some content is rendered is applied before the effects of the content, created later, run with a state it rules out.
+ *
+ * N.B. Deliberate, to save memory: what is updated needs neither an effect of its own, reading a signal written only to
+ * have it run, nor a closure, nor a method the queue would call. Do not create an effect for it.
  *
  * @template Argument - The type of the argument.
  * @param update - The function applying the update, a function of a module.
  * @param argument - Its argument.
+ * @param order - The creation number of the effect it comes after, `undefined` to run after the ones queued so far
+ *   and before the ones queued later.
  */
-export function queueUpdate<Argument>(update: QueuedUpdate<Argument>, argument: Argument): void {
-  sorted = queue.push(update, argument);
-  if (!scheduled) {
-    scheduled = true;
-    queueMicrotask(runQueue);
+export function queueUpdate<Argument>(update: QueuedUpdate<Argument>, argument: Argument, order?: number): void {
+  if (order !== undefined) {
+    // Half a step after the effect, which runs first even when it is notified later
+    enqueue({ [ORDER]: order + .5, update: update as QueuedUpdate<unknown>, argument });
+    return;
   }
+
+  sorted = queue.push(update, argument);
+  schedule();
+}
+
+/**
+ * Tells whether effects, or updates, are queued behind the one running, if any: only then an effect may have to be
+ * settled before its turn (see `Effect.settle`).
+ *
+ * @returns `true` when one is.
+ */
+export function effectsQueued(): boolean {
+  return position < queue.length;
 }
 
 /**
@@ -142,10 +181,14 @@ function runQueue(): void {
   try {
     while (position < queue.length) {
       const entry = queue[position++];
-      // An update is followed by its argument
-      typeof entry === 'function'
-        ? (entry as QueuedUpdate<unknown>)(queue[position++])
-        : runWatcher(entry as Signal.subtle.Watcher);
+      if (typeof entry === 'function') {
+        // An update with no number is followed by its argument
+        (entry as QueuedUpdate<unknown>)(queue[position++]);
+      } else if ((entry as Partial<OrderedUpdate>).update) {
+        (entry as OrderedUpdate).update((entry as OrderedUpdate).argument);
+      } else {
+        runWatcher(entry as Signal.subtle.Watcher);
+      }
     }
   } catch (error) {
     position < queue.length ? queueMicrotask(runQueue) : resetQueue();
@@ -158,7 +201,7 @@ function runQueue(): void {
 /**
  * Returns the creation number of the effect of an entry of the queue.
  *
- * @param entry - The entry, a watcher.
+ * @param entry - The entry, holding a number.
  * @returns The number.
  */
 function orderOf(entry: unknown): number {
