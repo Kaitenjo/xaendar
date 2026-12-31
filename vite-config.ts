@@ -34,7 +34,8 @@ export type ViteConfigOptions = {
    */
   nodeTypes?: boolean,
   /**
-   * The modules left out of the bundle besides the packages of the repository: the ones of Node and of the peers of an entry for Node.
+   * The modules left out of the bundle besides the packages of the repository and the ones of Node (`node:fs`): the peers of an
+   * entry for Node.
    */
   external?: (string | RegExp)[],
   /**
@@ -76,6 +77,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
   const flagSources = new Map<string, string>();
   const plugins: PluginOption[] = [
     createBuildFlagsPlugin(flagSources),
+    createCheckNodeModulesPlugin(fileName),
     createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints, flagSources),
     dts({
       exclude: [`**/packages/${fileName.split('-')[1]}/**/*.spec.ts`],
@@ -197,6 +199,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
           '@xaendar/types',
           'magic-string',
           'typescript',
+          /^node:/,
           ...(options?.external ?? [])
         ].filter(module => typeof module !== 'string' || !options?.bundled?.includes(module))
       },
@@ -207,6 +210,42 @@ export default function getViteConfig(name: string, dirName: string, options?: V
     resolve: options?.bundled ? { tsconfigPaths: true } : undefined,
     logLevel: 'info',
     plugins
+  };
+}
+
+/**
+ * Creates the plugin that stops the build of a package whose published code could not use a module of Node it imports: Vite
+ * builds for the browser, where it replaces a module of Node imported without `node:` by an empty one, silently, and a main entry
+ * importing one would break the applications bundling it.
+ *
+ * @param fileName Output file name of the main entry.
+ * @returns A Vite plugin that checks the chunks written.
+ */
+function createCheckNodeModulesPlugin(fileName: string): PluginOption {
+  return {
+    name: 'check-node-modules',
+    generateBundle(_, bundle) {
+      for (const output of Object.values(bundle)) {
+        if (output.type === 'chunk' && output.moduleIds.some(id => id.includes('vite-browser-external'))) {
+          this.error(`${output.fileName} holds an empty module in place of one of Node: import it with "node:"`);
+        }
+      }
+
+      // The files imported are added as they are found, so the loop goes through all the ones the main entry reaches
+      const reached = new Set([`${fileName}.js`]);
+      for (const file of reached) {
+        const output = bundle[file];
+        if (output?.type === 'chunk') {
+          for (const path of output.imports) {
+            if (path.startsWith('node:')) {
+              this.error(`The main entry imports ${path} (${file}), which a browser does not have: move it to a secondary entry`);
+            }
+
+            reached.add(path);
+          }
+        }
+      }
+    }
   };
 }
 

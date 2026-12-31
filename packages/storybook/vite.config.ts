@@ -10,7 +10,7 @@ export default defineConfig(getViteConfig('@xaendar/storybook', import.meta.dirn
     preview: 'src/preview/index.ts',
     docs: 'src/docs/index.ts'
   },
-  external: [/^node:/, /^virtual:/, /^storybook\//, 'vite', '@xaendar/cli/project'],
+  external: [/^virtual:/, /^storybook\//, 'vite', '@xaendar/cli/project'],
   nodeTypes: true,
   // the sources of core the types of the stories come from read its globals
   typeCheckFiles: ['../core/src/globals.d.ts', '../core/src/window.d.ts']
