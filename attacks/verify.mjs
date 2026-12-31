@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
 import { startApi, startServer, startSite } from './lib/network.mjs';
-import { buildTarget, listPrograms, stopAll } from './lib/project.mjs';
+import { buildTarget, followPrograms, stopAll } from './lib/project.mjs';
 import { startWatchdog } from './lib/watchdog.mjs';
 
 /*
@@ -43,6 +43,7 @@ for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
 }
 
 const watch = startWatchdog();
+followPrograms(programs => watch({ programs }));
 let held = 0;
 let broken = 0;
 try {
@@ -58,7 +59,7 @@ try {
     const attacks = await GROUPS[name]({ api, port, program, site, rounds, seed });
     for (const [title, attack] of Object.entries(attacks).filter(([title]) => title.toLowerCase().includes(values.only.toLowerCase()))) {
       const started = performance.now();
-      watch({ title, programs: listPrograms() });
+      watch({ title });
       try {
         const detail = await attack();
         held++;

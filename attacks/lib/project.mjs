@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { chmod, cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stopProgram } from './watchdog.mjs';
 
 /**
  * The folder of the suite.
@@ -44,9 +45,44 @@ export const SECRET = 'SECRET-OF-THE-SERVER';
 export const ORIGIN = 'https://shop.example';
 
 /**
- * The programs left open, stopped at the end.
+ * The programs running, stopped at the end.
  */
 const running = new Set();
+
+/**
+ * What follows them, once {@link followPrograms} gives it.
+ */
+let follower = () => undefined;
+
+/**
+ * Follows the programs that start and end, to stop them when this process is no longer able to.
+ *
+ * @param listener - Receives the ids of the processes running, at each change.
+ */
+export function followPrograms(listener) {
+  follower = listener;
+}
+
+/**
+ * Starts a program in a group of its own, but on Windows, which has none, and keeps it until it ends.
+ *
+ * @param command - The program.
+ * @param args - Its arguments.
+ * @param options - The ones of `spawn`.
+ * @returns The process, and how to stop it with the programs it started.
+ */
+function launch(command, args, options) {
+  const groups = process.platform !== 'win32';
+  const child = spawn(command, args, { ...options, detached: groups });
+  const program = { child, output: '', stop: () => stopProgram(child.pid) };
+  running.add(program);
+  child.on('exit', () => {
+    running.delete(program);
+    follower(listPrograms());
+  });
+  follower(listPrograms());
+  return program;
+}
 
 /**
  * Runs a program until it ends.
@@ -58,7 +94,7 @@ const running = new Set();
  */
 export function run(command, args, cwd) {
   return new Promise(resolve => {
-    const child = spawn(command, args, { cwd, env: { ...process.env, PATH: `${BIN}${delimiter}${process.env.PATH}` } });
+    const { child } = launch(command, args, { cwd, env: { ...process.env, PATH: `${BIN}${delimiter}${process.env.PATH}` } });
     let output = '';
     child.stdout.on('data', data => output += data);
     child.stderr.on('data', data => output += data);
@@ -85,9 +121,8 @@ export function xd(args, cwd = TARGET) {
  * @returns The process, with what it wrote so far.
  */
 export async function start(args, { cwd = TARGET, env = {}, ready, stdio }) {
-  const child = spawn(process.execPath, args, { cwd, stdio, env: { ...process.env, PATH: `${BIN}${delimiter}${process.env.PATH}`, ...env } });
-  const program = { child, output: '', stop: () => child.kill('SIGKILL') };
-  running.add(program);
+  const program = launch(process.execPath, args, { cwd, stdio, env: { ...process.env, PATH: `${BIN}${delimiter}${process.env.PATH}`, ...env } });
+  const { child } = program;
   await new Promise((resolve, reject) => {
     const read = data => {
       program.output += data;
@@ -103,7 +138,6 @@ export async function start(args, { cwd = TARGET, env = {}, ready, stdio }) {
 
     child.on('exit', code => {
       program.exited = true;
-      running.delete(program);
       reject(new Error(`node ${args.join(' ')} ended with ${code}:\n${program.output}`));
     });
   });
@@ -111,14 +145,14 @@ export async function start(args, { cwd = TARGET, env = {}, ready, stdio }) {
 }
 
 /**
- * Stops every program {@link start} left open.
+ * Stops every program running.
  */
 export function stopAll() {
   running.forEach(({ stop }) => stop());
 }
 
 /**
- * Lists the programs {@link start} left open.
+ * Lists the programs running.
  *
  * @returns The id of the process of each one.
  */
