@@ -4,6 +4,7 @@ import { LexerState } from '../../types/lexer-state.enum';
 import { TokenType } from '../../types/token-type.enum';
 import { LexerTransitionFunctionContext } from '../../types/transition-function/transition-function-context.type';
 import { LexerTransitionFunctionReturnType } from '../../types/transition-function/transition-function-return-type.type';
+import { findClosing } from '../../utils/balanced-text/balanced-text.utils';
 import { describeNameChar, isForbiddenNameChar } from '../../utils/chars/chars.utils';
 import { CLASS_PREFIX, findClassNameEnd } from '../../utils/class-name/class-name.utils';
 import { resolveTagBodyState } from '../../utils/tag-body-state/tag-body-state.utils';
@@ -18,14 +19,22 @@ import { resolveTagBodyState } from '../../utils/tag-body-state/tag-body-state.u
  * @param cursor - The lexer cursor positioned at the start of the attribute.
  * @param context - Unused lexer context.
  * @returns Transition result with the ATTRIBUTE token and next state.
- * @throws If the attribute name is malformed or contains `(` (but the parentheses of the name of a two-way binding,
- *   `[(value)]`), a `)` is found outside of a directive, a `}` is found outside of a conditional binding, or the name
- *   holds a character no attribute name can hold (`isForbiddenNameChar`).
+ * @throws If a `{` stands where the name starts (`{...attrs}`, `{disabled}`), the attribute name is malformed or
+ *   contains `(` (but the parentheses of the name of a two-way binding, `[(value)]`), a `)` is found outside of a
+ *   directive, a `}` is found outside of a conditional binding, or the name holds a character no attribute name can hold
+ *   (`isForbiddenNameChar`).
  */
 export function lexAttribute(cursor: LexerCursor, context: LexerTransitionFunctionContext): LexerTransitionFunctionReturnType {
   let read = true;
   let attribute = '';
   let retVal!: LexerTransitionFunctionReturnType;
+
+  if (cursor.peek() === LEFT_BRACE) {
+    // The error marks the braces, or the opening one when nothing closes it
+    const start = cursor.currentChar.index + 1;
+    cursor.advance((findClosing(cursor.source, start) ?? start) - start + 1);
+    throw new Error('An attribute is written with its name, name="{ … }": the ones of an object cannot be written together');
+  }
 
   if (cursor.peekMatch(CLASS_PREFIX)) {
     const start = cursor.currentChar.index + 1;

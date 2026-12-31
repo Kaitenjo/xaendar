@@ -3628,6 +3628,7 @@
           "th2": "Instead",
           "td1": "<code>prop=\"{ … }\"</code> and a listener; a directive writing the property. <code>[(x)]</code> binds only the models of components and directives",
           "td2": "Call <code>preventDefault()</code> or <code>stopPropagation()</code> on <code>$event</code> in the method. Key events, such as <code>(keydown.enter)</code>, are the only modifiers",
+          "td3": "Each attribute with its name, <code>disabled=\"{ disabled() }\"</code>",
           "td4": "Pipes",
           "td5": "Methods and computed signals"
         }
@@ -6774,6 +6775,10 @@
     "[Lexer] Attribute value must start with double quotes '\"'": {
       "cause": "An attribute value in single quotes, or without quotes.",
       "fix": "Use double quotes for every attribute value."
+    },
+    "[Lexer] An attribute is written with its name, name=\"{ … }\": the ones of an object cannot be written together": {
+      "cause": "Braces where the name of an attribute is expected, as in Svelte or JSX: {...attrs}, which would write every member of an object, or {disabled}, short for an attribute of the same name.",
+      "fix": "Write each attribute with its name, disabled=\"{ disabled() }\". For one present only at times, use @if in the tag or a value which is null."
     },
     "[Lexer] A listener makes one call, closed by '\"' right after its ')': do the rest in a method": {
       "cause": "A listener doing something after its call: another statement, (click)=\"save(); close()\", an operator, the call of a method of the result, (click)=\"dialog().close()\", a space before the closing quote, or no closing quote at all.",

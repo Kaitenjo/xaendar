@@ -161,6 +161,23 @@ describe('lexAttribute', () => {
     expect(() => lexAttribute(cursor, context)).toThrow('Attribute value must start with double quotes \'"\'');
   });
 
+  it.each([
+    ['{...attrs} />', '{...attrs}'],
+    ['{disabled()}>', '{disabled()}'],
+    ['{ ...a({ b: \'}\' }) } id="a">', '{ ...a({ b: \'}\' }) }'],
+    ['{a>', '{']
+  ])('throws on braces standing for attributes, up to the one closing them, %j', (input, braces) => {
+    const cursor = new LexerCursor(input);
+
+    expect(() => lexAttribute(cursor, context)).toThrow('An attribute is written with its name, name="{ … }": the ones of an object cannot be written together');
+    expect(input.slice(0, cursor.currentChar.index + 1)).toBe(braces);
+  });
+
+  it('throws on them in a branch of a conditional binding and in a directive too', () => {
+    expect(() => lexAttribute(new LexerCursor('{...attrs} }'), conditionalBindingContext)).toThrow('An attribute is written with its name');
+    expect(() => lexAttribute(new LexerCursor('{value})'), directiveContext)).toThrow('An attribute is written with its name');
+  });
+
   it('throws when the attribute name starts with a double quote', () => {
     const cursor = new LexerCursor('"foo">');
     expect(() => lexAttribute(cursor, context)).toThrow('Attribute cannot start with \' or \"');

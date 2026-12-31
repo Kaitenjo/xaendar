@@ -34,6 +34,11 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** An attribute value in single quotes, or without quotes.
 - **Fix:** Use double quotes for every attribute value.
 
+### `[Lexer] An attribute is written with its name, name="{ … }": the ones of an object cannot be written together`
+
+- **Cause:** Braces where the name of an attribute is expected, as in Svelte or JSX: {...attrs}, which would write every member of an object, or {disabled}, short for an attribute of the same name.
+- **Fix:** Write each attribute with its name, disabled="{ disabled() }". For one present only at times, use @if in the tag or a value which is null.
+
 ### ``[Lexer] The value of an attribute bound with { } is one expression, closed by '"' right after its '}': to join text and values, bind a template literal, e.g. title="{ `Hello ${name}` }"``
 
 - **Cause:** A value starting with an expression followed by text or by a second expression, e.g. title="{ name } b".

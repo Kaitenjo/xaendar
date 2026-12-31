@@ -55,6 +55,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
+    message: '[Lexer] An attribute is written with its name, name="{ … }": the ones of an object cannot be written together',
+    page: 'templates/binding'
+  },
+  {
+    phase: 'Lexer',
     message: '[Lexer] A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method',
     page: 'templates/events'
   },

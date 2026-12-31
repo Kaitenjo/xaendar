@@ -444,6 +444,7 @@ Forbidden    assignments, new, arrow and function expressions, this, a cast of a
 | `[prop]="…"` | `prop="{ … }"` |
 | `[(ngModel)]`, two-way binding of a native field | `(input)` and a directive writing the property; `[(x)]` binds only the models of components and directives |
 | `(keydown.enter.prevent)`, `.stop` modifiers | `preventDefault()`/`stopPropagation()` on `$event` in the method; `(keydown.enter)` key events exist |
+| `{...attrs}`, `{disabled}` shorthand | each attribute with its name, `disabled="{ disabled() }"` |
 | Pipes | Methods (in text) and computed signals |
 | `ng-template` + `ngTemplateOutlet` | `<template name(…)>` + `@render name(…)`; another component receives it as content (`@Query.contentTemplate`) or as an input (`TemplateRef`) and renders it with `@render row()(…)` |
 | `ng-content` | `<slot>` / `<slot name="x">` (native shadow DOM slots) |

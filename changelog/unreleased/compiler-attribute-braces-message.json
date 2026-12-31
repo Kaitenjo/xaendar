@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "Braces standing for attributes in a tag, `<input {...attrs} />` or `<input {disabled} />`, are told to be no attribute, on the braces, with what to write, `name=\"{ … }\"`: the errors spoke of a conditional binding or of an event.",
+  "it": "Le graffe al posto degli attributi in un tag, `<input {...attrs} />` o `<input {disabled} />`, ricevono un errore, sulle graffe, che dice che non sono un attributo e cosa scrivere, `name=\"{ … }\"`: gli errori parlavano di un binding condizionale o di un evento."
+}

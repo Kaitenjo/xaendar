@@ -3628,6 +3628,7 @@
           "th2": "Al suo posto",
           "td1": "<code>prop=\"{ … }\"</code> e un listener; una direttiva che scrive la proprietà. <code>[(x)]</code> lega solo i model dei componenti e delle direttive",
           "td2": "Chiama <code>preventDefault()</code> o <code>stopPropagation()</code> su <code>$event</code> nel metodo. Gli eventi di tasto, come <code>(keydown.enter)</code>, sono gli unici modificatori",
+          "td3": "Ogni attributo con il suo nome, <code>disabled=\"{ disabled() }\"</code>",
           "td4": "Pipe",
           "td5": "Metodi e computed"
         }
@@ -6774,6 +6775,10 @@
     "[Lexer] Attribute value must start with double quotes '\"'": {
       "cause": "Il valore di un attributo tra apici singoli, o senza apici.",
       "fix": "Usa i doppi apici per ogni valore di attributo."
+    },
+    "[Lexer] An attribute is written with its name, name=\"{ … }\": the ones of an object cannot be written together": {
+      "cause": "Delle graffe dove ci si aspetta il nome di un attributo, come in Svelte o in JSX: {...attrs}, che scriverebbe ogni membro di un oggetto, o {disabled}, abbreviazione di un attributo con lo stesso nome.",
+      "fix": "Scrivi ogni attributo con il suo nome, disabled=\"{ disabled() }\". Per uno presente solo a volte, usa @if nel tag o un valore null."
     },
     "[Lexer] A listener makes one call, closed by '\"' right after its ')': do the rest in a method": {
       "cause": "Un listener che fa qualcosa dopo la sua chiamata: un’altra istruzione, (click)=\"save(); close()\", un operatore, la chiamata di un metodo del risultato, (click)=\"dialog().close()\", uno spazio prima delle virgolette di chiusura, o le virgolette di chiusura che mancano.",
