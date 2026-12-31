@@ -14,16 +14,6 @@ export function _escapeText(value: unknown): string {
 }
 
 /**
- * Escapes the value of an attribute, converted to a string as the client converts it when it writes the attribute.
- *
- * @param value - The value.
- * @returns The escaped value.
- */
-export function _escapeAttribute(value: unknown): string {
-  return escapeAttribute(String(value));
-}
-
-/**
  * Writes an attribute bound by a template in a start tag, as the client renders it (see `_attributeValue`): left out
  * when the browser removes it (`null`, `undefined`, and `false` on an attribute that is neither `aria-*` nor
  * enumerated), and written with its text escaped otherwise.

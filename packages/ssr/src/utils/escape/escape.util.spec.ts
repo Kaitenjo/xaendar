@@ -1,3 +1,4 @@
+import { escapeAttribute } from '@xaendar/internals';
 import { describe, expect, it, vi } from 'vitest';
 
 await vi.hoisted(async () => {
@@ -5,7 +6,7 @@ await vi.hoisted(async () => {
   loadServerDom();
 });
 
-const { _escapeAttribute, _escapeRawText, _escapeText, _ssrAttribute, _ssrTokens, writeNonceAttribute } = await import('./escape.util');
+const { _escapeRawText, _escapeText, _ssrAttribute, _ssrTokens, writeNonceAttribute } = await import('./escape.util');
 const { _createStylingState, _setExpressionStyling } = await import('@xaendar/core');
 const { ServerElement } = await import('../../dom/server-element/server-element');
 
@@ -17,11 +18,6 @@ describe('escape helpers', () => {
     expect(_escapeText(0)).toBe('0');
     expect(_escapeText(Symbol('x'))).toBe('Symbol(x)');
     expect(_escapeRawText(Symbol('x'), 'style')).toBe('Symbol(x)');
-  });
-
-  it('converts the value of an attribute as the client writes it, and escapes it', () => {
-    expect(_escapeAttribute('"a" & <b>')).toBe('&quot;a&quot; &amp; &lt;b&gt;');
-    expect(_escapeAttribute(Symbol('x'))).toBe('Symbol(x)');
   });
 
   it('writes a bound attribute with its value escaped, and leaves it out for null and undefined, as the client removes it', () => {
@@ -57,7 +53,7 @@ describe('escape helpers', () => {
           _createStylingState(element, 'class');
           _setExpressionStyling([] as unknown as Parameters<typeof _setExpressionStyling>[0], element, { name: 'class', string: () => string, keys: ['a', 'd'], values: [() => first, () => second], setter: _setExpressionStyling });
           const text = element.getAttribute('class');
-          expect(_ssrTokens('class', string, ['a', 'd'], [first, second])).toBe(text === null ? '' : ` class="${_escapeAttribute(text)}"`);
+          expect(_ssrTokens('class', string, ['a', 'd'], [first, second])).toBe(text === null ? '' : ` class="${escapeAttribute(text)}"`);
         }
       }
     }
