@@ -69,7 +69,7 @@ describe('createLibraryBuildConfig()', () => {
         target: 'esnext',
         ssr: false,
         lib: { entry: ANALYSIS.entries, formats: ['es'] },
-        rolldownOptions: { external, output: { entryFileNames: '[name].js', chunkFileNames: 'chunks/[hash].js' }, experimental: { attachDebugInfo: 'none' } }
+        rolldownOptions: { external, output: { entryFileNames: '[name].js', chunkFileNames: 'chunks/[hash].js', comments: { jsdoc: false } }, experimental: { attachDebugInfo: 'none' } }
       }
     });
     expect(config.ssr).toBeUndefined();

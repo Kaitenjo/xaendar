@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools", "common", "core", "directives", "forms", "signals", "ssr"],
+  "en": "The JavaScript of the packages for the browser, and of the libraries `xd build` builds, no longer carries the comments the declaration files hold already: the packages take 40% less space in `node_modules`, and a page loading them without a bundler downloads about a third of the bytes. The editor shows the same documentation.",
+  "it": "Il JavaScript dei pacchetti per il browser, e delle librerie compilate da `xd build`, non contiene più i commenti già presenti nei file di dichiarazione: i pacchetti occupano il 40% in meno in `node_modules`, e una pagina che li carica senza bundler scarica circa un terzo dei byte. L'editor mostra la stessa documentazione."
+}

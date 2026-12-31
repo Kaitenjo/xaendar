@@ -172,6 +172,8 @@ export default function getViteConfig(name: string, dirName: string, options?: V
       outDir: distDir,
       emptyOutDir: true,
       rollupOptions: {
+        // The declarations hold the comments of the API: the code keeps only the annotations of the bundlers and the licenses
+        output: { comments: { jsdoc: false } },
         external: [
           '@xaendar/common',
           '@xaendar/compiler',

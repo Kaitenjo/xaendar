@@ -79,7 +79,8 @@ export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonl
       lib: { entry: analysis.entries, formats: ['es'] },
       rolldownOptions: {
         external,
-        output: { entryFileNames: '[name].js', chunkFileNames: 'chunks/[hash].js' },
+        // The declarations hold the comments of the API: the code keeps only the annotations of the bundlers and the licenses
+        output: { entryFileNames: '[name].js', chunkFileNames: 'chunks/[hash].js', comments: { jsdoc: false } },
         experimental: { attachDebugInfo: 'none' }
       }
     }
