@@ -459,7 +459,7 @@ describe('CustomElement', () => {
       host.remove();
     });
 
-    it('waits, as the root of a page, for the trigger its @WebComponent declares, then replays the events recorded meanwhile', () => {
+    it('waits, as the root of a page, for the trigger its @WebComponent declares, then replays the events recorded meanwhile', async () => {
       const element = document.createElement(`x-base-${counter++}`);
       element.setAttribute('data-xd-hydrate', 'interaction');
       element.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
@@ -478,6 +478,7 @@ describe('CustomElement', () => {
 
       expect(render).toHaveBeenCalledExactlyOnceWith(expect.any(ClaimNodes));
       expect(element.hasAttribute('data-xd-hydrate')).toBe(false);
+      await Promise.resolve();
       expect(clicks).toHaveBeenCalledOnce();
       element.remove();
     });
@@ -496,7 +497,7 @@ describe('CustomElement', () => {
       element.remove();
     });
 
-    it('stops recording the events once its hydration throws, replaying the ones recorded to the listeners around it', () => {
+    it('stops recording the events once its hydration throws, replaying the ones recorded to the listeners around it', async () => {
       const wrapper = document.body.appendChild(document.createElement('div'));
       const element = wrapper.appendChild(document.createElement(`x-base-${counter++}`));
       element.setAttribute('data-xd-hydrate', 'interaction');
@@ -509,6 +510,7 @@ describe('CustomElement', () => {
       });
 
       expect(() => element.click()).toThrow('Render failed');
+      await Promise.resolve();
       expect(outer).toHaveBeenCalledOnce();
       element.click();
       element.click();

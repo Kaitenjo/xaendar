@@ -1044,8 +1044,8 @@ describe('hydration', () => {
 
       button.click();
       expect(hydrated.querySelector('button')).toBe(button);
-      expect(host.hits()).toBe(1);
       await flush();
+      expect(host.hits()).toBe(1);
       expect(hydrated.innerHTML).toBe('<button>1</button>');
 
       host.allow.set(false);
@@ -1096,6 +1096,7 @@ describe('hydration', () => {
       expect(root.querySelector('button')).toBe(button);
       expect(root.querySelector(tag('client', 'badge'))).toBe(element);
       expect(Badge.seen).toEqual(['Sale']);
+      await flush();
       expect((host as Shop).bought).toBe(1);
       expect(root.innerHTML).toBe(`<h2>Shop</h2><button>Buy</button><${tag('client', 'badge')}></${tag('client', 'badge')}><!--/xd-if--><!--/xd-h--><footer>end</footer>`);
       expect(console.warn).not.toHaveBeenCalled();
@@ -2214,6 +2215,42 @@ describe('hydration', () => {
       await flush();
 
       expect(host.shadowRoot!.innerHTML).toBe('<p>0</p>');
+    });
+
+    it.each([
+      ['on its @placeholder', '@defer (interaction) {<p>{ clicks() }</p>} @placeholder {<button>Show</button>}'],
+      ['on the element it names', '<button #more>Show</button>@defer (interaction(more)) {<p>{ clicks() }</p>}']
+    ])('fires the interaction trigger of a @defer after a component, which hydrates first, for an event of the contract %s', async (_, block) => {
+      const badge = await register('badge', class extends CustomElement { }, () => '<b>new</b>');
+      const page = await register('page', Counter, name => `<${name('badge')}></${name('badge')}>${block}`, ['clicks']);
+      const host = runContract(await renderToString(page.Server)) as Counter;
+
+      host.shadowRoot!.querySelector('button')!.click();
+      badge.define();
+      page.define();
+      await flush();
+      await flush();
+
+      expect(host.shadowRoot!.querySelector('p')?.textContent).toBe('0');
+    });
+
+    it.each(['@hydrate', 'component'])('fires the interaction trigger of a @defer for the click hydrating the %s holding it', async kind => {
+      const block = '@defer (interaction) {<p>{ clicks() }</p>} @placeholder {<button>Show</button>}';
+      class Page extends Counter { }
+      if (kind === 'component') {
+        Object.defineProperty(Page, Symbol.for('Symbol.metadata'), { value: { hydrate: 'interaction' } });
+      }
+
+      const page = await register('page', Page, () => kind === '@hydrate' ? `@hydrate (interaction) {${block}}` : block, ['clicks']);
+      const host = load(await renderToString(page.Server)) as Counter;
+      page.define();
+      await flush();
+
+      host.shadowRoot!.querySelector('button')!.click();
+      await flush();
+      await flush();
+
+      expect(host.shadowRoot!.querySelector('p')?.textContent).toBe('0');
     });
 
     it('fires the interaction trigger of a component, adopted by its parent, replaying the event', async () => {

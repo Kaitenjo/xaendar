@@ -818,7 +818,7 @@ describe('replayEvents', () => {
     expect(read()).toEqual([true, false, true]);
   });
 
-  it('replays a keyboard event with its key, its code and its modifiers, which the listeners of the key events test', () => {
+  it('replays a keyboard event with its key, its code and its modifiers, which the listeners of the key events test', async () => {
     const input = document.body.appendChild(document.createElement('input'));
     const recorded = recordEvents([input], () => undefined);
     input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', code: 'NumpadEnter', ctrlKey: true }));
@@ -826,6 +826,7 @@ describe('replayEvents', () => {
     input.addEventListener('keydown', event => _isKey(event, 'enter', KEY_MODIFIERS.control) && _isKey(event, 'numpadenter', KEY_MODIFIERS.control, true) && keys.push(event.key));
 
     replayEvents(recorded);
+    await replays();
 
     expect(keys).toEqual(['Enter']);
   });
@@ -840,7 +841,7 @@ describe('deferElementHydration', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
-  it('records the events on the element and on its shadow root until its trigger fires, then starts it, removing the trigger, once', () => {
+  it('records the events on the element and on its shadow root until its trigger fires, then starts it, removing the trigger, once', async () => {
     const element = document.body.appendChild(document.createElement('x-a'));
     element.setAttribute('data-xd-hydrate', 'load');
     const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('button'));
@@ -858,9 +859,13 @@ describe('deferElementHydration', () => {
     const replayed = vi.fn();
     inner.addEventListener('click', replayed);
     replayElementEvents(element);
+    // The blocks hydrated with the element arm their triggers first
+    expect(replayed).not.toHaveBeenCalled();
+    await replays();
     expect(replayed).toHaveBeenCalledOnce();
     expect(waitedForTrigger(element)).toBe(false);
     replayElementEvents(element);
+    await replays();
     expect(replayed).toHaveBeenCalledOnce();
   });
 
@@ -883,7 +888,7 @@ describe('deferElementHydration', () => {
     expect(replayed).toHaveBeenCalledTimes(2);
   });
 
-  it('starts an element waiting for hover when the focus enters it, recording the event before it is stopped, to be replayed', () => {
+  it('starts an element waiting for hover when the focus enters it, recording the event before it is stopped, to be replayed', async () => {
     const element = document.body.appendChild(document.createElement('x-a'));
     element.setAttribute('data-xd-hydrate', 'hover');
     const inner = element.attachShadow({ mode: 'open' }).appendChild(document.createElement('input'));
@@ -896,6 +901,7 @@ describe('deferElementHydration', () => {
     const replayed = vi.fn();
     inner.addEventListener('focusin', replayed);
     replayElementEvents(element);
+    await replays();
     expect(replayed).toHaveBeenCalledOnce();
   });
 
@@ -1015,6 +1021,7 @@ describe('deferElementHydration', () => {
       const replayed = vi.fn();
       element.addEventListener('click', replayed);
       replayElementEvents(element);
+      await replays();
       expect(replayed).toHaveBeenCalledOnce();
       vi.useFakeTimers();
     });
@@ -1069,12 +1076,12 @@ describe('deferElementHydration', () => {
       element.addEventListener('click', replayed);
 
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
       expect(replayed).not.toHaveBeenCalled();
 
       waits = false;
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
       expect(replayed).toHaveBeenCalledOnce();
       vi.useFakeTimers();
     });
@@ -1092,10 +1099,11 @@ describe('deferElementHydration', () => {
 
       deferElementHydration(element, () => undefined);
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
       expect(replayed).not.toHaveBeenCalled();
 
       replayElementEvents(element);
+      await replays();
       expect(replayed).toHaveBeenCalledOnce();
       vi.useFakeTimers();
     });
@@ -1113,12 +1121,12 @@ describe('deferElementHydration', () => {
       select.addEventListener('change', replayed);
 
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
       expect(replayed).not.toHaveBeenCalled();
 
       waits = false;
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
       expect(replayed).toHaveBeenCalledOnce();
       vi.useFakeTimers();
     });
@@ -1135,7 +1143,7 @@ describe('deferElementHydration', () => {
 
       deferElementHydration(element, () => undefined);
       replayContractEvents();
-      await Promise.resolve();
+      await replays();
 
       expect(replayed).toHaveBeenCalledOnce();
       vi.useFakeTimers();
@@ -1178,8 +1186,7 @@ describe('deferElementHydration', () => {
       second.addEventListener('click', replayed);
 
       replayContractEvents();
-      await Promise.resolve();
-      await Promise.resolve();
+      await replays();
 
       expect(replayed).toHaveBeenCalledOnce();
       vi.useFakeTimers();
@@ -1200,9 +1207,7 @@ describe('deferElementHydration', () => {
       });
 
       replayContractEvents();
-      await Promise.resolve();
-      expect(replayed).not.toHaveBeenCalled();
-      await Promise.resolve();
+      await replays();
 
       expect(replayed).toHaveBeenCalledOnce();
       vi.useFakeTimers();

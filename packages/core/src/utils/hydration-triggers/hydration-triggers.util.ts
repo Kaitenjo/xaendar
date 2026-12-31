@@ -319,16 +319,19 @@ function isSubmitListened(node: EventTarget): boolean {
 }
 
 /**
- * Stops recording events and replays the ones recorded, in order, on their targets still in the document, the first one
- * at once and each other one once the bindings the one before changed are written (see {@link replayNext}): each one is
- * dispatched again as a new event of the same kind, its default action prevented, since the browser already performed
- * the one of the event recorded, and marked with `_REPLAYED_KEY`.
+ * Stops recording events and replays the ones recorded, in order, on their targets still in the document, each one once
+ * the bindings the one before changed are written (see {@link replayNext}): the first one in a microtask too, after the
+ * ones in which the blocks just hydrated arm their triggers, so that the click hydrating the `@placeholder` of a
+ * `@defer (interaction)` shows its content. Each one is dispatched again as a new event of the same kind, its default
+ * action prevented, since the browser already performed the one of the event recorded, and marked with `_REPLAYED_KEY`.
  *
  * @param recorded - The events recorded.
  */
 export function replayEvents(recorded: RecordedEvents): void {
   recorded.stop();
-  replayNext(recorded.events);
+  if (recorded.events.length) {
+    queueMicrotask(() => replayNext(recorded.events));
+  }
 }
 
 /**
@@ -336,26 +339,25 @@ export function replayEvents(recorded: RecordedEvents): void {
  * listeners of an event schedule run before the next one, as between two events of a user. A button its first click
  * disables gets no other click.
  *
- * @param events - The events.
+ * @param events - The events, one at least.
  */
 function replayNext(events: RecordedEvents['events']): void {
-  const event = events.shift();
-  if (event) {
-    try {
-      replayEvent(event);
-    } finally {
-      if (events.length) {
-        queueMicrotask(() => replayNext(events));
-      }
+  try {
+    replayEvent(events.shift()!);
+  } finally {
+    if (events.length) {
+      queueMicrotask(() => replayNext(events));
     }
   }
 }
 
 /**
  * Replays, once the code hydrating the page in this tick is done, the events the contract recorded that nothing replayed
- * yet: at the end of a hydration, so that the listeners of the components holding a target are all bound. They are
- * dispatched in the order they happened, each once the bindings the one before changed are written; the ones on a node that no longer exists are dropped, and the ones going through
- * an element still waiting to hydrate stay until it does.
+ * yet: at the end of a hydration, so that the listeners of the components holding a target are all bound, and one
+ * microtask later, once the blocks hydrated in this tick, the ones after the component calling it included, armed their
+ * triggers, as {@link replayEvents} waits for them. They are dispatched in the order they happened, each once the bindings
+ * the one before changed are written; the ones on a node that no longer exists are dropped, and the ones going through an
+ * element still waiting to hydrate stay until it does.
  *
  * Stops the contract: from now on the listeners of the components, and the recording of what waits for a trigger, see the
  * events. Does nothing in a page without the contract, such as one rendered in the browser.
@@ -363,7 +365,7 @@ function replayNext(events: RecordedEvents['events']): void {
 export function replayContractEvents(): void {
   if (!replayScheduled && takeContractEvents()?.length) {
     replayScheduled = true;
-    queueMicrotask(replayReadyEvents);
+    queueMicrotask(() => queueMicrotask(replayReadyEvents));
   }
 }
 

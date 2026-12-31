@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A click made before the hydration on the `@placeholder` of a `@defer (interaction)`, or on the element it names, shows its content also when the page renders a component before the block, and when the block is in the content of a `@hydrate` or of a component waiting for its trigger, which that click hydrates: it was lost, and the user had to click again.",
+  "it": "Un clic fatto prima dell'idratazione sul `@placeholder` di un `@defer (interaction)`, o sull'elemento che nomina, ne mostra il contenuto anche quando la pagina renderizza un componente prima del blocco, e quando il blocco è nel contenuto di un `@hydrate` o di un componente in attesa del suo trigger, che quel clic idrata: andava perso, e l'utente doveva cliccare di nuovo."
+}
