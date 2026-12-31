@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component inside a `@hydrate` still waiting no longer starts, with the default values of its inputs, when its block is removed while the component holding it comes back into the page.",
+  "it": "Un componente dentro un `@hydrate` ancora in attesa non parte più, con i valori predefiniti dei suoi input, quando il suo blocco viene rimosso mentre il componente che lo contiene torna nella pagina."
+}

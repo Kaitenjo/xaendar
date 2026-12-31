@@ -412,6 +412,20 @@ describe('CustomElement', () => {
       host.remove();
     });
 
+    it('does not render once it was removed before the browser told it of its insertion, while it waited', () => {
+      const host = document.body.appendChild(document.createElement('div'));
+      const element = host.attachShadow({ mode: 'open' }).appendChild(document.createElement(`x-base-${counter++}`));
+      element.attachShadow({ mode: 'open' }).innerHTML = '<p></p>';
+      const render = defineAfterParse(element);
+
+      element.remove();
+      (element as unknown as { connectedCallback(): void }).connectedCallback();
+
+      expect(render).not.toHaveBeenCalled();
+      expect(element.shadowRoot!.innerHTML).toBe('<p></p>');
+      host.remove();
+    });
+
     it('waits, in the light DOM of an element of another library, for that element to start its hydration', () => {
       const host = document.body.appendChild(document.createElement('div'));
       const outlet = host.attachShadow({ mode: 'open' }).appendChild(document.createElement('div'));
