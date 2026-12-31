@@ -23,6 +23,8 @@ const { _scope, addCleanup } = await import('../utils/context/context.util');
 const { _defineRender } = await import('../utils/render-registry/render-registry.util');
 const { _bindEffect, _bindSite } = await import('../signals/binding/binding');
 const { _if } = await import('../utils/if/if.util');
+const { createQuerySignal, ROOT_SCOPE, toMatcher } = await import('../signals/query/query');
+const { queryContentTemplate } = await import('../decorators/query/query.decorator');
 const { bindWhen } = await import('../utils/when-binding/when-binding.util');
 const { createComponent } = await import('../utils/component-creation/component-creation.util');
 const { createFixture, destroyFixtures } = await import('../utils/component-fixture/component-fixture.util');
@@ -176,13 +178,23 @@ describe('@xaendar/core/devtools', () => {
     expect(getSignalNode(state)).toBe(state);
     expect(getSignalNode(derived)).toBe(derived);
     expect(getSignalNode(writable)).toBeInstanceOf(Signal.Computed);
-    expect(getSignalNode(element['items'])).toBeUndefined();
     expect(getSignalNode(() => 1)).toBeUndefined();
 
     writeSignal(element.count, 5);
     writeSignal(element['step'], 6);
     writeSignal(state, 7);
     expect([element.count(), element['step'](), derived.get()]).toEqual([5, 6, 8]);
+  });
+
+  it('finds the node of a query, a required one matching nothing included, and none for the templates passed as content', () => {
+    const { element } = createFixture(Counter as never);
+    const items = createQuerySignal(element as never, { matcher: toMatcher('b'), many: true, scope: ROOT_SCOPE });
+    const missing = createQuerySignal(element as never, { matcher: toMatcher('x-none'), many: false, scope: ROOT_SCOPE, required: 'No element' });
+    const nodes = [items, missing].map(getSignalNode);
+
+    expect(nodes.map(node => (node as Signal.State<unknown>).get())).toEqual([[...element.shadowRoot!.querySelectorAll('b')], null]);
+    expect(getSignalNode(items)).toBe(nodes[0]);
+    expect(getSignalNode(queryContentTemplate(element as never, 'row'))).toBeUndefined();
   });
 
   it('takes a proxy refusing to be read for no signal', () => {
@@ -223,11 +235,11 @@ describe('@xaendar/core/devtools', () => {
     plain.set(2);
     writable.set(5);
     set.mockRestore();
-    expect(written.map(readWritten)).toEqual([undefined, { node: getSignalNode(writable), value: 5 }]);
+    expect(written.map(readWritten)).toEqual([undefined, { node: getSignalNode(writable), value: 5, unchanged: false }]);
 
     const loaded = resource(() => 1, async () => 'ok');
     await vi.waitFor(() => expect(loaded.status()).toBe('resolved'));
-    expect(readWritten(getSignalNode(loaded)!)).toEqual({ node: getSignalNode(loaded), value: { status: 'resolved', value: 'ok' } });
+    expect(readWritten(getSignalNode(loaded)!)).toEqual({ node: getSignalNode(loaded), value: { status: 'resolved', value: 'ok' }, unchanged: false });
 
     let read = (): number => 3;
     let tell!: () => void;

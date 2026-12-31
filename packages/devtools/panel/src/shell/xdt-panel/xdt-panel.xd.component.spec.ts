@@ -3,6 +3,7 @@ import { provideRoot, resetRoot } from '@xaendar/di';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { InspectedNode } from '../../../../src/types/inspected-node.type';
 import type { PanelMessage } from '../../../../src/types/panel-message.type';
+import type { TreeNode } from '../../../../src/types/tree-node.type';
 import type { UpdateView } from '../../../../src/types/update-view.type';
 import type { ValueView } from '../../../../src/types/value-view.type';
 import { PanelStore } from '../../core/panel-store/panel-store';
@@ -143,6 +144,26 @@ describe('XdtPanelComponent', () => {
     store.receive({ type: 'inspected', node: { ...COUNTER, id: 3 } });
     await whenStable();
     expect(scroll).toHaveBeenLastCalledWith(2, { block: 'nearest' });
+  });
+
+  it('opens the closed elements holding the one selected in the page, and no other', async () => {
+    const nodes: TreeNode[] = [[1, 0], [2, 1], [3, 2], [4, 1], [5, 2]].map(([id, depth]) => ({ id, depth, name: `x-${id}`, kind: 'component', state: 'rendered', directives: [] }));
+    store.receive({ type: 'tree', nodes, more: 0 });
+    await whenStable();
+    const [tree] = all<XdtTreeComponent>('xdt-tree');
+    [4, 2, 1].forEach(id => tree.toggle(id));
+    await whenStable();
+    expect(all('[role=treeitem]')).toHaveLength(1);
+
+    store.receive({ type: 'inspected', node: { ...COUNTER, id: 3 } });
+    await whenStable();
+    expect(all('[role=treeitem]').map(({ id }) => id)).toEqual(['node-1', 'node-2', 'node-3', 'node-4']);
+    expect(all('[role=treeitem][aria-selected=true]').map(({ id }) => id)).toEqual(['node-3']);
+
+    tree.toggle(1);
+    store.receive({ type: 'inspected', node: { ...COUNTER, id: 3, name: 'x-changed' } });
+    await whenStable();
+    expect(all('[role=treeitem]')).toHaveLength(1);
   });
 
   it('draws the rows in view alone, telling the place of each one among the elements held by the same one', async () => {

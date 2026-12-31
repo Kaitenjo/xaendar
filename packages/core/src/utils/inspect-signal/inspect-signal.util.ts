@@ -49,13 +49,16 @@ export function getSignalKind(value: unknown): SignalKind | undefined {
  * Gives the node of a signal in the graph, which `Signal.subtle` accepts.
  *
  * @param value - The signal.
- * @returns The node, `undefined` for a query, whose getter keeps it for itself, and for a value that is no signal.
+ * @returns The node, `undefined` for a query of the templates passed as content, which never change, and for a value that is no
+ *   signal.
  */
 export function getSignalNode(value: unknown): Signal.State<unknown> | Signal.Computed<unknown> | undefined {
   switch (getSignalKind(value)) {
     case undefined:
-    case 'query':
       return undefined;
+
+    case 'query':
+      return findQueryNode(value as () => unknown);
 
     case 'state':
     case 'derived':
@@ -64,6 +67,24 @@ export function getSignalNode(value: unknown): Signal.State<unknown> | Signal.Co
     default:
       return (value as (key: symbol) => Signal.State<unknown>)(NODE);
   }
+}
+
+/**
+ * Finds the node of a query, which its getter keeps for itself to save memory: it is the only signal the getter reads.
+ *
+ * @param query - The query.
+ * @returns The node, `undefined` when the query reads no signal.
+ */
+function findQueryNode(query: () => unknown): Signal.State<unknown> | undefined {
+  const reader = new Signal.Computed(() => {
+    try {
+      query();
+    } catch {
+      // A required query matching nothing, whose signal was read all the same
+    }
+  });
+  untracked(() => reader.get());
+  return Signal.subtle.introspectSources(reader)[0] as Signal.State<unknown> | undefined;
 }
 
 /**
@@ -104,15 +125,72 @@ function readFields({ status, value, error, failed }: ValueFields): unknown {
 }
 
 /**
+ * The signal a writable computed signal sets at every write, with what tells the devtools of it.
+ */
+type WrittenState = {
+  /**
+   * The node of the writable computed signal.
+   */
+  readonly writes: object;
+  /**
+   * What tells whether two of its values are the same.
+   */
+  readonly equals: (previous: unknown, next: unknown) => boolean;
+  /**
+   * The value being replaced.
+   */
+  readonly previous: unknown;
+};
+
+/**
+ * What a write gave a signal (see {@link readWritten}).
+ */
+export type Written = {
+  /**
+   * The node of the signal.
+   */
+  readonly node: object;
+  /**
+   * What the signal holds.
+   */
+  readonly value: unknown;
+  /**
+   * Whether it held the same already.
+   */
+  readonly unchanged: boolean;
+};
+
+/**
+ * Tells whether a writable computed signal is written with the value it holds, for its own `equals`: the signals it may read are
+ * no dependency of the effect writing.
+ *
+ * @param written - The signal it sets, while it is set.
+ * @param value - The value written.
+ * @returns `true` when nothing changes for its readers, `false` also for values its `equals` refuses, such as the first one.
+ */
+function isUnchanged({ equals, previous }: WrittenState, value: unknown): boolean {
+  try {
+    return untracked(() => equals(previous, value));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Reads what a write gave a signal whose value is not in the node written: a resource, a signal following another source,
  * and a writable computed signal, whose writes set a signal of its own.
  *
  * @param written - The node whose `set` was called.
  * @returns The node of the signal and what it holds, `undefined` when the node written holds the value itself.
  */
-export function readWritten(written: object): { readonly node: object, readonly value: unknown } | undefined {
-  const node = (written as { readonly writes?: object }).writes ?? written;
-  return Object.hasOwn(node, 'value') ? { node, value: readFields(node as ValueFields) } : undefined;
+export function readWritten(written: object): Written | undefined {
+  if ('writes' in written) {
+    const { writes: node } = written as WrittenState;
+    const { value } = node as ValueFields;
+    return { node, value, unchanged: isUnchanged(written as WrittenState, value) };
+  }
+
+  return Object.hasOwn(written, 'value') ? { node: written, value: readFields(written as ValueFields), unchanged: false } : undefined;
 }
 
 /**

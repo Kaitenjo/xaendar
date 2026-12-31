@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { compile, type ContextCache } from '@xaendar/compiler';
-import type { InputSignal, Output } from '@xaendar/core';
+import type { InputSignal, Output, QuerySignal } from '@xaendar/core';
 import type { DevtoolsHook } from '@xaendar/core/devtools';
 import { DIToken, inject, Provide, provideRoot, resetRoot } from '@xaendar/di';
 import * as di from '@xaendar/di/devtools';
@@ -23,7 +23,7 @@ const { hook } = await vi.hoisted(async () => {
 const core = await import('@xaendar/core');
 const runtime = await import('@xaendar/core/devtools');
 const { computed, effect, resource, signal } = await import('@xaendar/reactivity');
-const { CustomDirective, CustomElement, Event: EventDecorator, Property, WebComponent, _enableHostDirectives } = core;
+const { CustomDirective, CustomElement, Event: EventDecorator, Property, Query, WebComponent, _enableHostDirectives } = core;
 // The components of this spec are not compiled by the plugin, which installs what applies their host directives
 _enableHostDirectives();
 
@@ -95,7 +95,15 @@ await renderWith(Counter, '<p>{double()}</p><b>{cart.items().length}</b><i>{tota
  * A component rendering a counter.
  */
 @WebComponent({ selector: 'x-agent-shell' } as never)
-class Shell extends CustomElement { }
+class Shell extends CustomElement {
+  @Query.all('x-plain')
+  public accessor plain!: QuerySignal<HTMLElement[]>;
+
+  constructor() {
+    super();
+    this.effect(() => void this.plain());
+  }
+}
 await renderWith(Shell, '<x-agent-counter></x-agent-counter><x-plain></x-plain>', []);
 
 const messages = new Array<AgentMessage>();
@@ -379,6 +387,11 @@ describe('Agent', () => {
     expect(work[0]).toMatchObject({ kind: 'render', owner: '<x-agent-shell>', depth: 0 });
     expect(work.find(({ kind, owner }) => kind === 'render' && owner === '<x-agent-counter>')).toMatchObject({ depth: 1 });
     expect(last('update')!.profile.find(({ owner }) => owner === '<x-agent-shell>')).toMatchObject({ renders: 1 });
+
+    // A query whose elements changed, read by an effect
+    shell.shadowRoot!.querySelector('x-plain')!.after(document.createElement('x-plain'));
+    await wait(5);
+    expect(last('update')!.update).toMatchObject({ causes: [{ name: 'Shell.plain', previous: 'Array(1)', next: 'Array(2)' }], work: [{ owner: '<x-agent-shell>', label: '() => void this.plain()' }] });
 
     agent.receive({ type: 'record', active: false });
     messages.length = 0;

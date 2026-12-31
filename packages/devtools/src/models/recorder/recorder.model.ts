@@ -78,7 +78,8 @@ type Cost = { -readonly [Key in keyof ProfileView]: ProfileView[Key] };
  *
  * Writes are seen by wrapping `Signal.State.prototype.set`, only while recording: the runtime calls nothing for them. A
  * write counts when it changed the signal for its readers, whatever its value: a signal with an `equals` of its own may
- * be written with the value it holds, a resource always holds `undefined`.
+ * be written with the value it holds, a resource always holds `undefined`. A writable computed signal sets a signal of its own
+ * at every write, so the runtime tells whether its value changed (see `readWritten`).
  */
 export class Recorder {
   /**
@@ -210,9 +211,13 @@ export class Recorder {
    * @param next - What it holds.
    */
   private _cause(written: object, previous: unknown, next: unknown): void {
+    const signal = this._core.readWritten(written);
+    if (signal?.unchanged) {
+      return;
+    }
+
     const { causes } = this._open();
     if (causes.length < MAX_CAUSES) {
-      const signal = this._core.readWritten(written);
       causes.push(signal
         ? { node: signal.node, next: toText(signal.value, this._core) }
         : { node: written, previous: toText(previous, this._core), next: toText(next, this._core) });

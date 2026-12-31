@@ -102,6 +102,27 @@ function findMatches(nodes: readonly TreeNode[], text: string): Set<TreeNode> {
 }
 
 /**
+ * Finds the elements holding another one.
+ *
+ * @param nodes - The elements, each one followed by the ones it holds.
+ * @param id - The identifier of the element.
+ * @returns The identifiers of the ones holding it, from the farthest, none when the tree does not have it.
+ */
+export function findHolders(nodes: readonly TreeNode[], id: number | undefined): number[] {
+  const holders = new Array<number>();
+  for (const node of nodes) {
+    holders.length = node.depth;
+    if (node.id === id) {
+      return holders;
+    }
+
+    holders.push(node.id);
+  }
+
+  return [];
+}
+
+/**
  * Finds the element a key of the tree moves to, as the ones of the systems do: the arrows up and down go through the
  * rows, `Home` and `End` to the first and the last one, the left arrow closes an open element or goes to the one holding
  * it, the right one opens a closed element or goes to the first it holds.

@@ -376,16 +376,26 @@ describe('writableComputed', () => {
     expect(() => value()).toThrow('failed');
   });
 
-  it('tells the devtools the node a write is of, in development only', async () => {
-    const value = writableComputed(() => 1) as unknown as (key: symbol) => { readonly written: { readonly writes?: unknown } };
-    expect(value(NODE).written.writes).toBe(value(NODE));
+  it('tells the devtools the node a write is of and the value it replaces, in development only', async () => {
+    const signal = writableComputed(() => 1);
+    const value = signal as unknown as (key: symbol) => { readonly written: Signal.State<unknown> & { readonly writes?: unknown, readonly equals?: unknown, readonly previous?: unknown } };
+    const { written } = value(NODE);
+    expect([written.writes, written.equals]).toEqual([value(NODE), Object.is]);
+    const replaced = new Array<unknown>();
+    vi.spyOn(written, 'set').mockImplementation(() => void replaced.push(written.previous));
+    signal();
+    signal.set(2);
+    signal.set(3);
+    expect([replaced, written.previous]).toEqual([[1, 2], undefined]);
 
     vi.stubGlobal('__XAENDAR_DEV__', false);
     vi.resetModules();
     try {
       const { NODE: key } = await import('../node/node.symbol');
       const { writableComputed: create } = await import('./writable-computed');
-      expect((create(() => 1) as unknown as typeof value)(key).written).not.toHaveProperty('writes');
+      const built = create(() => 1);
+      built.set(2);
+      expect(Object.keys((built as unknown as typeof value)(key).written)).toEqual(Object.keys(new Signal.State(undefined)));
     } finally {
       vi.unstubAllGlobals();
       vi.resetModules();

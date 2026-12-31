@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import type { TreeNode } from '../../../../src/types/tree-node.type';
-import { moveInTree, toTreeRows } from './tree-rows';
+import { findHolders, moveInTree, toTreeRows } from './tree-rows';
 
 const create = (id: number, depth: number, name: string, directives: string[] = []): TreeNode => ({ id, depth, name, kind: 'component', directives });
 
@@ -27,6 +27,11 @@ it('counts the rows of the elements held by the same one, among the ones shown',
   expect(places(new Set([2]))).toEqual([[1, 1], [1, 2], [2, 2]]);
   expect(places(NONE, 'draggable')).toEqual([[1, 1], [1, 1], [1, 1]]);
   expect(toTreeRows([create(1, 0, 'x-a'), create(2, 1, 'x-b'), create(3, 0, 'x-c'), create(4, 1, 'x-d')], NONE, '').map(({ position, siblings }) => [position, siblings.count])).toEqual([[1, 2], [1, 1], [2, 2], [1, 1]]);
+});
+
+it('finds the elements holding another one', () => {
+  const nodes = [create(1, 0, 'x-a'), create(2, 1, 'x-b'), create(3, 2, 'x-c'), create(4, 1, 'x-d'), create(5, 2, 'x-e')];
+  expect([3, 5, 4, 1, 9, undefined].map(id => findHolders(nodes, id))).toEqual([[1, 2], [1, 4], [1], [], [], []]);
 });
 
 it('moves among the rows with the keys of a tree', () => {

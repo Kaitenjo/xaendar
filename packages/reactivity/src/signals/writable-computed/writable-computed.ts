@@ -60,6 +60,14 @@ type WrittenState = Signal.State<undefined> & {
    * The node of the writable computed signal, in development only: the devtools see a write by the state it sets.
    */
   writes?: Signal.Computed<unknown>;
+  /**
+   * What tells whether two values are the same for the readers, in development only.
+   */
+  equals?: (previous: unknown, next: unknown) => boolean;
+  /**
+   * The value being replaced, while the state is set, in development only: the node already holds the new one.
+   */
+  previous?: unknown;
 };
 
 /**
@@ -108,6 +116,7 @@ function defineWritableClass() {
       this.callback = callback;
       if (DEV_MODE) {
         this.written.writes = this;
+        this.written.equals = options?.equals ?? Object.is;
       }
     }
   };
@@ -181,6 +190,10 @@ function readWritableComputed(this: WritableNode): unknown {
  * @param value - The new value.
  */
 function setWritableComputed(node: WritableNode, value: unknown): void {
+  if (DEV_MODE) {
+    node.written.previous = node.value;
+  }
+
   node.value = value;
   const source = node.source ??= new Signal.Computed<unknown>(function (this: Signal.Computed<unknown>) {
     node.overridden = false;
@@ -194,4 +207,7 @@ function setWritableComputed(node: WritableNode, value: unknown): void {
 
   node.overridden = true;
   node.written.set(undefined);
+  if (DEV_MODE) {
+    node.written.previous = undefined;
+  }
 }

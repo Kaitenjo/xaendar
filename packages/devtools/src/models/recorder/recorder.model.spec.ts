@@ -9,7 +9,7 @@ await vi.hoisted(async () => {
 });
 
 const core = await import('@xaendar/core/devtools');
-const { resource, signal, writableComputed } = await import('@xaendar/reactivity');
+const { effect, resource, signal, writableComputed } = await import('@xaendar/reactivity');
 const updates = new Array<UpdateView>();
 let profile: readonly ProfileView[];
 const recorder = new Recorder(core, () => 'count', (update, costs) => {
@@ -77,6 +77,40 @@ describe('Recorder', () => {
       { name: 'count', next: '{ status: "reloading", value: "ok" }' },
       { name: 'count', next: '{ status: "resolved", value: "ok" }' }
     ]));
+  });
+
+  it('leaves out the writes giving a writable computed signal the value it holds, for its own `equals`', async () => {
+    const double = writableComputed(() => 2);
+    const user = writableComputed(() => ({ id: 1 }), { equals: (previous, next) => previous.id === next.id });
+    const always = writableComputed(() => 1, { equals: () => false });
+    double();
+    recorder.start();
+    double.set(2);
+    user.set({ id: 2 });
+    user.set({ id: 2 });
+    await flush();
+    double.set(3);
+    double.set(3);
+    double.set(2);
+    always.set(1);
+    await flush();
+    double.set(2);
+    await flush();
+    expect(updates.map(({ causes }) => causes.map(({ next }) => next))).toEqual([['{ id: 2 }'], ['3', '2', '1']]);
+  });
+
+  it('makes the effect writing a writable computed signal depend on nothing its `equals` reads', async () => {
+    const tolerance = signal(0);
+    const price = writableComputed(() => 0, { equals: (previous, next) => Math.abs(next - previous) <= tolerance() });
+    recorder.start();
+    const write = vi.fn(() => price.set(5));
+    const writer = effect(write);
+    await flush();
+    tolerance.set(1);
+    await flush();
+    expect(write).toHaveBeenCalledOnce();
+    expect(updates[0].causes).toEqual([{ name: 'count', next: '5' }]);
+    writer();
   });
 
   it('lets the application write a value that refuses to be read', async () => {

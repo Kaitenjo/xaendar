@@ -3,7 +3,7 @@ import { Inject } from '@xaendar/di';
 import { virtualRows } from '@xaendar/directives';
 import { computed, signal, untracked } from '@xaendar/reactivity';
 import { PanelStore } from '../../core/panel-store/panel-store';
-import { moveInTree, toTreeRows } from '../../core/tree-rows/tree-rows';
+import { findHolders, moveInTree, toTreeRows } from '../../core/tree-rows/tree-rows';
 
 /**
  * The height of a row in pixels, the one the stylesheet gives it.
@@ -53,17 +53,34 @@ export class XdtTreeComponent extends CustomElement {
   public readonly active = computed(() => this.drawn().some(({ node }) => node.id === this.selected()) ? `node-${this.selected()}` : null);
 
   /**
-   * Brings the element selected in view once it is selected: the user chose it in the page, or walks the tree. A change
-   * of its values leaves the tree where the user scrolled it.
+   * Brings the element selected in view once it is selected: the user chose it in the page, or walks the tree. The closed
+   * elements holding it are opened, the other ones stay closed. A change of its values leaves the tree where the user
+   * scrolled it.
    */
   public afterRender(): void {
     this.effect(() => {
       const id = this.selected();
-      const index = untracked(() => this.rows().findIndex(({ node }) => node.id === id));
+      const index = untracked(() => {
+        this._openHolders(id);
+        return this.rows().findIndex(({ node }) => node.id === id);
+      });
       if (index >= 0) {
         this.drawn.scrollTo(index, { block: 'nearest' });
       }
     });
+  }
+
+  /**
+   * Opens the closed elements holding another one, which has no row until then.
+   *
+   * @param id - The identifier of the element held.
+   */
+  private _openHolders(id: number | undefined): void {
+    const closed = this.closed();
+    const holders = findHolders(this.store.tree(), id).filter(holder => closed.has(holder));
+    if (holders.length) {
+      this.closed.set(new Set(Array.from(closed).filter(element => !holders.includes(element))));
+    }
   }
 
   /**
