@@ -11,6 +11,7 @@ import { findComponentPathsForTemplate, removeComponentPath } from '../../regist
 import { clearFailedComponent } from '../../registry/transform-registry/transform-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { invalidateResolvedPaths } from '../../utils/path-resolvers/path-resolvers.utils';
+import { invalidateDependents } from '../hot-update/hot-update';
 
 /**
  * Vite plugin `watchChange` hook: tells the type-check, the metadata and the resolvers of Vite that a file was
@@ -25,6 +26,9 @@ import { invalidateResolvedPaths } from '../../utils/path-resolvers/path-resolve
  *
  * The configuration of TypeScript is read again after any change, as the real files are: Vite reports no change of a
  * folder outside of its root that the `include` of the `tsconfig.json` names (a `types` one next to the sources).
+ *
+ * For the specs, it compiles again what depends on the file too, as the `hotUpdate` hook does, which the server of Vitest,
+ * watching them without hot updates, never calls: a template would keep the inputs its components had.
  *
  * @param state - The shared plugin state, forwarded to the component TS file handler.
  * @param forgetTsConfig - Forgets the options and the files of the `tsconfig.json`, read again at their next use.
@@ -67,6 +71,14 @@ export function createWatchChangeHook(state: XaendarPluginState, forgetTsConfig:
           handleStyleDelete(path);
         }
         break;
+    }
+
+    if (state.specs) {
+      // Called once for every environment
+      for (const environment of Object.values(state.server!.environments)) {
+        const modules = [...environment.moduleGraph.getModulesByFile(path) ?? []];
+        invalidateDependents(state, environment, { type: change.event, file: path, modules, timestamp: Date.now() });
+      }
     }
   };
 }

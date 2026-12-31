@@ -1,4 +1,4 @@
-import type { EnvironmentModuleGraph, EnvironmentModuleNode, HookHandler, Plugin } from 'vite';
+import type { DevEnvironment, EnvironmentModuleGraph, EnvironmentModuleNode, HookHandler, HotUpdateOptions, Plugin } from 'vite';
 import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { TS_FILE_RE } from '../../costants/ts-file-regex';
 import { findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
@@ -51,145 +51,158 @@ const STYLE_FILE = /\.(?:css|scss|sass|less)$/;
  * @returns The `hotUpdate` hook handler.
  */
 export function createHotUpdateHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['hotUpdate']>> {
-  const isImported: IsImported = (environment, id) => !!state.server!.environments[environment].moduleGraph.getModuleById(id)?.importers.size;
-  return function hotUpdate({ type, file, modules, timestamp }) {
-    // Followed on its own (see `followCatalogs`)
-    if ((state.i18nRuntime ?? state.i18nLocale)?.files.has(file)) {
-      return [];
-    }
+  return function hotUpdate(options) {
+    return invalidateDependents(state, this.environment, options);
+  };
+}
 
-    const strategy = state.strategies[this.environment.config.consumer];
-    const moduleGraph = this.environment.moduleGraph;
-    const loading = findLoadingModules(state, moduleGraph, file);
-    if (modules.length || loading.length) {
-      strategy.hotUpdate?.(file, this.environment, state.server!);
-    }
+/**
+ * Invalidates what an environment compiled from a file changed, as {@link createHotUpdateHook} says: for the hook, and for
+ * the specs of Vitest, whose server has no hot updates (see the `watchChange` hook).
+ *
+ * @param state - The shared plugin state, holding the dev server.
+ * @param environment - The environment.
+ * @param options - What changed, with the modules of the file in the environment.
+ * @returns The modules to update, `undefined` for the ones of the file.
+ */
+export function invalidateDependents(state: XaendarPluginState, environment: DevEnvironment, { type, file, modules, timestamp }: Pick<HotUpdateOptions, 'type' | 'file' | 'modules' | 'timestamp'>): EnvironmentModuleNode[] | undefined {
+  const isImported: IsImported = (name, id) => !!state.server!.environments[name].moduleGraph.getModuleById(id)?.importers.size;
+  // Followed on its own (see `followCatalogs`)
+  if ((state.i18nRuntime ?? state.i18nLocale)?.files.has(file)) {
+    return [];
+  }
 
-    const componentPaths = new Set(findComponentPathsForDependency(file));
-    // The components whose template imports the file, type-checked against its declarations
-    const importers = findComponentsForImport(file);
-    if (importers?.size) {
-      for (const componentPath of importers) {
-        componentPaths.add(componentPath);
-      }
-    }
+  const strategy = state.strategies[environment.config.consumer];
+  const { moduleGraph } = environment;
+  const loading = findLoadingModules(state, moduleGraph, file);
+  if (modules.length || loading.length) {
+    strategy.hotUpdate?.(file, environment, state.server!);
+  }
 
-    const updatedModules = new Set<EnvironmentModuleNode>(modules);
-    let modulesInvalidated = false;
-    for (const module of loading) {
-      // Not as an update (`isHmr`), which would still keep the result of the load in progress
-      moduleGraph.invalidateModule(module, new Set(), timestamp);
-      updatedModules.add(module);
-      // Vite tells the page nothing of a module it did not analyse yet: its components do
-      for (const importer of module.importers) {
-        updatedModules.add(importer);
-      }
-      modulesInvalidated = true;
+  const componentPaths = new Set(findComponentPathsForDependency(file));
+  // The components whose template imports the file, type-checked against its declarations
+  const importers = findComponentsForImport(file);
+  if (importers?.size) {
+    for (const componentPath of importers) {
+      componentPaths.add(componentPath);
     }
+  }
 
-    // The templates importing the file, compiled from the metadata it declares
-    const fileModules = moduleGraph.getModulesByFile(file);
-    if (fileModules?.size) {
-      for (const fileModule of fileModules) {
-        for (const importer of fileModule.importers) {
-          if (importer.id?.startsWith(RESOLVED_TEMPLATE_MODULE_PREFIX)) {
-            moduleGraph.invalidateModule(importer, new Set(), timestamp, true);
-            updatedModules.add(importer);
-            modulesInvalidated = true;
-          }
+  const updatedModules = new Set<EnvironmentModuleNode>(modules);
+  let modulesInvalidated = false;
+  for (const module of loading) {
+    // Not as an update (`isHmr`), which would still keep the result of the load in progress
+    moduleGraph.invalidateModule(module, new Set(), timestamp);
+    updatedModules.add(module);
+    // Vite tells the page nothing of a module it did not analyse yet: its components do
+    for (const importer of module.importers) {
+      updatedModules.add(importer);
+    }
+    modulesInvalidated = true;
+  }
+
+  // The templates importing the file, compiled from the metadata it declares
+  const fileModules = moduleGraph.getModulesByFile(file);
+  if (fileModules?.size) {
+    for (const fileModule of fileModules) {
+      for (const importer of fileModule.importers) {
+        if (importer.id?.startsWith(RESOLVED_TEMPLATE_MODULE_PREFIX)) {
+          moduleGraph.invalidateModule(importer, new Set(), timestamp, true);
+          updatedModules.add(importer);
+          modulesInvalidated = true;
         }
       }
     }
+  }
 
-    if (type === 'create') {
-      const componentsPathsForTemplate = findComponentPathsForTemplate(file)
-      if (componentsPathsForTemplate?.size) {
-        for (const componentPath of componentsPathsForTemplate) {
+  if (type === 'create') {
+    const componentsPathsForTemplate = findComponentPathsForTemplate(file)
+    if (componentsPathsForTemplate?.size) {
+      for (const componentPath of componentsPathsForTemplate) {
+        componentPaths.add(componentPath);
+      }
+    }
+  }
+
+  // A style created once its component compiled
+  if (type === 'create') {
+    const componentPathsForStyle = findComponentPathsForStyleDependency(file);
+    if (componentPathsForStyle?.size) {
+      for (const componentPath of componentPathsForStyle) {
+        componentPaths.add(componentPath);
+      }
+    }
+  }
+
+  /*
+    Any TypeScript file may correct what did not compile: the one an `@import` leads to, through others, with no extension
+    or by an alias, or another component with its selector. Nothing relates them: everything that failed is compiled again
+  */
+  if (TS_FILE_RE.test(file)) {
+    for (const componentPath of findFailedComponents()) {
+      componentPaths.add(componentPath);
+    }
+
+    for (const [id, templatePath] of findFailedTemplateModules(isImported)) {
+      // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
+      const templateModule = moduleGraph.getModuleById(id);
+      if (templateModule) {
+        moduleGraph.invalidateModule(templateModule, new Set(), timestamp, true);
+        updatedModules.add(templateModule);
+      }
+
+      const templateComponents = findComponentPathsForTemplate(templatePath);
+      if (templateComponents?.size) {
+        for (const componentPath of templateComponents) {
           componentPaths.add(componentPath);
         }
       }
     }
+  }
 
-    // A style created once its component compiled
-    if (type === 'create') {
-      const componentPathsForStyle = findComponentPathsForStyleDependency(file);
+  // The style modules that failed to load watch no file: any stylesheet may be the one they need, created or fixed
+  const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules(isImported) : undefined;
+  if (failedStyleModules) {
+    for (const [id, stylePath] of failedStyleModules) {
+      // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
+      const styleModule = moduleGraph.getModuleById(id);
+      if (styleModule) {
+        moduleGraph.invalidateModule(styleModule, new Set(), timestamp, true);
+        updatedModules.add(styleModule);
+      }
+
+      const componentPathsForStyle = findComponentPathsForStyleDependency(stylePath);
       if (componentPathsForStyle?.size) {
         for (const componentPath of componentPathsForStyle) {
           componentPaths.add(componentPath);
         }
       }
     }
+  }
 
-    /*
-      Any TypeScript file may correct what did not compile: the one an `@import` leads to, through others, with no extension
-      or by an alias, or another component with its selector. Nothing relates them: everything that failed is compiled again
-    */
-    if (TS_FILE_RE.test(file)) {
-      for (const componentPath of findFailedComponents()) {
-        componentPaths.add(componentPath);
+  if (!componentPaths.size && !modulesInvalidated) {
+    return;
+  }
+
+  for (const componentPath of componentPaths) {
+    const componentModules = moduleGraph.getModulesByFile(componentPath);
+    if (componentModules?.size) {
+      // Compiled again: the page loaded for it is not shown the error of before
+      if (strategy.typeCheck) {
+        state.typeCheckQueue?.clearFailure(componentPath);
       }
 
-      for (const [id, templatePath] of findFailedTemplateModules(isImported)) {
-        // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
-        const templateModule = moduleGraph.getModuleById(id);
-        if (templateModule) {
-          moduleGraph.invalidateModule(templateModule, new Set(), timestamp, true);
-          updatedModules.add(templateModule);
-        }
-
-        const templateComponents = findComponentPathsForTemplate(templatePath);
-        if (templateComponents?.size) {
-          for (const componentPath of templateComponents) {
-            componentPaths.add(componentPath);
-          }
-        }
+      for (const componentModule of componentModules) {
+        moduleGraph.invalidateModule(componentModule, new Set(), timestamp, true);
+        updatedModules.add(componentModule);
       }
+
+      // A component the environment evaluates, the changed file maybe not: one only the server evaluates reloads the page
+      strategy.hotUpdate?.(componentPath, environment, state.server!);
     }
+  }
 
-    // The style modules that failed to load watch no file: any stylesheet may be the one they need, created or fixed
-    const failedStyleModules = STYLE_FILE.test(file) ? findFailedStyleModules(isImported) : undefined;
-    if (failedStyleModules) {
-      for (const [id, stylePath] of failedStyleModules) {
-        // Invalidated too, so that its component imports it under another URL, the browser keeping the failed one
-        const styleModule = moduleGraph.getModuleById(id);
-        if (styleModule) {
-          moduleGraph.invalidateModule(styleModule, new Set(), timestamp, true);
-          updatedModules.add(styleModule);
-        }
-
-        const componentPathsForStyle = findComponentPathsForStyleDependency(stylePath);
-        if (componentPathsForStyle?.size) {
-          for (const componentPath of componentPathsForStyle) {
-            componentPaths.add(componentPath);
-          }
-        }
-      }
-    }
-
-    if (!componentPaths.size && !modulesInvalidated) {
-      return;
-    }
-
-    for (const componentPath of componentPaths) {
-      const componentModules = moduleGraph.getModulesByFile(componentPath);
-      if (componentModules?.size) {
-        // Compiled again: the page loaded for it is not shown the error of before
-        if (strategy.typeCheck) {
-          state.typeCheckQueue?.clearFailure(componentPath);
-        }
-
-        for (const componentModule of componentModules) {
-          moduleGraph.invalidateModule(componentModule, new Set(), timestamp, true);
-          updatedModules.add(componentModule);
-        }
-
-        // A component the environment evaluates, the changed file maybe not: one only the server evaluates reloads the page
-        strategy.hotUpdate?.(componentPath, this.environment, state.server!);
-      }
-    }
-
-    return [...updatedModules];
-  };
+  return [...updatedModules];
 }
 
 /**

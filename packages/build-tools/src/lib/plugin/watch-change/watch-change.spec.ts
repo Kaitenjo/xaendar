@@ -45,6 +45,7 @@ vi.mock('../../registry/style-registry/style-registry', () => ({
 
 vi.mock('../../registry/template-registry/template-registry', () => ({
   findComponentPathsForTemplate: vi.fn(),
+  findFailedTemplateModules: vi.fn(() => []),
   removeComponentPath: vi.fn()
 }));
 
@@ -53,6 +54,7 @@ vi.mock('../../utils/path-resolvers/path-resolvers.utils', () => ({ invalidateRe
 import { invalidateDeclarationFiles } from '@xaendar/compiler';
 import { invalidateRealFiles, removeRealFile } from '@xaendar/language-core';
 import { PluginContext } from 'rolldown';
+import { RESOLVED_TEMPLATE_MODULE_PREFIX } from '../../costants/template-module-prefix';
 import { clearDependenciesForComponent, findComponentPathsForDependency } from '../../registry/dependency-registry/dependency-registry';
 import { clearComponentToImports, clearImportToComponents, findComponentsForImport } from '../../registry/import-registry/import-registry';
 import { clearMetadataForFile } from '../../registry/metadata-registry/metadata-registry';
@@ -245,6 +247,29 @@ describe('createWatchChangeHook()', () => {
     hook.call({} as PluginContext, '/src/util.ts', { event: 'update' });
 
     expect(calls).toEqual(['recheck', '/src/foo.xd.component.html', '/src/foo.xd.component.ts', 'recheck', '/src/util.ts']);
+  });
+
+  it('compiles again the templates importing the file for the specs, in every environment, Vitest having no hot updates', () => {
+    const createEnvironment = () => {
+      const template = { id: `${RESOLVED_TEMPLATE_MODULE_PREFIX}/src/parent.xd.component.html` };
+      const moduleGraph = {
+        getModulesByFile: (path: string) => path === '/src/kid.xd.component.ts' ? new Set([{ importers: new Set([template]) }]) : undefined,
+        invalidateModule: vi.fn()
+      };
+      return { template, moduleGraph, config: { consumer: 'client' } };
+    };
+    const environments = { client: createEnvironment(), ssr: createEnvironment() };
+    const state = { ...createState(), strategies: { client: {} }, server: { environments } } as unknown as XaendarPluginState;
+
+    createWatchChangeHook(state, vi.fn()).call({} as PluginContext, '/src/kid.xd.component.ts', { event: 'update' });
+    expect(environments.client.moduleGraph.invalidateModule).not.toHaveBeenCalled();
+
+    const hook = createWatchChangeHook({ ...state, specs: true }, vi.fn());
+    hook.call({} as PluginContext, '/src/kid.xd.component.ts', { event: 'update' });
+    hook.call({} as PluginContext, '/src/unrelated.ts', { event: 'update' });
+    for (const { template, moduleGraph } of Object.values(environments)) {
+      expect(moduleGraph.invalidateModule.mock.calls.map(([module]) => module)).toEqual([template]);
+    }
   });
 
   it('dispatches to the style-delete handler for any other deleted file', () => {
