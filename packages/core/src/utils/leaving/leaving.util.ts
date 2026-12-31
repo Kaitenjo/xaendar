@@ -4,7 +4,6 @@ import type { LeaveHandler } from '../../types/leave-handler.type';
 import type { LeavingHooks } from '../../types/leaving-hooks.type';
 import type { LeavingNode } from '../../types/leaving-node.type';
 import { EMPTY_LAYOUT, installLeaving, pushCleanup, removeCleanup } from '../context/context.util';
-import { discard } from '../discard/discard.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
 import { _rowsObserver } from '../rows-observer/rows-observer.util';
@@ -174,9 +173,6 @@ function wrapperOf(removed: Element, parentNode: Node, previous: ChildNode | nul
  * it was inserted into: its handler settled, {@link LEAVE_TIMEOUT} passed, or the scope holding it is cleared. Only the
  * first of them counts.
  *
- * Removed from a tree taken out of the document meanwhile with the DOM APIs, the node tells its components nothing: they
- * are suspended, or about to be, and destroyed here.
- *
  * @param leaving - The node leaving.
  * @param held - Whether the scope holding it is being cleared, running its cleanups, which drops them all.
  */
@@ -198,9 +194,6 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
     }
 
     _removeNode(parentNode, removed);
-    if (!parentNode.isConnected) {
-      discard(removed);
-    }
   }
 }
 

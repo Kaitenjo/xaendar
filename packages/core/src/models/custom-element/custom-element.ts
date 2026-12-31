@@ -26,7 +26,7 @@ import { endHydration, runRetries, startHydration } from '../../utils/hydrating-
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { keepInstanceComponent, keepInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
-import { _removeChildren, isFrameworkMove, isFrameworkRemoval, outsideRemoval } from '../../utils/node-removal/node-removal.util';
+import { _removeChildren, isFrameworkMove, isFrameworkRemoval, noteSuspension, outsideRemoval } from '../../utils/node-removal/node-removal.util';
 import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import { adoptHostServerStyle } from '../../utils/server-styles/server-styles.util';
@@ -638,6 +638,7 @@ export class CustomElement extends HTMLElement {
    */
   private _xdSuspend(): void {
     this._xdState = 'suspended';
+    noteSuspension();
     runConnectionHook(this, true);
     suspendScope(this._xdContext);
     this.hostDirectives.forEach(suspendHostDirective);

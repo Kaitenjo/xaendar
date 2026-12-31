@@ -939,7 +939,7 @@
           },
           "callout5": {
             "heading": "A suspended component its block clears",
-            "body": "When the framework clears the block holding a suspended component (its <code>@if</code> branch stops applying while the element is out of the document), the element is not there to remove: it stays suspended, its inputs no longer followed, and resumes as it is if code inserts it again."
+            "body": "When the framework clears the block holding a suspended component (its <code>@if</code> branch stops applying while the element is out of the document), the element is not there to remove: it stays suspended, its inputs no longer followed, and resumes as it is if code inserts it again. When code took out the element around the block instead, the component is removed from it and destroyed."
           }
         },
         "summary": {

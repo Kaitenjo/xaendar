@@ -939,7 +939,7 @@
           },
           "callout5": {
             "heading": "Un componente sospeso cancellato dal suo blocco",
-            "body": "Quando il framework cancella il blocco che contiene un componente sospeso (il suo ramo di <code>@if</code> smette di valere mentre l’elemento è fuori dal documento), l’elemento non è lì da rimuovere: resta sospeso, senza più seguire i suoi input, e riprende così com’è se il codice lo reinserisce."
+            "body": "Quando il framework cancella il blocco che contiene un componente sospeso (il suo ramo di <code>@if</code> smette di valere mentre l’elemento è fuori dal documento), l’elemento non è lì da rimuovere: resta sospeso, senza più seguire i suoi input, e riprende così com’è se il codice lo reinserisce. Se invece il codice ha tolto l’elemento che contiene il blocco, il componente viene rimosso da quell’elemento e distrutto."
           }
         },
         "summary": {

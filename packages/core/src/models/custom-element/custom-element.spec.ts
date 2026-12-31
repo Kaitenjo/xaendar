@@ -1117,6 +1117,23 @@ describe('CustomElement', () => {
       expect(calls).toEqual(['onDestroy']);
     });
 
+    it('is destroyed when the framework removes it from an element the application took out of the document before, with the ones inside it', () => {
+      const [outer, inner] = [defineSuspendable(new Signal.State('a')), defineSuspendable(new Signal.State('b'))];
+      const panel = document.body.appendChild(document.createElement('div'));
+      outer.element.append(inner.element);
+      const text = document.createTextNode('text');
+      panel.append(text, outer.element);
+      panel.remove();
+      outer.calls.length = inner.calls.length = 0;
+
+      destroy(text);
+      expect(outer.calls).toEqual([]);
+
+      destroy(outer.element);
+      expect([outer.calls, inner.calls]).toEqual([['onDestroy'], ['onDestroy']]);
+      expect(outer.element.parentNode).toBeNull();
+    });
+
     it('destroys an element discarded in the document when it leaves it, and suspends it again once it is rendered again', () => {
       const source = new Signal.State('a');
       const { element, calls } = defineSuspendable(source);

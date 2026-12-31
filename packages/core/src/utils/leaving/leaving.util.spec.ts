@@ -6,6 +6,7 @@ import type { InlineBranch } from '../../types/inline-branch.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import { _scope, addCleanup, clear, clearInline, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, goesWithLeaving, isLeaving, nextStaying, resumeScope, suspendScope, trackNode, withoutLeaving } from '../context/context.util';
+import { noteSuspension } from '../node-removal/node-removal.util';
 import { LEAVE_TIMEOUT, markLeavingScope } from './leaving.util';
 
 await vi.hoisted(async () => {
@@ -391,6 +392,8 @@ describe('markLeavingScope', () => {
     clear(scope, true, holder);
 
     page.remove();
+    // As a component of the page does
+    noteSuspension();
 
     expect(element.isConnected).toBe(false);
     expect(discarded).not.toHaveBeenCalled();

@@ -1,4 +1,5 @@
 import { _EXTERNAL_REMOVALS_KEY } from '../../costants';
+import { discard } from '../discard/discard.util';
 
 /**
  * How many removals of the framework are running (see {@link _removeNode}): above 0, a component disconnected meanwhile
@@ -18,6 +19,12 @@ let removals = 0;
 let moving = false;
 
 /**
+ * Whether a component was suspended on the page (see {@link noteSuspension}): until one is, a removal has nothing more
+ * to look for.
+ */
+let suspensions = false;
+
+/**
  * `globalThis` as the libraries independent of core count their removals on it (see {@link _EXTERNAL_REMOVALS_KEY}).
  */
 type RemovalsHost = { [_EXTERNAL_REMOVALS_KEY]?: number };
@@ -26,7 +33,8 @@ type RemovalsHost = { [_EXTERNAL_REMOVALS_KEY]?: number };
  * Removes a node the framework rendered from its parent, destroying the components it takes away with it, its own
  * element included: every node a block, a scope or a directive of the framework removes goes through it. A node the
  * application removes with the DOM APIs suspends its components instead, which keep their render and resume when the
- * node is inserted again (see `CustomElement`).
+ * node is inserted again (see `CustomElement`). The components of a node inside one the application took out of the
+ * document that way are suspended already, and nothing disconnects them again: they are destroyed too (see `discard`).
  *
  * @param parentNode - The node the node is inserted into.
  * @param node - The node.
@@ -38,6 +46,18 @@ export function _removeNode(parentNode: Node, node: Node): void {
   } finally {
     removals--;
   }
+
+  if (suspensions && node instanceof Element && !parentNode.isConnected) {
+    discard(node);
+  }
+}
+
+/**
+ * Tells that a component is suspended, so that the removals look for the ones they no longer disconnect (see
+ * {@link _removeNode}).
+ */
+export function noteSuspension(): void {
+  suspensions = true;
 }
 
 /**
