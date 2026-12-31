@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 import { reportError } from '../../utils/report-error/report-error.util';
@@ -39,6 +40,8 @@ afterEach(() => {
   added.length = 0;
   vi.restoreAllMocks();
 });
+
+beforeAll(() => loadSignals());
 
 describe('SharedHostListener', () => {
   it('is one for a target, an event, a phase and a passive option, whatever listener names them', () => {

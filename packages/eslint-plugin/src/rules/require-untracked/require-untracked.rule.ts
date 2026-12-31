@@ -12,9 +12,9 @@ import { visitTrackedCode } from '../../utils/tracked-code/tracked-code.utils';
 const CUSTOM_ELEMENT = /^[a-z][^\s-]*-|<[a-z][^\s>/-]*-/;
 
 /**
- * Reports an effect calling `dispatchEvent` or creating a custom element with its reads tracked: the listeners, the
- * constructor and the callbacks of the element run at once, and the signals they read would run the effect again. The
- * `dispatch` of an output, the `set` of a model and `createComponent` already run them untracked, and nothing is tracked after an `await`.
+ * Reports an effect calling `dispatchEvent` or creating a custom element with its reads tracked: the listeners added with
+ * `addEventListener`, the constructor and the callbacks of the element run at once, and the signals they read would run the
+ * effect again. The `dispatch` of an output, the `set` of a model and `createComponent` already run them untracked, and nothing is tracked after an `await`.
  */
 export const requireUntracked = createRule({
   name: 'require-untracked',
@@ -22,7 +22,7 @@ export const requireUntracked = createRule({
     type: 'problem',
     docs: { description: 'Require untracked around dispatchEvent and the custom elements created in an effect' },
     messages: {
-      dispatch: 'The listeners of the event run at once: the signals they read become dependencies of the effect, which runs again when they change. Read what the event needs first, then dispatch it in untracked(() => …), or declare it with @Event, whose dispatch does.',
+      dispatch: 'The listeners added with addEventListener run at once: the signals they read become dependencies of the effect, which runs again when they change. Read what the event needs first, then dispatch it in untracked(() => …), or declare it with @Event, whose dispatch does.',
       create: 'The code of a custom element runs at once: the signals it reads become dependencies of the effect, which runs again when they change. Create it in untracked(() => …), or with createComponent, which does.'
     },
     schema: []

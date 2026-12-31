@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { loadSignals } from '@xaendar/signals';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 import { callHostListener, handlesHostEvent, HostListenerRun } from './host-listener-run';
@@ -17,6 +18,8 @@ function createListener(binding: Partial<HostListenerBinding> = {}): { owner: Ev
  */
 const isKey: HostListenerBinding['isKey'] = ({ key }, event) => (event as KeyboardEvent).key.toLowerCase() === key;
 
+beforeAll(() => loadSignals());
+
 describe('callHostListener', () => {
   it('calls the method with the owner as this and the event', () => {
     const { owner, binding } = createListener();
@@ -28,6 +31,17 @@ describe('callHostListener', () => {
     expect(owner.handle.mock.contexts[0]).toBe(owner);
   });
 
+  it('keeps the signals the method reads out of the effect dispatching the event', () => {
+    const { owner, binding } = createListener();
+    const open = new Signal.State(true);
+    owner.handle.mockImplementation(() => open.get());
+    const dispatching = new Signal.Computed(() => callHostListener(owner, binding, new Event('ping')));
+
+    dispatching.get();
+
+    expect(owner.handle.mock.contexts).toEqual([owner]);
+    expect(Signal.subtle.introspectSources(dispatching)).toEqual([]);
+  });
 });
 
 describe('handlesHostEvent', () => {

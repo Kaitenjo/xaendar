@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The listeners of a template and the methods of `@HostListener` run outside the tracking of the effect that causes their event, with `focus()`, `click()` or `dispatchEvent`: an effect such as `if (this.open()) this.field()!.focus()` depends on `open` only, and no longer takes the focus back when a signal read by a `(focus)` listener changes.",
+  "it": "I listener di un template e i metodi di `@HostListener` vengono eseguiti fuori dal tracking dell'effect che provoca il loro evento, con `focus()`, `click()` o `dispatchEvent`: un effect come `if (this.open()) this.field()!.focus()` dipende solo da `open`, e non si riprende più il focus quando cambia un signal letto da un listener di `(focus)`."
+}

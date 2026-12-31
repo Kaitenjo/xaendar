@@ -1,4 +1,5 @@
 import { membersOf } from '@xaendar/internals/dom';
+import { untracked } from '@xaendar/reactivity';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 
@@ -17,14 +18,16 @@ export function handlesHostEvent(binding: HostListenerBinding, event: Event): bo
 
 /**
  * Calls the method a `@HostListener` decorates with an event it handles (see {@link handlesHostEvent}), the web
- * component or the custom directive declaring it as `this`.
+ * component or the custom directive declaring it as `this`. It runs untracked, as the handlers of the templates do (see
+ * `TemplateListener`).
  *
  * @param owner - The web component or the custom directive.
  * @param binding - The listener, an entry of the metadata of the class of the owner.
  * @param event - The event.
  */
 export function callHostListener(owner: EventHost, binding: HostListenerBinding, event: Event): void {
-  binding.read(owner).call(owner, event);
+  const method = binding.read(owner);
+  Signal.subtle.currentComputed() ? untracked(() => method.call(owner, event)) : method.call(owner, event);
 }
 
 /**

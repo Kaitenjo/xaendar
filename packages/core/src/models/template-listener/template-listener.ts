@@ -1,4 +1,5 @@
 import { membersOf } from '@xaendar/internals/dom';
+import { untracked } from '@xaendar/reactivity';
 import { COMPONENT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
@@ -28,13 +29,18 @@ export class TemplateListener {
   ) { }
 
   /**
-   * Handles an event, calling the handler of the template.
+   * Handles an event, calling the handler of the template, untracked: an effect dispatching the event, by `focus()` or
+   * `click()` too, depends on what it reads itself, not on the signals the handler reads.
    *
    * @param event - The event.
    */
   public handleEvent(event: Event): void {
     const context = this._context;
-    this._event.handler.call(context[COMPONENT], context, event);
+    const { handler } = this._event;
+    // No closure is created unless a computation is running around the event
+    Signal.subtle.currentComputed()
+      ? untracked(() => handler.call(context[COMPONENT], context, event))
+      : handler.call(context[COMPONENT], context, event);
   }
 
   /**

@@ -1,11 +1,14 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { loadSignals } from '@xaendar/signals';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
 import { _scope, EMPTY_LAYOUT } from '../../utils/context/context.util';
 import { TemplateListener } from './template-listener';
 
 const component = { name: 'component' };
 const context = _scope(null, EMPTY_LAYOUT, undefined, component);
+
+beforeAll(() => loadSignals());
 
 describe('TemplateListener', () => {
   it('calls the handler of the template with the component as this, the context and the event', () => {
@@ -28,6 +31,19 @@ describe('TemplateListener', () => {
     element.dispatchEvent(new Event('click'));
 
     expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the signals the handler reads out of the effect dispatching the event', () => {
+    const element = document.createElement('button');
+    const row = new Signal.State(1);
+    const handler = vi.fn(() => row.get());
+    element.addEventListener('click', new TemplateListener(element, { name: 'click', handler }, context));
+    const clicking = new Signal.Computed(() => element.click());
+
+    clicking.get();
+
+    expect(handler).toHaveBeenCalledOnce();
+    expect(Signal.subtle.introspectSources(clicking)).toEqual([]);
   });
 
   it('removes itself from the element, by the name of its event, once disposed', () => {
