@@ -2,8 +2,8 @@ import { CustomDirective, Directive, HostListener } from '@xaendar/core';
 
 /**
  * Makes an element submit the form it is in, as a native submit button does: clicking the element submits the form,
- * and so does Enter in a field of the form. For buttons that are not native ones, such as `<ex-button>`, which know
- * nothing about forms.
+ * and so does Enter in a field of the form, the one inside a component included. For buttons that are not native ones,
+ * such as `<ex-button>`, which know nothing about forms.
  */
 @Directive({ 
   selector: 'exSubmit' 
@@ -23,7 +23,10 @@ export class SubmitDirective extends CustomDirective<HTMLElement> {
    * @param event - The key pressed in the form.
    */
   private readonly _submitOnEnter = (event: KeyboardEvent): void => {
-    if (event.key !== 'Enter' || event.isComposing || event.defaultPrevented || !(event.target instanceof HTMLInputElement)) {
+    // 229 is a key the input method takes, as the Enter confirming the word being composed. `isComposing` does not tell
+    // it: Safari has already ended the composition by then, and on Android an Enter sending the form may come during one.
+    // The path gives the field inside a component, whose events reach the form with the component as their target
+    if (event.key !== 'Enter' || event.keyCode === 229 || event.defaultPrevented || !(event.composedPath()[0] instanceof HTMLInputElement)) {
       return;
     }
 

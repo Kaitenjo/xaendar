@@ -43,10 +43,34 @@ describe('SubmitDirective', () => {
     expect(submits()).toBe(0);
   });
 
-  it('leaves alone a composition, the other keys and the keys pressed out of a field', () => {
+  // The form hears the event with the component as its target: the browser hides what is in a shadow root, happy-dom does not
+  it('submits the form on Enter in the field inside a component', () => {
+    const { field, submits } = mount();
+    const component = document.createElement('div');
+    const inner = document.createElement('input');
+    component.attachShadow({ mode: 'open' }).append(inner);
+    field.form!.append(component);
+
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, composed: true });
+    Object.defineProperty(event, 'target', { value: component });
+    inner.dispatchEvent(event);
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(submits()).toBe(1);
+  });
+
+  // An Android keyboard sends it with the last word still being composed
+  it('submits the form on an Enter pressed during a composition which the input method does not take', () => {
+    const { field, submits } = mount();
+
+    key(field, 'keydown', { keyCode: 13, isComposing: true });
+    expect(submits()).toBe(1);
+  });
+
+  it('leaves alone the Enter confirming a composition, the other keys and the keys pressed out of a field', () => {
     const { field, button, submits } = mount();
 
-    expect(key(field, 'keydown', { isComposing: true }).defaultPrevented).toBe(false);
+    expect(key(field, 'keydown', { keyCode: 229 }).defaultPrevented).toBe(false);
     expect(press('a', field).defaultPrevented).toBe(false);
     expect(key(button, 'keydown').defaultPrevented).toBe(false);
     expect(submits()).toBe(0);
