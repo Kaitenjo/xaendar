@@ -1,5 +1,6 @@
 import { Linter } from 'eslint';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import defaultExport, { plugin } from '../public-api';
@@ -21,8 +22,17 @@ describe('plugin', () => {
     Object.entries(plugin.rules!).forEach(([name, { meta }]) => expect(meta?.docs?.url).toBe(`https://xaendar.eu/en/tools/eslint#${name}`));
   });
 
-  it('gives a configuration ESLint accepts, reading the types of a file', () => {
-    const messages = new Linter({ cwd: import.meta.dirname }).verify('const text = `${1}`;', [plugin.configs.recommended], join(import.meta.dirname, 'plugin.ts'));
-    expect(messages).toEqual([]);
+  it('gives a configuration ESLint accepts, reading the types of a file with the tsconfig.json nearest to it', () => {
+    // A project of its own: the one of this file is the whole repository, whose types take gigabytes
+    const project = mkdtempSync(join(tmpdir(), 'eslint-plugin-'));
+    const file = join(project, 'greeting.ts');
+    const code = 'const text = `${1}`;';
+    writeFileSync(join(project, 'tsconfig.json'), '{ "compilerOptions": { "types": [] }, "files": ["greeting.ts"] }');
+    writeFileSync(file, code);
+    try {
+      expect(new Linter({ cwd: project }).verify(code, [plugin.configs.recommended], file)).toEqual([]);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 });
