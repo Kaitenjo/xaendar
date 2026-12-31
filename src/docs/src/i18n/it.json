@@ -6589,7 +6589,7 @@
           "li1": "<strong>nel browser</strong>: ogni pagina si apre, qualunque sia il suo URL, e più in fretta anche con la rete, perché niente aspetta il server. In una build con più pagine HTML ogni URL apre la sua (<code>about.html</code> anche per <code>/about</code>), altrimenti l’<code>index.html</code> della cartella più vicina;",
           "li2": "<strong>sul server</strong>, o prerenderizzata: le pagine arrivano sempre dalla rete, e senza rete il loro posto lo prende <code>offline.html</code>. Non vengono mai salvate: possono contenere i dati di una persona, che nel frattempo può essere uscita dal suo account;",
           "li3": "<strong>i dati di un’API</strong>: mai salvati, per lo stesso motivo. Senza rete le richieste falliscono, come senza service worker.",
-          "p2": "Source map, audio e video non vengono scaricati in anticipo, e nemmeno ciò che leggono solo server e motori di ricerca, come <code>robots.txt</code>."
+          "p2": "Vengono scaricati in anticipo solo i tipi di file di cui è fatta una pagina: HTML, script, fogli di stile, JSON, WebAssembly, immagini e font. Per tutti gli altri serve la rete: audio e video, un <code>.pdf</code>, un modello 3D, le source map e ciò che leggono solo server e motori di ricerca, come <code>robots.txt</code>."
         },
         "updates": {
           "title": "Una nuova versione",

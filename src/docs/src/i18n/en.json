@@ -6589,7 +6589,7 @@
           "li1": "<strong>in the browser</strong>: every page opens, whatever its URL, and faster with the network too, since nothing waits for the server. In a build of several HTML pages each URL opens its own (<code>about.html</code> for <code>/about</code> too), else the <code>index.html</code> of the closest folder;",
           "li2": "<strong>on the server</strong>, or prerendered: the pages always come from the network, and <code>offline.html</code> takes their place without it. They are never stored: they may hold the data of a user, who may since have signed out;",
           "li3": "<strong>the data of an API</strong>: never stored, for the same reason. Requests fail without the network, as they do without a service worker.",
-          "p2": "Source maps, audio and video are not downloaded in advance, nor is what only servers and search engines read, such as <code>robots.txt</code>."
+          "p2": "Only the types of file a page is made of are downloaded in advance: HTML, scripts, stylesheets, JSON, WebAssembly, images and fonts. Any other needs the network: audio and video, a <code>.pdf</code>, a 3D model, source maps, and what only servers and search engines read, such as <code>robots.txt</code>."
         },
         "updates": {
           "title": "A new version",
