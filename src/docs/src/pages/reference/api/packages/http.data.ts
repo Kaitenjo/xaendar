@@ -71,7 +71,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       members: [
         { name: 'value', group: 'parameters', signature: 'value: string | number' }
       ],
-      guides: ['patterns/async-data']
+      guides: ['patterns/async-data', 'reference/security']
     },
     {
       name: 'provideHttp',

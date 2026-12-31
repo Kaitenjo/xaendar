@@ -3330,11 +3330,11 @@
             },
             "files": {
               "case": "Leggere file e aggirare i guard",
-              "how": "<code>../</code> codificati, byte nulli e <code>__proto__</code> sui file statici, 12 forme di un URL protetto."
+              "how": "<code>../</code> codificati, byte nulli e <code>__proto__</code> sui file statici, 20 forme di un URL protetto."
             },
             "mix": {
               "case": "Mescolare due utenti",
-              "how": "600 richieste intrecciate con cookie diversi: ognuna ha ricevuto solo i propri dati."
+              "how": "600 richieste intrecciate con cookie diversi, e 200 in quattro lingue: ognuna ha ricevuto solo i propri dati."
             },
             "cookies": {
               "case": "Rubare i cookie attraverso un’API",
@@ -3350,7 +3350,27 @@
             },
             "errors": {
               "case": "Errori provocati",
-              "how": "Eccezioni in effetti e timer, componenti annidati senza fine: al massimo un 500 per quella pagina."
+              "how": "Eccezioni in effetti e timer, componenti annidati senza fine, dati profondi 20.000 livelli: al massimo un 500 per quella pagina."
+            },
+            "flood": {
+              "case": "Inondare una connessione",
+              "how": "Fino a 1.000 richieste su una connessione senza che nessuno legga le risposte, 20 lettori lenti di un file da 100 MB: il server ha tenuto meno di 90 MB. 6.000 pagine che lasciano indietro un timer o un effetto: la sua memoria è rimasta stabile."
+            },
+            "cache": {
+              "case": "Dati personali in una cache condivisa",
+              "how": "16 pagine di route che una cache può conservare, chieste con una sessione, e 48 visitatori insieme con pagine che falliscono: nessuno ha ricevuto i dati o i cookie di un altro."
+            },
+            "requests": {
+              "case": "Richieste che una pagina fa inviare al server",
+              "how": "Indirizzi che sembrano quelli del sito, <code>..</code> nel percorso di un’API: nessuna ha raggiunto un altro indirizzo."
+            },
+            "console": {
+              "case": "Falsificare la console del server",
+              "how": "A capo, sequenze di escape del terminale e formati nell’URL di una richiesta: nessuna riga è stata falsificata, e ogni errore ha conservato il suo testo."
+            },
+            "html": {
+              "case": "HTML di un utente in una pagina renderizzata",
+              "how": "23 documenti in 12 tipi di elemento, letti dal parser di Chromium: niente è uscito dall’elemento a cui era stato dato."
             }
           },
           "tools": {
@@ -3390,6 +3410,11 @@
           "floating": {
             "severity": "Alta",
             "weakness": "Una richiesta che nessuno aspettava poteva fermare il server di rendering",
+            "now": "L’errore viene segnalato e il server continua, anche quando la pagina finisce mentre legge il corpo di una risposta"
+          },
+          "timer": {
+            "severity": "Alta",
+            "weakness": "Un errore lanciato in un timer o nel listener di un evento poteva fermare il server di <code>xd new --ssr</code>",
             "now": "L’errore viene segnalato e il server continua"
           },
           "devFiles": {
@@ -3427,6 +3452,11 @@
             "weakness": "I visitatori che non leggevano mai la risposta potevano riempire la memoria del server",
             "now": "La loro connessione viene chiusa entro due minuti"
           },
+          "flood": {
+            "severity": "Media",
+            "weakness": "Un visitatore poteva riempire da solo la memoria del server di <code>xd new --ssr</code>",
+            "now": "Una risposta alla volta su ogni connessione, letta dal disco mentre viene inviata"
+          },
           "outDir": {
             "severity": "Media",
             "weakness": "Un <code>ssr.outDir</code> errato poteva far cancellare i sorgenti dalla build",
@@ -3446,14 +3476,14 @@
           "p1": "Nessun framework può deciderle al posto tuo:",
           "authorization": "<strong>L’autorizzazione spetta al server.</strong> Un guard nel browser decide cosa mostrare, non chi può leggere i dati.",
           "csrf": "<strong>Cross-site request forgery.</strong> Non c’è un token integrato: un’API che usa i cookie ha bisogno di <code>SameSite</code> e di un token proprio.",
-          "paths": "<strong>Valori nei percorsi di un’API.</strong> I parametri di una route sono decodificati: passali da <code>encodeURIComponent()</code>.",
+          "paths": "<strong>Valori nei percorsi di un’API.</strong> I parametri di una route e della query sono decodificati, e li scrive chi ha creato il link: passali, come ogni testo di un utente, da <a href=\"/it/reference/api/http/pathSegment\"><code>pathSegment()</code></a> di <code>@xaendar/http</code>. <code>encodeURIComponent()</code> da solo lascia <code>..</code> com’è, e l’URL porta allora a un altro indirizzo dell’API.",
           "trust": "<strong>Ciò che dichiari fidato.</strong> <code>trustHtml()</code> e le funzioni simili spengono i controlli per quel valore.",
           "messages": "<strong>Messaggi di errore.</strong> Il messaggio di una <code>resource</code> con chiave che fallisce arriva alla pagina: non metterci dettagli interni.",
           "extensions": "<strong>Le estensioni del compilatore</strong> eseguono codice durante la build, come i plugin di Vite: installale con la stessa cura."
         },
         "report": {
           "title": "Segnala una vulnerabilità",
-          "p1": "Hai trovato un modo per passare? Segnalalo in privato con <a href=\"https://github.com/Kaitenjo/xaendar/security/advisories/new\">il modulo di GitHub</a>, mai in una issue pubblica: lo leggono solo i manutentori. Indica in quale pacchetto e versione si trova, come riprodurlo e cosa ottiene un attaccante. La correzione esce con la release successiva."
+          "p1": "Hai trovato un modo per passare? Segnalalo in privato con <a href=\"https://github.com/Kaitenjo/xaendar/security/advisories/new\">il modulo di GitHub</a>, mai in una issue pubblica: lo leggono solo i manutentori. Indica in quale pacchetto e versione si trova, come riprodurlo e cosa ottiene un attaccante. La correzione esce con la release successiva. Riceve correzioni solo l’ultima release: per una versione precedente non ne viene pubblicata nessuna."
         },
         "again": {
           "title": "Rifai gli attacchi",

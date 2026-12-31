@@ -3330,11 +3330,11 @@
             },
             "files": {
               "case": "Reading files and bypassing guards",
-              "how": "Encoded <code>../</code>, null bytes and <code>__proto__</code> on the static files, 12 shapes of a protected URL."
+              "how": "Encoded <code>../</code>, null bytes and <code>__proto__</code> on the static files, 20 shapes of a protected URL."
             },
             "mix": {
               "case": "Mixing two users",
-              "how": "600 interleaved requests with different cookies: each received its own data only."
+              "how": "600 interleaved requests with different cookies, and 200 in four languages: each received its own data only."
             },
             "cookies": {
               "case": "Stealing cookies through an API",
@@ -3350,7 +3350,27 @@
             },
             "errors": {
               "case": "Errors on purpose",
-              "how": "Exceptions in effects and timers, components nested without end: at most a 500 for that page."
+              "how": "Exceptions in effects and timers, components nested without end, data 20,000 levels deep: at most a 500 for that page."
+            },
+            "flood": {
+              "case": "Flooding a connection",
+              "how": "Up to 1,000 requests on one connection with nobody reading the answers, 20 slow readers of a file of 100 MB: the server held less than 90 MB. 6,000 pages leaving a timer or an effect behind: its memory stayed flat."
+            },
+            "cache": {
+              "case": "Personal data in a shared cache",
+              "how": "16 pages of routes a cache may keep, asked with a session, and 48 visitors at once with pages that fail: nobody received the data or the cookies of another."
+            },
+            "requests": {
+              "case": "Requests a page makes the server send",
+              "how": "Addresses that look like the ones of the site, <code>..</code> in the path of an API: none reached another address."
+            },
+            "console": {
+              "case": "Forging the console of the server",
+              "how": "Line breaks, terminal escapes and formats in the URL of a request: no line was forged, and each error kept its text."
+            },
+            "html": {
+              "case": "HTML of a user in a rendered page",
+              "how": "23 documents in 12 kinds of element, parsed by Chromium: nothing left the element it was given to."
             }
           },
           "tools": {
@@ -3390,6 +3410,11 @@
           "floating": {
             "severity": "High",
             "weakness": "A request nobody awaited could stop the rendering server",
+            "now": "The error is reported and the server goes on, also when the page ends while it reads the body of an answer"
+          },
+          "timer": {
+            "severity": "High",
+            "weakness": "An error thrown in a timer or in the listener of an event could stop the server of <code>xd new --ssr</code>",
             "now": "The error is reported and the server goes on"
           },
           "devFiles": {
@@ -3427,6 +3452,11 @@
             "weakness": "Visitors who never read their answer could fill the memory of the server",
             "now": "Their connection is closed within two minutes"
           },
+          "flood": {
+            "severity": "Medium",
+            "weakness": "One visitor could fill the memory of the server of <code>xd new --ssr</code>",
+            "now": "One answer at a time on each connection, read from the disk as it is sent"
+          },
           "outDir": {
             "severity": "Medium",
             "weakness": "A wrong <code>ssr.outDir</code> could make the build delete sources",
@@ -3446,14 +3476,14 @@
           "p1": "No framework can decide these for you:",
           "authorization": "<strong>Authorization belongs to the server.</strong> A guard in the browser decides what is shown, not who may read the data.",
           "csrf": "<strong>Cross-site request forgery.</strong> There is no built-in token: an API using cookies needs <code>SameSite</code> and a token of its own.",
-          "paths": "<strong>Values in the paths of an API.</strong> The parameters of a route are decoded: pass them through <code>encodeURIComponent()</code>.",
+          "paths": "<strong>Values in the paths of an API.</strong> The parameters of a route and of the query are decoded, and written by whoever made the link: pass them, as any text of a user, through <a href=\"/en/reference/api/http/pathSegment\"><code>pathSegment()</code></a> of <code>@xaendar/http</code>. <code>encodeURIComponent()</code> alone leaves <code>..</code> as it is, and the URL then leads to another address of the API.",
           "trust": "<strong>What you declare trusted.</strong> <code>trustHtml()</code> and its siblings turn the checks off for that value.",
           "messages": "<strong>Error messages.</strong> The message of a failed <code>resource</code> with a key is sent to the page: keep internal details out of it.",
           "extensions": "<strong>Extensions of the compiler</strong> run code during the build, as the plugins of Vite do: install them with the same care."
         },
         "report": {
           "title": "Report a vulnerability",
-          "p1": "Did you find a way through? Report it privately with <a href=\"https://github.com/Kaitenjo/xaendar/security/advisories/new\">the form of GitHub</a>, never in a public issue: only the maintainers read it. Say which package and version it is in, how to reproduce it, and what an attacker gets from it. The fix goes into the next release."
+          "p1": "Did you find a way through? Report it privately with <a href=\"https://github.com/Kaitenjo/xaendar/security/advisories/new\">the form of GitHub</a>, never in a public issue: only the maintainers read it. Say which package and version it is in, how to reproduce it, and what an attacker gets from it. The fix goes into the next release. Only the last release receives fixes: none is published for an older version."
         },
         "again": {
           "title": "Run the attacks yourself",
