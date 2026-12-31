@@ -1,9 +1,9 @@
 import type { Function, MethodDecorator } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { INTERNAL_HOST_LISTENERS } from '../../costants';
+import { INTERNAL_BIND_HOST_LISTENERS, INTERNAL_HOST_LISTENERS } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
-import { HostListener } from './host-listener.decorator';
+import { _HostListener, HostListener } from './host-listener.decorator';
 
 /**
  * Applies `@HostListener(name, options)` to a method, as the decorators of a class do, storing the listener in
@@ -26,18 +26,18 @@ describe('HostListener decorator', () => {
   });
 
   it('stores a listener of the window or of the document for a name prefixed by window: or document:', () => {
-    expect(decorate('window:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'window', options: undefined, member: 'handle', read: expect.any(Function) }]);
-    expect(decorate('document:keydown')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', target: 'document', options: undefined, member: 'handle', read: expect.any(Function) }]);
-    expect(decorate('visualViewport:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'visualViewport', options: undefined, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('window:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'window', start: expect.any(Function), options: undefined, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('document:keydown')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', target: 'document', start: expect.any(Function), options: undefined, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('visualViewport:resize')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'resize', target: 'visualViewport', start: expect.any(Function), options: undefined, member: 'handle', read: expect.any(Function) }]);
     expect(decorate('htmx:load')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'htmx:load', options: undefined, member: 'handle', read: expect.any(Function) }]);
   });
 
   it('stores the key of a key event, listening to its event', () => {
-    expect(decorate('keydown.enter')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'enter', modifiers: 0 }, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('keydown.enter')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'enter', modifiers: 0 }, isKey: expect.any(Function), member: 'handle', read: expect.any(Function) }]);
     expect(decorate('document:keyup.shift.esc', { capture: true })[INTERNAL_HOST_LISTENERS]).toEqual([
-      { name: 'keyup', target: 'document', options: { capture: true }, key: { event: 'keyup', key: 'escape', modifiers: 8 }, member: 'handle', read: expect.any(Function) }
+      { name: 'keyup', target: 'document', start: expect.any(Function), options: { capture: true }, key: { event: 'keyup', key: 'escape', modifiers: 8 }, isKey: expect.any(Function), member: 'handle', read: expect.any(Function) }
     ]);
-    expect(decorate('keydown.code.keyA')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'keya', modifiers: 0, code: true }, member: 'handle', read: expect.any(Function) }]);
+    expect(decorate('keydown.code.keyA')[INTERNAL_HOST_LISTENERS]).toEqual([{ name: 'keydown', options: undefined, key: { event: 'keydown', key: 'keya', modifiers: 0, code: true }, isKey: expect.any(Function), member: 'handle', read: expect.any(Function) }]);
   });
 
   it('throws for a key event naming no key or a modifier that does not exist', () => {
@@ -107,6 +107,21 @@ describe('HostListener decorator', () => {
 
   it.each(['', 'window:', 'document:', 'visualViewport:'])('throws for %j, which names no event', name => {
     expect(() => HostListener(name)).toThrow(`@HostListener('${name}') names no event`);
+  });
+
+  it('stores the same listener through the export for the events of the host element, throwing alike for a static method', () => {
+    const decorateWith = (isStatic: boolean) => {
+      const metadata: DecoratorMetadataObject = {};
+      const context = { kind: 'method', name: 'handle', static: isStatic, metadata, access: { get: () => undefined } };
+      (_HostListener('click', { once: true }) as unknown as (value: unknown, context: unknown) => void)(() => undefined, context);
+      return metadata as WebComponentMetadata;
+    };
+
+    const metadata = decorateWith(false);
+    const whole = decorate('click', { once: true });
+    expect(metadata[INTERNAL_HOST_LISTENERS]).toEqual([{ ...whole[INTERNAL_HOST_LISTENERS]![0], read: expect.any(Function) }]);
+    expect(metadata[INTERNAL_BIND_HOST_LISTENERS]).toBe(whole[INTERNAL_BIND_HOST_LISTENERS]);
+    expect(() => decorateWith(true)).toThrow('@HostListener(\'click\') cannot decorate the static method handle');
   });
 
   it('throws for a static method', () => {

@@ -231,6 +231,15 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports.concat('HostAttribute')), names)).toEqual(names);
   });
 
+  it('leaves the reader of the keys and the listeners of the window out of an application listening to the events of its hosts, through the export the CLI writes', async () => {
+    const names = ['parseKeyEvent', '_isKey', 'SharedHostListener'];
+    const exports = ['CustomElement', 'WebComponent', '_renderPlainElement', '_scope'];
+    const code = await bundle(exports.concat('_HostListener'));
+    expect(found(code, names)).toEqual([]);
+    expect(code).toContain('HostListenerRun');
+    expect(found(await bundle(exports.concat('HostListener')), names)).toEqual(names);
+  });
+
   it('leaves the structural directives, the refs, the content templates, the shared attributes and the static content out of an application whose templates hold none', async () => {
     const exports = ['CustomElement', 'WebComponent', 'Property', '_renderPlainElement', '_renderDirectiveElement'];
     expect(found(await bundle(exports), BOUND_ELEMENT_CODE)).toEqual([]);

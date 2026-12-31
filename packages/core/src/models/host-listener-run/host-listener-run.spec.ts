@@ -12,6 +12,11 @@ function createListener(binding: Partial<HostListenerBinding> = {}): { owner: Ev
   return { owner, binding: Object.assign({ name: 'ping', options: undefined, read: (host: EventHost) => (host as typeof owner).handle }, binding) as HostListenerBinding };
 }
 
+/**
+ * Tells the key of a filter without modifiers, as the function the decorator keeps next to it.
+ */
+const isKey: HostListenerBinding['isKey'] = ({ key }, event) => (event as KeyboardEvent).key.toLowerCase() === key;
+
 describe('callHostListener', () => {
   it('calls the method with the owner as this and the event', () => {
     const { owner, binding } = createListener();
@@ -27,7 +32,7 @@ describe('callHostListener', () => {
 
 describe('handlesHostEvent', () => {
   it('handles a key event only for its key, and any event of a listener without key', () => {
-    const { binding } = createListener({ name: 'keydown', key: { event: 'keydown', key: 'escape', modifiers: 0 } });
+    const { binding } = createListener({ name: 'keydown', key: { event: 'keydown', key: 'escape', modifiers: 0 }, isKey });
 
     expect(handlesHostEvent(binding, new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(false);
     expect(handlesHostEvent(binding, new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(true);
@@ -53,7 +58,7 @@ describe('HostListenerRun', () => {
   });
 
   it('calls the method of a key event only for its key, and leaves at the first event of its key when it declares once', () => {
-    const { owner, binding } = createListener({ name: 'keydown', options: {}, key: { event: 'keydown', key: 'enter', modifiers: 0 }, keyOnce: true });
+    const { owner, binding } = createListener({ name: 'keydown', options: {}, key: { event: 'keydown', key: 'enter', modifiers: 0 }, isKey, keyOnce: true });
     const element = document.createElement('div');
     element.addEventListener(binding.name, new HostListenerRun(owner, element, binding), binding.options);
 

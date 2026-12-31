@@ -1,10 +1,9 @@
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
-import { _isKey } from '../../utils/key-event/key-event.util';
 
 /**
- * Tells whether a `@HostListener` handles an event: a key event only for its key, with exactly its modifiers (see
- * `_isKey`).
+ * Tells whether a `@HostListener` handles an event: a key event only for its key, with exactly its modifiers, told
+ * by the function the decorator kept next to the key.
  *
  * @param binding - The listener, an entry of the metadata of the class of its owner.
  * @param event - The event.
@@ -12,7 +11,7 @@ import { _isKey } from '../../utils/key-event/key-event.util';
  */
 export function handlesHostEvent(binding: HostListenerBinding, event: Event): boolean {
   const { key } = binding;
-  return !key || _isKey(event as KeyboardEvent, key.key, key.modifiers, key.code);
+  return !key || binding.isKey!(key, event);
 }
 
 /**

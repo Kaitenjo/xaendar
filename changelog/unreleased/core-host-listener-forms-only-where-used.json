@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "cli"
+  ],
+  "en": "Smaller bundles: an application whose `@HostListener`s name events of the host element (`click`, `keydown`), as `@@routerLink` does, no longer holds the reader of the keys (`keydown.enter`) and the listeners of the window and of the document (`window:resize`): about 3 KB less, 1.2 KB compressed. Same for the libraries built with the CLI.",
+  "it": "Bundle più piccoli: un'applicazione i cui `@HostListener` nominano eventi dell'elemento host (`click`, `keydown`), come fa `@@routerLink`, non contiene più il lettore dei tasti (`keydown.enter`) e gli ascoltatori della finestra e del documento (`window:resize`): circa 3 KB in meno, 1,2 KB compressi. Lo stesso vale per le librerie compilate con la CLI."
+}

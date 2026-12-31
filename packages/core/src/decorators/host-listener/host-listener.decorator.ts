@@ -1,6 +1,8 @@
 import { parseKeyEvent, type KeyEventFilter } from '@xaendar/internals';
 import type { DecoratorMetadataContext } from '@xaendar/types';
 import { INTERNAL_BIND_HOST_LISTENERS, INTERNAL_HOST_LISTENERS } from '../../costants';
+import { SharedHostListenerRun } from '../../models/shared-host-listener-run/shared-host-listener-run';
+import { SharedHostListener } from '../../models/shared-host-listener/shared-host-listener';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 import type { HostListenerDecorator } from '../../types/host/host-listener-decorator.type';
@@ -9,6 +11,7 @@ import type { HostListenerHandler } from '../../types/host/host-listener-handler
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { _addHostMetadata, _bindHostListeners, _identifyMember } from '../../utils/host-bindings/host-bindings.util';
+import { _isKey } from '../../utils/key-event/key-event.util';
 
 /**
  * The prefixes naming the target of a listener other than the host element: `window:resize`, `document:keydown`.
@@ -65,7 +68,32 @@ const TARGETS = ['window', 'document', 'visualViewport'];
  * ```
  */
 export function HostListener<const Name extends string, This extends EventHost = EventHost>(name: Name, options?: HostListenerBinding['options']): HostListenerDecorator<This, HostListenerEvent<Name>> {
-  const binding = toBinding(name, options);
+  return decorateMethod(name, toBinding(name, options));
+}
+
+/**
+ * `@HostListener` for an event of the host element that is no key event with its key (`click`, `keydown`): the listener
+ * alone, without the reader of the keys and the listeners the window and the document share, which every form of
+ * {@link HostListener} may need. The CLI writes it in place of `HostListener` called with such a name
+ * (`linkDecoratorForms`), so an application listening to nothing else bundles neither.
+ *
+ * @param name - The name of the event, with no prefix and no key.
+ * @param options - The options the listener is added with: `capture`, `once` and `passive`.
+ * @returns A decorator for a method, not static.
+ * @throws In development, once applied, if the method is static.
+ */
+export function _HostListener<const Name extends string, This extends EventHost = EventHost>(name: Name, options?: HostListenerBinding['options']): HostListenerDecorator<This, HostListenerEvent<Name>> {
+  return decorateMethod(name, { name, options });
+}
+
+/**
+ * Creates the decorator adding a listener, once it reads the method decorated, to the metadata of the class.
+ *
+ * @param name - The name given to the decorator.
+ * @param binding - The listener, without the method reading it.
+ * @returns The decorator.
+ */
+function decorateMethod<Name extends string, This extends EventHost>(name: Name, binding: Omit<HostListenerBinding, 'member' | 'read'>): HostListenerDecorator<This, HostListenerEvent<Name>> {
   return (_value: unknown, context: DecoratorMetadataContext<ClassMethodDecoratorContext<This, HostListenerHandler<HostListenerEvent<Name>> | HostListenerHandler<CustomEvent>>, WebComponentMetadata>): void => {
     if (DEV_MODE && context.static) {
       throw new Error(`@HostListener('${name}') cannot decorate the static method ${String(context.name)}`);
@@ -101,12 +129,38 @@ function toBinding(name: string, options: HostListenerBinding['options']): Omit<
   } else if (options?.once) {
     // The browser would remove the listener at the first key event, whatever its key: it leaves at the first of its key
     const { once: _once, ...others } = options;
-    binding = { name: key.event, options: others, key, keyOnce: true };
+    binding = { name: key.event, options: others, key, isKey, keyOnce: true };
   } else {
-    binding = { name: key.event, options, key };
+    binding = { name: key.event, options, key, isKey };
   }
 
-  return target ? Object.assign(binding, { target }) : binding;
+  return target ? Object.assign(binding, { target, start: listenShared }) : binding;
+}
+
+/**
+ * Starts a listener on the window, on the document or on the visual viewport, through the listener every owner listening
+ * to the same event shares (see `SharedHostListener`).
+ *
+ * @param owner - The web component or the custom directive.
+ * @param binding - The listener, naming its target.
+ * @returns What stops the listener.
+ */
+function listenShared(owner: EventHost, binding: HostListenerBinding): SharedHostListenerRun {
+  const shared = SharedHostListener.of(binding);
+  const run = new SharedHostListenerRun(owner, binding, shared);
+  shared.add(run);
+  return run;
+}
+
+/**
+ * Tells whether an event is the one of a key, with exactly its modifiers.
+ *
+ * @param filter - The key.
+ * @param event - The event.
+ * @returns `true` when it is.
+ */
+function isKey(filter: KeyEventFilter, event: Event): boolean {
+  return _isKey(event as KeyboardEvent, filter.key, filter.modifiers, filter.code);
 }
 
 /**

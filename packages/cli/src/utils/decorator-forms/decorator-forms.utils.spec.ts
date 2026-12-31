@@ -83,6 +83,20 @@ class Card {
     }
   });
 
+  it('writes the export of HostListener for an event of the host element, which core exports, keeping the whole one for a target, a key and a name that is no literal', async () => {
+    const formOf = async (argument: string) => /@(\w+)\(/.exec(await link(`import { HostListener } from '@xaendar/core';\nclass Card {\n  @HostListener(${argument}) handle() {}\n}`))![1];
+    for (const argument of ['\'click\'', '\'keydown\', { once: true }', '\'value-change\'']) {
+      expect(await formOf(argument)).toBe('_HostListener');
+    }
+
+    for (const argument of ['\'window:resize\'', '\'keydown.enter\'', '\'\'', 'NAME', '`click`', '']) {
+      expect(await formOf(argument)).toBe('HostListener');
+    }
+
+    expect(await link(`import { HostListener } from '@xaendar/core';\nexport const listens = HostListener;`)).not.toContain('_HostListener');
+    expect(core._HostListener).toBeTypeOf('function');
+  });
+
   it('leaves the decorator whole when a module uses it in any other way, or takes it from elsewhere', async () => {
     const sources = [
       'import { Query } from \'@xaendar/core\';\nuse(Query);\nuse(Query.name);\nuse(Query[form]);\nuse(shared.Query);\ntype Form = typeof Query.ref;',

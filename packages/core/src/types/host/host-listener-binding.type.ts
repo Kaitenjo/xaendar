@@ -1,6 +1,7 @@
 import type { KeyEventFilter } from '@xaendar/internals';
 import type { EventHost } from '../event/event-host.type';
 import type { HostListenerHandler } from './host-listener-handler.type';
+import type { HostListenerStart } from './host-listener-start.type';
 
 /**
  * An event a web component or a custom directive listens to, declared by `@HostListener`: on its host element, or on
@@ -24,6 +25,15 @@ export type HostListenerBinding = {
    * exactly its modifiers. Left out for any other event.
    */
   readonly key?: KeyEventFilter,
+  /**
+   * Tells whether an event is the one of {@link key}, given with it. Kept here, as {@link start}, so that a bundle holds
+   * the reader of the keys only when a listener names one.
+   */
+  readonly isKey?: (key: KeyEventFilter, event: Event) => boolean,
+  /**
+   * Starts the listener of an owner on {@link target}, given with it. Left out for the host element.
+   */
+  readonly start?: HostListenerStart,
   /**
    * Set for a key event declaring `once`, which is not given to the browser: the listener leaves at the first event of
    * its key, not at the first key event, which may be another key. Left out for any other listener.

@@ -24,12 +24,18 @@ const URL_ATTRIBUTE = /^(?:action|background|cite|code|codebase|data|dynsrc|form
 const STYLING_NAME = /^(?:class|part|style)(?:\.|$)/;
 
 /**
+ * The names given to `@HostListener` of an event of the host element, without a target nor a key.
+ */
+const PLAIN_EVENT = /^[^.:]+$/;
+
+/**
  * The decorators `@xaendar/core` exports by parts too, with what tells the part a use of them needs: `undefined` for a
  * use only the whole decorator stands for, as passing it to a function.
  */
 const DECORATORS: ReadonlyMap<string, (reference: NodePath) => DecoratorForm | undefined> = new Map([
   ['Query', findQueryForm],
-  ['HostAttribute', findHostAttributeForm]
+  ['HostAttribute', findHostAttributeForm],
+  ['HostListener', findHostListenerForm]
 ]);
 
 /**
@@ -135,4 +141,17 @@ function findHostAttributeForm(reference: NodePath): DecoratorForm | undefined {
   }
 
   return { name: URL_ATTRIBUTE.test(value) ? '_HostUrlAttribute' : '_HostAttribute', path: reference };
+}
+
+/**
+ * Tells the form of `HostListener` a reference to it uses, by the name it is given: an event of the host element with
+ * neither a target (`window:resize`) nor a key (`keydown.enter`) needs only the listener.
+ *
+ * @param reference - The reference.
+ * @returns The form, `undefined` when it uses `HostListener` in any other way, or with any other name.
+ */
+function findHostListenerForm(reference: NodePath): DecoratorForm | undefined {
+  const { node, parent } = reference;
+  const argument = parent.type === 'CallExpression' && parent.callee === node ? parent.arguments[0] : undefined;
+  return argument?.type === 'StringLiteral' && PLAIN_EVENT.test(argument.value) ? { name: '_HostListener', path: reference } : undefined;
 }
