@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A `@for` no longer throws when its list changes after code took the element of a row out of the page with the DOM APIs, as `remove()` does: the row goes back where the list wants it, in every browser.",
+  "it": "Un `@for` non lancia più quando la sua lista cambia dopo che del codice ha tolto dalla pagina l'elemento di una riga con le API del DOM, come fa `remove()`: la riga torna dove la lista la vuole, in ogni browser."
+}

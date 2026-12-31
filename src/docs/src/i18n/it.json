@@ -452,7 +452,7 @@
           },
           "callout4": {
             "heading": "Lascia gli elementi di un template dove li mette",
-            "body": "La libreria crea, sposta e rimuove gli elementi dei template e i componenti. Un componente si può comunque spostare, o togliere e rimettere, con le API del DOM, come fa una libreria che ordina una lista: viene <a href=\"/it/components/lifecycle\">sospeso</a>, e riprende quando viene reinserito. Per rimuoverlo del tutto cambia il signal che il suo template legge, perché solo il framework lo distrugge; gli elementi che hai creato tu, come il gauge qui sopra, puoi modificarli come vuoi."
+            "body": "La libreria crea, sposta e rimuove gli elementi dei template e i componenti. Un componente si può comunque spostare, o togliere e rimettere, con le API del DOM, come fa una libreria che ordina una lista: viene <a href=\"/it/components/lifecycle\">sospeso</a>, e riprende quando viene reinserito. Una riga di <code>@for</code> tolta dalla pagina torna al suo posto quando la lista cambia e contiene ancora il suo elemento. Per rimuoverlo del tutto cambia il signal che il suo template legge, perché solo il framework lo distrugge; gli elementi che hai creato tu, come il gauge qui sopra, puoi modificarli come vuoi."
           }
         },
         "summary": {

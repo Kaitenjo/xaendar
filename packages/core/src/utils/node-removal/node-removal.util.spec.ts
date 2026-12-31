@@ -1,11 +1,20 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { _EXTERNAL_REMOVALS_KEY } from '../../costants';
 import { _moveNode, _removeChildren, _removeNode, asFrameworkRemoval, isFrameworkMove, isFrameworkRemoval, outsideRemoval } from './node-removal.util';
 
 describe('node move', () => {
+  /**
+   * Creates an element of the document, removed at the end of the spec.
+   */
+  function createParent(): HTMLElement {
+    const parent = document.body.appendChild(document.createElement('div'));
+    onTestFinished(() => parent.remove());
+    return parent;
+  }
+
   it('moves a node with moveBefore where the browser has it, telling a move of the framework meanwhile, and only then', () => {
-    const parent = document.createElement('div');
+    const parent = createParent();
     const [first, last] = [parent.appendChild(document.createElement('p')), parent.appendChild(document.createElement('b'))];
     const moveBefore = vi.fn(() => expect(isFrameworkMove()).toBe(true));
     Object.assign(parent, { moveBefore });
@@ -16,8 +25,36 @@ describe('node move', () => {
     expect(isFrameworkMove()).toBe(false);
   });
 
+  it('inserts a node out of the document, going out of it, or of another one, which moveBefore refuses, without telling a move of the framework', () => {
+    const [parent, outside] = [createParent(), document.createElement('div')];
+    const moveBefore = vi.fn();
+    const moves = new Array<boolean>();
+    for (const element of [parent, outside]) {
+      Object.assign(element, { moveBefore, insertBefore: (node: Node, reference: Node | null) => {
+        moves.push(isFrameworkMove());
+        return Node.prototype.insertBefore.call(element, node, reference);
+      } });
+    }
+
+    const [child, last] = [document.createElement('p'), parent.appendChild(document.createElement('b'))];
+
+    _moveNode(parent, child, last);
+    expect(child.nextSibling).toBe(last);
+
+    _moveNode(outside, child, null);
+    expect(child.parentNode).toBe(outside);
+
+    // As the one of a picture-in-picture window, which is connected
+    const foreign = document.implementation.createHTMLDocument().body.appendChild(document.createElement('i'));
+    expect(foreign.isConnected).toBe(true);
+    _moveNode(parent, foreign, last);
+    expect(foreign.nextSibling).toBe(last);
+    expect(moveBefore).not.toHaveBeenCalled();
+    expect(moves).toEqual([false, false, false]);
+  });
+
   it('moves a node with insertBefore where the browser has no moveBefore', () => {
-    const parent = document.createElement('div');
+    const parent = createParent();
     const [first, last] = [parent.appendChild(document.createElement('p')), parent.appendChild(document.createElement('b'))];
 
     _moveNode(parent, first, null);
@@ -26,7 +63,7 @@ describe('node move', () => {
   });
 
   it('goes on with the move holding another one, and ends when the browser throws', () => {
-    const parent = document.createElement('div');
+    const parent = createParent();
     const child = parent.appendChild(document.createElement('p'));
     Object.assign(parent, { moveBefore: () => {
       expect(() => _moveNode(child, parent, null)).toThrow();

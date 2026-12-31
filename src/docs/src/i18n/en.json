@@ -452,7 +452,7 @@
           },
           "callout4": {
             "heading": "Leave the elements of a template where it puts them",
-            "body": "The library creates, moves and removes the elements of the templates and the components. A component can still be moved, or taken out and put back, with the DOM APIs, as a library sorting a list does: it is <a href=\"/en/components/lifecycle\">suspended</a>, and resumes once inserted again. To remove it for good change the signal its template reads, since only the framework destroys it; the elements you created yourself, as the gauge above, are yours to change."
+            "body": "The library creates, moves and removes the elements of the templates and the components. A component can still be moved, or taken out and put back, with the DOM APIs, as a library sorting a list does: it is <a href=\"/en/components/lifecycle\">suspended</a>, and resumes once inserted again. A row of <code>@for</code> taken out goes back in its place when the list changes and still has its item. To remove it for good change the signal its template reads, since only the framework destroys it; the elements you created yourself, as the gauge above, are yours to change."
           }
         },
         "summary": {

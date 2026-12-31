@@ -338,6 +338,10 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
       }
 
       findItemBounds(parentNode, existing);
+      if (putBack(parentNode, existing, firstNode ?? nextReference)) {
+        findItemBounds(parentNode, existing);
+      }
+
       first = firstNode;
       // The rows leaving (see `onLeave`) are no longer part of the @for: a row followed by them is in place
       if (lastNode && nextStaying(lastNode.nextSibling) !== nextReference && !staying?.[i]) {
@@ -644,9 +648,9 @@ function stayingRows(sources: Int32Array, held: number): Uint8Array {
 
 /**
  * Finds the first and the last node, in DOM order, an item renders directly into `parentNode` (see {@link firstNode}
- * and {@link lastNode}): not only the ones owned by its context, but also the ones owned by its descendant contexts
- * (e.g. the content of a nested `@if`/`@for`, which lives before its anchor). An item always occupies a contiguous
- * range of `parentNode`, so its nodes are the ones going from the first to the last of them.
+ * and {@link lastNode}), among the ones still there: not only the ones owned by its context, but also the ones owned by
+ * its descendant contexts (e.g. the content of a nested `@if`/`@for`, which lives before its anchor). An item always
+ * occupies a contiguous range of `parentNode`, so its nodes are the ones going from the first to the last of them.
  *
  * @param parentNode - The element the item is rendered into.
  * @param context - The context of the item.
@@ -673,7 +677,11 @@ function collectBounds(context: _Context, parentNode: Node): void {
   }
 
   for (let i = context[LAYOUT].nodes; i < nodesEnd(context); i++) {
-    widenBounds(context[i] as Node | null | undefined);
+    const node = context[i] as Node | null | undefined;
+    // A node code took out of a block of the item stays out, as it does without the @for
+    if (node?.parentNode === parentNode) {
+      widenBounds(node);
+    }
   }
 
   forEachInline(context, collectInlineBounds, parentNode);
@@ -701,13 +709,9 @@ function collectInlineBounds(context: _Context, branch: InlineBranch, parentNode
 /**
  * Widens the bounds of an item (see {@link findItemBounds}) to a node.
  *
- * @param node - The node, nothing for an empty slot.
+ * @param node - The node.
  */
-function widenBounds(node: Node | null | undefined): void {
-  if (!node) {
-    return;
-  }
-
+function widenBounds(node: Node): void {
   if (!firstNode) {
     firstNode = lastNode = node;
   } else if (node.compareDocumentPosition(firstNode) & Node.DOCUMENT_POSITION_FOLLOWING) {
@@ -715,6 +719,37 @@ function widenBounds(node: Node | null | undefined): void {
   } else if (node.compareDocumentPosition(lastNode!) & Node.DOCUMENT_POSITION_PRECEDING) {
     lastNode = node;
   }
+}
+
+/**
+ * Puts back the nodes at the top of a row that code took out of it with the DOM APIs, since the list still has its item:
+ * the row shows again what it renders, in every browser, its components resumed. The nodes of the blocks inside the row
+ * are left to them.
+ *
+ * Each node goes right after the one before it in the scope of the row, whose nodes are in the order of the template:
+ * what a block between them renders is before the comment of the block, one of them.
+ *
+ * @param parentNode - The element the row is rendered into.
+ * @param row - The scope of the row.
+ * @param reference - The node to insert the first one before: the first node of the row still there, or the one after
+ *   the row, `null` for the end.
+ * @returns `true` when a node was put back.
+ */
+function putBack(parentNode: Element, row: _Context, reference: Node | null): boolean {
+  let found = false;
+  for (let i = row[LAYOUT].nodes; i < nodesEnd(row); i++) {
+    const node = row[i] as Node | null | undefined;
+    if (node) {
+      if (node.parentNode !== parentNode) {
+        _moveNode(parentNode, node, reference);
+        found = true;
+      }
+
+      reference = node.nextSibling;
+    }
+  }
+
+  return found;
 }
 
 /**

@@ -41,7 +41,7 @@ export function openPortal(element: Element, target: Element): OpenPortal {
   element.parentNode?.insertBefore(placeholder, element);
   lookUpFrom(holder, placeholder);
   target.append(holder);
-  move(root, element);
+  _moveNode(root, element, null);
   _placeNode(element, holder);
   return { holder, placeholder };
 }
@@ -59,7 +59,7 @@ export function closePortal(element: Element, { holder, placeholder }: OpenPorta
   if (_releasePlacedNode(element)) {
     const parent = placeholder.parentNode;
     if (parent) {
-      move(parent, element, placeholder);
+      _moveNode(parent, element, placeholder);
     }
 
     detach(holder);
@@ -103,7 +103,7 @@ export function resumePortal(holder: HTMLElement, target: Element): void {
  */
 export function movePortal(holder: HTMLElement, target: Element): void {
   if (holder.parentNode !== target) {
-    move(target, holder);
+    _moveNode(target, holder, null);
   }
 }
 
@@ -149,18 +149,6 @@ function detach(node: Node): void {
   if (parent) {
     _removeNode(parent, node);
   }
-}
-
-/**
- * Inserts a node into another one. Both in the document, the framework moves it (see `_moveNode` of core): the components
- * it holds stay as they are, instead of being suspended and resumed.
- *
- * @param parent - The new parent.
- * @param node - The node.
- * @param reference - The node it is inserted before, `null` to append it.
- */
-function move(parent: ParentNode & Node, node: Node, reference: Node | null = null): void {
-  node.isConnected && parent.isConnected ? _moveNode(parent, node, reference) : parent.insertBefore(node, reference);
 }
 
 /**

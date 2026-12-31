@@ -75,16 +75,25 @@ export function _removeChildren(parentNode: Element | ShadowRoot): void {
 }
 
 /**
- * Moves a node the framework rendered to another place of the document. The components it takes along keep their render,
- * their state and their effects, and run no hook, in every browser: `moveBefore` tells them nothing in Chromium, but
- * Firefox disconnects and connects again the ones inside the shadow root of a component moved, as `insertBefore` does
- * with every one of them in the browsers without `moveBefore`, Safari (see {@link isFrameworkMove}).
+ * Moves a node the framework rendered to another place. In the document before and after, the components it takes along
+ * keep their render, their state and their effects, and run no hook, in every browser: `moveBefore` tells them nothing
+ * in Chromium, but Firefox disconnects and connects again the ones inside the shadow root of a component moved, as
+ * `insertBefore` does with every one of them in the browsers without `moveBefore`, Safari (see {@link isFrameworkMove}).
  *
- * @param parentNode - The node the node is inserted into, in the document as the node is, or in the same tree.
+ * A node out of the document, as the row of a `@for` code took out of it, going out of it, or coming from another one
+ * (an `<iframe>`, a picture-in-picture window), is inserted as any node is: `moveBefore` refuses it, and the components
+ * entering the document resume.
+ *
+ * @param parentNode - The node the node is inserted into.
  * @param node - The node.
  * @param reference - The node to move it before, `null` to move it to the end.
  */
 export function _moveNode(parentNode: Node & ParentNode, node: Node, reference: Node | null): void {
+  if (!node.isConnected || !parentNode.isConnected || node.ownerDocument !== parentNode.ownerDocument) {
+    parentNode.insertBefore(node, reference);
+    return;
+  }
+
   const outer = moving;
   moving = true;
   try {

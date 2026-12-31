@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { CONTAINER_SLOTS, HEADER, LAYOUT, LEAVE_HANDLER, MAX_BLOCK_RENDERS } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
@@ -65,6 +65,11 @@ function layoutOf(count: number, nodes = 0, containers = 0): _ScopeLayout {
   const layout: _ScopeLayout = { size: HEADER + count + nodes + CONTAINER_SLOTS * containers, nodes: HEADER + count };
   return containers ? { ...layout, containers: HEADER + count + nodes } : layout;
 }
+
+/**
+ * The layout of a row with room for three nodes at its top and a block.
+ */
+const WIDE_LAYOUT = layoutOf(0, 3, 1);
 
 /**
  * Creates the scope rendering a `@for`, holding a node and the container of the block.
@@ -160,7 +165,8 @@ const renderItemWithChildren: Body = (parentNode, itemContext, text, reference) 
 const nodeTexts =(parent: HTMLElement) => Array.from(parent.childNodes).map(node => node.textContent);
 
 function setup(initial: Iterable<unknown>, { withNodes = true, variables = ALL_VARIABLES, body = renderItem, last, empty }: Options = {}) {
-  const parent = document.createElement('ul');
+  const parent = document.body.appendChild(document.createElement('ul'));
+  onTestFinished(() => parent.remove());
   if (last) {
     // The @for follows another node of its parent, which the items are appended after
     parent.appendChild(document.createElement('i')).textContent = 'i';
@@ -607,6 +613,107 @@ describe('_for', () => {
     expect(texts()).toEqual(['c', 'a', 'b']);
     expect(insertBefore).toHaveBeenCalledTimes(2);
     expect(moveBefore).not.toHaveBeenCalled();
+  });
+
+  describe('with rows code took out of the page', () => {
+    /**
+     * Refuses, as the browsers do, to move a node which is not in the document.
+     */
+    beforeEach(() => {
+      const move = moveBefore.getMockImplementation()!;
+      moveBefore.mockImplementation(function (this: Element, node, child) {
+        if (!node.isConnected) {
+          throw new DOMException('State-preserving atomic move cannot be performed', 'HierarchyRequestError');
+        }
+
+        move.call(this, node, child);
+      });
+      return () => moveBefore.mockImplementation(move);
+    });
+
+    /**
+     * Renders at the top of a row an element, the content of an `@if` and another element, or what the `@if` renders
+     * alone.
+     */
+    const renderNodes = (ends: boolean): Body => (parentNode, itemContext, text, reference) => {
+      const render = (name: string) => {
+        const node = document.createElement(name);
+        node.textContent = text + name;
+        mountNode(node, parentNode, itemContext, reference as Comment | null, freeSlot(itemContext));
+      };
+      if (ends) {
+        render('dt');
+      }
+
+      _if(parentNode, itemContext, reference as Comment | null, {
+        slot: freeSlot(itemContext),
+        branches: [{ condition: () => true, block: (blockParent, blockContext, blockReference) => {
+          const branchContext = _scope(blockContext, layoutOf(0, 2, 1));
+          renderItem(blockParent, branchContext, text, blockReference);
+          return branchContext;
+        } }]
+      });
+      if (ends) {
+        render('dd');
+      }
+    };
+
+    it.each([
+      ['a row that moves', 'c', ['c', 'a', 'b']],
+      ['a row that stays, before one that moves', 'a', ['c', 'a', 'b']],
+      ['the last row, that stays', 'c', ['b', 'a', 'c']],
+      ['a row in order, before a new one', 'a', ['a', 'x', 'b', 'c']],
+      ['the last row, before a new one', 'c', ['a', 'b', 'c', 'x']],
+      ['a row next to one destroyed', 'b', ['b', 'c']]
+    ])('puts back where the list wants it %s', async (_case, taken, next) => {
+      for (const last of [undefined, true] as const) {
+        const { parent, texts, change } = setup(['a', 'b', 'c'], { last });
+        const row = Array.from(parent.querySelectorAll('li')).find(li => li.textContent === taken)!;
+        row.remove();
+
+        await change(next);
+
+        expect(texts()).toEqual(next);
+        expect(parent.contains(row)).toBe(true);
+      }
+    });
+
+    it('puts back the rows when all of them are out, or one is in another element', async () => {
+      const { parent, texts, change } = setup(['a', 'b', 'c']);
+      const rows = Array.from(parent.querySelectorAll('li'));
+      rows[0].remove();
+      rows[1].remove();
+      const other = document.body.appendChild(document.createElement('ol'));
+      onTestFinished(() => other.remove());
+      other.append(rows[2]);
+
+      await change(['b', 'c', 'a']);
+
+      expect(texts()).toEqual(['b', 'c', 'a']);
+      expect(other.childNodes).toHaveLength(0);
+    });
+
+    it.each([['dt'], ['dd'], ['dt, dd']])('puts back in its place a node of a row rendering several: %s', async taken => {
+      const { parent, change } = setup(['a', 'b'], { body: (parentNode, itemContext, text, reference) => {
+        // Room for the elements and the comment of the @if
+        Object.assign(itemContext, { [LAYOUT]: WIDE_LAYOUT }).length = WIDE_LAYOUT.size;
+        renderNodes(true)(parentNode, itemContext, text, reference);
+      }, variables: null });
+      parent.querySelectorAll(taken).forEach(node => node.remove());
+
+      await change(['b', 'a']);
+
+      expect(Array.from(parent.children, ({ textContent }) => textContent)).toEqual(['bdt', 'b', 'bdd', 'adt', 'a', 'add']);
+    });
+
+    it('leaves out a node of a block inside a row, moving the others', async () => {
+      const { parent, texts, change } = setup(['a', 'b', 'c'], { body: renderNodes(false) });
+      parent.querySelectorAll('li')[2].remove();
+
+      await change(['c', 'b', 'a']);
+
+      expect(texts()).toEqual(['b', 'a']);
+    });
   });
 
   it('places the rows in order when moving one of them updates another @for, as a component resuming does', async () => {
