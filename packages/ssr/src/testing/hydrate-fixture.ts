@@ -1,5 +1,6 @@
 import { _removeNode, type CustomElement } from '@xaendar/core';
 import { _registerFixture, whenStable } from '@xaendar/core/testing';
+import { membersOf } from '@xaendar/internals/dom';
 import type { Constructor } from '@xaendar/types';
 import { renderPage } from '../render-to-string/render-to-string';
 import type { HydrationFixture } from '../types/hydration-fixture.type';
@@ -154,7 +155,7 @@ export async function hydrateHtml<Component extends CustomElement = CustomElemen
 function describeNode(node: Node): string {
   switch (node.nodeType) {
     case Node.ELEMENT_NODE:
-      return `<${(node as Element).localName}>`;
+      return `<${membersOf(node as Element).localName}>`;
     case Node.COMMENT_NODE:
       return `<!--${(node as Comment).data}-->`;
     default:
@@ -169,7 +170,7 @@ function describeNode(node: Node): string {
  * @returns The description.
  */
 function describePlace(parent: Node): string {
-  const root = parent.getRootNode();
+  const root = membersOf(parent).getRootNode();
   if (!(root instanceof ShadowRoot)) {
     return describeNode(parent);
   }

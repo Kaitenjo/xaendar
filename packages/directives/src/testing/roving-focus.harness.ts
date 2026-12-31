@@ -1,5 +1,5 @@
 import { activeElement, focus, getDirective, press as pressKey, whenStable } from '@xaendar/core/testing';
-import { collectTabbables } from '@xaendar/internals/dom';
+import { collectTabbables, membersOf } from '@xaendar/internals/dom';
 import { RovingFocusDirective } from '../directives/roving-focus/roving-focus.directive';
 import { isAvailable } from '../models/roving-focus/roving-focus.model';
 import { holdsFocus, requireDirective } from './harness.utils';
@@ -134,8 +134,8 @@ export function rovingFocusHarness(container: Element): RovingFocusHarness {
  * @returns The elements, in the order of the document.
  */
 function found(container: HTMLElement, directive: RovingFocusDirective): HTMLElement[] {
-  return Array.from(container.querySelectorAll<HTMLElement>(directive.items())).filter(element => {
-    for (let parent = element.parentElement!; parent !== container; parent = parent.parentElement!) {
+  return Array.from(membersOf(container).querySelectorAll<HTMLElement>(directive.items())).filter(element => {
+    for (let parent = element.parentElement!; parent !== container; parent = membersOf(parent).parentElement!) {
       if (getDirective(parent, RovingFocusDirective)) {
         return false;
       }

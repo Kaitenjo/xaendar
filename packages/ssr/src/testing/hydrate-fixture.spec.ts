@@ -187,6 +187,26 @@ describe('hydrateFixture', () => {
     expect(document.body.innerHTML).toBe('');
   });
 
+  it('names the form holding a difference, with fields named as what it reads, which the browser gives in place of its members', async () => {
+    /**
+     * A component rendering another text at each render, in a form.
+     */
+    class Naming extends CustomElement {
+      public static renders = 0;
+      public readonly render = ++Naming.renders;
+
+      public afterRender(): void {
+        const form = this.shadowRoot?.querySelector?.('form');
+        for (const name of form instanceof HTMLFormElement ? ['getRootNode', 'localName'] : []) {
+          Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+        }
+      }
+    }
+    const { Class, tag } = await define(Naming, '<form>{ render }</form>');
+
+    await expect(hydrateFixture(Class)).rejects.toThrow(`- the text "1" of the server written as "2" in <form> in the shadow root of <${tag}>`);
+  });
+
   it('rejects with an inline style the browser renders other than the server, which moved it into a rule of its <style>', async () => {
     /**
      * A component rendering another color at each render, and the same width: the server renders first.

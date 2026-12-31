@@ -122,4 +122,18 @@ describe('formHarness', () => {
 
     expect([email.value(), email.errors(), email.touched(), email.dirty()]).toEqual(['ada@example.com', [], false, false]);
   });
+
+  it('submits, resets and checks a form with fields named as the methods doing it, as a reset button is', async () => {
+    const { harness } = mount();
+    const hide = (...names: string[]) => names.forEach(name => Object.defineProperty(harness.form, name, { configurable: true, value: document.createElement('button') }));
+    hide('reset', 'requestSubmit', 'addEventListener', 'removeEventListener', 'querySelector', 'querySelectorAll');
+
+    await harness.field('.nick').type('Ada');
+    expect(await harness.submit()).toBeInstanceOf(SubmitEvent);
+    await harness.reset();
+    expect(harness.field('email').value()).toBe('ada@example.com');
+    // The submission of happy-dom calls the one of the form
+    hide('checkValidity');
+    expect(harness.valid()).toBe(false);
+  });
 });

@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, isFocusable, isHiddenOrInert } from '@xaendar/internals/dom';
+import { collectTabbables, deepActiveElement, isFocusable, isHiddenOrInert, membersOf } from '@xaendar/internals/dom';
 import { INTERNAL_SHADOW_ROOT } from '../../costants';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 
@@ -64,12 +64,13 @@ export function focus(element: Element): boolean {
     return delegate !== undefined && focus(delegate);
   }
 
-  if (typeof (element as Partial<HTMLOrSVGElement>).focus !== 'function' || !isFocusable(element as Element & HTMLOrSVGElement)) {
+  const members = membersOf(element as Element & HTMLOrSVGElement);
+  if (typeof (members as Partial<HTMLOrSVGElement>).focus !== 'function' || !isFocusable(element as Element & HTMLOrSVGElement)) {
     return false;
   }
 
   if (activeElement() !== element) {
-    (element as Element & HTMLOrSVGElement).focus();
+    members.focus();
     warnWithoutDocumentFocus();
   }
 

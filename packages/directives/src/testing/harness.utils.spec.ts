@@ -40,6 +40,19 @@ describe('holdsFocus', () => {
     expect(holdsFocus(host)).toBe(true);
   });
 
+  it('climbs past a form with fields named as what it reads, which the browser gives in place of its members', () => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const form = container.appendChild(document.createElement('form'));
+    const field = form.appendChild(document.createElement('input'));
+    for (const name of ['parentElement', 'shadowRoot', 'getRootNode']) {
+      Object.defineProperty(form, name, { configurable: true, value: field });
+    }
+
+    field.focus();
+    expect(holdsFocus(container)).toBe(true);
+    expect(holdsFocus(document.createElement('div'))).toBe(false);
+  });
+
   it('climbs past a host assigning the focused element to none of its slots', () => {
     const container = document.body.appendChild(document.createElement('div'));
     const host = container.appendChild(document.createElement('div'));

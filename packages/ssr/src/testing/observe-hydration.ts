@@ -1,4 +1,5 @@
 import { _CLIENT_ATTRIBUTE, _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS } from '@xaendar/core';
+import { membersOf } from '@xaendar/internals/dom';
 import type { HydrationMismatch } from '../types/hydration-mismatch.type';
 import type { HydrationReport } from '../types/hydration-report.type';
 import { collectMicrotaskErrors, collectWarnings } from './global-collectors';
@@ -137,17 +138,22 @@ export function observeHydration(...roots: Node[]): () => HydrationReport {
 function observeTree(observer: MutationObserver, root: Node, attributes: Map<Element, Map<string, string>>, styled: Map<Element, HTMLStyleElement | null>, blocks: SwappingBlocks): void {
   observer.observe(root, OBSERVED);
   findSwappingBlocks(root, blocks);
-  const elements = root.nodeType === Node.ELEMENT_NODE ? [root as Element, ...Array.from((root as Element).querySelectorAll('*'))] : Array.from((root as ParentNode).querySelectorAll('*'));
+  const elements = Array.from(membersOf(root as Node & ParentNode).querySelectorAll('*'));
+  if (root instanceof Element) {
+    elements.unshift(root);
+  }
+
   for (let i = 0; i < elements.length; i++) {
     const element = elements[i];
-    attributes.set(element, new Map(Array.from(element.attributes, ({ name, value }) => [name, value])));
+    const members = membersOf(element);
+    attributes.set(element, new Map(Array.from(members.attributes, ({ name, value }) => [name, value])));
     // The `<style>` holds the attribute too
-    if (element.hasAttribute(_SERVER_STYLE_ATTRIBUTE) && element.localName !== 'style') {
+    if (members.hasAttribute(_SERVER_STYLE_ATTRIBUTE) && members.localName !== 'style') {
       styled.set(element, findServerStyle(element));
     }
 
-    if (element.shadowRoot) {
-      observeTree(observer, element.shadowRoot, attributes, styled, blocks);
+    if (members.shadowRoot) {
+      observeTree(observer, members.shadowRoot, attributes, styled, blocks);
     }
   }
 }
@@ -175,7 +181,7 @@ function findSwappingBlocks(root: Node, blocks: SwappingBlocks): void {
     const placeholder = new Array<Node>();
     // The nodes of the swapping blocks it holds, its own if the last of them, which has no closing marker, never closes
     let unclosed = new Array<Node>();
-    for (let node = open.nextSibling; node; node = node.nextSibling) {
+    for (let node = open.nextSibling; node; node = membersOf(node).nextSibling) {
       const data = node.nodeType === Node.COMMENT_NODE ? (node as Comment).data : null;
       if (data === `/${kind}` && !depth--) {
         end = node;
@@ -217,9 +223,10 @@ function findSwappingBlocks(root: Node, blocks: SwappingBlocks): void {
  * @returns The `<style>`, `null` when there is none.
  */
 function findServerStyle(element: Element): HTMLStyleElement | null {
-  const root = element.getRootNode();
+  const members = membersOf(element);
+  const root = members.getRootNode();
   const inShadowRoot = root instanceof ShadowRoot;
-  let node = inShadowRoot ? root.firstElementChild : element.previousElementSibling;
+  let node = inShadowRoot ? root.firstElementChild : members.previousElementSibling;
   while (node?.localName === 'style') {
     if (node.hasAttribute(_SERVER_STYLE_ATTRIBUTE)) {
       return node as HTMLStyleElement;
@@ -288,11 +295,11 @@ function isSameStyle(first: string | null, second: string | null, scratch: HTMLE
  * @returns `true` when the node is connected, or inside a node of such a block.
  */
 function isRendered(node: Node, blockNodes: ReadonlySet<Node>): boolean {
-  if (node.isConnected) {
+  if (membersOf(node).isConnected) {
     return true;
   }
 
-  for (let current: Node | null = node; current; current = current.parentNode ?? (current instanceof ShadowRoot ? current.host : null)) {
+  for (let current: Node | null = node; current; current = membersOf(current).parentNode ?? (current instanceof ShadowRoot ? current.host : null)) {
     if (blockNodes.has(current)) {
       return true;
     }
@@ -337,7 +344,7 @@ function findBlockParts(records: readonly MutationRecord[], blocks: SwappingBloc
     }
 
     // Its `@placeholder` still there: what was inserted is compared. A node no longer in its parent was recorded removed
-    if (placeholder.some(node => node.parentNode === parent)) {
+    if (placeholder.some(node => membersOf(node).parentNode === parent)) {
       continue;
     }
 
@@ -345,7 +352,7 @@ function findBlockParts(records: readonly MutationRecord[], blocks: SwappingBloc
       removal = Math.max(removal, removed.get(placeholder[i])!);
     }
 
-    for (let node = end ? end.previousSibling : parent.lastChild; node && (inserted.get(node) ?? -1) > removal; node = node.previousSibling) {
+    for (let node = end ? end.previousSibling : membersOf(parent).lastChild; node && (inserted.get(node) ?? -1) > removal; node = membersOf(node).previousSibling) {
       parts.add(node);
     }
   }
@@ -361,7 +368,7 @@ function findBlockParts(records: readonly MutationRecord[], blocks: SwappingBloc
  * @returns `true` when the node or one of its parents was inserted.
  */
 function isInAdded(node: Node, added: ReadonlySet<Node>): boolean {
-  for (let current: Node | null = node; current; current = current.parentNode) {
+  for (let current: Node | null = node; current; current = membersOf(current).parentNode) {
     if (added.has(current)) {
       return true;
     }
@@ -464,7 +471,7 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
   for (const [element, written] of attributes) {
     for (const name of written) {
       const value = server.get(element)!.get(name) ?? null;
-      const browser = element.getAttribute(name);
+      const browser = membersOf(element).getAttribute(name);
       if (isRendered(element, blockNodes) && (name === 'style' ? !isSameStyle(value, browser, scratch) : browser !== value)) {
         nodes.push({ kind: 'attribute', element, name, server: value, browser });
       }

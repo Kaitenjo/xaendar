@@ -1,4 +1,4 @@
-import { collectTabbables } from '@xaendar/internals/dom';
+import { collectTabbables, membersOf } from '@xaendar/internals/dom';
 import type { PressOptions } from '../../types/user-input/press-options.type';
 import type { TabOptions } from '../../types/user-input/tab-options.type';
 import { activeElement, warnWithoutDocumentFocus } from './focus.util';
@@ -175,12 +175,13 @@ function isActivatedByEnter(target: Element): target is HTMLElement {
  * @param form - The form.
  */
 function submitImplicitly(form: HTMLFormElement): void {
-  const buttons = (form.getRootNode() as ParentNode).querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input[type="submit" i], input[type="image" i]');
+  const members = membersOf(form);
+  const buttons = (members.getRootNode() as ParentNode).querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input[type="submit" i], input[type="image" i]');
   const button = Array.from(buttons).find(candidate => candidate.form === form && (candidate.type === 'submit' || candidate.type === 'image'));
   if (button) {
     button.click();
-  } else if (Array.from(form.elements).filter(control => control instanceof HTMLInputElement && IMPLICIT_SUBMISSION_TYPES.has(control.type)).length === 1) {
-    form.requestSubmit();
+  } else if (Array.from(members.elements).filter(control => control instanceof HTMLInputElement && IMPLICIT_SUBMISSION_TYPES.has(control.type)).length === 1) {
+    members.requestSubmit();
   }
 }
 

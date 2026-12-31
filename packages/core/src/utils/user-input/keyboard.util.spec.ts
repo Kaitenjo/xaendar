@@ -155,6 +155,19 @@ describe('press', () => {
     expect(submitters).toEqual(['save']);
   });
 
+  it('submits on Enter a form with fields named as what it reads, which the browser gives in place of its members', () => {
+    container('<form id="form"><input id="name"></form>');
+    const form = byId('form');
+    for (const name of ['getRootNode', 'elements', 'requestSubmit']) {
+      Object.defineProperty(form, name, { configurable: true, value: byId('name') });
+    }
+
+    const submitted = vi.fn((event: Event) => event.preventDefault());
+    form.addEventListener('submit', submitted);
+    press('enter', byId('name'));
+    expect(submitted).toHaveBeenCalledOnce();
+  });
+
   it('submits through an input submit, an image button or a button outside naming the form, and does nothing through a disabled one', () => {
     container([
       '<form id="submit-form"><input id="a"><input id="submit" type="submit"></form>',

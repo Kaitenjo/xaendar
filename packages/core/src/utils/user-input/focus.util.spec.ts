@@ -92,6 +92,13 @@ describe('focus', () => {
     expect(focus(byId('div'))).toBe(true);
   });
 
+  it('focuses a form with a tabindex and a field named focus, which the browser gives in place of the method', () => {
+    container('<form id="form" tabindex="-1"><input id="field"></form>');
+    Object.defineProperty(byId('form'), 'focus', { configurable: true, value: byId('field') });
+    expect(focus(byId('form'))).toBe(true);
+    expect(activeElement()).toBe(byId('form'));
+  });
+
   it('refuses what the browser refuses, which happy-dom focuses', () => {
     container([
       '<style>.none { display: none }</style>',

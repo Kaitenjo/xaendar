@@ -429,4 +429,24 @@ describe('observeHydration', () => {
     expect(console.warn).toBe(warn);
     expect(globalThis.queueMicrotask).toBe(queue);
   });
+
+  it('observes what a form holds, with fields named as what it reads, which the browser gives in place of its members', () => {
+    const { root } = host('<form><input><p title="a">one</p></form>');
+    const form = root.querySelector('form')!;
+    const paragraph = root.querySelector('p')!;
+    const field = root.querySelector('input')!;
+    const hide = (...names: string[]) => names.forEach(name => Object.defineProperty(form, name, { configurable: true, value: field }));
+    // The others once happy-dom, which reads them too, is done
+    hide('attributes', 'hasAttribute', 'shadowRoot', 'querySelectorAll');
+
+    const reports = [observeHydration(root), observeHydration(form)];
+    paragraph.title = 'b';
+    (paragraph.firstChild as Text).data = 'two';
+    paragraph.append(document.createElement('b'));
+    hide('isConnected', 'parentNode');
+
+    for (const report of reports) {
+      expect(summary(report().mismatches)).toEqual(['created B in P', 'text one > two', 'attribute p title a > b']);
+    }
+  });
 });

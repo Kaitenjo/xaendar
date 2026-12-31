@@ -1,4 +1,5 @@
 import { whenStable } from '@xaendar/core/testing';
+import { membersOf } from '@xaendar/internals/dom';
 import { formFieldHarness, type FormFieldHarness } from './form-field.harness';
 
 /**
@@ -64,6 +65,7 @@ export type FormHarness = {
  * @returns The harness.
  */
 export function formHarness(form: HTMLFormElement): FormHarness {
+  const members = membersOf(form);
   return {
     form,
     field: nameOrSelector => formFieldHarness(findField(form, nameOrSelector)),
@@ -72,21 +74,21 @@ export function formHarness(form: HTMLFormElement): FormHarness {
       const listener = (event: SubmitEvent) => {
         submitted = event;
       };
-      form.addEventListener('submit', listener);
+      members.addEventListener('submit', listener);
       try {
-        form.requestSubmit();
+        members.requestSubmit();
       } finally {
-        form.removeEventListener('submit', listener);
+        members.removeEventListener('submit', listener);
       }
 
       await whenStable();
       return submitted;
     },
     reset: async () => {
-      form.reset();
+      members.reset();
       await whenStable();
     },
-    valid: () => form.checkValidity()
+    valid: () => members.checkValidity()
   };
 }
 
@@ -99,10 +101,11 @@ export function formHarness(form: HTMLFormElement): FormHarness {
  * @throws If no element of the form has that name nor matches it.
  */
 function findField(form: HTMLFormElement, nameOrSelector: string): Element {
-  let found: Element | null | undefined = Array.from(form.querySelectorAll('[name]')).find(element => element.getAttribute('name') === nameOrSelector);
+  const members = membersOf(form);
+  let found: Element | null | undefined = Array.from(members.querySelectorAll('[name]')).find(element => element.getAttribute('name') === nameOrSelector);
   if (!found) {
     try {
-      found = form.querySelector(nameOrSelector);
+      found = members.querySelector(nameOrSelector);
     } catch {
       // Not a selector: a name no field has
     }

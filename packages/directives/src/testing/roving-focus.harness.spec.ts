@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -117,6 +117,17 @@ describe('rovingFocusHarness', () => {
     expect(harness.tabStops()).toEqual([byId('one')]);
     expect(nested.items()).toEqual([byId('inner')]);
     expect(nested.active()).toBe(byId('inner'));
+  });
+
+  it('gives the items of a form with a field named parentElement, which the browser gives in place of its parent', async () => {
+    const { harness } = await mount('<form><button role="tab" id="one">1</button><input></form>');
+    const form = document.querySelector('form')!;
+    // The one of happy-dom walks up through the property of the form
+    const shown = vi.spyOn(Element.prototype, 'checkVisibility').mockReturnValue(true);
+    onTestFinished(() => shown.mockRestore());
+    Object.defineProperty(form, 'parentElement', { configurable: true, value: form.querySelector('input') });
+
+    expect(harness.items()).toEqual([byId('one')]);
   });
 
   it('gives the selected item as the active one again once the focus leaves the group', async () => {

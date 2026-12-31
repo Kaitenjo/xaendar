@@ -1,5 +1,6 @@
 import type { CustomDirective } from '@xaendar/core';
 import { activeElement, getDirective } from '@xaendar/core/testing';
+import { membersOf } from '@xaendar/internals/dom';
 import type { Constructor } from '@xaendar/types';
 
 /**
@@ -17,7 +18,8 @@ import type { Constructor } from '@xaendar/types';
 export function requireDirective<D extends CustomDirective>(element: Element, Directive: Constructor<D>, harness: string, selector: string): D {
   const directive = getDirective(element, Directive);
   if (!directive) {
-    throw new Error(`${harness}: ${selector} is not applied to <${element.localName}${element.id ? ` id="${element.id}"` : ''}>: give the harness the element the template applies the directive to`);
+    const { localName, id } = membersOf(element);
+    throw new Error(`${harness}: ${selector} is not applied to <${localName}${id ? ` id="${id}"` : ''}>: give the harness the element the template applies the directive to`);
   }
 
   return directive;
@@ -32,7 +34,7 @@ export function requireDirective<D extends CustomDirective>(element: Element, Di
  * @returns `true` when the element, or an element inside it, holds the focus.
  */
 export function holdsFocus(element: Element): boolean {
-  for (let node = activeElement(); node; node = slotOf(node) ?? node.parentElement ?? (node.getRootNode() as Partial<ShadowRoot>).host ?? null) {
+  for (let node = activeElement(); node; node = slotOf(node) ?? membersOf(node).parentElement ?? (membersOf(node).getRootNode() as Partial<ShadowRoot>).host ?? null) {
     if (node === element) {
       return true;
     }
@@ -49,7 +51,7 @@ export function holdsFocus(element: Element): boolean {
  * @returns The slot, or `null` when the parent has no shadow root or assigns the element to none of its slots.
  */
 function slotOf(element: Element): HTMLSlotElement | null {
-  const root = element.parentElement?.shadowRoot;
+  const root = membersOf(membersOf(element).parentElement)?.shadowRoot;
   return root ? Array.from(root.querySelectorAll('slot')).find(slot => slot.assignedElements().includes(element)) ?? null : null;
 }
 
