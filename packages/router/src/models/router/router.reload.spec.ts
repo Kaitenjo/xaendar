@@ -167,6 +167,72 @@ describe('Router and the reload of the document', () => {
     expect(entries()[5]).toEqual(['/lazy', 'lazy']);
   });
 
+  it('leaves the entry of a navigation begun as another one makes its own, by a listener of `currententrychange`, with its data', async () => {
+    const router = await start([{ path: 'users/:id', component: UserPage }]);
+    /**
+     * Navigates once the next entry is made, before the handler of its navigation.
+     */
+    const supersede = (target: string, data?: unknown): void => {
+      const { history } = navigation;
+      const splice = history.splice.bind(history);
+      vi.spyOn(history, 'splice').mockImplementationOnce((start, count, ...made) => {
+        const removed = splice(start, count, ...made);
+        void router.navigate(target, { data });
+        return removed;
+      });
+    };
+    const entries = (): unknown[] => navigation.history.map(({ url, state }) => [url.slice(ORIGIN.length), state]);
+
+    supersede('/users/2');
+    void router.navigate('/users/1', { data: 'one' });
+    await flush();
+    expect(router.data()).toBeUndefined();
+    expect(entries()).toEqual([['/', undefined], ['/users/1', 'one'], ['/users/2', undefined]]);
+
+    supersede('/users/4', 'four');
+    void router.navigate('/users/3', { data: 'three' });
+    await flush();
+    expect(router.data()).toBe('four');
+    expect(entries().slice(3)).toEqual([['/users/3', 'three'], ['/users/4', 'four']]);
+
+    // the entry a script makes for the page shown
+    supersede('/users/5');
+    navigation.dispatch(`${ORIGIN}/users/4`, { navigationType: 'push', sameDocument: true });
+    await flush();
+    expect(router.data()).toBeUndefined();
+    expect(entries().slice(5)).toEqual([['/users/4', undefined], ['/users/5', undefined]]);
+  });
+
+  it('takes no data from the event of a fragment or of the History API, where Firefox and WebKit tell others than the ones of the entry', async () => {
+    const seen: unknown[] = [];
+    const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [({ data }) => (seen.push(data), true)] }]);
+    const dispatch = navigation.dispatchEvent.bind(navigation);
+    /**
+     * Makes the next event tell data its entry does not get.
+     */
+    const tell = (state: unknown): void => void vi.spyOn(navigation, 'dispatchEvent').mockImplementationOnce(event => {
+      (event as NavigateEvent).destination.getState = () => state;
+      return dispatch(event);
+    });
+
+    await router.navigate('/users/1', { data: { from: 'list' } });
+    tell({ from: 'list' });
+    await navigation.dispatch(`${ORIGIN}/users/1#bio`, { navigationType: 'push', sourceElement: document.createElement('a') }).finished;
+    expect([router.url(), router.data(), navigation.currentEntry.getState()]).toEqual(['/users/1#bio', undefined, undefined]);
+
+    for (const [path, state] of [['/users/2', null], ['/users/3', { menu: true }]] as const) {
+      tell(state);
+      await navigation.dispatch(ORIGIN + path, { navigationType: 'push', sameDocument: true }).finished;
+      expect([router.url(), router.data(), navigation.currentEntry.getState()]).toEqual([path, undefined, undefined]);
+    }
+
+    expect(seen).toEqual([{ from: 'list' }, undefined, undefined]);
+
+    // the ones `navigate` gives with a fragment are its own
+    await router.navigate('#top', { data: 'given' });
+    expect([router.url(), router.data()]).toEqual(['/users/3#top', 'given']);
+  });
+
   it('writes nothing once disposed, while the URL goes back to the one of the page shown', async () => {
     const router = await start([{ path: 'users/:id', component: UserPage }, { path: 'broken', load: () => Promise.reject(new Error('offline')) }]);
     await router.navigate('/users/1', { data: { from: 'list' } });

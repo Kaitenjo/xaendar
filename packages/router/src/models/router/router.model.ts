@@ -1748,21 +1748,27 @@ export class Router {
    *
    * @param event - The event of the navigation.
    * @returns The data: for a move in the history, the ones of its entry, which WebKit leaves out of `event.destination`.
+   *   None for a link or `location` going to a fragment, nor for the History API, whose entries have none: Firefox tells
+   *   the ones of the entry left, WebKit `history.state`.
    * @internal
    */
-  protected _dataOf({ destination, navigationType }: NavigateEvent): unknown {
-    const entry = navigationType === 'traverse' ? this._navigation!.entries().find(({ key }) => key === destination.key) : undefined;
-    return destination.getState() ?? entry?.getState();
+  protected _dataOf({ destination, info, navigationType }: NavigateEvent): unknown {
+    if (navigationType === 'traverse') {
+      return destination.getState() ?? this._navigation!.entries().find(({ key }) => key === destination.key)?.getState();
+    }
+
+    return destination.sameDocument && info === undefined ? undefined : destination.getState();
   }
 
   /**
-   * Writes the data of the page shown in the current entry, even when it was made with them: Firefox forgets the ones
-   * given to `navigate` once the document is loaded again, for every entry of the history.
+   * Writes data in the current entry, the ones it was made with too: Firefox forgets the ones given to `navigate` once
+   * the document is loaded again, for every entry of the history.
    *
-   * @param state - The data, `undefined` for none: nothing is written, for which WebKit would throw.
+   * @param state - The data, by default the ones the entry holds: the entry of a navigation may be superseded already,
+   *   its event may tell others (see `_dataOf`). Nothing is written when there are none, for which WebKit would throw.
    * @internal
    */
-  protected _keepData(state: unknown): void {
+  protected _keepData(state: unknown = this._navigation?.currentEntry?.getState()): void {
     if (state !== undefined && !this._untracked) {
       this._navigation?.updateCurrentEntry({ state });
     }
@@ -1795,6 +1801,11 @@ export class Router {
    */
   protected _adopt(event: NavigateEvent): void {
     this._track(event, event.destination.url);
+    if (event.signal.aborted) {
+      // the current entry is already the one of the navigation superseding it
+      return;
+    }
+
     const entry = this._navigation!.currentEntry!;
     this._entry.set(entry.key);
     const shown = this._state.get();
@@ -1930,7 +1941,7 @@ export class Router {
     if (!shown) {
       const { href, data } = this._state.get();
       this._entry.set(key);
-      await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT }), navigation).then(() => this._keepData(data), ignore);
+      await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT }), navigation).then(() => this._keepData(), ignore);
     } else if (entry === this._lost) {
       await this._goBack(shown.index - index);
     } else {
@@ -2078,7 +2089,7 @@ export class Router {
     if (isMove) {
       await nextTask();
     } else {
-      this._keepData(event.destination.getState());
+      this._keepData();
     }
 
     const announce = this._announcement(this._state.get());
