@@ -22,6 +22,7 @@ const { SVG_NS } = await import('../../costants');
 const { input } = await import('../../signals/input/input');
 const { _declare, _read, _scope, containerSlot, forEachChild, nodesEnd, STRUCTURAL_LAYOUT, EMPTY_LAYOUT, addCleanup, getNodeStrategy, clear, refresh, resumeScope, suspendScope, update } = await import('../context/context.util');
 const { _renderText } = await import('../render-text/render-text.util');
+const { _STYLE_PROPERTIES } = await import('../style-properties/style-properties.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { ClaimNodes } = await import('../claim-nodes/claim-nodes.util');
 
@@ -681,6 +682,36 @@ describe('the render functions the compiler chooses', () => {
     expect(server.textContent).toBe('athreebcd');
   });
 
+  it('removes from an element adopted what the branches no longer selected wrote, but what the one selected writes too', () => {
+    const server = document.createElement('section');
+    server.innerHTML = '<p class="base old" style="width: 1px" part="x" title="old" lang="en"></p>';
+    const element = server.firstChild;
+    const attribute = (name: string, value: string) => ({ name, value, setter: _setProperty, unbind: _removeAttribute });
+    _renderDirectiveElement(server, _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host')), null, {
+      tagName: 'p',
+      conditionalBindings: [{
+        branches: [
+          {
+            condition: () => false,
+            attributes: [
+              { name: 'class', text: 'old', statics: ['old', true], setter: _setStyling, unbind: _removeStyling },
+              { name: 'style', properties: _STYLE_PROPERTIES, keys: ['width'], values: [() => 1], units: ['px'], setter: _setExpressionStyling, unbind: _removeStyling },
+              attribute('title', 'old')
+            ],
+            conditionalBindings: [{ branches: [{ condition: () => true, attributes: [{ name: 'part', text: 'x', statics: ['x', true], setter: _setStyling, unbind: _removeStyling }, attribute('lang', 'en')] }] }]
+          },
+          { attributes: [attribute('lang', 'en')] }
+        ]
+      }, {
+        // No branch is selected, and the element holds no `part` any more
+        branches: [{ condition: () => false, attributes: [{ name: 'part', text: 'y', statics: ['y', true], setter: _setStyling, unbind: _removeStyling }] }]
+      }]
+    });
+
+    expect(server.firstChild).toBe(element);
+    expect(server.innerHTML).toBe('<p class="base" lang="en"></p>');
+  });
+
   it('copies the elements of a constant with their static attributes, but the ones another source may write and the ones adopted', () => {
     const parent = document.createElement('div');
     const importNode = vi.spyOn(document, 'importNode');
@@ -1136,14 +1167,14 @@ describe('_renderElement', () => {
         styling: 3,
         attributes: [
           { name: 'class', text: 'base wide', statics: ['base', true, 'wide', true], setter: _setStyling },
-          { name: 'style', text: 'width: 1px', statics: ['width', '1px'], setter: _setStyling }
+          { name: 'style', properties: _STYLE_PROPERTIES, text: 'width: 1px', statics: ['width', '1px'], setter: _setStyling }
         ],
         conditionalBindings: [ifBinding({
           condition: () => enabled(),
           styling: 3,
           attributes: [
             { name: 'class', keys: ['wide', 'on'], values: [() => false, () => true], setter: _setExpressionStyling, unbind: _removeStyling },
-            { name: 'style', keys: ['width'], values: [() => 2], units: ['px'], setter: _setExpressionStyling, unbind: _removeStyling }
+            { name: 'style', properties: _STYLE_PROPERTIES, keys: ['width'], values: [() => 2], units: ['px'], setter: _setExpressionStyling, unbind: _removeStyling }
           ]
         })]
       });

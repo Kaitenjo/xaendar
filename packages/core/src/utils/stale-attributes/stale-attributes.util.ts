@@ -11,8 +11,9 @@ import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { isStyling } from '../host-merge/host-merge.util';
 import { _findDirective } from '../resolve-directive/resolve-directive.util';
 import { STALE_REMOVAL, staleKeys } from '../stale-keys/stale-keys.util';
+import { _STYLE_PROPERTIES, stalePropertyNames } from '../style-properties/style-properties.util';
 import { directiveFlags, hostFlags } from '../styling-binding/styling-binding.util';
-import { heldKeys, removeKey, staleNames } from '../styling-state/styling-state.util';
+import { enableStyleProperties, heldKeys, removeKey } from '../styling-state/styling-state.util';
 import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
 import { writeAttributeText } from '../write-attribute/write-attribute.util';
 
@@ -22,11 +23,12 @@ import { writeAttributeText } from '../write-attribute/write-attribute.util';
 const STYLING_ATTRIBUTES: ReadonlyArray<readonly [flag: number, attribute: StylingAttribute]> = [[1, 'class'], [2, 'style'], [4, 'part']];
 
 /**
- * Installs {@link trackStale} and {@link removeStale} (see `STALE_REMOVAL`).
+ * Installs {@link trackStale} and {@link removeStale} (see `STALE_REMOVAL`), and what removes a property.
  */
 export function enableStaleRemoval(): void {
   STALE_REMOVAL.track = trackStale;
   STALE_REMOVAL.remove = removeStale;
+  enableStyleProperties(_STYLE_PROPERTIES);
 }
 
 /**
@@ -101,7 +103,7 @@ function noteBindings(keys: Set<string>, bindings: RenderElement['attributes']):
   for (const binding of bindings ?? []) {
     if (isStyling(binding as _RenderStyling)) {
       const { name, keys: bound } = binding as _RenderStyling;
-      bound?.forEach(key => staleNames(name, key).forEach(noted => keys.add(noted)));
+      bound?.forEach(key => (name === 'style' ? stalePropertyNames(key) : [`${name} ${key}`]).forEach(noted => keys.add(noted)));
     }
   }
 

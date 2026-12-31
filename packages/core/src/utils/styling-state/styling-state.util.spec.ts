@@ -7,7 +7,8 @@ import type { StylingAttribute } from '../../types/styling/styling-attribute.typ
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
 import { addHostRun, ensureElementSources, getElementSources } from '../element-sources/element-sources.util';
 import { toRank } from '../source-rank/source-rank.util';
-import { _hasStylingState, applyDirectStyling, createStylingState, ensureStylingState, getStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, resolveOpinion, setHostStyling, setTemplateStyling, sharesNewKey, writeStylingAttribute } from './styling-state.util';
+import { _STYLE_PROPERTIES } from '../style-properties/style-properties.util';
+import { _hasStylingState, applyDirectStyling, createStylingState, enableStyleProperties, ensureStylingState, getStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, resolveOpinion, setHostStyling, setTemplateStyling, sharesNewKey, writeStylingAttribute } from './styling-state.util';
 
 /**
  * Describes a binding of the template with a string and keys bound one by one, its values being the string, then the
@@ -52,6 +53,9 @@ function permutations<Item>(items: readonly Item[]): Item[][] {
 
   return items.flatMap((item, index) => permutations(items.filter((_other, otherIndex) => otherIndex !== index)).map(rest => [item, ...rest]));
 }
+
+// As the bindings and the host attributes of `style` do before writing
+enableStyleProperties(_STYLE_PROPERTIES);
 
 describe('styling state', () => {
   it('exists only once created, per attribute', () => {

@@ -16,7 +16,7 @@ import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostStylingFlags } from '../host-styling/host-styling.util';
 import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
-import { applyDirectStyling, createStylingState, ensureStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, setTemplateStyling, sharesNewKey, writeStylingAttribute, writeStylingText } from '../styling-state/styling-state.util';
+import { applyDirectStyling, createStylingState, enableStyleProperties, ensureStylingState, keepTemplateStyling, keptValues, markStyling, removeStylingSource, setTemplateStyling, sharesNewKey, writeStylingAttribute, writeStylingText } from '../styling-state/styling-state.util';
 import { isUndefinedCustomElement } from '../undefined-element/undefined-element.util';
 
 
@@ -311,7 +311,7 @@ export function directiveFlags(directives: readonly RenderElementDirective[] | u
 /**
  * Writes the opinions of a binding of the template, computed from the values of its expressions: through the merge of
  * the sources of the element once some element may have more than one (see {@link mergeStyling}), otherwise directly
- * (see {@link writeDirectStyling}).
+ * (see {@link writeDirectStyling}). A binding of `style` installs first what writes its properties.
  *
  * @param element - The element.
  * @param styling - The binding.
@@ -321,6 +321,10 @@ export function directiveFlags(directives: readonly RenderElementDirective[] | u
  * @param indexed - Whether the binding keeps its values in a slot, giving the previous ones.
  */
 function writeStyling(element: Element, styling: _RenderStyling, previous: unknown, values: unknown, indexed: boolean): void {
+  if (styling.properties) {
+    enableStyleProperties(styling.properties);
+  }
+
   mergeStyling ? mergeStyling(element, styling, previous, values, indexed) : writeDirectStyling(element, styling, previous, values);
 }
 

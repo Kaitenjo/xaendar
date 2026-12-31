@@ -3,6 +3,7 @@ import type { BindingSite } from '../binding-site.type';
 import type { _Context } from '../context.type';
 import type { TemplateExpression } from '../template-expression.type';
 import type { StyleParser } from './style-parser.type';
+import type { StyleProperties } from './style-properties.type';
 import type { StylingAttribute } from './styling-attribute.type';
 
 /**
@@ -41,6 +42,11 @@ export type _RenderStyling = BindingSite & {
    * binding a style string link the parser of CSS. Do not import it where the bindings are written.
    */
   readonly parse?: StyleParser;
+  /**
+   * What writes the properties of `style` (`_STYLE_PROPERTIES`), given with every binding of `style` as {@link parse} is
+   * with some, so that an application writing only classes and parts links none of it.
+   */
+  readonly properties?: StyleProperties;
   /**
    * The keys bound one by one: the classes, or the properties, in CSS (kebab-case, custom properties as written).
    */

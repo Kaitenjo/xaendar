@@ -13,6 +13,7 @@ import { _defineDirective } from '../directive-registry/directive-registry.util'
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _enableHostDirectives } from '../enable-host-directives/enable-host-directives.util';
 import { _bindHost } from '../host-bindings/host-bindings.util';
+import { _STYLE_PROPERTIES } from '../style-properties/style-properties.util';
 import { _hasStylingState, createStylingState } from '../styling-state/styling-state.util';
 import { _createStylingState, _internedStylingCount, _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling, enableStylingMerge, internStyling } from './styling-binding.util';
 
@@ -120,7 +121,7 @@ describe('_setStyling', () => {
     element.setAttribute('class', 'b a');
     const observer = new MutationObserver(() => undefined);
     observer.observe(element, { attributes: true });
-    _setStyling(_scope(null, EMPTY_LAYOUT), element, { name: 'style', text: 'display: flex; gap: 4px', statics: ['display', 'flex', 'gap', '4px'], setter: _setStyling });
+    _setStyling(_scope(null, EMPTY_LAYOUT), element, { name: 'style', properties: _STYLE_PROPERTIES, text: 'display: flex; gap: 4px', statics: ['display', 'flex', 'gap', '4px'], setter: _setStyling });
     _setStyling(_scope(null, EMPTY_LAYOUT), element, { name: 'class', text: 'a b', statics: ['a', true, 'b', true], setter: _setStyling });
     expect(observer.takeRecords()).toEqual([]);
   });
@@ -148,7 +149,7 @@ describe('_setExpressionStyling', () => {
 
   it('writes a single key, with its unit', () => {
     const element = document.createElement('div');
-    _setExpressionStyling(_scope(null, EMPTY_LAYOUT), element, { name: 'style', keys: ['width'], values: [() => 10], units: ['px'], setter: _setExpressionStyling });
+    _setExpressionStyling(_scope(null, EMPTY_LAYOUT), element, { name: 'style', properties: _STYLE_PROPERTIES, keys: ['width'], values: [() => 10], units: ['px'], setter: _setExpressionStyling });
     expect(styleOf(element).getPropertyValue('width')).toBe('10px');
   });
 
@@ -187,7 +188,7 @@ describe('_setReactiveStyling', () => {
     const names = signal<string | null>('one two');
     const tone = signal<string | null>('red');
     const classes: _RenderStyling = { name: 'class', string: () => names(), setter: _setReactiveStyling };
-    const styles: _RenderStyling = { name: 'style', keys: ['color'], values: [() => tone()], setter: _setReactiveStyling };
+    const styles: _RenderStyling = { name: 'style', properties: _STYLE_PROPERTIES, keys: ['color'], values: [() => tone()], setter: _setReactiveStyling };
     // The scope of the children of an element applying structural directives, which the runtime creates, merging the sources
     enableStylingMerge();
     const scope = _scope(null, EMPTY_LAYOUT);
@@ -213,7 +214,7 @@ describe('_setReactiveStyling', () => {
 
   it('keeps null for a single value undefined, so that the next run compares with it', async () => {
     const width = signal<number | undefined>(undefined);
-    const styling = stylingOf({ name: 'style', keys: ['width'], values: [() => width()], units: ['px'] });
+    const styling = stylingOf({ name: 'style', properties: _STYLE_PROPERTIES, keys: ['width'], values: [() => width()], units: ['px'] });
     const scope = scopeOf(styling);
     const element = document.createElement('div');
     _setReactiveStyling(scope, element, styling);
@@ -225,7 +226,7 @@ describe('_setReactiveStyling', () => {
   });
 
   it('runs again when a variable it reads changes', () => {
-    const styling = { ...stylingOf({ name: 'style', parse: parseStyleDeclarations, string: (context: _Context) => `color: ${String(context[HEADER])}` }), reads: [0] };
+    const styling = { ...stylingOf({ name: 'style', properties: _STYLE_PROPERTIES, parse: parseStyleDeclarations, string: (context: _Context) => `color: ${String(context[HEADER])}` }), reads: [0] };
     const scope = scopeOf(styling);
     scope[HEADER] = 'red';
     const element = document.createElement('div');
@@ -358,7 +359,7 @@ describe('_prepareStyling', () => {
 describe('merging the template, the directives and the component', () => {
   it('lets the template win over the directives over the component, and gives back the value below when a level has no opinion', async () => {
     const width = signal<number | null>(30);
-    const styling = stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => 'gap: 4px', keys: ['width'], values: [() => width()], units: ['px'] });
+    const styling = stylingOf({ name: 'style', properties: _STYLE_PROPERTIES, parse: parseStyleDeclarations, string: () => 'gap: 4px', keys: ['width'], values: [() => width()], units: ['px'] });
     const scope = scopeOf(styling);
     const element = document.createElement('div');
     createStylingState(element, 'style');
@@ -463,7 +464,7 @@ describe('a state only for the keys two sources share', () => {
   });
 
   it('writes the properties of the template and of a directive directly while they differ, the directive removing only its own', () => {
-    const { element, directive } = renderWith(stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => 'gap: 4px' }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
+    const { element, directive } = renderWith(stylingOf({ name: 'style', properties: _STYLE_PROPERTIES, parse: parseStyleDeclarations, string: () => 'gap: 4px' }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
     expect([styleOf(element).getPropertyValue('gap'), styleOf(element).getPropertyValue('width')]).toEqual(['4px', '20px']);
     expect(_hasStylingState(element, 'style')).toBe(false);
 
@@ -498,7 +499,7 @@ describe('a state only for the keys two sources share', () => {
 
   it('creates the state when a directive gets a property the template has an opinion on, the template winning, the directive coming back without it', async () => {
     const width = signal<string | null>(null);
-    const { element } = renderWith(stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => width() }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
+    const { element } = renderWith(stylingOf({ name: 'style', properties: _STYLE_PROPERTIES, parse: parseStyleDeclarations, string: () => width() }), directiveOf({ width: 'style.width.px' }, { width: 20 }));
     expect(styleOf(element).getPropertyValue('width')).toBe('20px');
 
     width.set('width: 30px');
@@ -553,7 +554,7 @@ describe('a state only for the keys two sources share', () => {
     const width = signal<string | undefined>(undefined);
     const structural = document.createElement('div');
     _prepareStyling(structural, elementOf({ styling: 3, structuralDirectives: [{ selector: 'visible' }] }), PREPARE_CONTEXT);
-    const style: _RenderStyling = { name: 'style', parse: parseStyleDeclarations, string: () => width(), setter: _setReactiveStyling };
+    const style: _RenderStyling = { name: 'style', properties: _STYLE_PROPERTIES, parse: parseStyleDeclarations, string: () => width(), setter: _setReactiveStyling };
     _setReactiveStyling(_scope(null, EMPTY_LAYOUT), structural, style);
     expect(getElementSources(structural)!.style).toBe(style);
     width.set('width: 1px');
@@ -595,7 +596,7 @@ describe('the strings the slots keep', () => {
     expect((second[HEADER + 2] as Element).className).toBe('xd-grid-cell xd-grid-align-end');
 
     // The strings of a binding keeping more values, the other values kept as they are
-    const both = stylingOf({ name: 'style', parse: parseStyleDeclarations, string: () => ['top', '1px'].join(': '), keys: ['width'], values: [() => 2], units: ['px'] });
+    const both = stylingOf({ name: 'style', properties: _STYLE_PROPERTIES, parse: parseStyleDeclarations, string: () => ['top', '1px'].join(': '), keys: ['width'], values: [() => 2], units: ['px'] });
     const scope = scopeOf(both);
     _setReactiveStyling(scope, document.createElement('div'), both);
     expect(scope[HEADER + 3]).toEqual(['top: 1px', 2]);

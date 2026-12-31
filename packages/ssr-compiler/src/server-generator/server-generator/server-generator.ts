@@ -26,7 +26,7 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../utils/server-code/serve
  * The runtime helpers the code rendering on the server calls, imported by the module of every template.
  */
 const RUNTIME_IMPORTS: readonly string[] = [
-  'import { _checkLinkUrl, _checkMediaUrl, _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _templateRef } from \'@xaendar/core\';',
+  'import { _checkLinkUrl, _checkMediaUrl, _checkUrl, _declare, _forItems, _iterationVariables, _parseStyle, _read, _scope, _set, _setAttribute, _setAttributeInput, _setExpressionAttribute, _setExpressionExposedInput, _setExpressionInput, _setExpressionProperty, _setExpressionStyling, _setExposedInput, _setInput, _setProperty, _setStyling, _STYLE_PROPERTIES, _templateRef } from \'@xaendar/core\';',
   'import { _escapeRawText, _escapeText, _ssrAttribute, _ssrAwait, _ssrClientComponent, _ssrComponent, _ssrEnterLightDom, _ssrForeignElement, _ssrHydrate, _ssrIsland, _ssrItemMarker, _ssrLeaveLightDom, _ssrRenderTemplate, _ssrRenderTemplateRef, _ssrStartTag, _ssrStructural, _ssrTokens, _ssrTry } from \'@xaendar/ssr\';'
 ];
 

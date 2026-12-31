@@ -5,7 +5,8 @@ import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { resolveHostDirectives } from '../host-directive-hooks/host-directive-hooks.util';
 import { prepareWaitingElement } from '../host-merge/host-merge.util';
 import { hostKeys, hostString } from '../styling-opinions/styling-opinions.util';
-import { applyDirectStyling, createStylingState, removeStylingSource, setHostStyling, sharesNewKey } from '../styling-state/styling-state.util';
+import { _STYLE_PROPERTIES } from '../style-properties/style-properties.util';
+import { applyDirectStyling, createStylingState, enableStyleProperties, removeStylingSource, setHostStyling, sharesNewKey } from '../styling-state/styling-state.util';
 
 /**
  * The flags of the host attributes of `class` and `style` each class declares, computed once per class.
@@ -19,6 +20,7 @@ const stylingFlags = new WeakMap<object, number>();
  * @param run - The run, not run yet.
  */
 export function registerHostStyling(run: HostStylingRun): void {
+  enableStyleProperties(_STYLE_PROPERTIES);
   prepareWaitingElement(run.element);
   addHostRun(run);
 }

@@ -125,10 +125,19 @@ describe('generateServerElement', () => {
       '      keys: [\'width\'],',
       '      values: [div0$style_width],',
       '      units: [\'px\'],',
+      '      properties: _STYLE_PROPERTIES,',
       '      setter: _setExpressionStyling',
       '    }'
     ].join('\n'));
-    expect(constants[0]).toContain('{ name: \'style\', keys: [\'--accent\'], values: [div0$style___accent], setter: _setExpressionStyling }');
+    expect(constants[0]).toContain([
+      '            {',
+      '              name: \'style\',',
+      '              keys: [\'--accent\'],',
+      '              values: [div0$style___accent],',
+      '              properties: _STYLE_PROPERTIES,',
+      '              setter: _setExpressionStyling',
+      '            }'
+    ].join('\n'));
   });
 
   it.each(['class', 'part'])('writes a %s bound to an expression through _ssrTokens, which reads its value as the client does, before the other attributes', name => {

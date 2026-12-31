@@ -102,8 +102,9 @@ export function toTokensText(text: string): string | undefined {
 /**
  * Writes the members of the descriptor of the `class`, of the `style` or of the `part` of an element (see
  * `_RenderStyling` of the runtime), without its setter: its string, static, parsed here (`text`, `statics`), or an
- * expression (`string`, with `parse: _parseStyle`, the parser of the declarations, for `style`), and the keys it binds one by one (`keys`, `values`, `units`). The expressions are functions of
- * the module, named after the attribute (`div0$class`, `div0$class_active`, `div0$style_width`), which `declare`
+ * expression (`string`, with `parse: _parseStyle`, the parser of the declarations, for `style`), and the keys it binds
+ * one by one (`keys`, `values`, `units`), with what writes the properties of `style` (`properties: _STYLE_PROPERTIES`).
+ * The expressions are functions of the module, named after the attribute (`div0$class`, `div0$class_active`, `div0$style_width`), which `declare`
  * writes.
  *
  * @param attribute - The attribute.
@@ -138,7 +139,16 @@ export function describeStyling(attribute: StylingAttributeName, string: Attribu
     }
   }
 
-  return members.length > 1 ? members : undefined;
+  if (members.length === 1) {
+    return undefined;
+  }
+
+  // What writes the properties comes with the templates writing a style alone
+  if (attribute === 'style') {
+    members.push('properties: _STYLE_PROPERTIES');
+  }
+
+  return members;
 }
 
 /**

@@ -55,6 +55,7 @@ export { _observeRows, _rowsObserver } from './rows-observer/rows-observer.util'
 export { sanitizeResourceUrl, sanitizeUrl } from './sanitize-url/sanitize-url.util';
 export * from './select-branch/select-branch.util';
 export * from './state-serialization/state-serialization.util';
+export { _STYLE_PROPERTIES } from './style-properties/style-properties.util';
 export { _createStylingState, _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling } from './styling-binding/styling-binding.util';
 export { _hasStylingState } from './styling-state/styling-state.util';
 export * from './switch/switch.util';

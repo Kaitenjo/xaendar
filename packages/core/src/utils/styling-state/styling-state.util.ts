@@ -1,8 +1,8 @@
-import { stylePriority, styleValue } from '@xaendar/internals';
 import { inlineStyleOf, membersOf } from '@xaendar/internals/dom';
 import type { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { ElementSources } from '../../types/element-sources.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
+import type { StyleProperties } from '../../types/styling/style-properties.type';
 import type { StylingAttribute } from '../../types/styling/styling-attribute.type';
 import type { StylingOpinions } from '../../types/styling/styling-opinions.type';
 import type { StylingSlot } from '../../types/styling/styling-slot.type';
@@ -11,7 +11,6 @@ import type { StylingViews } from '../../types/styling/styling-views.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
 import { ensureElementSources, getElementSources } from '../element-sources/element-sources.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
-import { SERVER } from '../server-flag/server-flag.util';
 import { entrySize, findEntry, insertEntry, removeEntry, tierOf } from '../source-rank/source-rank.util';
 import { staleKeys } from '../stale-keys/stale-keys.util';
 import { hostKeys, hostString, templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
@@ -28,9 +27,23 @@ const TOKEN_SEPARATOR = /[\t\n\f\r ]+/;
 const OPEN_IN_TEXT = /[;"'([{\\]|\/\*/;
 
 /**
- * The longhands each property bound so far writes, by its name (see {@link longhandsOf}).
+ * What writes the properties of `style` (see {@link enableStyleProperties}), `undefined` until then.
  */
-const longhands = new Map<string, readonly string[]>();
+let properties: StyleProperties | undefined;
+
+/**
+ * Installs what writes the properties of `style`: called by what writes one, before it does. The bindings of the
+ * templates carry it (see `_RenderStyling.properties`), and the host attributes and the removal of what the server wrote
+ * give it.
+ *
+ * N.B. Deliberate, for the size of the bundles: an application writing only classes and parts links nothing of `style`.
+ * Do not reference it from here.
+ *
+ * @param installed - What writes them.
+ */
+export function enableStyleProperties(installed: StyleProperties): void {
+  properties = installed;
+}
 
 /**
  * Gives the state merging the sources of an attribute of an element, if two of them had an opinion on the same key.
@@ -265,7 +278,7 @@ export function removeStylingSource(element: Element, attribute: StylingAttribut
  * opinions the source had to the ones it has, the keys bound one by one winning over the string. A key the source no
  * longer has an opinion on is removed only when it was present by its opinion, so that a key written by other code
  * stays. Each key is written only when the element does not hold its value already, as an element adopted from the HTML
- * of the server does. A shorthand and its longhands end as a new element has them (see {@link settleShorthands}).
+ * of the server does. A shorthand and its longhands end as a new element has them (see `StyleProperties.settle`).
  *
  * @param element - The element.
  * @param attribute - The attribute.
@@ -290,7 +303,7 @@ export function applyDirectStyling(element: Element, attribute: StylingAttribute
   });
 
   if (changed && count > 1) {
-    settleShorthands(element, changed, [string, keys], key => resolveOpinion(keys, string, key));
+    properties!.settle(element, changed, [string, keys], key => resolveOpinion(keys, string, key));
   }
 }
 
@@ -347,7 +360,7 @@ export function writeStylingAttribute(element: Element, attribute: StylingAttrib
 
     // Set alone, a value goes over the ones with `!important` too, which win in a text
     if (text.includes('!') || separate.some(item => item.includes('!'))) {
-      settleShorthands(element, separate.filter((_, i) => i % 2 === 0), lists, key => resolveOpinion(keys, string, key));
+      properties!.settle(element, separate.filter((_, i) => i % 2 === 0), lists, key => resolveOpinion(keys, string, key));
     }
   }
 }
@@ -378,19 +391,6 @@ export function writeStylingText(element: Element, attribute: StylingAttribute, 
 export function resolveOpinion(keys: StylingOpinions | null, string: StylingOpinions | null, key: string): string | boolean | undefined {
   const value = findOpinion(keys, key);
   return value === undefined ? findOpinion(string, key) : value;
-}
-
-/**
- * Gives what `staleKeys` holds for a key of `class`, of `style` or of `part`: a shorthand by the longhands it writes, as
- * the inline style of an element lists them.
- *
- * @param attribute - The attribute.
- * @param key - The key.
- * @returns The names, after the attribute.
- */
-export function staleNames(attribute: StylingAttribute, key: string): string[] {
-  const names = attribute === 'style' ? longhandsOf(key) : [];
-  return (names.length ? names : [key]).map(name => `${attribute} ${name}`);
 }
 
 /**
@@ -473,7 +473,7 @@ function addedKeys(previousKeys: StylingOpinions | null, previousString: Styling
  */
 function sharesAnyKey(attribute: StylingAttribute, keys: readonly string[], opinions: StylingOpinions | null, string: StylingOpinions | null): boolean {
   for (let i = 0; i < keys.length; i++) {
-    if (resolveOpinion(opinions, string, keys[i]) !== undefined || attribute === 'style' && (overlapsAny(keys[i], opinions, 2) || overlapsAny(keys[i], string, 2))) {
+    if (resolveOpinion(opinions, string, keys[i]) !== undefined || attribute === 'style' && (properties!.overlaps(keys[i], opinions) || properties!.overlaps(keys[i], string))) {
       return true;
     }
   }
@@ -513,7 +513,7 @@ function applyChange(element: Element, attribute: StylingAttribute, state: Styli
   if (attribute === 'style') {
     views[position + 1] = keys;
     views[position + 2] = string;
-    settleShorthands(element, changed, weakestFirst(views), key => resolveViews(views, position, keys, string, key));
+    properties!.settle(element, changed, weakestFirst(views), key => resolveViews(views, position, keys, string, key));
   }
 }
 
@@ -544,117 +544,6 @@ function weakestFirst(views: StylingViews): Array<StylingOpinions | null> {
   }
 
   return lists;
-}
-
-/**
- * Writes again the properties that a change of others of the same element wrote over or removed: a shorthand writes all
- * of its longhands (`margin` the four sides), and removing a longhand takes its side from the shorthand. The style is
- * then the one of a new element, where the properties are written from the weakest opinion to the strongest, those with
- * `!important` over all the others, as CSS reads them in a text (`margin: 1px !important; margin-top: 5px`).
- *
- * On the server, which knows no longhand and applies the template first, though the strongest, each property is moved
- * after the weaker ones: the browser reads the text of the declarations in order.
- *
- * @param element - The element.
- * @param changed - The properties written or removed.
- * @param lists - The opinions of the sources, from the weakest.
- * @param resolve - Gives the value of a property by the opinions of all of them.
- */
-function settleShorthands(element: Element, changed: readonly string[], lists: ReadonlyArray<StylingOpinions | null>, resolve: (key: string) => string | boolean | undefined): void {
-  // What the properties read next must be written over: the ones removed, then the weaker ones written so far
-  const written = changed.filter(key => resolve(key) === undefined);
-  const keys = new Array<string>();
-  const important = new Array<string>();
-  for (let i = 0; i < lists.length; i++) {
-    const list = lists[i];
-    for (let j = 0; list && j < list.length; j += 2) {
-      const key = list[j] as string;
-      (isImportant(list[j + 1]) && isImportant(resolve(key)) ? important : keys).push(key);
-    }
-  }
-
-  for (const key of keys.concat(important)) {
-    if (overlapsAny(key, written, 1)) {
-      if (!knowsLonghands()) {
-        inlineStyleOf(element).removeProperty(key);
-      }
-
-      writeKey(element, 'style', key, resolve(key), false);
-      written.push(key);
-    } else if (changed.includes(key)) {
-      written.push(key);
-    }
-  }
-}
-
-/**
- * Tells whether the value of a property ends with `!important`.
- *
- * @param value - The value, `undefined` or `false` for none.
- * @returns `true` when it does.
- */
-function isImportant(value: string | boolean | undefined): boolean {
-  return typeof value === 'string' && stylePriority(value) !== '';
-}
-
-/**
- * Tells whether the runtime can ask the DOM what a property writes (see {@link longhandsOf}): the one of the server
- * cannot tell.
- *
- * @returns `true` in a browser.
- */
-function knowsLonghands(): boolean {
-  return !SERVER || typeof document !== 'undefined';
-}
-
-/**
- * Tells whether a property writes a longhand that another one of a list writes too.
- *
- * @param key - The property.
- * @param list - The list, holding the other properties.
- * @param step - The distance between two properties of the list: 2 when their values follow them, as in the opinions.
- * @returns `true` when it does: a property does not overlap itself.
- */
-function overlapsAny(key: string, list: ReadonlyArray<string | boolean> | null, step: number): boolean {
-  const names = longhandsOf(key);
-  if (list && names.length) {
-    for (let i = 0; i < list.length; i += step) {
-      if (list[i] !== key && longhandsOf(list[i] as string).some(name => names.includes(name))) {
-        return true;
-      }
-    }
-  }
-
-  return false;
-}
-
-/**
- * Gives the longhands a property writes, as the browser expands it: the four sides for `margin`, itself for
- * `margin-top`. On the server, where nothing tells them, every property gives the same one, since any two may share it.
- *
- * @param key - The property.
- * @returns The names of the longhands: none for a custom property, which no other one writes and whose names, any
- *   number of them, are not kept, nor for a name the browser does not know.
- */
-function longhandsOf(key: string): readonly string[] {
-  if (key.startsWith('--')) {
-    return [];
-  }
-
-  if (!knowsLonghands()) {
-    return [''];
-  }
-
-  let names = longhands.get(key);
-  if (!names) {
-    const { style } = document.createElement('i');
-    // The one value every property takes
-    style.setProperty(key, 'inherit');
-    names = Array.from(style);
-    longhands.set(key, names);
-  }
-
-  return names;
 }
 
 /**
@@ -749,20 +638,13 @@ function isPresent(value: string | boolean | undefined): boolean {
  * @param written - Whether the key was present by the opinion of the runtime.
  */
 function writeKey(element: Element, attribute: StylingAttribute, key: string, value: string | boolean | undefined, written: boolean): void {
-  const stale = HYDRATION && isPresent(value) && staleKeys.get(element);
-  if (stale) {
-    staleNames(attribute, key).forEach(name => stale.delete(name));
+  if (attribute === 'style') {
+    properties!.write(element, key, value);
+    return;
   }
 
-  if (attribute === 'class') {
-    const { classList } = membersOf(element);
-    if (value === true) {
-      classList.contains(key) || classList.add(key);
-    } else if ((value === false || written) && classList.contains(key)) {
-      classList.remove(key);
-    }
-
-    return;
+  if (HYDRATION && isPresent(value)) {
+    staleKeys.get(element)?.delete(`${attribute} ${key}`);
   }
 
   if (attribute === 'part') {
@@ -770,16 +652,11 @@ function writeKey(element: Element, attribute: StylingAttribute, key: string, va
     return;
   }
 
-  const style = inlineStyleOf(element);
-  if (typeof value === 'string') {
-    const text = styleValue(value);
-    const priority = stylePriority(value);
-    if (style.getPropertyValue(key) !== text || style.getPropertyPriority(key) !== priority) {
-      style.setProperty(key, text, priority);
-    }
-  } else {
-    // Removed without reading it first: only a key with a value before the change comes here without one
-    style.removeProperty(key);
+  const { classList } = membersOf(element);
+  if (value === true) {
+    classList.contains(key) || classList.add(key);
+  } else if ((value === false || written) && classList.contains(key)) {
+    classList.remove(key);
   }
 }
 

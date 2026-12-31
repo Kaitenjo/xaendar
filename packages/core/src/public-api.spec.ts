@@ -319,4 +319,12 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports), STYLING_MERGE_CODE)).toEqual([]);
     expect(found(await bundle(exports.concat('_renderBoundElement', '_parseStyle')), STYLING_MERGE_CODE)).toEqual(STYLING_MERGE_CODE);
   });
+
+  it('leaves what writes the properties of a style out of an application writing only classes and parts, rendered on the server or not', async () => {
+    const code = ['function settleProperties', 'function longhandsOf', 'function stylePriority', 'function styleValue'];
+    const exports = ['CustomElement', 'WebComponent', '_renderPlainElement', '_renderBoundElement', '_scope', '_setStyling', '_setExpressionStyling', '_setReactiveStyling'];
+    expect(found(await bundle(exports), code)).toEqual([]);
+    expect(found(await bundle(exports, true), code)).toEqual([]);
+    expect(found(await bundle(exports.concat('_STYLE_PROPERTIES')), code)).toEqual(code);
+  });
 });

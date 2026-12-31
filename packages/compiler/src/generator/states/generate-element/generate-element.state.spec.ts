@@ -146,9 +146,18 @@ describe('generateElement', () => {
       'const a0$element = {',
       '  tagName: \'a\',',
       '  statics: [\'part\', \'tab\', \'title\', \'x\'],',
-      '  attributes: [{ name: \'style\', text: \'width: 1px\', statics: [\'width\', \'1px\'], setter: _setStyling }]',
+      '  attributes: [',
+      '    {',
+      '      name: \'style\',',
+      '      text: \'width: 1px\',',
+      '      statics: [\'width\', \'1px\'],',
+      '      properties: _STYLE_PROPERTIES,',
+      '      setter: _setStyling',
+      '    }',
+      '  ]',
       '};'
     ].join('\n'));
+    expect((await run('<p class="" title="t"></p>')).constants).toEqual(['const p0$element = { tagName: \'p\', statics: [\'title\', \'t\'] };']);
     // A branch writing the class, or an element applying structural directives, merges it with the other sources
     expect((await run('<p class="a" title="t" @if (on()) { class.b="{ on() }" }></p>')).constants.at(-1)).toContain('  statics: [\'title\', \'t\'],\n  attributes: [{ name: \'class\', text: \'a\', statics: [\'a\', true], setter: _setStyling }],');
     expect((await run('<p class="a" title="t" *show></p>')).constants.join('\n')).toContain('statics: [\'title\', \'t\']');
@@ -700,6 +709,7 @@ describe('generateElement', () => {
       '  keys: [\'width\', \'--accent\'],',
       '  values: [div0$style_width, div0$style___accent],',
       '  units: [\'px\', \'\'],',
+      '  properties: _STYLE_PROPERTIES,',
       '  setter: _setReactiveStyling,',
       '  update: _setExpressionStyling,',
       '  effect: 0,',
@@ -717,6 +727,7 @@ describe('generateElement', () => {
       '          keys: [\'top\'],',
       '          values: [div0$style_top],',
       '          units: [\'%\'],',
+      '          properties: _STYLE_PROPERTIES,',
       '          setter: _setExpressionStyling,',
       '          unbind: _removeStyling',
       '        }',
