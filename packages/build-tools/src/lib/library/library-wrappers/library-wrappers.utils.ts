@@ -2,12 +2,12 @@ import { toPascalCase } from '@xaendar/common';
 import { toModelChangeEvent } from '@xaendar/internals';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import type { CustomElementsManifestField } from '../../types/custom-elements-manifest/custom-elements-manifest-field.type';
 import type { CustomElementsManifest } from '../../types/custom-elements-manifest/custom-elements-manifest.type';
 import type { ElementWrapperInput } from '../../types/element-wrapper-input.type';
 import type { ElementWrapper } from '../../types/element-wrapper.type';
 import type { FormField } from '../../types/form-field.type';
 import type { GeneratedModule } from '../../types/generated-module.type';
+import type { InputTypes } from '../../types/input-types.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
@@ -68,16 +68,16 @@ export type EventOf<Element, Name extends string> = Name extends keyof ElementEv
 
 /**
  * Collects what the wrappers of the elements of a library are written from: the inputs and the events of the metadata,
- * with their JSDoc and the types of their values from the Custom Elements Manifest.
+ * with their JSDoc from the Custom Elements Manifest.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param elements - The elements of the library.
  * @param manifest - Its Custom Elements Manifest.
  * @param formFields - The elements the browser takes for fields of a form, by tag (see `collectFormFields`).
- * @param nullInputs - The inputs taking the `null` of a form (see `collectNullInputs`).
+ * @param types - What the types of their inputs accept (see `collectInputTypes`).
  * @returns The wrappers, in the order of the elements.
  */
-export function collectElementWrappers(analysis: LibraryAnalysis, elements: readonly LibraryElement[], manifest: CustomElementsManifest, formFields: ReadonlyMap<string, FormField>, nullInputs: ReadonlySet<string>): ElementWrapper[] {
+export function collectElementWrappers(analysis: LibraryAnalysis, elements: readonly LibraryElement[], manifest: CustomElementsManifest, formFields: ReadonlyMap<string, FormField>, { booleans, nulls }: InputTypes): ElementWrapper[] {
   const declarations = new Map(manifest.modules.flatMap(module => module.declarations).map(declaration => [declaration.tagName, declaration]));
   const names = new Set<string>();
   return elements.map(({ selector, module, className, exportName, local, type }) => {
@@ -91,7 +91,7 @@ export function collectElementWrappers(analysis: LibraryAnalysis, elements: read
       const change = toModelChangeEvent(key);
       const isModel = events.has(change);
       isModel && changes.add(change);
-      return { name: field.name, doc: toDocText(field), required, boolean: isBoolean(field), ...(isModel && { change }) };
+      return { name: field.name, doc: toDocText(field), required, boolean: booleans.has(`${selector}.${field.name}`), ...(isModel && { change }) };
     });
     // A tag may hold characters an identifier refuses, and two may differ only by a hyphen
     const pascal = toPascalCase(selector).replace(/[^\p{ID_Continue}]/gu, '');
@@ -110,21 +110,10 @@ export function collectElementWrappers(analysis: LibraryAnalysis, elements: read
       doc: toDocText(declaration),
       inputs,
       events: (declaration.events ?? []).filter(({ name }) => !changes.has(name)).map(event => ({ name: event.name, doc: toDocText(event) })),
-      ...readForm(selector, inputs, nullInputs),
+      ...readForm(selector, inputs, nulls),
       ...(formFields.has(selector) && { formAttributes: formFields.get(selector)!.attributes })
     };
   });
-}
-
-/**
- * Tells whether an input holds a boolean, or none.
- *
- * @param field - The input, in the Custom Elements Manifest.
- * @returns `true` when it does.
- */
-function isBoolean({ type }: CustomElementsManifestField): boolean {
-  const members = type?.text.split(' | ').filter(member => member !== 'null' && member !== 'undefined');
-  return members?.length === 1 && members[0] === 'boolean';
 }
 
 /**

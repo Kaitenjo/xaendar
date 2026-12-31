@@ -63,7 +63,7 @@ vi.mock('../library-element-types/library-element-types.utils', () => ({
 
 vi.mock('../library-form-fields/library-form-fields.utils', () => ({
   collectFormFields: vi.fn(() => new Map([['ui-field', { attributes: ['name'], members: [] }]])),
-  collectNullInputs: vi.fn(() => new Set(['ui-field.value']))
+  collectInputTypes: vi.fn(() => ({ booleans: new Set(), nulls: new Set(['ui-field.value']) }))
 }));
 
 vi.mock('../library-package/library-package.utils', () => ({
@@ -99,7 +99,7 @@ import { createExternalMatcher, createLibraryBuildConfig } from '../library-buil
 import { createCustomElementsManifest } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
-import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
+import { collectFormFields, collectInputTypes } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
 import { copyLibraryTexts } from '../library-texts/library-texts.utils';
@@ -373,9 +373,9 @@ describe('buildLibrary()', () => {
     vi.mocked(collectElementWrappers).mockReturnValueOnce([]);
 
     await buildLibrary({ ...options, wrappers: ['vue'] });
-    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest, new Map([['ui-field', { attributes: ['name'], members: [] }]]), new Set(['ui-field.value']));
+    expect(collectElementWrappers).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, manifest, new Map([['ui-field', { attributes: ['name'], members: [] }]]), { booleans: new Set(), nulls: new Set(['ui-field.value']) });
     expect(collectFormFields).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
-    expect(collectNullInputs).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
+    expect(collectInputTypes).toHaveBeenCalledExactlyOnceWith(ANALYSIS, elements, PROGRAM);
     expect(writeLibraryWrappers).toHaveBeenCalledExactlyOnceWith(OUT_DIR, [], ['vue']);
     expect(addWrappersToPackageJson).toHaveBeenCalledExactlyOnceWith(vi.mocked(createLibraryPackageJson).mock.results.at(-1)!.value, [], ['vue']);
     // They load the signals

@@ -39,11 +39,12 @@ const FIELD: ElementWrapper = { name: 'UiField', selector: 'ui-field', module: '
 const DIVIDER: ElementWrapper = { name: 'UiDivider', selector: 'ui-divider', module: 'divider', exportName: 'Divider', type: '_Element', doc: '', inputs: [], events: [] };
 
 describe('createVueComponent()', () => {
-  it('writes the component with the props of the inputs, a boolean not given left to the element', () => {
+  it('writes the component with the props of the inputs, the booleans among them true when named without a value', () => {
     const { js } = createVueComponent(CARD);
 
     expect(js).toContain('import \'#xaendar-elements/ui-card\';\nimport { wrapElement } from \'./runtime.js\';\n');
-    expect(js).toContain('export const UiCard = /* @__PURE__ */ wrapElement(\'UiCard\', \'ui-card\', { heading: { required: true }, closable: { type: Boolean, default: undefined }, open: { type: Boolean, required: true }, "aria-label": null }, {}, ["closed"]);');
+    expect(VUE_RUNTIME.js).toContain('return value === \'\' && inputs[input]?.bare ? true : value;');
+    expect(js).toContain('export const UiCard = /* @__PURE__ */ wrapElement(\'UiCard\', \'ui-card\', { heading: { required: true }, closable: { bare: true }, open: { bare: true, required: true }, "aria-label": null }, {}, ["closed"]);');
   });
 
   it('types the props and the events of the component', () => {

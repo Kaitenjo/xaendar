@@ -9,7 +9,8 @@ export type ElementWrapperInput = ElementWrapperEvent & {
    */
   readonly required: boolean;
   /**
-   * Whether it holds a boolean, which a template may give by its name alone (`<ui-card closable>`).
+   * Whether it takes `true` and no empty text, alone or in a union (`boolean | 'mixed'`): a template may give it by its
+   * name alone (`<ui-card closable>`), which the frameworks read as an empty text.
    */
   readonly boolean: boolean;
   /**

@@ -8,7 +8,7 @@ import type { LibraryElement } from '../../types/library-element.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { collectLibraryElements } from '../library-element-types/library-element-types.utils';
-import { collectFormFields, collectNullInputs } from './library-form-fields.utils';
+import { collectFormFields, collectInputTypes } from './library-form-fields.utils';
 
 // Each case checks the types of a project of its own, slow on a loaded machine
 vi.setConfig({ testTimeout: 60000 });
@@ -104,7 +104,7 @@ describe('collectFormFields()', () => {
   });
 });
 
-describe('collectNullInputs()', () => {
+describe('collectInputTypes()', () => {
   /**
    * Writes the class of an element with a model `value`.
    *
@@ -125,15 +125,33 @@ describe('collectNullInputs()', () => {
     ['string | undefined', false],
     ['Map<string, string | null | undefined>', false]
   ])('tells whether a model of type %s takes null', async (type, takesNull) => {
-    expect(Array.from(collectNullInputs(...await readLibrary({ 'ui-field': withValue(type) })))).toEqual(takesNull ? ['ui-field.value'] : []);
+    expect(Array.from(collectInputTypes(...await readLibrary({ 'ui-field': withValue(type) })).nulls)).toEqual(takesNull ? ['ui-field.value'] : []);
   });
 
-  it('reads the inputs a form may bind only, the one of a host directive by the name it is exposed with', async () => {
+  it.each([
+    ['boolean', true],
+    ['boolean | \'mixed\'', true],
+    ['boolean | null | undefined', true],
+    ['Flag', true],
+    ['number | Flag', true],
+    ['boolean | string', false],
+    ['boolean | \'\'', false],
+    ['string', false],
+    ['false', false],
+    ['any', false],
+    ['unknown', false]
+  ])('tells whether an input of type %s may be given by its name alone', async (type, isBoolean) => {
+    expect(Array.from(collectInputTypes(...await readLibrary({ 'ui-field': `type Flag = boolean | null;\n${withValue(type)}` })).booleans)).toEqual(isBoolean ? ['ui-field.value'] : []);
+  });
+
+  it('reads the input of a host directive by the name it is exposed with', async () => {
     const library = await readLibrary({
       'ui-exposed': '@Directive({ selector: \'uiField\' }) export class Field extends CustomDirective { @Model() accessor text!: ModelSignal<Date | null>; @Model() accessor value!: ModelSignal<string | null>; }\n@WebComponent({ selector: \'ui-exposed\', templateUrl: \'./element.html\', hostDirectives: [{ directive: Field, properties: [{ name: \'text\', alias: \'checked\' }, { name: \'value\', alias: \'other\' }] }] }) export class Element extends CustomElement {}',
       'ui-inputs': '@WebComponent({ selector: \'ui-inputs\', templateUrl: \'./element.html\' }) export class Element extends CustomElement { @Property() accessor label!: InputSignal<string | null>; @Property() accessor value: any; @Model() accessor checked!: ModelSignal<boolean>; }'
     });
 
-    expect(Array.from(collectNullInputs(...library))).toEqual(['ui-exposed.checked']);
+    const { booleans, nulls } = collectInputTypes(...library);
+    expect(Array.from(nulls).sort()).toEqual(['ui-exposed.checked', 'ui-exposed.other', 'ui-inputs.label']);
+    expect(Array.from(booleans)).toEqual(['ui-inputs.checked']);
   });
 });

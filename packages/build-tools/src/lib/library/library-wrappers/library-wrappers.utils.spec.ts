@@ -14,7 +14,7 @@ import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers 
 /**
  * What a case declares of an element: its inputs, `required` or not, its models and its events by the name of the
  * metadata, its description in the Custom Elements Manifest, the attributes it takes as a field of a form and the inputs
- * taking `null`.
+ * taking `null` or a boolean.
  */
 type Fixture = {
   readonly selector: string;
@@ -23,6 +23,7 @@ type Fixture = {
   readonly declaration?: Partial<CustomElementsManifestDeclaration>;
   readonly formField?: readonly FormAttribute[];
   readonly nullInputs?: readonly string[];
+  readonly booleans?: readonly string[];
 };
 
 /**
@@ -45,7 +46,10 @@ function collect(...fixtures: readonly Fixture[]): ElementWrapper[] {
     declarations: [{ kind: 'class' as const, customElement: true as const, tagName: selector, name: 'Card', ...declaration }],
     exports: []
   }));
-  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules }, new Map(fixtures.flatMap(({ selector, formField }) => formField ? [[selector, { attributes: formField, members: formField }]] : [])), new Set(fixtures.flatMap(({ selector, nullInputs = [] }) => nullInputs.map(name => `${selector}.${name}`))));
+  return collectElementWrappers(analysis, elements, { schemaVersion: '2.1.0', modules }, new Map(fixtures.flatMap(({ selector, formField }) => formField ? [[selector, { attributes: formField, members: formField }]] : [])), {
+    booleans: new Set(fixtures.flatMap(({ selector, booleans = [] }) => booleans.map(name => `${selector}.${name}`))),
+    nulls: new Set(fixtures.flatMap(({ selector, nullInputs = [] }) => nullInputs.map(name => `${selector}.${name}`)))
+  });
 }
 
 describe('collectElementWrappers()', () => {
@@ -54,6 +58,7 @@ describe('collectElementWrappers()', () => {
       selector: 'ui-card',
       inputs: { heading: true, closable: false, open: false },
       events: ['openChange', 'closed'],
+      booleans: ['closable'],
       declaration: {
         description: 'A card.',
         members: [

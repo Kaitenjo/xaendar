@@ -2,6 +2,7 @@ import { getWebComponentDeclarations, readHostDirectives } from '@xaendar/compil
 import { type ClassLikeDeclaration, type Expression, isClassLike, isPropertyDeclaration, isSetAccessorDeclaration, type Program, type Symbol, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
 import type { FormAttribute } from '../../types/form-attribute.type';
 import type { FormField } from '../../types/form-field.type';
+import type { InputTypes } from '../../types/input-types.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 import { findAccessor, findValueType, toElementSource } from '../library-custom-elements/library-custom-elements.utils';
@@ -55,32 +56,41 @@ export function collectFormFields(analysis: LibraryAnalysis, elements: readonly 
 }
 
 /**
- * Finds the inputs a form may bind (see {@link FORM_MODELS}) whose type takes the `null` it clears them with. The types
- * tell, not their text in the Custom Elements Manifest, where the name of an alias may hide a `null`.
+ * Reads what the types of the inputs of the elements accept, which the wrappers of a framework are written from. The types
+ * tell, not their text in the Custom Elements Manifest, where the name of an alias may hide a `null` or a `boolean`.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param elements - The elements of the library.
  * @param program - The program of the library.
- * @returns The inputs, each one as the tag of its element and its name: `ui-rating.value`.
+ * @returns The inputs accepting each value.
  */
-export function collectNullInputs(analysis: LibraryAnalysis, elements: readonly LibraryElement[], program: Program): ReadonlySet<string> {
+export function collectInputTypes(analysis: LibraryAnalysis, elements: readonly LibraryElement[], program: Program): InputTypes {
   const checker = program.getTypeChecker();
-  const inputs = new Set<string>();
+  const booleans = new Set<string>();
+  const nulls = new Set<string>();
   for (let i = 0; i < elements.length; i++) {
     const { selector, module, className } = elements[i];
     const source = toElementSource(analysis.entries[module], className, analysis.base, program);
     for (const [key, { name: property, declaration, exposed }] of analysis.declarations.get(`${module}#${className}`)!.properties) {
-      // The element holds an input of a host directive under the name it is exposed with
-      const name = exposed ? key : property;
-      const accessor = FORM_MODELS.includes(name) && findAccessor(property, declaration, source);
+      const accessor = findAccessor(property, declaration, source);
       const type = accessor && findValueType(checker.getTypeOfSymbol(accessor), checker, 'InputSignal', 'ModelSignal');
-      if (type && (type.isUnion() ? type.types : [type]).some(({ flags }) => flags & NULL_TYPES)) {
-        inputs.add(`${selector}.${name}`);
+      if (!type) {
+        continue;
+      }
+
+      // The element holds an input of a host directive under the name it is exposed with
+      const input = `${selector}.${exposed ? key : property}`;
+      if ((type.isUnion() ? type.types : [type]).some(({ flags }) => flags & NULL_TYPES)) {
+        nulls.add(input);
+      }
+
+      if (checker.isTypeAssignableTo(checker.getTrueType(), type) && !checker.isTypeAssignableTo(checker.getStringLiteralType(''), type)) {
+        booleans.add(input);
       }
     }
   }
 
-  return inputs;
+  return { booleans, nulls };
 }
 
 /**

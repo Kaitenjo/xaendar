@@ -14,7 +14,7 @@ import { createExternalMatcher, createLibraryBuildConfig } from '../library-buil
 import { createCustomElementsManifest, CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
-import { collectFormFields, collectNullInputs } from '../library-form-fields/library-form-fields.utils';
+import { collectFormFields, collectInputTypes } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
 import { copyLibraryTexts } from '../library-texts/library-texts.utils';
@@ -123,7 +123,7 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
 
   await writeFile(`${outDir}/xaendar-manifest.json`, `${JSON.stringify(tokens ? { ...manifest, tokens: tokens.tokens } : manifest, null, 2)}\n`, 'utf-8');
   const wrappers = library.wrappers?.length && elements && customElements
-    ? collectElementWrappers(analysis, elements, customElements, formFields, collectNullInputs(analysis, elements, program))
+    ? collectElementWrappers(analysis, elements, customElements, formFields, collectInputTypes(analysis, elements, program))
     : undefined;
   if (wrappers) {
     await writeLibraryWrappers(outDir, wrappers, library.wrappers!);

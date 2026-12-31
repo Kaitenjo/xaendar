@@ -22,7 +22,8 @@ const isReactiveArray = value => Array.isArray(value) && isReactive(value);
  * Vue assigns its props: an attribute the server writes makes it wait until the component is mounted. The element is
  * destroyed with the component. A field of a form without an input \`disabled\` takes the attribute only while it is true:
  * any value of it, \`false\` included, disables the element. An input compares its values by identity, so an array changed
- * in place reaches the element as a copy, a new one each time the array changes.
+ * in place reaches the element as a copy, a new one each time the array changes. An input taking a boolean, alone or in a
+ * union, is \`true\` when the tag names it without a value (\`<UiCard closable>\`), which Vue gives as an empty text.
  */
 export function wrapElement(name, tag, inputs, models, events, form, disables) {
   const props = { ...inputs };
@@ -66,7 +67,8 @@ export function wrapElement(name, tag, inputs, models, events, form, disables) {
 
       const read = input => {
         const prop = props[camelize(input)];
-        return input === form && prop === undefined ? props.modelValue : prop;
+        const value = input === form && prop === undefined ? props.modelValue : prop;
+        return value === '' && inputs[input]?.bare ? true : value;
       };
       // The copies of the arrays, by input, created only for the inputs given one, in the scope of the component, which
       // stops them with it: a render has no scope, and in Vue 3.4 the array would keep them, and the element
@@ -149,7 +151,6 @@ export function createVueComponent(wrapper: ElementWrapper): GeneratedModule {
  * @returns The JavaScript.
  */
 function writeComponent({ selector, name, inputs, events, form, formAttributes }: ElementWrapper): string {
-  // A boolean keeps the default of the element when it is not given, which Vue would make false
   const props = inputs.map(input => `${toKey(input.name)}: ${toProp(input.boolean, input.required && input !== form)}`);
   const models = inputs.filter(({ change }) => change !== undefined).map(input => `${toKey(input.name)}: ${JSON.stringify(input.change)}`);
   const disables = !!formAttributes?.includes('disabled');
@@ -166,12 +167,15 @@ function writeComponent({ selector, name, inputs, events, form, formAttributes }
 /**
  * Writes the options of a prop.
  *
- * @param boolean - Whether it holds a boolean.
+ * N.B. Deliberate: a boolean is no `type: Boolean`, which Vue makes `false` when it is not given, in place of the default of
+ * the element, and which refuses the other values of a union: `bare` is an option of `wrapElement`.
+ *
+ * @param boolean - Whether the tag may name it without a value, for `true`.
  * @param required - Whether it must be given.
  * @returns The options, `null` for a prop of any type.
  */
 function toProp(boolean: boolean, required: boolean): string {
-  const options = [...(boolean ? ['type: Boolean'] : []), ...(required ? ['required: true'] : boolean ? ['default: undefined'] : [])];
+  const options = [...(boolean ? ['bare: true'] : []), ...(required ? ['required: true'] : [])];
   return options.length ? toObject(options) : 'null';
 }
 
