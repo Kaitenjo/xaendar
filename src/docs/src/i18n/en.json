@@ -5782,6 +5782,10 @@
           "p3": "The application is built first because its build empties its folder, <code>dist</code> without <code>ssr</code>, the packages of the libraries in it included. <code>xd build --app</code> and <code>xd prerender</code> remove them too: build the libraries after them, or give them an <code>outDir</code> elsewhere.",
           "p4": "A library declares the packages it imports in the <code>dependencies</code> or the <code>peerDependencies</code> of its own <code>package.json</code>: the ones of the project are not enough. The components of a library it does not declare stop the build, which would copy them into its package, and an application using both libraries would define them twice; the code of any other package is copied, with a warning. A package only its types import is a warning too, since whoever installs the library would not find them."
         },
+        "xdGenerateLibrary": {
+          "title": "xd generate library",
+          "p1": "The command creates a workspace in a new folder, for a library that is developed on its own, such as a design system shared by several applications. <code>xd generate library @acme/ui</code> writes in <code>ui</code> a project like the one of <code>xd new</code>, where you try the components, and in <code>ui/libraries/ui</code> the library, set up as <code>xd add library</code> does. <code>xd build --libs</code> builds the library without the project. For a library born inside an application, or for another one in the workspace, use <code>xd add library</code>: inside a workspace <code>xd generate library</code> is an error."
+        },
         "xdAddPwa": {
           "title": "xd add pwa",
           "p1": "The command makes the project installable and usable offline: it writes the web app manifest, <code>src/pwa.ts</code>, which registers the service worker and tells when a new version is ready, and <code>\"pwa\": true</code> in <code>xaendar.json</code>, then installs <code>@xaendar/pwa</code>. The files that exist are left as they are. See <a href=\"/en/tools/pwa\">Offline and installable</a>."
@@ -5843,7 +5847,9 @@
           "td25": "<code>xd add library &lt;name&gt;</code>, <code>xd a l</code>",
           "td26": "Adds a library of components to the project, which <code>xd build</code> builds into a package.",
           "td27": "<code>xd add &lt;packages...&gt;</code>, <code>xd a</code>",
-          "td28": "Installs packages of Xaendar with the version of the ones the project has."
+          "td28": "Installs packages of Xaendar with the version of the ones the project has.",
+          "td29": "<code>xd generate library &lt;name&gt;</code>, <code>xd g l</code>",
+          "td30": "Creates a workspace developing a library: the library and a project testing it."
         },
         "xdPage": {
           "title": "xd generate page",

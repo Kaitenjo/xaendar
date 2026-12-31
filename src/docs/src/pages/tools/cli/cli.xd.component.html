@@ -112,6 +112,11 @@
 <p @@htmlTranslation(key="pages.tools.cli.xdAddLibrary.p4") />
 
 <h2>
+  { t(i18n.translations(), 'pages.tools.cli.xdGenerateLibrary.title') }
+</h2>
+<p @@htmlTranslation(key="pages.tools.cli.xdGenerateLibrary.p1") />
+
+<h2>
   { t(i18n.translations(), 'pages.tools.cli.xdAddPwa.title') }
 </h2>
 <docs-code snippet="tools/pwa-add.sh" />
@@ -321,6 +326,17 @@
           <code>--ssr</code>
         </td>
         <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td26") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td29") />
+        <td>
+          <code>-p, --path</code>,
+          <code>-s, --style</code>,
+          <code>--ssr</code>
+        </td>
+        <td>
+          { t(i18n.translations(), 'pages.tools.cli.commandSummary.td30') }
+        </td>
       </tr>
       <tr>
         <td @@htmlTranslation(key="pages.tools.cli.commandSummary.td21") />
