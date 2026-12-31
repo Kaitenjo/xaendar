@@ -26,7 +26,13 @@ const isReactiveArray = value => Array.isArray(value) && isReactive(value);
  * union, is \`true\` when the tag names it without a value (\`<UiCard closable>\`), which Vue gives as an empty text.
  */
 export function wrapElement(name, tag, inputs, models, events, form, disables) {
-  const props = { ...inputs };
+  // The modifiers of \`v-model\`, which Vue applies as the component emits: a prop not declared is an attribute of the element
+  const props = form ? { modelModifiers: null } : {};
+  for (const input in models) {
+    props[\`\${input}Modifiers\`] = null;
+  }
+
+  Object.assign(props, inputs);
   if (disables) {
     props.disabled = { type: Boolean, default: undefined };
   }
@@ -112,6 +118,12 @@ export function wrapElement(name, tag, inputs, models, events, form, disables) {
 }
 `,
   dts: `import type { ComponentPublicInstance, HTMLAttributes, PublicProps } from 'vue';
+
+/**
+ * The modifiers of \`v-model\` on a model of an element (\`v-model.trim\`): \`lazy\`, which Vue takes on a component too, changes
+ * nothing there.
+ */
+export type ModelModifiers = { trim?: true; number?: true; lazy?: true };
 
 /**
  * The Vue component rendering an element: \`$el\` is the element.
@@ -201,13 +213,13 @@ function writeDeclarations({ exportName, module, type, name, doc, inputs, events
     const value = `types.InputValue<${type}, ${JSON.stringify(input.name)}>`;
     lines.push(`${writeDoc(input.doc, '  ')}  ${toKey(input.name)}${input.required && input !== form ? '' : '?'}: ${value};`);
     if (input.change !== undefined) {
-      lines.push(`  ${JSON.stringify(`onUpdate:${input.name}`)}?: (value: ${value}) => void;`, `  ${toHandler(input.change)}?: (event: CustomEvent<${value}>) => void;`);
+      lines.push(`  ${JSON.stringify(`onUpdate:${input.name}`)}?: (value: ${value}) => void;`, `  ${toHandler(input.change)}?: (event: CustomEvent<${value}>) => void;`, `  ${toKey(`${input.name}Modifiers`)}?: ModelModifiers;`);
     }
   }
 
   if (form) {
     const value = `types.InputValue<${type}, ${JSON.stringify(form.name)}>`;
-    lines.push(`${writeDoc(`The value of \`v-model\`: \`${form.name}\`.`, '  ')}  modelValue?: ${value};`, `  "onUpdate:modelValue"?: (value: ${value}) => void;`);
+    lines.push(`${writeDoc(`The value of \`v-model\`: \`${form.name}\`.`, '  ')}  modelValue?: ${value};`, `  "onUpdate:modelValue"?: (value: ${value}) => void;`, '  modelModifiers?: ModelModifiers;');
   }
 
   // The name and the form are attributes the component leaves to its element
@@ -222,7 +234,7 @@ function writeDeclarations({ exportName, module, type, name, doc, inputs, events
   return [
     `import type { ${exportName} as _Element } from '../../${module}.js';`,
     'import type * as types from \'../types.js\';',
-    'import type { ElementComponent } from \'./runtime.js\';',
+    `import type { ElementComponent${inputs.some(({ change }) => change !== undefined) ? ', ModelModifiers' : ''} } from './runtime.js';`,
     '',
     `${writeDoc(doc)}export declare const ${name}: ElementComponent<${type}, ${lines.length ? `{\n${lines.join('\n')}\n}` : '{}'}>;`,
     ''

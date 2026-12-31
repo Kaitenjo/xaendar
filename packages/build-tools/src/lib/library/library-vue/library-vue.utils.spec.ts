@@ -68,6 +68,18 @@ describe('createVueComponent()', () => {
     expect(dts).toContain('  modelValue?: types.InputValue<_Element, "value">;\n  "onUpdate:modelValue"?: (value: types.InputValue<_Element, "value">) => void;');
   });
 
+  it('takes the modifiers of v-model as props, which Vue would else write as attributes of the element', () => {
+    const { dts } = createVueComponent(FIELD);
+
+    expect(VUE_RUNTIME.js).toContain('const props = form ? { modelModifiers: null } : {};');
+    expect(VUE_RUNTIME.js).toContain('props[`${input}Modifiers`] = null;');
+    expect(VUE_RUNTIME.dts).toContain('export type ModelModifiers = { trim?: true; number?: true; lazy?: true };');
+    expect(dts).toContain('import type { ElementComponent, ModelModifiers } from \'./runtime.js\';');
+    expect(dts).toContain('  valueModifiers?: ModelModifiers;\n');
+    expect(dts).toContain('  modelModifiers?: ModelModifiers;\n');
+    expect(createVueComponent(CARD).dts).toContain('import type { ElementComponent } from \'./runtime.js\';');
+  });
+
   it('writes the component of an element without inputs nor events', () => {
     const { js, dts } = createVueComponent(DIVIDER);
 
