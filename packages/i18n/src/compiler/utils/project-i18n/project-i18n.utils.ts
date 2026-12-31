@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import type { ProjectI18n } from '../../types/project-i18n.type';
+import { readProjectFile } from '../project-file/project-file.utils';
 
 /**
  * What `missing` can be.
@@ -50,13 +51,14 @@ export function readProjectI18n(templatePath: string): ProjectI18n | undefined {
   }
 
   try {
-    const { mtimeMs } = statSync(path);
+    const stats = statSync(path);
+    const { mtimeMs } = stats;
     const cached = cache.get(path);
     if (cached?.mtimeMs === mtimeMs) {
       return cached.project;
     }
 
-    const project = resolveSection(JSON.parse(readFileSync(path, 'utf-8')), dirname(path));
+    const project = resolveSection(JSON.parse(readProjectFile(path, stats)), dirname(path));
     cache.set(path, { mtimeMs, project });
     return project;
   } catch {

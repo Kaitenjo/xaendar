@@ -34,7 +34,10 @@ describe('readCatalogFile', () => {
     ['a file that is not JSON', write('{')],
     ['a file that is an array', write('["a"]')],
     ['a file that is null', write('null')],
-    ['a file holding a value that is no text', write('{ "a": 1 }')]
+    ['a file holding a value that is no text', write('{ "a": 1 }')],
+    ['a file larger than anyone writes', write(`{ "a": "b" }${' '.repeat(10 * 1024 * 1024)}`)],
+    ['an empty file', write('')],
+    ['a link to a device, which never ends', '/dev/zero']
   ])('gives nothing for %s', (_name, path) => {
     expect(readCatalogFile(path)).toBeUndefined();
   });

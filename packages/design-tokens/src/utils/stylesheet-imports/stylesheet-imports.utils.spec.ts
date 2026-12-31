@@ -67,4 +67,15 @@ describe('resolveStylesheet()', () => {
     expect(findInPackage({ main: 'index.js' })).toBeUndefined();
     expect(findInPackage(null)).toBeUndefined();
   });
+
+  it('asks Node for no package past a package.json larger than anyone writes, which it would read whole', () => {
+    const files = { 'src/a.css': '', 'node_modules/ui/package.json': '{ "main": "t.css" }', 'node_modules/ui/t.css': '' };
+    const find = (manifest: string) => {
+      const dir = createTemporaryProject({ ...files, 'package.json': manifest });
+      return resolveStylesheet('ui', `${dir}/src/a.css`)?.slice(dir.length);
+    };
+
+    expect(find('{}')).toBe('/node_modules/ui/t.css');
+    expect(find(`{}${' '.repeat(10 * 1024 * 1024)}`)).toBeUndefined();
+  });
 });

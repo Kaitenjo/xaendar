@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -78,6 +78,15 @@ describe('readProjectI18n', () => {
     ['the file of the source catalog for a language', { i18n: { sourceLocale: 'en', locales: { it: 'locale/messages.en.json' } } }]
   ])('gives nothing for %s', (_name, config) => {
     expect(read(config).project).toBeUndefined();
+  });
+
+  it('reads no file larger than anyone writes', () => {
+    const { dir } = read({ i18n: { sourceLocale: 'en' } });
+    const config = join(dir, 'xaendar.json');
+    writeFileSync(config, readFileSync(config, 'utf-8') + ' '.repeat(10 * 1024 * 1024));
+    utimesSync(config, new Date(0), new Date(0));
+
+    expect(readProjectI18n(join(dir, 'src', 'a.xd.component.html'))).toBeUndefined();
   });
 
   it('gives nothing for a template outside of any project', () => {

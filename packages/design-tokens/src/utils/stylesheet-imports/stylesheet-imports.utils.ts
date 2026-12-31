@@ -1,8 +1,8 @@
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { createRequire, isBuiltin } from 'node:module';
 import { basename, dirname, extname, join } from 'node:path';
 import { resolvePosixPath } from '../path/path.utils';
-import { isStylesheet } from '../project-files/project-files.utils';
+import { isStylesheet, readTextFile } from '../project-files/project-files.utils';
 
 /**
  * How a preprocessor lets the end of the path of a stylesheet be left out.
@@ -62,8 +62,8 @@ export function resolveStylesheet(path: string, from: string): string | undefine
 
   try {
     // The `main` of a package made of one stylesheet, or a package Node finds elsewhere (Yarn Plug'n'Play)
-    const found = resolve(name);
-    if (isStylesheet(found)) {
+    const found = canResolve(name, resolve.paths(name)!) && resolve(name);
+    if (found && isStylesheet(found)) {
       return resolvePosixPath(found);
     }
   } catch {
@@ -81,6 +81,22 @@ export function resolveStylesheet(path: string, from: string): string | undefine
 }
 
 /**
+ * Tells whether Node may look for a package: it reads whole each `package.json` it meets, the one of the project included,
+ * even a link to a device, which never ends (see {@link readTextFile}).
+ *
+ * @param name - The path, the name of the package first.
+ * @param folders - The `node_modules` Node looks in, one beside each folder above the file.
+ * @returns `false` when one of them is there and is no file to read.
+ */
+function canResolve(name: string, folders: readonly string[]): boolean {
+  const [, id] = PACKAGE.exec(name)!;
+  return folders.every(folder => ['..', id, name].every(path => {
+    const manifest = join(folder, path, 'package.json');
+    return !existsSync(manifest) || !!readTextFile(manifest);
+  }));
+}
+
+/**
  * Finds the stylesheet the `package.json` of a package gives for a path, under the names the tools of the stylesheets read and
  * Node does not: the conditions of `exports`, else the field of the package itself.
  *
@@ -93,9 +109,9 @@ function findDeclaredStylesheet(folder: string, name: string, names: readonly st
   const [, id, rest] = PACKAGE.exec(name)!;
   let manifest: Readonly<Record<string, unknown>>;
   try {
-    manifest = Object(JSON.parse(readFileSync(join(folder, id, 'package.json'), 'utf-8')));
+    manifest = Object(JSON.parse(readTextFile(join(folder, id, 'package.json')) ?? ''));
   } catch {
-    // Not installed in this folder
+    // Not installed in this folder, or a file never read
     return undefined;
   }
 

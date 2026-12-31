@@ -1,6 +1,7 @@
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import type { CatalogFile } from '../../types/catalog-file.type';
 import type { Span } from '@xaendar/compiler/extension';
+import { readProjectFile } from '../project-file/project-file.utils';
 
 /**
  * What was read of each catalog, keyed by its path, with the time and the size it had.
@@ -10,7 +11,7 @@ const cache = new Map<string, { mtimeMs: number, size: number, catalog: CatalogF
 /**
  * Reads a catalog file, as `xd extract-i18n` reads it, for the editor: a JSON object of the id of each message and its text.
  * The file is read again when it changes (its time and its size), never twice otherwise. It never throws and never waits for
- * anything but the file system: a file that does not exist, cannot be read, is not JSON or holds anything but texts is `undefined`,
+ * anything but the file system: a file that does not exist, cannot be read, is larger than 10 MB, is not JSON or holds anything but texts is `undefined`,
  * for the editor to leave out what it would have said of it.
  *
  * @param path - The absolute path of the file.
@@ -18,13 +19,14 @@ const cache = new Map<string, { mtimeMs: number, size: number, catalog: CatalogF
  */
 export function readCatalogFile(path: string): CatalogFile | undefined {
   try {
-    const { mtimeMs, size } = statSync(path);
+    const stats = statSync(path);
+    const { mtimeMs, size } = stats;
     const cached = cache.get(path);
     if (cached?.mtimeMs === mtimeMs && cached.size === size) {
       return cached.catalog;
     }
 
-    const catalog = parseCatalog(readFileSync(path, 'utf-8'));
+    const catalog = parseCatalog(readProjectFile(path, stats));
     cache.set(path, { mtimeMs, size, catalog });
     return catalog;
   } catch {
