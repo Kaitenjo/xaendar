@@ -161,7 +161,7 @@ describe('prerenderCommand()', () => {
     });
 
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
-    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The route ${route} holds a segment that is an encoded slash, backslash or NUL, or on Windows a colon: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
     expect(readFileSync(join(projectDir, 'dist', 'client', 'index.html'), 'utf-8')).toBe('<body><!--xd-ssr--></body>');
   });
 
@@ -287,6 +287,34 @@ describe('prerenderCommand()', () => {
     await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
     expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^✖ {2}The routes? /));
     expect(buildProject).not.toHaveBeenCalled();
+  });
+
+  it('exits on two routes differing by their case alone, in a folder ignoring it', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/users/Bob', '/users/bob'] } }));
+    // What such a folder answers, whatever the system of the spec
+    writeFileSync(join(projectDir, 'dist', 'client', 'INDEX.HTML'), '<body><!--xd-ssr--></body>');
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+
+    await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy).toHaveBeenCalledWith(`✖  The routes /users/Bob and /users/bob are written into the same file, ${join(projectDir, 'dist', 'client', 'users', 'bob', 'index.html')}: list one of them.`);
+    expect(existsSync(join(projectDir, 'dist', 'client', 'users'))).toBe(false);
+  });
+
+  it('exits on a route whose segment holds a colon on Windows, where it names the stream of a folder', async () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/users/one%3A%3A$INDEX_ALLOCATION'] } }));
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    const run = prerenderCommand().parseAsync([], { from: 'user' }).finally(() => Object.defineProperty(process, 'platform', platform));
+
+    await expect(run).rejects.toThrow('process.exit called');
+    expect(consoleErrorSpy.mock.calls[0][0]).toMatch(/^✖ {2}The route \/users\/one%3A%3A\$INDEX_ALLOCATION holds a segment that is .* or on Windows a colon:/);
   });
 
   it('writes into each page the policy of the project, with the hashes of its inline styles', async () => {
@@ -505,7 +533,7 @@ describe('prerenderCommand()', () => {
       vi.stubGlobal('langOfPages', 'it/about');
       await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
       vi.unstubAllGlobals();
-      expect(error).toHaveBeenCalledWith('✖  The route /it%2Fabout holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.');
+      expect(error).toHaveBeenCalledWith('✖  The route /it%2Fabout holds a segment that is an encoded slash, backslash or NUL, or on Windows a colon: its page would be written into the folder of another route. Leave such values out of the paths to prerender.');
     });
 
     it('writes a page answering 4xx with a warning, and stops at a page answering 5xx', async () => {

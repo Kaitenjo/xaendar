@@ -2,7 +2,7 @@ import { fillPageTemplate, isRedirectPage, type RenderedPage, scanElements, toRe
 import { getBasePath } from '@xaendar/common/node';
 import { Command } from 'commander';
 import { spawn } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -552,21 +552,11 @@ function findRouteFiles(folder: string, routes: readonly string[], manifests: re
   // A parameter taken from data (`../`, encoded by `prerenderParams` as `..%2F`) would write its page over another one
   const misleading = routes.find(route => !namesItsFolder(route));
   if (misleading) {
-    console.error(`✖  The route ${misleading} holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
+    console.error(`✖  The route ${misleading} holds a segment that is an encoded slash, backslash or NUL, or on Windows a colon: its page would be written into the folder of another route. Leave such values out of the paths to prerender.`);
     process.exit(1);
   }
 
-  const written = new Map<string, string>();
-  for (let i = 0; i < routes.length; i++) {
-    const other = written.get(files[i]);
-    if (other !== undefined) {
-      console.error(`✖  The routes ${other} and ${routes[i]} are written into the same file, ${files[i]}: list one of them.`);
-      process.exit(1);
-    }
-
-    written.set(files[i], routes[i]);
-  }
-
+  refuseSharedFiles(routes, files, files);
   // The one file every build holds
   const template = resolve(folder, 'index.html');
   const holding = files.findIndex(file => file.startsWith(template + sep));
@@ -584,14 +574,39 @@ function findRouteFiles(folder: string, routes: readonly string[], manifests: re
 }
 
 /**
- * Exits the process with code `1` for a route whose page would take the place of a file of the build, known once it is
- * built (see {@link findTakenPath}).
+ * Exits the process with code `1` for two routes whose pages are written into the same file.
+ *
+ * @param routes - The routes, as {@link toSameOriginPath} gives them.
+ * @param files - The files of their pages, in the same order.
+ * @param keys - What tells each file from the others, in the same order.
+ */
+function refuseSharedFiles(routes: readonly string[], files: readonly string[], keys: readonly string[]): void {
+  const written = new Map<string, string>();
+  for (let i = 0; i < routes.length; i++) {
+    const other = written.get(keys[i]);
+    if (other !== undefined) {
+      console.error(`✖  The routes ${other} and ${routes[i]} are written into the same file, ${files[i]}: list one of them.`);
+      process.exit(1);
+    }
+
+    written.set(keys[i], routes[i]);
+  }
+}
+
+/**
+ * Exits the process with code `1` for a route whose page would take the place of a file of the build (see
+ * {@link findTakenPath}), or of the one of another route in a folder ignoring the case, both known once it is built.
  *
  * @param folder - The folder of the build of the browser, or the one of a language in it.
  * @param routes - The routes, as {@link toSameOriginPath} gives them.
  * @param files - The files of their pages, in the same order.
  */
 function refuseTakenPaths(folder: string, routes: readonly string[], files: readonly string[]): void {
+  // Found under another case, the template tells that the folder ignores it (Windows, macOS): /users/Bob and /users/bob are one file
+  if (existsSync(resolve(folder, 'INDEX.HTML'))) {
+    refuseSharedFiles(routes, files, files.map(file => file.normalize('NFC').toLowerCase()));
+  }
+
   for (let i = 0; i < routes.length; i++) {
     const taken = findTakenPath(folder, files[i]);
     if (taken) {
@@ -755,6 +770,7 @@ function holdsDotSegment(path: string): boolean {
 /**
  * Tells whether each segment of the path of a route names a folder of its own once decoded, as {@link toFilePath}
  * decodes it: a segment holding an encoded slash or backslash, or a NUL, is read as other folders, so the page would be written in place of the one of another route.
+ * So is one holding a colon on Windows, where it names a stream (`one::$INDEX_ALLOCATION` is the folder `one`).
  *
  * @param route - The route, as {@link toSameOriginPath} gives it.
  * @returns `false` when a segment leads to another folder.
@@ -770,7 +786,7 @@ function namesItsFolder(route: string): boolean {
       return true;
     }
 
-    return !/[/\\\0]/.test(decoded);
+    return !(process.platform === 'win32' ? /[/\\\0:]/ : /[/\\\0]/).test(decoded);
   });
 }
 
