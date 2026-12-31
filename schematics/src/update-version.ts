@@ -152,7 +152,7 @@ function updateVersion(bump: 'major' | 'minor' | 'patch'): void {
  * @returns The parsed bump type: `'patch'`, `'minor'`, or `'major'`.
  *
  * @example
- * // Called via: node script.js --bump=minor
+ * // Called via: npm run update:version -- --bump=minor
  * const bump = parseBump(); // 'minor'
  */
 function parseBump(): 'patch' | 'minor' | 'major' {
@@ -161,7 +161,7 @@ function parseBump(): 'patch' | 'minor' | 'major' {
   const arg = process.argv.find((a) => a.startsWith('--bump='));
 
   if (!arg) {
-    console.error('❌ Missing required argument: --bump\n   Usage: node script.js --bump=patch|minor|major');
+    console.error('❌ Missing required argument: --bump\n   Usage: npm run update:version -- --bump=patch (or minor, major)');
     process.exit(1);
   }
 

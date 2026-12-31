@@ -19,11 +19,11 @@ Helps Claude Code write applications with Xaendar.
 /plugin install xaendar@xaendar
 ```
 
-The catalog is the single file `.claude-plugin/marketplace.json`, read from its URL: the repository is not cloned. It installs `plugins/xaendar` from the tag `xaendar--v<version>` (a `git-subdir` source), so the cache holds only the plugin. `npm run update:version` points it to the tag of the new version.
+The catalog is the single file `.claude-plugin/marketplace.json`, read from its URL: the repository is not cloned. It installs `plugins/xaendar` from the tag `xaendar--v<version>` (a `git-subdir` source), so the cache holds only the plugin. `npm run update:version -- --bump=patch` (or `minor`, `major`) points it to the tag of the new version.
 
 ## Release
 
-1. Commit every change of the plugin. Its `version` in `.claude-plugin/plugin.json` follows the one of the repository: `npm run update:version` (run by `npm run deploy`) writes it with the packages.
+1. Commit every change of the plugin. Its `version` in `.claude-plugin/plugin.json` follows the one of the repository: `npm run update:version -- --bump=patch` (or `minor`, `major`; `npm run deploy` runs it) writes it with the packages.
 2. `npm run release:claude-plugin` from the repository root: it rebuilds the server, validates the manifests, the skills and the agent, stops if the rebuilt server differs from the committed one (commit it, then run it again), and pushes the tag `xaendar--v<version>`.
 3. `git push`, which publishes the catalog pointing to the new tag: users get the new version with `/plugin marketplace update xaendar`, or automatically when auto-update is on.
 

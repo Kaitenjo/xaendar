@@ -26,4 +26,13 @@ describe('update-version', () => {
     });
     expect(repository.run('check-release.ts', ['--bump=none'])).toEqual({ status: 0, output: `✅ The release ${version} is finished from its commit, still to be made\n` });
   });
+
+  it('writes nothing without a bump, and shows the command giving one', () => {
+    const repository = createRepository({ 'package.json': '{ "version": "1.5.2" }' });
+
+    const { status, output } = repository.run('update-version.ts');
+    expect(status).toBe(1);
+    expect(output).toContain('npm run update:version -- --bump=patch');
+    expect(repository.read('package.json')).toBe('{ "version": "1.5.2" }');
+  });
 });
