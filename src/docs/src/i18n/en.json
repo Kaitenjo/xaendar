@@ -6375,7 +6375,7 @@
         "code": {
           "title": "Messages in code",
           "p1": "The messages of scripts are marked with <code>msg</code>, the tag of a template literal. Without a build it is the text with the values written in, so the code works as it is; its options (<code>id</code>, <code>meaning</code>, <code>description</code>) are static texts, and the same catalog holds the messages of the templates and of the code.",
-          "p2": "The build reads the code without running it and puts the translation in place of each <code>msg</code>: <code>msg</code> is a tag, never called with a string or used as a value, a <code>msg</code> inside the interpolation of another, or in an expression of a template, is an error, and the options must be literal strings. A plural in the code is written with <code>pluralCategory</code>, each form a message of its own."
+          "p2": "The build reads the code without running it and puts the translation in place of each <code>msg</code>: <code>msg</code> is a tag, never called with a string or used as a value, a <code>msg</code> inside the interpolation of another, or in an expression of a template, is an error, and the options must be literal strings. A plural in the code is written with <code>pluralCategory</code>, each form a message of its own. Write a form for each category the languages of the project need (<code>few</code> and <code>many</code> for Russian and Polish), each with its own <code>id</code>: forms with the same text in the source language would otherwise be one message."
         },
         "formatting": {
           "title": "Numbers, dates and lists",
@@ -6457,7 +6457,7 @@
           "li2": "The <code>hreflang</code> alternates are not written: add them with <a href=\"/en/reference/api/router/withHead\"><code>withHead()</code></a>.",
           "li3": "Without the runtime mode each language writes its own sitemap and <code>_redirects</code>; with it one lists every language.",
           "li4": "Libraries are built in no language: a workspace builds them once, and <code>--locale</code> is for applications.",
-          "li5": "A plural or a select is a message of its own: not inside an <code>i18n</code> element, a branch or another block, and in code it is written with <code>pluralCategory</code>.",
+          "li5": "A plural or a select is a message of its own: not inside an <code>i18n</code> element, a branch or another block. In code each form is a message, and <code>pluralCategory</code> chooses the one of a plural.",
           "li6": "<code>msg</code> imported through a re-export of another module, or called as <code>ns['msg']</code>, is not found by the extraction.",
           "li7": "A bound attribute, as <code>title=\"{ `Remove ${name()}` }\"</code>, cannot be marked with <code>i18n.title</code>: write its text with <code>msg</code> in a getter or a method of the component, and bind that."
         },

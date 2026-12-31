@@ -59,8 +59,12 @@ const title = msg\`Welcome back, \${user.name}!\`;
 // The id, the meaning and the description are texts written in the code
 const close = msg({ id: 'dialog.close', meaning: 'verb', description: 'Button closing the dialog' })\`Close\`;
 
-// A plural is written with pluralCategory, each form a message
-const items = pluralCategory(count) === 'one' ? msg\`One item\` : msg\`\${count} items\`;`
+// Each form of a plural is a message with its own id: English needs two, Russian and Polish few and many too
+const category = pluralCategory(count);
+const items = category === 'one' ? msg({ id: 'items.one' })\`\${count} item\`
+  : category === 'few' ? msg({ id: 'items.few' })\`\${count} items\`
+    : category === 'many' ? msg({ id: 'items.many' })\`\${count} items\`
+      : msg({ id: 'items.other' })\`\${count} items\`;`
 };
 
 /**

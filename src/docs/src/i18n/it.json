@@ -6375,7 +6375,7 @@
         "code": {
           "title": "Messaggi nel codice",
           "p1": "I messaggi degli script si marcano con <code>msg</code>, il tag di un template literal. Senza build è il testo con i valori inseriti, quindi il codice funziona così com’è; le sue opzioni (<code>id</code>, <code>meaning</code>, <code>description</code>) sono testi statici e lo stesso catalogo contiene i messaggi dei template e del codice.",
-          "p2": "La build legge il codice senza eseguirlo e mette la traduzione al posto di ogni <code>msg</code>: <code>msg</code> è un tag, mai chiamato con una stringa né usato come valore, un <code>msg</code> dentro l’interpolazione di un altro, o in un’espressione di un template, è un errore e le opzioni devono essere stringhe letterali. Un plurale nel codice si scrive con <code>pluralCategory</code>, ogni forma un messaggio a sé."
+          "p2": "La build legge il codice senza eseguirlo e mette la traduzione al posto di ogni <code>msg</code>: <code>msg</code> è un tag, mai chiamato con una stringa né usato come valore, un <code>msg</code> dentro l’interpolazione di un altro, o in un’espressione di un template, è un errore e le opzioni devono essere stringhe letterali. Un plurale nel codice si scrive con <code>pluralCategory</code>, ogni forma un messaggio a sé. Scrivi una forma per ogni categoria che serve alle lingue del progetto (<code>few</code> e <code>many</code> per il russo e il polacco), ognuna con il suo <code>id</code>: le forme con lo stesso testo nella lingua di partenza sarebbero altrimenti un solo messaggio."
         },
         "formatting": {
           "title": "Numeri, date ed elenchi",
@@ -6457,7 +6457,7 @@
           "li2": "Le alternate <code>hreflang</code> non vengono scritte: aggiungile con <a href=\"/it/reference/api/router/withHead\"><code>withHead()</code></a>.",
           "li3": "Senza la modalità runtime ogni lingua scrive la propria sitemap e il proprio <code>_redirects</code>; con essa uno solo elenca ogni lingua.",
           "li4": "Le librerie non sono compilate in nessuna lingua: un workspace le compila una volta, e <code>--locale</code> è per le applicazioni.",
-          "li5": "Un plurale o un select è un messaggio a sé: non dentro un elemento <code>i18n</code>, un ramo o un altro blocco, e nel codice si scrive con <code>pluralCategory</code>.",
+          "li5": "Un plurale o un select è un messaggio a sé: non dentro un elemento <code>i18n</code>, un ramo o un altro blocco. Nel codice ogni forma è un messaggio, e <code>pluralCategory</code> sceglie quella di un plurale.",
           "li6": "Un <code>msg</code> importato tramite il re-export di un altro modulo, o chiamato come <code>ns['msg']</code>, l’estrazione non lo trova.",
           "li7": "Un attributo legato, come <code>title=\"{ `Rimuovi ${name()}` }\"</code>, non si può marcare con <code>i18n.title</code>: scrivi il suo testo con <code>msg</code> in un getter o in un metodo del componente, e lega l’attributo a quello."
         },
