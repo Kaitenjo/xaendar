@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig, type ResolvedEnvironmentOptions, type Rolldown, type UserConfig } from 'vite';
 import type { AppManifest } from '../types/app-manifest.type';
 import type { PwaOptions } from '../types/pwa-options.type';
@@ -55,7 +55,8 @@ const LARGE_FILE = 2_000_000;
  *
  * export default defineConfig({ plugins: [pwa({ serverPaths: ['api/**'] })] });
  */
-export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, manifest = 'manifest.webmanifest', file = 'service-worker.js', remove = false }: PwaOptions = {}): Plugin {
+export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, manifest: writtenManifest = 'manifest.webmanifest', file = 'service-worker.js', remove = false }: PwaOptions = {}): Plugin {
+  const manifest = writtenManifest && toBuildPath(writtenManifest);
   let config: ResolvedConfig;
 
   /**
@@ -207,14 +208,18 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
           throw new Error(`The plugin pwa needs an index.html in the build for "pages": "shell", which ${dir} does not have: use "network" for pages the server answers.`);
         }
 
-        if (offline && (shell || !existsSync(join(dir, offline)))) {
-          throw new Error(shell
-            ? 'The "offline" page of the plugin pwa is for the pages of the server ("pages": "network"): the ones of the application open without the network.'
-            : `Cannot find ${offline}, the "offline" page of the plugin pwa, in ${dir}: write it in the public folder.`);
+        if (offline && shell) {
+          throw new Error('The "offline" page of the plugin pwa is for the pages of the server ("pages": "network"): the ones of the application open without the network.');
         }
 
+        const offlinePath = offline && toBuildPath(offline);
         // The pages of the server are not stored, since they may hold the data of a user
-        const files = shell ? stored : listBuildFiles(dir, [...exclude, file], false, offline ? [offline] : []);
+        const files = shell ? stored : listBuildFiles(dir, [...exclude, file], false, offlinePath ? [offlinePath] : []);
+        const offlinePage = files.find(({ path }) => path === offlinePath);
+        if (offline && !offlinePage) {
+          throw new Error(`Cannot find ${offline}, the "offline" page of the plugin pwa, in ${dir}: write it in the public folder.`);
+        }
+
         for (const { path, size } of files) {
           if (size > LARGE_FILE) {
             config.logger.warn(`[pwa] Every visitor downloads ${path} in advance (${(size / 1_000_000).toFixed(1)} MB): add it to "exclude" if the application can do without it offline.`);
@@ -226,7 +231,7 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
           files: Object.fromEntries(files.map(({ url, hash }) => [url, hash])),
           assets: listFolders(files.filter(({ path }) => path in bundle && !path.endsWith('.html'))),
           pages: shell ? 'shell' : 'network',
-          offline: offline && files.find(({ path }) => path === offline)!.url,
+          offline: offlinePage?.url,
           serverPaths: serverPaths.map(patternToRegExp),
           excludedPages: shell ? listExcludedPages(dir, exclude, files) : []
         };
@@ -236,6 +241,16 @@ export function pwa({ pages, offline, serverPaths = [], exclude = [], worker, ma
       }
     }
   };
+}
+
+/**
+ * Writes the path of a file as the ones of the build, since `/offline.html` and `./offline.html` name it too.
+ *
+ * @param path - The path, from the public folder.
+ * @returns The path without what it starts from.
+ */
+function toBuildPath(path: string): string {
+  return posix.join('/', path).slice(1);
 }
 
 /**

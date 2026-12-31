@@ -167,9 +167,9 @@ describe('pwa', () => {
     expect(worker().assets).toEqual(['js/', 'js/lazy%20parts/']);
   });
 
-  it('stores no page of the server but the offline one', async () => {
+  it.each(['offline.html', '/offline.html', './offline.html'])('stores no page of the server but the offline one, written as %s', async written => {
     const root = project({ 'public/offline.html': '<p>offline</p>', 'public/about.html': '<p>about</p>' });
-    const { files, pages, offline } = (await run(root, { pages: 'network', offline: 'offline.html' })).worker();
+    const { files, pages, offline } = (await run(root, { pages: 'network', offline: written })).worker();
     expect([pages, offline]).toEqual(['network', 'offline.html']);
     expect(Object.keys(files).filter(url => url.endsWith('.html') || url === './')).toEqual(['offline.html']);
   });
@@ -205,6 +205,7 @@ describe('pwa', () => {
   it('refuses options naming files which do not exist', async () => {
     await expect(run(project(), { offline: 'offline.html' })).rejects.toThrow('is for the pages of the server');
     await expect(run(project(), { pages: 'network', offline: 'offline.html' })).rejects.toThrow('Cannot find offline.html, the "offline" page');
+    await expect(run(project(), { pages: 'network', offline: 'images' })).rejects.toThrow('Cannot find images, the "offline" page');
     await expect(run(project(), { worker: 'gone.ts' })).rejects.toThrow('the "worker" of the plugin pwa');
   });
 
@@ -242,8 +243,8 @@ describe('pwa', () => {
     }
   });
 
-  it('links the manifest and registers nothing in development', async () => {
-    const plugin = pwa();
+  it.each([undefined, '/manifest.webmanifest'])('links the manifest and registers nothing in development, with %j', async manifest => {
+    const plugin = pwa({ manifest });
     const server = await createServer({ root: project(), configFile: false, logLevel: 'silent', server: { middlewareMode: true, ws: false }, plugins: [plugin] });
     onTestFinished(() => server.close());
     expect(await server.transformIndexHtml('/', FILES['index.html'])).toContain('<link rel="manifest" href="/manifest.webmanifest">');
