@@ -5547,7 +5547,7 @@
             },
             "callout2": {
               "heading": "Status, header, titolo",
-              "body": "<p>Partono con la pagina, prima delle parti: una risorsa che fallisce dopo non può trasformare la pagina in un <code>404</code>, né impostare un cookie o cambiare il titolo. Ciò che li decide deve essere atteso: una guard o un preload della route, o una risorsa senza <code>stream</code>.</p>"
+              "body": "<p>Partono con la pagina, prima delle parti: una risorsa che fallisce dopo non può trasformare la pagina in un <code>404</code>, né impostare un cookie o cambiare il titolo. Ciò che decide lo status e il titolo deve essere noto prima: una guard o un preload della route (<a href=\"/it/reference/api/router/notFound\"><code>notFound()</code></a> risponde <code>404</code>), oppure il <code>render</code> dell’entry, che può caricare prima i dati e restituire <code>{ ...page, status: 404 }</code>. La pagina attende una risorsa senza <code>stream</code> e parte con i cookie che <code>@xaendar/http</code> riceve mentre la carica, ma con lo status <code>200</code> quando fallisce.</p>"
             },
             "callout3": {
               "heading": "Motori di ricerca",

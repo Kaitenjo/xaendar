@@ -5547,7 +5547,7 @@
             },
             "callout2": {
               "heading": "Status, headers, title",
-              "body": "<p>They leave with the page, before the parts: a resource failing later cannot turn the page into a <code>404</code>, nor set a cookie or change the title. What decides them must be waited for: a guard or a preload of the route, or a resource without <code>stream</code>.</p>"
+              "body": "<p>They leave with the page, before the parts: a resource failing later cannot turn the page into a <code>404</code>, nor set a cookie or change the title. What decides the status and the title must be known before: a guard or a preload of the route (<a href=\"/en/reference/api/router/notFound\"><code>notFound()</code></a> answers <code>404</code>), or the <code>render</code> of the entry, which can load the data first and return <code>{ ...page, status: 404 }</code>. The page waits for a resource without <code>stream</code>, and leaves with the cookies <code>@xaendar/http</code> receives while loading it, but with status <code>200</code> when it fails.</p>"
             },
             "callout3": {
               "heading": "Search engines",
