@@ -1,8 +1,9 @@
 {
   "type": "fix",
   "packages": [
+    "compiler",
     "core"
   ],
-  "en": "When a `@let` nested in an element changes, the bindings and blocks reading it that come later in the template now update too (`@let b = a + 1;` inside a `<span>`, read by a following `<p>{ b }</p>`), instead of keeping the old value.",
-  "it": "Quando un `@let` annidato in un elemento cambia, ora si aggiornano anche i binding e i blocchi che lo leggono più avanti nel template (`@let b = a + 1;` dentro uno `<span>`, letto da un `<p>{ b }</p>` successivo), invece di mantenere il vecchio valore."
+  "en": "When a `@let` nested in an element changes, the bindings and blocks reading it that come later in the template now update too (`@let b = a + 1;` inside a `<span>`, read by a following `<p>{ b }</p>`), instead of keeping the old value, and so does what a block after the element renders in the same update, as a new row of a `@for`.",
+  "it": "Quando un `@let` annidato in un elemento cambia, ora si aggiornano anche i binding e i blocchi che lo leggono più avanti nel template (`@let b = a + 1;` dentro uno `<span>`, letto da un `<p>{ b }</p>` successivo), invece di mantenere il vecchio valore, e così ciò che un blocco dopo l'elemento renderizza nello stesso aggiornamento, come una nuova riga di un `@for`."
 }

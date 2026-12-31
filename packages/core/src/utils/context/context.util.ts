@@ -1356,10 +1356,11 @@ function refreshSites(scope: _Context, sites: readonly BindingSite[], base: numb
  * on, read at each binding. When one of the bindings, a `@let`, adds identifiers, the bindings after it read them at their
  * turn, and the ones before it reading them run again.
  *
- * N.B. Deliberate: the compiler lists the bindings of a scope in the order it generates them, the children of an
- * element after the siblings of the element, not in the order they render, so a `@let` nested in an element is listed
- * after a sibling reading it (`<div>@let b = a + 1;</div><p>{ b }</p>`). Running again the bindings before it costs a
- * comparison per binding run again, instead of the compiler sorting the bindings by their position in the template.
+ * N.B. Deliberate: the compiler lists the `@let` of a scope before its other bindings, so that what a block of the scope
+ * renders in the refresh reads their new values, but the `@let` themselves in the order it generates them, the children
+ * of an element after the siblings of the element: one nested in an element is listed after a sibling reading it
+ * (`<div>@let b = a + 1;</div>@let c = b * 2;`). Running again the ones before it costs a comparison per `@let` run
+ * again, instead of the compiler sorting them by what they read.
  *
  * @param scope - The scope.
  * @param sites - The bindings.

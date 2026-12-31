@@ -84,10 +84,16 @@ export class GeneratorContext extends CompilerContext {
    */
   private _bindingSlots = 0;
   /**
-   * The constants of the module describing the bindings of this scope given slots, in the order they are rendered,
-   * which its layout lists (see {@link declareLayout}).
+   * The constants of the module describing the bindings of this scope given slots, in the order they are generated,
+   * which its layout lists (see {@link declareLayout}), after the ones of its variables (see {@link _letSites}).
    */
   private readonly _sites = new Array<string>();
+  /**
+   * The constants describing the bindings of the variables of this scope (`@let`, the default values of parameters),
+   * listed before the others: a refresh of the scope computes its variables before running, or entering, what reads them,
+   * also for a `@let` nested in an element, generated after the siblings of the element.
+   */
+  private readonly _letSites = new Array<string>();
   /**
    * The blocks of this scope rendering some branches inline, whose constants are declared with its layout (see
    * {@link declareBlock}).
@@ -379,7 +385,7 @@ export class GeneratorContext extends CompilerContext {
     }
 
     const constant = this.declareConstant(name, toObjectLiteral(members));
-    scope._sites.push(constant);
+    (update === '_runLet' ? scope._letSites : scope._sites).push(constant);
     return constant;
   }
 
@@ -431,8 +437,9 @@ export class GeneratorContext extends CompilerContext {
     }
 
     const members = [`size: ${containers + CONTAINER_SLOTS * this._containerCount}`, `nodes: ${nodes}`];
-    if (this._sites.length) {
-      members.push(`bindings: ${bindings}`, `sites: ${toArrayLiteral(this._sites)}`);
+    const sites = this._letSites.concat(this._sites);
+    if (sites.length) {
+      members.push(`bindings: ${bindings}`, `sites: ${toArrayLiteral(sites)}`);
     }
 
     if (this._containerCount) {

@@ -685,6 +685,29 @@ describe('the scopes of a template', () => {
     expect(texts(root, 'b')).toEqual(['c!', 'a!']);
   });
 
+  it('gives the new value of a @let nested in an element to what the blocks after the element render in the same update', async () => {
+    class Rows extends CustomElement {
+      public rows = signal([{ id: 1, name: 'Ada', cells: ['x', 'y'] }]);
+    }
+    const { element, root } = await mount([
+      '@for (row of rows(); track row.id) {',
+      '<template line(cell: string)><i>{ name }: { cell }</i></template>',
+      '<h2>@let name = row.name + \'!\';{ name }</h2>',
+      '@for (cell of row.cells; track cell) {<p>{ name }: { cell }</p>}',
+      '@if (row.cells.length > 2) {<b>{ name }</b>}',
+      '@render line(row.cells[0])',
+      '}'
+    ].join(''), Rows, ['rows']);
+
+    element.rows.set([{ id: 1, name: 'Bob', cells: ['z', 'x', 'y'] }]);
+    await flush();
+
+    expect(texts(root, 'h2')).toEqual(['Bob!']);
+    expect(texts(root, 'p')).toEqual(['Bob!: z', 'Bob!: x', 'Bob!: y']);
+    expect(texts(root, 'b')).toEqual(['Bob!']);
+    expect(texts(root, 'i')).toEqual(['Bob!: z']);
+  });
+
   it('updates every binding reading a @let computed from one nested in an element, wherever they are in the template', async () => {
     class Rows extends CustomElement {
       public count = signal(1);

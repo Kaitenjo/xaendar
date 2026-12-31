@@ -288,6 +288,12 @@ describe('Generator', () => {
       expect(code.match(/_scope\(/g)).toHaveLength(2);
     });
 
+    it('lists the bindings of the @let of a scope before the others, also of one nested in an element, generated after its siblings', async () => {
+      const code = await generate('<div>@let total = count + 1;</div>@if (total) {<b>{ total }</b>}<p>{ total }</p>');
+
+      expect(code).toContain('sites: [div0$let_total$binding, if1$if, p2$text0$binding]');
+    });
+
     it('renders the children of an element a structural directive is applied to in the context of the element when they declare nothing', async () => {
       const code = await generate('<div *visible><p>{ name }</p></div>');
 

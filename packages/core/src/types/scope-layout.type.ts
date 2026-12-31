@@ -38,7 +38,7 @@ export type _ScopeLayout = {
    */
   readonly bindings?: number;
   /**
-   * The bindings of the block, in the order they are rendered: the scope runs again the ones reading a variable changed
+   * The bindings of the block, the ones of its `@let` first (see `refreshSitesReading`): the scope runs again the ones reading a variable changed
    * when it is refreshed, and disposes their effects when it is cleared. Left out with {@link bindings}.
    */
   readonly sites?: readonly BindingSite[];
