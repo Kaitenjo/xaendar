@@ -1,5 +1,6 @@
 import { INITIAL_STATE, type Router } from '../../models/router/router.model';
 import type { RouterFeature } from '../../types/router-feature.type';
+import { loadDocument } from '../../utils/load-document/load-document.utils';
 
 /**
  * Extends the router with the reload of the document for a lazy route that fails to load.
@@ -16,7 +17,7 @@ function reloading(Base: typeof Router): typeof Router {
         return false;
       }
 
-      this._load(url.href, false);
+      loadDocument(this, url.href, false);
       return true;
     }
   };

@@ -143,6 +143,12 @@ describe('matchRoutes', () => {
     const routes: Route[] = [{ path: 'shop', children: [{ path: ':item', component }] }];
     expect(match(routes, '/shop/hat')).toEqual({ paths: ['shop', ':item'], params: { item: 'hat' } });
   });
+
+  it('ends on the route redirecting the whole path, never on one after it', () => {
+    const routes: Route[] = [{ path: 'old/:id', redirectTo: '/new/:id' }, { path: '**', component }];
+    expect(match(routes, '/old/1')).toEqual({ paths: ['old/:id'], params: { id: '1' } });
+    expect(match(routes, '/old/1/a').paths).toEqual(['**']);
+  });
 });
 
 describe('matchGuarded', () => {

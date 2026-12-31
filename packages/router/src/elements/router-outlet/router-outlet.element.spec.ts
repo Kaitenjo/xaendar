@@ -488,6 +488,19 @@ describe('RouterOutlet', () => {
       expect(content(deeper)).toBeUndefined();
     });
 
+    it('gives nothing to the server in the bundle of the browser', async () => {
+      vi.stubGlobal('__XAENDAR_SERVER__', false);
+      vi.resetModules();
+      const browser = await import('./router-outlet.element');
+      vi.unstubAllGlobals();
+      const define = vi.fn();
+      browser.defineRouterOutlet({ get: () => undefined, define } as unknown as CustomElementRegistry);
+
+      expect(define).toHaveBeenCalledWith(ROUTER_OUTLET_TAG, browser.RouterOutlet);
+      expect(SERVER_CONTENT in browser.RouterOutlet.prototype).toBe(false);
+      expect(SERVER_CONTENT in RouterOutlet.prototype).toBe(true);
+    });
+
     it('keeps the page of the server until the router shows its route, then adopts it and starts its hydration', async () => {
       const page = new ServerUserPage();
       const { router, outlet, kept } = await serve('/lazy', page);

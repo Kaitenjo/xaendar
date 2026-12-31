@@ -1,8 +1,8 @@
-import type { ServerPage } from '../../types/server-page.type';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import { PAGE, START, type Router } from '../../models/router/router.model';
-import type { MaybeAsync } from '../../types/guard.type';
 import type { GuardTrace } from '../../types/guard-trace.type';
+import type { MaybeAsync } from '../../types/guard.type';
+import type { ServerPage } from '../../types/server-page.type';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
 
 /**
@@ -55,6 +55,18 @@ export function served(Base: typeof Router): typeof Router {
       }
 
       return super._call(kind, record, url, call, name);
+    }
+
+    /**
+     * Shows the URL of the request: at once, the table of a router without `withGuards()` having no guard.
+     *
+     * @param _page - The page.
+     * @param url - The URL of the request.
+     * @returns `false`: no guard refused the URL.
+     */
+    protected override async _serve(_page: ServerPage, url: URL): Promise<boolean | undefined> {
+      await this._commit(url, undefined, false);
+      return false;
     }
 
     /**

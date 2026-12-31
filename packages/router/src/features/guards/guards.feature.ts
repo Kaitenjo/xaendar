@@ -1,6 +1,7 @@
+import { inject, type InjectOptions, type Token } from '@xaendar/di';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import { ABORTED, attempt, blame, Blamed, BLOCKED, ELEMENTS, finishedOf, ignore, INITIAL_STATE, isCancellation, MAX_REDIRECTS, NO_PRELOADS, NOTHING, Passed, shownIn, START, type Allowed, type ContextOf, type Decided, type Router, type RouterState, type Run, type Ticket } from '../../models/router/router.model';
-import type { GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
+import type { GuardInject, GuardResult, MaybeAsync, RedirectCommand } from '../../types/guard.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { RouteMatch } from '../../types/route-match.type';
 import type { Route } from '../../types/route.type';
@@ -9,6 +10,7 @@ import type { ServerPage } from '../../types/server-page.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
 import { sameRecord } from '../../utils/equality/equality.utils';
+import { loadDocument } from '../../utils/load-document/load-document.utils';
 import { matchGuarded, NO_MATCH, Redirection, type MatchVisitor } from '../../utils/match/match.utils';
 import { andThen, isThenable, rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { firstValues } from '../../utils/query/query.utils';
@@ -119,6 +121,11 @@ export function guarded(Base: typeof Router): typeof Router {
     };
 
     /**
+     * Injects into the guards and the preloads the values the root of the document gives.
+     */
+    private readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document!, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
+
+    /**
      * Tells the first URL, superseded, that no navigation is in progress any more (see `_waitForNext`).
      */
     private _over: (() => void) | undefined;
@@ -164,7 +171,7 @@ export function guarded(Base: typeof Router): typeof Router {
       if (this._letIn() || this._state.get() === INITIAL_STATE) {
         // the visitor accepted to leave this document: a `beforeunload` of the application asking again, answered no, would keep the page hidden
         addEventListener('beforeunload', event => event.stopImmediatePropagation(), { capture: true, once: true });
-        this._load(location.href, true);
+        loadDocument(this, location.href, true);
       } else {
         super._restored();
       }
@@ -225,7 +232,7 @@ export function guarded(Base: typeof Router): typeof Router {
       if (result !== BLOCKED && result.redirected) {
         if (result.external) {
           // the document is leaving: nothing is shown meanwhile
-          this._load(result.url.href, true);
+          loadDocument(this, result.url.href, true);
           return;
         }
 
@@ -299,7 +306,7 @@ export function guarded(Base: typeof Router): typeof Router {
     protected override async _serve(page: ServerPage, url: URL): Promise<boolean | undefined> {
       // nothing of it in the bundle of the browser
       if (!SERVER || !this._guarded) {
-        return super._serve(page, url);
+        return super._serve!(page, url);
       }
 
       const run = startRun(this._state.get(), 'initial', false, page.signal ?? new AbortController().signal);
@@ -442,7 +449,7 @@ export function guarded(Base: typeof Router): typeof Router {
 
           if (result.external) {
             // out of the application, were the URL a path of its base: the document loads it, the router never routes it
-            this._load(result.url.href, result.replace);
+            loadDocument(this, result.url.href, result.replace);
             ticket?.settle('redirected');
             end();
             return;
@@ -508,7 +515,7 @@ export function guarded(Base: typeof Router): typeof Router {
         if (result === BLOCKED) {
           await this._revert();
         } else if (result.external) {
-          this._load(result.url.href, true);
+          loadDocument(this, result.url.href, true);
         } else if (result.redirected) {
           finishedOf(this._navigation!.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) })).catch((error: unknown) => {
             if (!isCancellation(error)) {
@@ -619,7 +626,7 @@ export function guarded(Base: typeof Router): typeof Router {
           return routes!;
         },
         // a `canMatch` guard, called before its route matches, reads the values of the routes above it only
-        inject: this._injectFor(matched ? record : record.parent),
+        inject: this._injectFor?.(matched ? record : record.parent) ?? this._inject,
         signal: run.signal,
         request: this._server?.request,
         response: this._response

@@ -1,29 +1,29 @@
-import { inject, type InjectOptions, type Token } from '@xaendar/di';
-import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
-import { rescue } from '../../utils/maybe-async/maybe-async.utils';
-import { DOT_SEGMENT, encodePath, matchRoutes, NO_MATCH, pathUnder } from '../../utils/match/match.utils';
-import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
-import { activeElement, autofocus, focusOn, startFrom } from '../../utils/focus/focus.utils';
-import { isNotFound } from '../../utils/not-found/not-found.utils';
-import { relativeHref } from '../../utils/relative-href/relative-href.utils';
-import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
+import { inject } from '@xaendar/di';
 import { ROUTER_OPTIONS } from '../../tokens/router-options.token';
 import { ROUTES } from '../../tokens/routes.token';
-import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
 import type { Getter } from '../../types/getter.type';
-import type { GuardContext, GuardInject, MaybeAsync } from '../../types/guard.type';
 import type { GuardTrace } from '../../types/guard-trace.type';
+import type { GuardContext, GuardInject, MaybeAsync } from '../../types/guard.type';
 import type { HrefOptions } from '../../types/href-options.type';
 import type { NavigateOptions } from '../../types/navigate-options.type';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
-import type { PendingNavigation } from '../../types/pending-navigation.type';
-import type { Route } from '../../types/route.type';
-import type { RouteMatch } from '../../types/route-match.type';
 import type { PageResponse } from '../../types/page-response.type';
+import type { PendingNavigation } from '../../types/pending-navigation.type';
+import type { RouteMatch } from '../../types/route-match.type';
+import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
+import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
 import type { Untracked } from '../../types/untracked.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnUnmatched } from '../../utils/dev/dev.utils';
+import { sameList, sameListRecord, sameRecord } from '../../utils/equality/equality.utils';
+import { activeElement, autofocus, focusOn, startFrom } from '../../utils/focus/focus.utils';
+import { DOT_SEGMENT, encodePath, matchRoutes, pathUnder } from '../../utils/match/match.utils';
+import { rescue } from '../../utils/maybe-async/maybe-async.utils';
+import { isNotFound } from '../../utils/not-found/not-found.utils';
+import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
+import { relativeHref } from '../../utils/relative-href/relative-href.utils';
+import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
 
 /**
  * The state of the router after a navigation: one object per navigation, the values the getters read derived from it.
@@ -630,6 +630,18 @@ function readsCurrent(target: string, options: HrefOptions | undefined): boolean
 }
 
 /**
+ * Makes a computed value, read by calling it.
+ *
+ * @param read - Computes the value.
+ * @param equals - Whether two values are the same, `Object.is` by default.
+ * @returns The getter of the value.
+ */
+function computed<Value>(read: () => Value, equals?: (a: Value, b: Value) => boolean): Getter<Value> {
+  const value = new Signal.Computed(read, equals && { equals });
+  return () => value.get();
+}
+
+/**
  * Whether two navigations in progress are the same: a navigation issued again once guarded stays the one in progress.
  *
  * @param a - A navigation in progress, or none.
@@ -908,7 +920,7 @@ export class Router {
    */
   protected _pending: AbortController | undefined;
   /**
-   * Whether the router is asking the browser for a document (`_load`): the `navigate` event of that navigation is
+   * Whether the router is asking the browser for a document (`loadDocument`): the `navigate` event of that navigation is
    * left alone.
    *
    * @internal
@@ -944,12 +956,6 @@ export class Router {
    * @internal
    */
   protected _leaving = false;
-  /**
-   * Injects into the guards the values the root of the document gives.
-   *
-   * @internal
-   */
-  protected readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document!, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
   /**
    * The fragment of the first URL, decoded, until its element is found or another navigation starts.
    *
@@ -1046,77 +1052,43 @@ export class Router {
    * Creates the router of a document: the root does, through `provideRouter`.
    */
   constructor() {
-    const state = this._state;
-    const url = new Signal.Computed(() => {
-      const { path, search, hash } = state.get();
-      return path + search + hash;
-    });
-    const path = new Signal.Computed(() => state.get().path);
-    const search = new Signal.Computed(() => state.get().search);
-    const hash = new Signal.Computed(() => state.get().hash.slice(1));
-    const params = new Signal.Computed(() => state.get().match.params, { equals: sameRecord });
-    const query = new Signal.Computed(() => firstValues(search.get()), { equals: sameRecord });
-    const queryAll = new Signal.Computed(() => allValues(search.get()), { equals: sameListRecord });
-    const data = new Signal.Computed(() => state.get().data);
-    const records = new Signal.Computed(() => state.get().match.records, { equals: sameList });
-    const matches = new Signal.Computed(() => records.get().map(record => record.route), { equals: sameList });
-    const views = new Signal.Computed(() => {
-      const { failure } = state.get();
-      const shown = records.get();
-      if (!failure) {
-        return shown.filter(record => record.renders);
-      }
-
+    const state = this[SHOWN] = () => this._state.get();
+    const records = computed(() => state().match.records, sameList);
+    this.url = computed(() => state().path + state().search + state().hash);
+    this.path = computed(() => state().path);
+    const search = computed(() => state().search);
+    this.hash = computed(() => state().hash.slice(1));
+    this.params = computed(() => state().match.params, sameRecord);
+    this.query = computed(() => firstValues(search()), sameRecord);
+    this.queryAll = computed(() => allValues(search()), sameListRecord);
+    this.data = computed(() => state().data);
+    this.matches = computed(() => records().map(record => record.route), sameList);
+    this[VIEWS] = computed(() => {
+      const { failure } = state();
       // the match ends with the route declaring the error page, which shows it in place of its element
-      const above: (RouteRecord | ErrorView)[] = (failure.record ? shown.slice(0, -1) : []).filter(record => record.renders);
-      above.push(failure);
-      return above;
-    }, { equals: sameList });
-    const error = new Signal.Computed(() => state.get().failure?.error);
-    const reloads = new Signal.Computed(() => state.get().reloads);
-    const preloaded = new Signal.Computed(() => {
-      const { preloads } = state.get();
-      const values: Record<string, unknown> = {};
-      for (const record of records.get()) {
-        Object.assign(values, preloads.get(record));
+      const above = failure ? failure.record ? records().slice(0, -1) : [] : records();
+      const shown: (RouteRecord | ErrorView)[] = above.filter(record => record.renders);
+      if (failure) {
+        shown.push(failure);
       }
 
-      return values;
-    }, { equals: sameRecord });
-    this.url = () => url.get();
-    this.path = () => path.get();
-    this.params = () => params.get();
-    this.query = () => query.get();
-    this.queryAll = () => queryAll.get();
-    this.hash = () => hash.get();
-    this.data = () => data.get();
-    this.matches = () => matches.get();
-    this[SHOWN] = () => state.get();
-    this[VIEWS] = () => views.get();
-    this[RELOADS] = () => reloads.get();
-    const pending = new Signal.Computed(() => state.get() === INITIAL_STATE || this._unrouted);
-    this[PENDING] = () => pending.get();
-    this.preloaded = () => preloaded.get();
-    const navigating = new Signal.Computed(() => this._navigating.get(), { equals: samePending });
-    this.navigating = () => navigating.get();
-    this.error = () => error.get();
-    const title = new Signal.Computed(() => {
-      if (state.get().failure) {
-        return undefined;
-      }
-
-      const shown = records.get();
-      for (let i = shown.length - 1; i >= 0; i--) {
-        const given = shown[i].route.title;
-        if (given !== undefined) {
-          // A function reading data may give null all the same: no title
-          return typeof given === 'string' ? given : given({ params: state.get().match.levels[i], query: query.get(), preloaded: preloaded.get() }) ?? undefined;
-        }
-      }
-
-      return undefined;
+      return shown;
+    }, sameList);
+    this.error = computed(() => state().failure?.error);
+    this[RELOADS] = computed(() => state().reloads);
+    this[PENDING] = computed(() => state() === INITIAL_STATE || this._unrouted);
+    this.preloaded = computed(() => {
+      const { preloads } = state();
+      return Object.assign({}, ...records().map(record => preloads.get(record))) as Record<string, unknown>;
+    }, sameRecord);
+    this.navigating = computed(() => this._navigating.get(), samePending);
+    this.title = computed(() => {
+      const { failure, match } = state();
+      const index = failure ? -1 : records().findLastIndex(({ route }) => route.title !== undefined);
+      const given = records()[index]?.route.title;
+      // A function reading data may give null all the same: no title
+      return typeof given === 'function' ? given({ params: match.levels[index], query: this.query(), preloaded: this.preloaded() }) ?? undefined : given;
     });
-    this.title = () => title.get();
   }
 
   /**
@@ -1256,19 +1228,17 @@ export class Router {
   protected _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
     return this._commit(url, data, false);
   }
+
   /**
-   * Shows the URL of the request of a page on the server: at once, the table of a router without `withGuards()` having
-   * no guard.
+   * Shows the URL of the request of a page on the server: only the router `provideRouter` makes there does.
    *
    * @param page - The page.
    * @param url - The URL of the request.
    * @returns Whether a guard refused the URL, `undefined` when the page answers a redirection, rendering no route.
    * @internal
    */
-  protected async _serve(page: ServerPage, url: URL): Promise<boolean | undefined> {
-    await this._commit(url, undefined, false);
-    return false;
-  }
+  protected _serve?(page: ServerPage, url: URL): Promise<boolean | undefined>;
+
   /**
    * Tells a navigation is in progress.
    *
@@ -1498,9 +1468,13 @@ export class Router {
     }
 
     const path = this._pathOf(typeof target === 'string' ? new URL(this.href(target), this._origin) : target);
-    // a redirect, which a table only holds with `withGuards()`, is no match
-    const records = path === undefined ? undefined : (matchRoutes(this._records, path) as Partial<RouteMatch>).records;
-    return records && Promise.all(records.map(record => record.load()));
+    if (path === undefined) {
+      return undefined;
+    }
+
+    const { records } = matchRoutes(this._records, path);
+    // a redirect shows nothing: where it leads is not looked for
+    return records.at(-1)?.redirectTo === undefined ? Promise.all(records.map(record => record.load())) : undefined;
   }
 
   /**
@@ -1621,7 +1595,7 @@ export class Router {
     this._leaving = true;
     const loading = this._loading;
     if (event.navigationType === 'reload') {
-      // not for another event: WebKit tells a document it shows again of the move back to it, before the reload `_load` asked for
+      // not for another event: WebKit tells a document it shows again of the move back to it, before the reload `loadDocument` asked for
       this._loading = false;
     }
 
@@ -2025,27 +1999,6 @@ export class Router {
   }
 
   /**
-   * Loads a document, at an URL of the application too: `location.assign` and `location.replace` fire a `navigate`
-   * event the router would intercept, or refuse for the URL shown. The URL the address bar shows already (a navigation
-   * intercepted, whose lazy route failed) is loaded again: assigned, an URL with a fragment would only scroll.
-   *
-   * @param href - The URL of the document.
-   * @param replace - Whether it replaces the current entry of the history.
-   * @internal
-   */
-  protected _load(href: string, replace: boolean): void {
-    this._loading = this._leaving = true;
-    if (location.href === href) {
-      // WebKit fires the event of a reload in a later task: `_onNavigate` ends the loading
-      location.reload();
-      return;
-    }
-
-    location[replace ? 'replace' : 'assign'](href);
-    this._loading = false;
-  }
-
-  /**
    * Calls a guard or a preload of a route: `withGuards()` and `withPreloads()` call each of them through it, so that
    * `withGuardTrace()` tells what it answers.
    *
@@ -2062,15 +2015,14 @@ export class Router {
   }
 
   /**
-   * Gives the guards and the preloads of a route what injects the values: the root's, without `withRouteProviders()`.
+   * Gives the guards and the preloads of a route what injects the values its `providers` give: with
+   * `withRouteProviders()` only.
    *
-   * @param _record - The record whose providers, and its parents', are read: `undefined` for the root's only.
-   * @returns What injects the values.
+   * @param record - The record whose providers, and its parents', are read: `undefined` for the root's only.
+   * @returns What injects the values, `undefined` when no route gives any: the root's are.
    * @internal
    */
-  protected _injectFor(_record: RouteRecord | undefined): GuardInject {
-    return this._inject;
-  }
+  protected _injectFor?(record: RouteRecord | undefined): GuardInject | undefined;
 
   /**
    * Forgets the values a route and the routes nested in it preloaded and kept for a move in the history, read from the
@@ -2149,16 +2101,14 @@ export class Router {
   protected _values?(run: Run, url: URL, data: unknown, match: RouteMatch, first: number, context: ContextOf): MaybeAsync<Preloaded>;
 
   /**
-   * Gives values a route preloaded before, reused instead of preloading them: never without `withPreloadCache()`.
+   * Gives values a route preloaded before, reused instead of preloading them: with `withPreloadCache()` only.
    *
-   * @param _run - The guarding.
-   * @param _record - The record of the route.
+   * @param run - The guarding.
+   * @param record - The record of the route.
    * @returns The values, `undefined` to preload them.
    * @internal
    */
-  protected _reused(_run: Run, _record: RouteRecord): Readonly<Record<string, unknown>> | undefined {
-    return undefined;
-  }
+  protected _reused?(run: Run, record: RouteRecord): Readonly<Record<string, unknown>> | undefined;
 
   /**
    * Loads the document again at the URL of a navigation whose lazy route failed to load: never without

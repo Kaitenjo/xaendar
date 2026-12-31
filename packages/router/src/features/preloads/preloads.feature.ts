@@ -137,7 +137,7 @@ function preloading(Base: typeof Router): typeof Router {
      * @returns Whether a guard refused the URL, `undefined` when the page answers a redirection.
      */
     protected override async _serve(page: ServerPage, url: URL): Promise<boolean | undefined> {
-      const blocked = await super._serve(page, url);
+      const blocked = await super._serve!(page, url);
       // nothing of it in the bundle of the browser
       if (SERVER && blocked === false) {
         const { match, preloads, failure } = this._state.get();
@@ -306,7 +306,7 @@ function preloading(Base: typeof Router): typeof Router {
             return;
           }
 
-          const reused = fresh ? undefined : this._reused(run, record);
+          const reused = fresh ? undefined : this._reused?.(run, record);
           if (reused) {
             keep(record, { values: reused, waited: [] });
             return;

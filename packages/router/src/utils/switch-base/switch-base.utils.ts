@@ -2,6 +2,7 @@ import { INITIAL_STATE, SHOWN, type Router } from '../../models/router/router.mo
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { SwitchBaseOptions } from '../../types/switch-base-options.type';
 import { findBase } from '../bases/bases.utils';
+import { loadDocument } from '../load-document/load-document.utils';
 
 /**
  * Navigates to the page shown under another of the bases of `withBases()`: a switch of language. The path, the query,
@@ -49,7 +50,7 @@ export function switchBase(router: Router, key: string, options?: SwitchBaseOpti
   const url = shown.origin + base + (router['_pathOf'](shown) ?? '/').slice(1) + shown.search + shown.hash;
   if (router['_navigation'] && router['_pathOf'](new URL(url)) === undefined) {
     // a document under none of the bases, which the router leaves to the browser
-    router['_load'](url, !!options?.replace);
+    loadDocument(router, url, !!options?.replace);
     return Promise.resolve('cancelled');
   }
 

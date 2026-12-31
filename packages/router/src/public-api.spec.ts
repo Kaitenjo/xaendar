@@ -24,14 +24,24 @@ const GUARDING = ['withPreloads', 'withBases'];
 const PRELOAD_CODE = ['PreloadingRouter', '_preload', '_prefetched', 'PREFETCH_LIFE', 'queryChanged', 'preloadOn'];
 
 /**
+ * What the router keeps only to run guards and redirects.
+ */
+const GUARD_CODE = ['matchGuarded', 'Redirection', 'loadDocument', '_injectFor', '_reused'];
+
+/**
  * What the router keeps only to render the page of a request on the server.
  */
-const SERVER_CODE = ['ServedRouter', '_startOnServer', '_respond', 'isPlainJson'];
+const SERVER_CODE = ['ServedRouter', '_startOnServer', '_respond', 'xaendar.serverContent', 'isPlainJson'];
 
 /**
  * What the router keeps only to reuse, for the first URL, what the server preloaded.
  */
 const HYDRATION_CODE = ['preloadedByServer', 'readTransfer'];
+
+/**
+ * What the outlet keeps only to adopt the element the server rendered.
+ */
+const ADOPTION_CODE = ['adoptRendered(', 'xaendar.hydrate'];
 
 /**
  * Bundles a module importing the given exports of the router as the plugin of `@xaendar/build-tools` bundles an
@@ -81,7 +91,7 @@ describe('the bundle of @xaendar/router', () => {
   it('holds the features an application gives only', async () => {
     const every = Object.values(FEATURES);
     const plain = await bundle(application());
-    expect(found(plain, [...every, '_sequence', '_settle', ...PRELOAD_CODE, 'startViewTransition', 'aria-live', 'provideOn', 'createInjector'])).toEqual([]);
+    expect(found(plain, [...every, '_sequence', '_settle', ...GUARD_CODE, ...PRELOAD_CODE, '_serve(', 'startViewTransition', 'aria-live', 'provideOn', 'createInjector'])).toEqual([]);
     expect(plain).toContain('Router = class');
     expect(found(plain, ['BATCHES', 'queueMicrotask(() => {\n      BATCHES'])).toEqual([]);
     expect(await bundle(`import { queryParam } from '@xaendar/router'; console.log(queryParam);`)).toContain('BATCHES');
@@ -106,7 +116,7 @@ describe('the bundle of @xaendar/router', () => {
     expect(found(await bundle(preloading, false, true), SERVER_CODE)).toEqual([]);
     expect(found(await bundle(preloading, true, true), SERVER_CODE)).toEqual(SERVER_CODE);
     // without preloads, nothing is transferred to the browser
-    expect(found(await bundle(application('withGuards()'), true, true), SERVER_CODE)).toEqual(['ServedRouter', '_startOnServer', '_respond']);
+    expect(found(await bundle(application('withGuards()'), true, true), SERVER_CODE)).toEqual(SERVER_CODE.filter(name => name !== 'isPlainJson'));
   });
 
   it('leaves the warnings of the development out of a build for production', async () => {
@@ -118,5 +128,10 @@ describe('the bundle of @xaendar/router', () => {
     expect(found(await bundle(preloading, false, false), HYDRATION_CODE)).toEqual([]);
     expect(found(await bundle(preloading, false, true), HYDRATION_CODE)).toEqual(HYDRATION_CODE);
     expect(found(await bundle(application('withGuards()'), false, true), HYDRATION_CODE)).toEqual([]);
+  });
+
+  it('leaves the adoption of the page of the server out of an application not rendered on the server', async () => {
+    expect(found(await bundle(application()), ADOPTION_CODE)).toEqual([]);
+    expect(found(await bundle(application(), false, true), ADOPTION_CODE)).toEqual(ADOPTION_CODE);
   });
 });

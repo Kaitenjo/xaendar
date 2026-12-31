@@ -211,14 +211,16 @@ describe('prefetch', () => {
         give = resolve;
       }));
       const target = vi.fn(() => 'target');
+      const load = vi.fn(() => Promise.resolve(Page));
       using app = await startRouter([
         { path: '', component: Page },
         { path: 'slow', component: Page, preload: { slow } },
-        { path: 'old', redirectTo: '/target' },
+        { path: 'lazy', load, children: [{ path: 'old', redirectTo: '/target' }] },
         { path: 'target', component: Page, preload: { target } }
       ], { features: [withPreloads()] });
 
-      await prefetch(app.router, '/old', { preloads: true });
+      expect(app.router[PREFETCH]('/lazy/old', true)).toBeUndefined();
+      expect(load).not.toHaveBeenCalled();
       expect(target).not.toHaveBeenCalled();
 
       const prefetched = prefetch(app.router, '/slow', { preloads: true });

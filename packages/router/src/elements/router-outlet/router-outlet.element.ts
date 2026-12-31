@@ -1,6 +1,7 @@
 import { inject } from '@xaendar/di';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
 import { ANCHOR, ELEMENTS, ErrorView, PENDING, PROVIDE, RELOADS, Router, SWAP, SWEEP, UPDATES, VIEWS } from '../../models/router/router.model';
+import { HYDRATION, SERVER } from '../../utils/build-flags/build-flags.utils';
 
 /**
  * The tag of the outlet, `defineRouterOutlet` defines.
@@ -34,7 +35,12 @@ const HYDRATE: unique symbol = /* @__PURE__ */ Symbol.for('xaendar.hydrate');
 /**
  * An element the server rendered, which may start its hydration.
  */
-type Hydratable = Element & { [HYDRATE]?: () => void };
+type Hydratable = { [HYDRATE]?: () => void };
+
+/**
+ * An outlet as `@xaendar/ssr` renders it.
+ */
+type ServerOutlet = RouterOutlet & { [SERVER_CONTENT]?: () => CustomElementConstructor | undefined };
 
 /**
  * The view of the outlet while the router has shown no navigation: it keeps its children, the page of the server.
@@ -160,23 +166,6 @@ export class RouterOutlet extends HTMLElement {
   }
 
   /**
-   * Gives `@xaendar/ssr` the class of the element of its route, which the server writes inside it: called on the
-   * server, by an outlet the page of the server constructed, its parent set but not connected through
-   * `connectedCallback`.
-   *
-   * @returns The class of the element of the route of its depth, or of the error page shown in its place; `undefined`
-   *   for none.
-   */
-  public [SERVER_CONTENT](): CustomElementConstructor | undefined {
-    const parent = outletAbove(this);
-    this.depth = parent ? parent.depth + 1 : 0;
-    const router = inject(this, Router);
-    const view = router[VIEWS]()[this.depth];
-    this._link(router, view);
-    return view?.component;
-  }
-
-  /**
    * Stops following its route. Its element stays: removed with the DOM APIs, the outlet keeps it suspended and shows
    * it again once inserted, unless the route changed meanwhile. The router no longer holds that element: an outlet
    * removed for good, as one nested in a page left, would keep its whole page alive.
@@ -190,7 +179,7 @@ export class RouterOutlet extends HTMLElement {
     this._watcher!.unwatch(this._view);
     // no longer held: an injector of a route above stays the one the lookups below a route of its own stop at only
     // while an outlet in the page holds it
-    this._link(this._router!, undefined);
+    this._router![PROVIDE]?.(this, undefined);
     const record = this._record;
     if (record && !(record instanceof ErrorView) && this._router![ELEMENTS].get(record) === this.firstElementChild) {
       this._router![ELEMENTS].delete(record);
@@ -231,12 +220,12 @@ export class RouterOutlet extends HTMLElement {
 
     if (record === this._record && reloads === this.reloads) {
       // inserted again with its element: the injector of its route may have been disposed of and created again since
-      this._link(this._router!, record);
+      this._router![PROVIDE]?.(this, record);
       return;
     }
 
     const elements = this._router![ELEMENTS];
-    if (this.reloads === -1 && record && this._adopt(record, elements)) {
+    if (HYDRATION && this.reloads === -1 && record && adoptRendered(this, this._router!, record)) {
       this.reloads = reloads;
       return;
     }
@@ -259,7 +248,7 @@ export class RouterOutlet extends HTMLElement {
     }
 
     // once the element left is destroyed, which still reads the values of its route
-    this._link(this._router!, record);
+    this._router![PROVIDE]?.(this, record);
     if (record?.component) {
       const element = kept ?? new record.component();
       // an error page has no `canDeactivate` guard to give its element to
@@ -271,43 +260,52 @@ export class RouterOutlet extends HTMLElement {
       this._router![ANCHOR]();
     }
   }
+}
 
-  /**
-   * Adopts the element the server rendered as the first one it shows, when it is the only child of the outlet and an
-   * element of the route: its hydration starts, nothing is created again.
-   *
-   * @param record - The record of the route, or the error page shown in its place.
-   * @param elements - The elements the outlets show, by record.
-   * @returns Whether it adopted the element.
-   */
-  private _adopt(record: RouteRecord | ErrorView, elements: Map<RouteRecord, HTMLElement>): boolean {
-    const element = this.firstElementChild as Hydratable | null;
-    if (!element || this.childNodes.length !== 1 || !(element instanceof record.component!)) {
-      return false;
-    }
-
-    this._record = record;
-    if (!(record instanceof ErrorView)) {
-      elements.set(record, element as HTMLElement);
-    }
-
-    this._link(this._router!, record);
-    (element as Hydratable)[HYDRATE]?.();
-    // the browser looked for the fragment in the document only, not in the shadow roots the server rendered
-    this._router![ANCHOR]();
-    return true;
+/**
+ * Adopts the element the server rendered as the first one an outlet shows, when it is the only child of the outlet and
+ * an element of the route: its hydration starts, nothing is created again.
+ *
+ * @param outlet - The outlet.
+ * @param router - Its router.
+ * @param record - The record of the route, or the error page shown in its place.
+ * @returns Whether it adopted the element.
+ */
+function adoptRendered(outlet: RouterOutlet, router: Router, record: RouteRecord | ErrorView): boolean {
+  const element = outlet.firstElementChild as (HTMLElement & Hydratable) | null;
+  if (!element || outlet.childNodes.length !== 1 || !(element instanceof record.component!)) {
+    return false;
   }
 
-  /**
-   * Gives the outlet the injector of the route it shows, with `withRouteProviders()`: the element and what it renders
-   * read its values.
-   *
-   * @param router - The router.
-   * @param view - The record of the route, or the error page shown in its place; `undefined` for none.
-   */
-  private _link(router: Router, view: RouteRecord | ErrorView | undefined): void {
-    router[PROVIDE]?.(this, view);
+  outlet['_record'] = record;
+  if (!(record instanceof ErrorView)) {
+    router[ELEMENTS].set(record, element);
   }
+
+  router[PROVIDE]?.(outlet, record);
+  element[HYDRATE]?.();
+  // the browser looked for the fragment in the document only, not in the shadow roots the server rendered
+  router[ANCHOR]();
+  return true;
+}
+
+/**
+ * Gives `@xaendar/ssr` the class of the element of the route of an outlet, which the server writes inside it: called on
+ * the server, on an outlet the page of the server constructed, its parent set but not connected through
+ * `connectedCallback`.
+ *
+ * N.B. Deliberate: put on the class by `defineRouterOutlet`, as a method of its own would be in the bundle of the browser.
+ *
+ * @returns The class of the element of the route of its depth, or of the error page shown in its place; `undefined`
+ *   for none.
+ */
+function serverContent(this: RouterOutlet): CustomElementConstructor | undefined {
+  const parent = outletAbove(this);
+  this.depth = parent ? parent.depth + 1 : 0;
+  const router = inject(this, Router);
+  const view = router[VIEWS]()[this.depth];
+  router[PROVIDE]?.(this, view);
+  return view?.component;
 }
 
 /**
@@ -316,6 +314,10 @@ export class RouterOutlet extends HTMLElement {
  * @param registry - The registry defining it, the global one by default.
  */
 export function defineRouterOutlet(registry: CustomElementRegistry = customElements): void {
+  if (SERVER) {
+    (RouterOutlet.prototype as ServerOutlet)[SERVER_CONTENT] = serverContent;
+  }
+
   if (!registry.get(ROUTER_OUTLET_TAG)) {
     registry.define(ROUTER_OUTLET_TAG, RouterOutlet);
   }

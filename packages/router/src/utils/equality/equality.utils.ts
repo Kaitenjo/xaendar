@@ -1,18 +1,19 @@
 /**
- * Tells whether two records hold the same keys with the same values, compared with `Object.is`.
+ * Tells whether two records hold the same keys with the same values.
  *
  * @param a - A record.
  * @param b - Another record.
+ * @param same - Whether two values are the same, `Object.is` by default.
  * @returns Whether they are equal.
  */
-export function sameRecord(a: Readonly<Record<string, unknown>>, b: Readonly<Record<string, unknown>>): boolean {
+export function sameRecord<Value>(a: Readonly<Record<string, Value>>, b: Readonly<Record<string, Value>>, same: (a: Value, b: Value) => boolean = Object.is): boolean {
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) {
     return false;
   }
 
   for (let i = 0; i < keys.length; i++) {
-    if (!Object.hasOwn(b, keys[i]) || !Object.is(a[keys[i]], b[keys[i]])) {
+    if (!Object.hasOwn(b, keys[i]) || !same(a[keys[i]], b[keys[i]])) {
       return false;
     }
   }
@@ -49,16 +50,5 @@ export function sameList(a: readonly unknown[], b: readonly unknown[]): boolean 
  * @returns Whether they are equal.
  */
 export function sameListRecord(a: Readonly<Record<string, readonly unknown[]>>, b: Readonly<Record<string, readonly unknown[]>>): boolean {
-  const keys = Object.keys(a);
-  if (keys.length !== Object.keys(b).length) {
-    return false;
-  }
-
-  for (let i = 0; i < keys.length; i++) {
-    if (!Object.hasOwn(b, keys[i]) || !sameList(a[keys[i]], b[keys[i]])) {
-      return false;
-    }
-  }
-
-  return true;
+  return sameRecord(a, b, sameList);
 }

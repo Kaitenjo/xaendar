@@ -9,6 +9,7 @@ import type { GuardInject } from '../../types/guard.type';
 import type { Route } from '../../types/route.type';
 import { prefetch } from '../../utils/prefetch/prefetch.utils';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
+import { withBases } from '../bases/bases.feature';
 import { withPreloadCache } from '../preload-cache/preload-cache.feature';
 import { withPreloads } from '../preloads/preloads.feature';
 import { withViewTransitions } from '../view-transitions/view-transitions.feature';
@@ -174,6 +175,21 @@ describe('withRouteProviders', () => {
     expect(seen.connected.at(-1)).toBe(store);
     expect(seen.connected).toHaveLength(2);
     expect(store.disposed).toBe(false);
+  });
+
+  it('gives the guards the values of their route, else the ones of the root, when withBases() alone brings the guards', async () => {
+    const answers: unknown[] = [];
+    const guard = ({ inject }: { readonly inject: GuardInject }): true => {
+      answers.push(inject(Store, { optional: true }), inject(Router));
+      return true;
+    };
+    app = await startRouter([
+      { path: '', component: OtherPage, canActivate: [guard] },
+      { path: 'shop', component: StorePage, providers: [Store], canActivate: [guard] }
+    ], { url: '/', features: [withRouteProviders(), withBases({ en: '/' })] });
+    expect(await app.navigate('/shop')).toBe('done');
+    expect(answers).toEqual([undefined, app.router, expect.any(Store), app.router]);
+    expect(answers[2]).toBe(seen.connected[0]);
   });
 
   it('gives canActivate guards and preloads the values of their route, canMatch guards the ones of the routes above', async () => {

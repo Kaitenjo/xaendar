@@ -85,10 +85,10 @@ function routeProviding(Base: typeof Router): typeof Router {
       provideOn(outlet, owner ? this._injectorOf(owner) : null);
     }
 
-    protected override _injectFor(record: RouteRecord | undefined): GuardInject {
+    protected override _injectFor(record: RouteRecord | undefined): GuardInject | undefined {
       const owner = providing(record);
       if (!owner) {
-        return super._injectFor(record);
+        return undefined;
       }
 
       let injected = this._injects.get(owner);
