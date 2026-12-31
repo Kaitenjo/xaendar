@@ -16,3 +16,7 @@ paths:
 ## Imports
 
 - A package exposes its API only via `src/public-api.ts`; other packages are imported through the `@xaendar/*` aliases, never their internal files.
+
+## Console
+
+- With more than one argument the first one of `console.*` is a format, where a `%c` or a `%d` of a URL, a path or a name takes the argument after it, often the error: write `%s` in its place and give the value apart (`console.error('✖  The page of the route %s cannot be written', route, error)`), or `'%s'` as the format of a whole message.

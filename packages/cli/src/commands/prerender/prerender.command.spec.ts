@@ -532,7 +532,7 @@ describe('prerenderCommand()', () => {
 
       await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
 
-      expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(`^✖  The page of the route ${route}\\S* cannot be written: fix its error, below\\.$`), expect.any(Error));
+      expect(error).toHaveBeenCalledExactlyOnceWith('✖  The page of the route %s cannot be written: fix its error, below.', expect.stringMatching(`^${route}`), expect.any(Error));
       expect(existsSync(join(projectDir, 'dist', 'server', 'prerendered.json'))).toBe(false);
     });
 

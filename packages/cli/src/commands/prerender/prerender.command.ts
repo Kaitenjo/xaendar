@@ -610,7 +610,8 @@ function toManifestPath(clientDir: string, file: string): string {
  */
 async function orExit<Result>(route: string, work: Promise<Result>): Promise<Result> {
   return work.catch((error: unknown) => {
-    console.error(`✖  The page of the route ${route} cannot be written: fix its error, below.`, error);
+    // The route is no part of the format, where a `%c` of its own would hide the error
+    console.error('✖  The page of the route %s cannot be written: fix its error, below.', route, error);
     process.exit(1);
   });
 }
