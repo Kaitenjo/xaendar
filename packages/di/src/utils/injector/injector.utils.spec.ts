@@ -1421,6 +1421,20 @@ describe('provideInitializer', () => {
     expect(initializer).toHaveBeenCalledOnce();
   });
 
+  it('starts an element moved out of an injector that is never over, with the ones below it', async () => {
+    const pending = connect([provideInitializer(() => new Promise(() => undefined))]);
+    const below = vi.fn();
+    const initializer = vi.fn();
+    const element = connect([provideInitializer(initializer)], pending);
+    connect([provideInitializer(below)], element);
+    await flush();
+    expect(initializer).not.toHaveBeenCalled();
+    document.body.append(element);
+    await flush();
+    expect(initializer).toHaveBeenCalledExactlyOnceWith(element);
+    expect(below).toHaveBeenCalledOnce();
+  });
+
   it('calls no more initializers of an injector ended or started again while one is pending', async () => {
     const first = deferred();
     const initializer = vi.fn(() => first.promise);

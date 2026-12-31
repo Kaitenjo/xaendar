@@ -151,10 +151,9 @@ export const INITIALIZED = Symbol('initialized');
 export const DEFERRED = Symbol('deferred');
 
 /**
- * The key of the function making an element which waits for an ancestor to be defined look above it again (see
- * {@link definitionAbove}).
+ * The key of the function making an element which waits for what is above it look there again (see {@link lookAgain}).
  */
-export const DEFINITION = Symbol('definition');
+export const LOOK_AGAIN = Symbol('look again');
 
 /**
  * The key of the link of the injector out of the DOM given to a node (see {@link provideOn}), set only on such a node:
@@ -1635,8 +1634,8 @@ function readiness(node: InjectionNode, started: Promise<void> | undefined): Pro
  * @throws What an initializer called at once throws.
  */
 function startInjector(node: InjectionNode, run: Runner = runDirectly): Promise<void> | undefined {
-  // Moved while an ancestor was to be defined, it may have another one above it now
-  node[DEFINITION]?.();
+  // Moved while it waited for an injector above, it may have another one above it now, and the old one may never be over
+  node[LOOK_AGAIN]?.();
   const providers = node[INITIALIZED] === undefined ? providersOf(node) : null;
   const initializers = providers && INITIALIZERS.get(providers);
   return initializers && !isDetached(node) ? start(node, initializers, NODE_STARTS, aboveOf(node), run) : undefined;
@@ -1678,7 +1677,7 @@ function aboveOf(node: InjectionNode): Started | undefined {
   while (current) {
     const started = current[INITIALIZED];
     if (started !== undefined) {
-      return started;
+      return typeof started === 'object' ? lookAgain(node, started) : started;
     }
 
     if (current.shadowRoot && isPending(current)) {
@@ -1691,12 +1690,27 @@ function aboveOf(node: InjectionNode): Started | undefined {
 
   const root = rootOf(top);
   startRoot(root);
-  return rootStarts.get(root);
+  const started = rootStarts.get(root);
+  return typeof started === 'object' ? lookAgain(node, started) : started;
 }
 
 /**
- * Waits for an ancestor of a node to be defined, or for the node to be connected again, in another place maybe (see
- * {@link startInjector}).
+ * Waits for an injector above a node to be over, or for the node to be connected again, in another place maybe (see
+ * {@link startInjector}): the injector above its old place may never be over.
+ *
+ * @param node - The node waiting.
+ * @param above - The promise of the injector above; without it, something else calls the function kept in the node.
+ * @returns The promise fulfilled when the node is to look above it again.
+ */
+function lookAgain(node: InjectionNode, above?: Promise<unknown>): Promise<undefined> {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  node[LOOK_AGAIN] = resolve as () => void;
+  void above?.then(resolve as () => void);
+  return promise;
+}
+
+/**
+ * Waits for an ancestor of a node to be defined, or for the node to be connected again (see {@link lookAgain}).
  *
  * N.B. Deliberate, to save memory: the promise of the registry never settles for a component never defined, a static one
  * or one whose module did not load, and keeps for good what is waiting on it. So it reaches the node through a
@@ -1711,9 +1725,7 @@ function aboveOf(node: InjectionNode): Started | undefined {
  */
 function definitionAbove(node: InjectionNode, registry: CustomElementRegistry, localName: string): Promise<undefined> {
   void registry.whenDefined(localName).then(resumeOnDefinition(new WeakRef(node)));
-  return new Promise(resolve => {
-    node[DEFINITION] = resolve as () => void;
-  });
+  return lookAgain(node);
 }
 
 /**
@@ -1723,7 +1735,7 @@ function definitionAbove(node: InjectionNode, registry: CustomElementRegistry, l
  * @returns The function, which does nothing for a node collected meanwhile.
  */
 function resumeOnDefinition(waiting: WeakRef<InjectionNode>): () => void {
-  return () => waiting.deref()?.[DEFINITION]?.();
+  return () => waiting.deref()?.[LOOK_AGAIN]?.();
 }
 
 /**

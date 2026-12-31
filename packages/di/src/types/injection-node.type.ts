@@ -1,4 +1,4 @@
-import type { DEFERRED, DEFINITION, INITIALIZED, LINK, LINKED, OWNER, STATE } from '../utils/injector/injector.utils';
+import type { DEFERRED, INITIALIZED, LINK, LINKED, LOOK_AGAIN, OWNER, STATE } from '../utils/injector/injector.utils';
 import type { InjectorLink } from './injector-link.type';
 
 /**
@@ -38,10 +38,9 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    */
   [DEFERRED]?: Promise<void>;
   /**
-   * What makes the node waiting for an ancestor to be defined look above it again (see `DEFINITION` of
-   * `injector.utils`).
+   * What makes the node waiting for an injector above it look there again (see `LOOK_AGAIN` of `injector.utils`).
    */
-  [DEFINITION]?: () => void;
+  [LOOK_AGAIN]?: () => void;
   /**
    * The link of the injector out of the DOM given to the node (see `LINKED` of `injector.utils`).
    */
