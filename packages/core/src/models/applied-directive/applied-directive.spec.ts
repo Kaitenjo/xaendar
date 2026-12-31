@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { LEAVE_HANDLER, SET_DIRECTIVE_ELEMENT } from '../../costants';
+import { DIRECTIVE_CONNECT, LEAVE_HANDLER, SET_DIRECTIVE_ELEMENT } from '../../costants';
 import { _addAppliedDirective, _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
 import { _scope, ELEMENT_LAYOUT } from '../../utils/context/context.util';
 import { endDirective, registerLeave, startDirective } from '../../utils/leave/leave.util';
@@ -23,7 +23,9 @@ function apply(directive: Tooltip): HTMLElement {
   const element = document.createElement('div');
   directive[SET_DIRECTIVE_ELEMENT] = element;
   _addAppliedDirective(element, directive);
-  startDirective(_scope(null, ELEMENT_LAYOUT), directive);
+  const context = _scope(null, ELEMENT_LAYOUT);
+  directive[DIRECTIVE_CONNECT](context);
+  startDirective(context, directive);
   registerLeave(element, vi.fn());
   endDirective();
   return element;

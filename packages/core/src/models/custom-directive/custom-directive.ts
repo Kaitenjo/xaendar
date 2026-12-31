@@ -4,10 +4,10 @@ import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, IS_SUSPENDED, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
-import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
+import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
-import { keepInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
+import { keepInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { endDirective, startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
 
@@ -56,6 +56,12 @@ export abstract class CustomDirective<T extends Element = Element> {
    * a value, nor ask the component of the context: a directive `createComponent` applies has none.
    */
   private declare _xdSuspended?: boolean;
+
+  /**
+   * Whether the directive started, from its `onInit` to its `onDestroy`, which only then runs: a host directive whose
+   * component is removed by one started before it has nothing to release.
+   */
+  private declare _xdInitialized?: boolean;
 
   /**
    * Sets the HTML element the directive is applied to, invoked by the
@@ -135,28 +141,37 @@ export abstract class CustomDirective<T extends Element = Element> {
     moveTo(staging, context);
     // The effects created before it starts start once its inputs are bound, before `onInit`
     if (!startInstanceCreations(this, this.constructor.name, context)) {
-      // One of them removed the component it is a host directive of, or moved it, whose nested connection started it
+      // One of them destroyed the component it is a host directive of
       return;
     }
 
     // A handler `onInit` registers with `onLeave` marks the scope of the element, and goes once the directive stops
     startDirective(context, this);
+    this._xdInitialized = true;
     try {
       this.onInit?.();
     } finally {
       endDirective();
     }
 
-    _bindHost(this, this._xdElement, context);
+    // Destroyed by its `onInit`, as by one removing the component it is a host directive of while it connects
+    if (this._xdContext !== DISCONNECTED_CONTEXT) {
+      _bindHost(this, this._xdElement, context);
+    }
+
+    // Or by a `@HostAttribute`: what was bound since goes too
+    if (this._xdContext === DISCONNECTED_CONTEXT) {
+      clear(context, false);
+    }
   }
 
   /**
    * Invokes `afterRender`, if declared, once the element the directive is applied to has rendered: invoked by the
    * component on its host directives at the end of its render, and by the template runtime on the directives of a
-   * template right after {@link DIRECTIVE_CONNECT}.
+   * template right after {@link DIRECTIVE_CONNECT}. Does nothing once its `onInit` destroyed it.
    */
   public [DIRECTIVE_AFTER_RENDER](): void {
-    if (this.afterRender) {
+    if (this.afterRender && this._xdContext !== DISCONNECTED_CONTEXT) {
       // A handler `afterRender` registers with `onLeave` marks the scope of the element, as in `onInit`
       startDirective(this._xdContext, this);
       try {
@@ -209,10 +224,15 @@ export abstract class CustomDirective<T extends Element = Element> {
    */
   public [DIRECTIVE_DISCONNECT](): void {
     try {
-      this.onDestroy?.();
+      if (this._xdInitialized) {
+        this._xdInitialized = false;
+        this.onDestroy?.();
+      }
     } finally {
       // Cleared by the runtime: what the directive would create from now on would never be disposed
       this._xdContext = DISCONNECTED_CONTEXT;
+      // The effects created before it started, disposed with its context: a host directive connecting again creates them
+      stopInstanceCreations(this);
     }
   }
 
@@ -249,6 +269,12 @@ export abstract class CustomDirective<T extends Element = Element> {
 
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
+    // Its first run destroyed the directive, with the component holding it: nothing would dispose it
+    if (this._xdContext === DISCONNECTED_CONTEXT) {
+      releaseCleanup(this._xdContext, effect);
+      return disposeNothing;
+    }
+
     addOwnCleanup(this._xdContext, effect);
     // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
     if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
@@ -305,7 +331,7 @@ export abstract class CustomDirective<T extends Element = Element> {
   /**
    * Optional lifecycle hook, invoked when the context of the directive is destroyed,
    * before the effects created via {@link effect} are disposed and the components `createComponent` created for it are
-   * destroyed.
+   * destroyed, once its `onInit` ran: a host directive whose component is removed before has nothing to release.
    */
   public onDestroy?(): void;
 

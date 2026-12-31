@@ -168,6 +168,70 @@ describe('CustomDirective', () => {
     expect(handle).toHaveBeenCalledOnce();
   });
 
+  describe('destroyed while it starts', () => {
+    /**
+     * Connects a directive whose code clears its context at the given step, as a component destroyed meanwhile does.
+     */
+    function connectClearing(step: 'constructor' | 'onInit' | 'effect' | 'attribute') {
+      const state = new Signal.State(0);
+      const calls = new Array<string>();
+      const context = _scope(null, EMPTY_LAYOUT);
+      const act = (name: typeof step) => {
+        calls.push(`${name} ${state.get()}`);
+        name === step && clear(context);
+      };
+      class Clearing extends CustomDirective {
+        constructor() {
+          super();
+          this.effect(() => act('constructor'));
+        }
+
+        public onInit(): void {
+          act('onInit');
+          this.effect(() => act('effect'));
+        }
+
+        public afterRender(): void {
+          calls.push('afterRender');
+        }
+
+        public onDestroy(): void {
+          calls.push('onDestroy');
+        }
+      }
+      const metadata = {};
+      const title = () => {
+        act('attribute');
+        return 'title';
+      };
+      const ping = () => calls.push('ping');
+      (HostAttribute('title') as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name: 'title', static: false, metadata, access: { get: title } });
+      (HostListener('window:ping') as unknown as (value: unknown, context: unknown) => void)(ping, { kind: 'method', name: 'ping', static: false, metadata, access: { get: () => ping } });
+      Object.defineProperty(Clearing, Symbol.for('Symbol.metadata'), { value: metadata });
+      const directive = create(Clearing);
+      addCleanup(context, () => directive[DIRECTIVE_DISCONNECT]());
+      directive[DIRECTIVE_CONNECT](context);
+      directive[DIRECTIVE_AFTER_RENDER]();
+      return { state, calls };
+    }
+
+    it.each([
+      ['constructor', ['constructor 0']],
+      ['onInit', ['constructor 0', 'onInit 0', 'onDestroy']],
+      ['effect', ['constructor 0', 'onInit 0', 'effect 0', 'onDestroy']],
+      ['attribute', ['constructor 0', 'onInit 0', 'effect 0', 'attribute 0', 'onDestroy']]
+    ] as const)('stops there, keeping no effect nor listener, by its %s', async (step, expected) => {
+      const { state, calls } = connectClearing(step);
+
+      state.set(1);
+      await flush();
+      window.dispatchEvent(new Event('ping'));
+
+      expect(calls).toEqual(expected);
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+  });
+
   it('can be connected and disconnected without onInit and onDestroy', () => {
     const directive = create(class extends CustomDirective { });
 

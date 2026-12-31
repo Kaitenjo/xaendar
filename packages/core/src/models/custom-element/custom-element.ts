@@ -43,6 +43,21 @@ import type { CustomDirective } from '../custom-directive/custom-directive';
 const OPEN_SHADOW_ROOT: ShadowRootInit = /* @__PURE__ */ Object.freeze({ mode: 'open' });
 
 /**
+ * The components being connected, from the start of the effects its constructor created to the `afterRender` of its host
+ * directives, or destroyed, each one by the code run for the previous one. One moved or put back meanwhile by that code
+ * connects once that is over (see `CustomElement._xdRunWhole`).
+ *
+ * N.B. Deliberate, for speed: the list never shrinks, as emptying an array makes the next component allocate its memory
+ * again. Do not set its `length`.
+ */
+const BUSY: (CustomElement | undefined)[] = [];
+
+/**
+ * How many slots of {@link BUSY} are in use.
+ */
+let busy = 0;
+
+/**
  * Moves what a host directive of a component created into the context the component gives its host directives, which
  * the function is called on (see `HostDirectives.forEach`): a function of the module, as {@link connectHostDirective}.
  *
@@ -51,29 +66,6 @@ const OPEN_SHADOW_ROOT: ShadowRootInit = /* @__PURE__ */ Object.freeze({ mode: '
  */
 function stageHostDirective(this: _Context, directive: CustomDirective): void {
   directive[DIRECTIVE_STAGE](this);
-}
-
-/**
- * Tells a host directive of a component the component rendered.
- *
- * @param directive - The directive.
- */
-function renderedHostDirective(directive: CustomDirective): void {
-  directive[DIRECTIVE_AFTER_RENDER]();
-}
-
-/**
- * Suspends a host directive of a component being suspended, running its `onDisconnect`, its error reported in a
- * microtask so that the other ones are suspended too.
- *
- * @param directive - The directive.
- */
-function suspendHostDirective(directive: CustomDirective): void {
-  try {
-    directive[DIRECTIVE_SUSPEND]();
-  } catch (error) {
-    reportError(error);
-  }
 }
 
 /**
@@ -101,9 +93,7 @@ function runConnectionHook(element: CustomElement, suspending: boolean): void {
 }
 
 /**
- * Stops a host directive of a component being destroyed, its error reported in a microtask so that the other ones stop
- * too. The effects created before it started, which the clearing of its context disposes next, are created again at
- * the next connection.
+ * Stops a host directive of a component being destroyed, its error reported in a microtask so that the other ones stop too.
  *
  * @param directive - The directive.
  */
@@ -113,8 +103,6 @@ function disconnectHostDirective(directive: CustomDirective): void {
   } catch (error) {
     reportError(error);
   }
-
-  stopInstanceCreations(directive);
 }
 
 /**
@@ -224,17 +212,20 @@ export class CustomElement extends HTMLElement {
    *   {@link _CLIENT_ATTRIBUTE});
    * - `idle`: any other element not rendered yet, also in the document while its wrapper for another framework has
    *   not given it its inputs (see `WRAPPED_ATTRIBUTE`);
-   * - `rendering`: from the start of its render to the start of its queries, the ones created so far;
+   * - `starting`: from the start of its connection to its `onInit`: the effects its constructor created and its host
+   *   directives start, and a removal meanwhile, its `onInit` never run, runs no `onDestroy`;
+   * - `rendering`: from its `onInit` to the start of its queries, the ones created so far, or to its removal
+   *   when the render threw;
    * - `rendered`: from then to its removal from the DOM, a query signal created meanwhile starting at once (see
    *   {@link IS_RENDERED});
    * - `suspended`: removed from the document with the DOM APIs, its render, its state and its effects kept, the effects
    *   no longer watching the signals, until it is inserted again (see {@link disconnectedCallback});
-   * - `destroyed`: removed by the framework, or while it rendered, its effects and listeners disposed, its shadow root
-   *   holding what it rendered until it is inserted again, if ever (see {@link connectedCallback}).
+   * - `destroyed`: removed by the framework, or before its `afterRender`, its effects and listeners disposed, its shadow
+   *   root holding what it rendered until it is inserted again, if ever (see {@link connectedCallback}).
    *
    * Never `hydrating` in an application not rendered on the server (see `HYDRATION`), whose bundle has no hydration.
    */
-  private declare _xdState: 'hydrating' | 'idle' | 'rendering' | 'rendered' | 'suspended' | 'destroyed';
+  private declare _xdState: 'hydrating' | 'idle' | 'starting' | 'rendering' | 'rendered' | 'suspended' | 'destroyed';
   /**
    * Whether who holds the element is done with it while it is still in the document, during an exit animation: its
    * removal then destroys it (see `_DISCARD_KEY`). Written only then: no other element has the field.
@@ -246,6 +237,11 @@ export class CustomElement extends HTMLElement {
    * {@link _xdResume}). Written only once it is suspended: no other element has the field.
    */
   private declare _xdDisconnected?: boolean;
+  /**
+   * Whether the element was inserted while it was being connected or destroyed (see {@link BUSY}): it connects once that
+   * is over. Written only then: no other element has the field.
+   */
+  private declare _xdInserted?: boolean;
 
   /**
    * What is bound to the component when `createComponent` created it: declared only, so that the ones of the templates
@@ -316,6 +312,12 @@ export class CustomElement extends HTMLElement {
 
     // The effect itself is the cleanup: no function is created only to dispose it
     const effect = _getComponentRuntime().effect(fn, options);
+    // Its first run destroyed the component, as one of its `onInit` removing it: its cleared context would never dispose it
+    if ((this._xdState as CustomElement['_xdState']) === 'destroyed') {
+      releaseCleanup(this._xdContext, effect);
+      return disposeNothing;
+    }
+
     addOwnCleanup(this._xdContext, effect);
     // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
     if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
@@ -481,15 +483,44 @@ export class CustomElement extends HTMLElement {
   /**
    * Starts a host directive of a component being connected, the component being the one the function is called on (see
    * `HostDirectives.forEach`): a function of the class, so that starting them allocates neither a closure nor an
-   * iterator. Does nothing once one started before removed the component (destroyed: its host directives stopped) or
-   * moved it (its nested connection started them).
+   * iterator. Does nothing once one started before removed the component or moved it: destroyed, its host directives
+   * stopped.
    *
    * @param this - The component.
    * @param directive - The directive.
    */
   private static _xdConnectHostDirective(this: CustomElement, directive: CustomDirective): void {
-    if (this._xdState === 'rendering') {
+    if (this._xdState === 'starting') {
       directive[DIRECTIVE_CONNECT](this._xdHostDirectivesContext!);
+    }
+  }
+
+  /**
+   * Tells a host directive of a component the component rendered, the component being the one the function is called on
+   * (see {@link _xdConnectHostDirective}). Does nothing once the code run before removed the component.
+   *
+   * @param this - The component.
+   * @param directive - The directive.
+   */
+  private static _xdRenderedHostDirective(this: CustomElement, directive: CustomDirective): void {
+    if (this._xdState === 'rendered') {
+      directive[DIRECTIVE_AFTER_RENDER]();
+    }
+  }
+
+  /**
+   * Suspends a host directive of a component being suspended, the component being the one the function is called on (see
+   * {@link _xdConnectHostDirective}), running its `onDisconnect`, its error reported in a microtask so that the other
+   * ones are suspended too.
+   *
+   * @param this - The component.
+   * @param directive - The directive.
+   */
+  private static _xdSuspendHostDirective(this: CustomElement, directive: CustomDirective): void {
+    try {
+      directive[DIRECTIVE_SUSPEND]();
+    } catch (error) {
+      reportError(error);
     }
   }
 
@@ -553,27 +584,70 @@ export class CustomElement extends HTMLElement {
    */
   private connectedCallback(): void {
     /*
-      Nothing to do for a reaction the browser runs late, once the element was removed again (suspended or destroyed
-      still), nor for one run again with no removal in between (rendered, or its render threw, and in the document): the
-      framework moved it, or happy-dom calls it twice for an element it upgrades as it inserts it, created before its
-      class was defined or in another document
+      Nothing to do for a reaction the browser runs late, once the element was removed again, nor for one run again with
+      no removal in between (rendered, or its connection threw): the framework moved it, or happy-dom calls it twice for
+      an element it upgrades as it inserts it, created before its class was defined or in another document. Moved by the
+      code its connection runs, it connects again after it
     */
-    const { isConnected } = membersOf(this);
-    if (this._xdState === 'suspended') {
-      if (isConnected) {
-        this._xdResume();
-      }
-    } else if (isConnected ? this._xdState !== 'rendered' && this._xdState !== 'rendering' : this._xdState !== 'destroyed') {
-      runConnection(() => DEV_MODE && DEVTOOLS.connection ? DEVTOOLS.connection(this, () => this._xdConnect()) : this._xdConnect());
+    if (!membersOf(this).isConnected) {
+      return;
     }
+
+    if (this._xdState === 'suspended') {
+      this._xdResume();
+    } else if (this[STARTS_LATER]() || this._xdState === 'destroyed') {
+      if (BUSY.includes(this)) {
+        this._xdInserted = true;
+      } else {
+        this._xdRunWhole(this._xdConnectReporting);
+      }
+    }
+  }
+
+  /**
+   * Connects or destroys the element, then connects it when it was inserted meanwhile: the code run, of the component, of
+   * a directive or of what it renders, moved it, which destroyed it and stopped its connection, or put it back. Connected at its insertion, inside the step it interrupts, it would be started twice, the
+   * interrupted step going on over what the connection rendered.
+   *
+   * @param step - Connects or destroys the element.
+   * @throws The error of the connection, unless a template mounts the element inside a `@try`.
+   */
+  private _xdRunWhole(step: (this: CustomElement) => void): void {
+    const depth = busy;
+    busy = depth + 1;
+    BUSY[depth] = this;
+    try {
+      step.call(this);
+    } finally {
+      // N.B. Deliberate: assignments, never a call, which would overflow too after a stack overflow
+      BUSY[depth] = undefined;
+      busy = depth;
+      // Destroyed by the code its own connection runs, it is left to the end of that connection
+      if (this._xdInserted && !BUSY.includes(this)) {
+        this._xdInserted = false;
+        // Still there: not through `connectedCallback`, whose wrappers (`@Provide`) ran at the insertion
+        if (this._xdState === 'destroyed' && membersOf(this).isConnected) {
+          this._xdRunWhole(this._xdConnectReporting);
+        }
+      }
+    }
+  }
+
+  /**
+   * Connects the element (see {@link _xdConnect}), its error handed to the template mounting it inside a `@try`.
+   *
+   * @throws The error of the connection, unless a template mounts the element inside a `@try`.
+   */
+  private _xdConnectReporting(): void {
+    runConnection(() => DEV_MODE && DEVTOOLS.connection ? DEVTOOLS.connection(this, () => this._xdConnect()) : this._xdConnect());
   }
 
   /**
    * Called by the browser engine each time the element is removed from the DOM.
    *
    * Removed by the code of the application with the DOM APIs, a rendered element is suspended (see {@link _xdSuspend}),
-   * and resumes when it is inserted again. Removed by the framework (see `_removeNode`), while it renders, or once who
-   * holds it is done with it (see `_DISCARD_KEY`), it is destroyed: invokes `onDestroy`, if declared, then invokes
+   * and resumes when it is inserted again. Removed by the framework (see `_removeNode`), before its `afterRender`, or
+   * once who holds it is done with it (see `_DISCARD_KEY`), it is destroyed: invokes `onDestroy`, if declared, then invokes
    * `context.clear()` to dispose the effects created via {@link effect} and all the other active signal subscriptions
    * and detach event listeners, and finally stops the query signals.
    *
@@ -632,10 +706,18 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
-   * Destroys the component (see {@link disconnectedCallback}): invokes `onDestroy`, if declared, then disposes it, with
-   * what `createComponent` bound to it.
+   * Destroys the component (see {@link disconnectedCallback}): invokes `onDestroy`, if declared and once its `onInit`
+   * ran, then disposes it, with what `createComponent` bound to it.
    */
   private _xdDestroy(): void {
+    this._xdRunWhole(this._xdDestroyNow);
+  }
+
+  /**
+   * Destroys the component, see {@link _xdDestroy}.
+   */
+  private _xdDestroyNow(): void {
+    const initialized = this._xdState !== 'starting';
     this._xdState = 'destroyed';
     // Inserted again, it renders again, resuming nothing
     if (this._xdDisconnected) {
@@ -646,13 +728,12 @@ export class CustomElement extends HTMLElement {
     // a reaction: thrown here, another DOM (happy-dom, where the tests run) throws it to the code removing the element,
     // which stops halfway
     try {
-      outsideRemoval(runOnDestroy, this);
+      initialized && outsideRemoval(runOnDestroy, this);
     } catch (error) {
       reportError(error);
     }
 
-    this._xdDispose();
-    this[CREATION]?.release();
+    outsideRemoval(CustomElement._xdDispose, this);
   }
 
   /**
@@ -663,10 +744,7 @@ export class CustomElement extends HTMLElement {
    */
   private static _xdSuspendAgain(element: CustomElement): void {
     if (element._xdState === 'suspended') {
-      suspendScope(element._xdContext);
-      if (element._xdHostDirectivesContext) {
-        suspendScope(element._xdHostDirectivesContext);
-      }
+      element._xdVisitContexts(suspendScope);
     }
   }
 
@@ -682,23 +760,36 @@ export class CustomElement extends HTMLElement {
    *
    * Removed by what it is rendering, refreshing or resuming, it goes on past the suspension, which the bindings after that
    * point missed: it is suspended again once the run is over, among the effects, before the ones notified from now on.
+   *
+   * Removed as its connection ends (see
+   * {@link BUSY}), neither the component nor its host directives are told: it goes on if it is back in the
+   * document by then, and is destroyed otherwise.
    */
   private _xdSuspend(): void {
     this._xdState = 'suspended';
     noteSuspension();
     queueUpdate(CustomElement._xdSuspendAgain, this);
+    const told = !BUSY.includes(this);
     if (!this._xdDisconnected) {
       this._xdDisconnected = true;
-      runConnectionHook(this, true);
+      told && runConnectionHook(this, true);
     }
 
-    suspendScope(this._xdContext);
-    this.hostDirectives.forEach(suspendHostDirective);
-    if (this._xdHostDirectivesContext) {
-      suspendScope(this._xdHostDirectivesContext);
-    }
-
+    this._xdVisitContexts(suspendScope);
+    told && this.hostDirectives.forEach(CustomElement._xdSuspendHostDirective, this);
     this._xdDisconnectQueries();
+  }
+
+  /**
+   * Suspends or resumes the context of the component, then the one of its host directives, if any.
+   *
+   * @param visit - Suspends or resumes a context.
+   */
+  private _xdVisitContexts(visit: typeof suspendScope): void {
+    visit(this._xdContext);
+    if (this._xdHostDirectivesContext) {
+      visit(this._xdHostDirectivesContext);
+    }
   }
 
   /**
@@ -742,23 +833,30 @@ export class CustomElement extends HTMLElement {
     }
 
     this._xdDisconnected = false;
-    runConnectionHook(this, false);
+    // Moved as its connection ends: not told of its removal, it is not told of its insertion
+    if (!BUSY.includes(this)) {
+      runConnectionHook(this, false);
+    }
   }
 
   /**
-   * Disposes the component being destroyed, after its `onDestroy` (see {@link disconnectedCallback}): clears its context,
-   * stops its host directives, a throwing one reported in a microtask so that the others stop too, clears their
-   * context, and stops the query signals.
+   * Disposes a component being destroyed, after its `onDestroy` (see {@link _xdDestroy}): clears its context, stops its
+   * host directives, a throwing one reported in a microtask so that the others stop too, clears their context, stops
+   * the query signals, then releases what `createComponent` bound to it. Run as outside of the removal destroying it, as
+   * `onDestroy` is: the `onDestroy` of the directives may remove nodes with the DOM APIs too.
+   *
+   * @param element - The component.
    */
-  private _xdDispose(): void {
-    clear(this._xdContext, false);
-    stopInstanceCreations(this);
+  private static _xdDispose(element: CustomElement): void {
+    clear(element._xdContext, false);
+    stopInstanceCreations(element);
 
     // The host directives are stopped after the component, then their effects are disposed
-    this.hostDirectives.forEach(disconnectHostDirective);
+    element.hostDirectives.forEach(disconnectHostDirective);
 
-    this._xdClearHostDirectivesContext();
-    this._xdDisconnectQueries();
+    element._xdClearHostDirectivesContext();
+    element._xdDisconnectQueries();
+    element[CREATION]?.release();
   }
 
   /**
@@ -885,10 +983,7 @@ export class CustomElement extends HTMLElement {
     }
 
     root && definition ? this._xdRender(root, definition, state, serverRoot) : this._xdStart();
-    /*
-      Its code removed it meanwhile (an `onInit` calling `this.remove()`), or moved it (`document.body.append(this)`),
-      which connected it again: the disconnection destroyed it, the nested connection rendered it, so it is over
-    */
+    // Its code removed it meanwhile (an `onInit` calling `this.remove()`), or moved it (see `_xdRunWhole`): destroyed
     if (this._xdState !== 'rendering') {
       return;
     }
@@ -908,7 +1003,19 @@ export class CustomElement extends HTMLElement {
     // Bound once the queries are up to date, so a `@HostAttribute` can read them
     _bindHost(this, this, this._xdContext);
     // The host directives, started before the component, see it rendered before it does
-    this.hostDirectives.forEach(renderedHostDirective);
+    this.hostDirectives.forEach(CustomElement._xdRenderedHostDirective, this);
+    // Over: from now on, a removal tells the component, whose `afterRender` runs
+    BUSY[busy - 1] = undefined;
+    if (!this[IS_RENDERED]()) {
+      // Removed by a `@HostAttribute` or by a host directive, and still out: destroyed, as by its render
+      if (this[IS_SUSPENDED]()) {
+        this._xdDestroy();
+      }
+
+      // What `_bindHost` bound once the component was destroyed
+      clear(this._xdContext, false);
+      return;
+    }
 
     this.afterRender?.();
     // Hydrated: nothing keeps the marks of its adoption any longer
@@ -947,7 +1054,7 @@ export class CustomElement extends HTMLElement {
     */
     const nodeStrategy = HYDRATION && serverRoot ? claimShadowRoot(root) : CREATE_NODES;
     this._xdStart();
-    // Removed or moved by its `onInit` (see `_xdConnect`): destroyed, or rendered by the nested connection
+    // Removed or moved by its `onInit`: destroyed
     if (this._xdState !== 'rendering') {
       return;
     }
@@ -958,7 +1065,7 @@ export class CustomElement extends HTMLElement {
       moved to the real one when the render has ended
     */
     const context = renderComponent(this, render, nodeStrategy);
-    // Removed or moved by the code its render runs (a child's `onInit`): its context is left to no one
+    // Removed or moved by the code its render runs (a child's `onInit`): destroyed, its context is left to no one
     if (this._xdState !== 'rendering') {
       clear(context, false);
       return;
@@ -978,24 +1085,25 @@ export class CustomElement extends HTMLElement {
    * @throws The error of the code of the component.
    */
   private _xdStart(): void {
-    this._xdState = 'rendering';
+    this._xdState = 'starting';
     /*
       The effects its constructor created start once its inputs are set, before its host directives and its `onInit`, and
       again after a removal: started while it renders, the code they run creates effects and components as `onInit` does
     */
     startInstanceCreations(this, classOf(this).name, this._xdContext);
-    // Removed or moved by one of them, as by `onInit` (see `_xdConnect`): destroyed, or started by the nested connection
-    if (this._xdState !== 'rendering') {
+    // Removed or moved by one of them: destroyed
+    if (this._xdState !== 'starting') {
       return;
     }
 
     // The host directives are started before the component, so its `onInit` finds them ready, in the context they have
     this.hostDirectives.forEach(CustomElement._xdConnectHostDirective, this);
     // Removed or moved by one of them
-    if (this._xdState !== 'rendering') {
+    if (this._xdState !== 'starting') {
       return;
     }
 
+    this._xdState = 'rendering';
     this.onInit?.();
     // The resources disposed with it, if it removed the element, run nothing
     if (HYDRATION) {
@@ -1032,7 +1140,9 @@ export class CustomElement extends HTMLElement {
    * a `@for`, `destroy` of the reference `createComponent` returned), before the effects created via {@link effect} are
    * disposed, the components `createComponent` created for it are destroyed and the rendered content is removed. An
    * element removed with the DOM APIs is suspended instead (see `onDisconnect`): never inserted again, nothing outside
-   * of it holds it, and it is collected without `onDestroy`.
+   * of it holds it, and it is collected without `onDestroy`. One removed or moved before its `afterRender`, by its own
+   * code, by a host directive or by what it renders, is destroyed too, whoever removes it: without `onDestroy` when its
+   * `onInit` did not run, and moved, it starts again once the code that moved it is over.
    */
   public onDestroy?(): void;
 

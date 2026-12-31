@@ -52,11 +52,6 @@ type InstanceCreations = {
    * that the next connection creates them again.
    */
   state: 'waiting' | 'started' | 'stopped';
-  /**
-   * How many times its effects were started: a start whose first runs removed or moved the owner, which stopped them or
-   * started them again in a nested connection, tells it was overtaken.
-   */
-  starts: number;
 };
 
 /**
@@ -76,7 +71,7 @@ const creations = new WeakMap<object, InstanceCreations>();
 function creationsOf(owner: object): InstanceCreations {
   let record = creations.get(owner);
   if (!record) {
-    record = { effects: [], components: false, state: 'waiting', starts: 0 };
+    record = { effects: [], components: false, state: 'waiting' };
     creations.set(owner, record);
   }
 
@@ -146,14 +141,13 @@ export function stopInstanceCreations(owner: object): void {
  * removal. The components a component created then are not created again: in development, a warning tells to create
  * them in `onInit`, which runs at each connection.
  *
- * The first run of an effect may remove the owner, which stops its connection, or move it, whose nested connection
- * starts the effects again: the start is then over, the effect it created disposed, since the removal cleared the
- * context it would join and the nested start created its own.
+ * The first run of an effect may destroy the owner, removing or moving the component, which stops its connection: the
+ * start is then over, the effect it created disposed, since the removal cleared the context it would join.
  *
  * @param owner - The component or the directive.
  * @param name - The name of its class, for the warning.
  * @param context - Its context.
- * @returns `false` when a first run removed or moved the owner: its connection must stop.
+ * @returns `false` when a first run destroyed the owner: its connection must stop.
  */
 export function startInstanceCreations(owner: object, name: string, context: _Context): boolean {
   const record = creations.get(owner);
@@ -163,7 +157,6 @@ export function startInstanceCreations(owner: object, name: string, context: _Co
 
   const restarted = record.state === 'stopped';
   record.state = 'started';
-  const start = ++record.starts;
   const { effects } = record;
   // The disposed ones are dropped first: a first run throwing halfway leaves none twice in the list
   let kept = 0;
@@ -182,8 +175,8 @@ export function startInstanceCreations(owner: object, name: string, context: _Co
     }
 
     const created = _getComponentRuntime().effect(effect.fn, effect.options);
-    // Removed or moved by its first run: registered nowhere, so only disposed
-    if (record.state !== 'started' || record.starts !== start) {
+    // Its first run destroyed the owner: registered nowhere, so only disposed
+    if ((record.state as InstanceCreations['state']) === 'stopped') {
       releaseCleanup(context, created);
       return false;
     }
