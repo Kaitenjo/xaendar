@@ -57,6 +57,21 @@ describe('TemplateMetadataCache', () => {
     removeDocumentOverlay(project.path('src/directives.ts'));
   });
 
+  it('extracts the metadata again when a base class changed, with no one telling it', async () => {
+    const cache = new TemplateMetadataCache();
+    const base = (input: string) => `export class HeirBase {\n  @Property(\'\') accessor ${input}!: InputSignal<string>;\n}\n`;
+    const heir = () => cache.getOrInsert('Heir', project.path('src/heir.ts'));
+    project.write('src/heir-base.ts', base('label'));
+    project.write('src/heir.ts', 'import { HeirBase } from \'./heir-base\';\n@Directive({ selector: \'heir\' })\nexport class Heir extends HeirBase {}\n');
+    const first = await heir();
+    expect([...first.properties.keys()]).toEqual(['label']);
+    expect(await heir()).toBe(first);
+
+    project.write('src/heir-base.ts', base('caption'));
+    utimesSync(project.path('src/heir-base.ts'), 1, 1);
+    expect([...(await heir()).properties.keys()]).toEqual(['caption']);
+  });
+
   it('returns the metadata of every component and directive of a module, none if it cannot be resolved or read', async () => {
     const cache = new TemplateMetadataCache();
     const metadatas = await cache.getModuleMetadatas(project.path('src'), './directives');

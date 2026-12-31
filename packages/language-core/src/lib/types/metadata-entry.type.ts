@@ -13,8 +13,9 @@ export type MetadataEntry = {
    */
   readonly metadatas: ReadonlyMap<string, ComponentMetadata | DirectiveMetadata>;
   /**
-   * The normalized paths of the other files the metadata were read from: the ones declaring the base classes of the
-   * components and directives (see `findInheritanceFiles`), whose inputs and outputs they inherit.
+   * The other files the metadata were read from, the ones declaring the base classes of the components and directives (see
+   * `findInheritanceFiles`), whose inputs and outputs they inherit: the version each had (see `readDocumentVersion`), keyed
+   * by its normalized path.
    */
-  readonly dependencies: ReadonlySet<string>;
+  readonly dependencies: ReadonlyMap<string, string | undefined>;
 };

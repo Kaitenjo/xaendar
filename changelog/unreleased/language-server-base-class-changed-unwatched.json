@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "claude-plugin",
+    "language-server"
+  ],
+  "en": "In the Claude plugin, a template using a component whose base class changed is checked against the inputs and outputs it has now at its next change, instead of showing an error about the former ones, such as a missing required input, until the server started again.",
+  "it": "Nel plugin di Claude un template che usa un componente la cui classe base è cambiata viene controllato con gli input e gli output che ha adesso alla modifica successiva, invece di mostrare un errore su quelli di prima, come un input obbligatorio mancante, fino al riavvio del server."
+}

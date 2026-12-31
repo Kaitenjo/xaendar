@@ -19,8 +19,8 @@ const DECLARATION_DECORATOR = /@(?:WebComponent|Directive)\s*\(/;
  * the implementation of the `ContextCache` the compiler resolves the `@import`s of a template through.
  *
  * The metadata of a file are extracted again whenever its text changes, the unsaved one of an open document
- * included (see `readDocument`), or when the file, or a file declaring one of the base classes of its components and
- * directives, is invalidated explicitly.
+ * included (see `readDocument`), or a file declaring one of the base classes of its components and directives does, and when
+ * one of them is invalidated explicitly.
  */
 export class TemplateMetadataCache implements ContextCache {
   /**
@@ -203,8 +203,8 @@ export class TemplateMetadataCache implements ContextCache {
    * @param fileName - The path of the file.
    * @returns Their normalized paths, none when the metadata of the file were not extracted.
    */
-  public getDependencies(fileName: string): ReadonlySet<string> {
-    return this._entries.get(normalizeFileName(fileName))?.dependencies ?? new Set();
+  public getDependencies(fileName: string): readonly string[] {
+    return [...this._entries.get(normalizeFileName(fileName))?.dependencies.keys() ?? []];
   }
 
   /**
@@ -270,7 +270,8 @@ export class TemplateMetadataCache implements ContextCache {
   }
 
   /**
-   * Returns the metadata of the components and directives declared in a file, extracting them again when its text changed.
+   * Returns the metadata of the components and directives declared in a file, extracting them again when its text changed,
+   * or a file declaring their base classes did: a client that watches no file reports no change of it.
    *
    * @param fileName - The path of the file.
    * @returns The metadata, keyed by class name, or `undefined` if the file cannot be read.
@@ -283,7 +284,7 @@ export class TemplateMetadataCache implements ContextCache {
 
     const key = normalizeFileName(fileName);
     const cached = this._entries.get(key);
-    if (cached?.text === text) {
+    if (cached?.text === text && areUnchanged(cached.dependencies)) {
       return cached.metadatas;
     }
 
@@ -310,16 +311,32 @@ export class TemplateMetadataCache implements ContextCache {
       }
     }
 
-    const dependencies = new Set<string>();
+    const dependencies = new Map<string, string | undefined>();
     for (const { typescriptNodes: { klass } } of metadatas.values()) {
       const files = findInheritanceFiles({ sourceFile, declaration: klass }, this._compilerOptions);
       for (let i = 0; i < files.length; i++) {
-        dependencies.add(normalizeFileName(files[i]));
+        dependencies.set(normalizeFileName(files[i]), readDocumentVersion(files[i]));
       }
     }
 
     return { text, metadatas, dependencies };
   }
+}
+
+/**
+ * Tells whether the files some metadata were read from are still the ones they were.
+ *
+ * @param dependencies - The version each file had, keyed by its path.
+ * @returns `true` if none of them changed.
+ */
+function areUnchanged(dependencies: MetadataEntry['dependencies']): boolean {
+  for (const [fileName, version] of dependencies) {
+    if (readDocumentVersion(fileName) !== version) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
