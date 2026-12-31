@@ -128,8 +128,8 @@ export class RouterOutlet extends HTMLElement {
    */
   private _above: RouterOutlet | undefined;
   /**
-   * The record of the route of its depth, or the error page shown in its place: it reads the count of the navigations
-   * creating the elements again too, so that the watcher hears both with one computation.
+   * The record of the route of its depth, or the error page shown in its place, while connected: it reads the count of
+   * the navigations creating the elements again too, so that the watcher hears both with one computation.
    */
   private _view: Signal.Computed<RouteRecord | ErrorView | typeof WAITING | undefined> | undefined;
   /**
@@ -138,17 +138,20 @@ export class RouterOutlet extends HTMLElement {
    */
   private readonly _updateFromAbove = (): void => {
     this._above?._updateFromAbove();
-    if (this.isConnected) {
+    if (this.isConnected && this._view) {
       this._update();
     }
   };
 
   /**
    * Starts showing the element of its route, untracked: an effect inserting it follows neither the router, which would
-   * insert it again at each navigation, nor what the page reads as it is created.
+   * insert it again at each navigation, nor what the page reads as it is created. Nothing for an outlet that left the
+   * page before the browser tells it: inserted with a page, it leaves again when the outlet above shows another route.
    */
   public connectedCallback(): void {
-    Signal.subtle.untrack(() => this._connect());
+    if (this.isConnected) {
+      Signal.subtle.untrack(() => this._connect());
+    }
   }
 
   /**
@@ -157,12 +160,13 @@ export class RouterOutlet extends HTMLElement {
    * removed for good, as one nested in a page left, would keep its whole page alive.
    */
   public disconnectedCallback(): void {
-    // a connection that threw (no router) left nothing to stop
+    // a connection that threw (no router), or left out as the outlet was out of the page, left nothing to stop
     if (!this._view) {
       return;
     }
 
     this._watcher!.unwatch(this._view);
+    this._view = undefined;
     // no longer held: an injector of a route above stays the one the lookups below a route of its own stop at only
     // while an outlet in the page holds it
     this._router![PROVIDE]?.(this, undefined);

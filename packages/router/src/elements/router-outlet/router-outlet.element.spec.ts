@@ -411,11 +411,25 @@ describe('RouterOutlet', () => {
     expect(router[ELEMENTS].size).toBe(0);
   });
 
-  it('stops nothing when removed after a connection that found no router', () => {
-    defineRouterOutlet();
-    const outlet = document.createElement(ROUTER_OUTLET_TAG) as RouterOutlet;
-    expect(() => outlet.connectedCallback()).toThrow();
+  it('stops nothing when removed after a connection that found no router', async () => {
+    const { outlet } = await start('/');
+    outlet.remove();
+    disposeProviders(document);
+    resetRoot();
+    expect(() => document.body.append(outlet)).toThrow();
     expect(() => outlet.disconnectedCallback()).not.toThrow();
+  });
+
+  it('does nothing for a connection told once it left the page, as the ones of a page inserted whose outlet above shows another route', async () => {
+    const { router, outlet } = await start('/admin/logs');
+    const inner = outlet.firstElementChild!.shadowRoot!.querySelector<RouterOutlet>(ROUTER_OUTLET_TAG)!;
+    const page = inner.firstElementChild;
+    inner.remove();
+    expect(() => inner.connectedCallback()).not.toThrow();
+    expect(() => inner.disconnectedCallback()).not.toThrow();
+    outlet.firstElementChild!.shadowRoot!.append(inner);
+    expect(inner.firstElementChild).toBe(page);
+    expect([...router[ELEMENTS].values()]).toContain(page);
   });
 
   it('queues one update for several changes made without a navigation, none once a navigation made it', async () => {
