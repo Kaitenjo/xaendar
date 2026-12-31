@@ -28,6 +28,12 @@ const MAX_JSON = 10_000;
 const UNREADABLE = '(unreadable)';
 
 /**
+ * The names of the members of the objects described in one reading: listing the ones of a large object takes long, and its line,
+ * its members and its JSON need them all.
+ */
+export type ListedNames = Map<object, readonly string[]>;
+
+/**
  * A member of a value: its name, and what it holds or why it is not read.
  */
 type Member = {
@@ -67,11 +73,12 @@ type Members = {
  * @param value - The value.
  * @param path - Its place, joined by {@link toKey}.
  * @param expanded - The places whose members the panel shows.
+ * @param names - The names listed in the same reading.
  * @returns The description.
  */
-export function describeValue(core: CoreRuntime, value: unknown, path: readonly string[], expanded: ReadonlySet<string>): ValueView {
+export function describeValue(core: CoreRuntime, value: unknown, path: readonly string[], expanded: ReadonlySet<string>, names: ListedNames = new Map()): ValueView {
   if (core.getSignalKind(value)) {
-    return describeSignal(core, value, path, expanded);
+    return describeSignal(core, value, path, expanded, names);
   }
 
   const type = value === null ? 'null' : typeof value;
@@ -81,15 +88,15 @@ export function describeValue(core: CoreRuntime, value: unknown, path: readonly 
 
   try {
     const open = expanded.has(toKey(path));
-    const { count, members } = membersOf(value as object, open ? MAX_ENTRIES : 0);
-    const view: ValueView = { type: value instanceof Error ? 'error' : 'object', text: toText(value, core), expandable: count > 0 };
+    const { count, members } = membersOf(value as object, open ? MAX_ENTRIES : 0, names);
+    const view: ValueView = { type: value instanceof Error ? 'error' : 'object', text: toText(value, core, names), expandable: count > 0 };
     if (!count || !open) {
       return view;
     }
 
     const entries = members.map(({ name, value: held, getter }): ValueEntry => ({
       name,
-      value: getter ? { type: 'function', text: '(getter)', expandable: false } : describeValue(core, held, [...path, name], expanded)
+      value: getter ? { type: 'function', text: '(getter)', expandable: false } : describeValue(core, held, [...path, name], expanded, names)
     }));
     return { ...view, entries, more: count - entries.length };
   } catch {
@@ -105,9 +112,10 @@ export function describeValue(core: CoreRuntime, value: unknown, path: readonly 
  * @param value - The signal.
  * @param path - Its place.
  * @param expanded - The places whose members the panel shows.
+ * @param names - The names listed in the same reading.
  * @returns The description.
  */
-function describeSignal(core: CoreRuntime, value: unknown, path: readonly string[], expanded: ReadonlySet<string>): ValueView {
+function describeSignal(core: CoreRuntime, value: unknown, path: readonly string[], expanded: ReadonlySet<string>, names: ListedNames): ValueView {
   let held: unknown;
   try {
     held = core.readSignal(value);
@@ -116,7 +124,7 @@ function describeSignal(core: CoreRuntime, value: unknown, path: readonly string
   }
 
   // A signal holding a signal is shown as one, without looking for what it holds in turn
-  return core.getSignalKind(held) ? { type: 'signal', text: toText(held, core), expandable: false } : describeValue(core, held, path, expanded);
+  return core.getSignalKind(held) ? { type: 'signal', text: toText(held, core), expandable: false } : describeValue(core, held, path, expanded, names);
 }
 
 /**
@@ -141,7 +149,7 @@ export function readPath(core: CoreRuntime, value: unknown, path: readonly strin
   let current = value;
   for (const name of path) {
     current = unwrap(core, current);
-    current = typeof current === 'object' && current ? membersOf(current, MAX_ENTRIES).members.find(member => member.name === name)?.value : undefined;
+    current = typeof current === 'object' && current ? membersOf(current, MAX_ENTRIES, new Map()).members.find(member => member.name === name)?.value : undefined;
   }
 
   return unwrap(core, current);
@@ -164,9 +172,10 @@ function unwrap(core: CoreRuntime, value: unknown): unknown {
  *
  * @param value - The object.
  * @param limit - How many members to give.
+ * @param listed - The names listed in the same reading, which the ones of this object join.
  * @returns The first members, and how many there are.
  */
-function membersOf(value: object, limit: number): Members {
+function membersOf(value: object, limit: number, listed: ListedNames): Members {
   if (isList(value)) {
     return { count: value.length, members: Array.from({ length: Math.min(limit, value.length) }, (_member, index) => ({ name: String(index), value: value[index] })) };
   }
@@ -184,7 +193,11 @@ function membersOf(value: object, limit: number): Members {
     return { count: 0, members: [] };
   }
 
-  const names = Object.getOwnPropertyNames(value);
+  let names = listed.get(value);
+  if (!names) {
+    listed.set(value, names = Object.getOwnPropertyNames(value));
+  }
+
   return {
     count: names.length,
     members: names.slice(0, limit).map(name => {
@@ -230,12 +243,13 @@ function isList(value: object): value is ArrayLike<unknown> {
  *
  * @param value - The value.
  * @param core - The runtime of the application, which tells its signals from its functions.
+ * @param names - The names listed in the same reading.
  * @param nested - Whether it is a member of the value the line is about: an object is then its class alone.
  * @returns The line.
  */
-export function toText(value: unknown, core: CoreRuntime, nested = false): string {
+export function toText(value: unknown, core: CoreRuntime, names: ListedNames = new Map(), nested = false): string {
   try {
-    return writeText(value, core, nested);
+    return writeText(value, core, names, nested);
   } catch {
     return UNREADABLE;
   }
@@ -246,11 +260,12 @@ export function toText(value: unknown, core: CoreRuntime, nested = false): strin
  *
  * @param value - The value.
  * @param core - The runtime of the application.
+ * @param names - The names listed in the same reading.
  * @param nested - Whether an object is its class alone.
  * @returns The line.
  * @throws When the value refuses to be read.
  */
-function writeText(value: unknown, core: CoreRuntime, nested: boolean): string {
+function writeText(value: unknown, core: CoreRuntime, names: ListedNames, nested: boolean): string {
   if (core.getSignalKind(value)) {
     return '(signal)';
   }
@@ -270,7 +285,7 @@ function writeText(value: unknown, core: CoreRuntime, nested: boolean): string {
       return `${value}n`;
 
     case 'object':
-      return value ? objectToText(value, core, nested) : 'null';
+      return value ? objectToText(value, core, names, nested) : 'null';
 
     default:
       return String(value);
@@ -282,10 +297,11 @@ function writeText(value: unknown, core: CoreRuntime, nested: boolean): string {
  *
  * @param value - The object.
  * @param core - The runtime of the application.
+ * @param names - The names listed in the same reading.
  * @param nested - Whether it is its class alone.
  * @returns The line.
  */
-function objectToText(value: object, core: CoreRuntime, nested: boolean): string {
+function objectToText(value: object, core: CoreRuntime, names: ListedNames, nested: boolean): string {
   if (Array.isArray(value)) {
     return `Array(${value.length})`;
   }
@@ -320,8 +336,8 @@ function objectToText(value: object, core: CoreRuntime, nested: boolean): string
     return prefix ? name! : '{…}';
   }
 
-  const { count, members } = membersOf(value, PREVIEW_MEMBERS);
-  const shown = members.map(({ name, value: held, getter }) => `${name}: ${getter ? '(getter)' : toText(held, core, true)}`);
+  const { count, members } = membersOf(value, PREVIEW_MEMBERS, names);
+  const shown = members.map(({ name, value: held, getter }) => `${name}: ${getter ? '(getter)' : toText(held, core, names, true)}`);
   if (count > members.length) {
     shown.push('…');
   }
@@ -343,11 +359,12 @@ function cut(text: string): string {
  * Writes a value as the JSON the panel edits.
  *
  * @param value - The value.
+ * @param names - The names listed in the same reading.
  * @returns The JSON, `undefined` for a value JSON does not hold as it is, too long to be edited or refusing to be read.
  */
-export function toJson(value: unknown): string | undefined {
+export function toJson(value: unknown, names: ListedNames = new Map()): string | undefined {
   try {
-    const json = isJson(value, 0, { left: MAX_JSON }) ? JSON.stringify(value) : undefined;
+    const json = isJson(value, 0, { left: MAX_JSON }, names) ? JSON.stringify(value) : undefined;
     return json && json.length <= MAX_JSON ? json : undefined;
   } catch {
     return undefined;
@@ -361,9 +378,10 @@ export function toJson(value: unknown): string | undefined {
  * @param value - The value.
  * @param depth - How deep it is, which ends a cycle.
  * @param budget - How many characters its JSON may still have, at least one for each value.
+ * @param names - The names listed in the same reading.
  * @returns `true` when it does.
  */
-function isJson(value: unknown, depth: number, budget: { left: number }): boolean {
+function isJson(value: unknown, depth: number, budget: { left: number }, names: ListedNames): boolean {
   budget.left -= typeof value === 'string' ? value.length : 1;
   if (budget.left < 0) {
     return false;
@@ -386,6 +404,6 @@ function isJson(value: unknown, depth: number, budget: { left: number }): boolea
     return false;
   }
 
-  const { count, members } = membersOf(value, MAX_ENTRIES);
-  return count === members.length && members.every(member => !member.getter && isJson(member.value, depth + 1, budget));
+  const { count, members } = membersOf(value, MAX_ENTRIES, names);
+  return count === members.length && members.every(member => !member.getter && isJson(member.value, depth + 1, budget, names));
 }

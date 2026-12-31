@@ -31,7 +31,7 @@
   }
   @if (node.effects.length) {
     <section aria-label="Effects">
-      <h2>Effects <span class="badge">{ node.effects.length }</span></h2>
+      <h2>Effects <span class="badge">{ node.effects.length + node.moreEffects }</span></h2>
       @for (effect of node.effects; track $index) {
         <div class="member">
           <p class="event">{ effect.label } <span class="badge">{ effect.kind }</span></p>
@@ -39,6 +39,9 @@
             <p class="source" style.--depth="{row.depth}">{ row.source.name } <span class="muted">{ row.source.value.text }</span></p>
           }
         </div>
+      }
+      @if (node.moreEffects) {
+        <p class="empty">{ node.moreEffects } more effects are not shown.</p>
       }
     </section>
   }

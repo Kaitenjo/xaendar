@@ -6,7 +6,7 @@ import type { InspectedNode, MemberView, OwnerView, ProviderLevelView } from '..
 import type { MismatchView } from '../../types/mismatch-view.type';
 import type { PanelMessage, ValuePath } from '../../types/panel-message.type';
 import type { CoreRuntime, DiRuntime, Runtime } from '../../types/runtime.type';
-import { describeValue, readPath, toJson, toKey } from '../../utils/describe-value/describe-value.util';
+import { describeValue, type ListedNames, readPath, toJson, toKey } from '../../utils/describe-value/describe-value.util';
 import { describeReaders, describeSources, MAX_ELEMENT_SOURCES, nameOwner, type SharedSources } from '../../utils/effect-views/effect-views.util';
 import { SignalNames } from '../../utils/signal-names/signal-names.util';
 import { type Tree, walkTree } from '../../utils/walk-tree/walk-tree.util';
@@ -22,6 +22,11 @@ const REFRESH_DELAY = 100;
  * effect.
  */
 const POLL_DELAY = 1000;
+
+/**
+ * How many effects of an element are described: a list gives some to each of its rows.
+ */
+const MAX_EFFECTS = 500;
 
 /**
  * The name shown for a signal nothing names.
@@ -277,18 +282,18 @@ export class Agent {
    */
   private _inspect(element: Element): InspectedNode {
     const nameSignal = (node: object): string => this._nameSignal(node);
-    const shared: SharedSources = { followed: new Set(), left: MAX_ELEMENT_SOURCES };
+    const shared: SharedSources = { followed: new Set(), left: MAX_ELEMENT_SOURCES, names: new Map() };
+    const effects = this._core.isComponent(element) ? this._core.getEffects(element) : [];
     return {
       id: this._ids.get(element)!,
       name: element.localName,
-      owners: this._ownersOf(element).map((owner, index) => this._describeOwner(owner, index)),
-      effects: this._core.isComponent(element)
-        ? this._core.getEffects(element).map(effect => {
-          const { kind, label } = this._core.describeEffect(effect);
-          return { kind, label, sources: describeSources(this._core, effect as unknown as Signal.Computed<unknown>, nameSignal, shared) };
-        })
-        : [],
-      ...(this._di && { providers: this._di.inspectProviders(element).map((level, index) => this._describeLevel(level, index)) })
+      owners: this._ownersOf(element).map((owner, index) => this._describeOwner(owner, index, shared.names)),
+      effects: effects.slice(0, MAX_EFFECTS).map(effect => {
+        const { kind, label } = this._core.describeEffect(effect);
+        return { kind, label, sources: describeSources(this._core, effect as unknown as Signal.Computed<unknown>, nameSignal, shared) };
+      }),
+      moreEffects: Math.max(0, effects.length - MAX_EFFECTS),
+      ...(this._di && { providers: this._di.inspectProviders(element).map((level, index) => this._describeLevel(level, index, shared.names)) })
     };
   }
 
@@ -308,9 +313,10 @@ export class Agent {
    *
    * @param owner - The component or the directive.
    * @param index - Its index among the ones of the element.
+   * @param names - The names listed in the same reading.
    * @returns The description.
    */
-  private _describeOwner(owner: Parameters<CoreRuntime['inspectMembers']>[0], index: number): OwnerView {
+  private _describeOwner(owner: Parameters<CoreRuntime['inspectMembers']>[0], index: number, names: ListedNames): OwnerView {
     return {
       name: owner.constructor.name,
       kind: owner instanceof Element ? 'component' : 'directive',
@@ -321,8 +327,8 @@ export class Agent {
 
         return {
           ...member,
-          value: describeValue(this._core, value, [String(index), member.name], this._expanded),
-          json: this._core.isWritableSignal(value) ? toJson(this._core.readSignal(value)) : undefined,
+          value: describeValue(this._core, value, [String(index), member.name], this._expanded, names),
+          json: this._core.isWritableSignal(value) ? toJson(this._core.readSignal(value), names) : undefined,
           readers: describeReaders(this._core, value, node => this._nameSignal(node), effect => this._nameOwnerOf(effect as unknown as Effect))
         };
       })
@@ -334,14 +340,15 @@ export class Agent {
    *
    * @param level - The level.
    * @param index - Its index.
+   * @param names - The names listed in the same reading.
    * @returns The description.
    */
-  private _describeLevel({ kind, node, providers }: ProviderLevel, index: number): ProviderLevelView {
+  private _describeLevel({ kind, node, providers }: ProviderLevel, index: number, names: ListedNames): ProviderLevelView {
     return {
       name: kind === 'root' ? 'root' : kind === 'injector' ? `injector of ${nameOwner(node)}` : nameOwner(node),
       providers: providers.map(({ value, ...provider }, position) => ({
         ...provider,
-        ...(provider.created && { value: describeValue(this._core, value, ['providers', String(index), String(position)], this._expanded) })
+        ...(provider.created && { value: describeValue(this._core, value, ['providers', String(index), String(position)], this._expanded, names) })
       }))
     };
   }

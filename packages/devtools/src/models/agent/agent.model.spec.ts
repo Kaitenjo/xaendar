@@ -73,6 +73,7 @@ class Counter extends CustomElement {
   public accessor changed!: Output<void>;
   public readonly count = signal(1);
   public readonly double = computed(() => this.count() * 2);
+  public readonly cities = signal<Record<string, number>>({});
   public cart!: Cart;
   public readonly loaded = resource(() => 1, async () => 'ok');
   public readonly options = { deep: { list: [1] } };
@@ -176,6 +177,31 @@ describe('Agent', () => {
     expect(node().providers).toMatchObject([{ name: '<x-agent-counter>', providers: [{ token: 'Cart', kind: 'class', created: true, value: { text: 'Cart { items: (signal) }' } }, { token: 'theme', value: { text: '"dark"' } }] }]);
   });
 
+  it('describes the first effects of an element with thousands, telling how many are left out', () => {
+    for (let i = 0; i < 2_000; i++) {
+      counter['effect'](() => void counter.count());
+    }
+
+    select('x-agent-counter');
+
+    expect([node().effects.length, node().moreEffects]).toEqual([500, 1_506]);
+    expect(member('count')!.readers.at(-1)).toBe('… 1904 more');
+  });
+
+  it('lists the names of a large object once in a reading, whatever shows it', async () => {
+    const cities = Object.fromEntries(Array.from({ length: 1_000 }, (_value, index) => [`city${index}`, index]));
+    counter.cities.set(cities);
+    counter['effect'](() => void counter.cities());
+    await wait();
+    const list = vi.spyOn(Object, 'getOwnPropertyNames');
+
+    select('x-agent-counter');
+
+    expect(member('cities')).toMatchObject({ value: { expandable: true } });
+    expect(list.mock.calls.filter(([value]) => value === cities)).toHaveLength(1);
+    list.mockRestore();
+  });
+
   it('leaves a signal nothing names without a name', () => {
     select('x-agent-counter');
     expect(node().effects.flatMap(({ sources }) => sources.map(({ name }) => name))).toContain('(signal)');
@@ -184,7 +210,7 @@ describe('Agent', () => {
   it('describes an element without a component, the root of the injectors, and an application without injectors', () => {
     void provideRoot([{ token: theme, value: 'light' }, { token: Cart, class: Cart }]);
     select('x-plain');
-    expect(node()).toMatchObject({ name: 'x-plain', owners: [], effects: [], providers: [{ name: 'root', providers: [{ token: 'theme', created: true }, { token: 'Cart', created: false }] }] });
+    expect(node()).toMatchObject({ name: 'x-plain', owners: [], effects: [], moreEffects: 0, providers: [{ name: 'root', providers: [{ token: 'theme', created: true }, { token: 'Cart', created: false }] }] });
     expect(node().providers![0].providers[1]).not.toHaveProperty('value');
 
     agent.receive({ type: 'disconnect' });

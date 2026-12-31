@@ -6411,7 +6411,7 @@
           },
           "callout3": {
             "heading": "Very large pages and values",
-            "body": "The tree shows the first elements of a page and says how many are left out. Of a value the panel shows the first hundred members, of an effect the first hundred signals, 5,000 for all the effects of an element; a value longer than 10,000 characters as JSON, or with more than a hundred members, cannot be edited there. The recording, too, keeps the last updates only."
+            "body": "The tree shows the first elements of a page and says how many are left out. Of a value the panel shows the first hundred members, of a signal the first hundred readers, of an element the first 500 effects, of an effect the first hundred signals, 5,000 for all the effects of an element; a value longer than 10,000 characters as JSON, or with more than a hundred members, cannot be edited there. The recording, too, keeps the last updates only."
           }
         }
       },

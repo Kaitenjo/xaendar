@@ -10,7 +10,7 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core/devtools');
 const nameSignal = () => 'signal';
-const share = (left = MAX_ELEMENT_SOURCES): SharedSources => ({ followed: new Set(), left });
+const share = (left = MAX_ELEMENT_SOURCES): SharedSources => ({ followed: new Set(), left, names: new Map() });
 
 class Tooltip { }
 
@@ -71,5 +71,18 @@ describe('describeReaders()', () => {
     expect(describeReaders(core, count, nameSignal, () => '')).toEqual([]);
     expect(describeReaders(core, 1, nameSignal, () => '')).toEqual([]);
     watcher.unwatch(count);
+  });
+
+  it('names a part of the readers of a signal a long list reads', () => {
+    const count = new Signal.State(1);
+    const readers = Array.from({ length: 150 }, () => new Signal.Computed(() => count.get()));
+    const watcher = new Signal.subtle.Watcher(() => undefined);
+    watcher.watch(...readers);
+    readers.forEach(reader => reader.get());
+    const name = vi.fn(nameSignal);
+
+    expect(describeReaders(core, count, name, () => '')).toEqual([...Array(100).fill('signal'), '… 50 more']);
+    expect(name).toHaveBeenCalledTimes(100);
+    watcher.unwatch(...readers);
   });
 });

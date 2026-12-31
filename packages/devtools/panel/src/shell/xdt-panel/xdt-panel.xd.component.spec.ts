@@ -46,6 +46,7 @@ const COUNTER: InspectedNode = {
     ]
   }, { name: 'Tracked', kind: 'directive', members: [] }],
   effects: [{ kind: 'binding', label: 'text', sources: [{ name: 'Counter.double', value: value('number', '2'), sources: [{ name: 'Counter.count', value: value('number', '1'), sources: [] }] }] }],
+  moreEffects: 1_200,
   providers: [{ name: 'root', providers: [{ token: 'Cart', kind: 'class', multi: false, hidden: false, created: true, value: value('object', 'Cart {}', { expandable: true }) }, { token: 'theme', kind: 'factory', multi: true, hidden: true, created: false }] }]
 };
 
@@ -162,13 +163,15 @@ describe('XdtPanelComponent', () => {
     expect(withText('.badge', 'input as opened')).toHaveLength(1);
     expect(withText('.readers', 'read by <x-counter> text, Counter.double')).toHaveLength(1);
     expect(all('.source').map(source => source.textContent.replace(/\s+/g, ' ').trim())).toEqual(['Counter.double 2', 'Counter.count 1']);
+    expect(withText('.badge', '1201')).toHaveLength(1);
+    expect(withText('.empty', '1200 more effects are not shown.')).toHaveLength(1);
     expect(withText('.badge', 'factory, one of many, hidden by a nearer one, not created yet')).toHaveLength(1);
 
     withText('button', 'Log the element')[0].click();
     withText('.log', 'log')[0].click();
     expect(send.mock.calls.map(([message]) => message)).toContainEqual({ type: 'log', path: [] });
 
-    store.receive({ type: 'inspected', node: { id: 3, name: 'x-other', owners: [], effects: [], providers: [] } });
+    store.receive({ type: 'inspected', node: { id: 3, name: 'x-other', owners: [], effects: [], moreEffects: 0, providers: [] } });
     await whenStable();
     expect(withText('.empty', 'no component of Xaendar')).toHaveLength(1);
     expect(withText('.empty', 'No provider')).toHaveLength(1);

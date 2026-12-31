@@ -19,9 +19,13 @@ export type InspectedNode = {
    */
   readonly owners: readonly OwnerView[];
   /**
-   * The effects of the component.
+   * The first effects of the component.
    */
   readonly effects: readonly EffectView[];
+  /**
+   * How many effects are left out of {@link effects}.
+   */
+  readonly moreEffects: number;
   /**
    * The providers an injection from the element finds, `undefined` in an application without `@xaendar/di`.
    */
@@ -59,7 +63,7 @@ export type MemberView = Omit<InspectedMember, 'value'> & {
    */
   readonly json?: string;
   /**
-   * What reads the signal: effects and computed signals.
+   * What reads the signal: effects and computed signals. The last one is `… N more` when some are left out.
    */
   readonly readers: readonly string[];
 };

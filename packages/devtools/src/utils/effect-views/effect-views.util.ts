@@ -1,6 +1,6 @@
 import type { CoreRuntime } from '../../types/runtime.type';
 import type { SourceView } from '../../types/inspected-node.type';
-import { describeValue } from '../describe-value/describe-value.util';
+import { describeValue, type ListedNames } from '../describe-value/describe-value.util';
 
 /**
  * How many computed signals reading one another are followed.
@@ -11,6 +11,11 @@ const MAX_DEPTH = 5;
  * How many signals of a reader are described.
  */
 const MAX_SOURCES = 100;
+
+/**
+ * How many readers of a signal are named.
+ */
+const MAX_READERS = 100;
 
 /**
  * How many signals are described for all the effects of an element: the rows of a list may each read a signal of every row
@@ -30,6 +35,10 @@ export type SharedSources = {
    * How many signals may still be described.
    */
   left: number;
+  /**
+   * The names of the members of the values described already: many readers may read one large object.
+   */
+  readonly names: ListedNames;
 };
 
 /**
@@ -70,7 +79,7 @@ export function describeSources(core: CoreRuntime, node: Signal.Computed<unknown
 
     return {
       name: nameSignal(source),
-      value: describeValue(core, source, [], NONE),
+      value: describeValue(core, source, [], NONE, shared.names),
       sources: follow ? describeSources(core, source, nameSignal, shared, depth + 1) : []
     };
   });
@@ -88,11 +97,19 @@ export function describeSources(core: CoreRuntime, node: Signal.Computed<unknown
  * @param value - The signal, or a value that is none.
  * @param nameSignal - Gives the name of a signal.
  * @param ownerOf - Gives the owner of an effect.
- * @returns The names.
+ * @returns The names, the last one telling how many readers are left out.
  */
 export function describeReaders(core: CoreRuntime, value: unknown, nameSignal: (node: object) => string, ownerOf: (effect: Signal.Computed<unknown>) => string): string[] {
   const node = core.getSignalNode(value);
-  return node ? Signal.subtle.introspectSinks(node)
-    .filter(sink => sink instanceof Signal.Computed)
-    .map(sink => core.isEffect(sink) ? `${ownerOf(sink)} ${core.describeEffect(sink).label}`.trimStart() : nameSignal(sink)) : [];
+  if (!node) {
+    return [];
+  }
+
+  const readers = Signal.subtle.introspectSinks(node).filter(sink => sink instanceof Signal.Computed);
+  const names = readers.slice(0, MAX_READERS).map(sink => core.isEffect(sink) ? `${ownerOf(sink)} ${core.describeEffect(sink).label}`.trimStart() : nameSignal(sink));
+  if (readers.length > names.length) {
+    names.push(`… ${readers.length - names.length} more`);
+  }
+
+  return names;
 }

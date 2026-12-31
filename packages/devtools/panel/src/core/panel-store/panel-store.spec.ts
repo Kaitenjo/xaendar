@@ -20,7 +20,7 @@ beforeEach(() => {
 
 it('shows what the agent sends', () => {
   const node = { id: 1, depth: 0, name: 'x-app', kind: 'component', directives: [] } as const;
-  const inspected = { id: 1, name: 'x-app', owners: [], effects: [] };
+  const inspected = { id: 1, name: 'x-app', owners: [], effects: [], moreEffects: 0 };
   expect(store.connected()).toBe(false);
   store.receive({ type: 'tree', nodes: [node], more: 2 });
   store.receive({ type: 'inspected', node: inspected });
@@ -31,7 +31,7 @@ it('shows what the agent sends', () => {
 });
 
 it('connects to each page, forgetting the previous one', () => {
-  store.receive({ type: 'inspected', node: { id: 1, name: 'x-app', owners: [], effects: [] } });
+  store.receive({ type: 'inspected', node: { id: 1, name: 'x-app', owners: [], effects: [], moreEffects: 0 } });
   store.receive({ type: 'picking', active: true });
   store.receive({ type: 'update', update: createUpdate(1), profile: [] });
   store.receive({ type: 'ready' });
