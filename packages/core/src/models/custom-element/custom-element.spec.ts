@@ -60,6 +60,22 @@ loadSignals();
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 
 /**
+ * Runs the microtasks a spec kept, the one running the queue of the effects among them, and gives the errors they throw.
+ */
+function errorsOf(callbacks: readonly NoArgsVoidFunction[]): unknown[] {
+  const errors = new Array<unknown>();
+  callbacks.forEach(callback => {
+    try {
+      callback();
+    } catch (error) {
+      errors.push(error);
+    }
+  });
+
+  return errors;
+}
+
+/**
  * Removes a node as the framework does, destroying the components it takes away: the code of the application removing
  * it with the DOM APIs suspends them instead.
  */
@@ -1222,8 +1238,7 @@ describe('CustomElement', () => {
         queue.mockRestore();
       }
 
-      expect(queued).toHaveLength(2);
-      queued.forEach(callback => expect(callback).toThrow(error));
+      expect(errorsOf(queued)).toEqual([error, error]);
       destroy(element);
     });
 
@@ -1241,7 +1256,7 @@ describe('CustomElement', () => {
       expect(Signal.subtle.hasSinks(source)).toBe(false);
     });
 
-    it('suspends again what resumed after an effect resuming removed the element again', () => {
+    it('suspends again what resumed after an effect resuming removed the element again', async () => {
       const source = new Signal.State('a');
       const later = new Signal.State(0);
       let removing = false;
@@ -1266,6 +1281,7 @@ describe('CustomElement', () => {
       calls.length = 0;
 
       document.body.appendChild(element);
+      await flush();
 
       expect(element.isConnected).toBe(false);
       expect(calls).not.toContain('onConnect');
@@ -1273,7 +1289,7 @@ describe('CustomElement', () => {
       expect(Signal.subtle.hasSinks(later)).toBe(false);
     });
 
-    it('suspends again what resumed after an effect resuming removed again an element without host directives', () => {
+    it('suspends again what resumed after an effect resuming removed again an element without host directives', async () => {
       const source = new Signal.State('a');
       let removing = false;
       const { element } = defineSuspendable(source);
@@ -1289,6 +1305,7 @@ describe('CustomElement', () => {
       removing = true;
 
       document.body.appendChild(element);
+      await flush();
 
       expect(element.isConnected).toBe(false);
       expect(Signal.subtle.hasSinks(source)).toBe(false);
@@ -1644,8 +1661,7 @@ describe('CustomElement', () => {
       }
 
       expect(calls).toEqual(['onDisconnect', 'onConnect']);
-      expect(queued).toHaveLength(2);
-      queued.forEach(callback => expect(callback).toThrow(error));
+      expect(errorsOf(queued)).toEqual([error, error]);
       destroy(element);
     });
 

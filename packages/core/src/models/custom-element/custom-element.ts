@@ -1,7 +1,7 @@
 import { keys } from '@xaendar/common';
 import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import { membersOf } from '@xaendar/internals/dom';
-import { EffectOptions } from '@xaendar/reactivity';
+import { EffectOptions, _queueUpdate as queueUpdate } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, CREATION, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, IS_SUSPENDED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
@@ -654,6 +654,21 @@ export class CustomElement extends HTMLElement {
   }
 
   /**
+   * Suspends again a component still suspended: what it rendered, ran again or resumed after its suspension (see
+   * {@link _xdSuspend}). What is suspended already stays as it is.
+   *
+   * @param element - The component.
+   */
+  private static _xdSuspendAgain(element: CustomElement): void {
+    if (element._xdState === 'suspended') {
+      suspendScope(element._xdContext);
+      if (element._xdHostDirectivesContext) {
+        suspendScope(element._xdHostDirectivesContext);
+      }
+    }
+  }
+
+  /**
    * Suspends the component, removed from the document with the DOM APIs (see {@link disconnectedCallback}): invokes
    * `onDisconnect`, if declared, then suspends its context, its host directives and their context, and stops the query
    * signals. Its render, its state and its effects stay: the effects stop watching the signals, and every listener of
@@ -662,10 +677,14 @@ export class CustomElement extends HTMLElement {
    *
    * Removed again by its code while it resumes, `onDisconnect` runs only for the host directives whose `onConnect` ran,
    * and not for the component, whose `onConnect` is the last.
+   *
+   * Removed by what it is rendering, refreshing or resuming, it goes on past the suspension, which the bindings after that
+   * point missed: it is suspended again once the run is over, among the effects, before the ones notified from now on.
    */
   private _xdSuspend(): void {
     this._xdState = 'suspended';
     noteSuspension();
+    queueUpdate(CustomElement._xdSuspendAgain, this);
     if (!this._xdDisconnected) {
       this._xdDisconnected = true;
       runConnectionHook(this, true);
@@ -688,9 +707,8 @@ export class CustomElement extends HTMLElement {
    * runs.
    *
    * An effect resuming, or the `onConnect` of a host directive, may remove the component again: no other `onConnect`
-   * runs, and it is suspended again once the effects of the scope being visited resumed, or destroyed by the framework,
-   * whose clearing the rest of the visit passes over. One moving it leaves to the nested connection the rest of the
-   * resumption.
+   * runs, and it is suspended again (see {@link _xdSuspend}), or destroyed by the framework, whose clearing the rest of
+   * the visit passes over. One moving it leaves to the nested connection the rest of the resumption.
    */
   private _xdResume(): void {
     this._xdState = 'rendered';
@@ -704,11 +722,6 @@ export class CustomElement extends HTMLElement {
     }
 
     if (this._xdState !== 'rendered') {
-      // Removed again meanwhile with the DOM APIs: suspended halfway, what resumed after its suspension is suspended too
-      if (this._xdState === 'suspended') {
-        this._xdSuspendAgain();
-      }
-
       return;
     }
 
@@ -728,16 +741,6 @@ export class CustomElement extends HTMLElement {
 
     this._xdDisconnected = false;
     runConnectionHook(this, false);
-  }
-
-  /**
-   * Suspends again what resumed after the component, resuming, was suspended by one of its effects (see {@link _xdResume}).
-   */
-  private _xdSuspendAgain(): void {
-    suspendScope(this._xdContext);
-    if (this._xdHostDirectivesContext) {
-      suspendScope(this._xdHostDirectivesContext);
-    }
   }
 
   /**

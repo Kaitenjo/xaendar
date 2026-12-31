@@ -985,7 +985,30 @@ describe('a component its own content takes out of the page', () => {
     ran = [];
   });
 
-  for (const way of ['destroy'] as const) {
+  it('suspends each directive once when an effect removes the component resuming it', async () => {
+    const calls = new Array<string>();
+    core._defineDirective('tracked', class extends core.CustomDirective {
+      public onDisconnect(): void {
+        calls.push('-');
+      }
+      public onConnect(): void {
+        calls.push('+');
+      }
+    });
+    const { element } = await mount('<p @@tracked></p><b title="{ leave(out()) }"></b><p @@tracked></p>', Leaving, signals);
+    element.way = 'remove';
+    element.remove();
+    element.out.set(true);
+    calls.length = 0;
+
+    document.body.appendChild(element as unknown as Node);
+    await flush();
+
+    expect(element.isConnected).toBe(false);
+    expect(calls).toEqual(['+', '+', '-', '-']);
+  });
+
+  for (const way of ['destroy', 'remove'] as const) {
     for (const [name, template] of Object.entries(templates)) {
       it(`${way === 'destroy' ? 'leaves no binding alive' : 'suspends every binding'} after ${name} that ${way === 'destroy' ? 'destroys the component' : 'removes the component with the DOM APIs'}`, async () => {
         const { element } = await mount(template, Leaving, signals);
