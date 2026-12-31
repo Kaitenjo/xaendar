@@ -36,7 +36,7 @@ Run in Chromium, on applications built for production.
 | Covering the page with user HTML | An open dialog, a popover and a fixed style over a button | The button is still reached |
 | Framework markup forged in user HTML | 19 payloads: hydration marks, streaming templates, declarative shadow roots, slots | All removed, with the same result on the server |
 | CSS injection | 13,064 rules made of hostile fragments, and 14 payloads through styles and classes | None left its own declaration |
-| Bypassing a strict CSP with Trusted Types | Streaming, `@await`, `@defer`, portals, animations and virtual rows under `'nonce' 'strict-dynamic'` | No violation, no `unsafe-inline`, no `eval` |
+| Bypassing a strict CSP with Trusted Types | Streaming, `@await`, `@defer`, portals, animations, virtual rows and structured data under `'nonce' 'strict-dynamic'`, with the policies `xaendar#template`, `xaendar#inner-html` and `xaendar#json-ld`. A URL of the visitor bound to an `<object>` with `xaendar#template` alone | No violation, no `unsafe-inline`, no `eval`. The URL is refused |
 | Reaching a guarded page | 16 spellings of its URL (encoded, case, dot segments, double slashes) and 3 races between slow guards | The page never showed |
 | Leaving the site through the router | `javascript:`, `data:`, `blob:`, `user@host` and other origins given to `navigate()` | Refused |
 | Hostile lists | `@for` over `__proto__`, duplicate, null and comment-breaking keys | Rendered and hydrated correctly |

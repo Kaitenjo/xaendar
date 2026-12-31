@@ -17,8 +17,14 @@ const strictPolicy = nonce => [
   "object-src 'none'",
   "base-uri 'none'",
   "require-trusted-types-for 'script'",
-  'trusted-types xaendar#template xaendar#inner-html'
+  'trusted-types xaendar#template xaendar#inner-html xaendar#json-ld'
 ].join('; ');
+
+/**
+ * A policy asking Trusted Types alone, where only the templates may write: what the page loads is not limited, so that
+ * nothing else refuses it.
+ */
+const TYPES_POLICY = "require-trusted-types-for 'script'; trusted-types xaendar#template";
 
 /**
  * Finds a port nothing listens on.
@@ -159,8 +165,8 @@ export async function startServer(api, file = 'server.ts', { args = [], env = {}
 
 /**
  * Starts the proxy in front of the server, as a site has one: it answers `/api`, logs a visitor out at `/logout`, and
- * does what two cookies ask it. `csp=strict` sends the page with its Content-Security-Policy, and `slow=<ms>` delays the
- * scripts, so that a page stays a while without its components.
+ * does what two cookies ask it. `csp=strict` sends the page with its Content-Security-Policy, `csp=types` with one asking
+ * Trusted Types alone, and `slow=<ms>` delays the scripts, so that a page stays a while without its components.
  *
  * @param serverPort - The port of the server.
  * @param api - The API.
@@ -175,11 +181,12 @@ export async function startSite(serverPort, api) {
 
     const cookies = incoming.headers.cookie ?? '';
     const nonce = cookies.includes('csp=strict') ? randomBytes(16).toString('base64') : undefined;
+    const policy = nonce ? strictPolicy(nonce) : cookies.includes('csp=types') ? TYPES_POLICY : undefined;
     const headers = { ...incoming.headers, ...nonce && { 'x-nonce': nonce } };
     const target = incoming.url.startsWith('/api/') ? api.port : serverPort;
     const forward = () => httpRequest({ host: 'localhost', port: target, path: incoming.url, method: incoming.method, headers }, answer => {
       const isPage = answer.headers['content-type']?.startsWith('text/html');
-      response.writeHead(answer.statusCode, { ...answer.headers, ...nonce && isPage && { 'content-security-policy': strictPolicy(nonce) } });
+      response.writeHead(answer.statusCode, { ...answer.headers, ...policy && isPage && { 'content-security-policy': policy } });
       (nonce && isPage ? answer.pipe(replaceNonce(nonce)) : answer).pipe(response);
     }).on('error', () => response.destroy()).end();
     const delay = incoming.url.includes('.js') ? Number(/slow=(\d+)/.exec(cookies)?.[1] ?? 0) : 0;

@@ -563,7 +563,30 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       const { violations, ...shown } = await page.evaluate(() => ({ width: window.find('#add').style.width, html: window.find('#html').innerHTML, violations: window.violations }));
       expectNone('The policy was violated', [...violations, ...errors]);
       expect(shown.width === '20px' && shown.html === '<b>2</b>', `The page does not work under the policy: ${JSON.stringify(shown)}`);
-      return 'streaming, @await, @defer, portal, outlet, animation, virtual rows and inline styles, no violation';
+
+      // The structured data of a page, reached by a navigation and opened first
+      const isWritten = () => page.evaluate(() => Array.from(document.querySelectorAll('head script[type="application/ld+json"]')).some(({ textContent }) => textContent.includes('data of')));
+      await page.evaluate(async () => { await window.target.router.navigate('/head?t=data%20of%20a%20page'); });
+      const listViolations = () => page.evaluate(() => window.violations);
+      const navigated = await isWritten();
+      const refused = await listViolations();
+      await open(page, '/head?t=data%20of%20a%20page');
+      expect(navigated && await isWritten(), 'The structured data of the page is not written under the policy');
+      expectNone('The policy was violated by the structured data', [...refused, ...await listViolations(), ...errors]);
+
+      // Where only the templates may write, a URL of the visitor never reaches what runs it
+      await withPage(async page => {
+        const response = await open(page, '/types');
+        expect(response.headers()['content-security-policy']?.includes('trusted-types xaendar#template'), 'The page has no policy: the attack checks nothing');
+        const read = () => page.evaluate(() => ['static-object:data', 'static-embed:src', 'object:data'].map(name => window.find(`#${name.split(':')[0]}`)?.getAttribute(name.split(':')[1]) || null));
+        await open(page, '/login');
+        await page.evaluate(async () => { await window.target.router.navigate('/types?u=/login'); });
+        await page.waitForTimeout(100);
+        const [object, embed, bound] = await read();
+        expect(object === '/login' && embed === '/login', `What the template writes itself is refused: ${object} ${embed}`);
+        expect(bound === null && await page.evaluate(() => window.violations.length) > 0, `A URL of the visitor reached an <object>: ${bound}`);
+      }, { csp: 'types' });
+      return 'streaming, @await, @defer, portal, outlet, animation, virtual rows, inline styles and structured data, no violation; a URL bound to an <object>, refused';
     }, { csp: 'strict' }),
 
     'Reaching a guarded page': async () => {
@@ -847,3 +870,4 @@ function sanitizeAll({ documents, tags }) {
   });
   return bad.slice(0, 8);
 }
+
