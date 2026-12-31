@@ -39,10 +39,15 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** A value starting with an expression followed by text or by a second expression, e.g. title="{ name } b".
 - **Fix:** Bind one expression: a template literal joins text and values, e.g. title="{ `${name} b` }". A value not starting with a brace is static, its braces kept as text.
 
-### `[Lexer] Event must be included in Double Quotes`
+### `[Lexer] A listener makes one call, closed by '"' right after its ')': do the rest in a method`
 
-- **Cause:** A listener with more than one statement, such as (click)="save(); close()".
-- **Fix:** Call a single method, and do the rest in the method.
+- **Cause:** A listener doing something after its call: another statement, (click)="save(); close()", an operator, the call of a method of the result, (click)="dialog().close()", a space before the closing quote, or no closing quote at all.
+- **Fix:** Call a single method, close the value right after it, and do the rest in the method.
+
+### `[Lexer] A listener cannot call a method with ?.(: write a method that does it`
+
+- **Cause:** The optional call of a method which may be missing, (click)="select?.(1)". A ?. before the name of the method is accepted, (click)="cart?.clear()".
+- **Fix:** Write a method of the component calling it, select(value) { this.onSelect?.(value); }, and call that method.
 
 ### `[Lexer] Event handler cannot be empty`
 

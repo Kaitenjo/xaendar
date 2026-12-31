@@ -4290,7 +4290,7 @@
         },
         "whatAHandlerCannot": {
           "title": "Cosa non può contenere un handler",
-          "p1": "Assegnazioni, arrow function, il nome di un metodo senza le parentesi e più di un’istruzione vengono rifiutati. I messaggi del lexer non sempre dicono perché, quindi eccoli, accanto all’handler che li produce:",
+          "p1": "Assegnazioni, arrow function, il nome di un metodo senza le parentesi, più di un’istruzione, una chiamata sul risultato di un’altra e una chiamata con <code>?.(</code> vengono rifiutati. I messaggi del lexer non sempre dicono perché, quindi eccoli, accanto all’handler che li produce:",
           "p2": "Per tutti la soluzione è la stessa: un metodo del componente che fa il lavoro, chiamato con i valori di cui ha bisogno."
         },
         "edgeCases": {
@@ -6775,9 +6775,13 @@
       "cause": "Il valore di un attributo tra apici singoli, o senza apici.",
       "fix": "Usa i doppi apici per ogni valore di attributo."
     },
-    "[Lexer] Event must be included in Double Quotes": {
-      "cause": "Un listener con più di un’istruzione, come (click)=\"save(); close()\".",
-      "fix": "Chiama un solo metodo, e fai il resto nel metodo."
+    "[Lexer] A listener makes one call, closed by '\"' right after its ')': do the rest in a method": {
+      "cause": "Un listener che fa qualcosa dopo la sua chiamata: un’altra istruzione, (click)=\"save(); close()\", un operatore, la chiamata di un metodo del risultato, (click)=\"dialog().close()\", uno spazio prima delle virgolette di chiusura, o le virgolette di chiusura che mancano.",
+      "fix": "Chiama un solo metodo, chiudi il valore subito dopo, e fai il resto nel metodo."
+    },
+    "[Lexer] A listener cannot call a method with ?.(: write a method that does it": {
+      "cause": "La chiamata opzionale di un metodo che può mancare, (click)=\"select?.(1)\". Un ?. prima del nome del metodo è accettato, (click)=\"cart?.clear()\".",
+      "fix": "Scrivi un metodo del componente che lo chiama, select(value) { this.onSelect?.(value); }, e chiama quel metodo."
     },
     "[Lexer] Event handler cannot be empty": {
       "cause": "Una arrow function come listener, come (click)=\"() => go()\", o un valore vuoto, (click)=\"\".",

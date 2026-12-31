@@ -10,14 +10,14 @@ import { resolveTagBodyState } from '../tag-body-state/tag-body-state.utils';
  * @param cursor - The lexer cursor positioned right before the `)` closing the parameters.
  * @param context - The lexer context, whose history tells the construct the event binding is declared in.
  * @returns The state lexing the bindings of the tag, or of the construct, after the event binding.
- * @throws When the `)` is not followed by a double quote.
+ * @throws When the `)` is not followed by a double quote: the listener does more than one call, or nothing closes its value.
  */
 export function closeEventParameters(cursor: LexerCursor, context: LexerTransitionFunctionContext): LexerState {
   // Consume ')'
   cursor.advance();
 
   if (cursor.peek() !== DOUBLE_QUOTE) {
-    throw 'Event must be included in Double Quotes';
+    throw 'A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method';
   }
 
   // Consume '"'

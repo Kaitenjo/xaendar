@@ -52,6 +52,10 @@ describe('lexEventHandler', () => {
     expect(() => lexEventHandler(cursor, context)).toThrow('Event handler cannot be empty');
   });
 
+  it.each(['select?.(1)"', 'cart.clear?.()"'])('throws on the optional call of the method, %j', input => {
+    expect(() => lexEventHandler(new LexerCursor(input), context)).toThrow('A listener cannot call a method with ?.(: write a method that does it');
+  });
+
   it.each([
     ['save', '(click)="save" calls no method: write a call, e.g. (click)="save()"'],
     ['cart?.items.clear', '(click)="cart?.items.clear" calls no method: write a call, e.g. (click)="cart?.items.clear()"'],

@@ -43,7 +43,7 @@ const MISTAKES: Readonly<Record<string, readonly Mistake[]>> = {
   'templates/closing-case-error.txt': ['<div>x</DIV>'],
   'templates/defer-errors.txt': ['@defer () { … }', '@defer (never) { … }', '@defer (timer) { … }', '@defer (timer(soon)) { … }', '@defer (hover(a.b)) { … }', '@defer (idle, idle(1s)) { … }', '@hydrate (hover(more)) { … }', '@defer (idle) { … } @loading { … } @loading { … }', '@defer { … } @placeholder (after 1s) { … }', '@loading { … }'],
   'templates/element-ref-errors.txt': ['<div @if (a()) { #panel }></div>', '<input #field="name" />', '<input #root />', '<div #panel *visible></div>'],
-  'templates/event-argument-errors.txt': [['(click)="save(); close()"', onElement], ['(click)="save"', onElement], ['(click)="() => save()"', onElement], ['(click)="count = 0"', onElement]],
+  'templates/event-argument-errors.txt': [['(click)="save(); close()"', onElement], ['(click)="select?.(1)"', onElement], ['(click)="save"', onElement], ['(click)="() => save()"', onElement], ['(click)="count = 0"', onElement]],
   'templates/for-errors.txt': [['track task.id; let i = $index', written => `@for (task of tasks(); ${written}) { }`], '@if (a) { } @empty { }', ['} @empty (none) { }', written => `@for (task of tasks(); track task) { ${written}`]],
   'templates/forbidden-expressions.txt': ['{ count = 1 }', '{ new Date() }', '{ items.map(i => i * 2) }', '{ this.count() }', '{ (item as Row).id }', '{ /a/.test(text) }', '{ (a, b) }', '{ a; b }'],
   'templates/if-errors.txt': ['@if(ready()) { … }', '<p>…</p>\n@else { … }', '@if (user(); as u) { … }'],

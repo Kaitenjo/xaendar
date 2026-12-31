@@ -16,6 +16,6 @@ describe('closeEventParameters', () => {
   });
 
   it('throws when the parenthesis is not followed by a double quote', () => {
-    expect(() => closeEventParameters(new LexerCursor(') "'), { history: [], tokens: [] })).toThrow('Event must be included in Double Quotes');
+    expect(() => closeEventParameters(new LexerCursor(') "'), { history: [], tokens: [] })).toThrow('A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method');
   });
 });

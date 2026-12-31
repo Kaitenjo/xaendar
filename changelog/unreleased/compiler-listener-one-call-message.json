@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A listener doing something after its call, `(click)=\"fn(); save()\"` or `(click)=\"dialog().close()\"`, is told that it makes one call and that the rest goes in a method, and `(click)=\"select?.(1)\"` that a listener cannot call a method with `?.(`: the errors spoke of missing double quotes, which were there, and of an expected identifier.",
+  "it": "Un listener che fa qualcosa dopo la sua chiamata, `(click)=\"fn(); save()\"` o `(click)=\"dialog().close()\"`, riceve un errore che dice che fa una sola chiamata e che il resto va in un metodo, e `(click)=\"select?.(1)\"` che un listener non può chiamare un metodo con `?.(`: gli errori parlavano di virgolette mancanti, che c'erano, e di un identificatore atteso."
+}

@@ -68,7 +68,7 @@ describe('lexCast', () => {
     });
 
     it('throws when the event binding is not closed by a double quote', () => {
-      expect(() => lexCast(new LexerCursor(' as MouseEvent) '), inParameter())).toThrow('Event must be included in Double Quotes');
+      expect(() => lexCast(new LexerCursor(' as MouseEvent) '), inParameter())).toThrow('A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method');
     });
   });
 });

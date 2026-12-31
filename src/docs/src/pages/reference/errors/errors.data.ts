@@ -55,7 +55,12 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Lexer',
-    message: '[Lexer] Event must be included in Double Quotes',
+    message: '[Lexer] A listener makes one call, closed by \'"\' right after its \')\': do the rest in a method',
+    page: 'templates/events'
+  },
+  {
+    phase: 'Lexer',
+    message: '[Lexer] A listener cannot call a method with ?.(: write a method that does it',
     page: 'templates/events'
   },
   {

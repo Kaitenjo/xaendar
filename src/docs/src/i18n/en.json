@@ -4290,7 +4290,7 @@
         },
         "whatAHandlerCannot": {
           "title": "What a handler cannot contain",
-          "p1": "Assignments, arrow functions, the name of a method without its parentheses and more than one statement are rejected. The messages of the lexer do not always say why, so here they are, next to the handler that produces them:",
+          "p1": "Assignments, arrow functions, the name of a method without its parentheses, more than one statement, a call on the result of another and a call with <code>?.(</code> are rejected. The messages of the lexer do not always say why, so here they are, next to the handler that produces them:",
           "p2": "Each of these has the same fix: a method of the component that does the work, called with the values it needs."
         },
         "edgeCases": {
@@ -6775,9 +6775,13 @@
       "cause": "An attribute value in single quotes, or without quotes.",
       "fix": "Use double quotes for every attribute value."
     },
-    "[Lexer] Event must be included in Double Quotes": {
-      "cause": "A listener with more than one statement, such as (click)=\"save(); close()\".",
-      "fix": "Call a single method, and do the rest in the method."
+    "[Lexer] A listener makes one call, closed by '\"' right after its ')': do the rest in a method": {
+      "cause": "A listener doing something after its call: another statement, (click)=\"save(); close()\", an operator, the call of a method of the result, (click)=\"dialog().close()\", a space before the closing quote, or no closing quote at all.",
+      "fix": "Call a single method, close the value right after it, and do the rest in the method."
+    },
+    "[Lexer] A listener cannot call a method with ?.(: write a method that does it": {
+      "cause": "The optional call of a method which may be missing, (click)=\"select?.(1)\". A ?. before the name of the method is accepted, (click)=\"cart?.clear()\".",
+      "fix": "Write a method of the component calling it, select(value) { this.onSelect?.(value); }, and call that method."
     },
     "[Lexer] Event handler cannot be empty": {
       "cause": "An arrow function as listener, such as (click)=\"() => go()\", or an empty value, (click)=\"\".",

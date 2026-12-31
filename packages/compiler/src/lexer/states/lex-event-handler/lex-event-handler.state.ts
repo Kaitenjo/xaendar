@@ -20,7 +20,8 @@ const METHOD_PATH = new RegExp(`^${IDENTIFIER}(?:\\??\\.${IDENTIFIER})*$`, 'u');
  * @param cursor - The lexer cursor positioned after `=`.
  * @param context - The lexer context, whose history tells the construct the event binding is declared in.
  * @returns Transition result with EVENT_HANDLER token and next state.
- * @throws If the handler is empty, holds whitespace, or its value ends before the `(` of the call (`(click)="save"`).
+ * @throws If the handler is empty, holds whitespace, calls the method with `?.(`, or its value ends before the `(` of
+ *   the call (`(click)="save"`).
  */
 export function lexEventHandler(cursor: LexerCursor, context: LexerTransitionFunctionContext): LexerTransitionFunctionReturnType {
   let read = true;
@@ -41,6 +42,10 @@ export function lexEventHandler(cursor: LexerCursor, context: LexerTransitionFun
       case LPAREN:
         if (!handlerName) {
           throw 'Event handler cannot be empty';
+        }
+
+        if (handlerName.endsWith('?.')) {
+          throw 'A listener cannot call a method with ?.(: write a method that does it';
         }
 
         let state = LexerState.EVENT_PARAMETER; 
