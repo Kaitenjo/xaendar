@@ -2,6 +2,7 @@ import { describeUnlistedExtensions } from '@xaendar/compiler';
 import type { HookHandler, Plugin } from 'vite';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { toLocaleBases } from '../../utils/i18n-runtime/i18n-runtime.utils';
+import { refreshResolvers } from '../../utils/path-resolvers/path-resolvers.utils';
 
 /**
  * The warnings of the compiler extensions not listed told by this process, each once.
@@ -17,6 +18,8 @@ const toldUnlisted = new Set<string>();
  * Styles are embedded in JS modules as strings, so the bundler's own CSS minification
  * never reaches them and the plugin has to minify them itself.
  *
+ * The resolvers Vite creates from the configuration look for the files again after a change (see `refreshResolvers`).
+ *
  * It warns of the dependencies providing a compiler extension the project does not list, once for all the builds of a
  * command (the browser, the server, each locale).
  *
@@ -29,6 +32,7 @@ const toldUnlisted = new Set<string>();
  */
 export function createConfigResolvedHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['configResolved']>> {
   return function configResolved(config) {
+    refreshResolvers(config);
     state.isBuild = config.command === 'build';
     state.root = config.root;
     state.minifyStyles = state.isBuild && config.build.cssMinify !== false;

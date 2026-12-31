@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "A stylesheet of the pages importing a file that does not exist yet (a partial of Sass, a `.css`) compiles once that file is created: the dev server went on reporting it as missing until it was restarted.",
+  "it": "Un foglio di stile delle pagine che importa un file non ancora esistente (un partial di Sass, un `.css`) viene compilato non appena il file viene creato: il server di sviluppo continuava a segnalarlo come mancante finché non veniva riavviato."
+}

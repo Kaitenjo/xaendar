@@ -47,6 +47,8 @@ vi.mock('../../registry/template-registry/template-registry', () => ({
   removeComponentPath: vi.fn()
 }));
 
+vi.mock('../../utils/path-resolvers/path-resolvers.utils', () => ({ invalidateResolvedPaths: vi.fn() }));
+
 import { invalidateDeclarationFiles } from '@xaendar/compiler';
 import { invalidateRealFiles, removeRealFile } from '@xaendar/language-core';
 import { PluginContext } from 'rolldown';
@@ -56,6 +58,7 @@ import { clearMetadataForFile } from '../../registry/metadata-registry/metadata-
 import { removeShims } from '../../registry/shim-registry/shim-registry';
 import { clearStyleDependenciesForComponent, findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate, removeComponentPath } from '../../registry/template-registry/template-registry';
+import { invalidateResolvedPaths } from '../../utils/path-resolvers/path-resolvers.utils';
 import { createWatchChangeHook, handleHtmlDelete, handleStyleDelete, handleTsDelete } from './watch-change';
 
 /**
@@ -91,6 +94,7 @@ describe('handleTsDelete()', () => {
   it('tears down every registry entry for the deleted component', () => {
     const state = createState();
     vi.mocked(findComponentsForImport).mockReturnValue(undefined);
+
 
     handleTsDelete('/src/foo.xd.component.ts', state);
 
@@ -163,7 +167,7 @@ describe('createWatchChangeHook()', () => {
     expect(forgetTsConfig).toHaveBeenCalledOnce();
   });
 
-  it.each(['create', 'update', 'delete'] as const)('tells the type-check and the metadata to read the disk again after a %s', event => {
+  it.each(['create', 'update', 'delete'] as const)('tells the type-check, the metadata and the resolvers of Vite to read the disk again after a %s', event => {
     const hook = createWatchChangeHook(createState(), vi.fn());
     vi.mocked(findComponentsForImport).mockReturnValue(undefined);
     vi.mocked(findComponentPathsForStyleDependency).mockReturnValue(undefined);
@@ -172,6 +176,7 @@ describe('createWatchChangeHook()', () => {
 
     expect(invalidateRealFiles).toHaveBeenCalledTimes(1);
     expect(invalidateDeclarationFiles).toHaveBeenCalledTimes(1);
+    expect(invalidateResolvedPaths).toHaveBeenCalledTimes(1);
   });
 
   it.each(['create', 'update', 'delete'] as const)('forgets the metadata the file declares after a %s, which the templates importing it read again', event => {

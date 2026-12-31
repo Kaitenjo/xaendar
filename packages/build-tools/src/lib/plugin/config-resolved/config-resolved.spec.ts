@@ -50,6 +50,15 @@ describe('createConfigResolvedHook()', () => {
     expect(run('serve', { polyfill: true })).toBe(false);
   });
 
+  it('has the resolvers of Vite look for the files again after a change', () => {
+    const createResolver = vi.fn();
+    const config = { command: 'serve', build: {}, createResolver } as unknown as ResolvedConfig;
+
+    createConfigResolvedHook({} as XaendarPluginState).call({} as MinimalPluginContextWithoutEnvironment, config);
+
+    expect(config.createResolver).not.toBe(createResolver);
+  });
+
   it('warns of the extensions of the dependencies the project does not list, once for all the builds of a command', () => {
     const logger = { warn: vi.fn() };
     const configure = (unlisted: readonly string[]) => createConfigResolvedHook({ extensions: { unlisted } } as XaendarPluginState).call({} as MinimalPluginContextWithoutEnvironment, { command: 'build', build: {}, logger } as unknown as ResolvedConfig);

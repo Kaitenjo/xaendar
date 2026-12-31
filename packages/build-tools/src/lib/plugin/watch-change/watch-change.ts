@@ -9,10 +9,12 @@ import { removeShims } from '../../registry/shim-registry/shim-registry';
 import { clearStyleDependenciesForComponent, findComponentPathsForStyleDependency } from '../../registry/style-registry/style-registry';
 import { findComponentPathsForTemplate, removeComponentPath } from '../../registry/template-registry/template-registry';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
+import { invalidateResolvedPaths } from '../../utils/path-resolvers/path-resolvers.utils';
 
 /**
- * Vite plugin `watchChange` hook: tells the type-check and the metadata that a file was created, changed or deleted, so
- * that they read the disk again (see `cacheRealFiles` and `cacheDeclarationFiles` in the `buildStart` hook), forgets the
+ * Vite plugin `watchChange` hook: tells the type-check, the metadata and the resolvers of Vite that a file was
+ * created, changed or deleted, so that they read the disk again (see `cacheRealFiles` and `cacheDeclarationFiles` in the
+ * `buildStart` hook, and `refreshResolvers`), forgets the
  * metadata of the components and directives the file declares, so that the templates importing them, compiled again
  * before the file is (they are loaded first), read its new inputs, outputs and selectors instead of the cached ones, the
  * metadata of the files depending on it (see the dependency registry) too, whose classes inherit from its classes, checks
@@ -32,6 +34,7 @@ export function createWatchChangeHook(state: XaendarPluginState, forgetTsConfig:
     forgetTsConfig();
     invalidateRealFiles();
     invalidateDeclarationFiles();
+    invalidateResolvedPaths();
     clearMetadataForFile(path);
     // The classes of the files depending on it, inheriting from its classes, are read again too
     const dependents = findComponentPathsForDependency(path);
