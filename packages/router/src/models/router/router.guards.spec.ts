@@ -127,6 +127,10 @@ describe('Router guards', () => {
       expect(context.signal.aborted).toBe(false);
       expect(context.inject(AUTH)).toEqual({ logged: false });
       expect(context.inject(new DIToken('MISSING'), { optional: true })).toBeUndefined();
+      const received: { readonly optional?: boolean } = { optional: true };
+      // @ts-expect-error a condition: undefined where nobody gives it
+      const conditional: string = context.inject(new DIToken<string>('MISSING'), received);
+      expect(conditional).toBeUndefined();
     });
 
     it('refuses a navigation a guard answers false to, at once or later', async () => {

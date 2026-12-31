@@ -6,10 +6,6 @@ import type { Token } from '@xaendar/di';
  */
 export type HttpInject = {
   /**
-   * Injects the value of a token, `undefined` when no provider gives it.
-   */
-  <Value>(token: Token<Value>, options: { readonly optional: true; readonly merge?: false }): Value | undefined;
-  /**
    * Injects the values of an array token, every provider's.
    */
   <Value extends readonly unknown[]>(token: Token<Value>, options: { readonly merge: true; readonly optional?: boolean }): Value;
@@ -17,6 +13,10 @@ export type HttpInject = {
    * Injects the value of a token.
    */
   <Value>(token: Token<Value>, options?: { readonly optional?: false; readonly merge?: false }): Value;
+  /**
+   * Injects the value of a token, `undefined` when no provider gives it: `optional` is `true`, or a condition.
+   */
+  <Value>(token: Token<Value>, options?: { readonly optional?: boolean; readonly merge?: false }): Value | undefined;
 };
 
 /**

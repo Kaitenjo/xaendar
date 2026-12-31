@@ -192,9 +192,9 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       name: 'HttpInject',
       kind: 'type',
       signature: `type HttpInject = {
-  <Value>(token: Token<Value>, options: { readonly optional: true; readonly merge?: false }): Value | undefined;
   <Value extends readonly unknown[]>(token: Token<Value>, options: { readonly merge: true; readonly optional?: boolean }): Value;
   <Value>(token: Token<Value>, options?: { readonly optional?: false; readonly merge?: false }): Value;
+  <Value>(token: Token<Value>, options?: { readonly optional?: boolean; readonly merge?: false }): Value | undefined;
 };`,
       guides: ['patterns/async-data']
     },

@@ -581,9 +581,9 @@ export const ROUTER_API: ApiPackage = {
       kind: 'type',
       signature: [
         'type GuardInject = {',
-        '  <Value>(token: Token<Value>, options: { readonly optional: true; readonly merge?: false }): Value | undefined;',
         '  <Value extends readonly unknown[]>(token: Token<Value>, options: { readonly merge: true; readonly optional?: boolean }): Value;',
         '  <Value>(token: Token<Value>, options?: { readonly optional?: false; readonly merge?: false }): Value;',
+        '  <Value>(token: Token<Value>, options?: { readonly optional?: boolean; readonly merge?: false }): Value | undefined;',
         '};'
       ].join('\n'),
       guides: ['patterns/router', 'dependency-injection/overview']
