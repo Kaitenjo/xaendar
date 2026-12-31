@@ -564,6 +564,96 @@ process.stdout.write(\`PAGES\${JSON.stringify(pages)}\`, () => process.exit());
       return '48 visitors at once, 36 pages failing, 24 with the same error';
     },
 
+    'Requests a page makes the server send': async () => {
+      // An address of the network of the server, reached by TLS or not
+      const reached = [];
+      const internal = createTcpServer(socket => {
+        reached.push(socket.remotePort);
+        socket.on('error', () => undefined);
+        socket.destroy();
+      });
+      await new Promise(resolve => internal.listen(0, '127.0.0.1', resolve));
+      const address = `127.0.0.1:${internal.address().port}/private`;
+      await request(port, `/api?path=${encodeURIComponent(`http://${address}`)}`);
+      expect(reached.length > 0, 'The address is not reached when the page asks it: the attack checks nothing');
+      reached.length = 0;
+      const targets = [`https:${address}`, `https:/${address}`, `HTTPS:${address}`, `https:\\${address}`, `\thttps:${address}`];
+      // The page itself reads these as addresses of its own site, and lets them through
+      const passing = targets.filter(target => new URL(target, ORIGIN).origin === ORIGIN);
+      expect(passing.length >= 4, 'The check of the page refuses every address: the attack checks nothing');
+      for (const target of passing) {
+        await request(port, `/api?path=${encodeURIComponent(target)}`);
+      }
+
+      internal.close();
+      expect(!reached.length, `${reached.length} requests reached an address of the network of the server`);
+
+      // A segment of a path the visitor writes
+      const headers = { cookie: 'user=ada' };
+      api.received.length = 0;
+      await request(port, '/member?id=7', { headers });
+      expect(api.received.some(({ url }) => url === '/api/users/7/profile'), 'The profile is not asked: the attack checks nothing');
+      api.received.length = 0;
+      for (const id of ['..', '.', '', '../admin', '..%2f..', 'a/../..', '..?x=', '..#', '..\\..']) {
+        await request(port, `/member?id=${encodeURIComponent(id)}`, { headers });
+      }
+
+      expectNone('A segment led to another address of the API', api.received.map(({ url }) => url).filter(url => !/^\/api\/users\/[^/?#]+\/profile$/.test(url)));
+
+      // What the page tells of a request that failed
+      const failures = [
+        'api/x?status=503&token=TOKEN',
+        `api/x?status=302&header=${encodeURIComponent('Location:/api/y?status=404&token=TOKEN')}`
+      ];
+      for (const path of failures) {
+        const { body } = await request(port, `/api?path=${encodeURIComponent(path)}`);
+        const text = readText(body);
+        expect(/HttpError|503|404/.test(text), 'The page does not show its error: the attack checks nothing');
+        expect(!body.includes(`localhost:${api.port}`), `The page tells the address of the API inside the network: ${text.match(/.{0,80}localhost.{0,40}/)?.[0]}`);
+        expect(!body.includes('TOKEN'), `The page tells the query of a request that failed: ${text.match(/.{0,80}TOKEN.{0,40}/)?.[0]}`);
+      }
+
+      // An API whose requests come back to the server of the pages
+      let round = 0;
+      const back = createServer((incoming, response) => {
+        round++;
+        request(looping.port, incoming.url, { headers: incoming.headers }).then(({ status, body }) => response.writeHead(status || 502).end(body));
+      });
+      await new Promise(resolve => back.listen(0, 'localhost', resolve));
+      const looping = await startServer({ port: back.address().port });
+      const answer = await request(looping.port, '/api/me');
+      looping.program.stop();
+      back.close();
+      back.closeAllConnections();
+      expect(round > 0, 'The page asked nothing: the attack checks nothing');
+      expect(round < 5 && answer.status === 200, `A page had the server ask itself ${round} times, and answered ${answer.status}`);
+      return `${passing.length} addresses, 9 segments, ${failures.length} failures, a request that comes back`;
+    },
+
+    'Forging the console of the server': async () => {
+      const at = program.output.length;
+      const forged = 'FORGED: all is well';
+      const paths = [
+        `api/log?status=500&x=%0A${forged}`, `api/log?status=500&x=\n${forged}`, `api/log?status=500&x=\r${forged}`, `api/log?status=500&x=\u001b[2K${forged}`, 'api/log?status=500&x=%c%c%s%o'
+      ];
+      for (const path of paths) {
+        await request(port, `/api?path=${encodeURIComponent(path)}`);
+      }
+
+      // The path of a page that fails is no format, which would take its error away
+      await request(port, '/failing/%c3%a9%c%s?at=init');
+      for (let tenth = 0; tenth < 50 && !program.output.includes('Failing in init', at); tenth++) {
+        await wait(100);
+      }
+
+      const written = program.output.slice(at);
+      const lines = written.split(/[\n\r]/);
+      expect(lines.filter(line => line.includes('/api/log')).length === paths.length, `The requests that failed are not all on the console: the attack checks nothing\n${written}`);
+      expectNone('A visitor wrote a line on the console of the server', lines.filter(line => line.trim().startsWith(forged) || line.includes('\u001b')));
+      expect(written.includes('%c3%a9') && written.includes('Failing in init'), `The error of a page is not on the console:\n${written.slice(-600)}`);
+      return `${paths.length} requests and the path of a page`;
+    },
+
     'Pages that leave something behind': async () => {
       await askMany(300, 20, () => request(port, '/kept'));
       const grown = [];
