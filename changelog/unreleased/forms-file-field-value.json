@@ -3,6 +3,6 @@
   "packages": [
     "forms"
   ],
-  "en": "On an `<input type=\"file\">` with `@@formField`, the validators now receive its `FileList`, not the text `C:\\fakepath\\…`: `maxLength(3)` accepts up to three files instead of refusing a single one, and a validator can check their size and type. A validator that read the name from that text now reads it from the files (`files[0]?.name`).",
-  "it": "Su un `<input type=\"file\">` con `@@formField` i validatori ora ricevono la sua `FileList`, non il testo `C:\\fakepath\\…`: `maxLength(3)` accetta fino a tre file invece di rifiutarne uno solo, e un validatore può controllarne il peso e il tipo. Un validatore che leggeva il nome da quel testo ora lo legge dai file (`files[0]?.name`)."
+  "en": "On an `<input type=\"file\">` with `@@formField`, the validators now receive its `FileList`, not the text `C:\\fakepath\\…`: `maxLength(3)` accepts up to three files instead of refusing a single one, and a validator can check their size and type. A validator that read the name from that text now reads it from the files (`files[0]?.name`). With no file the list is empty but not falsy: `!value` no longer tells it, `files.length` does.",
+  "it": "Su un `<input type=\"file\">` con `@@formField` i validatori ora ricevono la sua `FileList`, non il testo `C:\\fakepath\\…`: `maxLength(3)` accetta fino a tre file invece di rifiutarne uno solo, e un validatore può controllarne il peso e il tipo. Un validatore che leggeva il nome da quel testo ora lo legge dai file (`files[0]?.name`). Senza un file la lista è vuota ma non falsa: `!value` non lo dice più, `files.length` sì."
 }

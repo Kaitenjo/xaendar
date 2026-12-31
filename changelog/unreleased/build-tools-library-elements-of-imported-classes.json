@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "In the build of an application, importing something from a library defines only the elements of the classes it imports, no longer all the ones of the library: one written without its class, with `document.createElement('ui-switch')` or in some HTML of a server, stays empty, while `xd start` still defines it. Import `@acme/ui/elements`, which defines them all, or its class.",
+  "it": "Nella build di un'applicazione, importare qualcosa da una libreria definisce solo gli elementi delle classi importate, non più tutti quelli della libreria: uno scritto senza la sua classe, con `document.createElement('ui-switch')` o in un HTML arrivato da un server, resta vuoto, mentre `xd start` lo definisce ancora. Importa `@acme/ui/elements`, che li definisce tutti, o la sua classe."
+}
