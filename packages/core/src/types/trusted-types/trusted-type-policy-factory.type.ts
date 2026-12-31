@@ -9,9 +9,10 @@ export interface TrustedTypePolicyFactory {
    *
    * @param name - The name of the policy, which the `trusted-types` directive of the `Content-Security-Policy` must
    *   allow.
-   * @param rules - The functions of the policy: `createHTML` returns the HTML a `TrustedHTML` holds, from the one given.
+   * @param rules - The functions of the policy: each returns the text the trusted object it creates holds, from
+   *   the one given.
    * @returns The policy.
    * @throws When the `Content-Security-Policy` does not allow the name, or allows it once and it is already used.
    */
-  createPolicy(name: string, rules: { createHTML(html: string): string }): TrustedTypePolicy;
+  createPolicy(name: string, rules: { createHTML(html: string): string; createScript?(script: string): string; createScriptURL?(url: string): string }): TrustedTypePolicy;
 }

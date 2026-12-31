@@ -1,16 +1,17 @@
 import type { TrustedTypePolicy } from '../../types/trusted-types/trusted-type-policy.type';
 
 /**
- * The name of the Trusted Types policy the static content of a standard `<template>` is written with: the HTML the
- * compiler serialized from the template, which holds no value of the application.
+ * The name of the Trusted Types policy of what the template writes itself, which holds no value of the application: the
+ * static content of a standard `<template>`, as the compiler serialized it, and the static attributes the browser takes
+ * from a policy alone (see {@link toTrustedAttribute}).
  */
 export const TEMPLATE_CONTENT_POLICY = 'xaendar#template';
 
 /**
  * The Trusted Types policies created, by name: `null` for one the `Content-Security-Policy` does not allow.
  *
- * N.B. Deliberate: the policies are created by core alone, for the HTML the compiler writes, and no function creating
- * them is exported (`@@innerHtml` creates its own in `@xaendar/directives`). Their `createHTML` keeps the HTML as it is:
+ * N.B. Deliberate: the policies are created by core alone, for what the compiler writes, and no function creating
+ * them is exported (`@@innerHtml` creates its own in `@xaendar/directives`). Their functions keep the text as it is:
  * exported, it would let any code of the page turn an HTML never sanitized into a `TrustedHTML` of a policy the
  * `Content-Security-Policy` allows. Do not export it.
  */
@@ -32,7 +33,27 @@ export function toTrustedHtml(html: string, policyName: string): string {
 }
 
 /**
- * Reads a Trusted Types policy, creating it the first time: its `createHTML` keeps the HTML as it is.
+ * Prepares the static text of an attribute the browser takes from a Trusted Types policy alone where the
+ * `Content-Security-Policy` requires them, as {@link toTrustedHtml} does with an HTML: the `srcdoc` of an `<iframe>` as an
+ * HTML, the code of an event (`onload`) as a script, any other (`data` of an `<object>`) as the URL of a script.
+ *
+ * @param name - The name of the attribute.
+ * @param text - The text the template writes.
+ * @returns What to give to `setAttribute`, typed as the string the DOM library of TypeScript expects.
+ */
+export function toTrustedAttribute(name: string, text: string): string {
+  const policy = readPolicy(TEMPLATE_CONTENT_POLICY);
+  if (!policy) {
+    return text;
+  }
+
+  const lowerCase = name.toLowerCase();
+  const trusted = lowerCase === 'srcdoc' ? policy.createHTML(text) : lowerCase.startsWith('on') ? policy.createScript(text) : policy.createScriptURL(text);
+  return trusted as unknown as string;
+}
+
+/**
+ * Reads a Trusted Types policy, creating it the first time: its functions keep the text as it is.
  *
  * @param name - The name of the policy.
  * @returns The policy, `null` where the browser does not support Trusted Types, or the `Content-Security-Policy` does
@@ -47,7 +68,7 @@ function readPolicy(name: string): TrustedTypePolicy | null {
   let policy = policies.get(name);
   if (policy === undefined) {
     try {
-      policy = factory.createPolicy(name, { createHTML: keepHtml });
+      policy = factory.createPolicy(name, { createHTML: keepText, createScript: keepText, createScriptURL: keepText });
     } catch {
       policy = null;
     }
@@ -59,11 +80,11 @@ function readPolicy(name: string): TrustedTypePolicy | null {
 }
 
 /**
- * The `createHTML` of the Trusted Types policies of Xaendar: the HTML is trusted, or sanitized, before.
+ * The functions of the Trusted Types policies of Xaendar: the text is trusted, or sanitized, before.
  *
- * @param html - The HTML.
- * @returns The same HTML.
+ * @param text - The text.
+ * @returns The same text.
  */
-function keepHtml(html: string): string {
-  return html;
+function keepText(text: string): string {
+  return text;
 }

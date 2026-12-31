@@ -62,7 +62,8 @@ const {
   _setInput,
   _setProperty,
   _setReactiveInput,
-  _setReactiveProperty
+  _setReactiveProperty,
+  _setTrustedProperty
 } = await import('./render-element.util');
 const { effect, signal } = await import('@xaendar/reactivity');
 const { AttributeUnbinding } = await import('../../models/attribute-unbinding/attribute-unbinding');
@@ -241,6 +242,17 @@ const settle = () => new Promise<void>(resolve => setTimeout(resolve));
 
 
 describe('property setters', () => {
+  it('_setTrustedProperty writes a literal, but on an element holding it already', () => {
+    const element = document.createElement('object');
+    const write = vi.spyOn(element, 'setAttribute');
+
+    _setTrustedProperty(createRoot(), element, attributeOf('data', '/a.svg'));
+    _setTrustedProperty(createRoot(), element, attributeOf('data', '/a.svg'));
+
+    expect(element.getAttribute('data')).toBe('/a.svg');
+    expect(write).toHaveBeenCalledOnce();
+  });
+
   it('_setProperty sets a literal attribute', () => {
     const element = document.createElement('div');
     _setProperty(createRoot(), element, attributeOf('title', 'hello'));

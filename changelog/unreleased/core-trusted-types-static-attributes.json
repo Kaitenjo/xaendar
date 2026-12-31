@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "compiler"
+  ],
+  "en": "On a page whose `Content-Security-Policy` requires Trusted Types, a template can write an `<iframe srcdoc=\"…\">`, an `<object data=\"…\">`, an `<embed src=\"…\">` or an `onload=\"…\"`: the component failed to render. They go through the policy `xaendar#template`.",
+  "it": "In una pagina la cui `Content-Security-Policy` richiede i Trusted Types, un template può scrivere un `<iframe srcdoc=\"…\">`, un `<object data=\"…\">`, un `<embed src=\"…\">` o un `onload=\"…\"`: il componente non veniva renderizzato. Passano dalla policy `xaendar#template`."
+}

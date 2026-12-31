@@ -39,6 +39,20 @@ describe('Generator', () => {
     expect(code.match(/name: 'src'/g)).toHaveLength(1);
   });
 
+  it('writes through the policy of the templates the literals a page requiring Trusted Types refuses, never a bound value', async () => {
+    const code = await generate('<iframe title="a" srcdoc="<p>b</p>"></iframe><object data="/a.svg" @if (big()) { onload="init()" }></object><embed src="{ url() }" />');
+
+    expect(code).toContain('statics: [\'title\', \'a\']');
+    expect(code).toContain('attributes: [{ name: \'srcdoc\', value: \'<p>b</p>\', setter: _setTrustedProperty }]');
+    expect(code).toContain('{ name: \'data\', value: \'/a.svg\', setter: _setTrustedProperty }');
+    expect(code).toContain('{ name: \'onload\', value: \'init()\', setter: _setTrustedProperty, unbind: _removeAttribute }');
+    expect(code.match(/setter: _setTrustedProperty/g)).toHaveLength(3);
+  });
+
+  it('writes with the ones of its directives the literals of an element applying some', async () => {
+    expect(await generate('<object data="/a.svg" @@style></object>')).not.toContain('_setTrustedProperty');
+  });
+
   it('keeps as written the comment markers of a static attribute value and of the strings of an expression', async () => {
     const code = await generate('<p title="a<!-- x -->b"><!-- note -->{ "<!-- y -->" + x() }</p>');
 

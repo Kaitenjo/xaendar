@@ -32,6 +32,7 @@ import { resolveCaseValues } from '../../utils/case-values/case-values.utils';
 import { getElementIdentifier, isConstantExpression, joinVariables, resolveExpression, toStringLiteral } from '../../utils/generator/generator.utils';
 import { deferLateAttributes, orderLateAttributes, splitPictureAttributes } from '../../utils/late-attributes/late-attributes.utils';
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
+import { isTrustedAttribute } from '../../utils/trusted-attributes/trusted-attributes.utils';
 import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
 import { readScopeReference } from '../../utils/scope-reference/scope-reference.utils';
 import { getTextSeparators, readsContentAsText } from '../../utils/text-separators/text-separators.utils';
@@ -485,7 +486,8 @@ async function mapAttributes(declared: AttributeNode[], owner: DescriptorOwner, 
   const metadata = attributes.length && (isCustomElement || isDirective) ? await generatorContext.cache?.getOrInsert(target) : undefined;
   for (let i = 0; i < attributes.length; i++) {
     const { name, value, twoWay, attribute } = attributes[i];
-    if (statics && typeof value === 'string' && !afterBindings?.has(attributes[i])) {
+    const trusted = typeof value === 'string' && !isDirective && isTrustedAttribute(owner.tagName, attribute ?? name);
+    if (statics && typeof value === 'string' && !trusted && !afterBindings?.has(attributes[i])) {
       statics.push(toStringLiteral(attribute ?? name), toStringLiteral(value));
       continue;
     }
@@ -528,7 +530,12 @@ async function mapAttributes(declared: AttributeNode[], owner: DescriptorOwner, 
     let role = '';
     let reads: string | undefined;
     if (typeof value === 'string') {
-      members.push(`value: ${toStringLiteral(value)}`, `setter: _set${kind}`);
+      // Only an attribute no other source writes: the runtime writes the shared ones from what it keeps of all of them
+      const setter = trusted && !input && !shared ? '_setTrustedProperty' : `_set${kind}`;
+      members.push(`value: ${toStringLiteral(value)}`, `setter: ${setter}`);
+      if (setter === '_setTrustedProperty') {
+        generatorContext.addRuntimeHelper({ module: '@xaendar/core', name: setter });
+      }
     } else {
       const { expression, variables } = resolveExpression(value.expression, generatorContext);
       const once = `_setExpression${kind}`;

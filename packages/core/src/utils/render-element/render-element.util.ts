@@ -49,7 +49,7 @@ import { _renderLiteralText, _renderText, _updateText } from '../render-text/ren
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
 import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
-import { TEMPLATE_CONTENT_POLICY, toTrustedHtml } from '../trusted-html/trusted-html.util';
+import { TEMPLATE_CONTENT_POLICY, toTrustedAttribute, toTrustedHtml } from '../trusted-html/trusted-html.util';
 import { connectChild } from '../try-scope/try-scope.util';
 
 /**
@@ -1094,6 +1094,25 @@ function disposeStructuralRun(this: StructuralDirectiveRun): void {
  */
 export function _setProperty(_context: _Context, target: Element | BindingHost, attribute: RenderElementAttribute): void {
   updateProperty(target, attribute, attribute.value);
+}
+
+/**
+ * Sets a literal attribute the browser takes from a Trusted Types policy alone where the `Content-Security-Policy`
+ * requires them, as `<iframe srcdoc="<p>a</p>">`, through the one of the templates (see `toTrustedAttribute`): the
+ * developer wrote it. An element adopted from the HTML of the server holds it already, and is not written again.
+ *
+ * N.B. Deliberate: the literals alone. A bound value goes through {@link _setExpressionProperty}, which gives the browser a
+ * text it refuses there, whoever it comes from. Do not give this setter to an expression.
+ *
+ * @param _context - The current template execution scope.
+ * @param target - The element, whose attribute no other source writes.
+ * @param attribute - The attribute, whose value is the literal.
+ */
+export function _setTrustedProperty(_context: _Context, target: Element | BindingHost, { name, value }: RenderElementAttribute): void {
+  const element = target as Element;
+  if (element.getAttribute(name) !== value) {
+    element.setAttribute(name, toTrustedAttribute(name, value as string));
+  }
 }
 
 /**
