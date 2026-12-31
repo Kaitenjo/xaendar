@@ -1,5 +1,5 @@
 import remapping, { type SourceMapInput } from '@jridgewell/remapping';
-import type { ExtensionModuleMap } from '@xaendar/compiler';
+import type { ExtensionModuleMap, ExtensionRegistry } from '@xaendar/compiler';
 import * as typescript from 'typescript';
 import { MODULE_FILE_RE, NODE_MODULES_RE } from '../../costants/module-file-regex';
 import { describeTemplateWarning } from '../../plugin/plugin-utils/plugin.utils';
@@ -15,6 +15,20 @@ import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
  */
 export function isTransformableModule(path: string): boolean {
   return !path.startsWith('\0') && !path.includes('?') && MODULE_FILE_RE.test(path) && !NODE_MODULES_RE.test(path);
+}
+
+/**
+ * Finds the module transforms of the compiler extensions that run over a module: the ones of the extensions the build gives
+ * options (`XaendarPluginState.extensionOptions`), for a module of the project (see {@link isTransformableModule}).
+ *
+ * @param state - The shared plugin state: the extensions of the project and their options.
+ * @param path - The id of the module, the path of its file.
+ * @returns The transforms, in their order, none for a module left as it is.
+ */
+export function findModuleTransforms(state: Pick<XaendarPluginState, 'extensions' | 'extensionOptions'>, path: string): ExtensionRegistry['moduleTransforms'] {
+  const { extensionOptions } = state;
+  const entries = extensionOptions ? (state.extensions?.registry.moduleTransforms ?? []).filter(({ extension }) => Object.hasOwn(extensionOptions, extension)) : [];
+  return entries.length && isTransformableModule(path) ? entries : [];
 }
 
 /**
@@ -35,9 +49,8 @@ export function isTransformableModule(path: string): boolean {
  * @throws An `Error` naming the file and, when the extension tells where, the line and the code, if a transform throws.
  */
 export function transformModules(state: Pick<XaendarPluginState, 'extensions' | 'extensionOptions'>, code: string, path: string, warn: (message: string) => void): ModuleTransformResult | undefined {
-  const { extensionOptions } = state;
-  const entries = extensionOptions ? (state.extensions?.registry.moduleTransforms ?? []).filter(({ extension }) => Object.hasOwn(extensionOptions, extension)) : [];
-  if (!entries.length || !isTransformableModule(path)) {
+  const entries = findModuleTransforms(state, path);
+  if (!entries.length) {
     return undefined;
   }
 
@@ -50,7 +63,7 @@ export function transformModules(state: Pick<XaendarPluginState, 'extensions' | 
     const read = current;
     let result: ReturnType<typeof transformModule>;
     try {
-      result = transformModule({ code: read, fileName: path }, { options: extensionOptions![extension], typescript, report: warning => warn(`${path}\n${describeTemplateWarning(read, warning)}`) });
+      result = transformModule({ code: read, fileName: path }, { options: state.extensionOptions![extension], typescript, report: warning => warn(`${path}\n${describeTemplateWarning(read, warning)}`) });
     } catch (error) {
       throw describeModuleError(error, read, path);
     }

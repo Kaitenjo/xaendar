@@ -18,6 +18,7 @@ import { createConfigEnvironmentHook } from '../config-environment/config-enviro
 import { createConfigResolvedHook } from '../config-resolved/config-resolved';
 import { createConfigHook } from '../config/config';
 import { createConfigureServerHook } from '../configure-server/configure-server';
+import { createConfigureVitestHook } from '../configure-vitest/configure-vitest';
 import { createGenerateBundleHook } from '../generate-bundle/generate-bundle';
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
@@ -162,6 +163,25 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     }
   };
 
+  // `configureVitest` is a hook of Vitest alone, which the type of Vite does not have
+  const plugin: Plugin & { configureVitest: ReturnType<typeof createConfigureVitestHook> } = {
+    name: 'xaendar',
+    config: createConfigHook(state, options.i18n),
+    configEnvironment: createConfigEnvironmentHook(state),
+    configResolved: createConfigResolvedHook(state),
+    buildStart: createBuildStartHook(state),
+    resolveId: createResolveIdHook(state),
+    load: createLoadHook(state),
+    transform: createTransformHook(state),
+    transformIndexHtml: createTransformIndexHtmlHook(state),
+    generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
+    buildEnd: createBuildEndHook(state),
+    watchChange: createWatchChangeHook(state, () => tsConfig = undefined),
+    hotUpdate: createHotUpdateHook(state),
+    configureServer: createConfigureServerHook(state),
+    configureVitest: createConfigureVitestHook(state)
+  };
+
   return [
     {
       name: 'xaendar:source',
@@ -169,21 +189,6 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
       // The order of the hook, not of the plugin: Babel, listed before, is a plugin enforced before the others too
       transform: { order: 'pre', filter: { id: { include: MODULE_FILE_RE, exclude: NODE_MODULES_RE } }, handler: createSourceTransformHook(state) }
     },
-    {
-      name: 'xaendar',
-      config: createConfigHook(state, options.i18n),
-      configEnvironment: createConfigEnvironmentHook(state),
-      configResolved: createConfigResolvedHook(state),
-      buildStart: createBuildStartHook(state),
-      resolveId: createResolveIdHook(state),
-      load: createLoadHook(state),
-      transform: createTransformHook(state),
-      transformIndexHtml: createTransformIndexHtmlHook(state),
-      generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
-      buildEnd: createBuildEndHook(state),
-      watchChange: createWatchChangeHook(state, () => tsConfig = undefined),
-      hotUpdate: createHotUpdateHook(state),
-      configureServer: createConfigureServerHook(state),
-    }
+    plugin
   ];
 }

@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import type { ViteUserConfig } from 'vitest/config';
-import type { CacheKeyIdGeneratorContext, VitestPluginContext } from 'vitest/node';
 import { startVitest } from 'vitest/node';
 import { findModulesDir } from '../../utils/cache-plugin/cache-plugin.utils';
 import { runI18nBuild, toRuntimeOptions } from '../../utils/i18n-build/i18n-build.utils';
@@ -30,12 +29,6 @@ function createSetupCode(ssr: boolean): string {
   const code = 'import { loadSignals } from \'@xaendar/signals\';\n\nloadSignals();';
   return ssr ? `${code}\nif (typeof document === 'undefined') {\n  (await import('@xaendar/ssr/dom')).loadServerDom();\n}` : code;
 }
-
-/**
- * The modules whose compiled code depends on other files: the components, compiled with their template, their
- * stylesheet and the components their template imports, and the virtual modules of the templates and the stylesheets.
- */
-const NOT_CACHEABLE_RE = /\.xd\.component\.ts(\?|$)|virtual:xaendar-/;
 
 /**
  * The folder, relative to the project, of the attachments of the specs (the screenshots of the failures in browser
@@ -93,8 +86,6 @@ function createOptimizeDeps(ssr: boolean): { include: string[] } | undefined {
  *   render on the server (see `createSetupCode`);
  * - it sets what the project leaves out of its `test` options: happy-dom as the environment, the whole workspace as the
  *   folder of the specs;
- * - it keeps the modules compiled by the Xaendar plugin out of the file system cache of Vitest, which keys a
- *   module by its own content only: a changed template would leave its component compiled with the old one;
  * - in browser mode, it has Vite optimize `@xaendar/signals` (and `@xaendar/ssr` for a project rendering on the
  *   server) before the first spec (see `createOptimizeDeps`), puts the attachments of the specs out of the sources
  *   (see `config`), and keeps the overlay of Vite off the page of the specs (see `configureServer`).
@@ -103,7 +94,7 @@ function createOptimizeDeps(ssr: boolean): { include: string[] } | undefined {
  * @param workspace - Whether the project is a workspace, whose libraries have specs out of the root of Vite.
  * @returns The plugin.
  */
-function createTestPlugin(ssr: boolean, workspace: boolean): Plugin & { configureVitest(context: VitestPluginContext): void } {
+function createTestPlugin(ssr: boolean, workspace: boolean): Plugin {
   const resolvedId = `\0${SIGNALS_SETUP_ID}`;
   const setupCode = createSetupCode(ssr);
 
@@ -142,9 +133,6 @@ function createTestPlugin(ssr: boolean, workspace: boolean): Plugin & { configur
       const { hot } = server.environments.client;
       const send = hot.send.bind(hot) as (...args: unknown[]) => void;
       hot.send = ((...args: unknown[]) => (args[0] as { type?: string }).type === 'error' ? undefined : send(...args)) as typeof hot.send;
-    },
-    configureVitest(context) {
-      context.defineCacheKeyGenerator(({ id }: CacheKeyIdGeneratorContext) => NOT_CACHEABLE_RE.test(id) ? false : undefined);
     }
   };
 }

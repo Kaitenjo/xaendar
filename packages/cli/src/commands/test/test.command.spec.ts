@@ -54,7 +54,6 @@ type TestPlugin = {
   configureServer: (server: { environments: { client: { hot: { send: (...args: unknown[]) => void } } } }) => void;
   resolveId: (id: string) => string | undefined;
   load: (id: string) => string | undefined;
-  configureVitest: (context: { defineCacheKeyGenerator: (generator: (context: { id: string }) => string | false | undefined) => void }) => void;
 };
 
 /**
@@ -313,18 +312,6 @@ describe('testCommand()', () => {
     server.environments.client.hot.send('xaendar:event', { id: 1 });
 
     expect(send.mock.calls).toEqual([[{ type: 'full-reload' }], ['xaendar:event', { id: 1 }]]);
-  });
-
-  it('keeps the components and the virtual modules of the Xaendar plugin out of the module cache of Vitest', async () => {
-    const plugin = await runTestPlugin();
-    const generators = new Array<(context: { id: string }) => string | false | undefined>();
-    plugin.configureVitest({ defineCacheKeyGenerator: generator => generators.push(generator) });
-
-    expect(generators).toHaveLength(1);
-    expect(generators[0]!({ id: '/project/src/card/card.xd.component.ts' })).toBe(false);
-    expect(generators[0]!({ id: '/project/src/card/card.xd.component.ts?v=1' })).toBe(false);
-    expect(generators[0]!({ id: '\0virtual:xaendar-template:/project/src/card/card.xd.component.html?signals=count' })).toBe(false);
-    expect(generators[0]!({ id: '/project/src/card/card.store.ts' })).toBeUndefined();
   });
 
   it('keeps Vitest running in watch mode', async () => {
