@@ -14,7 +14,7 @@ function focusing(Base: typeof Router): typeof Router {
      * Intercepts a navigation to another page as the router does, keeping the focus for itself: once the page is
      * shown, the element the options name takes it. A move in the history and a reload, an URL with a fragment, where
      * the reader goes on from its element, and a change of the query of the page shown, whose focus stays, are left as
-     * they are.
+     * they are; so is the focus when no route is shown before nor after at the same path.
      *
      * @param event - The event of the navigation.
      * @param url - Its destination.
@@ -33,7 +33,7 @@ function focusing(Base: typeof Router): typeof Router {
         scroll: 'manual',
         focusReset: 'manual',
         handler: () => this._show(event, url, commit, keepScroll).then(shown => {
-          if (shown) {
+          if (shown && !(from.match === NOTHING.match && this._state.get().match === NOTHING.match && this._state.get().path === from.path)) {
             try {
               const { focus } = this._options;
               const target = typeof focus === 'function' ? focus() : findDeep(document, focus!);

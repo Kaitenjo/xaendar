@@ -1886,8 +1886,8 @@ export class Router {
    * element with `autofocus`, in the open shadow roots too, where only Chromium looks, scrolling to it as a document
    * loaded does unless the scroll was restored or kept; else back to the document, reset by the browser: unless the
    * page took it as it was shown, the element of a fragment has it,
-   * or the page shown stays (its query, its data or its base changes), whose field typed in, which the query holds,
-   * keeps it.
+   * or the page shown stays (its query, its data or its base changes), or no route is shown before nor after at the same
+   * path: a field typed in, which the query holds, keeps it.
    *
    * @param event - The event of the navigation.
    * @param url - Its destination.
@@ -1897,17 +1897,19 @@ export class Router {
    */
   protected _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
     const stays = this._keepsPage(event, url);
+    // the guards refusing the path are asked again: only once they answered it is known whether a page is shown
+    const unshown = this._state.get().match === NOTHING.match && this._pathOf(url) === this._state.get().path;
     const keepsScroll = keepScroll || restoresScroll(event);
     const toFragment = !keepsScroll && url.hash.length > 1;
     event.intercept({
       scroll: 'manual',
       // the reset of the browser would take the focus back from the element of the fragment
-      focusReset: stays || toFragment ? 'manual' : undefined,
+      focusReset: stays || unshown || toFragment ? 'manual' : undefined,
       handler: async () => {
         const left = activeElement();
-        if (await this._show(event, url, commit, keepScroll) && !stays) {
+        if (await this._show(event, url, commit, keepScroll) && !stays && !(unshown && this._state.get().match === NOTHING.match)) {
           const active = activeElement();
-          if ((!active || active === left || active === document.body) && !autofocus(document, keepsScroll) && toFragment) {
+          if ((!active || active === left || active === document.body) && !autofocus(document, keepsScroll) && (unshown || toFragment)) {
             focusOn(null);
           }
         }

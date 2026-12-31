@@ -72,6 +72,27 @@ describe('withFocus()', () => {
     expect(focused(app.page())).toBe(app.page()!.shadowRoot!.querySelector('h1'));
   });
 
+  it('leaves the focus where it is for the query of a path the guards let no route match, with and without the feature', async () => {
+    for (const features of [[withGuards()], [withGuards(), withFocus()]]) {
+      let known = false;
+      using app = await startRouter([{ path: 'lang/:lang', component: Page, canMatch: [() => known] }], { url: '/lang/xx', features });
+      const field = document.body.appendChild(document.createElement('input'));
+      field.focus();
+      await app.navigate('?q=a');
+      await app.navigate('?q=ab');
+      expect(app.router.url()).toBe('/lang/xx?q=ab');
+      expect(app.router.matches()).toEqual([]);
+      expect(document.activeElement).toBe(field);
+
+      // a page shown at last is a page as any
+      known = true;
+      await app.navigate('?q=abc');
+      expect(app.router.matches()).toHaveLength(1);
+      expect(focused(app.page())).toBe(features.length > 1 ? app.page()!.shadowRoot!.querySelector('h1') : document.body);
+      field.remove();
+    }
+  });
+
   it('leaves the focus where it is for the query, to the router for a fragment, to the browser for the history and a reload', async () => {
     using app = await startRouter(ROUTES, { url: '/users/1', features: [withPreloads(), withFocus()] });
     const { navigation } = app;
