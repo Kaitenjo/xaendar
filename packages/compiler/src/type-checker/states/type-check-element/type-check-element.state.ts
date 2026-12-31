@@ -597,6 +597,13 @@ const PROBED_VALUE = '__probed';
 const PROBED = '__Probed';
 
 /**
+ * The constraint of a type parameter of {@link PROBE} standing for one with a constraint: every type satisfies it, but as it
+ * names a primitive type TypeScript infers the literals bound as they are (`'id' | 'name'`), which the constraint of the
+ * class may require (`Key extends keyof Row`). With a default type, a parameter nothing is inferred for stays `unknown`.
+ */
+const KEEP_LITERALS = ' extends string | {} | null | undefined = unknown';
+
+/**
  * What tells the types of the type parameters of a generic component or directive, on its element or in its arguments:
  * the type arguments, or the values bound to its properties, directly or in the branches of conditional bindings.
  */
@@ -693,7 +700,7 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
  * Writes the lines inferring the type parameters of a generic component or directive from the values bound to its properties: a
  * function declared with the same type parameters, whose parameters have the types of those properties, called with
  * the values, returns the inferred types. The function and its call are not checked (`@ts-ignore`, each on one line, see
- * {@link toSingleLine}): its type parameters have no constraint, and a value that doesn't fit its property is reported by
+ * {@link toSingleLine}): its type parameters have no constraint of their class (see {@link KEEP_LITERALS}), and a value that doesn't fit its property is reported by
  * the real checks of the bindings.
  *
  * The values are read where the call is, never in a function called later, where TypeScript would drop what an `@if`
@@ -711,8 +718,8 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
 function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: string, { attributes, conditionalBindings }: TypeParametersSource, context: TypeCheckContext, suffix = ''): Line[] | undefined {
   const typeParameters = metadata.typeParameters!;
   const names = typeParameters.map((_, index) => `P${index}`);
-  // A `const` type parameter infers the literal of a static value, which the others would widen to `string` anyway
-  const literals = typeParameters.some(({ isConst }) => isConst);
+  // A `const` type parameter, or one with a constraint, infers the literal of a static value, which the others would widen to `string` anyway
+  const literals = typeParameters.some(({ isConst, isConstrained }) => isConst || isConstrained);
   const owner = `${base}<${names.join(', ')}>`;
   const parameters = new Array<string>();
   const values = new Array<LinePart>();
@@ -754,7 +761,7 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
   const call = line(`const ${PROBED_VALUE}${suffix} = ${PROBE}${suffix}(`, ...values, ');');
   return [
     plain('// @ts-ignore'),
-    plain(`function ${PROBE}${suffix}<${typeParameters.map(({ isConst }, index) => `${isConst ? 'const ' : ''}${names[index]}`).join(', ')}>(${parameters.join(', ')}): [${names.join(', ')}] { return null!; }`),
+    plain(`function ${PROBE}${suffix}<${typeParameters.map(({ isConst, isConstrained }, index) => isConst ? `const ${names[index]}` : `${names[index]}${isConstrained ? KEEP_LITERALS : ''}`).join(', ')}>(${parameters.join(', ')}): [${names.join(', ')}] { return null!; }`),
     plain('// @ts-ignore'),
     { ...call, text: toSingleLine(call.text) },
     plain(`type ${PROBED}${suffix} = typeof ${PROBED_VALUE}${suffix};`)

@@ -1625,11 +1625,11 @@ describe('typeCheckElement generic components', () => {
    * A component whose property `items` and event `picked` are typed through its class instantiated with its type
    * parameters, as the metadata extraction writes them.
    */
-  const genericComponent = (typeParameters: Array<[name: string, hasDefault?: boolean, isConst?: true]> = [['T'], ['U']]) => {
+  const genericComponent = (typeParameters: Array<[name: string, hasDefault?: boolean, flag?: 'isConst' | 'isConstrained']> = [['T'], ['U']]) => {
     const instantiated = `${owner}<${typeParameters.map(([name]) => name).join(', ')}>`;
     return {
       ...metadata({ items: new ComponentPropertyMetadata('items', `ReturnType<${instantiated}['items']>`) }, { picked: `${instantiated}['picked']` }),
-      typeParameters: typeParameters.map(([name, hasDefault = false, isConst]) => isConst ? { name, hasDefault, isConst } : { name, hasDefault }),
+      typeParameters: typeParameters.map(([name, hasDefault = false, flag]) => flag ? { name, hasDefault, [flag]: true } : { name, hasDefault }),
       modulePath: '/src/my.xd.component.ts'
     } as unknown as ComponentMetadata;
   };
@@ -1664,10 +1664,16 @@ describe('typeCheckElement generic components', () => {
       '  // @ts-ignore',
       '  const __probed = __probe(\'\' as string);'
     ]);
-    expect(probe(genericComponent([['T', false, true], ['U']]))).toEqual([
+    expect(probe(genericComponent([['T', false, 'isConst'], ['U']]))).toEqual([
       '{',
       '  // @ts-ignore',
       `  function __probe<const P0, P1>(value0: ReturnType<${owner}<P0, P1>['items']>): [P0, P1] { return null!; }`,
+      '  // @ts-ignore',
+      '  const __probed = __probe(\'a\\\'b\');'
+    ]);
+    // As one with a constraint, which may be made of literals: every type satisfies the one written here
+    expect(probe(genericComponent([['T', false, 'isConstrained'], ['U']])).slice(2, 5)).toEqual([
+      `  function __probe<P0 extends string | {} | null | undefined = unknown, P1>(value0: ReturnType<${owner}<P0, P1>['items']>): [P0, P1] { return null!; }`,
       '  // @ts-ignore',
       '  const __probed = __probe(\'a\\\'b\');'
     ]);
@@ -1677,7 +1683,7 @@ describe('typeCheckElement generic components', () => {
     const probed = (bindings: string, component: ComponentMetadata) => text(run(`<my-el ${bindings}></my-el>`, component)).find(entry => entry.includes('const __probed'));
 
     expect(probed('@if (a) { (picked)="onPick($event)" @switch (c) { @case (1) { items="{ b }" title="{ d }" } } } @else { items="y" }', genericComponent())).toBe('  const __probed = __probe((() => { if (root.a) { switch (root.c) { case 1: return (root.b); break; } } else { return \'\' as string; } throw 0; })());');
-    expect(probed('@if (a) { items="x" }', genericComponent([['T', false, true], ['U']]))).toBe('  const __probed = __probe((() => { if (root.a) { return \'x\'; } throw 0; })());');
+    expect(probed('@if (a) { items="x" }', genericComponent([['T', false, 'isConst'], ['U']]))).toBe('  const __probed = __probe((() => { if (root.a) { return \'x\'; } throw 0; })());');
     expect(probed('@if (a) { title="{ b }" }', genericComponent())).toBeUndefined();
   });
 
@@ -1695,6 +1701,19 @@ export class List<Item extends { id: number }> extends CustomElement {
 export class ListDirective<Item extends { id: number }> extends BaseDirective {
   @Property([]) public accessor items!: InputSignal<readonly Item[]>;
   @Event() public accessor picked!: Output<Item>;
+}
+@WebComponent({ selector: 'my-select', templateUrl: './select.html' })
+export class Select<Row, Key extends keyof Row = keyof Row, Size extends 'small' | 'large' = 'small'> extends CustomElement {
+  @Property([]) public accessor rows!: InputSignal<readonly Row[]>;
+  @Property() public accessor by!: InputSignal<Key | undefined>;
+  @Property() public accessor size!: InputSignal<Size | undefined>;
+  @Event() public accessor sorted!: Output<Row[Key]>;
+  @Event() public accessor resized!: Output<Size>;
+}
+@WebComponent({ selector: 'my-kinds', templateUrl: './kinds.html' })
+export class Kinds<Shape extends { kind: string }, Kind extends Shape['kind'] = Shape['kind']> extends CustomElement {
+  @Property([]) public accessor shapes!: InputSignal<readonly Shape[]>;
+  @Property() public accessor only!: InputSignal<Kind | undefined>;
 }`
     };
     const members = `
@@ -1703,9 +1722,12 @@ export class ListDirective<Item extends { id: number }> extends BaseDirective {
       names: string[] = [];
       mode!: 'users' | 'none';
       onName!: (name: string) => void;
+      onSmall!: (size: 'small') => void;
+      pair!: ({ left: number } | { right: number })[];
+      shapes!: ({ kind: 'circle' } | { kind: 'square' })[];
     `;
     const check = async (template: string) => {
-      const source = `@import { List, ListDirective } from './list';\n${template}`;
+      const source = `@import { Kinds, List, ListDirective, Select } from './list';\n${template}`;
       return (await checkWith([], source, { files, members })).diagnostics.map(({ message, span }) => [message.split('\n')[0], span && source.slice(span.start, span.end)]);
     };
 
@@ -1717,6 +1739,21 @@ export class ListDirective<Item extends { id: number }> extends BaseDirective {
       ['a value given to a directive', '<p @@list(@if (users()) { items="{ users() }" } (picked)="onName($event.detail.name)")></p>']
     ])('accepts %s, its type given to the rest of the element', async (_case, template) => {
       expect(await check(template)).toEqual([]);
+    });
+
+    it.each([
+      ['a choice between literals', '<my-select rows="{ users()! }" by="{ mode === \'none\' ? \'id\' : \'name\' }"></my-select>'],
+      ['a literal, telling the type of an event', '<my-select rows="{ users()! }" by="{ \'name\' }" (sorted)="onName($event.detail)"></my-select>'],
+      ['a static value', '<my-select rows="{ users()! }" by="name" (sorted)="onName($event.detail)"></my-select>'],
+      ['a static value in a branch', '<my-select rows="{ users()! }" @if (mode === \'none\') { by="name" } @else { by="{ \'id\' }" }></my-select>'],
+      ['a choice between the literals of a member', '<my-kinds shapes="{ shapes }" only="{ mode === \'none\' ? \'circle\' : \'square\' }"></my-kinds>'],
+      ['none, the others taking their default types', '<my-select rows="{ users()! }" by="name" (resized)="onSmall($event.detail)"></my-select>']
+    ])('accepts for a type parameter with a constraint %s', async (_case, template) => {
+      expect(await check(template)).toEqual([]);
+    });
+
+    it('reports a literal that does not satisfy the constraint', async () => {
+      expect(await check('<my-select rows="{ users()! }" by="age"></my-select>')).toEqual([[expect.stringContaining('does not satisfy the constraint'), 'my-select']]);
     });
 
     it.each([
@@ -1737,7 +1774,7 @@ export class ListDirective<Item extends { id: number }> extends BaseDirective {
   });
 
   it('gives the probe no static value bound to an @Attribute input, which the component converts', () => {
-    const component = genericComponent([['T', false, true], ['U']]);
+    const component = genericComponent([['T', false, 'isConst'], ['U']]);
     const pager = {
       ...component,
       properties: new Map([...component.properties, ['page', new ComponentPropertyMetadata('page', `ReturnType<${owner}<T, U>['page']>`, { attribute: 'page' })]])

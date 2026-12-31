@@ -884,7 +884,7 @@ describe('generics', () => {
       }
     `))?.get('MyDirective');
 
-    expect(metadata?.typeParameters).toEqual([{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true }]);
+    expect(metadata?.typeParameters).toEqual([{ name: 'Item', hasDefault: false, isConstrained: true }, { name: 'Key', hasDefault: true }]);
     expect(metadata?.properties.get('items')?.type).toBe('ReturnType<import(\'component\').MyDirective<Item, Key>[\'items\']>');
     expect(metadata?.events.get('picked')?.type).toBe('(import(\'component\').MyDirective<Item, Key>[\'picked\'] extends import(\'@xaendar/core\').Output<infer Value> ? Value : never)');
   });
@@ -899,13 +899,18 @@ describe('generics', () => {
   it('extracts the type parameters of a generic component, and references its accessors through the class instantiated with them', async () => {
     const metadata = (await extract(`
       @WebComponent({ selector: 'my-el', templateUrl: './t.xaendar' })
-      class MyEl<Item, const Key extends string = string> {
+      class MyEl<Item, Field extends keyof Item, const Key extends string = string, const Last = Key> {
         @Property([]) accessor items!: InputSignal<Item[]>;
       }
     `))?.get('MyEl');
 
-    expect(metadata?.typeParameters).toEqual([{ name: 'Item', hasDefault: false }, { name: 'Key', hasDefault: true, isConst: true }]);
-    expect(metadata?.properties.get('items')?.type).toBe('ReturnType<import(\'component\').MyEl<Item, Key>[\'items\']>');
+    expect(metadata?.typeParameters).toEqual([
+      { name: 'Item', hasDefault: false },
+      { name: 'Field', hasDefault: false, isConstrained: true },
+      { name: 'Key', hasDefault: true, isConst: true, isConstrained: true },
+      { name: 'Last', hasDefault: true, isConst: true }
+    ]);
+    expect(metadata?.properties.get('items')?.type).toBe('ReturnType<import(\'component\').MyEl<Item, Field, Key, Last>[\'items\']>');
   });
 
   it('leaves the type parameters out of a component that is not generic', async () => {

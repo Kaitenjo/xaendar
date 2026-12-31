@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A literal bound to an input whose type is a type parameter with a constraint, as `Key extends keyof Row`, is accepted when it satisfies the constraint: `by=\"name\"` and `by=\"{ 'name' }\"` were type errors, `string` not satisfying it.",
+  "it": "Un letterale passato a un input il cui tipo è un parametro di tipo con un vincolo, come `Key extends keyof Row`, è accettato quando rispetta il vincolo: `by=\"name\"` e `by=\"{ 'name' }\"` erano errori di tipo, perché `string` non lo rispetta."
+}
