@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { previewLocales, type PreviewLocalesOptions } from './preview-locales.utils';
 
@@ -71,6 +71,18 @@ describe('previewLocales()', () => {
     expect(send('/it/about/?x=1')).toMatchObject({ next: true, url: '/it/client/about/?x=1' });
     expect(send('/app/it/app.js', { base: '/app/' })).toMatchObject({ next: true, url: '/app/it/client/app.js' });
     expect(send('/app/', { base: '/app/' }, { headers: { 'accept-language': 'it' } })).toMatchObject({ status: 302, headers: { Location: '/app/it/', Vary: 'Accept-Language' } });
+  });
+
+  it('answers a 404 to a path decoded out of the build of its language, the one of the server beside it included', () => {
+    mkdirSync(join(root, 'it', 'server'));
+    writeFileSync(join(root, 'it', 'server', 'entry-server.js'), 'server');
+    // Each separator of the system: a URL keeps the encoded ones
+    for (const separator of ['%2F', encodeURIComponent(sep)]) {
+      for (const path of [`..${separator}server${separator}entry-server.js`, `x${separator}..${separator}..${separator}server${separator}entry-server.js`, `..${separator}..${separator}en${separator}client${separator}`]) {
+        expect(send(`/it/${path}`), path).toMatchObject({ status: 404, next: false });
+        expect(send(`/it/${path}`, { fallback: true }), path).toMatchObject({ status: 404, next: false });
+      }
+    }
   });
 
   it('leads a path to the build of the language itself in a project without a folder for its browser', () => {

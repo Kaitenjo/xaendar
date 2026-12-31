@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { existsSync, statSync } from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { negotiateLocale } from '@xaendar/common';
+import { isInside } from '../directory/directory.utils';
 
 /**
  * What {@link previewLocales} needs to know of the builds.
@@ -44,7 +45,7 @@ export type PreviewLocalesOptions = {
  * Makes the middleware serving the builds of a project with `i18n` as the server of the application does, ahead of the
  * files Vite's preview serves from the folder holding them all: `/` answers a 302 to the language the visitor prefers
  * (the `Accept-Language` header, see `negotiateLocale`) with `Vary: Accept-Language`, `/it` a 308 to `/it/`, a path
- * below no language a 404, and a path below a language is the one of its build of the browser (`/it/about` is
+ * below no language, or leading out of its build, a 404, and a path below a language is the one of its build of the browser (`/it/about` is
  * `it/client/about`), whose `index.html` answers the paths without file in a project of a single page.
  *
  * @param options - The builds.
@@ -80,7 +81,15 @@ export function previewLocales(options: PreviewLocalesOptions): (request: Incomi
     }
 
     let inner = path.slice(locale.length);
-    if (fallback && (request.method === 'GET' || request.method === 'HEAD') && ['', '.html'].includes(extname(inner)) && !isPage(join(root, locale, folder), inner)) {
+    const build = join(root, locale, clientFolder);
+    const file = toFile(build, inner);
+    // The preview keeps a path in the folder of every language alone, which holds the build of the server too
+    if (!isInside(file, build)) {
+      response.writeHead(404).end();
+      return;
+    }
+
+    if (fallback && (request.method === 'GET' || request.method === 'HEAD') && ['', '.html'].includes(extname(inner)) && !isPage(file)) {
       inner = '/index.html';
     }
 
@@ -90,36 +99,41 @@ export function previewLocales(options: PreviewLocalesOptions): (request: Incomi
 }
 
 /**
+ * Gives the path a path of a URL names in a folder, decoded as the preview decodes it: on Windows an encoded backslash
+ * (`..%5C`), which the URL keeps, may lead out of it.
+ *
+ * @param folder - The folder.
+ * @param path - The path of the URL below the folder, still encoded.
+ * @returns The absolute path, the one written when it cannot be decoded.
+ */
+function toFile(folder: string, path: string): string {
+  try {
+    return join(folder, decodeURIComponent(path));
+  } catch {
+    return join(folder, path);
+  }
+}
+
+/**
  * Tells whether a path of a build is a file, or a folder holding an `index.html`.
  *
- * @param build - The folder of the build of the browser of a language.
- * @param path - The path of the URL below the language, still encoded.
+ * @param file - The path.
  * @returns Whether the build holds its page.
  */
-function isPage(build: string, path: string): boolean {
-  try {
-    const file = join(build, decodeURIComponent(path));
-    return isFile(file) || isFile(join(file, 'index.html'));
-  } catch {
-    // A path that cannot be decoded names no file
-    return false;
-  }
+function isPage(file: string): boolean {
+  return isFile(file) || isFile(join(file, 'index.html'));
 }
 
 /**
  * Tells whether a path below the base names a file of the folder holding the languages.
  *
  * @param root - The folder.
- * @param path - The path, still encoded, without its first slash; the URL it is read from leaves no dot segment in it.
+ * @param path - The path, still encoded, without its first slash.
  * @returns Whether the folder holds the file.
  */
 function isBuildFile(root: string, path: string): boolean {
-  try {
-    const file = join(root, decodeURIComponent(path));
-    return file.startsWith(root + sep) && isFile(file);
-  } catch {
-    return false;
-  }
+  const file = toFile(root, path);
+  return isInside(file, root) && isFile(file);
 }
 
 /**
