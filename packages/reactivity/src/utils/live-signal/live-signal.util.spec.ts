@@ -149,6 +149,51 @@ describe('liveSignal', () => {
     disposers.forEach(dispose => dispose());
   });
 
+  it('tells all its readers of the first value followed when one of them read another since, even if it is the one kept', async () => {
+    let outside = 1;
+    const value = liveSignal(node => void deliver(node, outside), () => outside);
+    const first = vi.fn();
+    const second = vi.fn();
+    const running = createEffect(() => first(value()));
+    outside = 2;
+    const dispose = effect(() => second(value()));
+    outside = 1;
+    await settled();
+    expect(first).toHaveBeenLastCalledWith(1);
+    expect(second.mock.calls).toEqual([[2], [1]]);
+
+    // As a component removed and inserted again
+    dispose();
+    running.suspend();
+    await settled();
+    outside = 2;
+    expect(value()).toBe(2);
+    outside = 3;
+    running.resume();
+    outside = 2;
+    await settled();
+    expect(first.mock.calls.slice(-2)).toEqual([[3], [2]]);
+    running.dispose();
+  });
+
+  it('tells what read a value while it was starting of the one it has since, when it stops before it is given any', async () => {
+    let outside = 1;
+    const value = liveSignal(() => undefined, () => outside);
+    const read = vi.fn();
+    const first = effect(() => void value());
+    outside = 2;
+    const running = createEffect(() => read(value()));
+    first();
+    running.suspend();
+    await settled();
+    outside = 1;
+    expect(value()).toBe(1);
+    running.resume();
+    await settled();
+    expect(read.mock.calls).toEqual([[2], [1]]);
+    running.dispose();
+  });
+
   it('throws the error of what it follows, until the next value or until it stops', async () => {
     let node!: LiveNode;
     const error = new Error('lost');

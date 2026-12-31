@@ -17,6 +17,10 @@ export type LiveNode = Signal.State<undefined> & {
    */
   value: unknown;
   /**
+   * Whether something read another value than {@link value}: the next one is then told, whatever it is.
+   */
+  diverged: boolean;
+  /**
    * The error reading the signal throws while {@link failed}.
    */
   error: unknown;

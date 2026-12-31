@@ -53,6 +53,10 @@ function defineLiveClass(): new (start: LiveNode['start'], idle: LiveNode['idle'
      */
     public value: unknown;
     /**
+     * Whether something read another value than {@link value}: the next one is then told, whatever it is.
+     */
+    public diverged = false;
+    /**
      * The error reading the signal throws while {@link failed}.
      */
     public error: unknown;
@@ -117,7 +121,8 @@ export function liveSignal<Value>(start: (node: LiveNode) => NoArgsVoidFunction 
 }
 
 /**
- * Gives a signal its next value, dropped when it is the one it holds, or once the signal follows nothing.
+ * Gives a signal its next value, dropped when it is the one it holds and all its readers have, or once the signal follows
+ * nothing.
  *
  * @param node - The node of the signal.
  * @param value - The value, or the error reading the signal throws from now on.
@@ -125,10 +130,11 @@ export function liveSignal<Value>(start: (node: LiveNode) => NoArgsVoidFunction 
  * @returns `true` when the signal changed.
  */
 export function deliver(node: LiveNode, value: unknown, failed = false): boolean {
-  if (!node.started || failed === node.failed && Object.is(value, failed ? node.error : node.value)) {
+  if (!node.started || !node.diverged && failed === node.failed && Object.is(value, failed ? node.error : node.value)) {
     return false;
   }
 
+  node.diverged = false;
   node.failed = failed;
   if (failed) {
     node.error = value;
@@ -263,9 +269,11 @@ export function connect(initial: unknown, open: (node: LiveNode, abortSignal: Ab
 function read(node: LiveNode): unknown {
   if (!node.started && node.idle) {
     if (node.wanted) {
-      // Not kept: the readers there are have the one kept, which the first value followed is compared with
       node.get();
-      return untracked(node.idle);
+      // Not kept, nor told to the readers there are, which have the one kept: the first value followed is told to them all
+      const value = untracked(node.idle);
+      node.diverged ||= !Object.is(value, node.value);
+      return value;
     }
 
     try {
@@ -298,7 +306,8 @@ function read(node: LiveNode): unknown {
  */
 function refreshIdle(node: LiveNode, idle: NoArgsFunction<unknown>): void {
   const value = untracked(idle);
-  if (!Object.is(value, node.value)) {
+  if (node.diverged || !Object.is(value, node.value)) {
+    node.diverged = false;
     node.value = value;
     node.set(undefined);
   }
