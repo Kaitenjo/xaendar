@@ -4,6 +4,6 @@
     "core",
     "signals"
   ],
-  "en": "A page loading the packages without a bundler, by an import map, needs two more entries in it, `#dev-mode` and `#server`, and an application bundled by Parcel its option `packageExports`: each package holds in files of its own what tells the bundlers to leave out the code of the development and of the server. The page of the signals without components gives the entries.",
-  "it": "Una pagina che carica i pacchetti senza bundler, con una import map, ha bisogno di due voci in più, `#dev-mode` e `#server`, e un'applicazione compilata da Parcel della sua opzione `packageExports`: ogni pacchetto tiene in file a parte ciò che dice ai bundler di togliere il codice di sviluppo e quello del server. Le voci sono nella pagina dei segnali senza componenti."
+  "en": "A page loading the packages without a bundler, by an import map, needs two more entries in it, `#dev-mode` and `#server`, and an application bundled by Parcel its option `packageExports`: each package holds in files of its own what tells the bundlers to leave out the code of the development and of the server. The page Signals without components of the documentation gives the entries.",
+  "it": "Una pagina che carica i pacchetti senza bundler, con una import map, ha bisogno di due voci in più, `#dev-mode` e `#server`, e un'applicazione compilata da Parcel della sua opzione `packageExports`: ogni pacchetto tiene in file a parte ciò che dice ai bundler di togliere il codice di sviluppo e quello del server. Le voci sono nella pagina «Signal senza componenti» della documentazione."
 }
