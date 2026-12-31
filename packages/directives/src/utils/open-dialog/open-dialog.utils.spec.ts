@@ -8,6 +8,7 @@ await vi.hoisted(async () => {
 });
 
 const { _defineRender, _scope, createComponent, CustomDirective, CustomElement, Directive, Event: OutputEvent, Property, WebComponent } = await import('@xaendar/core');
+const { effect, signal } = await import('@xaendar/reactivity');
 const { openDialog } = await import('./open-dialog.utils');
 
 /**
@@ -109,6 +110,24 @@ describe('openDialog', () => {
     await expect(answer).resolves.toBe(false);
     expect(document.querySelector('dialog')).toBeNull();
     expect(destroyed).toEqual(['confirm']);
+  });
+
+  it('opens one dialog from an effect, whatever signal the listeners of the focus it moves read', async () => {
+    const expired = signal(true);
+    const user = signal('ada');
+    const heard = vi.fn(() => user());
+    vi.spyOn(HTMLDialogElement.prototype, 'showModal').mockImplementation(heard);
+    const stop = effect(() => {
+      if (expired()) {
+        void openDialog(ConfirmComponent);
+      }
+    });
+    user.set('grace');
+    await new Promise(resolve => setTimeout(resolve));
+    stop();
+
+    expect(heard).toHaveBeenCalledOnce();
+    expect(document.querySelectorAll('dialog')).toHaveLength(1);
   });
 
   it('gives no answer when the dialog is closed without one, whatever its component holds dispatches', async () => {

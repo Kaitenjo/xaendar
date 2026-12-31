@@ -1,5 +1,6 @@
 import { createComponent, type CreateComponentOptions, type CustomDirective, type CustomElement } from '@xaendar/core';
 import { lookUpFrom } from '@xaendar/internals/dom';
+import { untracked } from '@xaendar/reactivity';
 import type { Constructor } from '@xaendar/types';
 import { DialogContentDirective } from '../../directives/dialog-content/dialog-content.directive';
 import { AnimationEnd } from '../../models/animation-end/animation-end.model';
@@ -89,11 +90,14 @@ export async function openDialog<Component extends CustomElement, const Directiv
       directives: [...directives as [] ?? [], DialogContentDirective]
     }) as unknown as CreateComponentOptions<Component>);
     if (!answered) {
-      dialog.showModal();
-      // Only Chromium looks for the element to focus in the shadow root of the component
-      if (document.activeElement === dialog) {
-        focusInitial(dialog, true);
-      }
+      // The listeners of the focus run at once: an effect opening the dialog would open another when a signal they read changes
+      untracked(() => {
+        dialog.showModal();
+        // Only Chromium looks for the element to focus in the shadow root of the component
+        if (document.activeElement === dialog) {
+          focusInitial(dialog, true);
+        }
+      });
 
       await new Promise(resolve => dialog.addEventListener('close', resolve, { once: true }));
     }
