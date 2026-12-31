@@ -77,4 +77,18 @@ describe('release-changelog', () => {
     expect(status).toBe(1);
     expect(output).toContain('changelog/unreleased/core-0.json: "type" is one of breaking, feature, fix');
   });
+
+  it.each([
+    ['a backtick alone', 'Write `@for.'],
+    ['a code between two backticks', 'Write `` msg`Hello` ``.'],
+    ['an escaped backtick', 'Write `\\`Hello\\``.'],
+    ['two lines', 'Write\n`@for`.']
+  ])('refuses a text the page of the site would show broken: %s', (_, text) => {
+    const repository = createChanges('fix');
+    repository.write('changelog/unreleased/core-0.json', JSON.stringify({ type: 'fix', packages: ['core'], en: text, it: 'Scrivi `@for`.' }));
+
+    const { status, output } = repository.run('release-changelog.ts', ['--check']);
+    expect(status).toBe(1);
+    expect(output).toContain('changelog/unreleased/core-0.json: "en" is a text on one line, its code between single backticks');
+  });
 });

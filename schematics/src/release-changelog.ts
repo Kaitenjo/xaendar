@@ -117,13 +117,14 @@ function listFragments(): string[] {
 
 /**
  * Tells whether a text of a fragment can be written as it is into a line of `CHANGELOG.md` and turned into HTML:
- * not empty, on one line, its backticks paired.
+ * not empty, on one line, its code between single backticks, the only ones {@link toHtml} reads: a doubled or an escaped
+ * one, which Markdown reads as part of the code, would break the code of the page of the site.
  *
  * @param text - The text.
  * @returns `true` when it can.
  */
 function isValidText(text: unknown): text is string {
-  return typeof text === 'string' && text.trim() !== '' && !/[\r\n]/.test(text) && (text.match(/`/g)?.length ?? 0) % 2 === 0;
+  return typeof text === 'string' && text.trim() !== '' && !/[\r\n]|``|\\`/.test(text) && (text.match(/`/g)?.length ?? 0) % 2 === 0;
 }
 
 /**
@@ -163,7 +164,7 @@ function readFragment(name: string, targets: readonly string[]): Fragment {
 
   for (const lang of ['en', 'it'] as const) {
     if (!isValidText(fragment[lang])) {
-      problems.push(`"${lang}" is a text on one line, its backticks paired`);
+      problems.push(`"${lang}" is a text on one line, its code between single backticks`);
     }
   }
 
