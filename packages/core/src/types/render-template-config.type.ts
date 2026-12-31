@@ -22,6 +22,11 @@ export type RenderTemplateConfig = BindingSite & {
    */
   readonly args?: TemplateExpression<unknown[]>;
   /**
+   * Whether the arguments are made only of variables of the template, literals and operators, reading no signal the
+   * content of the instance may change.
+   */
+  readonly plain?: boolean;
+  /**
    * Whether the server wrote `<!---->` before the instance, as it does after a text.
    */
   readonly separated?: boolean;

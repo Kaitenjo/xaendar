@@ -16,6 +16,19 @@ import type { IdentifierKind } from '../../types/identifier-kind.type';
 import { ResolveExpressionOptions } from '../../types/resolve-expresion-options.type';
 
 /**
+ * The kinds of the nodes of an expression that may run code of the application (see {@link isPlainExpression}).
+ */
+const RUNNING_CODE: ReadonlySet<SyntaxKind> = new Set([
+  SyntaxKind.PropertyAccessExpression,
+  SyntaxKind.ElementAccessExpression,
+  SyntaxKind.CallExpression,
+  SyntaxKind.NewExpression,
+  SyntaxKind.TaggedTemplateExpression,
+  SyntaxKind.SpreadElement,
+  SyntaxKind.SpreadAssignment
+]);
+
+/**
  * Complete set of JavaScript global identifiers up to ES2026.
  *
  * These are identifiers that TypeScript's parser classifies as
@@ -862,4 +875,21 @@ export function joinVariables(first: readonly number[] | undefined, second: read
  */
 export function isConstantExpression(expression: Expression): boolean {
   return !collectReads(expression).length;
+}
+
+/**
+ * Tells whether an expression is made only of variables of the template, literals and operators, as `item`, `$index + 1` or
+ * `size ? 'a' : 'b'`: evaluating it runs no code of the application, a getter or a function, which may read a signal.
+ *
+ * @param expression - The expression, or a node of it.
+ * @param generatorContext - The active template scope context.
+ * @returns `true` when the expression reads no signal.
+ */
+export function isPlainExpression(expression: Node, generatorContext: CompilerContext): boolean {
+  if (isIdentifier(expression)) {
+    const kind = getKind(expression.text, generatorContext);
+    return (expression.text === 'undefined' || kind !== undefined && kind !== 'signal') && !getRuntimeExpression(expression);
+  }
+
+  return !RUNNING_CODE.has(expression.kind) && !forEachExpressionChild(expression, child => !isPlainExpression(child, generatorContext));
 }

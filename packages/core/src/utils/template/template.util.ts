@@ -85,7 +85,7 @@ export function _renderTemplate(parentNode: Element, parentContext: _Context, re
  * Computes the arguments of a `@render`, then renders its instance, or updates it: the callback of the binding of
  * {@link _renderTemplate}, shared by every `@render` calling a template by name, which the compiler names in the
  * binding. Only the arguments are tracked, computed again when the content of the instance changed a signal they read (see
- * `applyUntilSettled`). The instance, and where it renders until it does, live in the container of the `@render` (see `CONTAINER_SLOTS`).
+ * `applyUntilSettled`), which the ones the compiler marks as `plain` never do: a table of cells looks for no change. The instance, and where it renders until it does, live in the container of the `@render` (see `CONTAINER_SLOTS`).
  *
  * @param context - The context rendering the instance.
  * @param parentNode - The element the instance is rendered into, read by the first run alone.
@@ -95,8 +95,9 @@ export function _renderTemplate(parentNode: Element, parentContext: _Context, re
 export function _runRender(context: _Context, parentNode: Element | undefined, config: RenderTemplateConfig): void {
   const { args } = config;
   const container = containerSlot(context, config.container);
-  if (!args) {
-    untracked(() => showTemplate(context, container, parentNode, config, NO_ARGUMENTS));
+  if (!args || config.plain) {
+    const values = args ? args.call(context[COMPONENT], context) : NO_ARGUMENTS;
+    untracked(() => showTemplate(context, container, parentNode, config, values));
     return;
   }
 

@@ -511,6 +511,26 @@ describe('a @render whose content writes what it reads', () => {
   });
 });
 
+describe('_renderTemplate with arguments no signal changes', () => {
+  it('computes them again with the variables of the template they read, looking for no signal', () => {
+    const { template } = createTemplate();
+    const context = _scope(null, { size: HEADER + 1 + CONTAINER_SLOTS, nodes: HEADER + 1, containers: HEADER + 1, variables: ['item'] });
+    context[HEADER] = 'a';
+    const parent = document.createElement('div');
+    const settled = vi.spyOn(Signal.subtle, 'introspectSources');
+    onTestFinished(() => settled.mockRestore());
+
+    _renderTemplate(parent, context, null, { template, args: scope => [scope[HEADER], 1], plain: true, reads: [0] });
+    expect(parent.textContent).toBe('a 1');
+
+    update(context, HEADER, 'b');
+    refresh(context, [0]);
+
+    expect(parent.textContent).toBe('b 1');
+    expect(settled).not.toHaveBeenCalled();
+  });
+});
+
 describe('_renderTemplate of a template with a default value', () => {
   it('gives the parameter its default value while the argument is undefined, computed again with the signals it reads, and stops it once the argument gives a value', async () => {
     const label = signal<string | undefined>('a');

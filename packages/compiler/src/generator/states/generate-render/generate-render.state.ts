@@ -3,7 +3,7 @@ import { getRenderedTemplate } from '../../../utils/render-target/render-target.
 import { GeneratorContext } from '../../context/context';
 import type { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
 import { allocateBlockSlot, appendBlockPosition, appendContainer } from '../../utils/block-position/block-position.utils';
-import { getBlockIdentifier, joinVariables, resolveExpression } from '../../utils/generator/generator.utils';
+import { getBlockIdentifier, isPlainExpression, joinVariables, resolveExpression } from '../../utils/generator/generator.utils';
 import { declareExpression } from '../../utils/module-code/module-code.utils';
 
 /**
@@ -13,11 +13,12 @@ import { declareExpression } from '../../utils/module-code/module-code.utils';
  * instance reads, and the function of the module computing the values of the arguments, which the runtime calls with
  * the component and the context, again when a signal or a variable of the template it reads changes, updating the
  * parameters of the instance instead of rendering it again. When the arguments read variables of the enclosing scopes,
- * the constant lists their identifiers.
+ * the constant lists their identifiers. Arguments made only of variables, literals and operators are marked `plain`: the
+ * content of the instance cannot change them, and the runtime does not look for it.
  *
  * @example
  * // @render row(item, $index)
- * const div0__render1$render = { template: template_row_12$template, depth: 1, args: div0__render1$args, reads: _reads0, update: _runRender, effect: 0 };
+ * const div0__render1$render = { template: template_row_12$template, depth: 1, args: div0__render1$args, plain: true, reads: _reads0, update: _runRender, effect: 0 };
  * _renderTemplate(div0, context, null, div0__render1$render);
  *
  * function div0__render1$args(context) { return [_read(context, 0, 6), _read(context, 0, 7)]; }
@@ -65,6 +66,10 @@ export async function generateRender(node: RenderNode, parentNode: string, index
 
   if (args.length) {
     members.push(`args: ${declareExpression(generatorContext, `${renderKey}$args`, `[${args.join(', ')}]`)}`);
+  }
+
+  if (template && args.length && node.arguments.every(argument => isPlainExpression(argument, generatorContext))) {
+    members.push('plain: true');
   }
 
   if (template && separated) {

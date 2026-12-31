@@ -34,6 +34,30 @@ describe('generateRender', () => {
     expect(context.readsDeclarations).toEqual([]);
   });
 
+  it.each([
+    ['item', true],
+    ['$index + 1, -item, `${item}`, \'a\', undefined, null', true],
+    ['item ? (item!) : [$index]', true],
+    ['cell', true],
+    ['item.name', false],
+    ['item[0]', false],
+    ['item()', false],
+    ['[...item]', false],
+    ['label', false],
+    ['text', false],
+    ['item, text()', false]
+  ])('tells whether the arguments read only variables, literals and operators: %s', async (args, plain) => {
+    const context = withTemplate();
+    context.addIdentifier('item', 'variable');
+    context.addIdentifier('$index', 'variable');
+    context.addIdentifier('cell', 'template', 'template_cell_0$template');
+    context.addIdentifier('text', 'signal');
+
+    await generateRender(parse(`@render row(${args})`), 'root', '0', context, null, false);
+
+    expect(context.constantDeclarations.join('').includes('plain: true')).toBe(plain);
+  });
+
   it('lists the variables of the template the arguments read in the configuration', async () => {
     const context = withTemplate();
     context.addIdentifier('item', 'variable');
@@ -44,6 +68,7 @@ describe('generateRender', () => {
       'const div0__render1$render = {',
       '  template: template_row_0$template,',
       '  args: div0__render1$args,',
+      '  plain: true,',
       '  reads: _reads0,',
       '  update: _runRender,',
       '  effect: 0',

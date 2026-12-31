@@ -389,7 +389,7 @@ describe('Generator', () => {
       // A template declared in a <foreignObject> creates HTML elements, wherever it is rendered
       expect(code).toMatch(/const template_other_\d+__p0\$element = \{ tagName: 'p', slot: 5 \};/);
       expect(code).not.toContain('createElement');
-      expect(code).toMatch(/const svg0__g1__render0\$render = \{\n {2}template: template_dot_\d+\$template,\n {2}args: svg0__g1__render0\$args,\n {2}container: 1,\n {2}update: _runRender,\n {2}effect: 1\n\};/);
+      expect(code).toMatch(/const svg0__g1__render0\$render = \{\n {2}template: template_dot_\d+\$template,\n {2}args: svg0__g1__render0\$args,\n {2}plain: true,\n {2}container: 1,\n {2}update: _runRender,\n {2}effect: 1\n\};/);
       expect(code).toContain('_renderTemplate(svg0__g1, context, null, svg0__g1__render0$render);');
     });
 
