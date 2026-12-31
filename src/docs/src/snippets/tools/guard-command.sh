@@ -1,6 +1,6 @@
-# Creates ./auth.guard.ts and ./auth.guard.spec.ts
-xd generate guard auth
-xd g gd auth
+# From the folder of the project: creates src/auth.guard.ts and src/auth.guard.spec.ts
+xd generate guard auth --path src
+xd g gd auth -p src
 
 # In another folder
-xd g gd has-role --path src/core/guards
+xd g gd has-role -p src/core/guards
