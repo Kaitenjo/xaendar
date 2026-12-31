@@ -171,6 +171,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** When the content of a @render renders, it writes a signal the expression giving the template, or an argument, reads (an input set by a child component, a directive's onInit), and every render changes it again: the @render stops after 16 renders.
 - **Fix:** Compute the template and the arguments in the component, before the @render: its content should not write what they read.
 
+### `Error: A @let changed 16 times in a row: what reads it keeps changing its value`
+
+- **Cause:** When a @let changes, what reads it renders and writes a signal the expression of the @let reads (an input set by a child component, a directive's onInit), and every render changes it again: the @let stops after 16 changes.
+- **Fix:** Compute the value in the component, or write the signal from an event: what a @let shows should not write what it reads.
+
 ### `Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one`
 
 - **Cause:** A branch of the @await changes, while it renders, the params of the resources it waits for (an input set by a child component, a directive's onInit), selecting another branch, whose render changes them again: the block stops after 16 renders.

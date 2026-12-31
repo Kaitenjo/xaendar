@@ -1300,6 +1300,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Error: A @let changed 16 times in a row: what reads it keeps changing its value',
+    page: 'templates/let'
+  },
+  {
+    phase: 'Runtime',
     message: 'Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one',
     page: 'templates/await'
   },

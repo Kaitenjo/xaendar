@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HEADER } from '../../costants';
+import { HEADER, MAX_BLOCK_RENDERS } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
@@ -9,10 +9,16 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const devMode = vi.hoisted(() => ({ value: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return devMode.value;
+} }));
+
 const { _let, _runLet } = await import('./let.util');
 const { _declare, _scope, clear, refresh, update } = await import('../context/context.util');
 const { _bindEffect, _bindSite } = await import('../../signals/binding/binding');
-const { signal } = await import('@xaendar/reactivity');
+const { computed, signal } = await import('@xaendar/reactivity');
 
 const flush = () => new Promise<void>(resolve => setTimeout(resolve));
 
@@ -186,5 +192,119 @@ describe('_let', () => {
 
     // A live effect would have written the new value
     expect(context[HEADER]).toBe(1);
+  });
+
+  describe('whose value what reads it writes', () => {
+    /**
+     * Declares a `@let` computed from a signal, read by a binding that writes the signal while it runs again.
+     */
+    function setup<Value>(initial: number, value: (state: number) => Value, write: (shown: Value) => number) {
+      const state = signal(initial);
+      const compute = vi.fn(() => value(state()));
+      const context = declareLet('shown');
+      _let(context, letOf(HEADER, 0, compute));
+      const seen = new Array<Value>();
+      _bindEffect(context, () => {
+        const shown = context[HEADER] as Value;
+        // The first run only shows the value
+        if (seen.push(shown) > 1) {
+          state.set(write(shown));
+        }
+      }, null, undefined, undefined, [0]);
+      compute.mockClear();
+      return { state, compute, seen, context };
+    }
+
+    /**
+     * Collects the errors of the effects a change runs, which escape their microtask.
+     */
+    async function errorsOf(change: () => void): Promise<unknown[]> {
+      const errors = new Array<unknown>();
+      const native = globalThis.queueMicrotask.bind(globalThis);
+      const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+        try {
+          callback();
+        } catch (error) {
+          errors.push(error);
+        }
+      }));
+
+      try {
+        change();
+        await flush();
+      } finally {
+        queue.mockRestore();
+      }
+
+      return errors;
+    }
+
+    it('takes the value written, refreshing the scope again', async () => {
+      const { state, seen, context } = setup(0, value => value, () => 5);
+      state.set(1);
+      await flush();
+      expect(seen).toEqual([0, 1, 5]);
+      expect(context[HEADER]).toBe(5);
+
+      // Still following the signal
+      state.set(2);
+      await flush();
+      expect(seen).toEqual([0, 1, 5, 2, 5]);
+    });
+
+    it('is computed once by a change, though each read gives another value, when nothing it reads is written', async () => {
+      let time = 0;
+      const { state, compute, seen } = setup(0, value => ({ value, time: ++time }), shown => shown.value);
+      state.set(1);
+      await flush();
+      expect(seen).toEqual([{ value: 0, time: 1 }, { value: 1, time: 2 }]);
+      expect(compute).toHaveBeenCalledOnce();
+    });
+
+    it('takes a value built at each read, once what it reads is written', async () => {
+      const { state, compute, seen } = setup(0, value => [value], () => 5);
+      state.set(1);
+      await flush();
+      expect(seen).toEqual([[0], [1], [5]]);
+      expect(compute).toHaveBeenCalledTimes(2);
+    });
+
+    it('follows what it reads after the write, when it throws too', async () => {
+      const name = signal<string | null>(null);
+      const { state, seen } = setup(0, value => value === 5 ? name()!.toUpperCase() : value, () => 5);
+      expect(await errorsOf(() => state.set(1))).toEqual([expect.any(TypeError)]);
+      expect(seen).toEqual([0, 1]);
+
+      name.set('ada');
+      await flush();
+      expect(seen).toEqual([0, 1, 'ADA']);
+    });
+
+    it('follows a computed whose error the expression handles', async () => {
+      const user = signal<{ name: string } | null>({ name: 'Ada' });
+      const name = computed(() => user()!.name);
+      const { seen } = setup(0, () => {
+        try {
+          return name();
+        } catch {
+          return 'nobody';
+        }
+      }, () => 0);
+      expect(await errorsOf(() => user.set(null))).toEqual([]);
+      user.set({ name: 'Eva' });
+      await flush();
+      expect(seen).toEqual(['Ada', 'nobody', 'Eva']);
+    });
+
+    it.each([[true, `A @let changed ${MAX_BLOCK_RENDERS} times in a row: what reads it keeps changing its value`], [false, '@let: endless refreshes']])('throws once it keeps changing, development %s', async (development, message) => {
+      devMode.value = development;
+      try {
+        const { state, seen } = setup(0, value => value, shown => shown + 1);
+        expect(await errorsOf(() => state.set(1))).toEqual([new Error(message)]);
+        expect(seen).toHaveLength(MAX_BLOCK_RENDERS + 1);
+      } finally {
+        devMode.value = true;
+      }
+    });
   });
 });

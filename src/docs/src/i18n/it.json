@@ -7507,6 +7507,10 @@
       "cause": "Quando il contenuto di un @render viene renderizzato, scrive un signal letto dall’espressione che dà il template, o da un argomento (un input impostato da un componente figlio, l’onInit di una direttiva), e ogni render lo cambia ancora: il @render si ferma dopo 16 render.",
       "fix": "Calcola il template e gli argomenti nel componente, prima del @render: il suo contenuto non dovrebbe scrivere ciò che leggono."
     },
+    "Error: A @let changed 16 times in a row: what reads it keeps changing its value": {
+      "cause": "Quando un @let cambia, ciò che lo legge viene renderizzato e scrive un signal letto dall’espressione del @let (un input impostato da un componente figlio, l’onInit di una direttiva), e ogni render lo cambia ancora: il @let si ferma dopo 16 cambiamenti.",
+      "fix": "Calcola il valore nel componente, oppure scrivi il signal da un evento: ciò che un @let mostra non dovrebbe scrivere ciò che il @let legge."
+    },
     "Error: An @await rendered 16 times in a row: the content of each branch changes the resources selecting another one": {
       "cause": "Un ramo dell'@await cambia, mentre si renderizza, i params delle resource che attende, selezionando un altro ramo, il cui render li cambia di nuovo.",
       "fix": "Decidi i params delle resource fuori dal blocco, nella classe o in ciò che fa un utente, mai in ciò che renderizza un ramo."

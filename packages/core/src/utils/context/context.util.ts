@@ -419,6 +419,18 @@ export function propagate(scope: _Context, id: number): void {
 }
 
 /**
+ * Tells whether a new value of a `@let` refreshes the scope at once (see {@link propagate}): not its first one, which
+ * nothing read yet, nor one computed in a refresh, which goes on with its identifier.
+ *
+ * @param scope - The scope declaring the `@let`.
+ * @param slot - The slot of the `@let`.
+ * @returns `true` when it does.
+ */
+export function refreshesAtOnce(scope: _Context, slot: number): boolean {
+  return !changedIds && scope[slot] !== UNINITIALIZED.let;
+}
+
+/**
  * Updates a scope after some of its variables changed, as Angular checks a view: the item and the implicit variables of
  * the row of a `@for` reused for another item or at another index, the parameters of an instance of a template, a
  * `@let`. The variables are values, so nothing is notified of the change: the scope runs again, in the order they were
