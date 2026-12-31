@@ -1,5 +1,7 @@
 import { membersOf } from '@xaendar/internals/dom';
 import type { NoArgsVoidFunction } from '@xaendar/types';
+import { discard } from '../discard/discard.util';
+import { isFrameworkRemoval } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
 
 /**
@@ -135,12 +137,24 @@ function createRootGiver(): (host: Element, root: ShadowRoot) => void {
  * @returns What the observer runs.
  */
 function throughShadowRoots(callback: MutationCallback, giveRoot: (host: Element, root: ShadowRoot) => void): MutationCallback {
-  const run: MutationCallback = (records, observer) => {
-    try {
-      callback.call(observer, records, observer);
-    } catch (error) {
-      reportError(error);
+  const give = (nodes: Iterable<Node>, inserted: boolean, observer: MutationObserver) => {
+    // One out of the document is left out: the browser records also what is put into a node taken out of it, until the
+    // end of the task, and a component may remove another, or itself, as it is told. Taken for connected, its insertion
+    // into the document would be ignored
+    const told = inserted ? [...nodes].filter(node => membersOf(node).isConnected) : [...nodes];
+    if (told.length) {
+      try {
+        callback.call(observer, [createRecord(told, inserted)], observer);
+      } catch (error) {
+        reportError(error);
+      }
     }
+  };
+  const run: MutationCallback = (records, observer) => {
+    records.forEach(({ removedNodes, addedNodes }) => {
+      give(removedNodes, false, observer);
+      give(addedNodes, true, observer);
+    });
 
     const tell = (nodes: NodeList, inserted: boolean) => nodes.forEach(node => {
       const elements = node instanceof Element ? [node, ...membersOf(node).querySelectorAll('*')] : [];
@@ -175,6 +189,10 @@ function createRecord(nodes: readonly Node[], inserted: boolean): MutationRecord
  * Makes the methods of the DOM tell the polyfill what they inserted and removed before they return, as a browser runs
  * the reactions of the custom elements. The nodes the parser or `innerHTML` insert are told in a microtask still.
  *
+ * A component suspended, inserted again and removed by the framework before the polyfill was told of its insertion (the
+ * block holding it cleared by an effect of its component resuming) is still out of the document for the polyfill, which
+ * tells it nothing: it is destroyed here (see `discard`).
+ *
  * @param observers - The observers of the polyfill.
  */
 function runReactionsInPlace(observers: readonly PolyfillObserver[]): void {
@@ -182,6 +200,9 @@ function runReactionsInPlace(observers: readonly PolyfillObserver[]): void {
     const records = observer.takeRecords();
     if (records.length) {
       callback(records, observer);
+      if (isFrameworkRemoval()) {
+        records.forEach(({ removedNodes }) => removedNodes.forEach(node => node instanceof Element && !membersOf(node).isConnected && discard(node)));
+      }
     }
   });
   const prototypes = [Node, Element, CharacterData, Document, DocumentFragment].map(klass => klass.prototype as unknown as Record<string, TreeMethod>);

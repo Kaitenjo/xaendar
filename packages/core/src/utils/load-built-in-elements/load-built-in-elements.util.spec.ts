@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { _DISCARD_KEY } from '../../costants';
+import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
 import { loadBuiltInElements } from './load-built-in-elements.util';
 
@@ -138,6 +140,37 @@ describe('loadBuiltInElements', () => {
 
     parent.remove();
     expect(told).toEqual(['-SECTION', '-copy', '-inner', '-deep']);
+  });
+
+  it('does not tell as inserted a node put into one taken out of the document, but once that one is back', async () => {
+    await loadBuiltInElements(polyfill);
+    const container = document.body.appendChild(document.createElement('section'));
+    const element = container.appendChild(document.createElement('p'));
+    const record = (addedNodes: Node[], removedNodes: Node[]) => ({ type: 'childList', addedNodes, removedNodes }) as unknown as MutationRecord;
+    container.remove();
+    told = [];
+    // happy-dom records nothing in a node taken out of the document: the record of the browser is given by hand
+    vi.spyOn(observer!, 'takeRecords').mockReturnValueOnce([record([element], [element])]);
+
+    container.append(element);
+    expect(told).toEqual(['-P']);
+
+    document.body.append(container);
+    expect(told).toEqual(['-P', 'SECTION']);
+  });
+
+  it('destroys the suspended components of a node the framework removes, of whose insertion the polyfill was not told', async () => {
+    await loadBuiltInElements(polyfill);
+    const discarded = vi.fn();
+    const add = () => Object.assign(document.body.appendChild(document.createElement('p')), { [_DISCARD_KEY]: discarded });
+
+    add().remove();
+    expect(discarded).not.toHaveBeenCalled();
+    document.body.append('text');
+    _removeNode(document.body, document.body.lastChild!);
+
+    _removeNode(document.body, add());
+    expect(discarded).toHaveBeenCalledOnce();
   });
 
   it('tells the nodes inside the shadow roots of a form whatever the names of its fields', async () => {
