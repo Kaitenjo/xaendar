@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@portal` moving an element that holds the focus, as a field of a page rendered on the server the user types in before it hydrates, no longer crashes the page in Chromium, nor takes the focus away in Safari.",
+  "it": "`@@portal` che sposta un elemento con il focus, come un campo di una pagina renderizzata sul server in cui l'utente scrive prima dell'idratazione, non manda più in crash la pagina in Chromium, né toglie il focus in Safari."
+}

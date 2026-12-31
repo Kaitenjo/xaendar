@@ -121,7 +121,7 @@ describe('openPortal', () => {
 
     const { holder, placeholder } = openPortal(element, document.body);
 
-    expect(holder.shadowRoot!.firstChild).toBe(element);
+    expect(holder.shadowRoot!.firstChild!.firstChild).toBe(element);
     expect(placeholder.parentNode).toBe(form);
   });
 
@@ -134,9 +134,48 @@ describe('openPortal', () => {
 
     const { holder, placeholder } = openPortal(element, target);
 
-    expect(holder.shadowRoot!.firstChild).toBe(element);
+    expect(holder.shadowRoot!.firstChild!.firstChild).toBe(element);
     expect(holder.parentNode).toBe(target);
     expect(placeholder.parentNode).toBe(document.body);
+  });
+
+  it('never takes the child of an element straight to a shadow root, nor back from one, which crashes Chromium with the focus in it', () => {
+    const { root, element } = renderInComponent();
+    const box = root.appendChild(document.createElement('div'));
+    box.append(element);
+
+    const portal = openPortal(element, document.body);
+
+    const place = element.parentElement!;
+    expect(place.localName).toBe(PORTAL_TAG);
+    expect(place.parentNode).toBe(portal.holder.shadowRoot);
+    expect(portal.holder.shadowRoot!.adoptedStyleSheets[0].cssRules[1].cssText).toMatch(/^xd-portal \{ display: contents !important/);
+    closePortal(element, portal);
+    expect([...box.childNodes]).toEqual([element]);
+  });
+
+  it('keeps the focus in the element wherever it goes, where the browser takes it away from a node it moves', () => {
+    const { root, element } = renderInComponent();
+    const field = element.appendChild(document.createElement('input'));
+    field.focus();
+    const focus = vi.spyOn(field, 'focus');
+    const { insertBefore } = Node.prototype;
+    vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function <Inserted extends Node>(this: Node, node: Inserted, reference: Node | null) {
+      if (node.contains(element)) {
+        field.blur();
+      }
+
+      return insertBefore.call(this, node, reference) as Inserted;
+    });
+
+    const { holder, placeholder } = openPortal(element, document.body);
+    expect(holder.shadowRoot!.activeElement).toBe(field);
+    movePortal(holder, document.body.appendChild(document.createElement('section')));
+    expect(holder.shadowRoot!.activeElement).toBe(field);
+    closePortal(element, { holder, placeholder });
+
+    expect(root.activeElement).toBe(field);
+    expect(focus.mock.calls).toEqual(Array(3).fill([{ preventScroll: true }]));
   });
 
   it('appends an element that is not in the document', () => {

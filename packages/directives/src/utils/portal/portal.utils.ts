@@ -1,5 +1,5 @@
 import { _DEV_MODE, _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
-import { lookUpFrom, membersOf } from '@xaendar/internals/dom';
+import { deepActiveElement, lookUpFrom, membersOf } from '@xaendar/internals/dom';
 import type { OpenPortal } from '../../types/open-portal.type';
 
 /**
@@ -27,6 +27,10 @@ let holderSheet: CSSStyleSheet | undefined;
  * A comment takes the place of the element, and the holder stands for it in the scope of its template (`_placeNode` of
  * core): clearing the scope removes the holder as it removes the nodes in place, once the element left (`onLeave`).
  *
+ * N.B. Deliberate: the child of an element goes into an element of the shadow root of the holder, the child of a shadow
+ * root into the shadow root itself. Chromium crashes when `moveBefore` takes a node holding the focus from an element to
+ * a shadow root, there and as the element goes back to its place: do not put it in the shadow root whatever its parent.
+ *
  * @param element - The element, rendered by its template.
  * @param target - The element the holder is appended to.
  * @returns The holder, which the portal moves, and the comment in the place of the element.
@@ -39,10 +43,11 @@ export function openPortal(element: Element, target: Element): OpenPortal {
   holderSheet ??= createHolderSheet();
   root.adoptedStyleSheets = source instanceof ShadowRoot ? [holderSheet].concat(source.adoptedStyleSheets) : [holderSheet];
   const placeholder = document.createComment('portal');
-  membersOf(members.parentNode)?.insertBefore(placeholder, element);
+  const parent = members.parentNode;
+  membersOf(parent)?.insertBefore(placeholder, element);
   lookUpFrom(holder, placeholder);
   membersOf(target).append(holder);
-  _moveNode(root, element, null);
+  moveKeepingFocus(parent instanceof Element ? root.appendChild(document.createElement(PORTAL_TAG)) : root, element, null);
   _placeNode(element, holder);
   return { holder, placeholder };
 }
@@ -60,7 +65,7 @@ export function closePortal(element: Element, { holder, placeholder }: OpenPorta
   if (_releasePlacedNode(element)) {
     const parent = placeholder.parentNode;
     if (parent) {
-      _moveNode(parent, element, placeholder);
+      moveKeepingFocus(parent, element, placeholder);
     }
 
     detach(holder);
@@ -104,7 +109,7 @@ export function resumePortal(holder: HTMLElement, target: Element): void {
  */
 export function movePortal(holder: HTMLElement, target: Element): void {
   if (holder.parentNode !== target) {
-    _moveNode(target, holder, null);
+    moveKeepingFocus(target, holder, null);
   }
 }
 
@@ -140,6 +145,22 @@ export function resolvePortalTarget(target: Element | string | null | undefined)
 }
 
 /**
+ * Moves a node as `_moveNode` of core does, giving the focus back to the element of it holding it: Safari, without
+ * `moveBefore`, takes it away.
+ *
+ * @param parent - The node the node is moved into.
+ * @param node - The node.
+ * @param reference - The node to move it before, `null` to move it to the end.
+ */
+function moveKeepingFocus(parent: Node & ParentNode, node: Node, reference: Node | null): void {
+  const focused = deepActiveElement();
+  _moveNode(parent, node, reference);
+  if (focused !== deepActiveElement()) {
+    focused?.focus({ preventScroll: true });
+  }
+}
+
+/**
  * Removes a node of the portal as the framework removes its nodes, destroying the components it holds instead of
  * suspending them (see `_removeNode`).
  *
@@ -153,12 +174,13 @@ function detach(node: Node): void {
 }
 
 /**
- * Creates the stylesheet of the holders (see {@link holderSheet}).
+ * Creates the stylesheet of the holders (see {@link holderSheet}), and of the element inside one (see {@link openPortal}),
+ * which a rule of the component for any element (`*`) gives no box.
  *
  * @returns The stylesheet.
  */
 function createHolderSheet(): CSSStyleSheet {
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(':host { display: contents }');
+  sheet.replaceSync(`:host { display: contents } ${PORTAL_TAG} { display: contents !important }`);
   return sheet;
 }
