@@ -7,6 +7,10 @@ export type XaendarLibraryConfig = {
    */
   readonly root: string;
   /**
+   * The folder its build writes, relative to the workspace.
+   */
+  readonly outDir?: string;
+  /**
    * Whether the library renders on the server: without it, `@hydrate`, `@client` and the `ssr` option of
    * `@WebComponent` are errors in its templates and components.
    */

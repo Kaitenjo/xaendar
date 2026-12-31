@@ -1,7 +1,7 @@
 import { XaendarPluginError } from '@xaendar/build-tools';
 import { findPackageLibraries } from '@xaendar/compiler';
 import { designTokens, DesignTokenProject } from '@xaendar/design-tokens';
-import { listTokenFiles } from '@xaendar/language-core';
+import { listBuildFolders, listTokenFiles } from '@xaendar/language-core';
 import { existsSync } from 'node:fs';
 import { posix, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
@@ -71,14 +71,15 @@ export function assertLibraryTokens(config: XaendarConfig | undefined, files: re
 /**
  * Finds the libraries a project uses whose design tokens its pages do not load, so that their components read custom
  * properties without a value: neither `tokens` nor an import names the stylesheet, and the project does not declare them all
- * itself.
+ * itself. A copy in the folder of a build is none of its values.
  *
  * @param config - The `xaendar.json` of the project.
  * @param linked - The stylesheets its pages link.
  * @param dir - The folder of the project.
+ * @param outDir - The folder of the build of the application, relative to `dir` or absolute.
  * @returns The names of the packages of the libraries.
  */
-export function findUnloadedLibraryTokens(config: XaendarConfig | undefined, linked: readonly string[], dir: string): string[] {
+export function findUnloadedLibraryTokens(config: XaendarConfig | undefined, linked: readonly string[], dir: string, outDir: string): string[] {
   const libraries = new Array<TokenLibrary>();
   for (const { root, manifest: { name, tokens } } of findPackageLibraries(dir) ?? []) {
     if (tokens?.length) {
@@ -96,7 +97,7 @@ export function findUnloadedLibraryTokens(config: XaendarConfig | undefined, lin
     return [];
   }
 
-  const project = new DesignTokenProject({ dir, tokens: linked });
+  const project = new DesignTokenProject({ dir, tokens: linked, exclude: [outDir, ...listBuildFolders(config ?? {})] });
   const { declarations } = project.variables;
   const unloadedLibraries = libraries
     .map(library => ({ ...library, files: library.files.filter(file => !project.loads(file)) }))
@@ -154,8 +155,8 @@ function createLibraryTokensPlugin(config: XaendarConfig | undefined, linked: re
     name: 'xaendar:library-tokens',
     // The preview and the specs build no page
     apply: (_config, { isPreview }) => !isPreview && !process.env['VITEST'],
-    configResolved({ logger }) {
-      for (const name of findUnloadedLibraryTokens(config, linked, process.cwd())) {
+    configResolved({ logger, root, build }) {
+      for (const name of findUnloadedLibraryTokens(config, linked, process.cwd(), resolve(root, build.outDir))) {
         logger.warn(`${name} publishes design tokens no page loads: its components read custom properties without a value. Add "${name}/tokens.css" to the tokens of xaendar.json, before your own.`);
       }
     }

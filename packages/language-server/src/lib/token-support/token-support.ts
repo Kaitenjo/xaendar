@@ -17,7 +17,7 @@ const COLOR = /^(?:#[\da-f]{3,8}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(
  */
 export class TokenSupport {
   /**
-   * The projects read so far, by the folder of their `xaendar.json` and the stylesheets it lists.
+   * The projects read so far, by the folder of their `xaendar.json` and what it lists.
    */
   private readonly _projects = new Map<string, DesignTokenProject>();
 
@@ -150,7 +150,7 @@ export class TokenSupport {
       return undefined;
     }
 
-    const key = [config.dir, ...config.tokens].join('\0');
+    const key = JSON.stringify(config);
     let project = this._projects.get(key);
     if (!project) {
       project = new DesignTokenProject({ ...config, readUnsaved: readDocumentOverlay });

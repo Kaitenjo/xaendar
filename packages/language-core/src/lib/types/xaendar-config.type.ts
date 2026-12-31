@@ -10,9 +10,10 @@ export type XaendarConfig = {
    */
   readonly customElements?: readonly string[];
   /**
-   * The rendering on the server, which only the CLI reads: its presence tells the project renders on the server.
+   * The rendering on the server: its presence tells the project renders on the server, and `outDir` the folder of its build,
+   * relative to the one of the file. Only the CLI reads the rest.
    */
-  readonly ssr?: unknown;
+  readonly ssr?: { readonly outDir?: string };
   /**
    * Whether the templates warn about the events their elements do not declare (`(bubbling)` on a `<div>`): `false`
    * turns the warning off. Defaults to `true`.

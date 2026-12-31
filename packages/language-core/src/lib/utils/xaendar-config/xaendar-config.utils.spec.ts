@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { toPosixPath } from '../path/path.utils';
-import { findCompilerExtensionsProject, listTokenFiles, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents, readTokens } from './xaendar-config.utils';
+import { findCompilerExtensionsProject, listBuildFolders, listTokenFiles, readCompilerExtensions, readCustomElements, readSecurity, readSsr, readStrictEvents, readTokens } from './xaendar-config.utils';
 
 let root: string;
 let counter = 0;
@@ -202,13 +202,21 @@ describe('listTokenFiles()', () => {
   });
 });
 
+describe('listBuildFolders()', () => {
+  it('lists the folders xaendar.json gives the builds, leaving out what is not written yet', () => {
+    expect(listBuildFolders({ ssr: { outDir: 'server-out' }, libs: { ui: { root: 'libraries/ui', outDir: 'packages-out/ui' }, charts: { root: 'libraries/charts' } } })).toEqual(['server-out', 'packages-out/ui']);
+    expect(listBuildFolders({})).toEqual([]);
+    expect(listBuildFolders({ ssr: true, libs: { a: null, b: { outDir: 1 } } } as never)).toEqual([]);
+  });
+});
+
 describe('readTokens()', () => {
   it('reads the list of the nearest xaendar.json with its folder, for the libraries of a workspace too', () => {
     const dir = freshDir();
-    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'libraries/ui', tokens: ['src/ui.css'] } } }));
+    writeFileSync(join(dir, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css'], libs: { ui: { root: 'libraries/ui', outDir: 'packages-out/ui', tokens: ['src/ui.css'] } } }));
     mkdirSync(join(dir, 'libraries', 'ui'), { recursive: true });
 
-    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css', 'libraries/ui/src/ui.css'], dir });
+    expect(readTokens(join(dir, 'libraries', 'ui'))).toEqual({ tokens: ['src/tokens.css', 'libraries/ui/src/ui.css'], dir, exclude: ['packages-out/ui'] });
   });
 
   it.each([{}, { tokens: [] }, { tokens: 'src/tokens.css' }, { tokens: [1] }])('returns undefined for %j', config => {

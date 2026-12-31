@@ -49,42 +49,49 @@ describe('findUnloadedLibraryTokens()', () => {
   it('finds none in a project whose libraries publish no token', () => {
     write({ ...INSTALLED, 'node_modules/@acme/ui/xaendar-manifest.json': JSON.stringify(MANIFEST) });
 
-    expect(findUnloadedLibraryTokens(undefined, [], dir)).toEqual([]);
+    expect(findUnloadedLibraryTokens(undefined, [], dir, 'dist')).toEqual([]);
   });
 
   it('finds a library installed whose tokens nothing loads, unless the project gives a value to each', () => {
     write({ ...INSTALLED, 'src/tokens.css': ':root { --ui-accent: blue }' });
-    expect(findUnloadedLibraryTokens(undefined, ['src/tokens.css'], dir)).toEqual(['@acme/ui']);
-    expect(findUnloadedLibraryTokens(undefined, ['@acme/ui/tokens.css', 'src/tokens.css'], dir)).toEqual([]);
+    expect(findUnloadedLibraryTokens(undefined, ['src/tokens.css'], dir, 'dist')).toEqual(['@acme/ui']);
+    expect(findUnloadedLibraryTokens(undefined, ['@acme/ui/tokens.css', 'src/tokens.css'], dir, 'dist')).toEqual([]);
 
     write({ 'src/tokens.css': ':root { --ui-accent: blue; --ui-gap: 8px }' });
-    expect(findUnloadedLibraryTokens(undefined, ['src/tokens.css'], dir)).toEqual([]);
+    expect(findUnloadedLibraryTokens(undefined, ['src/tokens.css'], dir, 'dist')).toEqual([]);
   });
 
   it.each([['src/main.ts', 'import \'@acme/ui/tokens.css\';'], ['src/styles.css', '@import "@acme/ui/tokens.css";']])('takes the tokens %s imports as loaded', (path, text) => {
     write({ ...INSTALLED, [path]: text });
 
-    expect(findUnloadedLibraryTokens(undefined, [], dir)).toEqual([]);
+    expect(findUnloadedLibraryTokens(undefined, [], dir, 'dist')).toEqual([]);
   });
 
   it('finds a library of the workspace the project imports, whose tokens nothing loads', () => {
     write(WORKSPACE);
-    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, [], dir)).toEqual([]);
+    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, [], dir, 'dist')).toEqual([]);
 
     write({ 'src/app.xd.component.html': '@import { Kit } from \'@acme/kit\';' });
-    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, [], dir)).toEqual(['@acme/kit']);
-    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, ['libraries/kit/src/tokens.css'], dir)).toEqual([]);
+    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, [], dir, 'dist')).toEqual(['@acme/kit']);
+    expect(findUnloadedLibraryTokens({ libs: LIBS } as XaendarConfig, ['libraries/kit/src/tokens.css'], dir, 'dist')).toEqual([]);
 
     // Each file is read once, however many the libraries are, and one that cannot be read imports none
     symlinkSync('none.css', join(dir, 'src/broken.css'));
     write({ 'libraries/two/src/tokens.css': ':root { --two: red }', 'src/two.ts': 'import "@acme/two/button";' });
     const readText = vi.spyOn(DesignTokenProject.prototype, 'readText');
     const libs = { ...LIBS, '@acme/two': { root: 'libraries/two', tokens: ['src/tokens.css'] }, '@acme/unused': { root: 'libraries/unused', tokens: ['../two/src/tokens.css'] } };
-    expect(findUnloadedLibraryTokens({ libs } as XaendarConfig, [], dir)).toEqual(['@acme/kit', '@acme/two']);
+    expect(findUnloadedLibraryTokens({ libs } as XaendarConfig, [], dir, 'dist')).toEqual(['@acme/kit', '@acme/two']);
     expect(readText.mock.calls.length).toBe(new Set(readText.mock.calls.map(([path]) => path)).size);
 
     // The missing stylesheet of a library declares nothing: its build reports it
-    expect(findUnloadedLibraryTokens({ libs: { '@acme/kit': { root: 'libraries/kit', tokens: ['src/none.css'] } } } as XaendarConfig, [], dir)).toEqual([]);
+    expect(findUnloadedLibraryTokens({ libs: { '@acme/kit': { root: 'libraries/kit', tokens: ['src/none.css'] } } } as XaendarConfig, [], dir, 'dist')).toEqual([]);
+  });
+
+  it.each(['packages-out/kit/tokens.css', 'server-out/entry.css', 'www/assets/a.css'])('takes no copy a build wrote in %s for a value of the project', path => {
+    const config = { libs: { '@acme/kit': { ...LIBS['@acme/kit'], outDir: 'packages-out/kit' } }, ssr: { outDir: 'server-out' } };
+    write({ ...WORKSPACE, 'src/main.ts': 'import \'@acme/kit\';', [path]: ':root { --kit-accent: red }' });
+
+    expect(findUnloadedLibraryTokens(config as unknown as XaendarConfig, [], dir, 'www')).toEqual(['@acme/kit']);
   });
 });
 
@@ -105,10 +112,10 @@ describe('createTokenPlugins()', () => {
   });
 
   it('warns about the libraries whose tokens no page loads, but for the specs and the preview', () => {
-    write(INSTALLED);
+    write({ ...INSTALLED, 'www/assets/a.css': INSTALLED['node_modules/@acme/ui/tokens.css'] });
     const [{ configResolved, apply }] = createTokenPlugins(undefined) as [Plugin];
     const logger = { warn: vi.fn() };
-    (configResolved as (config: unknown) => void)({ logger });
+    (configResolved as (config: unknown) => void)({ logger, root: dir, build: { outDir: 'www' } });
 
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith('@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.');
 

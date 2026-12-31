@@ -98,16 +98,16 @@ export function readCompilerExtensions(fromDir: string): LoadCompilerExtensionsO
 /**
  * Reads the stylesheets of the design tokens of the nearest `xaendar.json`, walking up from a directory: the ones the project
  * lists (`"tokens": ["src/tokens.css"]`) and the ones of the libraries of the workspace (see {@link listTokenFiles}), with the
- * folder of the file they are found from.
+ * folder of the file they are found from and the folders of the builds, whose copies are no sources (see {@link listBuildFolders}).
  *
  * @param fromDir - Directory to start searching for `xaendar.json` from, typically the directory of the file open.
- * @returns The list and the folder of the file, `undefined` when the file cannot be found or read, or lists none (a list
- *   that is not made of strings, being written, counts as none).
+ * @returns The list and the folders, `undefined` when the file cannot be found or read, or lists none (a list that is not
+ *   made of strings, being written, counts as none).
  */
-export function readTokens(fromDir: string): { readonly tokens: readonly string[], readonly dir: string } | undefined {
+export function readTokens(fromDir: string): { readonly tokens: readonly string[], readonly dir: string, readonly exclude: readonly string[] } | undefined {
   const config = readConfig(fromDir);
   const tokens = config && listTokenFiles(config.config).known;
-  return tokens?.length ? { tokens, dir: config!.dir } : undefined;
+  return tokens?.length ? { tokens, dir: config!.dir, exclude: listBuildFolders(config!.config) } : undefined;
 }
 
 /**
@@ -128,6 +128,17 @@ export function listTokenFiles({ tokens, libs }: Partial<Pick<XaendarConfig, 'to
 
   const linked = isTokenList(tokens) ? tokens.flatMap(token => published.get(token) ?? token) : [];
   return { linked, known: Array.from(new Set(linked.concat(...published.values()))) };
+}
+
+/**
+ * Lists the folders `xaendar.json` gives the builds of the server and of the libraries of the workspace. The ones of a build
+ * given none are in `dist`, which the reader of the design tokens leaves out by its name.
+ *
+ * @param config - The content of `xaendar.json`, which may be half written in the editor.
+ * @returns The folders, as the file writes them: from its own.
+ */
+export function listBuildFolders({ ssr, libs }: Partial<Pick<XaendarConfig, 'ssr' | 'libs'>>): string[] {
+  return [ssr, ...Object.values(libs ?? {})].flatMap(build => typeof build?.outDir === 'string' ? build.outDir : []);
 }
 
 /**
