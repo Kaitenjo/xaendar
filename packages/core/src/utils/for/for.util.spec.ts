@@ -1226,6 +1226,42 @@ describe('_for with @empty', () => {
     }
   });
 
+  it.each([['its first run', []], ['a later run', ['a']]])('stops the bindings of the content of the @empty that throws in %s', async (_run, items) => {
+    const failure = new Error('not loaded');
+    const count = new Signal.State(0);
+    const runs = new Array<number>();
+    const empty = vi.fn((parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {
+      const emptyContext = renderEmpty(parentNode, parentContext, reference);
+      _bindEffect(emptyContext, (state: Signal.State<number>) => runs.push(state.get()), count);
+      throw failure;
+    });
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+
+    try {
+      if (items.length) {
+        await setup(items, { empty }).change([]);
+      } else {
+        expect(() => setup(items, { empty })).toThrow(failure);
+      }
+    } finally {
+      queue.mockRestore();
+    }
+
+    expect(errors).toEqual(items.length ? [failure] : []);
+    expect(runs).toEqual([0]);
+    count.set(1);
+    await flush();
+    expect(runs).toEqual([0]);
+  });
+
   it('removes the nodes of the content of the @empty of the last node of its parent that throws, keeping the ones before', async () => {
     const failure = new Error('not loaded');
     const empty = vi.fn((parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {

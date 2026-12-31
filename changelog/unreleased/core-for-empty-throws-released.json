@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An `@empty` that throws while it renders, as when it reads data not loaded yet, no longer leaves its bindings running behind the page: they went on running, and throwing, at each change of the signals they read, even after the component was destroyed.",
+  "it": "Un `@empty` che lancia un errore durante il render, per esempio leggendo dati non ancora caricati, non lascia più attivi i suoi binding all'insaputa della pagina: continuavano a girare, e a lanciare errori, a ogni cambiamento dei signal letti, anche dopo la distruzione del componente."
+}
