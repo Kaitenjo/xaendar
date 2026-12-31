@@ -1,0 +1,8 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core"
+  ],
+  "en": "A component code removes for good with the DOM APIs (`remove()`, `replaceChildren()`) no longer runs `onDestroy`, since it may come back: what `onInit` started outside of it, such as a listener added by hand to `window` or a timer, stopped in `onDestroy` or in the `onCleanup` of an effect, must be stopped in `onDisconnect` too and started again in `onConnect`, or it keeps the component in memory. Nothing changes for a component the framework removes.",
+  "it": "Un componente che il codice rimuove del tutto con le API del DOM (`remove()`, `replaceChildren()`) non esegue più `onDestroy`, perché potrebbe tornare: ciò che `onInit` ha avviato fuori da lui, come un listener aggiunto a mano a `window` o un timer, fermato in `onDestroy` o nell'`onCleanup` di un effect, va fermato anche in `onDisconnect` e riavviato in `onConnect`, altrimenti tiene il componente in memoria. Non cambia niente per un componente rimosso dal framework."
+}
