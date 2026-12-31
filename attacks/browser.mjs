@@ -1213,6 +1213,7 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       const { findFiles } = await import('./lib/files.mjs');
       const { TARGET } = await import('./lib/project.mjs');
       const files = await findFiles(`${TARGET}/dist/client`, /\.js$/);
+      expect(files.length > 0, 'The build has no script: the attack checks nothing');
       const broken = [];
       for (const file of files) {
         const code = await readFile(file, 'utf-8');

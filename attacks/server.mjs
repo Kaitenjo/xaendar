@@ -325,6 +325,11 @@ export function serverAttacks({ api, port, program, rounds }) {
     },
 
     'Exhausting the server': async () => {
+      for (const [path, text] of [['/api?q=shown', 'q=shown'], ['/doc/mine', 'document mine'], ['/stream?q=shown', 'shown']]) {
+        const { status, body } = await request(port, path);
+        expect(status === 200 && readText(body).includes(text), `${path} answered ${status} without its text: the attack checks nothing`);
+      }
+
       // The first pages load the modules and fill the caches of Node
       await askMany(2000, 40, index => request(port, `/api?q=first${index}`));
       const before = await readUsage(program.child);
@@ -384,6 +389,8 @@ export function serverAttacks({ api, port, program, rounds }) {
       }
 
       expectNone('A request took more than 5 s, or had no answer', slow);
+      const { status, body } = await request(port, `/html?n=1000&h=${encodeURIComponent('<b>shown</b>')}`);
+      expect(status === 200 && body.split('<b>shown</b>').length > 1000, `The page answered ${status} without the HTML it was given: the attack checks nothing`);
 
       // Links that keep the parameters of the page: eight times as many cost about eight times as much, never the square
       const measure = async count => {
@@ -424,9 +431,11 @@ export function serverAttacks({ api, port, program, rounds }) {
     },
 
     'A request nobody awaits': async () => {
+      const at = program.output.length;
       await askMany(20, 5, () => request(port, '/floating'));
       await wait(300);
       await checkAlive('the requests nobody awaits');
+      expect(program.output.includes('A promise nobody handles', at), 'No promise was left to itself: the attack checks nothing');
 
       // Node ends the process at the first rejection nothing handles
       const bare = await startBareServer(api);
@@ -850,7 +859,8 @@ async function floodConnections(api) {
   try {
     const whole = await request(port, '/flood-small.bin');
     expect(whole.body.length === 1_500_000, 'The file is not served: the attack checks nothing');
-    await request(port, '/big');
+    const big = await request(port, '/big');
+    expect(big.status === 200 && big.body.length > 1_000_000, `The large page answered ${big.status}: the attack checks nothing`);
     const before = await readUsage(program.child);
     const descriptors = await countDescriptors(program.child.pid);
     const held = [];
