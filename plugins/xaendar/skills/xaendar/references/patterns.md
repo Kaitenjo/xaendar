@@ -1,6 +1,6 @@
 # Patterns
 
-Idiomatic ways to cover what Xaendar does not ship: there is no HTTP client (dependency injection is the separate `@xaendar/di`, see api/di.md; the router `@xaendar/router`, see api/router.md; forms `@xaendar/forms`, see api/forms.md), and two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
+Idiomatic ways to cover what Xaendar leaves to the application or to packages of its own (`xd add`): dependency injection is `@xaendar/di` (api/di.md), the router `@xaendar/router` (api/router.md), requests `@xaendar/http` (api/http.md), the states and the validators of the fields `@xaendar/forms` (api/forms.md). Two-way binding (`[(x)]`) covers only the models of components and directives, not native fields.
 
 ## Shared state (a store)
 

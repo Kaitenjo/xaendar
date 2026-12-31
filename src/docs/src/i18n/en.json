@@ -2602,12 +2602,12 @@
         "td8": "Utilities and types shared by the other packages.",
         "td9": "The signals: <code>signal</code>, <code>computed</code>, <code>effect</code>, <code>untracked</code>, <code>resource</code>.",
         "callout1": {
-          "body": "Application code only imports <code>@xaendar/core</code>, <code>@xaendar/reactivity</code> and <code>@xaendar/signals</code>. The other packages are build and editor tooling."
+          "body": "Every application imports <code>@xaendar/core</code>, <code>@xaendar/reactivity</code> and <code>@xaendar/signals</code>. The packages adding a feature, such as <code>@xaendar/router</code>, <code>@xaendar/di</code>, <code>@xaendar/http</code> and <code>@xaendar/forms</code>, are installed with <a href=\"/en/tools/cli\"><code>xd add</code></a> by the applications using them. The others in the table are build and editor tooling."
         }
       },
       "whatXaendarDoesNot": {
         "title": "What Xaendar does not do",
-        "p1": "Xaendar is deliberately small. There are no pipes, and dependency injection and the router are packages of their own, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a> and <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and forms are wired with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives, not native fields. The <a href=\"/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
+        "p1": "Xaendar is deliberately small. There are no pipes, and dependency injection, the router, the HTTP client and the forms are packages of their own, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a>, <a href=\"/en/reference/api/http/httpResource\"><code>@xaendar/http</code></a> and <a href=\"/en/patterns/forms\"><code>@xaendar/forms</code></a>: shared state lives in plain modules of signals, or in services an element gives to the part of the page below it; formatting lives in methods, and native fields are read with events, since the two-way binding, <code>[(value)]</code>, binds the models of components and directives. The <a href=\"/en/reference/coming-from-angular\">Coming from Angular</a> page maps every Angular concept to its Xaendar counterpart, and the <a href=\"/en/patterns/forms\">Patterns</a> section shows the idiomatic way to cover the gaps."
       }
     },
     "patterns": {
@@ -3178,7 +3178,7 @@
           "li4": "<strong>Templates are strict.</strong> Listeners call one method, expressions cannot assign or create objects, and a few characters must be escaped. See <a href=\"/en/reference/template-syntax\">the cheat sheet</a>.",
           "callout1": {
             "heading": "Not available",
-            "body": "A forms module. The <a href=\"/en/patterns/forms\">Patterns</a> section shows how to cover the common cases with signals and directives. Dependency injection, the router and the HTTP client are packages of their own, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a> and <a href=\"/en/reference/api/http/httpResource\"><code>@xaendar/http</code></a>."
+            "body": "<code>[(ngModel)]</code> on native fields, and an object holding the state of a whole form, as a <code>FormGroup</code> does: <a href=\"/en/patterns/forms\">Forms</a> shows how to cover the common cases. Forms, dependency injection, the router and the HTTP client are packages of their own, <a href=\"/en/patterns/forms\"><code>@xaendar/forms</code></a>, <a href=\"/en/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/en/patterns/router\"><code>@xaendar/router</code></a> and <a href=\"/en/reference/api/http/httpResource\"><code>@xaendar/http</code></a>."
           }
         }
       },

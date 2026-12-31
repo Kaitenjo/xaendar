@@ -2602,12 +2602,12 @@
         "td8": "Utility e tipi condivisi dagli altri pacchetti.",
         "td9": "I signal: <code>signal</code>, <code>computed</code>, <code>effect</code>, <code>untracked</code>, <code>resource</code>.",
         "callout1": {
-          "body": "Il codice applicativo importa solo <code>@xaendar/core</code>, <code>@xaendar/reactivity</code> e <code>@xaendar/signals</code>. Gli altri pacchetti sono strumenti di build e per l’editor."
+          "body": "Ogni applicazione importa <code>@xaendar/core</code>, <code>@xaendar/reactivity</code> e <code>@xaendar/signals</code>. I pacchetti che aggiungono una funzionalità, come <code>@xaendar/router</code>, <code>@xaendar/di</code>, <code>@xaendar/http</code> e <code>@xaendar/forms</code>, si installano con <a href=\"/it/tools/cli\"><code>xd add</code></a> nelle applicazioni che li usano. Gli altri nella tabella sono strumenti di build e per l’editor."
         }
       },
       "whatXaendarDoesNot": {
         "title": "Cosa Xaendar non fa",
-        "p1": "Xaendar è volutamente piccolo. Non ci sono pipe, e la dependency injection e il router sono pacchetti a sé, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a> e <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a>: lo stato condiviso vive in semplici moduli di signal, o in servizi che un elemento dà alla parte della pagina sotto di lui; la formattazione nei metodi, e i form si collegano con gli eventi, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive, non i campi nativi. La pagina <a href=\"/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
+        "p1": "Xaendar è volutamente piccolo. Non ci sono pipe, e la dependency injection, il router, il client HTTP e i form sono pacchetti a sé, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a>, <a href=\"/it/reference/api/http/httpResource\"><code>@xaendar/http</code></a> e <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a>: lo stato condiviso vive in semplici moduli di signal, o in servizi che un elemento dà alla parte della pagina sotto di lui; la formattazione nei metodi, e i campi nativi si leggono con gli eventi, perché il two-way binding, <code>[(value)]</code>, lega i model dei componenti e delle direttive. La pagina <a href=\"/it/reference/coming-from-angular\">Arrivando da Angular</a> mappa ogni concetto di Angular sul suo equivalente in Xaendar, e la sezione <a href=\"/it/patterns/forms\">Pattern</a> mostra il modo idiomatico di colmare le differenze."
       }
     },
     "patterns": {
@@ -3178,7 +3178,7 @@
           "li4": "<strong>I template sono rigorosi.</strong> I listener chiamano un solo metodo, le espressioni non possono assegnare né creare oggetti, e alcuni caratteri vanno trattati con l’escape. Vedi <a href=\"/it/reference/template-syntax\">il prontuario</a>.",
           "callout1": {
             "heading": "Non disponibile",
-            "body": "Un modulo per i form e <code>[(ngModel)]</code> sui campi nativi. La sezione <a href=\"/it/patterns/forms\">Pattern</a> mostra come coprire i casi comuni con signal e direttive. La dependency injection, il router e il client HTTP stanno in pacchetti a sé, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a> e <a href=\"/it/reference/api/http/httpResource\"><code>@xaendar/http</code></a>."
+            "body": "<code>[(ngModel)]</code> sui campi nativi, e un oggetto che contiene lo stato di un form intero, come un <code>FormGroup</code>: <a href=\"/it/patterns/forms\">Form</a> mostra come coprire i casi comuni. I form, la dependency injection, il router e il client HTTP stanno in pacchetti a sé, <a href=\"/it/patterns/forms\"><code>@xaendar/forms</code></a>, <a href=\"/it/reference/api/di/Provide\"><code>@xaendar/di</code></a>, <a href=\"/it/patterns/router\"><code>@xaendar/router</code></a> e <a href=\"/it/reference/api/http/httpResource\"><code>@xaendar/http</code></a>."
           }
         }
       },
