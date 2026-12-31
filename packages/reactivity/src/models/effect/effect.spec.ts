@@ -509,6 +509,31 @@ describe('createEffect', () => {
       expect([before, after].map(state => Signal.subtle.hasSinks(state))).toEqual([false, false]);
     });
 
+    it('does not throw again, resuming, the error of a run before its suspension', async () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => {
+        if (state.get() === 1) {
+          throw new Error('run');
+        }
+      });
+      const effect = createEffect(callback);
+      const errors = new Array<unknown>();
+      const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(run => Promise.resolve().then(run).catch(error => errors.push(error)));
+      state.set(1);
+      await new Promise(resolve => setTimeout(resolve));
+      queue.mockRestore();
+      expect(errors).toHaveLength(1);
+
+      effect.suspend();
+      expect(() => effect.resume()).not.toThrow();
+
+      expect(callback).toHaveBeenCalledTimes(2);
+      state.set(2);
+      await flush();
+      expect(callback).toHaveBeenCalledTimes(3);
+      effect.dispose();
+    });
+
     it('rethrows the error of the run resuming it, staying watched', async () => {
       const state = new Signal.State(0);
       const error = new Error('run');

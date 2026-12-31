@@ -26,6 +26,11 @@ const RUNNING: (Effect | undefined)[] = [];
 let running = 0;
 
 /**
+ * How many runs of effects started so far: reading an effect, it tells whether its callback ran (see {@link runIfChanged}).
+ */
+let runs = 0;
+
+/**
  * Creates an effect, running its callback a first time, synchronously. An effect is a side effect re-run whenever a
  * signal it read changes, built only on the public API of the signals: it is the `Signal.Computed` its callback runs in,
  * watched by a `Signal.subtle.Watcher` of its own, and allocates no closure.
@@ -322,11 +327,30 @@ function defineEffectClass() {
       } finally {
         // Watched all the same when a `watched` callback throws: it shows the changes made while it was suspended
         if (!RUNNING.includes(this)) {
-          Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
+          runIfChanged(this);
         }
       }
     }
   };
+}
+
+/**
+ * Reads an effect watched again, whose callback runs when a signal it read changed meanwhile, untracked by a computation
+ * running around it. The error of an earlier run, which the computed signal keeps and throws at each read, was reported
+ * already: only the one of a run started here is thrown.
+ *
+ * @param effect - The effect.
+ * @throws The exception thrown by the callback, when it runs.
+ */
+function runIfChanged(effect: Signal.Computed<void>): void {
+  const before = runs;
+  try {
+    Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => effect.get()) : effect.get();
+  } catch (error) {
+    if (runs !== before) {
+      throw error;
+    }
+  }
 }
 
 /**
@@ -337,6 +361,7 @@ function defineEffectClass() {
  * @throws The exception thrown by the callback or by the `onAfterRun` of the effect.
  */
 function computeEffect(this: InstanceType<ReturnType<typeof defineEffectClass>>): void {
+  runs++;
   const depth = running++;
   RUNNING[depth] = this;
   try {
