@@ -1119,7 +1119,7 @@ export function _setProperty(_context: _Context, target: Element | BindingHost, 
  * @param attribute - The attribute, whose value is the literal.
  */
 export function _setTrustedProperty(_context: _Context, target: Element | BindingHost, { name, value }: RenderElementAttribute): void {
-  const element = target as Element;
+  const element = membersOf(target as Element);
   if (element.getAttribute(name) !== value) {
     element.setAttribute(name, toTrustedAttribute(name, value as string));
   }

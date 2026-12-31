@@ -254,6 +254,17 @@ describe('property setters', () => {
     expect(write).toHaveBeenCalledOnce();
   });
 
+  it('_setTrustedProperty writes the attribute of a form whatever the names of its fields', () => {
+    const element = document.createElement('form');
+    for (const name of ['getAttribute', 'setAttribute']) {
+      Object.defineProperty(element, name, { configurable: true, value: document.createElement('input') });
+    }
+
+    _setTrustedProperty(createRoot(), element, attributeOf('onsubmit', 'return false'));
+
+    expect(element.attributes.getNamedItem('onsubmit')!.value).toBe('return false');
+  });
+
   it('_setProperty sets a literal attribute', () => {
     const element = document.createElement('div');
     _setProperty(createRoot(), element, attributeOf('title', 'hello'));
