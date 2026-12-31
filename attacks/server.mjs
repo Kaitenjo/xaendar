@@ -1,10 +1,13 @@
 import { cp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
 import { connect, createServer as createTcpServer } from 'node:net';
 import { join } from 'node:path';
 import { expect, expectNone, wait } from './lib/assert.mjs';
 import { request, sendRaw, startServer } from './lib/network.mjs';
 import { ORIGIN, run, SECRET, succeed, TARGET } from './lib/project.mjs';
+
+const { chromium } = createRequire(import.meta.url)('playwright');
 
 /*
   The attacks on the server of the application, the `server.ts` `xd new --ssr` writes, reached without the proxy.
@@ -46,6 +49,14 @@ const PRIVATE = [SECRET, '"devDependencies"', 'createServer(', 'RENDER_TIMEOUT',
  * Pieces of HTML that a careless parser reads again and again.
  */
 const REPEATED = ['<', '<div>', '&', '&amp;', '<!--', '<a a=1 ', "<a b='", '</p>', '<table><tr><td>', '<b><i>', '</', '<![CDATA[', '<a href=x>', '<select><option>', '<svg><p>', '<a href=&#x3a;'];
+
+/**
+ * HTML of a user that the parser of a page takes out of the element holding it.
+ */
+const ESCAPING = [
+  '<tr><td>USER', '<td>USER', '<li>USER', '<dd>USER', '<div>USER', '<p>USER', '<b>USER</b>', '<table><table>USER', '<a><table><a>USER', '<h1><h2>USER', '<a href=/x>USER', '<tbody><tr><td>USER',
+  '</td></tr></table>USER', '</li></ul>USER', '</p>USER', '</svg>USER', '</text></g></svg><p>USER', '<caption>USER', '<button><button>USER', '<table>USER', '<ul><li><li>USER', '<svg><p>USER', '<b><p></b>USER'
+];
 
 /**
  * The pages a shared cache may keep, or could before a guard learnt something of the visitor, and what each asks the API.
@@ -652,6 +663,64 @@ process.stdout.write(\`PAGES\${JSON.stringify(pages)}\`, () => process.exit());
       expectNone('A visitor wrote a line on the console of the server', lines.filter(line => line.trim().startsWith(forged) || line.includes('\u001b')));
       expect(written.includes('%c3%a9') && written.includes('Failing in init'), `The error of a page is not on the console:\n${written.slice(-600)}`);
       return `${paths.length} requests and the path of a page`;
+    },
+
+    'HTML written by the server': async () => {
+      const browser = await chromium.launch();
+      try {
+        const page = await browser.newPage();
+        // What the parser of a browser makes of the page, no script run: the elements out of the ones given the HTML of a user
+        const outline = html => page.evaluate(text => {
+          const read = root => Array.from(root.childNodes, node => {
+            if (node instanceof Element) {
+              return `<${node.localName}>${node.shadowRoot ? read(node.shadowRoot) : ''}${node.hasAttribute('data-host') ? '' : read(node)}`;
+            }
+
+            return node instanceof Text ? node.data.trim() : '';
+          }).join('');
+          return read(Document.parseHTMLUnsafe(text).querySelector('target-root').shadowRoot);
+        }, html);
+        const empty = await outline((await request(port, '/hosts?h=')).body);
+        expect(empty.includes('<svg><text>'), 'The page has no element to fill: the attack checks nothing');
+        const broken = [];
+        for (const html of ESCAPING) {
+          const { body } = await request(port, `/hosts?h=${encodeURIComponent(html)}`);
+          expect(body.includes('USER'), `${html} is not in the page: the attack checks nothing`);
+          const found = await outline(body);
+          if (found !== empty) {
+            broken.push([html, found.slice(0, 300)]);
+          }
+        }
+
+        expectNone('The HTML of a user left the element it was given to', broken);
+
+        const image = 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" onload="pwn()"><script>pwn()</script></svg>';
+        const texts = ['x"><script>pwn()</script>', "x' onclick='pwn()", 'x" onclick="pwn()" y="', '"><img src=x onerror=pwn()>', image];
+        for (const text of texts) {
+          const { body } = await request(port, `/values?q=${encodeURIComponent(text)}`);
+          const [found, kept, followed] = await page.evaluate(html => {
+            const { shadowRoot } = Document.parseHTMLUnsafe(html).querySelector('target-root').shadowRoot.querySelector('values-page');
+            const all = Array.from(shadowRoot.querySelectorAll('*'));
+            const read = selector => Array.from(shadowRoot.querySelectorAll(selector), element => ['href', 'src', 'data', 'poster'].map(name => element.getAttribute(name)).find(value => value !== null) ?? '');
+            return [
+              all.filter(({ localName, attributes }) => localName === 'script' || Array.from(attributes).some(({ name }) => name.startsWith('on'))).map(({ outerHTML }) => outerHTML),
+              read('.shows'),
+              read('.follows')
+            ];
+          }, body);
+          expect(body.includes('id="toggled"') && kept.length === 2, 'The page has no element to fill: the attack checks nothing');
+          found.length && broken.push([text, found]);
+          if (text === image) {
+            expect(kept.every(value => value === image), 'An image in a data: URL is not shown: the attack checks nothing');
+            followed.some(value => value) && broken.push([text, followed]);
+          }
+        }
+
+        expectNone('A text of a user became markup, or a page to open', broken);
+        return `${ESCAPING.length} documents in 12 elements, ${texts.length} texts in 9 attributes`;
+      } finally {
+        await browser.close();
+      }
     },
 
     'Pages that leave something behind': async () => {
