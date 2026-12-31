@@ -158,7 +158,7 @@ We found 47 weaknesses, in the last version published or in the code the rounds 
 | Low | On Windows, code on the local disk could run in place of a compiler extension of a project on a network share, and an `npm.cmd` in the project in place of npm | The extension is read from the share, and `xd update` tells Windows not to look for npm in the project (Wine ignores that setting: not seen on Windows itself) |
 | Low | The editor skills could have run a stranger's npm package | They never download one |
 
-The weaknesses fixed after 1.5.2 but before the rounds are not in the table: the changelog of 1.6.0 tells them. One of them could run a script in a page rendered by 1.5.2: two values written side by side in an `<xmp>` or an `<iframe>` could become elements.
+The weaknesses fixed after 1.5.2 but before the rounds are not in the table: the changelog of 1.6.0 tells them. Some of them could run a script in a page rendered by 1.5.2, above all where a template writes a value in an `<xmp>`, an `<iframe>`, a `<noembed>` or a `<noframes>`: update.
 
 ## What we did not test
 
