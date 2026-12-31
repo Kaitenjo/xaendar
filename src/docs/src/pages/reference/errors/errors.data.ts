@@ -1045,6 +1045,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: 'XCard must be declared with a name at the top level of a file ending with .xd.component.ts: the compiler gives no template to a class declared inside a function, a block or an expression - <path>',
+    page: 'components/anatomy'
+  },
+  {
+    phase: 'Build',
     message: 'Unsupported stylesheet extension ".styl" for <path>.',
     page: 'components/styling'
   },

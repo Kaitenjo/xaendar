@@ -269,7 +269,7 @@
           "title": "Casi limite",
           "callout1": {
             "heading": "Le opzioni devono essere stringhe letterali",
-            "p1": "Il plugin legge <code>selector</code>, <code>extends</code>, <code>templateUrl</code> e <code>styleUrl</code> dal codice sorgente, quindi devono essere stringhe letterali, e la classe deve essere dichiarata in un file che termina con <code>.xd.component.ts</code>. Una costante, un template literal o un valore calcolato fanno fallire la build, e così un componente dichiarato in un altro file."
+            "p1": "Il plugin legge <code>selector</code>, <code>extends</code>, <code>templateUrl</code> e <code>styleUrl</code> dal codice sorgente, quindi devono essere stringhe letterali, e la classe deve essere dichiarata con un nome al primo livello di un file che termina con <code>.xd.component.ts</code>. Una costante, un template literal o un valore calcolato fanno fallire la build, e così un componente dichiarato in un altro file o dentro una funzione."
           },
           "callout2": {
             "heading": "Un template mancante fa fallire la build",
@@ -7169,6 +7169,10 @@
     "XCard must be declared in a file ending with .xd.component.ts - <path>": {
       "cause": "Una classe decorata con @WebComponent in un file che non segue la convenzione dei componenti, quindi il plugin non la compila.",
       "fix": "Sposta la classe in un file che termina con .xd.component.ts."
+    },
+    "XCard must be declared with a name at the top level of a file ending with .xd.component.ts: the compiler gives no template to a class declared inside a function, a block or an expression - <path>": {
+      "cause": "Una classe decorata con @WebComponent dichiarata dentro una funzione, in un blocco, come espressione o senza nome (export default class): il plugin compila solo quelle che un file dichiara al primo livello, e gli elementi delle altre lancerebbero un errore appena inseriti.",
+      "fix": "Dichiara la classe al primo livello del file, con un nome. Un customized built-in senza template può restare in una funzione."
     },
     "Unsupported stylesheet extension \".styl\" for <path>.": {
       "cause": "Uno styleUrl che non è un file .css, .scss, .sass o .less, come un foglio di stile Stylus.",

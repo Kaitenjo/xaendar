@@ -947,6 +947,30 @@ describe('findWebComponentErrors', () => {
     expect(errors.length).toBe(0);
   });
 
+  it.each([true, false])('reports the components the compiler gives no template for where they are declared (component file: %s)', componentFile => {
+    const reason = 'must be declared with a name at the top level of a file ending with .xd.component.ts: the compiler gives no template to a class declared inside a function, a block or an expression';
+    const sourceFile = sourceFileOf(`
+      function define(selector) {
+        @WebComponent({ selector, templateUrl: './a' }) class Local {}
+        @WebComponent() class Empty {}
+        @WebComponent({ selector, extends: 'button' }) class Plain {}
+        @WebComponent({ selector, extends: 'div', templateUrl: './a' }) class Rendered {}
+      }
+      { @WebComponent(OPTIONS) class Inner {} }
+      @WebComponent({ selector: 'a-c', templateUrl: './a' }) export default class {}
+      export const Expression = @WebComponent({ selector: 'a-d', templateUrl: './a' }) class {};
+    `);
+
+    expect(findWebComponentErrors(sourceFile, componentFile).map(({ message, span }) => [message, sourceFile.text.slice(span.start, span.end)])).toEqual([
+      [`Local ${reason}`, 'Local'],
+      [`Empty ${reason}`, 'Empty'],
+      [`Rendered ${reason}`, 'Rendered'],
+      [`Inner ${reason}`, 'Inner'],
+      [`A component without a name ${reason}`, '@WebComponent({ selector: \'a-c\', templateUrl: \'./a\' })'],
+      [`A component without a name ${reason}`, '@WebComponent({ selector: \'a-d\', templateUrl: \'./a\' })']
+    ]);
+  });
+
   it('reports each component declared in a file that does not follow the component convention', () => {
     const code = `${component()}\n@xaendar.WebComponent({ selector: 'c-d', templateUrl: './c' })\nclass Other {}`;
 

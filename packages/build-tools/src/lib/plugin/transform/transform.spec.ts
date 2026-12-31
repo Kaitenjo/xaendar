@@ -277,7 +277,7 @@ describe('createTransformHook()', () => {
     expect(await run('const count = 0;')).toBeNull();
     expect(await run('const count = signal(0);', 'server')).toBeNull();
 
-    vi.mocked(findWebComponentErrors).mockReturnValueOnce([{ message: 'wrong' }] as never);
+    vi.mocked(findWebComponentErrors).mockReturnValueOnce([{ message: 'wrong', span: SPAN }]);
     vi.mocked(readFile).mockResolvedValueOnce('class Foo { }');
     expect(await createTransformHook(state).call(createPluginContext(), 'const count = signal(0);', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: `const count = signal(0);${names.replace('util', 'foo.xd.component')}`, map: null });
   });
@@ -346,8 +346,8 @@ describe('createTransformHook()', () => {
     const result = await hook.call(createPluginContext(), 'WebComponent(A)', '/src/foo/util.ts', TRANSFORM_OPTIONS);
 
     expect(result).toBeNull();
-    expect(state.logError).toHaveBeenCalledWith('', 'A must be declared in a file ending with .xd.component.ts - /src/foo/util.ts');
-    expect(state.logError).toHaveBeenCalledWith('', 'B must be declared in a file ending with .xd.component.ts - /src/foo/util.ts');
+    expect(state.logError).toHaveBeenCalledWith('', 'A must be declared in a file ending with .xd.component.ts - /src/foo/util.ts:1:1');
+    expect(state.logError).toHaveBeenCalledWith('', 'B must be declared in a file ending with .xd.component.ts - /src/foo/util.ts:1:1');
   });
 
   it('logs the options of a component that are not string literals and returns null, extracting no metadata', async () => {
@@ -360,7 +360,7 @@ describe('createTransformHook()', () => {
 
     expect(result).toBeNull();
     expect(findWebComponentErrors).toHaveBeenCalledWith(expect.objectContaining({ fileName: COMPONENT_PATH }), true, false, state.compilerOptions);
-    expect(state.logError).toHaveBeenCalledWith('', `The templateUrl option of FooComponent must be a string literal - ${COMPONENT_PATH}`);
+    expect(state.logError).toHaveBeenCalledWith('', `The templateUrl option of FooComponent must be a string literal - ${COMPONENT_PATH}:1:1`);
     expect(extractComponentsMetadataFromSourceFile).not.toHaveBeenCalled();
   });
 
@@ -374,7 +374,7 @@ describe('createTransformHook()', () => {
 
     expect(result).toBeNull();
     expect(findHostDirectiveErrors).toHaveBeenCalledWith(expect.objectContaining({ fileName: COMPONENT_PATH }), state.compilerOptions);
-    expect(state.logError).toHaveBeenCalledWith('', `FooComponent already has an input named "hint", which TipDirective cannot expose - ${COMPONENT_PATH}`);
+    expect(state.logError).toHaveBeenCalledWith('', `FooComponent already has an input named "hint", which TipDirective cannot expose - ${COMPONENT_PATH}:1:1`);
     expect(extractComponentsMetadataFromSourceFile).not.toHaveBeenCalled();
   });
 
@@ -537,7 +537,7 @@ describe('createTransformHook()', () => {
     await createTransformHook(createState()).call(client, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
     await createTransformHook(createState()).call(server, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
-    expect(client.warn).toHaveBeenCalledWith(`The input "title" of FooComponent has the name of an attribute every element reflects: title="…" on its element sets the input, so the native attribute is written with attr.title="…" - ${COMPONENT_PATH}`);
+    expect(client.warn).toHaveBeenCalledWith(`The input "title" of FooComponent has the name of an attribute every element reflects: title="…" on its element sets the input, so the native attribute is written with attr.title="…" - ${COMPONENT_PATH}:3:33`);
     expect(server.warn).not.toHaveBeenCalled();
   });
 

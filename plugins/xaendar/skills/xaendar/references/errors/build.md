@@ -114,6 +114,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A class decorated with @WebComponent in a file that does not follow the component convention, so the plugin does not compile it.
 - **Fix:** Move the class to a file ending with .xd.component.ts.
 
+### `XCard must be declared with a name at the top level of a file ending with .xd.component.ts: the compiler gives no template to a class declared inside a function, a block or an expression - <path>`
+
+- **Cause:** A class decorated with @WebComponent declared inside a function, in a block, as an expression or with no name (export default class): the plugin compiles only the ones a file declares at its top level, and the elements of the others would throw as they are inserted.
+- **Fix:** Declare the class at the top level of the file, with a name. A customized built-in element without a template can stay in a function.
+
 ### `Unsupported stylesheet extension ".styl" for <path>.`
 
 - **Cause:** A styleUrl that is not a .css, .scss, .sass or .less file, such as a Stylus stylesheet.

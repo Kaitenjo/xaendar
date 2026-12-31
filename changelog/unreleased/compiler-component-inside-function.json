@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core"
+  ],
+  "en": "A `@WebComponent` class declared inside a function, as an expression or with no name (`export default class`) is an error of the build and of the editor: it was compiled without its template and without a message, and its elements threw `does not seem to have a Render Function`. The errors of `@WebComponent` in the build now give the line and the column.",
+  "it": "Una classe con `@WebComponent` dichiarata dentro una funzione, come espressione o senza nome (`export default class`) è un errore della build e dell’editor: era compilata senza il suo template e senza un messaggio, e i suoi elementi lanciavano `does not seem to have a Render Function`. Gli errori di `@WebComponent` nella build ora danno la riga e la colonna."
+}

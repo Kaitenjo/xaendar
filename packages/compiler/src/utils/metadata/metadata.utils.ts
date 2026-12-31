@@ -208,6 +208,28 @@ function toReflectedAttribute(name: string): string | undefined {
 }
 
 /**
+ * Records the components the compiler gives no template, since only a class declared with a name at the top level of its
+ * file gets one: the ones a function, a block or an expression declares, or with no name, whose elements would throw as
+ * they connect. A customized built-in element without template needs none, wherever it is declared.
+ *
+ * @param errors - The errors, filled.
+ * @param sourceFile - The source file declaring the components.
+ * @param declarations - The components of the file the compiler gives their template.
+ */
+function reportUncompiledClasses(errors: WebComponentError[], sourceFile: SourceFile, declarations: readonly ComponentDeclaration[]): void {
+  const compiled = new Set(declarations.map(({ decorator }) => decorator));
+  for (const decorator of getWebComponentDecorators(sourceFile)) {
+    const argument = decorator.expression.arguments[0];
+    const options = argument && unwrapOption(argument);
+    const rendersNothing = options && isObjectLiteralExpression(options) && findOption(options, 'extends') && !findOption(options, 'templateUrl');
+    if (!compiled.has(decorator) && !rendersNothing) {
+      const { name } = decorator.parent as ClassLikeDeclaration;
+      reportAt(errors, sourceFile, `${name?.text ?? 'A component without a name'} must be declared with a name at the top level of a file ending with .xd.component.ts: the compiler gives no template to a class declared inside a function, a block or an expression`, name ?? decorator);
+    }
+  }
+}
+
+/**
  * Records an error of a `@WebComponent`, spanning the node it is about.
  *
  * @param errors - The errors, filled.
@@ -225,7 +247,8 @@ function reportAt(errors: WebComponentError[], sourceFile: SourceFile, message: 
  * `selector`, `extends`, `templateUrl` or `styleUrl` is not a string literal (`selector` is required, and so is
  * `templateUrl` without `extends`), whose `selector` is not a valid custom element name, or whose `ssr` cannot be read
  * (see {@link findSsrError}) or is declared in a project that does not render on the server, or with two inputs a
- * template binds by the same name (see {@link reportInputConflicts}). The build and the editor report the same errors.
+ * template binds by the same name (see {@link reportInputConflicts}), or one whose class gets no template for where it is
+ * declared (see {@link reportUncompiledClasses}). The build and the editor report the same errors.
  *
  * A customized built-in element (`extends`) names the tag of a native element, renders a template only when the tag
  * accepts a shadow root, has a stylesheet only with a template, and extends `customElementOf` of the class of its tag
@@ -342,6 +365,7 @@ export function findWebComponentErrors(sourceFile: SourceFile, componentFile: bo
     }
   }
 
+  reportUncompiledClasses(errors, sourceFile, declarations);
   return errors;
 }
 
@@ -662,8 +686,8 @@ export function getWebComponentDeclarations(sourceFile: SourceFile): ComponentDe
 
 /**
  * Returns every `@WebComponent` decorator of a source file, at any depth: the ones of the classes a function declares, or
- * with no name, too, which {@link getWebComponentDeclarations} leaves out, since the compiler gives them no template. A
- * customized built-in element without one works all the same.
+ * with no name, too, which {@link getWebComponentDeclarations} leaves out, since the compiler gives them no template: only
+ * a customized built-in element without one is accepted there (see {@link reportUncompiledClasses}).
  *
  * @param sourceFile - The source file.
  * @returns The decorators, in the order they are written.

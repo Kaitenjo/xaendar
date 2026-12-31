@@ -1,4 +1,4 @@
-import { compile, ComponentMembers, type ComponentMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getDirectiveDeclarations, getWebComponentDecorators, TypeCheckResult } from '@xaendar/compiler';
+import { compile, ComponentMembers, type ComponentMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getDirectiveDeclarations, getWebComponentDecorators, TypeCheckResult, type WebComponentError } from '@xaendar/compiler';
 import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -177,7 +177,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
 
     if (errors.length) {
       for (let i = 0; i < errors.length; i++) {
-        report('', `${errors[i].message} - ${componentPath}`);
+        report('', describeProblem(errors[i], tsSource));
       }
       return fail();
     }
@@ -190,7 +190,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
     if (strategy.typeCheck) {
       const warnings = findWebComponentWarnings(tsSource, state.compilerOptions);
       for (let i = 0; i < warnings.length; i++) {
-        this.warn(`${warnings[i].message} - ${componentPath}`);
+        this.warn(describeProblem(warnings[i], tsSource));
       }
     }
 
@@ -442,6 +442,18 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       map: magicString.generateMap({ source: componentPath, includeContent: true, hires: true })
     };
   };
+}
+
+/**
+ * Describes a problem of a `@WebComponent` for the terminal, with the line and the column of the file it is at.
+ *
+ * @param problem - The error, or the warning.
+ * @param sourceFile - The file declaring the component.
+ * @returns The message, followed by the place.
+ */
+function describeProblem({ message, span }: WebComponentError, sourceFile: SourceFile): string {
+  const { line, character } = sourceFile.getLineAndCharacterOfPosition(span.start);
+  return `${message} - ${sourceFile.fileName}:${line + 1}:${character + 1}`;
 }
 
 /**

@@ -269,7 +269,7 @@
           "title": "Edge cases",
           "callout1": {
             "heading": "Options must be string literals",
-            "p1": "The plugin reads <code>selector</code>, <code>extends</code>, <code>templateUrl</code> and <code>styleUrl</code> from the source code, so they must be string literals, and the class must be declared in a file ending with <code>.xd.component.ts</code>. A constant, a template literal or a computed value fails the build, and so does a component declared in another file."
+            "p1": "The plugin reads <code>selector</code>, <code>extends</code>, <code>templateUrl</code> and <code>styleUrl</code> from the source code, so they must be string literals, and the class must be declared with a name at the top level of a file ending with <code>.xd.component.ts</code>. A constant, a template literal or a computed value fails the build, and so does a component declared in another file or inside a function."
           },
           "callout2": {
             "heading": "A missing template fails the build",
@@ -7169,6 +7169,10 @@
     "XCard must be declared in a file ending with .xd.component.ts - <path>": {
       "cause": "A class decorated with @WebComponent in a file that does not follow the component convention, so the plugin does not compile it.",
       "fix": "Move the class to a file ending with .xd.component.ts."
+    },
+    "XCard must be declared with a name at the top level of a file ending with .xd.component.ts: the compiler gives no template to a class declared inside a function, a block or an expression - <path>": {
+      "cause": "A class decorated with @WebComponent declared inside a function, in a block, as an expression or with no name (export default class): the plugin compiles only the ones a file declares at its top level, and the elements of the others would throw as they are inserted.",
+      "fix": "Declare the class at the top level of the file, with a name. A customized built-in element without a template can stay in a function."
     },
     "Unsupported stylesheet extension \".styl\" for <path>.": {
       "cause": "A styleUrl that is not a .css, .scss, .sass or .less file, such as a Stylus stylesheet.",
