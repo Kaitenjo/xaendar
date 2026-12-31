@@ -89,6 +89,17 @@ export function splitStylingAttributes(attributes: readonly AttributeNode[], isI
 }
 
 /**
+ * Writes the text of a static `class` or `part` as both generators do: its names, each once, with one space between them,
+ * however the template lays them out. The server and the browser write the same text, so the hydration writes none.
+ *
+ * @param text - The text the template writes.
+ * @returns The text, `undefined` when it holds no name: the attribute is left out.
+ */
+export function toTokensText(text: string): string | undefined {
+  return splitClasses(text)?.join(' ');
+}
+
+/**
  * Writes the members of the descriptor of the `class`, of the `style` or of the `part` of an element (see
  * `_RenderStyling` of the runtime), without its setter: its string, static, parsed here (`text`, `statics`), or an
  * expression (`string`, with `parse: _parseStyle`, the parser of the declarations, for `style`), and the keys it binds one by one (`keys`, `values`, `units`). The expressions are functions of
@@ -114,7 +125,7 @@ export function describeStyling(attribute: StylingAttributeName, string: Attribu
     } else {
       const statics = attribute === 'style' ? toStyleStatics(value) : toClassStatics(value);
       if (statics) {
-        members.push(`text: ${toStringLiteral(value)}`, `statics: ${statics}`);
+        members.push(`text: ${toStringLiteral(attribute === 'style' ? value : toTokensText(value)!)}`, `statics: ${statics}`);
       }
     }
   }

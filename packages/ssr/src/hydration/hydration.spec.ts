@@ -712,6 +712,36 @@ describe('hydration', () => {
     expect(paragraph.textContent).toBe(', a, , c, d');
   });
 
+  it('writes a static class or part laid out with spaces and line breaks as the browser does, whatever the tag binds beside it', async () => {
+    /**
+     * Elements whose static class and part, or an empty one, are beside every other kind of binding.
+     */
+    class Laid extends CustomElement {
+      public shown = signal(true);
+    }
+    const laid = await register('laid', Laid, () => [
+      '<b class="\n  a\n  b\n" part="p  q">0</b>',
+      '<b class="\n  a\n  b\n" part="{ shown() }">1</b>',
+      '<b class="\n  a\n  b\n" style.color="{ shown() ? \'red\' : null }">2</b>',
+      '<b class="\n  a\n  b\n" @if (shown()) { title="q" }>3</b>',
+      '<b class="\n  a\n  b\n" @if (shown()) { class.c="{ true }" }>4</b>',
+      '<b class.on="{ shown() }" part="p  q">5</b>',
+      '<b class.on="{ shown() }" part="">6</b>',
+      '<b class="" part=" ">7</b>'
+    ].join(''), ['shown']);
+    const html = await renderToString(laid.Server);
+    const root = load(html).shadowRoot!;
+    const report = observeHydration(root);
+
+    onServer = false;
+    laid.define();
+
+    expect(report().mismatches).toEqual([]);
+    expect([...root.querySelectorAll('b')].map(element => [element.getAttribute('class'), element.getAttribute('part')])).toEqual([
+      ['a b', 'p q'], ['a b', 'true'], ['a b', null], ['a b', null], ['a b c', null], ['on', 'p q'], ['on', null], [null, null]
+    ]);
+  });
+
   it('leaves out on the server the attributes bound to null or undefined, as the browser does, which adopts them without writing', async () => {
     /**
      * A hint shown in the title of two elements only while there is one, the second one toggling a class.

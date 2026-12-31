@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "ssr-compiler"
+  ],
+  "en": "A static `class` or `part` is written with one space between its names, on the server and in the browser, however the template lays them out, and an empty one is left out: on a tag that binds a style, a part or an `@if` too, the hydration wrote the ones on several lines again in every element.",
+  "it": "Una `class` o una `part` statica viene scritta con un solo spazio tra i nomi, sul server e nel browser, comunque il template li disponga, e una vuota viene omessa: su un tag che lega anche uno stile, una part o un `@if`, l'idratazione riscriveva in ogni elemento quelle su più righe."
+}

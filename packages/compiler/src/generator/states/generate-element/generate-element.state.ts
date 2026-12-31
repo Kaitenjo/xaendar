@@ -33,7 +33,7 @@ import { getElementIdentifier, isConstantExpression, joinVariables, resolveExpre
 import { deferLateAttributes, orderLateAttributes, splitPictureAttributes } from '../../utils/late-attributes/late-attributes.utils';
 import { declareExpression, toArrayLiteral, toObjectLiteral, toRoleName } from '../../utils/module-code/module-code.utils';
 import { isTrustedAttribute } from '../../utils/trusted-attributes/trusted-attributes.utils';
-import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes } from '../../utils/styling/styling.utils';
+import { STYLING_SHIFT, describeStyling, getDirectiveOrder, orderDirectives, splitStylingAttributes, toTokensText } from '../../utils/styling/styling.utils';
 import { readScopeReference } from '../../utils/scope-reference/scope-reference.utils';
 import { getTextSeparators, readsContentAsText } from '../../utils/text-separators/text-separators.utils';
 import { declareTextBinding } from '../generate-text-and-interpolation/generate-text-and-interpolation.state';
@@ -674,22 +674,26 @@ async function mapBindings({ attributes, classBindings, styleBindings, partBindi
 }
 
 /**
- * Moves the static `class` or `part` of a native element into its static attributes, written as the template writes it,
- * as the server writes it, when no other source writes it and it binds no key: the runtime then sets the attribute,
- * with no styling descriptor.
+ * Moves the static `class` or `part` of a native element into its static attributes, written as the server writes it (see
+ * `toTokensText`), when no other source writes it and it binds no key: the runtime then sets the attribute, with no
+ * styling descriptor. One without names is left out.
  *
  * @param statics - The static attributes of the element, `undefined` when it has none (see {@link mapAttributes}).
  * @param liftable - Whether no other source of the template writes the attribute.
  * @param attribute - The attribute holding the string, if any.
  * @param keys - The keys bound one by one.
- * @returns Whether the attribute was moved.
+ * @returns Whether the attribute was moved, or left out.
  */
 function liftStyling(statics: string[] | undefined, liftable: number, attribute: AttributeNode | undefined, keys: readonly unknown[]): boolean {
   if (!statics || !liftable || typeof attribute?.value !== 'string' || keys.length) {
     return false;
   }
 
-  statics.push(toStringLiteral(attribute.name), toStringLiteral(attribute.value));
+  const text = toTokensText(attribute.value);
+  if (text) {
+    statics.push(toStringLiteral(attribute.name), toStringLiteral(text));
+  }
+
   return true;
 }
 

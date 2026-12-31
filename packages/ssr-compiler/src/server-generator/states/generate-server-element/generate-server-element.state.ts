@@ -1,4 +1,4 @@
-import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveCaseValues, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toUrlCheckCall, type AttributeNode, type ClassBindingNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
+import { appendBlockPosition, appendUrlCheck, ASTNodeType, declareExpression, describeStyling, GeneratorContext, getChildrenNamespace, getDirectiveOrder, getElementIdentifier, getElementNamespace, getElementSelector, getUrlCheck, isCustomElementSelector, isStructuralElement, mapContentTemplates, orderDirectives, readScopeReference, resolveCaseValues, resolveExpression, splitScopedSelector, splitStylingAttributes, toArrayLiteral, toObjectLiteral, toRoleName, toStringLiteral, toTokensText, toUrlCheckCall, type AttributeNode, type ClassBindingNode, type ComponentMetadata, type ConditionalBindingBranchNode, type ConditionalBindingNode, type DescriptorOwner, type DirectiveNode, type ElementNode, type StructuralDirectiveNode } from '@xaendar/compiler';
 import { dropsLeadingNewline, escapeAttribute, isVoidElement, splitClasses } from '@xaendar/internals';
 import type { Function } from '@xaendar/types';
 import { SUBMIT_ATTRIBUTE } from '../../../costants/ssr-markers.constants';
@@ -200,7 +200,11 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
       const { attribute, value } = rest[i];
       const name = attribute ?? rest[i].name;
       if (typeof value === 'string') {
-        pieces.push({ html: ` ${name}="${escapeAttribute(value)}"` });
+        // The names of a static class or part are written as the browser writes them, no name leaving the attribute out
+        const text = rest[i].name === 'class' || rest[i].name === 'part' ? toTokensText(value) : value;
+        if (text !== undefined) {
+          pieces.push({ html: ` ${name}="${escapeAttribute(text)}"` });
+        }
       } else {
         // A URL is checked as on the client, which adopts the attribute as it is
         const check = getUrlCheck(tagName, name, value);

@@ -796,7 +796,7 @@ describe('generateElement', () => {
       '  attributes: [',
       '    {',
       '      name: \'part\',',
-      '      text: \'tab  item\',',
+      '      text: \'tab item\',',
       '      statics: [\'tab\', true, \'item\', true],',
       '      keys: [\'selected\'],',
       '      values: [button0$part_selected],',
