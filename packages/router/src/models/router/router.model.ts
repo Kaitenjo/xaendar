@@ -957,6 +957,13 @@ export class Router {
    */
   protected _leaving = false;
   /**
+   * Whether that navigation ended one that made the current entry, whose page is never shown: what the browser loads may
+   * be a file, the document staying, which nothing tells.
+   *
+   * @internal
+   */
+  protected _abandoned = false;
+  /**
    * Tells the first URL, superseded, that a navigation is over (see `_waitForNext`).
    *
    * @internal
@@ -1636,12 +1643,17 @@ export class Router {
 
     if (leaving) {
       if (!loading && this._overtaken()) {
+        const ended = this._navigating.get()!;
+        // the entry of a move in the history is the one of another page, to keep
+        this._abandoned = ended.navigationType !== 'traverse';
         // aborted by the browser, whatever its lazy routes still wait for
-        this._end(this._navigating.get()!);
+        this._end(ended);
       }
 
       return;
     }
+
+    this._abandoned = false;
 
     const { info, navigationType } = event;
     if (this._resume(event, url)) {
@@ -1770,18 +1782,47 @@ export class Router {
   /**
    * Takes the URL back to the one of the page shown when the address bar shows another: the browser changes it when a
    * navigation is intercepted, before its lazy routes load and, for a move in the history, before its guards answer. In
-   * the next task, once the navigation showing nothing is over, unless another one began meanwhile or the browser is
-   * leaving the application.
+   * the next task, once the navigation showing nothing is over, unless another one began meanwhile. While the browser is
+   * leaving the application, a move in the history would stop it: the entry the navigation made takes the URL instead,
+   * the one of a move in the history being left as it is.
    *
    * @param pending - The navigation in progress that keeps the page shown, as `refresh()` does, `null` for none.
    * @internal
    */
   protected _realign(pending: PendingNavigation | null = null): void {
     void nextTask().then(() => {
-      if ((this._navigating.get() ?? pending) === pending && !this._leaving && this._isAstray()) {
+      if ((this._navigating.get() ?? pending) !== pending || !this._isAstray()) {
+        return;
+      }
+
+      if (!this._leaving) {
         void this._revert();
+      } else if (this._abandoned) {
+        const { href, data } = this._state.get();
+        this._entry = this._navigation!.currentEntry!.key;
+        this._replaceUrl(href, data);
       }
     });
+  }
+
+  /**
+   * Replaces the URL of the current entry, its `navigate` event left alone: it stops no document loading, as `navigate`
+   * would in WebKit.
+   *
+   * @param href - The URL.
+   * @param state - The data of the entry, `undefined` for none.
+   * @internal
+   */
+  protected _replaceUrl(href: string, state: unknown): void {
+    const loading = this._loading;
+    this._loading = true;
+    history.replaceState(null, '', href);
+    this._loading = loading;
+    this._untracked?.moves.push(['replace', href]);
+    if (state !== undefined && !this._untracked) {
+      // WebKit throws for `undefined`
+      this._navigation!.updateCurrentEntry({ state });
+    }
   }
 
   /**

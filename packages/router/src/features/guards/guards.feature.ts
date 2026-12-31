@@ -252,7 +252,7 @@ export function guarded(Base: typeof Router): typeof Router {
 
         if (this._leaving) {
           // `navigate` would stop, in WebKit, the loading of the document the visitor asked for
-          this._replaceUrl(navigation, href, result.data);
+          this._replaceUrl(href, result.data);
         } else {
           await finishedOf(navigation.navigate(href, { state: result.data, history: 'replace', info: new Passed(result) }), navigation).catch((error: unknown) => {
             // cancelled by a click leaving the document where it is too, its page is shown all the same
@@ -281,24 +281,6 @@ export function guarded(Base: typeof Router): typeof Router {
       if (this._isUnshown()) {
         const pending = this._begin(url, 'initial');
         await this._first(navigation, url, data).finally(() => this._end(pending));
-      }
-    }
-
-    /**
-     * Replaces the URL of the current entry, its `navigate` event left alone.
-     *
-     * @param navigation - The Navigation API of the document.
-     * @param href - The URL.
-     * @param state - The data of the entry, `undefined` for none.
-     */
-    private _replaceUrl(navigation: Navigation, href: string, state: unknown): void {
-      const loading = this._loading;
-      this._loading = true;
-      history.replaceState(null, '', href);
-      this._loading = loading;
-      if (state !== undefined) {
-        // WebKit throws for `undefined`
-        navigation.updateCurrentEntry({ state });
       }
     }
 

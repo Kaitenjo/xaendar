@@ -659,6 +659,28 @@ describe('Router guards', () => {
   });
 
   describe('moves in the history', () => {
+    it('leaves its entry, the one of another page, to a move ended by a link the browser loads, maybe a file', async () => {
+      const answer = deferred<GuardResult>();
+      let answered: GuardResult | Promise<GuardResult> = true;
+      const router = await start([{ path: '', component: HomePage, canActivate: [() => answered] }, { path: 'login', component: UserPage }]);
+      await router.navigate('/login');
+      answered = answer.promise;
+      navigation.traverse(0).finished?.catch(() => undefined);
+      await flush();
+      const kept = [...navigation.history];
+      const replaced = vi.spyOn(history, 'replaceState');
+      navigation.dispatch(`${ORIGIN}/report.pdf`, { navigationType: 'push', canIntercept: false });
+      // a file adds no entry
+      navigation.history.splice(0, Infinity, ...kept);
+      navigation.index = 0;
+      answer.resolve(true);
+      await flush();
+      await flush();
+      expect(router.path()).toBe('/login');
+      expect(replaced).not.toHaveBeenCalled();
+      expect(navigation.history.map(({ url }) => url)).toEqual([`${ORIGIN}/`, `${ORIGIN}/login`]);
+    });
+
     /**
      * Starts a router whose second entry is guarded.
      *

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { Route } from '../../types/route.type';
@@ -630,6 +630,45 @@ describe('Router', () => {
         await flush();
         expect(traversals).not.toHaveBeenCalled();
         expect(router.path()).toBe('/users/1');
+      });
+
+      describe('and which a link the browser loads ends, maybe a file leaving the document where it is', () => {
+        /**
+         * Follows links to files, which add no entry.
+         */
+        const download = (times = 1): void => {
+          for (let i = 0; i < times; i++) {
+            const { index } = navigation;
+            const kept = [...navigation.history];
+            navigation.dispatch(`${ORIGIN}/report.pdf`, { navigationType: 'push', canIntercept: false });
+            navigation.history.splice(0, Infinity, ...kept);
+            navigation.index = index;
+          }
+        };
+
+        beforeEach(() => {
+          // as a browser, which tells the Navigation API about the entry replaced
+          vi.spyOn(history, 'replaceState').mockImplementation((_state, _title, url) => void navigation.dispatch(String(url), { navigationType: 'replace' }));
+        });
+
+        it.each([1, 2])('gives its entry the URL and the data of the page shown, without a move that would stop a document (%i links)', async times => {
+          const router = await start('/users/1', LAZY);
+          await router.navigate('/users/2', { data: { from: 'list' } });
+          const outcome = router.navigate('/slow', { data: 'slow' });
+          const moves = [vi.spyOn(navigation, 'traverseTo'), vi.spyOn(navigation, 'navigate')];
+          download(times);
+          loaded();
+          expect(await outcome).toBe('cancelled');
+          await flush();
+          await flush();
+          expect(entries()).toEqual(['/users/1', '/users/2', '> /users/2']);
+          expect(navigation.currentEntry.getState()).toEqual({ from: 'list' });
+          expect(moves.flatMap(move => move.mock.calls)).toEqual([]);
+          expect(router.data()).toEqual({ from: 'list' });
+          // the navigations after it are the router's
+          expect(await router.navigate('/users/3')).toBe('done');
+          expect(entries()).toEqual(['/users/1', '/users/2', '/users/2', '> /users/3']);
+        });
       });
 
       it.each([

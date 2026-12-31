@@ -13,6 +13,7 @@ import type { RouterFeature } from '../../types/router-feature.type';
 import { back, canGoBack } from '../../utils/history/history.utils';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { queryParam } from '../../utils/query-param/query-param.utils';
+import { trailOf } from '../../utils/trail/trail.utils';
 import { Router } from './router.model';
 
 const ORIGIN = location.origin;
@@ -171,6 +172,24 @@ describe('Router in a private window of Safari 26', () => {
     await flush();
     expect(await router.navigate('/a')).toBe('done');
     expect(await Promise.race([report, flush().then(() => 'pending')])).toBe('pending');
+  });
+
+  it('gives the URL of the page shown to the entry of a lazy one a file stops, its history followed', async () => {
+    vi.spyOn(history, 'replaceState').mockImplementation((_state, _title, url) => void navigation.dispatch(String(url), { navigationType: 'replace' }));
+    const router = await start(ROUTES, '/', withServerPaths('report'));
+    await router.navigate('/a', { data: 'a' });
+    const lazy = router.navigate('/lazy');
+    await Promise.resolve();
+    const { index } = navigation;
+    const kept = [...navigation.history];
+    navigation.dispatch(`${ORIGIN}/report`, { navigationType: 'push' });
+    navigation.history.splice(0, Infinity, ...kept);
+    navigation.index = index;
+    show(`${ORIGIN}/lazy`);
+    expect(await lazy).toBe('cancelled');
+    await flush();
+    expect(entries()).toEqual(['/', '/a', '> /a']);
+    expect(trailOf(navigation as unknown as Navigation, router['_untracked']).urls).toEqual(['/', '/a', '/a'].map(path => ORIGIN + path));
   });
 
   it('ends the navigations its guards let go, refuse or redirect', async () => {
