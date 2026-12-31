@@ -15,8 +15,8 @@ import { untracked } from '../untracked';
  * previous one of the next call.
  *
  * An error of a cleanup is reported in a microtask, the other cleanups and the callback called all the same; one of the
- * callback leaves the watch following its source, but for the first call of `immediate`: `watch` throws it, its cleanups
- * called.
+ * callback, or of the source read again after it, leaves the watch following its source, but for the first call of
+ * `immediate`: `watch` throws it, its cleanups called.
  *
  * @example
  * ```ts
@@ -78,43 +78,42 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
     clean();
   };
   const run = (): void => {
-    const value = read();
-    const called = untracked(() => {
-      if (started ? equals(previous, value) : !options?.immediate) {
-        // The first value only starts the watch
-        previous = started ? previous : value;
-        started = true;
-        return false;
-      }
-
-      const old = previous;
-      const first = !started;
-      started = true;
-      previous = value;
-      const current = clean();
-      // Stopped by a cleanup
-      if (!started) {
-        return false;
-      }
-
-      try {
-        // Given once the run is over, by a callback that awaited: called at once
-        callback(value, old, cleanup => current === cleanups ? current.push(cleanup) : cleanup());
-      } catch (error) {
-        // The effect is torn down by an error of its first run, nothing given to stop it with
-        if (first) {
-          reset();
+    const first = !started;
+    try {
+      const value = read();
+      const called = untracked(() => {
+        if (started ? equals(previous, value) : !options?.immediate) {
+          // The first value only starts the watch
+          previous = started ? previous : value;
+          started = true;
+          return false;
         }
 
-        throw error;
+        const old = previous;
+        started = true;
+        previous = value;
+        const current = clean();
+        // Stopped by a cleanup
+        if (!started) {
+          return false;
+        }
+
+        // Given once the run is over, by a callback that awaited: called at once
+        callback(value, old, cleanup => current === cleanups ? current.push(cleanup) : cleanup());
+        return true;
+      });
+      // The value the callback left, when it wrote the source: compared with the one it was called with, the same one set
+      // again would be no change. Tracked, as the source may read other signals now. A watch its callback stopped has none
+      if (called && started) {
+        previous = read();
+      }
+    } catch (error) {
+      // The effect is torn down by an error of its first run, nothing given to stop it with
+      if (first) {
+        untracked(reset);
       }
 
-      return true;
-    });
-    // The value the callback left, when it wrote the source: compared with the one it was called with, the same one set
-    // again would be no change. Tracked, as the source may read other signals now. A watch its callback stopped has none
-    if (called && started) {
-      previous = read();
+      throw error;
     }
   };
   const hooks = { onCleanup: reset };

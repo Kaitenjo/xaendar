@@ -218,6 +218,23 @@ describe('watch', () => {
     expect(cleanup).toHaveBeenCalledTimes(3);
   });
 
+  it('calls the cleanups given by a first call that leaves the source throwing', () => {
+    const id = signal(1);
+    const cleanup = vi.fn();
+    const source = (): number => {
+      if (id() === 2) {
+        throw new Error('no 2');
+      }
+
+      return id();
+    };
+    expect(() => watch(source, (_value, _previous, onCleanup) => {
+      onCleanup(cleanup);
+      id.set(2);
+    }, { immediate: true })).toThrow('no 2');
+    expect(cleanup).toHaveBeenCalledOnce();
+  });
+
   it('runs as an effect of its owner, anew when the owner starts it again', async () => {
     const id = signal(1);
     const callback = vi.fn();
