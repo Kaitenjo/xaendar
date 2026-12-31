@@ -72,12 +72,13 @@ class Card {
       expect(await formOf(`'${name}'`)).toBe('_HostStyling');
     }
 
-    for (const argument of ['\'style\'', 'NAME', '`role`', '']) {
+    expect(await formOf('\'style\'')).toBe('_HostStyle');
+    for (const argument of ['NAME', '`role`', '']) {
       expect(await formOf(argument)).toBe('HostAttribute');
     }
 
     expect(await link('import { HostAttribute } from \'@xaendar/core\';\nuse(HostAttribute);')).toContain('use(HostAttribute)');
-    for (const form of ['_HostAttribute', '_HostStyling', '_HostUrlAttribute']) {
+    for (const form of ['_HostAttribute', '_HostStyle', '_HostStyling', '_HostUrlAttribute']) {
       expect(core[form]).toBeTypeOf('function');
     }
   });

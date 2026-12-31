@@ -6,7 +6,7 @@ import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { checkHostUrl } from '../../utils/url-check/url-check.util';
-import { _HostAttribute, _HostStyling, _HostUrlAttribute, HostAttribute } from './host-attribute.decorator';
+import { _HostAttribute, _HostStyle, _HostStyling, _HostUrlAttribute, HostAttribute } from './host-attribute.decorator';
 
 // `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
 const devMode = vi.hoisted(() => ({ value: true }));
@@ -42,6 +42,7 @@ describe('HostAttribute decorator', () => {
       expect(bindingOf(name, _HostStyling)).toEqual({ ...bindingOf(name, HostAttribute), read: expect.any(Function) });
     }
 
+    expect(bindingOf('style', _HostStyle as typeof HostAttribute)).toEqual({ name: '', kind: 'style', parse: parseStyleDeclarations, member: 'value', read: expect.any(Function) });
     expect(() => _HostAttribute('onclick')).toThrow('@HostAttribute(\'onclick\')');
   });
 

@@ -114,7 +114,7 @@ export function HostAttribute<const Name extends string>(name: Name): HostAttrib
  * N.B. Deliberate, for the size of the bundles: `HostAttribute` links everything a name may bind, the merge of the
  * styling, the parser of CSS and the checks of the URLs included. The CLI, compiling a decorator given a literal name,
  * writes in place of it the function holding only what the name needs (`linkDecoratorForms`): this one,
- * {@link _HostUrlAttribute} or {@link _HostStyling}. Do not call one of them from another decorator with a name it does
+ * {@link _HostUrlAttribute}, {@link _HostStyling} or {@link _HostStyle}. Do not call one of them from another decorator with a name it does
  * not check: this one writes a URL as it is.
  *
  * @param name - The name of the attribute.
@@ -148,6 +148,16 @@ export function _HostUrlAttribute<const Name extends string>(name: Name): HostAt
  */
 export function _HostStyling<const Name extends string>(name: Name): HostAttributeDecorator<HostAttributeValue<Name>> {
   return decorateStyling(name);
+}
+
+/**
+ * `@HostAttribute` for the string of `style`, with its parser, by itself (see {@link _HostAttribute}).
+ *
+ * @param name - The name, as given to `@HostAttribute`.
+ * @returns The decorator.
+ */
+export function _HostStyle(name: 'style'): HostAttributeDecorator<HostAttributeValue<'style'>> {
+  return decorateStyling(name, parseStyleDeclarations);
 }
 
 /**

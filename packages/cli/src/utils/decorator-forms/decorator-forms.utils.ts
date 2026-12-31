@@ -119,19 +119,19 @@ function findQueryForm(reference: NodePath): DecoratorForm | undefined {
  * Tells the form of `HostAttribute` a reference to it uses, by the name it is given.
  *
  * @param reference - The reference.
- * @returns The form, `undefined` when it uses `HostAttribute` in any other way, with a name that is no literal, or with
- *   `style`, whose declarations only the whole one parses.
+ * @returns The form, `undefined` when it uses `HostAttribute` in any other way, or with a name that is no literal.
  */
 function findHostAttributeForm(reference: NodePath): DecoratorForm | undefined {
   const { node, parent } = reference;
   const argument = parent.type === 'CallExpression' && parent.callee === node ? parent.arguments[0] : undefined;
-  if (argument?.type !== 'StringLiteral' || argument.value === 'style') {
+  if (argument?.type !== 'StringLiteral') {
     return undefined;
   }
 
   const { value } = argument;
   if (STYLING_NAME.test(value)) {
-    return { name: '_HostStyling', path: reference };
+    // The string of `style` needs the parser of its declarations
+    return { name: value === 'style' ? '_HostStyle' : '_HostStyling', path: reference };
   }
 
   return { name: URL_ATTRIBUTE.test(value) ? '_HostUrlAttribute' : '_HostAttribute', path: reference };

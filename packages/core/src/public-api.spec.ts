@@ -226,6 +226,7 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports.concat('_HostAttribute')), names)).toEqual([]);
     expect(found(await bundle(exports.concat('_HostUrlAttribute')), names)).toEqual(urls);
     expect(found(await bundle(exports.concat('_HostStyling')), names)).toEqual(styling);
+    expect(found(await bundle(exports.concat('_HostStyle')), names)).toEqual(styling.concat('parseStyleDeclarations'));
     expect(found(await bundle(exports.concat('HostAttribute')), names)).toEqual(names);
   });
 
