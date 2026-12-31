@@ -126,9 +126,9 @@ function createTestPlugin(ssr: boolean, workspace: boolean): Plugin {
     },
     configureServer(server) {
       /*
-        The errors the plugins send to the browser, the type errors of the project among them, are printed in the
-        terminal too: in browser mode the overlay of Vite showing them would cover the page of the specs, and take
-        the clicks of userEvent and of the locators until they time out
+        The errors sent to the browser, the ones of a module that does not compile, are printed in the terminal too: in
+        browser mode the overlay of Vite showing them would cover the page of the specs, and take the clicks of
+        userEvent and of the locators until they time out
       */
       const { hot } = server.environments.client;
       const send = hot.send.bind(hot) as (...args: unknown[]) => void;

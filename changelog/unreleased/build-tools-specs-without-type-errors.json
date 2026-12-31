@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["build-tools"],
+  "en": "`xd test` no longer prints the type errors of the components in some runs and not in others, depending on how long the specs last: Vitest checks no types, and `xd build`, `xd start` and the editor tell them. A template that does not compile is printed at every run, as before.",
+  "it": "`xd test` non mostra più gli errori di tipo dei componenti in certe esecuzioni e in altre no, a seconda di quanto durano i test: Vitest non controlla i tipi, e li dicono `xd build`, `xd start` e l'editor. Un template che non compila viene mostrato a ogni esecuzione, come prima."
+}

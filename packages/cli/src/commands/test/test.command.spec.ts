@@ -307,7 +307,7 @@ describe('testCommand()', () => {
     const server = { environments: { client: { hot: { send } } } };
     plugin.configureServer(server);
 
-    server.environments.client.hot.send({ type: 'error', err: { message: 'Type check failed', stack: '' } });
+    server.environments.client.hot.send({ type: 'error', err: { message: 'Transform failed', stack: '' } });
     server.environments.client.hot.send({ type: 'full-reload' });
     server.environments.client.hot.send('xaendar:event', { id: 1 });
 

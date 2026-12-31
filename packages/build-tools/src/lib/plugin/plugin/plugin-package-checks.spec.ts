@@ -217,6 +217,8 @@ describe('the dev server of the same project', () => {
   }, TIMEOUT);
 
   it('logs what the package rejects in a template once it is checked, and serves the component', async () => {
+    // The plugin type-checks nothing for the specs of Vitest, which it would take this server for
+    vi.stubEnv('VITEST', '');
     write({ 'src/app.xd.component.html': template('/nowhere') });
     const { environments: { client } } = await start();
 

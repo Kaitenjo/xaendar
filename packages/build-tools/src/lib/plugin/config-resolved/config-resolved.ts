@@ -25,7 +25,7 @@ const toldUnlisted = new Set<string>();
  *
  * In a build holding every locale whose URLs tell the one of a page, it gives each its path below the resolved `base`.
  *
- * @param state - The shared plugin state, whose `isBuild`, `minifyStyles`, `modulePreload` and `specServerRender` flags are set,
+ * @param state - The shared plugin state, whose `isBuild`, `minifyStyles`, `modulePreload` and `specs` flags are set,
  *   with the compiler extensions loaded.
  * @returns The `configResolved` hook handler.
  * @throws When such a build has a relative `base` (see `toLocaleBases`).
@@ -38,7 +38,7 @@ export function createConfigResolvedHook(state: XaendarPluginState): NonNullable
     state.base = config.base;
     state.minifyStyles = state.isBuild && config.build.cssMinify !== false;
     state.modulePreload = state.isBuild && !state.library && config.build.modulePreload !== false;
-    state.specServerRender = !state.isBuild && !!process.env.VITEST;
+    state.specs = !state.isBuild && !!process.env.VITEST;
     const unlisted = describeUnlistedExtensions(state.extensions?.unlisted ?? []);
     if (unlisted && !toldUnlisted.has(unlisted)) {
       toldUnlisted.add(unlisted);

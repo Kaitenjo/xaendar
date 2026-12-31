@@ -84,11 +84,11 @@ describe('createConfigResolvedHook()', () => {
 
   it('registers the render of the server in the browser of the specs of Vitest only, which serves them, never in a build', () => {
     vi.stubEnv('VITEST', 'true');
-    expect(resolveState('serve', 'lightningcss').specServerRender).toBe(true);
+    expect(resolveState('serve', 'lightningcss').specs).toBe(true);
     // A spec building a library builds it as anywhere else
-    expect(resolveState('build', 'lightningcss').specServerRender).toBe(false);
+    expect(resolveState('build', 'lightningcss').specs).toBe(false);
 
     vi.stubEnv('VITEST', '');
-    expect(resolveState('serve', 'lightningcss').specServerRender).toBe(false);
+    expect(resolveState('serve', 'lightningcss').specs).toBe(false);
   });
 });

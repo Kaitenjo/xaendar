@@ -74,7 +74,8 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
  * templates (see `TypeCheckQueue`): a file with type errors is served too, and its errors reach the terminal and the
  * overlay of Vite a moment later. Every module served, of any kind, postpones the checks queued. In a build, the whole
  * program is checked by the `buildEnd` hook, and so are the templates, all together, outside of the watch mode, which
- * checks each template as it is served.
+ * checks each template as it is served. Nothing is type-checked for the specs of Vitest (see `XaendarPluginState['specs']`):
+ * a template that does not compile is told there too.
  *
  * The strategy of the environment (see `XaendarPluginState['strategies']`) gives the registration and whether anything
  * is type-checked: for the rendering on the server, a component registers its modules compiled for the server via
@@ -117,7 +118,8 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
 
     const strategy = state.strategies[this.environment.config.consumer];
     // The dev server serves the file at once, its type-check reporting the errors a moment later (see TypeCheckQueue)
-    if (!state.isBuild && strategy.typeCheck && TS_FILE_RE.test(componentPath)) {
+    const checksLater = !state.isBuild && !state.specs && strategy.typeCheck;
+    if (checksLater && TS_FILE_RE.test(componentPath)) {
       (state.typeCheckQueue ??= new TypeCheckQueue(state)).queueFile(componentPath);
     }
 
@@ -126,7 +128,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
     }
 
     // The environment type-checking shows the errors: the server compiles the same files, once a page is rendered again
-    const queue = !state.isBuild && strategy.typeCheck ? state.typeCheckQueue : undefined;
+    const queue = checksLater ? state.typeCheckQueue : undefined;
     queue?.clearFailure(componentPath);
 
     /**
@@ -230,7 +232,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       Under Vitest the browser registers the render of the server too, on the same class, imported under another name
       from the modules compiled for the server: a spec renders the component into HTML, then hydrates that HTML
     */
-    const serverRegistration: RenderRegistration | undefined = state.specServerRender && ssr && !strategy.server && state.strategies.server.server
+    const serverRegistration: RenderRegistration | undefined = state.specs && ssr && !strategy.server && state.strategies.server.server
       ? { ...state.strategies.server.registration, renderName: 'serverRender' }
       : undefined;
     for (const [className, metadata] of metadatas.entries()) {
@@ -368,8 +370,8 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
         return fail();
       }
 
-      // The environment of the server leaves the type-check to the one of the browser, which checks the same component
-      if (!typecheckBody) {
+      // The environment of the server leaves the type-check to the one of the browser, which checks the same component, and no spec has any
+      if (!typecheckBody || state.specs) {
         continue;
       }
 
