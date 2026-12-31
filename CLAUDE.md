@@ -2,7 +2,7 @@
 
 Xaendar builds Web Components from a template language extending HTML5. No virtual DOM, no re-renders: the compiler turns each template into code creating its DOM nodes, and each binding (element, attribute, text) becomes an effect on the signals it reads at runtime. Template variables (`@for` item, `$index`, `@let`, `<template>` parameters) are plain values, not signals: when a scope's variables change, only the bindings the compiler found reading them rerun; a binding reading no signal is no effect at all.
 
-This monorepo holds the `@xaendar/*` packages, and `create-xaendar`, which `npm create xaendar` runs. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/cli/project`, `@xaendar/cli/xd`, `@xaendar/common/node`, `@xaendar/compiler/extension`, `@xaendar/compiler/testing`, `@xaendar/core/apply-decorators`, `@xaendar/core/devtools`, `@xaendar/core/polyfills`, `@xaendar/core/testing`, `@xaendar/di/devtools`, `@xaendar/directives/sanitizer`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/pwa/vite`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
+This monorepo holds the `@xaendar/*` packages, and `create-xaendar`, which `npm create xaendar` runs. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/cli/project`, `@xaendar/cli/xd`, `@xaendar/common/node`, `@xaendar/compiler/extension`, `@xaendar/compiler/extension/define`, `@xaendar/compiler/testing`, `@xaendar/core/apply-decorators`, `@xaendar/core/devtools`, `@xaendar/core/polyfills`, `@xaendar/core/testing`, `@xaendar/di/devtools`, `@xaendar/directives/sanitizer`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/pwa/vite`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
 
 ## Roadmap
 
@@ -60,7 +60,7 @@ The owner reviews every change before it reaches `main` and decides each step, i
 | `types` | browser | — | shared TS utility types |
 | `common` | browser; entry `@xaendar/common/node` for Node | — | utilities for packages and applications (`Stack`, `SmallSet`, object, array, case and string helpers, `toSameOriginPath`); its entry for Node, the server of an application rendered on the server (`createRequestHandler`, `startServer`, `getBasePath`) |
 | `internals` | browser | — | logic several packages apply alike (styling and HTML rules, key events, models, custom element names, host directive checks); not a public API |
-| `signals` | browser | common, types | TC39 Signals polyfill (`loadSignals()`) |
+| `signals` | browser | types; common for development (its functions are compiled in) | TC39 Signals polyfill (`loadSignals()`) |
 | `reactivity` | browser | signals, types | `signal`, `computed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled` and the signals of events, observables and streams (`from…`): the TC39 signals read by calling them, with the components and without |
 | `core` | browser | common, internals, signals, types; exact peer reactivity | components, directives, decorators, template runtime |
 | `di` | browser | types | dependency injection for any web component: `DIToken`, `@Provide`, `@Inject`, `inject()`, values looked up the tree through the shadow roots |
