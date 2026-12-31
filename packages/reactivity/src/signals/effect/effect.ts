@@ -21,17 +21,19 @@ import type { EffectOptions } from '../types/effect-options.type';
  *
  * @example
  * ```ts
- * const count = new State(0);
+ * const count = signal(0);
  *
  * const stop = effect(() => {
- *   console.log('count is', count.get());
+ *   console.log('count is', count());
  * });
  * // logs: "count is 0"
  *
- * count.set(1); // logs: "count is 1"
- * count.set(2); // logs: "count is 2"
+ * count.set(1);
+ * count.set(2);
+ * await Promise.resolve();
+ * // logs: "count is 2", the two writes giving one run, in a microtask
  *
- * stop();       // no more logs
+ * stop();       // no more logs, the one of a run still queued included
  * count.set(3); // silent
  * ```
  *
