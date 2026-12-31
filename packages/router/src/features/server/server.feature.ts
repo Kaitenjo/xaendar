@@ -6,10 +6,11 @@ import type { ServerPage } from '../../types/server-page.type';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
 
 /**
- * The headers telling a cache whether to keep a page, lowercased: `Cache-Control`, and the ones a CDN reads in its place
- * (`CDN-Cache-Control` and the ones with the name of a vendor, RFC 9213, and `Surrogate-Control`).
+ * The headers telling a cache whether to keep a page, lowercased: `Cache-Control`, and the ones read in its place, by a CDN
+ * (`CDN-Cache-Control` and the ones with the name of a vendor, RFC 9213, `Surrogate-Control`, the `Edge-Control` of
+ * Akamai) or by nginx (`X-Accel-Expires`).
  */
-const CACHE_HEADER = /^(?:.+-)?cache-control$|^surrogate-control$/;
+const CACHE_HEADER = /^(?:(?:.+-)?cache-control|surrogate-control|edge-control|x-accel-expires)$/;
 
 /**
  * Extends the router with the rendering of the page of a request on the server: applied by `provideRouter` wherever the

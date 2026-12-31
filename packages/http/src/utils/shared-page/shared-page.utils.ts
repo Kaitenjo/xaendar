@@ -2,10 +2,11 @@ import type { ServerPage } from '../../types/server-page.type';
 import { DEV } from '../build-flags/build-flags.utils';
 
 /**
- * The headers telling a cache whether to keep a page: `Cache-Control`, and the ones a CDN reads in its place
- * (`CDN-Cache-Control` and the ones with the name of a vendor, RFC 9213, and `Surrogate-Control`).
+ * The headers telling a cache whether to keep a page: `Cache-Control`, and the ones read in its place, by a CDN
+ * (`CDN-Cache-Control` and the ones with the name of a vendor, RFC 9213, `Surrogate-Control`, the `Edge-Control` of
+ * Akamai) or by nginx (`X-Accel-Expires`).
  */
-const CACHE_HEADER = /^(?:.+-)?cache-control$|^surrogate-control$/i;
+const CACHE_HEADER = /^(?:(?:.+-)?cache-control|surrogate-control|edge-control|x-accel-expires)$/i;
 
 /**
  * Tells whether other visitors may receive a page than the one it is rendered for: it answers no request (`xd
@@ -52,14 +53,14 @@ export function keepForVisitor(page: ServerPage, url: string, remedy = 'credenti
 }
 
 /**
- * Tells whether a `Cache-Control` keeps a response for one visitor. `private="Set-Cookie"`, which keeps that header
- * alone, does not.
+ * Tells whether a header for the caches keeps a response for one visitor. `private="Set-Cookie"`, which keeps that
+ * header alone, does not.
  *
- * @param cacheControl - The value of the header.
- * @returns `true` for `private` and `no-store`.
+ * @param value - The value of the header.
+ * @returns `true` for `private`, `no-store` and the `0` of `X-Accel-Expires`, whose value is a time.
  */
-export function isPrivate(cacheControl: string): boolean {
-  return /(?:^|,)\s*(?:private|no-store)\s*(?:,|$)/i.test(cacheControl);
+export function isPrivate(value: string): boolean {
+  return /(?:^|,)\s*(?:private|no-store|0)\s*(?:,|$)/i.test(value);
 }
 
 /**

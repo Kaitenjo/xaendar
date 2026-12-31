@@ -23,13 +23,17 @@ afterEach(() => {
 describe('isShared()', () => {
   it('reads the header of every cache, a CDN having its own', () => {
     expect(isShared({ base: '/', signal: undefined })).toBe(true);
-    const kept: ServerPage['headers'][] = [undefined, {}, { 'x-robots-tag': 'all' }, { 'Cache-Control': 'private' }, { 'cache-control': 'max-age=0, no-store' }, { 'CDN-Cache-Control': 'no-store', 'surrogate-control': 'no-store' }];
+    const kept: ServerPage['headers'][] = [undefined, {}, { 'x-robots-tag': 'all' }, { 'Cache-Control': 'private' }, { 'cache-control': 'max-age=0, no-store' }, { 'CDN-Cache-Control': 'no-store', 'surrogate-control': 'no-store', 'X-Accel-Expires': '0' }];
     for (const headers of kept) {
       expect(isShared(pageOf(headers)), JSON.stringify(headers)).toBe(false);
     }
 
-    for (const name of ['Cache-Control', 'CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control', 'vercel-cdn-cache-control', 'Surrogate-Control']) {
+    for (const name of ['Cache-Control', 'CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control', 'vercel-cdn-cache-control', 'Surrogate-Control', 'Edge-Control']) {
       expect(isShared(pageOf({ ...name !== 'Cache-Control' && { 'Cache-Control': 'private, no-cache' }, [name]: 'max-age=600' })), name).toBe(true);
+    }
+
+    for (const time of ['600', '@1893456000']) {
+      expect(isShared(pageOf({ 'Cache-Control': 'private, no-cache', 'X-Accel-Expires': time })), time).toBe(true);
     }
   });
 });
@@ -40,7 +44,7 @@ describe('keepForVisitor()', () => {
     const page = pageOf();
     keepForVisitor(page, 'https://shop.example/api/me');
     keepForVisitor(page, 'https://shop.example/api/orders');
-    page.headers = { Vary: 'Cookie', 'cache-control': 'private', 'cdn-cache-control': 'max-age=600', 'set-cookie': ['a=1', 'b=2'] };
+    page.headers = { Vary: 'Cookie', 'cache-control': 'private', 'cdn-cache-control': 'max-age=600', 'x-accel-expires': '600', 'set-cookie': ['a=1', 'b=2'] };
     expect(isShared(page)).toBe(false);
     page.beforeSend!();
     expect(page.headers).toEqual({ Vary: 'Cookie', 'cache-control': 'no-store', 'set-cookie': ['a=1', 'b=2'] });
