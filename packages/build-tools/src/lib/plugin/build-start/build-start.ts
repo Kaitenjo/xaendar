@@ -1,4 +1,5 @@
 import { cacheDeclarationFiles } from '@xaendar/compiler';
+import { escapeControls } from '@xaendar/internals';
 import { cacheRealFiles } from '@xaendar/language-core';
 import type { HookHandler, Plugin } from 'vite';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -37,7 +38,7 @@ export function createBuildStartHook(state: XaendarPluginState): NonNullable<Hoo
     const conflicts = state.packageLibraries ? registerPackageLibraries(state.packageLibraries) : undefined;
     if (conflicts?.length) {
       for (let i = 0; i < conflicts.length; i++) {
-        this.warn(conflicts[i]);
+        this.warn(escapeControls(conflicts[i]));
       }
     }
 

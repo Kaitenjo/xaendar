@@ -48,6 +48,17 @@ describe('handleCommandFailure()', () => {
     exit.mockRestore();
   });
 
+  it('takes the colors off the message and writes as escapes the control characters left, which the terminal would run', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+
+    handleCommandFailure(Object.assign(new Error('\u001b[31mevil-ui 1.0.0\u001b[39m\r\b was compiled\n\tby Xaendar'), { plugin: 'xaendar', hook: 'config' }));
+
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  [plugin xaendar] evil-ui 1.0.0\\u000d\\u0008 was compiled\n\tby Xaendar');
+    error.mockRestore();
+    exit.mockRestore();
+  });
+
   it.each(['config', 'configResolved'])('prints what a plugin refuses in its hook %s without the stack, never one of its defects', hook => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);

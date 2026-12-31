@@ -1,3 +1,4 @@
+import { escapeControls } from '@xaendar/internals';
 import { loadTsConfig, type TsConfig } from '@xaendar/language-core';
 import { resolve } from 'node:path';
 import { styleText } from 'node:util';
@@ -119,7 +120,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     const stack = error instanceof Error ? error.stack : '';
     // In a terminal it is written over the line of the progress of the build, which has no line break
     const start = process.stderr.isTTY ? '\r' : '';
-    const message = `${start}Xaendar: ${prefix}\n${error} ${stack?.slice(stack.indexOf('\n    at'))}`;
+    const message = start + escapeControls(`Xaendar: ${prefix}\n${error} ${stack?.slice(stack.indexOf('\n    at'))}`);
     (logger ?? console).error(`${styleText('red', message, { stream: process.stderr })}\n`);
   };
 

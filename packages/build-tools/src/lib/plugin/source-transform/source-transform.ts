@@ -1,3 +1,4 @@
+import { escapeControls } from '@xaendar/internals';
 import type { HookHandler, Plugin } from 'vite';
 import type { ModuleTransformResult } from '../../types/module-transform-result.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -22,18 +23,18 @@ import { transformModules } from '../../utils/module-transform/module-transform.
  */
 export function createSourceTransformHook(state: XaendarPluginState): NonNullable<HookHandler<Plugin['transform']>> {
   return function transform(this, code, path) {
-    const failure = checkProjectModule(state, code, path, message => this.warn(message));
+    const failure = checkProjectModule(state, code, path, message => this.warn(escapeControls(message)));
     if (failure) {
-      return this.error(failure);
+      return this.error({ ...failure, message: escapeControls(failure.message) });
     }
 
     let module: ModuleTransformResult | undefined;
     try {
       // The server environment transforms the same module again: its warnings would be the browser's twice
       const server = state.strategies[this.environment.config.consumer].server;
-      module = transformModules(state, code, path, message => { if (!server) { this.warn(message); } });
+      module = transformModules(state, code, path, message => { if (!server) { this.warn(escapeControls(message)); } });
     } catch (error) {
-      return this.error((error as Error).message);
+      return this.error(escapeControls((error as Error).message));
     }
 
     if (module) {

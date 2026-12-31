@@ -1,4 +1,5 @@
 import { type ASTNode, ASTNodeType, type ContextCache, type ExtensionWarning, type ImportNode, parseTemplate, resolveTemplateImports } from '@xaendar/compiler';
+import { escapeControls } from '@xaendar/internals';
 import { getExportPartsWarnings, getTemplateLintWarnings, getTemplateWarnings } from '@xaendar/language-core';
 import { dirname, resolve } from 'node:path';
 import { RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
@@ -108,7 +109,7 @@ async function loadStyleModule(context: ThisParameterType<LoadHook>, id: string,
       styleResult.cssText = minifyCss(styleResult.cssText, stylePath, config);
     }
   } catch (err) {
-    return context.error(`Failed to compile style - ${stylePath}\n${err}`);
+    return context.error(escapeControls(`Failed to compile style - ${stylePath}\n${err}`));
   }
 
   // A style file deleted once its component compiled: the component would lose its styles silently
@@ -205,19 +206,19 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
 
       dependencies = modules.imported;
       // The translations are compiled by both environments, the warnings about them are the ones of the browser
-      const onWarning = strategy.server ? undefined : (warning: ExtensionWarning) => context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warning)}`);
+      const onWarning = strategy.server ? undefined : (warning: ExtensionWarning) => context.warn(escapeControls(`${templatePath}\n${describeTemplateWarning(templateSource, warning)}`));
       compiledFunctions = await strategy.compile(templateSource, { signals, templateDir, shadowingMembers, customElements, extensions, extensionOptions: state.extensionOptions, onWarning, cache, islands: state.staticComponents?.islands.get(templatePath) });
       if (strategy.filterDependencies) {
         dependencies = await strategy.filterDependencies(templateSource, dependencies, { templateDir, extensions, cache });
       }
     } catch (err) {
-      return context.error(`Failed to compile template - ${templatePath}\n${err}`);
+      return context.error(escapeControls(`Failed to compile template - ${templatePath}\n${err}`));
     }
 
     if (strategy.server) {
       const warnings = getTemplateWarnings(nodes, shadowingMembers, extensions);
       for (let i = 0; i < warnings.length; i++) {
-        context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
+        context.warn(escapeControls(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`));
       }
     } else {
       const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
@@ -226,7 +227,7 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
       features = enableLazyTriggers(lazy.metadatas);
       const warnings = getExportPartsWarnings(nodes, metadatas, undefined, extensions).concat(getTemplateLintWarnings(nodes, extensions));
       for (let i = 0; i < warnings.length; i++) {
-        context.warn(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`);
+        context.warn(escapeControls(`${templatePath}\n${describeTemplateWarning(templateSource, warnings[i])}`));
       }
     }
 

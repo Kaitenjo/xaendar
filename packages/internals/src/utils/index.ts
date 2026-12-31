@@ -1,3 +1,4 @@
+export * from './control-characters/control-characters.util';
 export * from './css/css.util';
 export * from './host-directive/host-directive.util';
 export * from './html-serialization/html-serialization.util';

@@ -442,6 +442,17 @@ describe('createLoadHook()', () => {
     await expect(load(createState({ [TEMPLATE_PATH]: 'template source' }), ctx, TEMPLATE_MODULE_ID)).rejects.toThrow(`Failed to compile template - ${TEMPLATE_PATH}\nboom`);
   });
 
+  it('writes as escapes the control characters of a translation an error or a warning quotes, which the terminal would run', async () => {
+    const ctx = createPluginContext();
+    vi.mocked(compile).mockImplementationOnce(async (_source, options) => {
+      options!.onWarning!({ message: 'Ciao \u001b]0;x\u0007', span: { start: 0, end: 1 } });
+      throw 'Ciao \u009b31m';
+    });
+
+    await expect(load(createState({ [TEMPLATE_PATH]: 'template source' }), ctx, TEMPLATE_MODULE_ID)).rejects.toThrow(`Failed to compile template - ${TEMPLATE_PATH}\nCiao \\u009b31m`);
+    expect(ctx.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Ciao \\u001b]0;x\\u0007'));
+  });
+
   it('registers a template module failing to load in its environment, until it loads', async () => {
     try {
       await expect(load(createState({}), createPluginContext(), TEMPLATE_MODULE_ID)).rejects.toThrow('Could not find template');

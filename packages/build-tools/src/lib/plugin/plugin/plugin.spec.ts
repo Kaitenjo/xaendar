@@ -337,10 +337,10 @@ describe('xaendarPlugin()', () => {
 
     xaendarPlugin();
     const state = vi.mocked(createTransformHook).mock.calls[0][0];
-    state.logError('a plain string error', 'Something failed');
+    state.logError('a plain string error \u001b[2J', 'Something failed');
 
     expect(consoleErrorSpy).toHaveBeenCalledTimes(1);
-    expect(consoleErrorSpy.mock.calls[0][0]).toContain('Xaendar: Something failed\na plain string error');
+    expect(consoleErrorSpy.mock.calls[0][0]).toContain('Xaendar: Something failed\na plain string error \\u001b[2J');
 
     consoleErrorSpy.mockRestore();
   });

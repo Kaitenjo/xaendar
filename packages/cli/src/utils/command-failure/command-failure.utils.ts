@@ -1,3 +1,4 @@
+import { escapeControls } from '@xaendar/internals';
 import { stripVTControlCharacters } from 'node:util';
 
 /**
@@ -135,6 +136,9 @@ function describeFailure(error: unknown): string | undefined {
  * command: the stack, whose frames are the ones of Node, Vite and the CLI, tells the user nothing and hides the message. Any other
  * error is a defect, thrown with its stack, as every error is when the variable `DEBUG` is set.
  *
+ * The message quotes the files of others: the colors the bundler gives it are taken off, and any other control character is
+ * written as an escape (see `escapeControls`).
+ *
  * @param error - What the command failed with.
  * @throws The error, when it is a defect or `DEBUG` is set.
  */
@@ -144,6 +148,6 @@ export function handleCommandFailure(error: unknown): void {
     throw error;
   }
 
-  console.error(`✖  ${message}`);
+  console.error(`✖  ${escapeControls(stripVTControlCharacters(message))}`);
   process.exit(1);
 }

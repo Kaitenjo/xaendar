@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli",
+    "build-tools"
+  ],
+  "en": "Security: the errors and the warnings of `xd start` and `xd build` write the control characters of what they quote as escapes: a library could have the terminal run commands from the version its manifest gives, such as clearing the screen or forging the output.",
+  "it": "Sicurezza: gli errori e gli avvisi di `xd start` e `xd build` scrivono come escape i caratteri di controllo di ciò che citano: una libreria poteva far eseguire comandi al terminale con la versione indicata nel suo manifest, per esempio per cancellare lo schermo o falsificarne l'output."
+}

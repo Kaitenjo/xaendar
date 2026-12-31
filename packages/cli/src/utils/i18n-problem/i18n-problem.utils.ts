@@ -1,21 +1,6 @@
+import { escapeControls } from '@xaendar/internals';
 import type { I18nProblem } from '../../types/i18n-problem.type';
 import { getLine } from '../source-position/source-position.utils';
-
-/**
- * A control character but the tab and the line break: in the texts of a catalog a translator wrote, one printed as it is
- * would have the terminal run what follows it (an escape changing colors, the title, the clipboard).
- */
-const CONTROL = /(?![\t\n])\p{Cc}/gu;
-
-/**
- * Writes the control characters of a text as escapes (`\\u001b`), so that a terminal prints them.
- *
- * @param text - The text, which may quote a catalog.
- * @returns The text to print.
- */
-export function escapeControls(text: string): string {
-  return text.replace(CONTROL, character => `\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`);
-}
 
 /**
  * Writes a problem as a line: the file and its line first, as the compilers do, then its severity and what is wrong,

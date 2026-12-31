@@ -75,6 +75,22 @@ describe('createSourceTransformHook()', () => {
     expect(transformModules).not.toHaveBeenCalled();
   });
 
+  it('writes as escapes the control characters of a translation, which the terminal would run', () => {
+    vi.mocked(checkProjectModule).mockReturnValueOnce({ message: 'Ciao \u001b[2J', id: PATH });
+    expect(run().transform).toThrow(expect.objectContaining({ message: 'Ciao \\u001b[2J', id: PATH }));
+
+    vi.mocked(transformModules).mockImplementationOnce(() => { throw new Error('Ciao \u0007'); });
+    const { context, transform } = run();
+    expect(transform).toThrow();
+    expect(context.error).toHaveBeenCalledExactlyOnceWith('Ciao \\u0007');
+
+    vi.mocked(transformModules).mockReset();
+    transform();
+    vi.mocked(checkProjectModule).mock.lastCall![3]('checked\b');
+    vi.mocked(transformModules).mock.lastCall![3]('transformed\b');
+    expect(context.warn.mock.calls).toEqual([['checked\\u0008'], ['transformed\\u0008']]);
+  });
+
   it('fails with the error of a transform, which names the file', () => {
     vi.mocked(transformModules).mockImplementation(() => { throw new Error(`${PATH}\n[Ln 1, Col 1] - Bad msg\n ---> msg`); });
     const { context, transform } = run();

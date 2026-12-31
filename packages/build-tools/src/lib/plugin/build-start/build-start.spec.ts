@@ -138,11 +138,11 @@ describe('createBuildStartHook() with compiled libraries', () => {
 
   it('warns about a selector two libraries define, which a scope of the application tells apart', async () => {
     const warn = vi.fn();
-    const libraries = [{ manifest: { name: '@acme/ui', selectors: ['ui-card'] } }, { manifest: { name: '@other/kit', selectors: ['ui-card'] } }];
+    const libraries = [{ manifest: { name: '@acme/ui', selectors: ['ui-card'] } }, { manifest: { name: '@other/kit\u0007', selectors: ['ui-card'] } }];
 
     await run(createState({ isBuild: false, packageLibraries: libraries as never }), 'client', warn);
 
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Selector "ui-card" is defined by both @acme/ui and @other/kit'));
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Selector "ui-card" is defined by both @acme/ui and @other/kit\\u0007'));
     clearMetadataRegistry();
   });
 });

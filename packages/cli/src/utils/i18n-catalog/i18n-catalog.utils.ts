@@ -1,3 +1,4 @@
+import { escapeControls } from '@xaendar/internals';
 import { existsSync, readFileSync } from 'node:fs';
 import { relative } from 'node:path';
 import type { CatalogEntry } from '../../types/catalog-entry.type';
@@ -6,7 +7,6 @@ import type { I18nProblem } from '../../types/i18n-problem.type';
 import type { I18nTools } from '../../types/i18n-tools.type';
 import type { LocaleReport } from '../../types/locale-report.type';
 import type { LocatedMessage } from '../../types/located-message.type';
-import { escapeControls } from '../i18n-problem/i18n-problem.utils';
 import { getLine } from '../source-position/source-position.utils';
 import { I18nCommandError } from '../i18n-tools/i18n-tools.utils';
 
