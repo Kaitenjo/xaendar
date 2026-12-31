@@ -1,8 +1,8 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type IncomingMessage, request as sendRequest, type Server, type ServerOptions, type ServerResponse } from 'node:http';
 import { type AddressInfo, connect } from 'node:net';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { format } from 'node:util';
 import type { WorkerOptions } from 'node:worker_threads';
@@ -611,6 +611,25 @@ describe('createRequestHandler()', () => {
       }
 
       expect((await ask('/legal/terms.html')).body).toBe('<main>terms</main>');
+    });
+
+    it('never serves the files of the pages by another name Windows opens them under: a last separator, a stream, a short name', async () => {
+      const ask = await start({ ...PRERENDERED_BUILD, 'client/en/guide/index.html::$DATA': 'guide', 'client/~notes.txt': 'notes' });
+      // A link is the only other name of a file the other systems have
+      const client = join(folders.at(-1)!, 'client');
+      await symlink(join(client, 'en', 'guide'), join(client, 'GUIDE~1'), 'junction');
+      const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+
+      try {
+        for (const url of ['/en/guide/index.html/', `/en/guide/index.html${encodeURIComponent(sep)}`, '/en/guide/index.html::$DATA', '/GUIDE~1/index.html', '/GUIDE~2/index.html']) {
+          expect((await ask(url)).body, url).toContain(`<p>${url}</p>`);
+        }
+
+        expect((await ask('/~notes.txt')).body).toBe('notes');
+      } finally {
+        Object.defineProperty(process, 'platform', platform);
+      }
     });
 
     it('renders a route whose file is outside of the build of the browser, or missing, and a 500 for a header Node refuses', async () => {

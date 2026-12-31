@@ -1,4 +1,4 @@
-import { type FileHandle, open, readFile } from 'node:fs/promises';
+import { type FileHandle, open, readFile, realpath } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isAbsolute, join, normalize, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -85,7 +85,7 @@ export async function openBuildFile(site: Site, pathname: string): Promise<Build
   }
 
   const path = normalize(join(site.clientDir, decodePath(pathname.slice(site.prefix.length))));
-  if (site.hiddenFiles.has(toFileKey(path)) || !isInBuild(site, path)) {
+  if (!isInBuild(site, path) || !isListable(site, path) || await isHidden(site, path)) {
     return undefined;
   }
 
@@ -184,6 +184,40 @@ export function toFileKey(path: string): string {
 function isHeld(held: string | undefined, etag: string): boolean {
   // A proxy compressing the file marks its tag as weak
   return held !== undefined && held.split(',').some(tag => ['*', etag, `W/${etag}`].includes(tag.trim()));
+}
+
+/**
+ * Tells whether a path is one a folder can list. Windows opens a file under other names too: followed by a separator
+ * (`index.html/`), which the other systems refuse, or by the name of its stream (`index.html::$DATA`).
+ *
+ * @param site - The build.
+ * @param path - The absolute path, inside the build.
+ * @returns `false` when no folder lists it.
+ */
+function isListable({ clientDir }: Site, path: string): boolean {
+  return !path.endsWith(sep) && !(process.platform === 'win32' && relative(clientDir, path).includes(':'));
+}
+
+/**
+ * Tells whether a path names a file the server hides, by its name or by the short one Windows gives it (`INDEX~1.HTM`), which
+ * the system is asked about only for a path holding a `~`.
+ *
+ * @param site - The build.
+ * @param path - The absolute path, inside the build.
+ * @returns A promise resolving to `true` when it does.
+ */
+async function isHidden({ clientDir, hiddenFiles }: Site, path: string): Promise<boolean> {
+  if (hiddenFiles.has(toFileKey(path))) {
+    return true;
+  }
+
+  if (!relative(clientDir, path).includes('~')) {
+    return false;
+  }
+
+  // The folder of the build may be reached through a link
+  const real = await Promise.all([realpath(clientDir), realpath(path)]).catch(() => undefined);
+  return !!real && hiddenFiles.has(toFileKey(join(clientDir, relative(...real))));
 }
 
 /**
