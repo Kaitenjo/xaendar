@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import type { RenderedPage } from '../../utils/rendered-page/rendered-page.util';
 import { FailedPage } from '../failed-page/failed-page.model';
+import { reportCutPage } from '../page-answer/page-answer.util';
 import type { PageRenderer } from '../types/destination.type';
 import { getCommonUrl } from './common-url/common-url.util';
 
@@ -59,6 +60,10 @@ type WorkerAnswer = { readonly id: number, readonly page?: RenderedPage, readonl
  * Creates the renderer of an entry running in a worker thread of its own, started once its first page is asked for, and again
  * after it stopped: two builds of an application define the same custom elements, and one process holds one registry of them.
  *
+ * The stream of a page tells nothing when the worker writing it stops: the pages still sent are kept, and ended then, for the
+ * browser to load what is missing, as at the end of any page. An error would cut the connection, after which Chromium goes on
+ * showing the page as loading.
+ *
  * @param entry - The absolute path of the entry built for the server.
  * @param name - What the entry is called in the messages of the worker.
  * @returns The function rendering the page of a URL.
@@ -66,7 +71,9 @@ type WorkerAnswer = { readonly id: number, readonly page?: RenderedPage, readonl
 export function createWorkerRenderer(entry: string, name: string): PageRenderer {
   let worker: Worker | undefined;
   let last = 0;
-  const pending = new Map<number, PromiseWithResolvers<RenderedPage>>();
+  const pending = new Map<number, { readonly url: string, readonly waiting: PromiseWithResolvers<RenderedPage> }>();
+  // What ends each page whose parts the worker still sends
+  const streaming = new Set<(error: unknown) => void>();
   const fail = (stopped: Worker, error: unknown): void => {
     // Its exit follows its error, when another worker may already render the next pages
     if (worker !== stopped) {
@@ -74,21 +81,41 @@ export function createWorkerRenderer(entry: string, name: string): PageRenderer 
     }
 
     worker = undefined;
-    for (const waiting of pending.values()) {
+    for (const { waiting } of pending.values()) {
       waiting.reject(error);
     }
 
     pending.clear();
+    for (const end of streaming) {
+      end(error);
+    }
+
+    streaming.clear();
+  };
+  const follow = (url: string, parts: ReadableStream<string>): ReadableStream<string> => {
+    let end!: (error: unknown) => void;
+    const { readable, writable } = new TransformStream<string, string>({
+      start: controller => {
+        end = error => {
+          reportCutPage(url, error);
+          controller.terminate();
+        };
+      }
+    });
+    streaming.add(end);
+    // Fails for a visitor who left too, whose page the worker stops rendering
+    parts.pipeTo(writable).catch(() => undefined).finally(() => streaming.delete(end));
+    return readable;
   };
 
   return (url: string, headers: IncomingHttpHeaders, left: AbortSignal) => {
     if (!worker) {
       const started = new Worker(WORKER, { eval: true, workerData: { common: getCommonUrl(), entry: pathToFileURL(entry).href, name } });
       started.on('message', ({ id, page, error, cookies }: WorkerAnswer) => {
-        const { resolve, reject } = pending.get(id)!;
+        const { url, waiting: { resolve, reject } } = pending.get(id)!;
         pending.delete(id);
         if (error === undefined) {
-          resolve(page!);
+          resolve(page!.stream ? { ...page!, stream: follow(url, page!.stream) } : page!);
           return;
         }
 
@@ -96,8 +123,8 @@ export function createWorkerRenderer(entry: string, name: string): PageRenderer 
         reject(cookies ? new FailedPage(failure, cookies) : failure);
       });
       started.on('error', error => {
-        // The pages waiting report it otherwise
-        if (!pending.size) {
+        // The pages waiting, or still sent, report it otherwise
+        if (!pending.size && !streaming.size) {
           console.error(error);
         }
 
@@ -109,7 +136,7 @@ export function createWorkerRenderer(entry: string, name: string): PageRenderer 
 
     const waiting = Promise.withResolvers<RenderedPage>();
     const id = ++last;
-    pending.set(id, waiting);
+    pending.set(id, { url, waiting });
     const rendering = worker;
     rendering.postMessage({ id, url, headers });
     left.addEventListener('abort', () => pending.has(id) && rendering.postMessage({ id }), { once: true });

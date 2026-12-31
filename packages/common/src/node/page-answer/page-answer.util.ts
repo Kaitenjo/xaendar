@@ -63,7 +63,27 @@ export function createFailedPage({ locale }: PageTarget, html: string, cookies: 
  */
 export function reportFailedPage(request: IncomingMessage, error: unknown): void {
   // The path apart from the message, where the console would read its `%c3` as a format, and lose the error
-  console.error('@xaendar/common: the page %s failed, answered with a 500:', toSameOriginPath(request.url!).replace(/\?.*/, ''), error);
+  console.error('@xaendar/common: the page %s failed, answered with a 500:', toLoggedPath(request.url!), error);
+}
+
+/**
+ * Writes on the console why a page being streamed ended before its last part (see {@link reportFailedPage}).
+ *
+ * @param url - The URL of the page.
+ * @param error - What failed.
+ */
+export function reportCutPage(url: string, error: unknown): void {
+  console.error('@xaendar/common: the page %s ended without the parts still to come:', toLoggedPath(url), error);
+}
+
+/**
+ * Gives the path of a page the console names, without its query string.
+ *
+ * @param url - The URL of the page.
+ * @returns The path.
+ */
+function toLoggedPath(url: string): string {
+  return toSameOriginPath(url).replace(/\?.*/, '');
 }
 
 /**

@@ -667,7 +667,7 @@ describe('createRequestHandler()', () => {
 
         return url.endsWith('/wait') || url.endsWith('/crash')
           ? new Promise((_, reject) => request.signal.addEventListener('abort', () => reject(new Error('left'))))
-          : { html: '<p>${locale} ' + url + ' ' + request.headers.get('cookie') + '</p>', stream: url.endsWith('/parts') ? new ReadableStream({ start: controller => { controller.enqueue('<i></i>'); controller.close(); } }) : undefined };
+          : { html: '<p>${locale} ' + url + ' ' + request.headers.get('cookie') + '</p>', stream: url.includes('/parts') ? new ReadableStream({ start: controller => { controller.enqueue('<i></i>'); url.includes('open') || controller.close(); } }) : undefined };
       };`;
     }
 
@@ -796,6 +796,27 @@ describe('createRequestHandler()', () => {
       await vi.waitFor(() => expect(console.error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ message: 'crash' })));
       expect((await ask('/it/')).status).toBe(200);
       expect(workers.started).toHaveLength(2);
+    });
+
+    it('ends the pages being streamed when their worker stops, reporting them, for the browser to load what is missing', async () => {
+      const port = await listen(await createRequestHandler({ dist: await writeFiles(createFiles()), fallback: '' }));
+      const { body } = await fetch(`http://localhost:${port}/it/parts?open`);
+      const reader = body!.pipeThrough(new TextDecoderStream()).getReader();
+      let received = '';
+      while (!received.includes('<i></i>')) {
+        received += (await reader.read()).value;
+      }
+
+      const failed = await fetch(`http://localhost:${port}/it/stop`);
+
+      expect(failed.status).toBe(500);
+      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+        received += part.value;
+      }
+
+      expect(received).toBe('<html lang="it"><p>it /it/parts?open none</p></html><i></i>');
+      expect(console.error).toHaveBeenCalledTimes(2);
+      expect(console.error).toHaveBeenCalledWith('@xaendar/common: the page %s ended without the parts still to come:', '/it/parts', expect.objectContaining({ message: expect.stringContaining('stopped') }));
     });
 
     it('leaves the pages of the next worker alone when the one before it, failed already, ends', async () => {
