@@ -1,8 +1,0 @@
-{
-  "type": "fix",
-  "packages": [
-    "build-tools"
-  ],
-  "en": "`xd test`, watching the files, compiles a component again when a class it inherits from changes: the specs went on with the inputs it had before, until its own file was saved.",
-  "it": "`xd test`, mentre osserva i file, compila di nuovo un componente quando cambia una classe da cui eredita: le spec continuavano con gli input che aveva prima, finché non se ne salvava il file."
-}

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "`xd test`, watching the files, compiles again the templates using a component whose class, or one it inherits from, changes: an input added to it failed the specs, told to be \"bound as an attribute\", until the template using the component was saved.",
+  "it": "`xd test`, mentre osserva i file, compila di nuovo i template che usano un componente quando cambia la sua classe, o una da cui eredita: un input aggiunto faceva fallire le spec, con l'errore \"bound as an attribute\", finché non si salvava il template che usa il componente."
+}
