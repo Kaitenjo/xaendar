@@ -37,8 +37,8 @@ import { _createComponent } from '../create-component/create-component.util';
  * `onInit` before the first render; one created before the first connection is not created again when the component is
  * inserted again after the framework destroyed it: create it in `onInit`, which runs at each render.
  *
- * On the server it constructs the component without rendering it. The creation is not tracked by an effect it is called
- * in.
+ * On the server it constructs the component without rendering it. Neither the creation nor the destruction is tracked by an
+ * effect it is called in.
  *
  * @example
  * ```ts

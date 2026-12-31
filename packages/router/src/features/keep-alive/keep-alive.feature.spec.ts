@@ -308,6 +308,16 @@ describe('withKeepAlive', () => {
       expect(steps('list-page')).toBe('-x+-x');
     });
 
+    it('dropped by an effect, which does not follow the signals they read as they are destroyed', async () => {
+      await start('/list');
+      const user = new Signal.State('ada');
+      Object.assign(page(), { [DISCARD]: () => user.get() });
+      await router.navigate('/');
+      const dropping = new Signal.Computed(() => dropKeptPages(router));
+      dropping.get();
+      expect(Signal.subtle.introspectSources(dropping)).toEqual([]);
+    });
+
     it('with the components inside it, through the shadow roots', async () => {
       await start('/admin/logs');
       page().innerHTML = '<item-page></item-page><p></p>';

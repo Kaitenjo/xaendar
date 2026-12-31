@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The `destroy` of the reference `createComponent` returns runs outside the tracking of the caller, as the creation does: an effect replacing a component no longer creates it again when a signal its `onDisconnect` or `onDestroy` reads changes.",
+  "it": "Il `destroy` del riferimento restituito da `createComponent` viene eseguito fuori dal tracking del chiamante, come la creazione: un effect che sostituisce un componente non lo crea più di nuovo quando cambia un signal letto dal suo `onDisconnect` o `onDestroy`."
+}

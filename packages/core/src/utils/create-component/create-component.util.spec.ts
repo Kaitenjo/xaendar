@@ -496,6 +496,24 @@ describe('_createComponent', () => {
   });
 
   describe('destroy', () => {
+    it('is not tracked by an effect it is called in', async () => {
+      const user = signal('ada');
+      const { element, destroy } = _createComponent(owner, Card, { target: document.body });
+      element.destroyed.mockImplementation(() => user());
+      const runs = vi.fn();
+      const dispose = effect(() => {
+        runs();
+        destroy();
+      });
+
+      user.set('grace');
+      await flush();
+      dispose();
+
+      expect(element.destroyed).toHaveBeenCalledOnce();
+      expect(runs).toHaveBeenCalledOnce();
+    });
+
     it('removes the element, destroying the component and its directives and unbinding its inputs', async () => {
       const target = document.createElement('div');
       document.body.append(target);

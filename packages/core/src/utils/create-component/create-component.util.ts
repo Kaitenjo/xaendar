@@ -41,7 +41,7 @@ const REQUIRED_INPUTS_BINDER = 'a group without condition of createComponent';
  * What is bound to the component belongs to the context of its owner, so it is cleared along with it; `destroy` clears it earlier, and
  * so does the framework destroying the component with the nodes around it (see `CreatedComponent`). Without owner nothing else holds
  * it: the component lives until then.
- * The creation is not tracked by an effect it is called in.
+ * Neither the creation nor the destruction is tracked by an effect it is called in.
  *
  * @param owner - Returns the current context of the component or of the directive creating the component, `null` for a component
  *   created outside of them, bound to no lifecycle.
@@ -159,7 +159,7 @@ export function _createComponent<
  * @returns The reference.
  */
 function createReference<Component extends CustomElement>(element: Component, created: CreatedComponent): ComponentRef<Component> {
-  return { element, destroy: () => created.destroy() };
+  return { element, destroy: () => untracked(() => created.destroy()) };
 }
 
 /**
