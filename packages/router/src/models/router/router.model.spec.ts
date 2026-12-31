@@ -259,6 +259,10 @@ describe('Router', () => {
       expect(router.url()).toBe('/');
       expect(router.matches()).toEqual([]);
       expect(router.navigating()).toBeNull();
+      const active = new Signal.Computed(() => router.isActive('/'));
+      expect(active.get()).toBe(false);
+      await router.navigate('/users/1');
+      expect(active.get()).toBe(true);
     });
   });
 

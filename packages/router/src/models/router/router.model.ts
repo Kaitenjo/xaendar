@@ -1017,6 +1017,13 @@ export class Router {
    */
   protected readonly _state = new Signal.State<RouterState>(INITIAL_STATE);
   /**
+   * Whether the URL shown is one of the application: not before the first page, whose URL has another origin, nor on a
+   * page out of the base, for which `path()` is `/` too.
+   *
+   * @internal
+   */
+  protected readonly _isInside: Getter<boolean>;
+  /**
    * The navigation in progress, a new object for each: ended only by its own end, never by the end of one it superseded.
    *
    * @internal
@@ -1094,6 +1101,7 @@ export class Router {
     this.error = computed(() => state().failure?.error);
     this[RELOADS] = computed(() => state().reloads);
     this[PENDING] = computed(() => state() === INITIAL_STATE || this._unrouted);
+    this._isInside = computed(() => this._pathOf(new URL(state().href)) !== undefined);
     this.preloaded = computed(() => {
       const { preloads } = state();
       return Object.assign({}, ...records().map(record => preloads.get(record))) as Record<string, unknown>;
@@ -1482,7 +1490,7 @@ export class Router {
   /**
    * Tells whether a target is the current path, or holds it with `exact: false` (the default): for the active class or
    * `aria-current` of a link, read in a binding, which runs again when the path changes. The query and the fragment of
-   * the target are not compared. No target is active until the first page is shown.
+   * the target are not compared. No target is active until the first page is shown, nor on a page out of the base.
    *
    * @param target - A path from the root of the application (`/users`, `users/42`).
    * @param options - Whether only the same path is active, not the paths below it.
@@ -1495,8 +1503,7 @@ export class Router {
    * ```
    */
   public isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean {
-    if (this[PENDING]() && !this._unrouted) {
-      // `path()` is `/` until then, whatever the URL
+    if (!this._isInside()) {
       return false;
     }
 
