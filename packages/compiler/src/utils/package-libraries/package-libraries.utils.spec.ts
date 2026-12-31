@@ -420,14 +420,25 @@ describe('findCompilerExtensionEntries()', () => {
     expect(findCompilerExtensionEntries(app)).toEqual({ entries: [], unlisted: [] });
   });
 
+  it('tells apart an extension not listed whose module is not a file of the package, or is missing, and takes its signals', () => {
+    write({ 'bad-unlisted/package.json': { name: 'bad-unlisted', dependencies: { outside: '1', number: '1', missing: '1' } } });
+    writeExtension('bad-unlisted', 'outside', { xaendar: { compilerExtension: '../compiler.js', signals: { functions: ['icon'] } } });
+    writeExtension('bad-unlisted', 'number', { xaendar: { compilerExtension: 3 } });
+    writeExtension('bad-unlisted', 'missing', undefined, false);
+
+    const { entries, unlisted } = findCompilerExtensionEntries(`${root}/bad-unlisted`);
+    expect(entries.map(({ name, signals }) => [name, signals])).toEqual([['outside', { functions: ['icon'] }]]);
+    expect(unlisted).toEqual(['missing', 'number', 'outside']);
+  });
+
   it('throws on a module that is not a file of the package, or that is missing', () => {
     write({ 'bad-ext/package.json': { name: 'bad-ext', dependencies: { '@evil/outside': '1' } } });
     writeExtension('bad-ext', '@evil/outside', { xaendar: { compilerExtension: '../compiler.js' } });
-    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`)).toThrow('The compiler extension of @evil/outside, ../compiler.js, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js');
+    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`, ['@evil/outside'])).toThrow('The compiler extension of @evil/outside, ../compiler.js, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js');
 
     writeExtension('bad-ext', '@evil/outside', { xaendar: { compilerExtension: 3 } });
     utimesSync(`${root}/bad-ext/node_modules/@evil/outside/package.json`, new Date(Date.now() + 240_000), new Date(Date.now() + 240_000));
-    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`)).toThrow('The compiler extension of @evil/outside, 3, is not a file of the package');
+    expect(() => findCompilerExtensionEntries(`${root}/bad-ext`, ['@evil/outside'])).toThrow('The compiler extension of @evil/outside, 3, is not a file of the package');
 
     writeExtension('bad-ext', '@evil/outside', undefined, false);
     rmSync(`${root}/bad-ext/node_modules/@evil/outside/compiler.js`, { force: true });

@@ -55,12 +55,12 @@ const packages = new Map<string, { readonly mtime: number, readonly library: Pac
 const extensionPackages = new Map<string, { readonly mtime: number, readonly extension: ExtensionPackage | undefined }>();
 
 /**
- * What the `package.json` of a package providing something to the compiler tells of it: the file of the module of an
- * extension (its modification time is read each time, see {@link findCompilerExtensionEntries}), the signals it declares, or
- * both.
+ * What the `package.json` of a package providing something to the compiler tells of it: the path of the module of an
+ * extension, as it is written (it is checked, and its modification time is read, only for one that is loaded, see
+ * {@link toEntries}), the signals it declares, or both.
  */
 type ExtensionPackage = Pick<CompilerExtensionEntry, 'name' | 'version'> & {
-  readonly module: string | undefined;
+  readonly module: unknown;
   readonly signals: ExtensionSignalExports | undefined;
   readonly root: string;
   readonly mtimeMs: number;
@@ -196,8 +196,9 @@ export function findPackageLibraries(projectDir: string): PackageLibrary[] | und
  *
  * N.B. The module of an extension runs with the rights of who builds the project, so the project says whose: the ones of
  * `@xaendar/*`, and the packages it lists. A package used in the browser alone would otherwise run code in the build from
- * the version whose `package.json` says so. Any other is told apart (`unlisted`), its signals, which are data, are taken
- * anyway, and its dependencies are not read: one may be any package installed under a name of `@xaendar` (`npm:`).
+ * the version whose `package.json` says so. Any other is told apart (`unlisted`), whatever path it declares: its
+ * signals, which are data, are taken anyway, and its dependencies are not read, since one of them may be any package
+ * installed under a name of `@xaendar` (`npm:`).
  *
  * @example
  * findCompilerExtensionEntries('/work/app', ['@acme/i18n']).entries; // [{ name: '@acme/i18n', version: '1.2.0', file: '/work/app/node_modules/@acme/i18n/compiler.js', mtimeMs: 1766000000000 }]
@@ -206,8 +207,8 @@ export function findPackageLibraries(projectDir: string): PackageLibrary[] | und
  * @param listed - The packages whose extensions the project accepts, the `compilerExtensions` of its `xaendar.json`.
  * @returns The entries sorted by the name of their package, the module of a package before its signals, empty when the
  *   project depends on none or has no `package.json`, and the packages whose extension the project does not list.
- * @throws If the `package.json` of a package declares a path that is not a file of the package, a file that is missing, or
- *   signals that cannot be read.
+ * @throws If a package whose extension is accepted declares a path that is not a file of its own, or a file that is
+ *   missing, or if the signals of any package cannot be read.
  */
 export function findCompilerExtensionEntries(projectDir: string, listed: readonly string[] = []): DependencyExtensions {
   const root = toPosixPath(projectDir);
@@ -292,7 +293,7 @@ function collectCompilerExtensions(dir: string, names: readonly string[], listed
  *
  * @param root - The absolute path of the root of the package, with forward slashes.
  * @returns What it provides, `undefined` when the package declares neither an extension nor signals.
- * @throws If the path it declares is not a file of the package, or its signals cannot be read.
+ * @throws If its signals cannot be read.
  */
 function readExtensionPackage(root: string): ExtensionPackage | undefined {
   const mtime = statSync(`${root}/package.json`).mtimeMs;
@@ -302,19 +303,15 @@ function readExtensionPackage(root: string): ExtensionPackage | undefined {
   }
 
   const packageJson = readPackageJson(root);
-  const { compilerExtension: path, signals } = packageJson.xaendar ?? {};
+  const { compilerExtension: module, signals } = packageJson.xaendar ?? {};
   let extension: ExtensionPackage | undefined;
-  if (path !== undefined || signals !== undefined) {
+  if (module !== undefined || signals !== undefined) {
     const name = packageJson.name ?? root;
-    if (path !== undefined && !isPackagePath(path)) {
-      throw new Error(`The compiler extension of ${name}, ${String(path)}, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`);
-    }
-
     if (signals !== undefined) {
       assertSignalExports(signals, `The signals of ${name}, xaendar.signals of its package.json,`);
     }
 
-    extension = { name, version: packageJson.version ?? '', module: path === undefined ? undefined : posix.join(root, path), signals, root, mtimeMs: mtime, packageJson };
+    extension = { name, version: packageJson.version ?? '', module, signals, root, mtimeMs: mtime, packageJson };
   }
 
   extensionPackages.set(root, { mtime, extension });
@@ -327,15 +324,20 @@ function readExtensionPackage(root: string): ExtensionPackage | undefined {
  *
  * @param extension - The package.
  * @returns The entries.
- * @throws If the module is missing.
+ * @throws If the path of the module is not a file of the package, or the module is missing.
  */
 function toEntries({ name, version, module, signals, root, mtimeMs }: ExtensionPackage): CompilerExtensionEntry[] {
   const entries = new Array<CompilerExtensionEntry>();
   if (module !== undefined) {
+    if (!isPackagePath(module)) {
+      throw new Error(`The compiler extension of ${name}, ${String(module)}, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`);
+    }
+
+    const file = posix.join(root, module);
     try {
-      entries.push({ name, version, file: module, mtimeMs: statSync(module).mtimeMs });
+      entries.push({ name, version, file, mtimeMs: statSync(file).mtimeMs });
     } catch (error) {
-      throw new Error(`Cannot find the compiler extension of ${name}, ${module}: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`, { cause: error });
+      throw new Error(`Cannot find the compiler extension of ${name}, ${file}: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`, { cause: error });
     }
   }
 

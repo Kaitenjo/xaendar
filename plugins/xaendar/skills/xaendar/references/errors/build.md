@@ -296,7 +296,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Error: The compiler extension of @acme/shout, ../compiler.js, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`
 
-- **Cause:** The `xaendar.compilerExtension` of the package.json of a dependency (or of a package listed) is not a `./` path inside the package: it leads out of it, or is absolute.
+- **Cause:** The `xaendar.compilerExtension` of the package.json of a package listed in `compilerExtensions` (one not listed only gives the warning telling so) is not a `./` path inside the package: it leads out of it, or is absolute.
 - **Fix:** Write it as a path of a file of the package, `./dist/compiler.js`. If the package is someone else's, report it, or list a file of the project in `compilerExtensions`.
 
 ### `Error: Cannot find the compiler extension of @acme/shout, <path>/node_modules/@acme/shout/dist/compiler.js: build the package, or write xaendar.compilerExtension of its package.json as the path of its module`
