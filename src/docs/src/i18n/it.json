@@ -6547,7 +6547,7 @@
           "p2": "I nomi vengono da tutti i file del progetto: fogli di stile, attributi <code>style</code>, <code>style.--nome</code> nei template, <code>@HostAttribute('style.--nome')</code>, <code>setProperty('--nome', …)</code>, e <code>@cssprop --nome</code> nel JSDoc di un componente, per quelli che imposta chi lo usa. Sono letti anche i fogli di stile che questi file importano dai pacchetti.",
           "callout": {
             "heading": "Che cosa non si vede",
-            "body": "Un nome composto a runtime da più pezzi, uno letto con <code>getPropertyValue()</code>, un foglio di stile che non passa dalla build (una CDN, la cartella <code>public</code>). Quando un nome potrebbe venire da lì non viene segnalato niente, oppure un secondo valore di <code>var()</code> dice che può mancare. Il tipo di un valore, un token che nessuno legge e uno definito tramite sé stesso non sono controllati, e nemmeno il tema di un token scritto in Stylus."
+            "body": "Un nome composto a runtime da più pezzi, uno letto con <code>getPropertyValue()</code>, un foglio di stile che non passa dalla build (una CDN, la cartella <code>public</code>). Quando un nome potrebbe venire da lì non viene segnalato niente, oppure un secondo valore di <code>var()</code> dice che può mancare. Il tipo di un valore, un token che nessuno legge e uno definito tramite sé stesso non sono controllati, e nemmeno il tema di un token scritto in Stylus. Non è controllata nemmeno una <code>var()</code> scritta in uno script: il <code>css</code> di Lit, il CSS-in-JS, lo <code>style</code> di JSX."
           }
         },
         "editor": {

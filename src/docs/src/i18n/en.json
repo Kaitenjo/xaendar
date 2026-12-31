@@ -6547,7 +6547,7 @@
           "p2": "The names come from all the files of the project: stylesheets, <code>style</code> attributes, <code>style.--name</code> in the templates, <code>@HostAttribute('style.--name')</code>, <code>setProperty('--name', …)</code>, and <code>@cssprop --name</code> in the JSDoc of a component, for the ones its users set. The stylesheets these files import from packages are read too.",
           "callout": {
             "heading": "What is not seen",
-            "body": "A name built at run time from pieces, one read with <code>getPropertyValue()</code>, a stylesheet that does not pass through the build (a CDN, the <code>public</code> folder). When a name could come from there, nothing is reported, or a second value of <code>var()</code> says it may be missing. The type of a value, a token no one reads and one defined in terms of itself are not checked, nor is the theme of a token written in Stylus."
+            "body": "A name built at run time from pieces, one read with <code>getPropertyValue()</code>, a stylesheet that does not pass through the build (a CDN, the <code>public</code> folder). When a name could come from there, nothing is reported, or a second value of <code>var()</code> says it may be missing. The type of a value, a token no one reads and one defined in terms of itself are not checked, nor is the theme of a token written in Stylus. A <code>var()</code> written in a script is not checked either: the <code>css</code> of Lit, CSS-in-JS, the <code>style</code> of JSX."
           }
         },
         "editor": {
