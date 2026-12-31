@@ -19,6 +19,19 @@ const SVG_TAG_NAMES: ReadonlyMap<string, string> = new Map(['altGlyph', 'altGlyp
 const SVG_ATTRIBUTE_NAMES: ReadonlyMap<string, string> = new Map(['attributeName', 'attributeType', 'baseFrequency', 'baseProfile', 'calcMode', 'clipPathUnits', 'diffuseConstant', 'edgeMode', 'filterUnits', 'glyphRef', 'gradientTransform', 'gradientUnits', 'kernelMatrix', 'kernelUnitLength', 'keyPoints', 'keySplines', 'keyTimes', 'lengthAdjust', 'limitingConeAngle', 'markerHeight', 'markerUnits', 'markerWidth', 'maskContentUnits', 'maskUnits', 'numOctaves', 'pathLength', 'patternContentUnits', 'patternTransform', 'patternUnits', 'pointsAtX', 'pointsAtY', 'pointsAtZ', 'preserveAlpha', 'preserveAspectRatio', 'primitiveUnits', 'refX', 'refY', 'repeatCount', 'repeatDur', 'requiredExtensions', 'requiredFeatures', 'specularConstant', 'specularExponent', 'spreadMethod', 'startOffset', 'stdDeviation', 'stitchTiles', 'surfaceScale', 'systemLanguage', 'tableValues', 'targetX', 'targetY', 'textLength', 'viewBox', 'viewTarget', 'xChannelSelector', 'yChannelSelector', 'zoomAndPan'].map(name => [name.toLowerCase(), name]));
 
 /**
+ * The attributes JSX names otherwise than SVG, by the name of JSX in lower case: the presentation attributes holding a
+ * hyphen, the ones of SVG 1.1 included, which it names as the properties of `style` (`strokeWidth`), `class` and `href`.
+ *
+ * @see https://svgwg.org/svg2-draft/styling.html#PresentationAttributes
+ */
+const JSX_SVG_ATTRIBUTES: ReadonlyMap<string, string> = new Map(['alignment-baseline', 'baseline-shift', 'clip-path', 'clip-rule', 'color-interpolation', 'color-interpolation-filters', 'color-profile', 'color-rendering', 'dominant-baseline', 'enable-background', 'fill-opacity', 'fill-rule', 'flood-color', 'flood-opacity', 'font-family', 'font-size', 'font-size-adjust', 'font-stretch', 'font-style', 'font-variant', 'font-weight', 'glyph-orientation-horizontal', 'glyph-orientation-vertical', 'image-rendering', 'letter-spacing', 'lighting-color', 'marker-end', 'marker-mid', 'marker-start', 'mask-type', 'paint-order', 'pointer-events', 'shape-rendering', 'stop-color', 'stop-opacity', 'stroke-dasharray', 'stroke-dashoffset', 'stroke-linecap', 'stroke-linejoin', 'stroke-miterlimit', 'stroke-opacity', 'stroke-width', 'text-anchor', 'text-decoration', 'text-overflow', 'text-rendering', 'transform-origin', 'unicode-bidi', 'vector-effect', 'white-space', 'word-spacing', 'writing-mode'].map((name): [string, string] => [name.replaceAll('-', ''), name]).concat([['classname', 'class'], ['xlinkhref', 'href']]));
+
+/**
+ * An `aria-*` attribute named as the property of the element (`ariaLabel`).
+ */
+const ARIA_PROPERTY = /^aria(?=[A-Z])/;
+
+/**
  * The SVG elements whose children the parser of the browser creates as HTML elements: the HTML integration points of SVG.
  *
  * @see https://html.spec.whatwg.org/multipage/parsing.html#html-integration-point
@@ -116,6 +129,17 @@ export function readAttributeNameIn(name: string, namespace: ElementNamespace): 
     default:
       return lowerCase;
   }
+}
+
+/**
+ * Returns the attribute of an SVG element a name written as in JSX, or as a property, stands for (`strokeWidth` is
+ * `stroke-width`, `ariaLabel` is `aria-label`), which no parser gives it.
+ *
+ * @param name - The name of the attribute, as written, in any case but for the one of an `aria-*` attribute.
+ * @returns The name of the attribute, `undefined` when the name stands for none.
+ */
+export function findJsxSvgAttribute(name: string): string | undefined {
+  return JSX_SVG_ATTRIBUTES.get(name.toLowerCase()) ?? (ARIA_PROPERTY.test(name) ? name.replace(ARIA_PROPERTY, 'aria-').toLowerCase() : undefined);
 }
 
 /**

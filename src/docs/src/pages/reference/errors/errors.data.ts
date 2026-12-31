@@ -330,6 +330,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] "strokeWidth" is no attribute of SVG: write stroke-width',
+    page: 'templates/svg-mathml'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] <UserCard> is no element of HTML: a component is written with the tag its selector gives it, e.g. <user-card>',
     page: 'templates/imports'
   },

@@ -6943,6 +6943,10 @@
       "cause": "Un attributo di un elemento SVG o MathML, statico o legato, scritto diversamente da come lo chiama il parser del browser (viewbox, preserveaspectratio, gradienttransform; Fill, che legge come fill). Il browser dà il proprio nome all’attributo scritto dal server, mentre il codice che renderizza il template scriverebbe il nome così com’è, che SVG non legge: l’immagine si vedrebbe solo nella pagina del server.",
       "fix": "Scrivi l’attributo come indica il messaggio: in minuscolo, tranne gli attributi SVG con lettere maiuscole (viewBox, preserveAspectRatio, gradientTransform, stdDeviation…) e definitionURL di MathML. Dentro un <foreignObject> gli attributi degli elementi HTML si scrivono con qualsiasi combinazione di maiuscole."
     },
+    "[Parser] \"strokeWidth\" is no attribute of SVG: write stroke-width": {
+      "cause": "Un attributo di un elemento SVG chiamato come in JSX o come una proprietà: strokeWidth, fillOpacity, textAnchor, clipPath, className, xlinkHref, ariaLabel. Il parser del browser lo legge in minuscolo, strokewidth, che SVG non conosce: non avrebbe alcun effetto.",
+      "fix": "Scrivi l’attributo come indica il messaggio: stroke-width, fill-opacity, text-anchor, clip-path, class, href, aria-label."
+    },
     "[Parser] <DIV> is read by the parser of the browser as <div>: write <div>": {
       "cause": "Un tag scritto diversamente da come il parser del browser chiama l’elemento: un elemento HTML o MathML non in minuscolo (<DIV>, <SVG>, <My-Card>), un elemento SVG non chiamato come lo chiama il parser (<clippath> per <clipPath>, <foreignobject>). Il browser dà il proprio nome all’elemento scritto dal server, mentre il codice che renderizza il template creerebbe l’elemento come è scritto, che nessuno stile, query o idratazione trova, o un elemento HTML che non disegna nulla per un <SVG>.",
       "fix": "Scrivi il tag come indica il messaggio: in minuscolo, tranne gli elementi SVG con lettere maiuscole (clipPath, foreignObject, linearGradient, feGaussianBlur…)."

@@ -20,7 +20,7 @@ import { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-to
 import { TagCloseToken } from '../../../lexer/types/tokens/tag-close-token.type';
 import { TagSelfCloseToken } from '../../../lexer/types/tokens/tag-self-close-token.type';
 import type { ElementNamespace } from '../../../types/element-namespace.type';
-import { readAttributeNameIn } from '../../../utils/element-namespace/element-namespace.utils';
+import { findJsxSvgAttribute, readAttributeNameIn } from '../../../utils/element-namespace/element-namespace.utils';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import { ASTNode } from '../../types/ast.type';
 import { ASTNodeType } from '../../types/node.enum';
@@ -51,7 +51,9 @@ const LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
  * `ContentTemplate`), which no browser parses: this is not called for them.
  *
  * On an SVG or MathML element the name written is the one `setAttribute` keeps, while the parser gives its own to the
- * attribute the server writes: with `viewbox` the picture would show on the page of the server alone.
+ * attribute the server writes: with `viewbox` the picture would show on the page of the server alone. One written
+ * as in JSX (`strokeWidth`) is told its own name, `stroke-width`: the one the parser reads, `strokewidth`, is no
+ * attribute.
  *
  * @param cursor - Parser cursor, on the ATTRIBUTE token.
  * @param token - The ATTRIBUTE token.
@@ -76,6 +78,11 @@ export function assertAttributeCase(cursor: ParserCursor, token: AttributeToken,
   const attribute = name.slice(prefix.length);
   const read = readAttributeNameIn(attribute, namespace);
   if (read !== attribute) {
+    const own = namespace === 'svg' && findJsxSvgAttribute(attribute);
+    if (own) {
+      throw new Error(`"${attribute}" is no attribute of SVG: write ${prefix}${own}`, { cause: cursor.findSpan(name, token.span.start) });
+    }
+
     throw new Error(`"${attribute}" is read by the parser of the browser as ${read} on ${namespace === 'svg' ? 'an SVG' : 'a MathML'} element: write ${prefix}${read}`, { cause: cursor.findSpan(name, token.span.start) });
   }
 }

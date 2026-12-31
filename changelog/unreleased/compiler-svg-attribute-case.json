@@ -4,6 +4,6 @@
     "compiler",
     "ssr-compiler"
   ],
-  "en": "An attribute of an SVG or MathML element must be written as the parser of the browser names it: `viewbox`, `preserveaspectratio` or `gradienttransform`, static or bound, are compile errors telling the name to write (`viewBox`), as `Fill` is for `fill`. Before, they compiled without a word: the picture showed in the HTML of the server, and not once the browser rendered it.",
-  "it": "Un attributo di un elemento SVG o MathML va scritto come lo chiama il parser del browser: `viewbox`, `preserveaspectratio` o `gradienttransform`, statici o legati, sono errori di compilazione che indicano il nome da scrivere (`viewBox`), come `Fill` per `fill`. Prima si compilavano senza una parola: l'immagine si vedeva nell'HTML del server, e non quando la renderizzava il browser."
+  "en": "An attribute of an SVG or MathML element must be written as the parser of the browser names it: `viewbox`, `preserveaspectratio` or `gradienttransform`, static or bound, are compile errors telling the name to write (`viewBox`), as `Fill` is for `fill` and `strokeWidth` for `stroke-width`. Before, they compiled without a word: the picture showed in the HTML of the server, and not once the browser rendered it.",
+  "it": "Un attributo di un elemento SVG o MathML va scritto come lo chiama il parser del browser: `viewbox`, `preserveaspectratio` o `gradienttransform`, statici o legati, sono errori di compilazione che indicano il nome da scrivere (`viewBox`), come `Fill` per `fill` e `strokeWidth` per `stroke-width`. Prima si compilavano senza una parola: l'immagine si vedeva nell'HTML del server, e non quando la renderizzava il browser."
 }

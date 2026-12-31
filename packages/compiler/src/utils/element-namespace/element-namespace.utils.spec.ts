@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttributeNode } from '../../parser/types/nodes/attribute-node.type';
-import { getChildrenNamespace, getElementNamespace, readAttributeNameIn, readTagName } from './element-namespace.utils';
+import { findJsxSvgAttribute, getChildrenNamespace, getElementNamespace, readAttributeNameIn, readTagName } from './element-namespace.utils';
 
 describe('getElementNamespace', () => {
   it.each([
@@ -64,5 +64,16 @@ describe('readAttributeNameIn', () => {
     ['an attribute of HTML in lower case', 'viewBox', 'html', 'viewbox']
   ] as const)('names %s', (_description, name, namespace, expected) => {
     expect(readAttributeNameIn(name, namespace)).toBe(expected);
+  });
+});
+
+describe('findJsxSvgAttribute', () => {
+  it('finds the attribute a name of JSX or of a property stands for, in any case', () => {
+    expect(['strokeWidth', 'StopColor', 'fontSizeAdjust', 'clippath', 'className', 'xlinkHref', 'ariaLabelledBy'].map(findJsxSvgAttribute))
+      .toEqual(['stroke-width', 'stop-color', 'font-size-adjust', 'clip-path', 'class', 'href', 'aria-labelledby']);
+  });
+
+  it('finds none for any other name', () => {
+    expect(['viewbox', 'clipPathUnits', 'tabIndex', 'stroke-width', 'aria-Label'].map(findJsxSvgAttribute)).toEqual([undefined, undefined, undefined, undefined, undefined]);
   });
 });

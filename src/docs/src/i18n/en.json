@@ -6943,6 +6943,10 @@
       "cause": "An attribute of an SVG or MathML element, static or bound, written otherwise than the parser of the browser names it (viewbox, preserveaspectratio, gradienttransform; Fill, which it reads as fill). The browser gives its own name to the attribute the server writes, while the code rendering the template would write the name as it is, which SVG does not read: the picture would show on the page of the server alone.",
       "fix": "Write the attribute as the message says: in lower case, but for the SVG attributes holding upper-case letters (viewBox, preserveAspectRatio, gradientTransform, stdDeviation…) and definitionURL of MathML. Inside a <foreignObject> the attributes of the HTML elements are named in any case."
     },
+    "[Parser] \"strokeWidth\" is no attribute of SVG: write stroke-width": {
+      "cause": "An attribute of an SVG element named as in JSX or as a property: strokeWidth, fillOpacity, textAnchor, clipPath, className, xlinkHref, ariaLabel. The parser of the browser reads it in lower case, strokewidth, which SVG does not know: it would do nothing.",
+      "fix": "Write the attribute as the message says: stroke-width, fill-opacity, text-anchor, clip-path, class, href, aria-label."
+    },
     "[Parser] <DIV> is read by the parser of the browser as <div>: write <div>": {
       "cause": "A tag written otherwise than the parser of the browser names the element: an HTML or MathML element not in lower case (<DIV>, <SVG>, <My-Card>), an SVG element not named as the parser names it (<clippath> for <clipPath>, <foreignobject>). The browser gives its own name to the element the server writes, while the code rendering the template would create the element as written, which no style, query or hydration finds, or an HTML element drawing nothing for an <SVG>.",
       "fix": "Write the tag as the message says: in lower case, but for the SVG elements holding upper-case letters (clipPath, foreignObject, linearGradient, feGaussianBlur…)."
