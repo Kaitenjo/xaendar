@@ -20,6 +20,7 @@ let remembered = '';
  * The pages of the attacks in the browser.
  */
 export const browserRoutes = defineRoutes([
+  { path: 'fields', load: async () => (await import('./pages/fields-page.xd.component')).FieldsPage },
   { path: 'directives', load: async () => (await import('./pages/directives-page.xd.component')).DirectivesPage },
   { path: 'holders', load: async () => (await import('./pages/holders-page.xd.component')).HoldersPage },
   { path: 'media', load: async () => (await import('./pages/media-page.xd.component')).MediaPage },

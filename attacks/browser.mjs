@@ -102,6 +102,18 @@ const HOST_TAGS = [
 ];
 
 /**
+ * HTML shown around the application, whose names take the place of the globals and of the members of the document.
+ */
+const CLOBBERING = {
+  'an element': '<p id="Signal">x</p>',
+  'two links': '<a id="Signal">x</a><a id="Signal" name="State" href="https://evil.test">y</a>',
+  'a form': '<form id="Signal"><input name="State"><input name="subtle"></form>',
+  'a frame of the site': '<iframe name="Signal" src="/api/frame"></iframe>',
+  'a frame of another site': '<iframe name="Signal" src="http://127.0.0.1:OTHER/opener"></iframe>',
+  'two images': '<img name="localName"><img name="shadowRoot">'
+};
+
+/**
  * Pieces of random HTML: elements, attributes and texts that parsers read differently.
  */
 const TAGS = [
@@ -884,7 +896,124 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       }
 
       expectNone('The form left the page, or was not sent once', broken);
-      return `${names.length} names, sent before the hydration`;
+
+      // Every member of a form at once, on a page of the server and on one the browser renders
+      const members = await withPage(page => page.evaluate(() => {
+        const names = ['constructor'];
+        for (const name in document.createElement('form')) {
+          names.push(name);
+        }
+
+        return names;
+      }));
+      const left = [];
+      for (const mode of ['server', 'browser']) {
+        await withPage(async page => {
+          page.on('pageerror', error => left.push([mode, String(error)]));
+          const path = `/fields?n=${members.join()}`;
+          if (mode === 'server') {
+            await openHeld(page, path, async () => {
+              await page.waitForFunction(() => window.find('#toggle'));
+              await page.evaluate(() => {
+                const choice = window.find('#choice');
+                choice.value = 'b';
+                choice.dispatchEvent(new Event('change', { bubbles: true }));
+              });
+            });
+            await page.waitForFunction(() => window.target);
+            await page.waitForFunction(() => window.changes, undefined, { timeout: 10_000 }).catch(() => undefined);
+          } else {
+            await open(page, '/login');
+            await answered(page.evaluate(async path => { await window.target.router.navigate(path); }, path), 'The fields froze the page');
+          }
+
+          const { found, clobbered } = await answered(page.evaluate(useForms), 'The page with the fields no longer answers');
+          expect(clobbered, 'No field takes the place of a member: the attack checks nothing');
+          const expected = { count: '1', title: 'count 1', width: '201px', path: '/fields', changes: mode === 'server' ? 1 : null, sent: '1 sent', rows: 'cba ba  ba', stayed: true };
+          left.push(...Object.keys(expected).filter(key => found[key] !== expected[key]).map(key => [mode, key, found[key]]));
+          await answered(page.evaluate(async () => { await window.target.router.navigate('/login'); }), 'The page with the fields no longer answers');
+          left.push(...await page.evaluate(() => window.find('#login') && !window.find('#count')) ? [] : [[mode, 'the page was not left']]);
+        });
+
+        // The directives that walk the tree around a form
+        await withPage(async page => {
+          page.on('pageerror', error => left.push([mode, String(error)]));
+          const path = `/directives?n=${members.join()}`;
+          await open(page, mode === 'server' ? path : '/login');
+          await answered(page.evaluate(async path => { await window.target.router.navigate(path); }, path), 'The directives froze the page');
+          // The Tab key goes round what the trap holds
+          await page.waitForFunction(() => window.find('#rows')?.children.length > 3, undefined, { timeout: 10_000 }).catch(() => undefined);
+          const visited = [];
+          await answered(page.evaluate(() => window.find('#first').focus()), 'The directives froze the page');
+          for (let press = 0; press < 4; press++) {
+            await answered(page.keyboard.press('Tab'), 'The Tab key froze the page');
+            visited.push(await answered(page.evaluate(() => window.find('#rows').getRootNode().activeElement?.id ?? 'out'), 'The Tab key froze the page'));
+          }
+
+          const found = await answered(page.evaluate(async visited => {
+            await new Promise(resolve => setTimeout(resolve, 200));
+            const list = window.find('#rows');
+            const root = list.getRootNode();
+            const found = {
+              visited: visited.join(),
+              rows: [list, root.querySelector('#lines')].every(({ children }) => children.length > 3 && children.length < 100),
+              stops: Array.from(root.querySelectorAll('#bar button'), button => button.getAttribute('tabindex')).join(),
+              moved: window.find('#moved') !== null && root.querySelector('#moved') === null
+            };
+            root.querySelector('#inside').click();
+            await new Promise(resolve => setTimeout(resolve, 200));
+            return { ...found, followed: location.pathname };
+          }, visited), 'The directives froze the page');
+          const expected = { rows: true, stops: '0,-1', moved: true, visited: 'scroller,first,scroller,first', followed: '/login' };
+          left.push(...Object.keys(expected).filter(key => found[key] !== expected[key]).map(key => [mode, 'directives', key, found[key]]));
+        });
+      }
+
+      // The values a form gives to what it holds, and the ones it finds around it
+      await withPage(async page => {
+        await open(page, '/login');
+        left.push(...await answered(page.evaluate(lookUpThroughForms), 'A value looked up through a form froze the page'));
+      });
+      expectNone('A field took the place of a member the packages read', left);
+      return `${names.length} names sent before the hydration, a form with ${members.length} fields rendered by the server and by the browser, 5 directives around and inside it`;
+    },
+
+    'Names that take the place of a global': async () => {
+      const broken = await openAll(Object.entries(CLOBBERING), async (page, [name, text]) => {
+        const html = text.replace('OTHER', api.otherPort);
+        const errors = [];
+        const listen = error => errors.push(String(error));
+        page.on('pageerror', listen);
+        // The HTML a site shows around the application
+        await page.route(url => url.pathname === '/rows', async route => {
+          const response = await route.fetch();
+          await route.fulfill({ response, body: (await response.text()).replace(/<body[^>]*>/, body => `${body}<article>${html}</article>`) });
+        });
+        const path = `/rows?keys=${encodeURIComponent('[1,2]')}`;
+        await page.route('**/*.js', route => route.abort());
+        await page.goto(site + path);
+        const taken = await page.evaluate(() => typeof window.Signal !== 'undefined' || document.localName !== undefined);
+        await page.unroute('**/*.js');
+        expect(taken, `${name} takes no name: the attack checks nothing`);
+        await page.goto(site + path);
+        const started = await page.waitForFunction(() => window.target, undefined, { timeout: 10_000 }).then(() => true, () => false);
+        const shown = started ? await page.evaluate(async html => {
+          window.find('#reverse').click();
+          await new Promise(resolve => setTimeout(resolve, 100));
+          // An element with an initializer, in the page and in a form holding the names
+          const form = document.createElement('form');
+          form.innerHTML = html;
+          document.body.append(form, document.createElement('ready-box'));
+          Element.prototype.append.call(form, document.createElement('ready-box'));
+          await new Promise(resolve => setTimeout(resolve, 100));
+          return `${window.find('ol').textContent} ${Array.from(document.querySelectorAll('ready-box'), box => box.textContent).join(' ')}`;
+        }, html) : 'nothing';
+        page.off('pageerror', listen);
+        await page.unrouteAll();
+        return [...shown === 'row 1row 0 ready ready' ? [] : [`it shows ${shown}`], ...errors];
+      });
+      expectNone('The application does not start, or shows something else', broken);
+      return `${Object.keys(CLOBBERING).length} pieces of HTML before the application`;
     },
 
     'Taking over the page that opened a link': async () => {
@@ -987,6 +1116,79 @@ function sanitizeAll({ documents, tags }) {
     body.replaceChildren(first);
   });
   return bad.slice(0, 8);
+}
+
+/**
+ * Uses the forms of the page `/fields` as a visitor does. A field may take the place of any member of its form, so each
+ * member is read from its prototype.
+ *
+ * @returns What the page shows, and whether the fields take the place of the members.
+ */
+async function useForms() {
+  const root = window.find('#count').getRootNode();
+  const form = root.querySelector('#form');
+  const read = (element, name) => Element.prototype.getAttribute.call(element, name);
+  const click = async selector => {
+    root.querySelector(selector).click();
+    await new Promise(resolve => setTimeout(resolve, 50));
+  };
+  const titles = () => Array.from(root.querySelectorAll('.row'), row => read(row, 'title')).join('');
+  await click('#count');
+  await click('#send');
+  const rows = [];
+  for (const selector of ['#reverse', '#cut', '#toggle', '#toggle']) {
+    await click(selector);
+    rows.push(titles());
+  }
+
+  return {
+    clobbered: form.getAttribute instanceof HTMLElement,
+    found: {
+      count: root.querySelector('#count').textContent,
+      title: read(form, 'title'),
+      width: /width: (\w+)/.exec(read(form, 'style'))?.[1],
+      path: window.find('#path').textContent,
+      changes: window.changes ?? null,
+      sent: `${root.querySelector('#sent').textContent} ${read(form, 'class')}`,
+      rows: rows.join(' '),
+      stayed: location.pathname === '/fields' && !location.search.includes('password')
+    }
+  };
+}
+
+/**
+ * Looks up the router from the fields of forms whose names take the place of what the lookup reads.
+ *
+ * @returns What it found and should not have.
+ */
+function lookUpThroughForms() {
+  const { findRouter } = window.target;
+  const attempt = node => {
+    try {
+      return findRouter(node);
+    } catch {
+      return 'refused';
+    }
+  };
+  const broken = [];
+  for (const name of ['city', 'constructor', 'parentNode', 'host', 'localName', 'getRootNode']) {
+    const form = document.createElement('form', { is: 'order-form' });
+    form.innerHTML = `<input name="${name}"><p></p>`;
+    document.body.append(form);
+    broken.push(...attempt(Element.prototype.querySelector.call(form, 'p')) === 'the one of the form' ? [] : [`a field named ${name} hides the value of its form`]);
+  }
+
+  for (const name of ['city', 'isConnected']) {
+    const form = document.createElement('form');
+    form.innerHTML = `<input name="${name}">`;
+    broken.push(...attempt(form) === 'refused' ? [] : [`a form out of the page with a field named ${name} finds the value of the page`]);
+  }
+
+  const frame = document.body.appendChild(document.createElement('iframe'));
+  frame.contentDocument.body.innerHTML = '<form><input name="parentNode"><p></p></form>';
+  // It ends, whatever the frame has for a value
+  attempt(frame.contentDocument.querySelector('p'));
+  return broken;
 }
 
 /**

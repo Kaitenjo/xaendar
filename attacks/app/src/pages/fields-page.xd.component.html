@@ -1,0 +1,18 @@
+@import { SelectBox } from "./select-box.xd.component"
+
+<button id="count" (click)="count.set(count() + 1)">{ count() }</button>
+<form id="form" action="/left" class.sent="{ sent() > 0 }" style.width="{ `${ 200 + count() }px` }" title="{ `count ${ count() }` }" (submit)="send($event)">
+  <input name="password" type="password" value="secret" />
+  @for (name of names(); track name) { <input name="{ name }" /> }
+  <select-box />
+  <button id="send">Send</button>
+</form>
+@if (shown()) {
+  @for (row of rows(); track row) {
+    <form class="row" title="{ row }">@for (name of names(); track name) { <input name="{ name }" /> }</form>
+  }
+}
+<button id="reverse" (click)="rows.set(rows().toReversed())">Reverse</button>
+<button id="cut" (click)="rows.set(rows().slice(1))">Cut</button>
+<button id="toggle" (click)="shown.set(!shown())">Show or hide</button>
+<p id="sent">{ sent() }</p>

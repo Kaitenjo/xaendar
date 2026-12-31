@@ -43,6 +43,8 @@ Run in Chromium, on applications built for production.
 | Lists as long as the data of a user | 20,000 rows, each telling whether it is the one selected, and a total running through 1,500 of them, while the selection changes | Time grows with the rows, not with their square |
 | A page in thousands of parts | A streamed page with 2,000 parts, opened before its scripts | All shown, within seconds |
 | Freezing the page | 47 hostile patterns in the sanitizer, up to 80,000 repetitions, images of 20 MB in a `data:` URL, the Tab key in 300 nested elements that scroll | Time grows with the size only |
+| A field that takes the name of a method | A form with 387 fields, one for each of its members, sent by the server or reached by navigating (there without `hasAttribute`), before and after the hydration, with 4 directives around it | The form works, and never leaves the page |
+| Names that take the place of a global | 6 pieces of user HTML with `id` and `name` a sanitizer keeps, before the application | It starts and works |
 
 ### On the server
 
@@ -108,12 +110,14 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Low | Clicks before the hydration could submit twice | Replayed one at a time, none on a disabled control |
 | Low | Going back after a logout could show a guarded page again, opened first or reached by navigating in the application | Sent with `no-store`, and loaded again when the browser kept it |
 | Low | A form with a field named like a DOM method could leave the page before the hydration | It is held as any other |
+| Low | A form with a field named like a DOM member could stop working | Its members are read from their prototype |
 | Low | A link in user HTML could give the page it opens control over the tab | `noopener` is enforced |
 | Low | HTML from a user could leave its element in a page rendered on the server | The tags that would leave it are removed |
 | Low | A component waiting for an element the server never defines, or creating an effect late, stayed in the server's memory | Forgotten once the page is sent |
 | Low | User HTML could cover the buttons of the page | What opens over the page is not kept by default |
 | Low | An attribute that loads a document was not checked for its origin | Checked as the others |
 | Low | Some data of a user, very long, could freeze the page | Time grows with the size only |
+| Low | Names in user HTML around the application could stop it from starting | It starts anyway |
 | Low | The sanitizer missed one spelling of the backslash | Recognized |
 | Low | The server kept rendering for visitors who had left | It stops at once |
 | Low | Control characters in a catalog reached the terminal | Refused or escaped |
