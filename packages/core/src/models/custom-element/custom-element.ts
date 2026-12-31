@@ -611,8 +611,9 @@ export class CustomElement extends HTMLElement {
 
   /**
    * Connects or destroys the element, then connects it when it was inserted meanwhile: the code run, of the component, of
-   * a directive or of what it renders, moved it, which destroyed it and stopped its connection, or put it back. Connected at its insertion, inside the step it interrupts, it would be started twice, the
-   * interrupted step going on over what the connection rendered.
+   * a directive or of what it renders, moved it, which destroyed it and stopped its connection, or put it back. Connected
+   * at its insertion, inside the step it interrupts, it would be started twice, the interrupted step going on over what
+   * the connection rendered.
    *
    * @param step - Connects or destroys the element.
    * @throws The error of the connection, unless a template mounts the element inside a `@try`.
@@ -767,9 +768,9 @@ export class CustomElement extends HTMLElement {
    * point missed: it is suspended again once the run is over, among the effects, before the ones notified from now on.
    *
    * Put back into the document by an `onDisconnect`, of the component or of a directive, it resumes at once, then what
-   * was still to suspend is resumed too; destroyed by one, it is over. Removed as its connection ends (see
-   * {@link BUSY}), neither the component nor its host directives are told: it goes on if it is back in the
-   * document by then, and is destroyed otherwise.
+   * was still to suspend is resumed too; destroyed by one, it is over. Removed as its connection ends (see {@link BUSY}),
+   * neither the component nor its host directives are told: it goes on if it is back in the document by then, and is
+   * destroyed otherwise.
    */
   private _xdSuspend(): void {
     this._xdState = 'suspended';
