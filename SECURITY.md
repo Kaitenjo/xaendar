@@ -106,7 +106,7 @@ These look sound, but no attack was run: the scope of the service worker, unknow
 
 ## What did not hold, and was fixed
 
-We found 36 weaknesses. None is in 1.6.0: all were fixed before it. Three were serious, one of them only while developing.
+We found 47 weaknesses, in the last version published or in the code the rounds started from. None is in 1.6.0: all were fixed before it. Five were serious: three in the server, one in the development server and one in the editor.
 
 | Severity | Weakness | Now |
 | --- | --- | --- |
@@ -152,7 +152,7 @@ We found 36 weaknesses. None is in 1.6.0: all were fixed before it. Three were s
 - **Safari on a Mac or an iPhone, and macOS.** The attacks of the browser also ran once in Firefox 162 and in WebKitGTK 2.52 and 2.54, made of the engine of Safari, and held there too: what only Chromium refuses is said in its row. Every pull request runs them in Chromium alone.
 - **Windows itself.** The generated server, the development server, the builds and the CLI were attacked with Node for Windows under Wine, which has neither the alternate streams nor the short names of NTFS. npm and the server of the editor did not run there.
 - **VS Code on the desktop, and Claude Code itself.** The extension was attacked in a real session of VSCodium opened in a browser, the server of the plugin with a client of ours, and the extension of the devtools in Chromium, not in Firefox.
-- **The wrappers of a library in Nuxt, in Next.js and on the live server of Angular.**
+- **The wrappers of a library in Nuxt, in Next.js and in Angular rendering each request on the server.** Angular was tried prerendered.
 - **Sessions lasting hours.**
 
 ## What stays with the application

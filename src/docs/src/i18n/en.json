@@ -3517,9 +3517,10 @@
         },
         "untested": {
           "title": "What we have not tested",
-          "browsers": "Safari itself, macOS and Windows itself. The attacks on the browser also ran once in Firefox and in WebKitGTK, the engine of Safari, and the ones on the tools with Node for Windows under Wine.",
-          "editor": "VS Code on the desktop. The extension was attacked in a real session of VSCodium in a browser, and the one of the devtools in Chromium.",
-          "wrappers": "The wrappers for Angular, Vue and React inside Nuxt, Next.js and the live server of Angular.",
+          "browsers": "Safari itself, macOS and Windows itself. The attacks on the browser also ran once in Firefox and in WebKitGTK, the engine of Safari; every pull request runs them in Chromium alone. The ones on the tools ran with Node for Windows under Wine, without npm and the server of the editor.",
+          "editor": "VS Code on the desktop, and Claude Code itself. The extension was attacked in a real session of VSCodium in a browser, the server of the plugin with a client of ours, and the extension of the devtools in Chromium, not in Firefox.",
+          "wrappers": "The wrappers for Angular, Vue and React inside Nuxt, Next.js and Angular rendering each request on the server: it was tried prerendered.",
+          "reading": "The scope of the service worker, inputs a component does not declare and forged trusted values: we only read their code, which looks sound.",
           "hours": "Sessions lasting hours."
         },
         "yours": {

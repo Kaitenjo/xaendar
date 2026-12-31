@@ -3517,9 +3517,10 @@
         },
         "untested": {
           "title": "Cosa non abbiamo provato",
-          "browsers": "Safari vero, macOS e un Windows vero. Gli attacchi nel browser sono stati eseguiti una volta anche in Firefox e in WebKitGTK, il motore di Safari, e quelli agli strumenti con Node per Windows sotto Wine.",
-          "editor": "VS Code sul desktop. L’estensione è stata attaccata in una sessione reale di VSCodium in un browser, e quella dei devtools in Chromium.",
-          "wrappers": "I wrapper per Angular, Vue e React dentro Nuxt, Next.js e il server di sviluppo di Angular.",
+          "browsers": "Safari vero, macOS e un Windows vero. Gli attacchi nel browser sono stati eseguiti una volta anche in Firefox e in WebKitGTK, il motore di Safari; ogni pull request li esegue solo in Chromium. Quelli agli strumenti sono stati eseguiti con Node per Windows sotto Wine, senza npm e senza il server dell’editor.",
+          "editor": "VS Code sul desktop, e Claude Code stesso. L’estensione è stata attaccata in una sessione reale di VSCodium in un browser, il server del plugin con un client nostro, e l’estensione dei devtools in Chromium, non in Firefox.",
+          "wrappers": "I wrapper per Angular, Vue e React dentro Nuxt, Next.js e Angular che renderizza ogni richiesta sul server: è stato provato solo prerenderizzato.",
+          "reading": "Lo scope del service worker, gli input che un componente non dichiara e i valori attendibili contraffatti: ne abbiamo solo letto il codice, che sembra corretto.",
           "hours": "Sessioni di molte ore."
         },
         "yours": {
