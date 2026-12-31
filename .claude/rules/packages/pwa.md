@@ -5,7 +5,7 @@ paths:
 
 # @xaendar/pwa
 
-The service worker and the web app manifest of an application built by Vite, whichever framework it is written with. Never import another `@xaendar/*` package, nor install a dependency (no Workbox): a Vue or Svelte project uses it alone. `vite` is an optional peer. Three entries: `@xaendar/pwa` (the page), `@xaendar/pwa/vite` (Node, the plugin), and `worker`, built but not exported, which the plugin bundles into the service worker of the project (`findWorkerModule`: the sources in the monorepo, `dist` in a project).
+The service worker and the web app manifest of an application built by Vite, whichever framework it is written with. Never import another `@xaendar/*` package, nor install a dependency (no Workbox): a Vue or Svelte project uses it alone. `vite` is an optional peer. Two entries: `@xaendar/pwa` (the page) and `@xaendar/pwa/vite` (Node, the plugin); `worker` is built beside them and not exported (`internalEntryPoints` of `vite.config.ts`), and the plugin bundles into the service worker of the project (`findWorkerModule`: the sources in the monorepo, `dist` in a project).
 
 - It runs on the versions of Node Vite accepts (`engines` of its `package.json`), not only on the ones of the other packages: no API newer than Node 20 in the plugin.
 - The browser part runs on the browsers Vite builds for by default, Safari 16.4 and Firefox 114 included: in the worker an API they lack (`Response.json`) fails every installation, and no build lowers it.

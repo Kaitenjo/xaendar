@@ -1,4 +1,4 @@
-import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { PackageJson } from 'type-fest';
 import ts from 'typescript';
@@ -12,6 +12,11 @@ import { createBuildFlagsPlugin, createFlagFiles } from './schematics/src/lib/bu
 export type ViteConfigOptions = {
   plugins?: PluginOption[],
   secondaryEntryPoints?: Record<string, string>,
+  /**
+   * Modules built beside the entry points and left out of the `exports`, without declarations: files the package finds by
+   * their path, such as the worker the plugin of `@xaendar/pwa` bundles, which nobody can import.
+   */
+  internalEntryPoints?: Record<string, string>,
   /**
    * Removes the `declare global` blocks from the declaration files: for a package whose sources declare the globals of another
    * package only to be type-checked, while its users get them from that package.
@@ -71,8 +76,9 @@ export default function getViteConfig(name: string, dirName: string, options?: V
   const outDir = resolve(dirName, `../../dist/${name}`);
   const distDir = join(outDir, 'dist');
   const secondaryEntryPoints = options?.secondaryEntryPoints ?? {};
+  const internalEntryPoints = options?.internalEntryPoints ?? {};
   const entry: Record<string, string> = { [fileName]: resolve(dirName, 'src/public-api.ts') };
-  for (const [entryPoint, path] of Object.entries(secondaryEntryPoints)) {
+  for (const [entryPoint, path] of Object.entries({ ...secondaryEntryPoints, ...internalEntryPoints })) {
     entry[entryPoint] = resolve(dirName, path);
   }
 
@@ -104,6 +110,10 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         }
       },
       afterBuild() {
+        for (const entryPoint of Object.keys(internalEntryPoints)) {
+          rmSync(join(distDir, `${entryPoint}.d.ts`), { force: true });
+        }
+
         const entryPoints = readEntryPoints(resolve(dirName, '../../tsconfig.json'));
         const sourceImportRegex = /from (['"])(?:\.\.\/)*([^'"]+\/src\/[^'"]+)\1/g;
         const dts = readdirSync(distDir, { recursive: true, encoding: 'utf-8' }).filter(entry => entry.endsWith('.d.ts')).map((entry) => join(distDir, entry));
