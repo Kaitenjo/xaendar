@@ -4,6 +4,7 @@ import type { Effect } from '../../types/effect.type';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { DEVTOOLS } from '../../utils/devtools-hook/devtools-hook.util';
 import { createEffectWatcher, nextEffectOrder } from '../../utils/effect-queue/effect-queue.util';
+import { rethrowLater } from '../../utils/rethrow-later/rethrow-later.util';
 
 /**
  * The class of the effects, defined by the first effect created (see {@link defineEffectClass}).
@@ -183,9 +184,7 @@ function defineEffectClass() {
       } catch (error) {
         // The `watched` callback of a signal threw: the effect is watched all the same, and its run is not undone. The
         // error is reported in a microtask, as the one of an effect run by the queue
-        queueMicrotask(() => {
-          throw error;
-        });
+        rethrowLater(error);
       }
 
       try {
@@ -203,12 +202,24 @@ function defineEffectClass() {
      * Runs the callback between the hooks, which run untracked, so the signals they read are not dependencies of the
      * effect.
      *
-     * @throws The exception thrown by the callback or by a hook.
+     * An error of `onBeforeRun`, where the previous run is cleaned up, is reported in a microtask and the callback runs all
+     * the same: without its run, which reads the signals, the effect would depend on none and never run again. An effect
+     * `onBeforeRun` disposed is over, its cleanup done: the callback does not run.
+     *
+     * @throws The exception thrown by the callback or by `onAfterRun`.
      */
     public run(): void {
       const options = this._options;
       if (options?.onBeforeRun) {
-        Signal.subtle.untrack(options.onBeforeRun);
+        try {
+          Signal.subtle.untrack(options.onBeforeRun);
+        } catch (error) {
+          rethrowLater(error);
+        }
+
+        if (!this._watcher) {
+          return;
+        }
       }
 
       try {
@@ -295,7 +306,7 @@ function defineEffectClass() {
  * `this`, the effect itself, so it is declared once for every effect.
  *
  * @param this - The effect.
- * @throws The exception thrown by the callback or by a hook of the effect.
+ * @throws The exception thrown by the callback or by the `onAfterRun` of the effect.
  */
 function computeEffect(this: InstanceType<ReturnType<typeof defineEffectClass>>): void {
   DEV_MODE && DEVTOOLS.effect ? DEVTOOLS.effect(this, () => this.run()) : this.run();

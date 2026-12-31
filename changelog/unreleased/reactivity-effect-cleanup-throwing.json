@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "reactivity"
+  ],
+  "en": "An error thrown by the `onBeforeRun` of an effect no longer stops the effect for good: it reaches the global error handler and the function runs all the same. An effect disposed by its own `onBeforeRun` no longer runs its function once more.",
+  "it": "Un errore lanciato dall'`onBeforeRun` di un effetto non ferma più l'effetto per sempre: arriva al gestore globale degli errori e la funzione viene eseguita lo stesso. Un effetto fermato dal proprio `onBeforeRun` non esegue più la sua funzione un'ultima volta."
+}

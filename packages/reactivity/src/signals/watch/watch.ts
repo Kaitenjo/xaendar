@@ -3,6 +3,7 @@ import { effect } from '../effect/effect';
 import type { WatchCallback } from '../types/watch-callback.type';
 import type { WatchOptions } from '../types/watch-options.type';
 import type { WatchedValues } from '../types/watched-values.type';
+import { rethrowLater } from '../../utils/rethrow-later/rethrow-later.util';
 import { untracked } from '../untracked';
 
 /**
@@ -12,6 +13,10 @@ import { untracked } from '../untracked';
  * It runs as an effect: in a microtask, once however many changes came before it, and not when the value is back to the
  * previous one meanwhile. A callback writing the source is not called for its own write: the value it leaves is the
  * previous one of the next call.
+ *
+ * An error of a cleanup is reported in a microtask, the other cleanups and the callback called all the same; one of the
+ * callback leaves the watch following its source, but for the first call of `immediate`: `watch` throws it, its cleanups
+ * called.
  *
  * @example
  * ```ts
@@ -56,10 +61,21 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
     const last = cleanups;
     cleanups = [];
     for (let i = 0; i < last.length; i++) {
-      last[i]();
+      // One throwing keeps neither the next ones nor the callback from running
+      try {
+        last[i]();
+      } catch (error) {
+        rethrowLater(error);
+      }
     }
 
     return cleanups;
+  };
+  // An owner inserted again after its destruction starts anew
+  const reset = (): void => {
+    started = false;
+    previous = undefined;
+    clean();
   };
   const run = (): void => {
     const value = read();
@@ -72,11 +88,27 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
       }
 
       const old = previous;
+      const first = !started;
       started = true;
       previous = value;
       const current = clean();
-      // Given once the run is over, by a callback that awaited: called at once
-      callback(value, old, cleanup => current === cleanups ? current.push(cleanup) : cleanup());
+      // Stopped by a cleanup
+      if (!started) {
+        return false;
+      }
+
+      try {
+        // Given once the run is over, by a callback that awaited: called at once
+        callback(value, old, cleanup => current === cleanups ? current.push(cleanup) : cleanup());
+      } catch (error) {
+        // The effect is torn down by an error of its first run, nothing given to stop it with
+        if (first) {
+          reset();
+        }
+
+        throw error;
+      }
+
       return true;
     });
     // The value the callback left, when it wrote the source: compared with the one it was called with, the same one set
@@ -85,14 +117,7 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
       previous = read();
     }
   };
-  const hooks = {
-    // An owner inserted again after its destruction starts anew
-    onCleanup: () => {
-      started = false;
-      previous = undefined;
-      clean();
-    }
-  };
+  const hooks = { onCleanup: reset };
   return options?.owner ? options.owner.effect(run, hooks) : effect(run, hooks);
 }
 

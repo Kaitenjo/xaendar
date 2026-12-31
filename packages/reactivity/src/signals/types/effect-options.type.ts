@@ -10,7 +10,8 @@ export type EffectOptions = {
    */
   onCleanup?: NoArgsVoidFunction;
   /**
-   * Called before each run of the effect, the first one included.
+   * Called before each run of the effect, the first one included. An error it throws is reported in a microtask, the run
+   * going on.
    */
   onBeforeRun?: () => void;
   /**

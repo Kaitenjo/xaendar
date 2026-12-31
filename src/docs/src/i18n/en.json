@@ -3658,7 +3658,7 @@
         },
         "options": {
           "title": "Options",
-          "li1": "<code>onBeforeRun</code> runs before every run, the first one included.",
+          "li1": "<code>onBeforeRun</code> runs before every run, the first one included. An error it throws reaches the global error handler, and <code>fn</code> runs all the same.",
           "li2": "<code>onAfterRun</code> runs after every run, even when <code>fn</code> throws.",
           "li3": "<code>onCleanup</code> runs once, when the effect is disposed. A component code removes with the DOM APIs is suspended, not destroyed: its effects stop, but <code>onCleanup</code> does not run. Stop in <a href=\"/en/components/lifecycle\"><code>onDisconnect</code></a> what must not go on meanwhile, such as a timer.",
           "example1": "The hooks of an effect"

@@ -156,7 +156,7 @@ The type of a query: a read-only signal updated a microtask after the DOM change
 { onBeforeRun?: () => void; onAfterRun?: () => void; onCleanup?: () => void }
 ```
 
-Hooks of an effect. onCleanup runs once, when the effect is disposed: not at the suspension of a component removed with the DOM APIs, so stop a timer in `onDisconnect`.
+Hooks of an effect. An error of `onBeforeRun` is reported in a microtask and the function runs all the same. onCleanup runs once, when the effect is disposed: not at the suspension of a component removed with the DOM APIs, so stop a timer in `onDisconnect`.
 
 ### InputSignalOptions (type)
 

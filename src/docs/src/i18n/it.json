@@ -3658,7 +3658,7 @@
         },
         "options": {
           "title": "Opzioni",
-          "li1": "<code>onBeforeRun</code> viene chiamata prima di ogni esecuzione, la prima compresa.",
+          "li1": "<code>onBeforeRun</code> viene chiamata prima di ogni esecuzione, la prima compresa. Un errore che lancia arriva al gestore globale degli errori, e <code>fn</code> viene eseguita lo stesso.",
           "li2": "<code>onAfterRun</code> viene chiamata dopo ogni esecuzione, anche quando <code>fn</code> lancia un errore.",
           "li3": "<code>onCleanup</code> viene chiamata una volta, quando l’effetto viene eliminato. Un componente che il codice rimuove con le API del DOM viene sospeso, non distrutto: i suoi effetti si fermano, ma <code>onCleanup</code> non viene chiamata. Ferma in <a href=\"/it/components/lifecycle\"><code>onDisconnect</code></a> ciò che nel frattempo non deve continuare, come un timer.",
           "example1": "Gli hook di un effetto"

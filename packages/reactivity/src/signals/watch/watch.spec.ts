@@ -2,6 +2,7 @@ import type { NoArgsVoidFunction } from '@xaendar/types';
 import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it, vi } from 'vitest';
 import { effect } from '../effect/effect';
+import { NODE } from '../node/node.symbol';
 import { signal } from '../signal/signal';
 import type { EffectOptions } from '../types/effect-options.type';
 import { watch } from './watch';
@@ -150,6 +151,61 @@ describe('watch', () => {
     stop();
     late[1](() => void log.push('stopped'));
     expect(log).toEqual(['run 1', 'first of 1', 'second of 1', 'run 2', 'late', 'first of 2', 'second of 2', 'stopped']);
+  });
+
+  it('calls every cleanup and the callback when a cleanup throws, its error reported in a microtask', async () => {
+    const errors: unknown[] = [];
+    const tasks = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => void Promise.resolve().then(task).catch(error => errors.push(error)));
+    const id = signal(1);
+    const log: string[] = [];
+    const error = new Error('closed already');
+    const stop = watch(id, (value, _previous, onCleanup) => {
+      log.push(`run ${value}`);
+      onCleanup(() => { throw error; });
+      onCleanup(() => void log.push(`closed ${value}`));
+    }, { immediate: true });
+    id.set(2);
+    await settled();
+    stop();
+    await settled();
+    tasks.mockRestore();
+    expect(log).toEqual(['run 1', 'closed 1', 'run 2', 'closed 2']);
+    expect(errors).toEqual([error, error]);
+  });
+
+  it('does not call the callback once a cleanup stopped it', async () => {
+    const id = signal(1);
+    const callback = vi.fn((_value: number, _previous: number | undefined, onCleanup: (cleanup: NoArgsVoidFunction) => void) => onCleanup(() => stop()));
+    const stop = watch(id, callback, { immediate: true });
+    id.set(2);
+    await settled();
+    expect(callback).toHaveBeenCalledOnce();
+  });
+
+  it('calls the cleanups given by a first call that throws, not the ones of a later one until the next call', async () => {
+    const id = signal(1);
+    const cleanup = vi.fn();
+    const failing = (value: number, _previous: number | undefined, onCleanup: (cleanup: NoArgsVoidFunction) => void): void => {
+      onCleanup(cleanup);
+      if (value !== 2) {
+        throw new Error(`no ${value}`);
+      }
+    };
+    expect(() => watch(id, failing, { immediate: true })).toThrow('no 1');
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(Signal.subtle.hasSinks((id as unknown as (key: typeof NODE) => Signal.State<number>)(NODE))).toBe(false);
+
+    id.set(2);
+    const stop = watch(id, failing, { immediate: true });
+    const reported: unknown[] = [];
+    const tasks = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => void Promise.resolve().then(task).catch(error => reported.push(error)));
+    id.set(3);
+    await settled();
+    tasks.mockRestore();
+    expect(reported).toEqual([new Error('no 3')]);
+    expect(cleanup).toHaveBeenCalledTimes(2);
+    stop();
+    expect(cleanup).toHaveBeenCalledTimes(3);
   });
 
   it('runs as an effect of its owner, anew when the owner starts it again', async () => {

@@ -264,6 +264,45 @@ describe('createEffect', () => {
       expect(order).toEqual(['before 0', 'run 0', 'after 0', 'before 1', 'run 1', 'after 1']);
     });
 
+    it('runs all the same, and goes on running, when onBeforeRun throws, its error reported in a microtask', () => {
+      const tasks = captureMicrotasks();
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => void state.get());
+      createEffect(callback, {
+        onBeforeRun: () => {
+          if (callback.mock.calls.length < 2) {
+            throw new Error('closed already');
+          }
+        }
+      });
+      expect(callback).toHaveBeenCalledOnce();
+      expect(() => tasks.shift()!()).toThrow('closed already');
+
+      state.set(1);
+      tasks.shift()!();
+      expect(callback).toHaveBeenCalledTimes(2);
+      expect(() => tasks.shift()!()).toThrow('closed already');
+      state.set(2);
+      tasks.shift()!();
+      expect(callback).toHaveBeenCalledTimes(3);
+      expect(tasks).toHaveLength(0);
+    });
+
+    it('does not run once onBeforeRun disposed it', async () => {
+      const state = new Signal.State(0);
+      const callback = vi.fn(() => void state.get());
+      const onAfterRun = vi.fn();
+      const onCleanup = vi.fn();
+      const effect: { dispose(): void } = createEffect(callback, { onBeforeRun: () => { state.get() && effect.dispose(); }, onAfterRun, onCleanup });
+      state.set(1);
+      await flush();
+
+      expect(callback).toHaveBeenCalledOnce();
+      expect(onAfterRun).toHaveBeenCalledOnce();
+      expect(onCleanup).toHaveBeenCalledOnce();
+      expect(Signal.subtle.hasSinks(state)).toBe(false);
+    });
+
     it('calls onAfterRun also when the run throws', () => {
       const onAfterRun = vi.fn();
       expect(() => createEffect(() => {
