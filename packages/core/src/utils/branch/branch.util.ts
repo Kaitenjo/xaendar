@@ -9,7 +9,7 @@ import type { Branches } from '../../types/if/branches.type';
 import type { InlineBranch } from '../../types/inline-branch.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
-import { blockAnchor, blockParent, clear, clearInline, containerSlot, endBlockRender, getNodeStrategy, renderInline, startBlockRender } from '../context/context.util';
+import { blockAnchor, blockParent, clear, clearedMeanwhile, clearInline, containerSlot, endBlockRender, getNodeStrategy, renderInline, startBlockRender } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { isInTryScope } from '../try-scope/try-scope.util';
 
@@ -72,7 +72,7 @@ export function takeOpenedBlock(): NodeBlock {
  * @param selected - The index of the branch to render, `null` to render none.
  * @param value - What the branch receives beside its position: the error, for the `@error` of an `@await`.
  * @param strategy - The strategy the branch gets its nodes with, the one of the context by default.
- * @returns `true` when a branch was rendered or destroyed.
+ * @returns `true` when a branch was rendered or destroyed, `false` also when what it rendered cleared the context.
  */
 export function showBranch(context: _Context, config: Branches, selected: number | null, value?: unknown, strategy?: NodeStrategy): boolean {
   const container = containerSlot(context, config.container);
@@ -92,7 +92,7 @@ export function showBranch(context: _Context, config: Branches, selected: number
   }
 
   renderBranch(context, config, container, selected, strategy ?? getNodeStrategy(context), value);
-  return true;
+  return !clearedMeanwhile(context, container);
 }
 
 /**
@@ -160,5 +160,8 @@ function renderBranch(context: _Context, config: Branches, container: number, se
 
       throw error;
     }
+
+    // Cleared meanwhile, the context no longer holds what the branch rendered since (see `clearedMeanwhile`)
+    context[container + CONTENT] = branch;
   }
 }

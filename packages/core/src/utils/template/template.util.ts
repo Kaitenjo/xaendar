@@ -11,7 +11,7 @@ import type { RenderTemplateRefConfig } from '../../types/render-template-ref-co
 import type { _Template } from '../../types/template.type';
 import { applyUntilSettled } from '../apply-until-settled/apply-until-settled.util';
 import { openBlock, takeOpenedBlock } from '../branch/branch.util';
-import { _declare, blockParent, clear, containerSlot, disposeReporting, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
+import { _declare, blockParent, clear, clearedMeanwhile, containerSlot, disposeReporting, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _let } from '../let/let.util';
 
@@ -229,7 +229,8 @@ function showTemplate(context: _Context, container: number, parentNode: Element 
  * @param container - The first slot of the container of the `@render`.
  * @param bound - The template, `null` to render none.
  * @param values - The values of the arguments.
- * @returns `true` when an instance was rendered, refreshed or destroyed.
+ * @returns `true` when an instance was rendered, refreshed or destroyed, `false` also when what it rendered cleared the
+ *   context.
  */
 function showInstance(context: _Context, container: number, bound: _BoundTemplate<_Template> | null, values: readonly unknown[]): boolean {
   const rendered = context[container + BRANCH];
@@ -248,7 +249,7 @@ function showInstance(context: _Context, container: number, bound: _BoundTemplat
     replaceInstance(context, container, parentNode, bound, values, nodeStrategy);
   }
 
-  return true;
+  return !clearedMeanwhile(context, container);
 }
 
 /**

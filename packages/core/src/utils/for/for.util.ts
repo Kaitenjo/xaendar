@@ -9,7 +9,7 @@ import type { IterationVariable } from '../../types/iteration-variable.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
-import { blockAnchor, blockParent, clear, clearAbandoned, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
+import { blockAnchor, blockParent, clear, clearAbandoned, clearedMeanwhile, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
 import { _moveNode, _removeNode } from '../node-removal/node-removal.util';
@@ -117,6 +117,10 @@ export function _runFor(context: _Context, _target: unknown, config: ForConfig):
     const newKeys = readKeys(config, context, items);
     const rendered = items;
     untracked(() => context[container + CONTENT] ? updateItems(context, config, container, rendered, newKeys) : renderItems(context, config, container, rendered, newKeys));
+    if (clearedMeanwhile(context, container)) {
+      return;
+    }
+
     /*
       A row created or updated may write what the items read (an input of its component, an `onInit`): the effect
       running is not notified of a write made during its own run, so they are read again, tracked, after each render.

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A component destroyed by the content one of its blocks renders later (an `@if`, a `@switch`, a `@for`, an `@await`, a `@defer`, a `@render`, an element with a structural directive or the directives of a conditional tag), as by a child calling `destroy()` in its `onInit`, no longer leaves the bindings after that point running at each change of their signals, and in memory, for good.",
+  "it": "Un componente distrutto dal contenuto che uno dei suoi blocchi renderizza in seguito (un `@if`, uno `@switch`, un `@for`, un `@await`, un `@defer`, un `@render`, un elemento con una direttiva strutturale o le direttive di un tag condizionale), per esempio da un figlio che chiama `destroy()` nel suo `onInit`, non lascia più i binding successivi in esecuzione a ogni modifica dei loro signal, e in memoria, per sempre."
+}

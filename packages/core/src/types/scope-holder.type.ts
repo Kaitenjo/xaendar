@@ -14,4 +14,8 @@ export type ScopeHolder = {
    * The scope held.
    */
   readonly scope: _Context;
+  /**
+   * What the scope was rendered for, `undefined` once the scope holding it clears it.
+   */
+  current?: unknown;
 };

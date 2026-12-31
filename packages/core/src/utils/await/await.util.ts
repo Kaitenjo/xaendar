@@ -185,11 +185,12 @@ function rankOf(resource: ReadonlyResource<unknown>): number {
  * @param config - The block.
  * @param selected - The index of the branch selected, `null` for none.
  * @param error - The error of the first resource in error, for the `@error`.
- * @returns `true` when a branch was rendered or destroyed.
+ * @returns `true` when a branch was rendered or destroyed, `false` also when what it rendered cleared the context.
  */
 function showAwaited(context: _Context, config: AwaitBlock, selected: number | null, error: unknown): boolean {
   if (HYDRATION && selected !== LOADING && showPart(context, config, selected, error)) {
-    return true;
+    // Cleared by what the part rendered, the context has nothing more to render (see `clearedMeanwhile`)
+    return context[containerSlot(context, config.container) + POSITION] !== undefined;
   }
 
   if (showBranch(context, config, selected, error)) {
@@ -257,8 +258,9 @@ function setError(context: _Context, config: AwaitBlock, error: unknown): void {
   const branch = config.branches[ERROR];
   // A branch reading its error renders in a scope of its own, held by the container
   if (branch?.variable !== undefined) {
-    const scope = context[containerSlot(context, config.container) + CONTENT] as _Context;
-    if (update(scope, branch.variable, error)) {
+    const scope = context[containerSlot(context, config.container) + CONTENT] as _Context | undefined;
+    // None once the branch it rendered cleared the context
+    if (scope && update(scope, branch.variable, error)) {
       refresh(scope, [branch.id!]);
     }
   }

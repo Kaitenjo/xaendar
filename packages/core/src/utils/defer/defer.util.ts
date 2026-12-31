@@ -13,7 +13,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { PlaceholderWatch } from '../../types/placeholder-watch.type';
 import type { TriggerList } from '../../types/triggers/trigger-list.type';
 import type { Trigger } from '../../types/triggers/trigger.type';
-import { addCleanup, blockAnchor, blockParent, clear, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender, suspendScope } from '../context/context.util';
+import { addCleanup, blockAnchor, blockParent, clear, clearedMeanwhile, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, nodesEnd, removeCleanup, startBlockRender, suspendScope } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { registerDeferBlock, rendersDeferBlocksByHand, testsDeferBlocks } from '../defer-testing/defer-testing.util';
 import { armTrigger, fireArmed, whenUsed } from '../hydration-triggers/hydration-triggers.util';
@@ -422,7 +422,7 @@ function show(run: DeferRun, next: DeferBlockState, part?: DeferBlock['error'], 
       const position = parentContext[slot + POSITION] as Node;
       renderPart(parentContext, slot, part, blockParent(position) as HTMLElement, blockAnchor(position), CREATE_NODES, failure);
       // Resumed with the component, as what was rendered before its suspension
-      if (run.suspended) {
+      if (!clearedMeanwhile(parentContext, slot) && run.suspended) {
         suspendScope(parentContext[slot + CONTENT] as _Context);
       }
     }

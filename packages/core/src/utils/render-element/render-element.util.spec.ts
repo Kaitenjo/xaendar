@@ -1269,6 +1269,32 @@ describe('_renderElement', () => {
       expect(element.isConnected).toBe(false);
     });
 
+    it('unbinds what a branch bound after a directive of its own that destroys the component, applying no other branch', async () => {
+      const enabled = signal(false);
+      const count = signal(0);
+      const read = vi.fn(() => `${count()}`);
+      const context = createRoot();
+      _defineDirective('destroying', class extends CustomDirective {
+        public onInit(): void {
+          clear(context, false);
+          enabled.set(false);
+        }
+      });
+      const condition = vi.fn(() => enabled());
+      render(document.createElement('div'), context, {
+        conditionalBindings: [ifBinding({ condition, directives: [{ selector: 'destroying' }], conditionalBindings: [ifBinding({ condition: () => true, attributes: [{ name: 'title', value: read, setter: _setReactiveProperty, unbind: _removeAttribute }] })] })]
+      });
+
+      enabled.set(true);
+      await flush();
+      expect(read).toHaveBeenCalledOnce();
+      expect(condition).toHaveBeenCalledTimes(2);
+
+      count.set(1);
+      await flush();
+      expect(read).toHaveBeenCalledOnce();
+    });
+
     it('calls the conditions with the component as this and the context of the branch, reading the variables of the scope', () => {
       const component = { enabled: true };
       const context = _scope(createRoot(), ROOT_LAYOUT, undefined, component);
@@ -2347,6 +2373,27 @@ describe('_renderElement', () => {
       resumeScope(context);
       await settle();
       expect(target(parent)).toBeNull();
+    });
+
+    it('stops the bindings of the element rendered after the one that destroys the component', async () => {
+      const shown = signal(false);
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      const context = createRoot();
+      renderStructural(document.createElement('section'), context, { structuralDirectives: [structural('visible', [visible(() => shown())])], children: (element, elementContext) => {
+        clear(context, false);
+        _renderText(element as HTMLElement, elementContext, { value: read }, null);
+        return undefined;
+      } });
+      await settle();
+
+      shown.set(true);
+      await settle();
+      expect(read).toHaveBeenCalledOnce();
+
+      label.set('b');
+      await settle();
+      expect(read).toHaveBeenCalledOnce();
     });
 
     it('suspends the element an asynchronous outcome renders while the component holding it is suspended, until it resumes', async () => {

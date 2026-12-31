@@ -596,7 +596,7 @@ export function _runConditionalBinding<Target, Bindings extends { readonly condi
  * @template Bindings - The bindings held by each branch.
  * @param run - The conditional binding.
  * @param selected - The branch selected, `undefined` when no condition holds.
- * @returns `true` when a branch was applied or unbound.
+ * @returns `true` when a branch was applied or unbound, `false` also when what it bound cleared the scope holding it.
  * @throws The error of the branch, once unbound.
  */
 function applyBranch<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(run: ConditionalBindingRun<Target, Bindings>, selected: Bindings | undefined): boolean {
@@ -630,6 +630,12 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
       // Adopting the element of the server, its hydration is over: the element stays as the server wrote it
       getNodeStrategy(scope) === CREATE_NODES ? unbindBranch(scope) : clear(scope);
       throw error;
+    }
+
+    // The scope holding the conditional binding was cleared by what the branch bound: what it bound since is unbound too
+    if (run.current !== selected) {
+      clear(scope);
+      return false;
     }
   }
 
@@ -889,8 +895,11 @@ function updateStructuralElement(element: StructuralElement): void {
   // The element registered with `onLeave` leaves, while a new one may be inserted at the anchor
   clear(elementContext, true, context);
   shouldRender && renderElement(blockParent(position) as Element, elementContext, blockAnchor(position), config, HEADER, prepareElement, ELEMENT_DIRECTIVES);
-  // Resumed with the component, as an element rendered before its suspension
-  if (element.suspended) {
+  if (context[slot + POSITION] === undefined) {
+    // The scope holding the element was cleared by what it rendered: what it rendered since goes too
+    clear(elementContext, false);
+  } else if (element.suspended) {
+    // Resumed with the component, as an element rendered before its suspension
     suspendScope(elementContext);
   }
 }

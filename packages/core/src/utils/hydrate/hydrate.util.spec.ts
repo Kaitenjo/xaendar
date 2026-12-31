@@ -308,6 +308,28 @@ describe('_hydrate', () => {
       expect(content).toHaveBeenCalledOnce();
     });
 
+    it('stops the bindings of the content rendered after the one that destroys the component', async () => {
+      const root = createRoot(new ClaimNodes('x-host'));
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      const content = (parentNode: HTMLElement, parentContext: Context, anchor: Node | null, nodeStrategy: NodeStrategy) => {
+        const context = _scope(parentContext, STRUCTURAL_LAYOUT, nodeStrategy);
+        clear(root, false);
+        _renderElement(parentNode, context, anchor as Comment | null, { tagName: 'p', slot: HEADER, children: (element, elementContext) => {
+            _renderText(element as HTMLElement, elementContext, { value: read }, null);
+            return undefined;
+          } });
+        return context;
+      };
+      _hydrate(parse('<!--xd-h--><p>a</p><!--/xd-h-->'), root, null, { triggers: ['load'], load: () => Promise.resolve(), content });
+      await flush();
+      expect(read).toHaveBeenCalledOnce();
+
+      label.set('b');
+      await flush();
+      expect(read).toHaveBeenCalledOnce();
+    });
+
     it('suspends the content adopting the nodes of the server while the component holding it is suspended, until it resumes', async () => {
       const parent = parse('<!--xd-h--><p>a</p><!--/xd-h-->');
       const root = createRoot(new ClaimNodes('x-host'));

@@ -10,7 +10,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RecordedEvents } from '../../types/recorded-events.type';
 import type { _StreamSwap } from '../../types/stream-swap.type';
 import { ClaimNodes, hostOf } from '../claim-nodes/claim-nodes.util';
-import { _scope, addCleanup, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, suspendScope, trackNode } from '../context/context.util';
+import { _scope, addCleanup, clear, containerSlot, getNodeStrategy, removeCleanup, setNodeStrategy, suspendScope, trackNode } from '../context/context.util';
 import { setAdopted } from '../hydrating-components/hydrating-components.util';
 import { armTriggers, isInteraction, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
@@ -332,8 +332,11 @@ function show(run: HydrateRun, strategy: NodeStrategy): _Context {
   const { parentContext } = run;
   const content = untracked(() => run.block.content(run.parentNode, parentContext, run.nodeBlock.anchor, strategy));
   parentContext[run.slot] = content;
-  // Resumed with the component, as what was rendered before its suspension
-  if (run.suspended) {
+  if (!run.active) {
+    // The component was destroyed by what the content rendered: the bindings after it stop too (see `clearedMeanwhile`)
+    clear(content, false);
+  } else if (run.suspended) {
+    // Resumed with the component, as what was rendered before its suspension
     suspendScope(content);
   }
 

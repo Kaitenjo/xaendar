@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import type { _Context } from '@xaendar/core';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -933,4 +933,80 @@ describe('the branches rendered inline', () => {
 
     expect(texts(root, 'b, button')).toEqual(['content']);
   });
+});
+
+describe('a component its own content takes out of the page', () => {
+  /**
+   * The bindings run, by name.
+   */
+  let ran: string[] = [];
+
+  /**
+   * A component taken out of the page by a binding of its content, `leave(out())`, the first time `out` is written or a
+   * block renders it.
+   */
+  class Leaving extends CustomElement {
+    public show = signal(false);
+    public list = signal<number[]>([1, 2]);
+    public out = signal(false);
+    public tick = signal(0);
+    public way: 'destroy' | 'remove' = 'destroy';
+    public leave(out = true): string {
+      if (out && this.isConnected) {
+        this.way === 'destroy' ? core._removeNode(this.parentNode!, this) : this.remove();
+      }
+
+      return '';
+    }
+    public ran(name: string, tick: number): string {
+      ran.push(name);
+      return `${name}${tick}`;
+    }
+  }
+
+  const signals = ['show', 'list', 'out', 'tick'];
+  const after = (name: string) => `<i title="{ ran('${name}', tick()) }"></i>`;
+  const LEAVE = '<b title="{ leave() }"></b>';
+  /**
+   * The templates, each one rendering `LEAVE` once `show`, or `list`, is written.
+   */
+  const templates: Readonly<Record<string, string>> = {
+    'an @if': `@if (show()) {${LEAVE}${after('after')}}`,
+    'an @if with a @let': `@if (show()) {@let a = tick();${LEAVE}${after('after')}<u>{ a }</u>}`,
+    'a nested @if': `@if (show()) {@if (ran('cond', tick())) {${LEAVE}${after('nested')}}}`,
+    'the new rows of a @for': `@for (item of list(); track item) {<b title="{ leave(item === 3) }"></b>${after('row')}}`,
+    'an @empty': `@for (item of show() ? [] : list(); track item) {<u></u>} @empty {${LEAVE}${after('empty')}}`,
+    'a @render of an expression': `<template row()>${LEAVE}${after('template')}</template>@let shown = show() ? row : null;@render shown()`,
+    'a @defer': `@defer (when show()) {${LEAVE}${after('deferred')}} @placeholder {<u></u>}`,
+    'a refresh of a @let': `@let a = show();<b title="{ leave(a) }"></b><u>{ a }</u>@if (a) {${after('after')}}`
+  };
+
+  beforeEach(() => {
+    ran = [];
+  });
+
+  for (const way of ['destroy'] as const) {
+    for (const [name, template] of Object.entries(templates)) {
+      it(`${way === 'destroy' ? 'leaves no binding alive' : 'suspends every binding'} after ${name} that ${way === 'destroy' ? 'destroys the component' : 'removes the component with the DOM APIs'}`, async () => {
+        const { element } = await mount(template, Leaving, signals);
+        element.way = way;
+        element.show.set(true);
+        element.list.set([1, 3, 2]);
+        await flush();
+        expect(element.isConnected).toBe(false);
+        const rendered = ran.length;
+
+        element.tick.set(1);
+        await flush();
+        expect(ran.slice(rendered)).toEqual([]);
+
+        if (way === 'remove' && rendered) {
+          document.body.appendChild(element as unknown as Node);
+          await flush();
+          expect(ran.length).toBeGreaterThan(rendered);
+          expect(element.shadowRoot!.querySelector('i')!.getAttribute('title')).toMatch(/1$/);
+        }
+      });
+    }
+  }
 });

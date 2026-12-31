@@ -22,7 +22,7 @@ vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importO
 vi.mock('../report-error/report-error.util', () => ({ reportError: vi.fn() }));
 
 const { _bindEffect } = await import('../../signals/binding/binding');
-const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, mountNode, refresh, update } = await import('../context/context.util');
+const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, clear, mountNode, refresh, update } = await import('../context/context.util');
 const { _await, _selectAwaited } = await import('./await.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _SSR_MARKERS, MAX_BLOCK_RENDERS } = await import('../../costants');
@@ -265,6 +265,31 @@ describe('_await', () => {
     _await(parent, createRoot(), null, awaitOf([user], [branch('content'), null, changing]));
     expect(text(parent)).toEqual(['error: second']);
     expect(renders.count).toBe(1);
+  });
+
+  it('keeps nothing of an @error whose content destroys the component, selecting no other branch', async () => {
+    const user = fake(RESOLVED);
+    const context = createRoot();
+    const error = errorBranch({ count: 0 });
+    const destroying: AwaitBranch = {
+      ...error,
+      block: (...args) => {
+        clear(context, false);
+        const scope = error.block(...args);
+        user.state.set(RESOLVED);
+        return scope;
+      }
+    };
+    const content = branch('content');
+    const render = vi.spyOn(content, 'block');
+    _await(document.createElement('div'), context, null, awaitOf([user], [content, null, destroying]));
+    expect(render).toHaveBeenCalledOnce();
+
+    user.state.set({ status: 'error', error: new Error('down') });
+    await flush();
+
+    expect(render).toHaveBeenCalledOnce();
+    expect(context.slice(ELEMENT_LAYOUT.nodes).filter(Boolean)).toEqual([]);
   });
 
   it('leaves the variable of an @error reading no error alone', async () => {

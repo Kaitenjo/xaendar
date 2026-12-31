@@ -1,7 +1,7 @@
 import { membersOf } from '@xaendar/internals/dom';
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { _runBinding } from '@xaendar/reactivity';
-import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, PARENT, PARENT_NODE } from '../../costants';
+import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, PARENT, PARENT_NODE, POSITION } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import type { BindingSite } from '../../types/binding-site.type';
 import type { Binding } from '../../types/binding.type';
@@ -341,6 +341,24 @@ export function clearAbandoned(scope: _Context): void {
   if (!isInTryScope()) {
     clear(scope, getNodeStrategy(scope) === CREATE_NODES);
   }
+}
+
+/**
+ * Ends what a block rendered later than the scope holding it, when the scope was cleared meanwhile, as by a component of
+ * the content destroying the one holding the block: what was written into the scope since, the content of the block and
+ * the bindings after the one clearing it, is cleared too, or it would stay subscribed for good.
+ *
+ * @param scope - The scope holding the block, its content written into its container already.
+ * @param container - The first slot of the container of the block, whose position a clearing empties.
+ * @returns `true` when the scope was cleared: the block has nothing more to render.
+ */
+export function clearedMeanwhile(scope: _Context, container: number): boolean {
+  if (scope[container + POSITION] !== undefined) {
+    return false;
+  }
+
+  clear(scope, false);
+  return true;
 }
 
 /**
@@ -1430,6 +1448,8 @@ function runCleanup(cleanup: Cleanup): void {
   } else if ('scope' in cleanup) {
     // A scope held outside of the containers renders nothing beside the nodes of the scope holding it: it removes its own
     clear(cleanup.scope);
+    // The branch being applied finds itself unbound (see `applyBranch`)
+    cleanup.current = undefined;
   } else {
     cleanup.dispose();
   }
