@@ -3421,7 +3421,15 @@
             },
             "repository": {
               "case": "Un progetto ostile appena clonato",
-              "how": "Link a dispositivi e alle cartelle superiori, file che ripetono ciò che cercano i design token, decine di migliaia di pattern, il nome di un tag di 240.000 caratteri: i token vengono letti e l’editor risponde. Le traduzioni scritte come markdown sono mostrate come testo."
+              "how": "Link a dispositivi e alle cartelle superiori, file che ripetono ciò che cercano i design token, decine di migliaia di pattern, il nome di un tag di 240.000 caratteri, tag digitati dopo 40.000 lasciati aperti: i token vengono letti e l’editor risponde. Traduzioni, nomi, e i valori e i commenti dei design token, scritti come markdown, sono mostrati come testo. In VS Code, una cartella non attendibile non ha eseguito nulla."
+            },
+            "devtools": {
+              "case": "Aprire i devtools su una pagina ostile",
+              "how": "Form con campi chiamati come membri del DOM, nomi di 5.000.000 di caratteri: il pannello mostra la pagina, che continua a rispondere."
+            },
+            "windows": {
+              "case": "Ciò che esiste solo su Windows",
+              "how": "Provato a mano con Node per Windows sotto Wine: 138 percorsi, molti scritti nei modi che Windows ammette, 25 cartelle di output, un progetto su una condivisione di rete. Sono emerse due falle di gravità bassa, corrette. Nessun <code>.env</code> è stato letto e nessun sorgente cancellato."
             },
             "supply": {
               "case": "Segreti e dipendenze manomesse",

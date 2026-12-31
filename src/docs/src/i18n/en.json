@@ -3421,7 +3421,15 @@
             },
             "repository": {
               "case": "A hostile project, just cloned",
-              "how": "Links to devices and to the folders above, files repeating what the design tokens look for, tens of thousands of patterns, a tag name of 240,000 characters: the tokens are read and the editor answers. Translations written as markdown are shown as text."
+              "how": "Links to devices and to the folders above, files repeating what the design tokens look for, tens of thousands of patterns, a tag name of 240,000 characters, tags typed after 40,000 left open: the tokens are read and the editor answers. Translations, names, and the values and comments of the design tokens, written as markdown, are shown as text. In VS Code, a folder nobody trusted ran nothing."
+            },
+            "devtools": {
+              "case": "Opening the devtools on a hostile page",
+              "how": "Forms with fields named as members of the DOM, names of 5,000,000 characters: the panel shows the page, which goes on answering."
+            },
+            "windows": {
+              "case": "What only Windows has",
+              "how": "Run by hand with Node for Windows under Wine: 138 paths, many of them written as Windows allows, 25 output folders, a project on a network share. It found two weaknesses of low severity, fixed. No <code>.env</code> was read, and no sources were deleted."
             },
             "supply": {
               "case": "Secrets and tampered dependencies",
