@@ -37,7 +37,7 @@ export class ClockComponent extends CustomElement {
   /**
    * The interval updating the time.
    */
-  private _timer = 0;
+  private _timer: ReturnType<typeof setInterval> | undefined;
 
   /**
    * Runs once per element: the shadow root exists, the template is not rendered.
