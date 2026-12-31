@@ -1,5 +1,5 @@
 {
-  "type": "fix",
+  "type": "breaking",
   "packages": [
     "compiler",
     "ssr-compiler",

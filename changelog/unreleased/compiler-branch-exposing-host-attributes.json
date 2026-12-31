@@ -1,6 +1,6 @@
 {
-  "type": "fix",
+  "type": "breaking",
   "packages": ["compiler"],
-  "en": "On an element applying directives, a branch of a conditional binding writing the `attributeName` of an `href` (`<set @@move() @if (on) { attributeName=\"href\" } />`) or the `http-equiv` of a refresh is a type error: a URL a directive wrote with `@HostAttribute` before the branch applied was followed without being checked.",
-  "it": "Su un elemento che applica direttive, un ramo di un binding condizionale che scrive l'`attributeName` di un `href` (`<set @@move() @if (on) { attributeName=\"href\" } />`) o l'`http-equiv` di un refresh è un errore di tipo: un URL scritto da una direttiva con `@HostAttribute` prima che il ramo si applicasse veniva seguito senza controllo."
+  "en": "On an element applying directives, a branch of a conditional binding writing the `attributeName` of an `href` (`<set @@move() @if (on) { attributeName=\"href\" } />`) or the `http-equiv` of a refresh is a type error: a URL a directive wrote with `@HostAttribute` before the branch applied was followed without being checked. Write it outside of the branch, or two elements in an `@if` block (or set `security.rejectUnsafeBindings` to `false`).",
+  "it": "Su un elemento che applica direttive, un ramo di un binding condizionale che scrive l'`attributeName` di un `href` (`<set @@move() @if (on) { attributeName=\"href\" } />`) o l'`http-equiv` di un refresh è un errore di tipo: un URL scritto da una direttiva con `@HostAttribute` prima che il ramo si applicasse veniva seguito senza controllo. Scrivilo fuori dal ramo, o usa due elementi in un blocco `@if` (oppure imposta `security.rejectUnsafeBindings` a `false`)."
 }
