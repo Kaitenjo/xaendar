@@ -225,6 +225,32 @@ describe('@xaendar/core/devtools', () => {
     expect(readSignal(failed)).toEqual({ status: 'error', value: undefined, error: new Error('no') });
   });
 
+  it('takes the value a writable computed signal held before the error of its callback for a new one', () => {
+    const fails = signal(false);
+    const writable = writableComputed(() => {
+      if (fails()) {
+        throw new Error('no');
+      }
+
+      return 1;
+    });
+    const unchanged = new Array<boolean | undefined>();
+    const { set } = Signal.State.prototype;
+    const spy = vi.spyOn(Signal.State.prototype, 'set').mockImplementation(function (this: Signal.State<unknown>, value) {
+      set.call(this, value);
+      unchanged.push(readWritten(this)?.unchanged);
+    });
+    writable();
+    writable.set(1);
+    fails.set(true);
+    expect(() => writable()).toThrow('no');
+    writable.set(1);
+    writable();
+    writable.set(1);
+    spy.mockRestore();
+    expect(unchanged).toEqual([true, undefined, false, true]);
+  });
+
   it('reads what a write gave the signals whose node written does not hold their value', async () => {
     const written = new Array<Signal.State<unknown>>();
     const set = vi.spyOn(Signal.State.prototype, 'set').mockImplementation(function (this: Signal.State<unknown>) {

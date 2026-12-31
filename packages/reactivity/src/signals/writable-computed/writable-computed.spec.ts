@@ -376,6 +376,27 @@ describe('writableComputed', () => {
     expect(() => value()).toThrow('failed');
   });
 
+  it('tells the devtools whether its readers were given the error of the callback', () => {
+    const fails = signal(false);
+    const value = writableComputed(() => {
+      if (fails()) {
+        throw new Error('failed');
+      }
+
+      return 1;
+    });
+    const { written } = (value as unknown as (key: symbol) => { readonly written: { readonly failed?: boolean } })(NODE);
+    value();
+    expect(written.failed).toBe(false);
+
+    fails.set(true);
+    expect(() => value()).toThrow('failed');
+    expect(written.failed).toBe(true);
+
+    value.set(1);
+    expect([value(), written.failed]).toEqual([1, false]);
+  });
+
   it('tells the devtools the node a write is of and the value it replaces, in development only', async () => {
     const signal = writableComputed(() => 1);
     const value = signal as unknown as (key: symbol) => { readonly written: Signal.State<unknown> & { readonly writes?: unknown, readonly equals?: unknown, readonly previous?: unknown } };
@@ -393,8 +414,10 @@ describe('writableComputed', () => {
     try {
       const { NODE: key } = await import('../node/node.symbol');
       const { writableComputed: create } = await import('./writable-computed');
-      const built = create(() => 1);
+      const built = create((): number => { throw new Error('failed'); });
+      expect(() => built()).toThrow('failed');
       built.set(2);
+      expect(built()).toBe(2);
       expect(Object.keys((built as unknown as typeof value)(key).written)).toEqual(Object.keys(new Signal.State(undefined)));
     } finally {
       vi.unstubAllGlobals();

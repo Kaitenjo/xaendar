@@ -68,6 +68,10 @@ type WrittenState = Signal.State<undefined> & {
    * The value being replaced, while the state is set, in development only: the node already holds the new one.
    */
   previous?: unknown;
+  /**
+   * Whether the readers were given the error of the callback, and no value, in development only: any value set is then new.
+   */
+  failed?: boolean;
 };
 
 /**
@@ -174,8 +178,16 @@ function readWritableComputed(this: WritableNode): unknown {
   } catch (error) {
     // The value set hides the error of the callback, until a signal it read changes
     if (!this.overridden) {
+      if (DEV_MODE) {
+        this.written.failed = true;
+      }
+
       throw error;
     }
+  }
+
+  if (DEV_MODE) {
+    this.written.failed = false;
   }
 
   // Told after `source` was read, whose rerun clears it

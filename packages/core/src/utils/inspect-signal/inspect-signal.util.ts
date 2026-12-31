@@ -140,6 +140,10 @@ type WrittenState = {
    * The value being replaced.
    */
   readonly previous: unknown;
+  /**
+   * Whether its readers were given the error of its callback, not the value being replaced.
+   */
+  readonly failed?: boolean;
 };
 
 /**
@@ -166,11 +170,12 @@ export type Written = {
  *
  * @param written - The signal it sets, while it is set.
  * @param value - The value written.
- * @returns `true` when nothing changes for its readers, `false` also for values its `equals` refuses, such as the first one.
+ * @returns `true` when nothing changes for its readers, `false` also after an error of its callback and for values its `equals`
+ *   refuses, such as the first one.
  */
-function isUnchanged({ equals, previous }: WrittenState, value: unknown): boolean {
+function isUnchanged({ equals, previous, failed }: WrittenState, value: unknown): boolean {
   try {
-    return untracked(() => equals(previous, value));
+    return !failed && untracked(() => equals(previous, value));
   } catch {
     return false;
   }
