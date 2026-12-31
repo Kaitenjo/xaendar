@@ -100,19 +100,17 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    to the inputs of the pages automatically (Angular's `withComponentInputBinding`): the router cannot tell the
    inputs of any custom element without reading core's metadata; if needed, an explicit mapping per route
    (`inputs: ({ params, query, preloaded }) => ({ … })`). Later: the non-blocking variant (a page showing at once,
-   its data arriving) with item 2 (`resource`); a `prefetch` loading the code and the preloads of a link ahead, on
-   hover; a `precommitHandler` path where the browser has it (one `navigate` event, the URL deferred natively).
+   its data arriving) with item 2 (`resource`); a `precommitHandler` path where the browser has it (one `navigate`
+   event, the URL deferred natively).
    ☑ The navigation state and the page around it: `router.navigating()` while guards, preloads and lazy routes run;
    error pages (`errorComponent` per route, the innermost winning, or `withErrorComponent()`; `router.error()`,
    the outcome `error`, `notFound()`); scrolling after the outlets update (restored on back and forward, a
    fragment found in the open shadow roots too) and a polite live region announcing the pages; `title` per route
    (`router.title()`, the `title` template of the options) and `meta` typed by `RouteMeta`; view transitions
    (`withViewTransitions()`, per call `viewTransition`, types `xd-<navigationType>` and `xd-back`/`xd-forward`).
-   Queued, after the owner's review: typed matching and search (a `matcher` per segment or regular expressions,
-   optional segments, parameters parsed and validated, typed `href()`/`navigate()` from the table, the query as a
-   typed schema); loading ahead and per route (a `prefetch` of the code and preloads on hover or on visibility,
-   `providers` per route for services living as long as the route, a contract with the routed elements through
-   `Symbol.for` keys for entering and leaving without depending on core).
+   Queued, after the owner's review: matching and search (a `matcher` per segment or regular expressions, optional
+   segments, parameters parsed and validated, the query as a typed schema); a contract with the routed elements
+   through `Symbol.for` keys for entering and leaving without depending on core.
 6. ☑ SSR and prerendering: `renderPage(App, inputs, { url, base })` of `@xaendar/ssr` gives the page to the router
    of its document (`Symbol.for('xaendar.page')`), which runs the guards and preloads with the page's signal and sets
    its `status` (302 and `location` for a redirect, 403, 404, 500, `ViewRoute.status`) and `title`; the outlet writes
