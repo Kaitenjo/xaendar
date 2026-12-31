@@ -1,7 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, unwatchFile, watchFile } from 'node:fs';
 import { resolve } from 'node:path';
-import { type InlineConfig, normalizePath, type Plugin, type PluginOption } from 'vite';
+import type { InlineConfig, Plugin, PluginOption } from 'vite';
 import { checkXaendarConfig } from '../xaendar-config/xaendar-config.utils';
+
+/**
+ * How often, in milliseconds, the server looks at `xaendar.json`.
+ */
+const WATCH_INTERVAL = 200;
 
 /**
  * How long, in milliseconds, after a change of `xaendar.json` the server restarts, and between two looks at the requests it
@@ -43,7 +48,8 @@ export function createRestartingConfig(createPlugins: () => PluginOption[]): Inl
         }
 
         const next = readContent(path);
-        if (next === content) {
+        // Removed, as for a moment by a change of branch: the server goes on until the file is written again
+        if (next === undefined || next === content) {
           return;
         }
 
@@ -60,23 +66,19 @@ export function createRestartingConfig(createPlugins: () => PluginOption[]): Inl
         await server.restart().catch((error: Error) => logger.error(`✖  The dev server did not restart, run xd start again: ${error.message}`, { timestamp: true }));
       };
 
-      const onChange = (file: string): void => {
-        if (normalizePath(file) === normalizePath(path)) {
-          clearTimeout(timer);
-          deadline = Date.now() + SETTLE_LIMIT;
-          timer = setTimeout(restartOnceSettled, SETTLE_DELAY);
-        }
-      };
-
       server.middlewares.use((_request, response, next) => {
         requests++;
         response.once('close', () => requests--);
         next();
       });
-      // Next to the root of Vite, which it watches: `add` too, for an editor replacing the file with a new one
-      server.watcher.add(path);
-      server.watcher.on('change', onChange);
-      server.watcher.on('add', onChange);
+      // N.B. Deliberate: not the watcher of Vite, which forgets a file outside of its root once it is removed, though a change of
+      // branch writes it again. The server configured last is the one following it
+      unwatchFile(path);
+      watchFile(path, { interval: WATCH_INTERVAL, persistent: false }, () => {
+        clearTimeout(timer);
+        deadline = Date.now() + SETTLE_LIMIT;
+        timer = setTimeout(restartOnceSettled, SETTLE_DELAY);
+      });
     }
   };
   const config: InlineConfig = { plugins: [...createPlugins(), restart] };
