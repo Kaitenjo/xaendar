@@ -544,6 +544,12 @@ describe('Lexer', () => {
       expect(contextOf('<p>@for \r\n)(')).toBe('[)](');
     });
 
+    it('shows an error holding thousands of line breaks in linear time', () => {
+      const start = process.cpuUsage();
+      expect(() => new Lexer(`<p title="{ a${'\n'.repeat(80_000)}b } c"></p>`).tokenize()).toThrow('The value of an attribute');
+      expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
+    });
+
     it('holds no escape sequence of the terminals, which a log or a page would show', () => {
       expect(() => new Lexer('<div @foo').tokenize()).toThrow(expect.objectContaining({ message: expect.not.stringContaining('\x1b') }));
     });

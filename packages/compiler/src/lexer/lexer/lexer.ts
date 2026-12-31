@@ -340,9 +340,9 @@ export class Lexer {
           const read = slice(this._input, stateStartIndex, stateEndIndex);
           // The line breaks an error starts or ends with are not shown, nor is the line before the first ones or after the last ones
           const fromLine = read.replace(/^[\r\n]+/, '');
-          const wrongText = fromLine.replace(/[\r\n]+$/, '');
-          const previousNeighbourhood = fromLine.length < read.length ? '' : slice(this._input, startInterval, stateStartIndex).replace(/^\s+/, '');
-          const nextNeighbourhood = wrongText.length < fromLine.length ? '' : slice(this._input, stateEndIndex, endInterval).replace(/\s+$/, '');
+          const wrongText = trimLineBreaksEnd(fromLine);
+          const previousNeighbourhood = fromLine.length < read.length ? '' : slice(this._input, startInterval, stateStartIndex).trimStart();
+          const nextNeighbourhood = wrongText.length < fromLine.length ? '' : slice(this._input, stateEndIndex, endInterval).trimEnd();
           const message = isError ? err.message : `${err}`;
           /*
             The part in error is marked by a line of carets below it, which reads the same in a terminal, in the log of
@@ -411,4 +411,22 @@ export class Lexer {
         break;
     }
   }
+}
+
+/**
+ * Removes the line breaks a text ends with.
+ *
+ * N.B. Deliberate, for speed: the pattern `/[\r\n]+$/` is tried again from each line break of the text, and takes a time
+ * growing with the square of their number.
+ *
+ * @param text - The text.
+ * @returns The text without them.
+ */
+function trimLineBreaksEnd(text: string): string {
+  let end = text.length;
+  while (end && (text.charCodeAt(end - 1) === LF || text.charCodeAt(end - 1) === CR)) {
+    end--;
+  }
+
+  return text.slice(0, end);
 }
