@@ -479,7 +479,7 @@
   },
   "canGoBack": {
     "summary": "Tells whether the history holds, right before the page shown, another page of the application.",
-    "description": "<p>Whether a “Back” button of the page has somewhere to go without leaving the application: a page opened from a link of another site, a bookmark or a new tab has no page before it, and a page out of the base of the application is none. In a template or an effect it runs again at each navigation, and for an entry <code>history.pushState</code> adds for the page shown. A function of the package, bundled only when imported.</p><pre><code>&lt;button (click)=\"{back(router, '/orders')}\"&gt;{canGoBack(router) ? 'Back' : 'All orders'}&lt;/button&gt;</code></pre>",
+    "description": "<p>Whether a “Back” button of the page has somewhere to go without leaving the application: a page opened from a link of another site, a bookmark or a new tab has no page before it, and a page out of the base of the application or of <code>withServerPaths()</code> is none. In a template or an effect it runs again at each navigation, and for an entry <code>history.pushState</code> adds for the page shown. A function of the package, bundled only when imported.</p><pre><code>&lt;button (click)=\"{back(router, '/orders')}\"&gt;{canGoBack(router) ? 'Back' : 'All orders'}&lt;/button&gt;</code></pre>",
     "members": {
       "router": "<p>The router of the document.</p>"
     }

@@ -479,7 +479,7 @@
   },
   "canGoBack": {
     "summary": "Dice se la cronologia contiene, subito prima della pagina mostrata, un’altra pagina dell’applicazione.",
-    "description": "<p>Se un pulsante “Indietro” della pagina ha dove andare senza lasciare l’applicazione: una pagina aperta da un link di un altro sito, da un segnalibro o in una nuova tab non ha pagine prima di sé, e una pagina fuori dalla base dell’applicazione non conta. In un template o in un effect viene rieseguita a ogni navigazione, e per una voce che <code>history.pushState</code> aggiunge per la pagina mostrata. È una funzione del pacchetto, inclusa nel bundle solo se importata.</p><pre><code>&lt;button (click)=\"{back(router, '/orders')}\"&gt;{canGoBack(router) ? 'Indietro' : 'Tutti gli ordini'}&lt;/button&gt;</code></pre>",
+    "description": "<p>Se un pulsante “Indietro” della pagina ha dove andare senza lasciare l’applicazione: una pagina aperta da un link di un altro sito, da un segnalibro o in una nuova tab non ha pagine prima di sé, e una pagina fuori dalla base dell’applicazione o di <code>withServerPaths()</code> non conta. In un template o in un effect viene rieseguita a ogni navigazione, e per una voce che <code>history.pushState</code> aggiunge per la pagina mostrata. È una funzione del pacchetto, inclusa nel bundle solo se importata.</p><pre><code>&lt;button (click)=\"{back(router, '/orders')}\"&gt;{canGoBack(router) ? 'Indietro' : 'Tutti gli ordini'}&lt;/button&gt;</code></pre>",
     "members": {
       "router": "<p>Il router del documento.</p>"
     }

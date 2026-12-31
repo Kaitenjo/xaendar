@@ -3,6 +3,7 @@ import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { withGuards } from '../../features/guards/guards.feature';
+import { withServerPaths } from '../../features/server-paths/server-paths.feature';
 import { Router } from '../../models/router/router.model';
 import { FakeNavigation } from '../../testing';
 import { provideRouter } from '../provide-router/provide-router.utils';
@@ -46,7 +47,7 @@ async function start(...paths: string[]): Promise<Router> {
     { path: 'moved', component: Page, canActivate: [() => '/orders'] },
     { path: 'locked', component: Page, canDeactivate: [(_element, { path }) => path === '/failing'] },
     { path: 'failing', component: Page, canActivate: [() => { throw failure; }] }
-  ], withGuards()));
+  ], withGuards(), withServerPaths('auth/**')));
   return inject(document, Router);
 }
 
@@ -112,6 +113,17 @@ describe('canGoBack()', () => {
 
     delete (globalThis as { navigation?: unknown }).navigation;
     expect(canGoBack(router)).toBe(false);
+  });
+});
+
+describe('a page before the one shown which the server answers', () => {
+  it('is none of the application: back() navigates to the fallback', async () => {
+    const router = await start('/auth/callback', '/orders');
+    expect(canGoBack(router)).toBe(false);
+    expect(back(router)).toBe(false);
+    await flush();
+    expect(router.path()).toBe('/');
+    expect(navigation.history.map(({ url }) => url)).toEqual([`${ORIGIN}/auth/callback`, `${ORIGIN}/`]);
   });
 });
 
