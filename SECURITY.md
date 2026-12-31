@@ -43,8 +43,9 @@ Run in Chromium, on applications built for production.
 | Lists as long as the data of a user | 20,000 rows, each telling whether it is the one selected, and a total running through 1,500 of them, while the selection changes | Time grows with the rows, not with their square |
 | A page in thousands of parts | A streamed page with 2,000 parts, opened before its scripts | All shown, within seconds |
 | Freezing the page | 47 hostile patterns in the sanitizer, up to 80,000 repetitions, images of 20 MB in a `data:` URL, the Tab key in 300 nested elements that scroll | Time grows with the size only |
-| A field that takes the name of a method | A form with 387 fields, one for each of its members, sent by the server or reached by navigating (there without `hasAttribute`), before and after the hydration, with 4 directives around it | The form works, and never leaves the page |
-| Names that take the place of a global | 6 pieces of user HTML with `id` and `name` a sanitizer keeps, before the application | It starts and works |
+| A field that takes the name of a method | A form with 387 fields, one for each of its members, sent by the server or reached by navigating, before and after the hydration, with 5 directives around and inside it | The form works, and never leaves the page |
+| Names that take the place of a global | 6 pieces of HTML, frames included, whose `id` and `name` take the place of a global or of a member of the document, before the application | It starts and works |
+| Poisoning an application usable offline | A login in place of the page during a release, a page holding the name of its user, a stored file overwritten by a script, a policy tightened | Neither the login nor the page of the user is stored, and the next release repairs the file and brings the policy |
 
 ### On the server
 
@@ -142,6 +143,7 @@ No framework can decide these for you:
 - **The locale on the server.** Without the locale of the page, `setLocale()` changes the one of every request being rendered: give each page its own.
 - **Error messages.** The message of a failed `resource` with a key is sent to the page: keep internal details out of it.
 - **Custom headers.** `fetch` drops `Authorization` when an API redirects to another site, but not headers such as `X-Api-Key`.
+- **A script that got into an application usable offline.** A release repairs the files it wrote in the cache, unless it still runs in an open page and writes them again: a release with `remove: true` in the options of `pwa` ends it.
 - **Classes in user HTML.** The sanitizer keeps `class`: with utility CSS, user HTML could cover the page.
 - **Compiler extensions run code** during the build, as Vite plugins do: install them with the same care.
 

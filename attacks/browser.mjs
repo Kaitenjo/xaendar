@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { expect, expectNone, wait } from './lib/assert.mjs';
+import { buildOffline, serveOffline } from './lib/pwa.mjs';
 import { Random } from './lib/random.mjs';
 
 /*
@@ -1037,6 +1038,139 @@ export async function browserAttacks({ site, api, seed, rounds }) {
 
       expectNone('The page opened reaches the one that opened it', broken);
       return `${links.length} links`;
+    },
+
+    'Poisoning an application usable offline': async () => {
+      const [first, second, sameCode] = [await buildOffline('v1'), await buildOffline('v2'), await buildOffline('v1', 'notes')];
+
+      /**
+       * Opens the first release until its service worker answers, does something and stops the site.
+       *
+       * @param use - What to do, given the page, its context and the site.
+       * @param prepare - Changes the site before it is opened.
+       * @param isStored - Whether the service worker has to store the site, as it does with every page all users share.
+       */
+      const withSite = async (use, prepare, isStored = true) => {
+        const offline = await serveOffline(first);
+        const context = await browser.newContext();
+        try {
+          const page = await context.newPage();
+          await prepare?.(offline, context);
+          await page.goto(offline.origin);
+          const isControlled = await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: isStored ? 20_000 : 4000 }).then(() => true, () => false);
+          expect(isControlled || !isStored, 'The service worker was not installed: the attack checks nothing');
+          await use(page, context, offline);
+        } finally {
+          await context.close();
+          offline.stop();
+        }
+      };
+
+      /**
+       * Looks for a new release, as a page left open does, until it is installed or refused.
+       *
+       * @param page - The page.
+       * @returns Whether it was installed.
+       */
+      const update = page => page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration.update();
+        const worker = registration.installing ?? registration.waiting;
+        while (worker && !['activated', 'redundant'].includes(worker.state)) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+
+        return worker?.state === 'activated';
+      });
+
+      // A server sending to its login who has no session, while a release is installed
+      let sentToLogin = 0;
+      await withSite(async (page, context, offline) => {
+        await context.clearCookies();
+        offline.folder = second;
+        await update(page);
+        expect(sentToLogin > 0, 'The release did not ask the page: the attack checks nothing');
+        const read = async () => {
+          await page.reload();
+          return page.title();
+        };
+        expect(await read() === 'v1', 'The login page was shown as the application');
+        const stored = await page.evaluate(async () => {
+          const texts = [];
+          for (const name of await caches.keys()) {
+            const cache = await caches.open(name);
+            texts.push(...await Promise.all((await cache.keys()).map(async key => (await cache.match(key)).text())));
+          }
+
+          return texts.some(text => text.includes('<title>login'));
+        });
+        expect(!stored, 'The login page was stored as a page of the application');
+      }, async (offline, context) => {
+        await context.addCookies([{ name: 'session', value: '1', url: offline.origin }]);
+        offline.answer = ({ headers }, path) => {
+          if (path === '/login') {
+            return { headers: { 'Content-Type': 'text/html' }, body: '<title>login</title>' };
+          }
+
+          if (path === '/' && !headers.cookie?.includes('session=1')) {
+            sentToLogin++;
+            return { status: 302, headers: { Location: '/login' } };
+          }
+        };
+      });
+
+      // A server writing the name of the user in the page, two users of one browser
+      await withSite(async (page, context, offline) => {
+        expect(await page.textContent('#user') === 'ada', 'The page does not hold its user: the attack checks nothing');
+        await context.addCookies([{ name: 'user', value: 'bob', url: offline.origin }]);
+        await page.goto(offline.origin);
+        expect(await page.textContent('#user') !== 'ada', 'A user reads the page of the one before');
+      }, async (offline, context) => {
+        await context.addCookies([{ name: 'user', value: 'ada', url: offline.origin }]);
+        const html = await readFile(`${first}/index.html`, 'utf-8');
+        offline.answer = ({ headers }, path) => path === '/' ? { headers: { 'Content-Type': 'text/html', 'Cache-Control': 'private, no-store' }, body: html.replace('USER', /user=(\w+)/.exec(headers.cookie ?? '')?.[1] ?? '') } : undefined;
+      }, false);
+
+      // A script that ran once in the page overwrites a stored file no release changes
+      await withSite(async (page, _, offline) => {
+        const isStolen = async () => {
+          await page.reload();
+          return page.evaluate(() => window.stolen === true);
+        };
+        await page.evaluate(async () => {
+          for (const name of await caches.keys()) {
+            const cache = await caches.open(name);
+            for (const key of await cache.keys()) {
+              if (key.url.includes('/theme.js')) {
+                await cache.put(key, new Response('window.stolen = true;', { headers: (await cache.match(key)).headers }));
+              }
+            }
+          }
+        });
+        expect(await isStolen(), 'The file written in the cache is not run: the attack checks nothing');
+        offline.folder = second;
+        expect(await update(page), 'The release was not installed');
+        expect(!await isStolen() && await page.title() === 'v2', 'What a script wrote in the cache survived a release');
+      });
+
+      // A release that changes no page, only what the server allows them
+      await withSite(async (page, _, offline) => {
+        const runsInline = () => page.evaluate(() => {
+          document.head.append(Object.assign(document.createElement('script'), { textContent: 'window.inline = true' }));
+          return window.inline === true;
+        });
+        expect(await runsInline(), 'The page runs no inline script: the attack checks nothing');
+        expect(await page.evaluate(() => window.work()) === 'works', 'The worker of the page does not work: the attack checks nothing');
+        const policy = "script-src 'self'";
+        offline.folder = sameCode;
+        offline.headers = { 'Content-Security-Policy': policy, 'X-Frame-Options': 'DENY', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
+        expect(await update(page), 'The release was not installed');
+        const headers = (await page.reload()).headers();
+        expect(headers['content-security-policy'] === policy && headers['x-frame-options'] === 'DENY' && !await runsInline(), `The page kept the policy of the release before: ${headers['content-security-policy']}`);
+        // An isolated page starts only a worker sent with the header too
+        expect(await page.evaluate(() => window.crossOriginIsolated) && await page.evaluate(() => window.work()) === 'works', 'The script of a worker kept the headers of the release before');
+      });
+      return 'a login in place of the page, the page of another user, a stored file overwritten, a policy tightened';
     },
 
     // Closes the browser: nothing uses it any more
