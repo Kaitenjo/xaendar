@@ -93,39 +93,33 @@ describe('createDependencyScanPlugin()', () => {
     expect((await run(component('app-root', 'AppRoot')))?.code).toMatch(/\nimport "@acme\/kit\/card\/card\.xd\.component";\nimport "@acme\/kit";\n$/);
   });
 
-  it('adds the helpers the code of an extension of the compiler names', async () => {
-    write({ 'src/app-root/app-root.xd.component.html': '@shout (name()) { <b>{loud}</b> }' });
-    const state = { ...createState(), extensions: { registry: createRegistry([fakeExtension]) } as XaendarPluginState['extensions'] };
-
-    expect((await run(component('app-root', 'AppRoot'), state))?.code).toContain("\nimport { _shout, _shoutBang } from '@acme/fake/runtime';");
-  });
-
-  it('has Vite find, before any page asks for them, the packages only the templates lead to, through a library of the workspace too', async () => {
+  it('has Vite find, before any page asks for them, the packages only the templates lead to, through a library of the workspace and the code of an extension too', async () => {
     const dependency = (name: string): Record<string, string> => ({
       [`node_modules/${name}/package.json`]: JSON.stringify({ name, version: '1.0.0', type: 'module', exports: { '.': { types: './index.d.ts', default: './index.js' } } }),
       [`node_modules/${name}/index.js`]: 'export const format = () => "";\nexport class CustomElement { }\nexport const WebComponent = () => () => undefined;',
       [`node_modules/${name}/index.d.ts`]: 'export declare const format: () => string;'
     });
     write({
-      ...dependency('@xaendar/core'), ...dependency('acme-dates'), ...dependency('acme-numbers'), ...dependency('acme-unused'),
+      ...dependency('@xaendar/core'), ...dependency('acme-dates'), ...dependency('acme-numbers'), ...dependency('acme-unused'), ...dependency('@acme/fake/runtime'),
       'src/index.html': '<script type="module" src="./main.ts"></script>',
       'src/main.ts': "import './app-root/app-root.xd.component';",
       'src/app-root/app-root.xd.component.ts': component('app-root', 'AppRoot'),
-      'src/app-root/app-root.xd.component.html': "@import { Card } from '@acme/ui';\n@import { format } from 'acme-dates';\n<x-card />",
+      'src/app-root/app-root.xd.component.html': "@import { Card } from '@acme/ui';\n@import { format } from 'acme-dates';\n<x-card />\n@shout (name()) { <b>{loud}</b> }",
       'src/other/other.xd.component.ts': component('x-other', 'Other', "import 'acme-unused';\n"),
       'libs/ui/public-api.ts': "export { Card } from './card/x-card.xd.component';",
       'libs/ui/card/x-card.xd.component.ts': component('x-card', 'Card'),
       'libs/ui/card/x-card.xd.component.html': "@import { format } from 'acme-numbers';\n<p></p>"
     });
+    const state = { ...createState(), extensions: { registry: createRegistry([fakeExtension]) } as XaendarPluginState['extensions'] };
     const server = await createServer({
       root: `${root}/src`, cacheDir: `${root}/.vite`, configFile: false, logLevel: 'silent', server: { middlewareMode: true, ws: false },
-      optimizeDeps: { rolldownOptions: { plugins: [createDependencyScanPlugin(createState())] } }
+      optimizeDeps: { rolldownOptions: { plugins: [createDependencyScanPlugin(state)] } }
     });
     try {
       const { depsOptimizer } = server.environments.client;
       await depsOptimizer!.scanProcessing;
 
-      expect(Object.keys({ ...depsOptimizer!.metadata.discovered, ...depsOptimizer!.metadata.optimized }).toSorted()).toEqual(['@xaendar/core', 'acme-dates', 'acme-numbers']);
+      expect(Object.keys({ ...depsOptimizer!.metadata.discovered, ...depsOptimizer!.metadata.optimized }).toSorted()).toEqual(['@acme/fake/runtime', '@xaendar/core', 'acme-dates', 'acme-numbers']);
     } finally {
       await server.close();
     }

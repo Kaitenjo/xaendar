@@ -5,7 +5,7 @@ import * as publicApi from '@xaendar/compiler';
 describe('@xaendar/compiler/extension', () => {
   it('exports what an extension builds on', () => {
     expect(Object.keys(extensionApi)).toEqual(expect.arrayContaining([
-      'EXTENSION_API_VERSION', 'defineExtension', 'createRegistry', 'ExtensionRegistry', 'getNodeScopes', 'toBranchNode', 'getRuntimeImportLines',
+      'EXTENSION_API_VERSION', 'defineExtension', 'createRegistry', 'ExtensionRegistry', 'getNodeScopes', 'toBranchNode', 'getRuntimeImports', 'getRuntimeImportLines',
       'ASTNodeType', 'TokenType', 'LexerState', 'LexerCursor', 'ParserCursor', 'parseBlockChildren', 'parseExtensionBlock', 'validateExpression',
       'TypeCheckContext', 'typeCheckScope', 'line', 'mapped', 'plain', 'indentLines', 'mappedExpression',
       'findContentStart', 'findContentEnd', 'GeneratorContext', 'getBlockIdentifier', 'allocateBlockSlot', 'appendBlockPosition', 'appendContainer', 'getContentAnchor', 'resolveExpression', 'declareExpression', 'toObjectLiteral', 'readsName'

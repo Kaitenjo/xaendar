@@ -1,5 +1,5 @@
 import { ASTNodeType, extractComponentsMetadataFromSourceFile, parseTemplate, readLibraryMetadata } from '@xaendar/compiler';
-import { getRuntimeImportLines } from '@xaendar/compiler/extension';
+import { getRuntimeImports } from '@xaendar/compiler/extension';
 import { resolveModule } from '@xaendar/language-core';
 import { dirname, posix } from 'node:path';
 import { createSourceFile, ScriptTarget } from 'typescript';
@@ -80,8 +80,9 @@ function addTemplateImports(templatePath: string, folder: string, { host, compil
   }
 
   if (extensions) {
-    for (const line of getRuntimeImportLines(nodes, extensions.registry, 'client')) {
-      lines.add(line);
+    // Without the names, which nothing uses: an import of TypeScript whose names are unused is dropped
+    for (const { module } of getRuntimeImports(nodes, extensions.registry, 'client')) {
+      lines.add(`import ${JSON.stringify(module)};`);
     }
   }
 }
