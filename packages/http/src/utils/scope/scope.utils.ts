@@ -12,9 +12,16 @@ export const DEFAULT_OPTIONS: HttpOptions = { interceptors: [], origin: undefine
 let readRoot: ((document: Document) => HttpScope) | undefined;
 
 /**
- * Whether a request of the document of the page was sent with the default options, no root being read.
+ * The key, on `globalThis`, of how many times `resetRoot` of `@xaendar/di` was called, which forgets what the root was
+ * asked: read there, since a module importing `di` for it would bring the injector into every bundle.
  */
-let sentWithoutRoot = false;
+const ROOT_RESETS = /* @__PURE__ */ Symbol.for('xaendar.rootResets');
+
+/**
+ * The resets of the root (see {@link ROOT_RESETS}) when the last request of the document of the page was sent with the
+ * default options, no root being read; `undefined` without any.
+ */
+let sentWithoutRoot: number | undefined;
 
 /**
  * Gives what `httpResource` sends the requests of a node with in the browser.
@@ -32,7 +39,10 @@ export function scopeOf(node: Node): HttpScope {
     return readRoot(owner);
   }
 
-  sentWithoutRoot ||= owner === document;
+  if (owner === document) {
+    sentWithoutRoot = countResets();
+  }
+
   return { document: owner, options: DEFAULT_OPTIONS };
 }
 
@@ -44,8 +54,18 @@ export function scopeOf(node: Node): HttpScope {
  */
 export function readRootWith(reader: (document: Document) => HttpScope): void {
   readRoot = reader;
-  if (sentWithoutRoot) {
-    sentWithoutRoot = false;
+  const sent = sentWithoutRoot;
+  sentWithoutRoot = undefined;
+  if (sent === countResets()) {
     reader(document);
   }
+}
+
+/**
+ * Counts how many times the root was reset (see {@link ROOT_RESETS}).
+ *
+ * @returns The count.
+ */
+function countResets(): number {
+  return (globalThis as { [ROOT_RESETS]?: number })[ROOT_RESETS] ?? 0;
 }

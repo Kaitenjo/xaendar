@@ -775,6 +775,13 @@ function installHook(key: symbol, hook: unknown): void {
 }
 
 /**
+ * The key, on `globalThis`, of how many times {@link resetRoot} was called. `@xaendar/http`, which leaves the injector out
+ * of the bundle of an application needing it for nothing else, reads there whether what it recalls of the root still
+ * holds.
+ */
+const ROOT_RESETS = /* @__PURE__ */ Symbol.for('xaendar.rootResets');
+
+/**
  * Removes the providers and the initializers given to the root (see {@link provideRoot}), which can then be given
  * again, and forgets the values the roots of the documents created, without disposing of them (see
  * {@link disposeProviders}), and which of them started: what a test calls once it is over. The initializers of the root
@@ -784,6 +791,8 @@ export function resetRoot(): void {
   rootProviders = null;
   rootValues = new WeakMap();
   rootStarts = new WeakMap();
+  const counts = globalThis as { [ROOT_RESETS]?: number };
+  counts[ROOT_RESETS] = (counts[ROOT_RESETS] ?? 0) + 1;
 }
 
 /**

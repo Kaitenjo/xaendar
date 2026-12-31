@@ -77,6 +77,14 @@ describe('httpResource in the browser', () => {
     expect(await load(page, 'api/b')).toBe('function,true');
   });
 
+  it('takes the options given once the root is reset, after a request which went without them', async () => {
+    const page = await loadPage();
+    await load(page, 'api/a');
+    page.di.resetRoot();
+    await page.di.provideRoot([...page.provideHttp(page.withInterceptors([marking]))]);
+    expect(await load(page, 'api/b')).toBe('function,true');
+  });
+
   it('takes the options after a request of another document, whose root is its own', async () => {
     const page = await loadPage();
     const other = { nodeType: 9, parentNode: null, ownerDocument: null, baseURI: 'https://frame.example/' } as unknown as Document;
