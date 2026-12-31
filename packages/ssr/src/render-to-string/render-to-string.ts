@@ -82,7 +82,8 @@ import { renderInPageLocale } from '../utils/page-rendering/page-rendering.util'
  *   required input, passes an input declaring an alias by the name of its property or a name that is not an input of
  *   the component nor one its host directives expose, when an input or a value of the
  *   transfer state cannot be written into the HTML or is set both by `options` and by the code of the page, such as a function, when that transfer state uses the
- *   key `xaendar.resource`, when `options.locale` is not a language tag, when an initializer of the root of the page
+ *   key `xaendar.resource`, when `options.locale` is not a language tag, when `options.nonce` is not a
+ *   string, when an initializer of the root of the page
  *   throws or rejects, or when the code of the component throws while it is rendered. With the reason of
  *   `options.signal` once it aborts, before the page is written: what the page awaits is left behind, and the parts
  *   waiting for it render nothing once it settles, as the ones of a page that failed.

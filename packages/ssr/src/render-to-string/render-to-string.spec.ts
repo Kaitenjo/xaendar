@@ -1593,6 +1593,14 @@ describe('renderToString', () => {
     expect(html).not.toContain('"wheel"');
   });
 
+  it('refuses a nonce that is no string, such as the request the server gives render as its second argument', async () => {
+    const nonce = new Request('http://localhost/') as unknown as string;
+    const message = 'The nonce of the page must be a string, not [object Request]: create it in render(url, request), whose second argument is the request of the page, and return the page with its Content-Security-Policy';
+
+    await expect(ssr.renderToString(UserBadgeElement, undefined, { nonce })).rejects.toThrow(new TypeError(message));
+    await expect(ssr.renderToStream(UserBadgeElement, undefined, { nonce })).rejects.toThrow(new TypeError(message));
+  });
+
   it('writes the nonce of the response on the script of the event contract', async () => {
     class Secured extends CustomElement { }
     customElements.define('secured-root', Secured);

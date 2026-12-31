@@ -1345,6 +1345,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'The nonce of the page must be a string, not [object Request]: create it in render(url, request), whose second argument is the request of the page, and return the page with its Content-Security-Policy',
+    page: 'tools/ssr/hydration'
+  },
+  {
+    phase: 'Runtime',
     message: 'ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module',
     page: 'tools/ssr/overview'
   },

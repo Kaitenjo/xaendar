@@ -7,14 +7,21 @@ import type { SourceFile } from '../../../../core/sources/source-files.utils';
 export const CSP_NONCE: SourceFile = {
   name: 'entry-server.ts',
   lang: 'ts',
-  code: `// In the server: a new nonce for each response, the same one in the header and in the page
-const nonce = randomBytes(16).toString('base64');
-response.setHeader('Content-Security-Policy', \`script-src 'self' 'nonce-\${nonce}'; style-src 'self' 'nonce-\${nonce}'\`);
-const html = await render(pathname, nonce);
+  code: `import type { RenderedPage } from '@xaendar/common';
+import { randomBytes } from 'node:crypto';
+// …
 
-// In the entry
-export function render(url: string, nonce?: string): Promise<string> {
-  return renderToString(AppRootComponent, undefined, { nonce });
+export async function render(url: string, request?: Request): Promise<RenderedPage> {
+  if (!request) {
+    // xd prerender, which makes no request: the policy of its pages is \`csp\` in xaendar.json
+    return renderPage(AppRootComponent, undefined, { url });
+  }
+
+  // A new nonce for each response, the same one in the page and in the header
+  const nonce = randomBytes(16).toString('base64');
+  const page = await renderToStream(AppRootComponent, undefined, { url, request, nonce });
+  const policy = \`script-src 'self' 'nonce-\${nonce}'; style-src 'self' 'nonce-\${nonce}'\`;
+  return { ...page, headers: { ...page.headers, 'Content-Security-Policy': policy } };
 }`
 };
 

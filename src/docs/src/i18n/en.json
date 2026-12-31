@@ -5557,7 +5557,7 @@
             },
             "csp": {
               "title": "Content-Security-Policy",
-              "p1": "The contract is an inline script, which a strict <code>Content-Security-Policy</code> blocks, as it blocks the <code>&lt;style&gt;</code> elements holding the stylesheets and the inline styles of the components. Give <code>renderToString()</code> the nonce of the response with its <code>nonce</code> option, which it writes on all of them: the server creates a new one for each response, and passes it to <code>render</code> along with the URL. The generated <code>server.ts</code> sets no policy.",
+              "p1": "The contract is an inline script, which a strict <code>Content-Security-Policy</code> blocks, as it blocks the <code>&lt;style&gt;</code> elements holding the stylesheets and the inline styles of the components. The option <code>nonce</code> of <code>renderPage()</code> and <code>renderToStream()</code> writes the nonce of the response on all of them: <code>render</code> creates a new one for each request, and returns the page with the policy holding it in its <code>headers</code>, which <code>server.ts</code> and <code>xd start</code> send. The generated entry sets no policy.",
               "p2": "A prerendered page has no response to create a nonce for, since the same file serves every request: declare the policy in <code>csp</code> of the <code>ssr</code> of <code>xaendar.json</code>, and <code>xd prerender</code> writes it into each page with the hashes of its inline scripts and styles. Without it, the page works, and loses the events before the hydration."
             }
           },
@@ -7673,6 +7673,10 @@
     "This process already renders another application built with @xaendar/ssr, whose elements, services and routes would mix with the ones of this one: run each application in a process, or in a worker thread, of its own": {
       "cause": "A server imported the entries of two applications built by <code>xd build</code>. Each holds its own copy of the packages, while the elements and what the packages share are one per process: the second would render the pages, the services and the routes of the first.",
       "fix": "Give each application a process, or a worker thread (<code>Worker</code> of <code>node:worker_threads</code>), as <code>server.ts</code> does for the languages, and choose between them by host or by path in front of them."
+    },
+    "The nonce of the page must be a string, not [object Request]: create it in render(url, request), whose second argument is the request of the page, and return the page with its Content-Security-Policy": {
+      "cause": "The option <code>nonce</code> got something else than a text, most often the second argument of <code>render</code>: <code>xd start</code> and <code>server.ts</code> call <code>render(url, request)</code>, with the request of the page there.",
+      "fix": "Create the nonce in <code>render</code>, <code>randomBytes(16).toString('base64')</code>, and return the page with the <code>Content-Security-Policy</code> holding it in its <code>headers</code>."
     },
     "ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module": {
       "cause": "renderToString() received a class the server does not define as a custom element: a class without @WebComponent.",

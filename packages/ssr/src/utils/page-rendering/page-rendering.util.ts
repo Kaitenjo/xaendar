@@ -36,6 +36,11 @@ export async function renderInPageLocale<Component extends CustomElement>(compon
   const locale = options?.locale === undefined ? undefined : toPageLocale(options.locale);
   const state = options?.state;
   const nonce = options?.nonce;
+  // Not checked by the types where the entry is called by a server: render(url, request) of an entry reading a nonce there
+  if (typeof (nonce ?? '') !== 'string') {
+    throw new TypeError(`The nonce of the page must be a string, not ${Object.prototype.toString.call(nonce)}: create it in render(url, request), whose second argument is the request of the page, and return the page with its Content-Security-Policy`);
+  }
+
   // The visitor leaving aborts the page too, when the server tells it (the signal toPageRequest gives the request)
   const left = options?.request?.signal;
   const signal = left && options.signal ? AbortSignal.any([options.signal, left]) : options?.signal ?? left;

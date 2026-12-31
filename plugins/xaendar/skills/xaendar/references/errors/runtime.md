@@ -316,6 +316,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** A server imported the entries of two applications built by `xd build`: each holds its own copy of the packages, while the elements and what the packages share on `globalThis` are one per process, so the second would render the pages, the services and the routes of the first.
 - **Fix:** Give each application a process or a worker thread (`node:worker_threads`), as `server.ts` does for the languages, and choose between them by host or by path in front of them.
 
+### `TypeError: The nonce of the page must be a string, not [object Request]: create it in render(url, request), whose second argument is the request of the page, and return the page with its Content-Security-Policy`
+
+- **Cause:** The option `nonce` got something else than a text, most often the second argument of `render`: `xd start` and `server.ts` call `render(url, request)`, with the request of the page there.
+- **Fix:** Create the nonce in `render`, `randomBytes(16).toString('base64')`, and return the page with the `Content-Security-Policy` holding it in its `headers`.
+
 ### `Error: ProductPageComponent is not defined: decorate it with @WebComponent, and install the server DOM with loadServerDom() before importing its module`
 
 - **Cause:** renderToString() received a class the server does not define as a custom element: a class without @WebComponent.
