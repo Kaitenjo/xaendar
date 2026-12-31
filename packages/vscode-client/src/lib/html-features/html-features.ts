@@ -109,7 +109,15 @@ function areTagNames(document: TextDocument, ranges: readonly Range[]): boolean 
  * @returns The symbols of that level and of the ones below.
  */
 function flattenSymbols(symbols: HtmlSymbol[]): HtmlSymbol[] {
-  return symbols.flatMap(symbol => [symbol, ...flattenSymbols(symbol.children as HtmlSymbol[])]);
+  const flat = [...symbols];
+  // The list grows while it is read: tags nested thousands deep neither fill the stack nor are copied at each level
+  for (const { children } of flat) {
+    for (const child of children) {
+      flat.push(child as HtmlSymbol);
+    }
+  }
+
+  return flat;
 }
 
 /**

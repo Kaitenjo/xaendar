@@ -111,6 +111,13 @@ describe('registerHtmlFeatures', () => {
     expect(await provideDocumentSymbols(template)).toBeUndefined();
   });
 
+  it('lists the symbols of tags nested thousands deep', async () => {
+    const outer = Array.from({ length: 20_000 }).reduce<{ children: unknown[] }>(inner => ({ children: [inner] }), { children: [] });
+    mocks.executeCommand.mockResolvedValueOnce([outer]);
+
+    expect(await providerOf<DocumentSymbolProvider>('symbols').provideDocumentSymbols(template)).toHaveLength(20_001);
+  });
+
   it('highlights what HTML highlights', async () => {
     mocks.executeCommand.mockResolvedValue('highlights');
 
