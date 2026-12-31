@@ -1,7 +1,7 @@
 import { slice } from '@xaendar/common';
 import { Dictionary } from '@xaendar/types';
 import globals from 'globals';
-import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isNumericLiteral, isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
+import { Expression, forEachChild, Identifier, isAsExpression, isCallExpression, isElementAccessExpression, isIdentifier, isNonNullExpression, isNumericLiteral, isOptionalChain, isParenthesizedExpression, isPropertyAccessExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTaggedTemplateExpression, isTypeNode, Node, SyntaxKind } from 'typescript';
 import { getRuntimeHelper } from '../../../extension/utils/runtime-call/runtime-call.utils';
 import type { CompilerContext } from '../../../models/compiler-context/compiler-context.model';
 import { ElementNode } from '../../../parser/types/nodes/element-node.type';
@@ -213,6 +213,9 @@ function emitNode(node: Node, parent: Node, generatorContext: CompilerContext, o
  * `isAddress(user()?.address)`). TypeScript narrows such an access only when it finds the constant itself at its start,
  * and drops in a loop the narrowing of one starting with a comma (`(root.user(), __if12_user).address`).
  *
+ * In an optional chain ending with a call, each operand holds its own calls (`(root.text(), __if12_text)?.trim()`): the
+ * chain tells, as a condition, that its start is there only when it is the whole condition, not behind a comma.
+ *
  * @param node - The node.
  * @param parent - The parent of the node, the node itself when it is the whole expression.
  * @param options - The options of the resolution.
@@ -221,7 +224,27 @@ function emitNode(node: Node, parent: Node, generatorContext: CompilerContext, o
 function continuesAccess(node: Node, parent: Node, options: Required<ResolveExpressionOptions>): boolean {
   return parent !== node
     && !options.isDiscriminant(parent)
+    && !isInOptionalCall(parent)
     && (isPropertyAccessExpression(parent) || isElementAccessExpression(parent) || isNonNullExpression(parent) || isParenthesizedExpression(parent) || isCallExpression(parent));
+}
+
+/**
+ * Tells whether a node is a part, from its first `?.` on, of an optional chain ending with a call (`text()?.trim()`).
+ *
+ * @param node - The node.
+ * @returns `true` when it is.
+ */
+function isInOptionalCall(node: Node): boolean {
+  if (!isOptionalChain(node)) {
+    return false;
+  }
+
+  let end: Node = node;
+  while (isOptionalChain(end.parent) && end.parent.expression === end) {
+    end = end.parent;
+  }
+
+  return isCallExpression(end);
 }
 
 /**

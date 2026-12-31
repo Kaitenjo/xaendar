@@ -74,6 +74,9 @@ describe('typeCheckIf', () => {
       user!: import('@xaendar/core').InputSignal<{ name: string, address: { city: string } | null } | null>;
       shape!: import('@xaendar/core').InputSignal<{ kind: 'circle', radius: number } | { kind: 'square', side: number } | null>;
       index!: import('@xaendar/core').InputSignal<number | null>;
+      text!: import('@xaendar/core').InputSignal<string | undefined>;
+      tags!: import('@xaendar/core').InputSignal<string[] | undefined>;
+      service!: string | undefined;
       rows!: import('@xaendar/core').InputSignal<({ name: string } | null)[]>;
       items!: import('@xaendar/core').InputSignal<string[]>;
       show!: (text: string) => void;
@@ -89,7 +92,17 @@ describe('typeCheckIf', () => {
       ['the element of a list', '@if (index() !== null && rows()[index()]) { @for (item of items(); track item) { { rows()[index()].name } } }'],
       ['the argument of a type guard', '@if (isAddress(user()?.address)) { { user().name + user().address.city } }'],
       ['the discriminant of a @switch', '@if (shape()) { @switch ((shape().kind)) { @case (\'circle\') { { shape().radius } } @default { { shape().side } } } }'],
-      ['the discriminant of an exhaustive @switch', '@if (shape()) { @switch (shape().kind) { @case (\'circle\') { { shape().radius } } @case (\'square\') { { shape().side } } @default never; } }']
+      ['the discriminant of an exhaustive @switch', '@if (shape()) { @switch (shape().kind) { @case (\'circle\') { { shape().radius } } @case (\'square\') { { shape().side } } @default never; } }'],
+      ['an optional call', '@if (text()?.trim()) { @for (item of items(); track item) { { text().length } } { text().length } }'],
+      ['an optional call, in the @else of its negation', '@if (!text()?.trim()) { a } @else { { text().length } }'],
+      ['an optional call, an operand of the condition', '@if (text()?.trim() && text().length) { a }'],
+      ['an optional call in parentheses, with others after it', '@if ((tags()?.at(0)?.trim().toUpperCase())) { @for (tag of tags(); track tag) { { tag } } }'],
+      ['an optional call, in a conditional binding', '<p @if (text()?.trim()) { title="{ text().length }" }></p>'],
+      ['an optional call on a member', '@if (user()?.address?.city.trim()) { @for (item of items(); track item) { { user().address.city } } }'],
+      ['an optional call on a member the condition around it tells', '@if (user()?.address) { @for (item of items(); track item) { @if (user().address.city?.trim()) { { user().address.city } } } }'],
+      ['an optional call given another signal', '@if (index() !== null && tags()?.at(index())) { { tags().length } }'],
+      ['an optional call on a member that is no signal, given one', '@if (index() !== null && service?.at(index())) { { service.length } }'],
+      ['an optional call compared, or followed by a member', '@if (text()?.trim() === \'a\' || text()?.trim().length) { { text().length } }']
     ])('keeps what the condition tells of the value of a signal: %s', async (_case, template) => {
       expect(await check(template)).toEqual([]);
     });
