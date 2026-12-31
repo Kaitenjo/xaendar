@@ -3,11 +3,12 @@ import { TEMPLATE_LANGUAGE } from '../constants/template-language.const';
 
 /**
  * A comment, a closing tag, with its name, or an opening tag, with its name and, when it is complete, the `>` ending it. A
- * `>` inside a string, the parentheses of a block or of a directive, or the type arguments of a directive
- * (`@@tip<string>`) does not end it: a tag whose string or parentheses are still open takes the rest of the text. The type
- * arguments of an interpolation (`{ size<string>() }`) are not a tag.
+ * `>` inside a string, the parentheses of a block or of a directive, the type arguments of a directive (`@@tip<string>`) or
+ * the square brackets of a class binding (`class.[&>p]:mt-4`), which end at a whitespace when nothing closes them, does not
+ * end it: a tag whose string, parentheses or brackets are still open takes the rest of the text. The type arguments of an
+ * interpolation (`{ size<string>() }`) are not a tag.
  */
-const COMMENT_OR_TAG = /<!--[^]*?(?:-->|$)|<\/(?<closed>[a-z][\w:.-]*)|(?<!\{[^{}\n]*[\w$])<(?<opened>[a-z][\w:.-]*)(?:[^<>"'()]|"[^"]*"|'[^']*'|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|(?<=[\w$])<(?:[^<>]|<[^<>]*>)*>)*(?:(?<end>>)|["'(][^]*$|$)/gi;
+const COMMENT_OR_TAG = /<!--[^]*?(?:-->|$)|<\/(?<closed>[a-z][\w:.-]*)|(?<!\{[^{}\n]*[\w$])<(?<opened>[a-z][\w:.-]*)(?:[^<>"'()[]|\[(?:[^\s"<[\]]|\[[^\s"<[\]]*\])*(?:\]|(?![^\s"<]))|"[^"]*"|'[^']*'|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|(?<=[\w$])<(?:[^<>]|<[^<>]*>)*>)*(?:(?<end>>)|["'(][^]*$|$)/gi;
 
 /**
  * What follows the `</` of a closing tag that is complete.

@@ -54,6 +54,8 @@ describe('registerTagClosing', () => {
     ['<p @if (size(a) > 1) { hidden }>', 'p'],
     ['<p @@tip<string>(text="a") *drag>', 'p'],
     ['<p @@tip<Map<string, number>>()>', 'p'],
+    ['<my-card class.[&>p]:mt-4="{ on() }" class.[&:not([open]>a)]:hidden="{ on() }">', 'my-card'],
+    ['<p class.[a b>', 'p'],
     ['<!-- a --><b title=\'>\'>', 'b'],
     ['H<sub>', 'sub'],
     ['<p>it\'s<b>', 'b'],
@@ -63,7 +65,7 @@ describe('registerTagClosing', () => {
     expect(mocks.insertSnippet.mock.lastCall![1]).toEqual({ line: 0, character: text.length });
   });
 
-  it.each(['<br>', '<IMG src="a">', '<my-card />', '</div>', '<p>a >', '{ size<string>', '<p title="{ a >', '<p title="a <b>', '<p @if (a >', '<p @@tip<string>', '<!-- <div>'])('writes nothing after %s', text => {
+  it.each(['<br>', '<IMG src="a">', '<my-card />', '</div>', '<p>a >', '{ size<string>', '<p title="{ a >', '<p title="a <b>', '<p @if (a >', '<p @@tip<string>', '<p class.[&>', '<p class.[&[open]>', '<!-- <div>'])('writes nothing after %s', text => {
     expect(type(text)).toBeUndefined();
   });
 
@@ -77,6 +79,7 @@ describe('registerTagClosing', () => {
     ['<p><legacy:acme-card>a</acme-card></', 'p'],
     ['<p>a</b></', 'p'],
     ['<p title="</p>">a</', 'p'],
+    ['<p><my-icon class.[&>path]:fill="{ on() }" /></', 'p'],
     ['<p>a <!-- b --></', 'p'],
     ['@if (a < b) { <b>a</', 'b']
   ])('completes the closing tag of %s with the innermost element left open, leaving the cursor after it', (text, name) => {
@@ -91,7 +94,7 @@ describe('registerTagClosing', () => {
     expect(type('<p><legacy:acme-card>a</', { after: 'legacy:acme-card >' })).toBeUndefined();
   });
 
-  it.each(['/', 'a/', '<br/', '<p>a</p></', '<br></', '</', '<p title="</', '<p title="--></', '<p>a<b</', '<p @if (a </', '<p><!-- <b></'])('completes nothing after %s', text => {
+  it.each(['/', 'a/', '<br/', '<p>a</p></', '<br></', '</', '<p title="</', '<p title="--></', '<p>a<b</', '<p @if (a </', '<p class.[&>a </', '<p><!-- <b></'])('completes nothing after %s', text => {
     expect(type(text)).toBeUndefined();
   });
 
