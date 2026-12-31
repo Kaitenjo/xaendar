@@ -1885,6 +1885,33 @@ describe('renderToString', () => {
       }
     });
 
+    it('leaves out with a warning a value nested too deep to be written, never failing the page', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      class DeepCard extends CustomElement {
+        public readonly replies = resource(() => 1, () => JSON.parse(`${'['.repeat(100_000)}${']'.repeat(100_000)}`) as unknown[], { owner: this, key: 'replies' });
+        public readonly kept = resource(() => 1, () => 'kept', { owner: this, key: 'kept' });
+      }
+      customElements.define('deep-card', DeepCard);
+      _defineServerRender(DeepCard, await compile('<p>{ replies().length }</p>'));
+      try {
+        expect(await renderToString(DeepCard)).toBe(`<deep-card><template shadowrootmode="open"><p><!---->1</p></template></deep-card>${resourceScript({ kept: ['kept'] })}`);
+        expect(warn.mock.calls.map(([message]) => String(message))).toEqual([expect.stringMatching(/^Xaendar: the value of the resource replies is not transferred, the browser loads it again: /)]);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('serializes once the values it transfers', async () => {
+      const read = vi.fn(() => 'Ada');
+      class OnceCard extends CustomElement {
+        public readonly user = resource(() => 1, () => Object.defineProperty({}, 'name', { enumerable: true, get: read }) as { name: string }, { owner: this, key: 'once' });
+      }
+      customElements.define('once-card', OnceCard);
+      _defineServerRender(OnceCard, await compile('<p>{ user.status() }</p>'));
+      expect(await renderToString(OnceCard)).toContain(resourceScript({ once: [{ name: 'Ada' }] }));
+      expect(read).toHaveBeenCalledOnce();
+    });
+
     it('rejects a page whose transfer state already holds the key of the resources', async () => {
       class KeyedCard extends CustomElement {
         public readonly user = resource(() => 1, () => 'Ada', { owner: this, key: 'user' });

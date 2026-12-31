@@ -1,8 +1,9 @@
 {
   "type": "fix",
   "packages": [
-    "ssr"
+    "ssr",
+    "core"
   ],
-  "en": "Rendering a page on the server takes less CPU and memory, the more the larger the page.",
-  "it": "Il render di una pagina sul server richiede meno CPU e meno memoria, tanto più quanto la pagina è grande."
+  "en": "Rendering a page on the server takes less CPU and memory, the more the larger the page and the values its resources transfer to the browser.",
+  "it": "Il render di una pagina sul server richiede meno CPU e meno memoria, tanto più quanto sono grandi la pagina e i valori che le sue risorse trasferiscono al browser."
 }

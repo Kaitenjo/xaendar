@@ -1,6 +1,4 @@
-import { keys } from '@xaendar/common';
-import { _RESOURCE_STATE_KEY, _stringifyState, _TRANSFER_STATE_ATTRIBUTE, _transferResource, type _ResourceEntry, type _ServerResource } from '@xaendar/core';
-import type { Dictionary } from '@xaendar/types';
+import { _RESOURCE_STATE_KEY, _stringifyEntries, _stringifyState, _TRANSFER_STATE_ATTRIBUTE, _transferResource, type _ServerResource } from '@xaendar/core';
 import type { StreamedResource } from '../../types/server-stream.type';
 
 /**
@@ -9,8 +7,8 @@ import type { StreamedResource } from '../../types/server-stream.type';
 const LESS_THAN_ESCAPE = `${String.fromCharCode(92)}u003c`;
 
 /**
- * What a key of the transfer state of the resources left out stands for among the JSON of their values (see
- * {@link writeResourceState}): never the JSON of a value.
+ * What a key of the transfer state of the resources left out stands for among the JSON of their entries (see
+ * {@link writeResourceState}): never the JSON of an entry.
  */
 const LEFT_OUT = '';
 
@@ -38,19 +36,21 @@ export function writeStateScript(json: string): string {
  * empty entry, and the part its value comes with holds the value, or `null` when it has none to write (left out, failed),
  * which tells the browser to load it. A value a part left out was written before tells it `null` too.
  *
+ * Each value is serialized once: the JSON of its entry, compared with the one of the other resources giving its key, is
+ * the one written.
+ *
  * @param resources - The resources the HTML was written with (see `ServerRuntime.transferable`).
- * @param written - The JSON of the value of each key met, `LEFT_OUT` for a key left out: kept from a part to the next.
+ * @param written - The JSON of the entry of each key met, `LEFT_OUT` for a key left out: kept from a part to the next.
  * @param later - Whether what is written follows a first part already sent.
  * @param announced - The resources the browser is told to wait for.
  * @param settled - The resources whose value the browser waits for and comes now, if ever.
  * @returns The script, empty when there is nothing to write.
  */
 export function writeResourceState(resources: readonly _ServerResource[], written: Map<string, string>, later: boolean, announced: readonly StreamedResource[], settled: readonly StreamedResource[]): string {
-  // Without prototype: a key from the URL (`__proto__`) is an entry like any other
-  const transferred = Object.create(null) as Dictionary<string, _ResourceEntry | null>;
+  // The JSON of each entry: `[value]` or `[value, error]`, `[]` for one announced, `null` for one the browser loads
+  const transferred = new Map<string, string>();
   for (let i = 0; i < resources.length; i++) {
     let key: string | undefined;
-    let value: _ResourceEntry;
     let json: string;
     try {
       const served = _transferResource(resources[i]);
@@ -60,9 +60,9 @@ export function writeResourceState(resources: readonly _ServerResource[], writte
 
       // The key first: an error whose text throws leaves it out
       key = served[0];
-      value = served.length > 2 ? [served[1], textOf(served[2])] : [served[1]];
-      // The value read alone, so that a message names the resource rather than its entry, then the text of its error
-      json = _stringifyState(value[0], `the resource ${key}`) + (value.length > 1 ? JSON.stringify(value[1]) : '');
+      const error = served.length > 2 ? `,${JSON.stringify(textOf(served[2]))}` : '';
+      // The value read alone, so that a message names the resource rather than its entry
+      json = `[${_stringifyState(served[1], `the resource ${key}`)}${error}]`;
     } catch (error) {
       console.warn(`Xaendar: the value of ${key === undefined ? 'a resource' : `the resource ${key}`} is not transferred, the browser loads it again: ${textOf(error)}`);
       // The other resources giving the key load again too: their components may hold the value not transferred
@@ -76,7 +76,7 @@ export function writeResourceState(resources: readonly _ServerResource[], writte
     const previous = written.get(key);
     if (previous === undefined) {
       written.set(key, json);
-      transferred[key] = value;
+      transferred.set(key, json);
     } else if (previous !== json && previous !== LEFT_OUT) {
       console.warn(`Xaendar: two resources of the page give the key ${key} with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own`);
       leaveOut(transferred, written, key, later);
@@ -86,7 +86,7 @@ export function writeResourceState(resources: readonly _ServerResource[], writte
   for (let i = 0; i < announced.length; i++) {
     const { key } = announced[i];
     if (!written.has(key)) {
-      transferred[key] = [];
+      transferred.set(key, '[]');
     }
   }
 
@@ -94,11 +94,11 @@ export function writeResourceState(resources: readonly _ServerResource[], writte
     const { key } = settled[i];
     // Neither its value nor one written before: the browser waits for it
     if (!written.get(key)) {
-      transferred[key] = null;
+      transferred.set(key, 'null');
     }
   }
 
-  return keys(transferred).length ? writeStateScript(_stringifyState({ [_RESOURCE_STATE_KEY]: transferred }, 'state')) : '';
+  return transferred.size ? writeStateScript(_stringifyEntries([[_RESOURCE_STATE_KEY, _stringifyEntries(transferred)]])) : '';
 }
 
 /**
@@ -116,16 +116,16 @@ function textOf(error: unknown): string {
  * Leaves a key out of the transfer state of the resources (see {@link writeResourceState}): not written, or, when a first
  * part of the page may hold it, taken back.
  *
- * @param transferred - The entries transferred so far.
- * @param written - The JSON of the value of each key met.
+ * @param transferred - The JSON of the entries transferred so far.
+ * @param written - The JSON of the entry of each key met.
  * @param key - The key.
  * @param later - Whether what is written follows a first part already sent.
  */
-function leaveOut(transferred: Dictionary<string, _ResourceEntry | null>, written: Map<string, string>, key: string, later: boolean): void {
+function leaveOut(transferred: Map<string, string>, written: Map<string, string>, key: string, later: boolean): void {
   written.set(key, LEFT_OUT);
   if (later) {
-    transferred[key] = null;
+    transferred.set(key, 'null');
   } else {
-    delete transferred[key];
+    transferred.delete(key);
   }
 }

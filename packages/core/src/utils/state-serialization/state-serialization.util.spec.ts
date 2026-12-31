@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { _parseState, _stringifyState } from './state-serialization.util';
+import { _parseState, _stringifyEntries, _stringifyState } from './state-serialization.util';
 
 /**
  * Writes a value and reads it back.
@@ -104,5 +104,17 @@ describe('_stringifyState() and _parseState()', () => {
     node.children = [node];
 
     expect(() => _stringifyState(node, 'inputs')).toThrow('inputs.children[0] contains itself, which cannot be written into the HTML');
+  });
+});
+
+describe('_stringifyEntries()', () => {
+  it('writes an object from its values written already as _stringifyState() writes it whole, whatever the names', () => {
+    const state: Record<string, unknown> = { user: { $id: 1n }, $: undefined, $$: 'x', 'a "quoted" name': [new Date(0)] };
+    Object.defineProperty(state, '__proto__', { value: 'x', enumerable: true });
+    const json = _stringifyEntries(Object.entries(state).map(([name, value]) => [name, _stringifyState(value, name)]));
+
+    expect(json).toBe(_stringifyState(state, 'state'));
+    expect(_parseState(json)).toEqual(state);
+    expect(_stringifyEntries(new Map())).toBe('{}');
   });
 });

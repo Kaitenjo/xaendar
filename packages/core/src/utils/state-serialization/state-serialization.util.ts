@@ -20,6 +20,22 @@ export function _stringifyState(value: unknown, path: string): string {
 }
 
 /**
+ * Writes a plain object whose values are written already, as {@link _stringifyState} would write it whole, so that no
+ * value is written twice.
+ *
+ * @param entries - The name of each property, once, with its value written by {@link _stringifyState}.
+ * @returns The JSON.
+ */
+export function _stringifyEntries(entries: Iterable<readonly [name: string, json: string]>): string {
+  const properties = new Array<string>();
+  for (const [name, json] of entries) {
+    properties.push(`${JSON.stringify(encodeName(name))}:${json}`);
+  }
+
+  return `{${properties.join(',')}}`;
+}
+
+/**
  * Reads back a value written by {@link _stringifyState}.
  *
  * @param json - The JSON.
@@ -119,13 +135,23 @@ function encodeObject(value: object, path: string, ancestors: Set<object>): unkn
     for (let i = 0; i < names.length; i++) {
       const name = names[i];
       const property = /^[A-Za-z_$][\w$]*$/.test(name) ? `${path}.${name}` : `${path}[${JSON.stringify(name)}]`;
-      defineProperty(encoded, name.startsWith(TAG) ? `${TAG}${name}` : name, encode((value as Record<string, unknown>)[name], property, ancestors));
+      setProperty(encoded, encodeName(name), encode((value as Record<string, unknown>)[name], property, ancestors));
     }
 
     return encoded;
   } finally {
     ancestors.delete(value);
   }
+}
+
+/**
+ * Gives the name a property of a plain object is written with (see {@link TAG}).
+ *
+ * @param name - The name of the property.
+ * @returns The name in the JSON.
+ */
+function encodeName(name: string): string {
+  return name.startsWith(TAG) ? `${TAG}${name}` : name;
 }
 
 /**
@@ -166,20 +192,24 @@ function decode(value: unknown): unknown {
   const names = Object.keys(value);
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
-    defineProperty(decoded, name.startsWith(TAG) ? name.slice(TAG.length) : name, decode((value as Record<string, unknown>)[name]));
+    setProperty(decoded, name.startsWith(TAG) ? name.slice(TAG.length) : name, decode((value as Record<string, unknown>)[name]));
   }
 
   return decoded;
 }
 
 /**
- * Adds a property to an object as an assignment of a plain object adds it, without the setter of `__proto__`: a
- * property named `__proto__` stays a property, instead of replacing the prototype of the object.
+ * Adds a property to a plain object. One named `__proto__` stays a property, instead of replacing the prototype of the
+ * object: defined, never assigned. Any other is assigned, which costs much less for each property of a long list.
  *
  * @param target - The object.
  * @param name - The name of the property.
  * @param value - The value of the property.
  */
-function defineProperty(target: Record<string, unknown>, name: string, value: unknown): void {
-  Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
+function setProperty(target: Record<string, unknown>, name: string, value: unknown): void {
+  if (name === '__proto__') {
+    Object.defineProperty(target, name, { value, enumerable: true, writable: true, configurable: true });
+  } else {
+    target[name] = value;
+  }
 }
