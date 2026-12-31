@@ -110,11 +110,13 @@ function canonicalize(tag: string): string | undefined {
  * @returns `true` for a relative path ending with `.json` that stays inside the folder.
  */
 function isCatalogPath(dir: string, value: unknown): value is string {
-  return typeof value === 'string'
-    && value.length > '.json'.length
-    && value.endsWith('.json')
-    && !isAbsolute(value)
-    && !relative(dir, resolve(dir, value)).split(/[\\/]/).includes('..');
+  if (typeof value !== 'string' || value.length <= '.json'.length || !value.endsWith('.json') || isAbsolute(value)) {
+    return false;
+  }
+
+  // Absolute from one drive of Windows to another, where `D:messages.json` leads
+  const inside = relative(dir, resolve(dir, value));
+  return !isAbsolute(inside) && !inside.split(/[\\/]/).includes('..');
 }
 
 /**

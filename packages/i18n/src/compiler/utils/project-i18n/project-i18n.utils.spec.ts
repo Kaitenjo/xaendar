@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { readProjectI18n } from './project-i18n.utils';
 
 const root = mkdtempSync(join(tmpdir(), 'xd-project-i18n-'));
@@ -82,6 +82,27 @@ describe('readProjectI18n', () => {
 
   it('gives nothing for a template outside of any project', () => {
     expect(readProjectI18n(join(tmpdir(), 'xd-no-project-here', 'a', 'a.xd.component.html'))).toBeUndefined();
+  });
+
+  it('gives nothing for a catalog on another drive of Windows', async () => {
+    const { dir } = read({ i18n: { sourceLocale: 'en', source: 'D:en.json' } });
+    vi.resetModules();
+    vi.doMock('node:path', async importOriginal => {
+      const path = await importOriginal<typeof import('node:path')>();
+      const { isAbsolute, relative, resolve } = path.win32;
+      // The folders as Windows names them, the file read where it is
+      return { ...path, isAbsolute, relative: (_from: string, to: string) => relative('C:\\app', to), resolve: (from: string, to: string) => to === 'xaendar.json' ? join(from, to) : resolve('C:\\app', to) };
+    });
+
+    try {
+      const windows = await import('./project-i18n.utils');
+      expect(windows.readProjectI18n(join(dir, 'home.xd.component.html'))).toBeUndefined();
+      const { dir: other } = read({ i18n: { sourceLocale: 'en', source: 'C:en.json' } });
+      expect(windows.readProjectI18n(join(other, 'home.xd.component.html'))?.source).toBe('C:\\app\\en.json');
+    } finally {
+      vi.doUnmock('node:path');
+      vi.resetModules();
+    }
   });
 
   it('reads the file again when it changes, and never otherwise', () => {
