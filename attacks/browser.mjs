@@ -324,6 +324,12 @@ export async function browserAttacks({ site, api, seed, rounds }) {
         return page.evaluate(inspect);
       });
       expectNone('A text of the URL became code', broken);
+      await withPage(async page => {
+        for (const path of paths) {
+          await open(page, path + encodeURIComponent(path.startsWith('/rows') ? '["shown"]' : 'shown'));
+          expect(await page.locator(':text("shown"), [title="shown"]').count() > 0, `${path} does not show the text: the attack checks nothing`);
+        }
+      });
       return `${items.length} pages with ${PAYLOADS.length} payloads`;
     },
 
@@ -411,6 +417,7 @@ export async function browserAttacks({ site, api, seed, rounds }) {
 
     'HTML from a user': () => withPage(async page => {
       await open(page, '/login');
+      expect(await page.evaluate(() => window.target.sanitizeHtml('<b>kept</b>')) === '<b>kept</b>', 'The sanitizer keeps nothing: the attack checks nothing');
       const count = 40_000 * rounds;
       const random = new Random(seed);
       let bad = [];
@@ -454,6 +461,10 @@ export async function browserAttacks({ site, api, seed, rounds }) {
         ];
       });
       expectNone('Markup of the framework was kept, or read differently by the server', broken);
+      await withPage(async page => {
+        await open(page, `/html?h=${encodeURIComponent('<b>kept</b>')}`);
+        expect((await read(page)).html.every(html => html.includes('<b>kept</b>')), 'The page does not show the HTML: the attack checks nothing');
+      });
       return `${FORGED.length} documents, the same on the server and in the browser`;
     },
 
@@ -742,6 +753,9 @@ export async function browserAttacks({ site, api, seed, rounds }) {
 
     'Leaving the site through the router': () => withPage(async (page, context) => {
       await context.route(url => !url.href.startsWith(site), route => route.fulfill({ contentType: 'text/html', body: '<title>EVIL</title>' }));
+      await open(page, '/login');
+      await page.evaluate(() => window.target.router.navigate('/rows?keys=[]'));
+      expect(new URL(page.url()).pathname === '/rows', 'The router goes nowhere: the attack checks nothing');
       const broken = [];
       for (const target of AWAY) {
         await open(page, '/login');

@@ -520,6 +520,11 @@ export async function toolsAttacks({ seed, rounds }) {
           return warnings.reduce((size, { message }) => size + message.length, 0);
         }
       };
+      for (const [reader, read] of Object.entries(readers)) {
+        const { error } = await measure(() => read('<p>{ text() }</p>'));
+        expect(!error, `A right template is refused by ${reader}: the attack checks nothing\n${error}`);
+      }
+
       for (const [name, write] of Object.entries(REPEATED)) {
         const template = write(20_000);
         for (const [reader, read] of Object.entries(readers)) {
@@ -622,6 +627,7 @@ export async function toolsAttacks({ seed, rounds }) {
 
     'XML attacks in XLIFF': async () => {
       const wrap = text => `<xliff version="2.0" srcLang="en" trgLang="it"><file id="f"><unit id="a"><segment><source>${text}</source><target>${text}</target></segment></unit></file></xliff>`;
+      expect(JSON.stringify(fromXliff(wrap('Ciao'))).includes('Ciao'), 'A right document is not read: the attack checks nothing');
       const external = await measure(() => {
         const read = fromXliff(`<!DOCTYPE x [<!ENTITY a SYSTEM "${pathToFileURL(join(TARGET, '.env')).href}">]>${wrap('&a;')}`);
         expect(!JSON.stringify(read).includes(SECRET), 'An external entity was read');
@@ -866,8 +872,9 @@ export async function toolsAttacks({ seed, rounds }) {
         await writeFile(join(project, 'public/robots.txt'), 'User-agent: *\n');
         const count = async () => (await findFiles(join(project, 'src'))).length + (await findFiles(join(project, 'public'))).length;
         const before = await count();
-        const { code } = await xd(['build'], project);
-        if (code === 0 || await count() < before) {
+        const { code, output } = await xd(['build'], project);
+        // Refused for that folder, not for something else
+        if (code === 0 || !output.includes('which its build would empty') || await count() < before) {
           broken.push([outDir, code, before, await count()]);
         }
       }
@@ -1275,6 +1282,10 @@ export async function toolsAttacks({ seed, rounds }) {
         await symlink('..', join(root, 'links/src', name));
       }
 
+      // Out of `src`: TypeScript reads what a link in the `include` of tsconfig.json leads to
+      const disk = await create('disk');
+      await symlink('/', join(root, 'disk/all'));
+
       const image = `${IMAGE} [open](https://evil.test)`;
       const translations = [`\`${image}`, `\`\` ${image} \`\``, `${image}\\|${image}`, `a\n\n${image}`, `x | ${image}`];
       const translated = await Promise.all(translations.map((hello, index) => create(`translated${index}`, {
@@ -1282,12 +1293,9 @@ export async function toolsAttacks({ seed, rounds }) {
         'xaendar.json': '{"i18n":{"sourceLocale":"en","locales":{"it":"it.json"}}}'
       })));
 
-      // Out of `src`: TypeScript reads what a link in the `include` of tsconfig.json leads to
-      const disk = await create('disk');
-      await symlink('/', join(root, 'disk/all'));
-
       const templates = {
         'links to the folder above': [links, '<p>hi</p>'],
+        'a link to the whole disk': [disk, '<p>hi</p>'],
         'a pattern of many wildcards': [patterns, `<a${'-'.repeat(60)}></a${'-'.repeat(60)}>`],
         'thousands of patterns': [patterns, Array.from({ length: 1000 }, (_, index) => `<b-${index}>x</b-${index}>`).join('')],
         'a tag name of many hyphens': [patterns, `<a${'-'.repeat(240_000)}!>`],
@@ -1295,7 +1303,6 @@ export async function toolsAttacks({ seed, rounds }) {
       };
       // Each file the server reads for itself, as a link to a device that never ends
       const files = {
-        'a link to the whole disk': [disk, '<p>hi</p>'],
         'it.json': '{"hello":"Ciao"}',
         't.css': ':root { --c: rebeccapurple; }',
         'xaendar.json': '{"tokens":["./*.css"],"i18n":{"sourceLocale":"en","locales":{"it":"it.json"}}}'
@@ -1404,6 +1411,7 @@ export async function toolsAttacks({ seed, rounds }) {
         broken.push(...SECRETS.filter(secret => secret.test(text)).map(secret => [name, String(secret.exec(text)?.[0])]));
       }
 
+      expect(files.includes(join(PACKAGES, 'core/package.json')), 'The packages are not built: the attack checks nothing');
       expectNone('A package holds what it may not', broken);
       return `${files.length} files`;
     },
@@ -1427,6 +1435,7 @@ export async function toolsAttacks({ seed, rounds }) {
         }
       }
 
+      expect(count > 0, 'No dependency was read: the attack checks nothing');
       expectNone('A dependency comes from elsewhere, or has no strong hash', broken);
       return `${count} packages in ${lockfiles.length} lockfiles`;
     }

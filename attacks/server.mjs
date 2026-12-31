@@ -181,6 +181,11 @@ export function serverAttacks({ api, port, program, rounds }) {
       }
 
       expectNone('A redirect left the site or wrote a header', broken);
+      for (const route of ['/guard/', '/old/', '/go/', '/step/']) {
+        const { headers } = await request(port, `${route}login`);
+        expect(headers.location !== undefined, `${route} redirects nobody: the attack checks nothing`);
+      }
+
       return `${paths.length + 4} requests with ${TARGETS.length} targets`;
     },
 
@@ -212,6 +217,8 @@ export function serverAttacks({ api, port, program, rounds }) {
     },
 
     'Reading files': async () => {
+      const [asset] = await readdir(join(TARGET, 'dist/client/assets'));
+      expect((await request(port, `/assets/${asset}`)).body === await readFile(join(TARGET, 'dist/client/assets', asset), 'utf-8'), 'The files of the build are not served: the attack checks nothing');
       const broken = [];
       for (const path of FILES) {
         const { body } = await request(port, path);
@@ -312,6 +319,8 @@ export function serverAttacks({ api, port, program, rounds }) {
       }
 
       expectNone('A malformed request reached the guarded page or was echoed', broken);
+      const allowed = await sendRaw(port, `GET /admin HTTP/1.1\r\n${host}Cookie: user=ada\r\nConnection: close\r\n\r\n`, 2000);
+      expect(readText(allowed).includes('the secret of ada'), 'A right request does not reach the page: the attack checks nothing');
       return `${Object.keys(requests).length} raw requests`;
     },
 
@@ -402,6 +411,7 @@ export function serverAttacks({ api, port, program, rounds }) {
         await checkAlive(path);
       }
 
+      expect((await request(port, '/failing?at=init')).status === 500, 'The page throws no error: the attack checks nothing');
       const { status } = await request(port, '/deep');
       expect(status === 200, `A page given data 20,000 levels deep answered ${status}`);
 
@@ -726,6 +736,7 @@ process.stdout.write(\`PAGES\${JSON.stringify(pages)}\`, () => process.exit());
     },
 
     'Pages that leave something behind': async () => {
+      expect(readText((await request(port, '/kept?how=timer')).body).includes('5000'), 'The page is not rendered: the attack checks nothing');
       await askMany(300, 20, () => request(port, '/kept'));
       const grown = [];
       const cookie = `user=ada; filler=${'x'.repeat(8000)}`;

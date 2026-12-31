@@ -33,8 +33,8 @@ editor does not try them, and says so.
 ## Adding an attack
 
 - Add it to its group, with the page it needs in `app` and its row in `SECURITY.md`.
-- Make sure it can fail. Each one first checks that its way in is open (the script it injects does run where nothing
-  stops it, the API was really asked), then that the attack got nothing. Before committing it, take the protection out of
-  the copy in `attacks/node_modules/@xaendar`, or out of `attacks/dist/target/server.ts`, build
+- Make sure it can fail. Each one checks that its way in is open (the script it injects does run where nothing stops it,
+  the API was really asked, the page shows a harmless text), and that the attack got nothing. Before committing it, take
+  the protection out of the copy in `attacks/node_modules/@xaendar`, or out of `attacks/dist/target/server.ts`, build
   `attacks/dist/target` again, and see it fail with `--skip-build`.
 - A weakness it finds is fixed with a spec in its package: this suite is slower and covers less.
