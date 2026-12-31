@@ -103,22 +103,28 @@ export function registerServiceWorker({ url = typeof __PWA_SERVICE_WORKER__ === 
  * Loads the document again. A router on the Navigation API may take a reload the page asks for as a navigation of its own, creating the
  * page again with the scripts it has: while the page asks for this one, the events say they cannot be intercepted, as the ones of
  * a document of another site, which a router leaves to the browser. N.B. Deliberate: Chromium runs the listeners of `navigation` in the
- * order they were added, capturing or not, so that none can stop the event before a router added earlier.
+ * order they were added, capturing or not, so that none can stop the event before a router added earlier. A listener added now, after
+ * the ones of the router, ends it: WebKit fires the event of a reload in a later task.
  */
 function loadDocument(): void {
   const prototype = globalThis.NavigateEvent?.prototype;
   const canIntercept = prototype && Object.getOwnPropertyDescriptor(prototype, 'canIntercept');
-  if (canIntercept) {
-    Object.defineProperty(prototype, 'canIntercept', { configurable: true, get: () => false });
+  // Asked twice, the event of the first one is still to come in WebKit
+  if (canIntercept && canIntercept.get !== neverIntercepted) {
+    Object.defineProperty(prototype, 'canIntercept', { configurable: true, get: neverIntercepted });
+    navigation.addEventListener('navigate', () => Object.defineProperty(prototype, 'canIntercept', canIntercept), { once: true });
   }
 
-  try {
-    location.reload();
-  } finally {
-    if (canIntercept) {
-      Object.defineProperty(prototype, 'canIntercept', canIntercept);
-    }
-  }
+  location.reload();
+}
+
+/**
+ * Tells that a navigation cannot be intercepted, in place of `NavigateEvent.canIntercept` (see {@link loadDocument}).
+ *
+ * @returns `false`.
+ */
+function neverIntercepted(): boolean {
+  return false;
 }
 
 /**
