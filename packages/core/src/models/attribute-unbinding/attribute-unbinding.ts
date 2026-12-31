@@ -2,6 +2,9 @@ import type { BindingHost } from '../../types/binding-host.type';
 import type { _Context } from '../../types/context.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { _RenderElementBinding } from '../../types/render-element-binding.type';
+import { getNodeStrategy } from '../../utils/context/context.util';
+import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
+import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 
 /**
  * Unbinds the attributes of a branch of a conditional binding, once the branch is no longer the selected one or its
@@ -27,9 +30,14 @@ export class AttributeUnbinding {
   ) { }
 
   /**
-   * Unbinds the attributes declaring an `unbind`.
+   * Unbinds the attributes declaring an `unbind`. The ones of an element adopted whose hydration threw stay, as the nodes
+   * do: the page keeps what the server wrote.
    */
   public dispose(): void {
+    if (HYDRATION && getNodeStrategy(this._context) !== CREATE_NODES) {
+      return;
+    }
+
     for (let i = 0; i < this._attributes.length; i++) {
       const attribute = this._attributes[i];
       (attribute.unbind as RenderElementAttribute['unbind'])?.(this._context, this._target, attribute as RenderElementAttribute);

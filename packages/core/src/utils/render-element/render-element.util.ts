@@ -37,13 +37,14 @@ import type { TextBinding } from '../../types/text-binding.type';
 import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
 import { _setContentTemplates } from '../content-templates/content-templates.util';
-import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode } from '../context/context.util';
+import { _scope, addCleanup, blockAnchor, blockParent, clear, containerSlot, disposeReporting, EMPTY_LAYOUT, getNodeStrategy, setNodeStrategy, STRUCTURAL_LAYOUT, suspendScope, swapNodeStrategy, trackNode } from '../context/context.util';
 import { CREATE_NODES } from '../create-nodes/create-nodes.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { copyElement, writeStatics } from '../element-copy/element-copy.util';
 import { _setElementRef } from '../element-refs/element-refs.util';
 import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-directives/host-directives.util';
 import { prepareHostMerge } from '../host-merge/host-merge.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { _renderLiteralText, _renderText, _updateText } from '../render-text/render-text.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
@@ -467,7 +468,7 @@ function renderElementText(element: Element, context: _Context, nodeStrategy: No
 /**
  * Binds a list of attributes to an HTML element, or a list of properties to a directive, each one through its setter.
  * When some of them declare an `unbind`, as the ones of a branch of a conditional binding, a single cleanup unbinds them
- * once the context is cleared (see `AttributeUnbinding`).
+ * once the context is cleared (see `AttributeUnbinding`): when a setter throws, the ones bound before it.
  *
  * @param target - The element, or the directive, to bind the attributes to.
  * @param context - The current template execution scope.
@@ -475,14 +476,17 @@ function renderElementText(element: Element, context: _Context, nodeStrategy: No
  */
 function bindProperties(target: Element | BindingHost, context: _Context, attributes: readonly _RenderElementBinding[]): void {
   let unbinds = false;
-  for (let i = 0; i < attributes.length; i++) {
-    const attribute = attributes[i];
-    (attribute.setter as RenderElementAttribute['setter'])(context, target, attribute as RenderElementAttribute);
-    unbinds ||= !!attribute.unbind;
-  }
-
-  if (unbinds) {
-    addCleanup(context, new AttributeUnbinding(context, target, attributes));
+  let bound = 0;
+  try {
+    for (; bound < attributes.length; bound++) {
+      const attribute = attributes[bound];
+      (attribute.setter as RenderElementAttribute['setter'])(context, target, attribute as RenderElementAttribute);
+      unbinds ||= !!attribute.unbind;
+    }
+  } finally {
+    if (unbinds) {
+      addCleanup(context, new AttributeUnbinding(context, target, bound === attributes.length ? attributes : attributes.slice(0, bound)));
+    }
   }
 }
 
@@ -566,12 +570,15 @@ export function _runConditionalBinding<Target, Bindings extends { readonly condi
 
 /**
  * Applies the branch selected of a conditional binding, unbinding the one applied before, unless it is the same branch.
+ * A branch throwing halfway is unbound, so that the element does not keep half of it: the conditional binding then
+ * applies none, and its next run applies the branch selected again, as an `@if` renders again a branch that threw.
  *
  * @template Target - What the branches bind.
  * @template Bindings - The bindings held by each branch.
  * @param run - The conditional binding.
  * @param selected - The branch selected, `undefined` when no condition holds.
  * @returns `true` when a branch was applied or unbound.
+ * @throws The error of the branch, once unbound.
  */
 function applyBranch<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(run: ConditionalBindingRun<Target, Bindings>, selected: Bindings | undefined): boolean {
   /*
@@ -582,15 +589,10 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
     return false;
   }
 
-  const { scope, target, bind } = run;
+  const { scope, target, bind, current } = run;
   run.current = selected;
-  // The directives of the branch stop while their element stays, which they can tell (see `_leavingBranch`)
-  const previous = leavingBranch;
-  leavingBranch = true;
-  try {
-    clear(scope);
-  } finally {
-    leavingBranch = previous;
+  if (current) {
+    unbindBranch(scope);
   }
 
   /*
@@ -599,13 +601,41 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
     - No If/ElseIf match the condition and it lacks an else value
   */
   if (selected) {
-    bind(target, scope, selected);
-    if (selected.conditionalBindings?.length) {
-      bindConditionalBindings(scope, selected.conditionalBindings, target, bind);
+    try {
+      bind(target, scope, selected);
+      if (selected.conditionalBindings?.length) {
+        bindConditionalBindings(scope, selected.conditionalBindings, target, bind);
+      }
+    } catch (error) {
+      run.current = null;
+      // Adopting the element of the server, its hydration is over: the element stays as the server wrote it
+      getNodeStrategy(scope) === CREATE_NODES ? unbindBranch(scope) : clear(scope);
+      throw error;
     }
   }
 
   return true;
+}
+
+/**
+ * Clears what a conditional binding applied: the directives of the branch stop while their element stays, which they
+ * can tell (see {@link _leavingBranch}).
+ *
+ * @param scope - The context of the branch.
+ */
+function unbindBranch(scope: _Context): void {
+  const previous = leavingBranch;
+  leavingBranch = true;
+  try {
+    // Applied while the element of the server is adopted, it is unbound from it all the same (see `AttributeUnbinding`)
+    if (HYDRATION && getNodeStrategy(scope) !== CREATE_NODES) {
+      setNodeStrategy(scope, CREATE_NODES);
+    }
+
+    clear(scope);
+  } finally {
+    leavingBranch = previous;
+  }
 }
 
 /**

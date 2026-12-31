@@ -36,7 +36,8 @@ export type ConditionalBindingRun<Target, Bindings extends { readonly conditiona
    */
   readonly bind: (target: Target, context: _Context, branch: Bindings) => void;
   /**
-   * The branch applied, `undefined` while none is.
+   * The branch applied, `undefined` while none is selected, `null` once the one selected threw while it was applied, so
+   * that the next run applies it again.
    */
-  current: Bindings | undefined;
+  current: Bindings | undefined | null;
 };

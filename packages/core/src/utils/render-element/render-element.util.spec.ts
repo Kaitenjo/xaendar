@@ -1323,6 +1323,157 @@ describe('_renderElement', () => {
       dispose.mockRestore();
     });
 
+    describe('a branch throwing halfway', () => {
+      const failure = new Error('not loaded');
+
+      /**
+       * Collects the errors of the effects a change runs, which escape their microtask.
+       */
+      async function collectErrors(change: () => void): Promise<unknown[]> {
+        const errors = new Array<unknown>();
+        const native = globalThis.queueMicrotask.bind(globalThis);
+        const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+          try {
+            callback();
+          } catch (error) {
+            errors.push(error);
+          }
+        }));
+
+        try {
+          change();
+          await flush();
+        } finally {
+          queue.mockRestore();
+        }
+
+        return errors;
+      }
+
+      /**
+       * Renders an element whose branch, selected while the step is not 0, binds a class, a title that throws while it
+       * fails, a listener and a nested branch.
+       */
+      function setup(step: ReturnType<typeof signal<number>>, state: { fails: boolean }, context = createRoot()) {
+        const count = signal(0);
+        const runs = new Array<number>();
+        const click = vi.fn();
+        const title = () => {
+          if (state.fails) {
+            throw failure;
+          }
+
+          return 'Ada';
+        };
+        const options = {
+          conditionalBindings: [ifBinding({
+            condition: () => step(),
+            attributes: [
+              attribute('data-on'),
+              { name: 'data-count', value: () => `${runs.push(count())}`, setter: _setReactiveProperty, unbind: _removeAttribute },
+              { name: 'title', value: title, setter: _setReactiveProperty, unbind: _removeAttribute },
+              attribute('data-after')
+            ],
+            events: [{ name: 'click', handler: click }],
+            conditionalBindings: [ifBinding({ condition: () => true, attributes: [attribute('data-nested')] })]
+          })]
+        };
+        const bind = () => render(document.createElement('button'), context, options);
+        return { bind, click, context, count, options, runs };
+      }
+
+      it('is unbound whole, and applied whole at the next run selecting it', async () => {
+        const step = signal(0);
+        const state = { fails: true };
+        const { bind, click, context, count, runs } = setup(step, state);
+        const element = bind() as HTMLElement;
+        expect(await collectErrors(() => step.set(1))).toEqual([failure]);
+        expect(element.getAttributeNames()).toEqual([]);
+        expect(_leavingBranch()).toBe(false);
+        count.set(1);
+        await flush();
+        expect(runs).toEqual([0]);
+
+        state.fails = false;
+        step.set(2);
+        await flush();
+        expect(element.getAttributeNames()).toEqual(['data-on', 'data-count', 'title', 'data-after', 'data-nested']);
+        element.click();
+        expect(click).toHaveBeenCalledOnce();
+
+        step.set(0);
+        await flush();
+        expect(element.getAttributeNames()).toEqual([]);
+        clear(context);
+      });
+
+      it('stops its bindings when it throws as the element renders', async () => {
+        const { bind, count, runs } = setup(signal(1), { fails: true });
+        expect(bind).toThrow(failure);
+        count.set(1);
+        await flush();
+        expect(runs).toEqual([0]);
+      });
+
+      /**
+       * Hydrates the button the server rendered with the branch applied.
+       */
+      function adopt(fails: boolean, step = signal(1)) {
+        const server = document.createElement('div');
+        server.innerHTML = '<button data-on="on" data-count="1" title="Ada" data-after="on" data-nested="on"></button>';
+        const context = _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host'));
+        const { count, runs, options } = setup(step, { fails });
+        const hydrate = () => _renderElement(server, context, null, { tagName: 'button', ...options });
+        return { button: server.firstElementChild!, context, count, hydrate, runs };
+      }
+
+      it('leaves the element as the server wrote it when it throws as it is hydrated, its bindings stopped', async () => {
+        const { button, count, hydrate, runs } = adopt(true);
+        const written = button.outerHTML;
+        expect(hydrate).toThrow(failure);
+        count.set(1);
+        await flush();
+        expect(runs).toEqual([0]);
+        expect(button.outerHTML).toBe(written);
+      });
+
+      it('leaves the element as the server wrote it when what follows it throws as it is hydrated, which clears its scope', () => {
+        const { button, context, hydrate } = adopt(false);
+        const written = button.outerHTML;
+        hydrate();
+        clear(context, false);
+        expect(button.outerHTML).toBe(written);
+      });
+
+      it('unbinds what the server wrote when the hydration selects another branch', () => {
+        const step = signal(1);
+        const { button, count, hydrate, runs } = adopt(false, step);
+        // What the branch binds changes its condition, read again after it is applied
+        runs.push = () => (step.set(0), 0);
+        hydrate();
+        expect(count()).toBe(0);
+        expect(button.getAttributeNames()).toEqual([]);
+      });
+
+      it('tells the directives applied before the one throwing that their element stays', async () => {
+        const seen = new Array<boolean>();
+        _defineDirective('branchThrown', class extends CustomDirective {
+          public onDestroy(): void {
+            seen.push(_leavingBranch());
+          }
+        });
+        _defineDirective('branchThrowing', class extends CustomDirective {
+          public onInit(): void {
+            throw failure;
+          }
+        });
+        const enabled = signal(false);
+        render(document.createElement('div'), createRoot(), { conditionalBindings: [ifBinding({ condition: () => enabled(), directives: [{ selector: 'branchThrown' }, { selector: 'branchThrowing' }] })] });
+        expect(await collectErrors(() => enabled.set(true))).toEqual([failure]);
+        expect(seen).toEqual([true]);
+      });
+    });
+
     it('tells the directives of a branch stopping that the branch is left only while the conditional binding clears it, not when the scope of the element is cleared', async () => {
       const seen = new Array<boolean>();
       _defineDirective('branchLeft', class extends CustomDirective {

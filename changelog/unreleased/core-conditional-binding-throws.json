@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A conditional binding of a tag whose branch throws while it is applied, as when an attribute reads data not loaded yet, no longer leaves the element with half of the branch, a button without its `click` listener for example, until its condition turns false and true again: nothing of the branch stays, and it is applied whole the next time its conditions are evaluated. A component that throws as it hydrates keeps the attributes of its conditional bindings as the server wrote them, with the rest of its content.",
+  "it": "Un conditional binding di un tag il cui ramo lancia un errore mentre viene applicato, per esempio perché un attributo legge dati non ancora caricati, non lascia più l'elemento con metà del ramo, come un pulsante senza il suo listener di `click`, finché la condizione non torna falsa e poi vera: del ramo non resta nulla, e viene applicato per intero alla valutazione successiva delle condizioni. Un componente che lancia un errore durante l'idratazione conserva gli attributi dei suoi conditional binding come li ha scritti il server, insieme al resto del contenuto."
+}
