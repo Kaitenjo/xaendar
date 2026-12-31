@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { signal } from '@xaendar/reactivity';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
@@ -234,7 +235,7 @@ export class NativeFieldTarget implements FormFieldTarget, EventListenerObject {
       }
     }
 
-    for (let fieldset = field.parentElement?.closest('fieldset'); fieldset; fieldset = fieldset.parentElement?.closest('fieldset')) {
+    for (let fieldset = membersOf(field.parentElement)?.closest('fieldset'); fieldset; fieldset = membersOf(fieldset.parentElement)?.closest('fieldset')) {
       this._observer.observe(fieldset, FIELDSET_OPTIONS);
     }
 

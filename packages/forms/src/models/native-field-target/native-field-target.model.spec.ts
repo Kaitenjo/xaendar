@@ -249,6 +249,22 @@ describe('NativeFieldTarget', () => {
     document.body.replaceChildren();
   });
 
+  it('follows the fieldset holding a form with a field named closest, which the browser gives in place of the method', async () => {
+    const fieldset = document.body.appendChild(document.createElement('fieldset'));
+    const form = fieldset.appendChild(document.createElement('form'));
+    const input = form.appendChild(document.createElement('input'));
+    Object.defineProperty(form, 'closest', { configurable: true, value: form.appendChild(document.createElement('input')) });
+    // happy-dom leaves the fieldsets out of willValidate, which the browser reads
+    Object.defineProperty(input, 'willValidate', { get: () => !fieldset.disabled });
+    const target = targetOf(input);
+    expect(target.willValidate()).toBe(true);
+
+    fieldset.disabled = true;
+    await flush();
+    expect(target.willValidate()).toBe(false);
+    fieldset.remove();
+  });
+
   it('follows the fieldsets holding it out of a document too', () => {
     const fieldset = document.createElement('fieldset');
     const input = fieldset.appendChild(document.createElement('input'));

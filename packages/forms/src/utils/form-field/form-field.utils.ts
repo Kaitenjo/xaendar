@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { FormError } from '../../types/form-error.type';
 import type { FormValidator } from '../../types/form-validator.type';
 import type { NativeFormField } from '../../types/native-form-field.type';
@@ -117,13 +118,14 @@ export function writeFormValidity(internals: ElementInternals, errors: readonly 
 export function findFocusable(parent: Element): HTMLElement | undefined {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements() : [];
   let index = 0;
-  // Never `children`: a `<form>` gives in its place its field of that name
-  for (let child = assigned.length ? assigned[0] : (parent.shadowRoot ?? parent).firstElementChild; child; child = assigned.length ? assigned[++index] : child.nextElementSibling) {
-    if (child.hasAttribute('inert')) {
+  const holder = membersOf(parent);
+  for (let child = assigned.length ? assigned[0] : (holder.shadowRoot ?? holder).firstElementChild; child; child = assigned.length ? assigned[++index] : membersOf(child).nextElementSibling) {
+    const members = membersOf(child);
+    if (members.hasAttribute('inert')) {
       continue;
     }
 
-    const found = child instanceof HTMLElement && child.matches(FOCUSABLE) && child.checkVisibility(VISIBILITY_CHECK) ? child : findFocusable(child);
+    const found = child instanceof HTMLElement && members.matches(FOCUSABLE) && members.checkVisibility(VISIBILITY_CHECK) ? child : findFocusable(child);
     if (found) {
       return found;
     }
@@ -146,7 +148,7 @@ export function holdsElement(host: Element, element: Element): boolean {
       return true;
     }
 
-    const root: Node = inner.getRootNode();
+    const root: Node = membersOf(inner).getRootNode();
     inner = root instanceof ShadowRoot ? root.host : undefined;
   }
 

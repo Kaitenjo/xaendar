@@ -170,15 +170,21 @@ describe('form control', () => {
     host.remove();
   });
 
-  it('finds the element taking the focus in a form with a field named children, which the browser gives in place of its children', () => {
+  it('finds the element taking the focus in a form, and after it, whatever the names of its fields, which the browser gives in place of its members', () => {
     const host = document.body.appendChild(document.createElement('div'));
-    host.attachShadow({ mode: 'open' }).innerHTML = '<form><input name="children"></form>';
+    host.attachShadow({ mode: 'open' }).innerHTML = '<form><input></form><button></button>';
     const form = host.shadowRoot!.querySelector('form')!;
     const field = form.querySelector('input')!;
-    // happy-dom keeps the children of the form
-    Object.defineProperty(form, 'children', { value: field });
+    // happy-dom keeps the members of the form
+    for (const name of ['shadowRoot', 'firstElementChild', 'nextElementSibling', 'hasAttribute', 'matches', 'checkVisibility']) {
+      Object.defineProperty(form, name, { configurable: true, value: field });
+    }
 
     expect(findFocusable(host)).toBe(field);
+    field.type = 'hidden';
+    expect(findFocusable(host)).toBe(host.shadowRoot!.querySelector('button'));
+    Object.defineProperty(form, 'getRootNode', { configurable: true, value: field });
+    expect(holdsElement(host, form)).toBe(true);
     host.remove();
   });
 
