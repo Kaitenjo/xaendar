@@ -11,7 +11,7 @@ import { membersOf } from '../form-members/form-members.util';
 const OWNER: unique symbol = Symbol.for('xaendar.owner');
 
 /**
- * Makes an element added elsewhere in the page (the holder of a portal, a dialog, a component created in the body), and
+ * Makes an element added elsewhere in the page (the holder of a portal, a component created in the body or in a dialog), and
  * what is inside it, find the services of the component showing it, as if it were in its place.
  *
  * @param element - The element.

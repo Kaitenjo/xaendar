@@ -262,7 +262,7 @@ describe('openDialog', () => {
     const { element } = createComponent(OwnerComponent, { target: document.body, directives: [MarkDirective] });
     for (const owner of [element, MarkDirective.last, undefined]) {
       const answer = openDialog(ConfirmComponent, { owner });
-      expect((dialogOf() as unknown as Record<symbol, unknown>)[OWNER]).toBe(owner && element);
+      expect((confirmOf() as unknown as Record<symbol, unknown>)[OWNER]).toBe(owner && element);
       dialogOf().close();
       await answer;
     }

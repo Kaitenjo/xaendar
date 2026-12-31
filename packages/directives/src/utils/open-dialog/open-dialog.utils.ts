@@ -1,5 +1,4 @@
 import { createComponent, type CreateComponentOptions, type CustomDirective, type CustomElement } from '@xaendar/core';
-import { lookUpFrom } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import type { Constructor } from '@xaendar/types';
 import { DialogContentDirective } from '../../directives/dialog-content/dialog-content.directive';
@@ -66,10 +65,6 @@ export async function openDialog<Component extends CustomElement, const Directiv
     if (!('closedBy' in dialog)) {
       closeWithoutClosedBy(dialog, closedBy);
     }
-  }
-
-  if (opener) {
-    lookUpFrom(dialog, opener);
   }
 
   document.body.append(dialog);
