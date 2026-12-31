@@ -7,6 +7,12 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+// `DEV_MODE` read through a getter, so that a spec checks the short message of a build for production
+const mode = vi.hoisted(() => ({ dev: true }));
+vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importOriginal<object>(), get DEV_MODE() {
+  return mode.dev;
+} }));
+
 const { signal } = await import('@xaendar/reactivity');
 const { input } = await import('../../signals/input/input');
 const { CustomElement } = await import('../../models/custom-element/custom-element');
@@ -31,6 +37,7 @@ _defineRender(Greeting, () => _scope(null, EMPTY_LAYOUT));
 customElements.define('x-standalone-greeting', Greeting);
 
 afterEach(() => {
+  mode.dev = true;
   document.body.replaceChildren();
 });
 
@@ -76,5 +83,14 @@ describe('createComponent()', () => {
     } finally {
       _setComponentRuntime(previous);
     }
+  });
+
+  it('refuses an owner that is an element of no component, as the browser gives for one whose constructor threw', () => {
+    const owner = document.createElement('x-standalone-broken') as InstanceType<typeof CustomElement>;
+
+    expect(() => createComponent(Greeting, { owner, target: document.body })).toThrow('createComponent(Greeting, { owner }): the owner is no component nor directive. An element is a component once its class is defined and its constructor has run: when the constructor threw, the console shows its error');
+    mode.dev = false;
+    expect(() => createComponent(Greeting, { owner })).toThrow(/^createComponent: invalid owner$/);
+    expect(document.body.childNodes).toHaveLength(0);
   });
 });

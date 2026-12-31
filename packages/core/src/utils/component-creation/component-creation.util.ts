@@ -8,6 +8,7 @@ import type { CreateComponentOptions } from '../../types/create-component/create
 import type { CreateComponentOptionsWithOptionalTarget } from '../../types/create-component/create-component-options-with-optional-target.type';
 import { getActiveRuntime } from '../active-runtime/active-runtime.util';
 import { _createComponent } from '../create-component/create-component.util';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * Creates a component and appends it to the target, binding its inputs and its events, applying directives to it and
@@ -64,16 +65,22 @@ import { _createComponent } from '../create-component/create-component.util';
  * @param options - The target the component is appended to or its owner, the groups of its inputs and of its events, the
  *   directives applied to it and its content.
  * @returns The element of the component, along with the function destroying it.
- * @throws When the class is not decorated with `@WebComponent`, when the owner is destroyed, when an input is bound by
- *   more than one group, when a name is not an input of the component nor one its host directives expose, when a required
- *   input of the component or of a directive is not bound by a group without condition, when a directive is not a custom
- *   directive, or when it is already a host directive of the component.
+ * @throws When the class is not decorated with `@WebComponent`, when the owner is destroyed, or is no component nor
+ *   directive (an element whose constructor threw), when an input is bound by more than one group, when a name is not an
+ *   input of the component nor one its host directives expose, when a required input of the component or of a directive
+ *   is not bound by a group without condition, when a directive is not a custom directive, or when it is already a host
+ *   directive of the component.
  */
 export function createComponent<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: CreateComponentOptions<Component, Directives>): ComponentRef<Component> {
   const { owner } = options;
   let context: NoArgsFunction<_Context> | null = null;
   let actualOptions = options as CreateComponentOptionsWithOptionalTarget<Component, Directives> & { target: Element };
   if (owner) {
+    // Told by the member it is about to call: the browser gives an `HTMLUnknownElement` for a component whose constructor threw
+    if (!(OWN_CREATION in owner)) {
+      throw new Error(DEV_MODE ? `createComponent(${component.name}, { owner }): the owner is no component nor directive. An element is a component once its class is defined and its constructor has run: when the constructor threw, the console shows its error` : 'createComponent: invalid owner');
+    }
+
     context = owner[OWN_CREATION]();
     if (!options.target) {
       actualOptions = Object.assign({}, options, { target: owner instanceof CustomElement ? owner : owner.element });
