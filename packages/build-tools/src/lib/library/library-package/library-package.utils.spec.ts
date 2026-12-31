@@ -330,6 +330,15 @@ describe('createLibraryPackageJson()', () => {
     expect(rendering.sideEffects).toEqual(expect.arrayContaining(['./xaendar-elements.js', './server/xaendar-elements.js']));
   });
 
+  it('exports the module defining its elements alone when they are all customized built-in ones, whose tags need no types', () => {
+    const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([['card#Card', { ...component('Card', 'number'), extends: 'button' }]]), false, '1.2.0', NONE);
+
+    expect(packageJson.exports).toHaveProperty(['./elements'], { types: './xaendar-elements.d.ts', default: './xaendar-elements.js' });
+    expect(packageJson.exports).not.toHaveProperty(['./jsx']);
+    expect(packageJson).not.toHaveProperty('customElements');
+    expect(packageJson.sideEffects).toEqual(['./card.js', './tile.js', './xaendar-elements.js', './chunks/*.js']);
+  });
+
   it('exports only the code of the browser of a library not rendering on the server', () => {
     const packageJson = createLibraryPackageJson({ name: '@acme/ui' }, analysisOf([]), false, '1.2.0', NONE);
 

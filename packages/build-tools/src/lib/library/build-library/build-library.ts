@@ -13,7 +13,7 @@ import { analyzeLibrary, createLibraryProgram } from '../library-analysis/librar
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
 import { createCustomElementsManifest, CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
-import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
+import { collectLibraryElements, hasLibraryComponents, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectInputTypes } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson, findUndeclaredTypePackages } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
@@ -114,6 +114,9 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   const formFields = collectFormFields(analysis, elements ?? [], program);
   if (elements?.length) {
     await writeLibraryElementTypes(outDir, analysis, elements, formFields, manifest.declarations);
+  }
+
+  if (hasLibraryComponents(analysis)) {
     await writeElementsModule(outDir, analysis, library.ssr);
   }
 

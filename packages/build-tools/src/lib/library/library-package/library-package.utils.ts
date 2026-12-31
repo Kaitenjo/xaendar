@@ -8,7 +8,7 @@ import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import type { WorkspaceLibrary } from '../../types/workspace-library.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { CUSTOM_ELEMENTS_MANIFEST } from '../library-custom-elements/library-custom-elements.utils';
-import { collectLibraryElements, ELEMENTS_MODULE, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
+import { collectLibraryElements, ELEMENTS_MODULE, hasLibraryComponents, JSX_DECLARATIONS, VUE_DECLARATIONS } from '../library-element-types/library-element-types.utils';
 
 /**
  * The fields of the `package.json` of a library left out of its package: the ones serving its development only, and the
@@ -259,7 +259,8 @@ function toPackageModule(module: string, base: string): string {
 /**
  * Writes the `exports` of the package of a library: its entry, its secondary entries, leading to their modules
  * (`./testing` to `./testing/index.js`), and the module of each exported component and directive, with `./elements`,
- * the module defining its elements, `./jsx` and `./vue` when it has some, and its manifests.
+ * the module defining its elements, `./jsx` and `./vue` when it has some to type (not for customized built-in elements),
+ * and its manifests.
  *
  * @param analysis - What the build reads of the sources of the library.
  * @param ssr - Whether the library renders on the server.
@@ -274,10 +275,12 @@ function createExports(analysis: LibraryAnalysis, ssr: boolean): Record<string, 
     }
   }
 
-  // The module defining the elements, and the declarations typing them in JSX and in Vue, which an application imports
-  // when it writes their tags there
-  if (collectLibraryElements(analysis)?.length) {
+  if (hasLibraryComponents(analysis)) {
     exports['./elements'] = toConditions(ELEMENTS_MODULE, ssr);
+  }
+
+  // The declarations typing the elements in JSX and in Vue, which an application imports when it writes their tags there
+  if (collectLibraryElements(analysis)?.length) {
     exports['./jsx'] = { types: `./${JSX_DECLARATIONS}` };
     exports['./vue'] = { types: `./${VUE_DECLARATIONS}` };
     exports[`./${CUSTOM_ELEMENTS_MANIFEST}`] = `./${CUSTOM_ELEMENTS_MANIFEST}`;
@@ -343,7 +346,7 @@ function createSideEffects(analysis: LibraryAnalysis, ssr: boolean, declared: bo
     names.add(analysis.reExports[i]);
   }
 
-  if (collectLibraryElements(analysis)?.length) {
+  if (hasLibraryComponents(analysis)) {
     names.add(ELEMENTS_MODULE);
   }
 

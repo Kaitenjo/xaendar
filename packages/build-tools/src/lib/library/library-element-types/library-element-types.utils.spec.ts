@@ -308,6 +308,17 @@ describe('writeElementsModule', () => {
 
     await writeElementsModule(outDir, analysis, true);
     expect(readFileSync(`${outDir}/server/xaendar-elements.js`, 'utf-8')).toBe('import \'./card/card.js\';\n');
+    // Written with the types of the elements
+    expect(existsSync(`${outDir}/xaendar-elements.d.ts`)).toBe(false);
+  });
+
+  it('declares the module of a library defining customized built-in elements only, which no other declaration types', async () => {
+    outDir = toPosixPath(mkdtempSync(`${tmpdir()}/xaendar-element-types-`));
+
+    await writeElementsModule(outDir, analysisOf([['button/button#Button', metadata('component', 'ui-button', 'button')]]), false);
+
+    expect(readFileSync(`${outDir}/xaendar-elements.js`, 'utf-8')).toBe('import \'./button/button.js\';\n');
+    expect(readFileSync(`${outDir}/xaendar-elements.d.ts`, 'utf-8')).toBe('export {};\n');
   });
 });
 

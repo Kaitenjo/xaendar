@@ -57,6 +57,7 @@ vi.mock('../library-declarations/library-declarations.utils', () => ({
 
 vi.mock('../library-element-types/library-element-types.utils', () => ({
   collectLibraryElements: vi.fn(),
+  hasLibraryComponents: vi.fn(),
   writeElementsModule: vi.fn(),
   writeLibraryElementTypes: vi.fn()
 }));
@@ -99,7 +100,7 @@ import { analyzeLibrary, createLibraryProgram } from '../library-analysis/librar
 import { createExternalMatcher, createLibraryBuildConfig } from '../library-build-config/library-build-config.utils';
 import { createCustomElementsManifest } from '../library-custom-elements/library-custom-elements.utils';
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
-import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
+import { collectLibraryElements, hasLibraryComponents, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectInputTypes } from '../library-form-fields/library-form-fields.utils';
 import { createLibraryManifest, createLibraryPackageJson, findUndeclaredTypePackages } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
@@ -403,7 +404,8 @@ describe('buildLibrary()', () => {
 
   it('writes the module defining its elements and the declarations typing them when the library defines some', async () => {
     const elements = [{ selector: 'ui-card', local: 'Card', className: 'Card', exportName: 'Card', module: 'card/card', type: 'Card' }];
-    vi.mocked(collectLibraryElements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements);
+    vi.mocked(collectLibraryElements).mockReturnValueOnce(undefined).mockReturnValueOnce(elements).mockReturnValueOnce(undefined);
+    vi.mocked(hasLibraryComponents).mockReturnValueOnce(false).mockReturnValueOnce(true).mockReturnValueOnce(true);
 
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
     expect(writeLibraryElementTypes).not.toHaveBeenCalled();
@@ -416,6 +418,12 @@ describe('buildLibrary()', () => {
     expect(writeLibraryElementTypes).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, elements, new Map([['ui-field', { attributes: ['name'], members: [] }]]), declarations);
     expect(collectFormFields).toHaveBeenLastCalledWith(ANALYSIS, elements, PROGRAM);
     expect(writeElementsModule).toHaveBeenCalledExactlyOnceWith(OUT_DIR, ANALYSIS, false);
+    expect(hasLibraryComponents).toHaveBeenCalledWith(ANALYSIS);
+
+    // Customized built-in elements only: defined, their tags typed by the DOM already
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+    expect(writeLibraryElementTypes).toHaveBeenCalledOnce();
+    expect(writeElementsModule).toHaveBeenCalledTimes(2);
   });
 
   it('runs builds started together one after the other, in the order of the calls, the compiler keeping its registries for the process', async () => {

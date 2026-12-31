@@ -109,8 +109,20 @@ export async function writeLibraryElementTypes(outDir: string, analysis: Library
 }
 
 /**
+ * Tells whether a library defines elements, the customized built-in ones too, which {@link collectLibraryElements} leaves
+ * out: its package then holds the module defining them (see {@link ELEMENTS_MODULE}).
+ *
+ * @param analysis - The analysis of the library.
+ * @returns `true` when the library declares a component.
+ */
+export function hasLibraryComponents(analysis: LibraryAnalysis): boolean {
+  return Array.from(analysis.declarations.values()).some(({ type }) => type === 'component');
+}
+
+/**
  * Writes the module defining the elements of a library (see {@link ELEMENTS_MODULE}), beside the ones of its build for
- * the browser and, when it renders on the server, of the one for the server.
+ * the browser and, when it renders on the server, of the one for the server. Its declarations are the ones typing the
+ * elements in the DOM (see {@link writeLibraryElementTypes}), empty for a library with customized built-in elements only.
  *
  * @param outDir - The folder of the package.
  * @param analysis - The analysis of the library.
@@ -119,6 +131,10 @@ export async function writeLibraryElementTypes(outDir: string, analysis: Library
  */
 export async function writeElementsModule(outDir: string, analysis: LibraryAnalysis, ssr: boolean): Promise<void> {
   const code = createElementsModule(analysis);
+  if (!collectLibraryElements(analysis)) {
+    await writeFile(`${outDir}/${ELEMENTS_DECLARATIONS}`, 'export {};\n', 'utf-8');
+  }
+
   await writeFile(`${outDir}/${ELEMENTS_MODULE}.js`, code, 'utf-8');
   if (ssr) {
     await writeFile(`${outDir}/server/${ELEMENTS_MODULE}.js`, code, 'utf-8');
