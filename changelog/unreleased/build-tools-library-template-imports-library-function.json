@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "language-core"
+  ],
+  "en": "A library whose templates import a function or a constant from another library of the workspace (`@import { format } from '@acme/kit'`) builds: its package imports it from `@acme/kit`, as the components.",
+  "it": "Una libreria i cui template importano una funzione o una costante da un'altra libreria del workspace (`@import { format } from '@acme/kit'`) viene compilata: il suo pacchetto la importa da `@acme/kit`, come i componenti."
+}

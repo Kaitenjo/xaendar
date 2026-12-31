@@ -36,12 +36,19 @@ export function resolveModule(baseDir: string, modulePath: string, compilerOptio
   }
 
   const { resolvedModule } = resolveModuleName(modulePath, resolvePosixPath(baseDir, '__template__.ts'), compilerOptions, { ...sys, fileExists: fileName => isOpen(fileName) || sys.fileExists(fileName) });
-  // The generated code imports the file a relative path leads to: one of declarations is not the module
-  if (!resolvedModule || (isRelative && DECLARATION_FILE.test(resolvedModule.resolvedFileName))) {
+  if (!resolvedModule) {
     return undefined;
   }
 
-  return { fileName: toPosixPath(resolvedModule.resolvedFileName), external: !isRelative && !!resolvedModule.isExternalLibraryImport };
+  const { resolvedFileName, isExternalLibraryImport } = resolvedModule;
+  const isDeclarationFile = DECLARATION_FILE.test(resolvedFileName);
+  // The generated code imports the file a relative path leads to: one of declarations is not the module
+  if (isRelative && isDeclarationFile) {
+    return undefined;
+  }
+
+  // The package of a library of the workspace, which `paths` leads to, is one TypeScript does not tell external
+  return { fileName: toPosixPath(resolvedFileName), external: !isRelative && (isDeclarationFile || !!isExternalLibraryImport) };
 }
 
 /**

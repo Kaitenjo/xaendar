@@ -84,7 +84,7 @@ describe('resolveModule()', () => {
     // The real path, which TypeScript resolves the files of the packages to: the temporary directory can be reached through a short name or a symlink
     root = realpathSync.native(mkdtempSync(join(tmpdir(), 'xd-module-path-')));
     write('tsconfig.json', JSON.stringify({
-      compilerOptions: { module: 'ESNext', moduleResolution: 'bundler', paths: { '@lib/*': ['./src/lib/*'] } },
+      compilerOptions: { module: 'ESNext', moduleResolution: 'bundler', paths: { '@lib/*': ['./src/lib/*'], '@acme/kit': ['./dist/kit/public-api.d.ts'] } },
       include: ['src/**/*.ts']
     }));
     write('src/lib/format.ts', 'export const format = (value: number) => `${value}`;');
@@ -92,6 +92,7 @@ describe('resolveModule()', () => {
     write('src/lib/common.cts', 'export {};');
     write('src/lib/view.tsx', 'export {};');
     write('src/lib/declared.d.ts', 'export {};');
+    write('dist/kit/public-api.d.ts', 'export declare const format: (value: number) => string;');
     write('node_modules/@scope/pkg/package.json', JSON.stringify({
       name: '@scope/pkg',
       exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } }
@@ -151,6 +152,15 @@ describe('resolveModule()', () => {
     expect(resolveModule(join(root, 'src/pages'), '@lib/format', options)).toEqual({
       fileName: resolvePosixPath(root, 'src/lib/format.ts'),
       external: false
+    });
+  });
+
+  it('tells external the declarations a path of the options leads to, as the ones of a library of the workspace already built', () => {
+    const { options } = loadTsConfig(root);
+
+    expect(resolveModule(join(root, 'src/pages'), '@acme/kit', options)).toEqual({
+      fileName: resolvePosixPath(root, 'dist/kit/public-api.d.ts'),
+      external: true
     });
   });
 
