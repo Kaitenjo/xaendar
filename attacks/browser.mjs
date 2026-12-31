@@ -562,30 +562,34 @@ export async function browserAttacks({ site, api, seed, rounds }) {
     'CSS injection': async () => {
       // On the server the inline styles of a page become rules of a <style>: one for each element, whatever their values
       const seeds = Array.from({ length: 4 * rounds }, (_, index) => seed + index);
+      const selector = ':is([data-xd-style=';
       let rules = 0;
       const escaped = await openAll(seeds, async (page, pageSeed) => {
         await page.route('**/*.js', route => route.abort());
         await page.goto(`${site}/css?seed=${pageSeed}`);
-        const { count, found } = await page.evaluate(() => {
+        const { written, count, found } = await page.evaluate(selector => {
           const root = window.find('css-page').shadowRoot;
           const found = [];
+          let written = 0;
           let count = 0;
-          for (const { sheet } of root.querySelectorAll('style')) {
+          for (const { sheet, textContent } of root.querySelectorAll('style')) {
+            written += textContent.split(selector).length - 1;
             Array.from(sheet.cssRules).forEach(rule => {
               count++;
-              if (!rule.selectorText?.startsWith(':is([data-xd-style=') || rule.cssRules?.length) {
+              if (!rule.selectorText?.startsWith(selector) || rule.cssRules?.length) {
                 found.push(rule.cssText.slice(0, 160));
               }
             });
           }
 
-          return { count, found };
-        });
+          return { written, count, found };
+        }, selector);
         rules += count;
-        return found;
+        // A value ending its declaration takes the rules after it with it
+        return written === count ? found : [...found, `${count} rules read of the ${written} written`];
       });
       expect(rules > 0, 'No rule was found: the attack checks nothing');
-      expectNone('A value of a style wrote a rule of its own', escaped);
+      expectNone('A value of a style wrote a rule of its own, or broke the others', escaped);
 
       const asked = [];
       const broken = await openAll(STYLES, async (page, [value, key]) => {
