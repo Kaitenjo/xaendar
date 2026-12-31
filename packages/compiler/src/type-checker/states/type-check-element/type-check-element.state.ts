@@ -1123,16 +1123,17 @@ function assertSafeBinding(node: AttributeNode, element: ElementNode, context: T
 
   const written = attribute ?? name;
   if (typeof value === 'string') {
+    const restrictsFrame = isFramePolicyAttribute(element.tagName, written);
     // The attributes of the element itself are always on it: any other one is of a branch
-    if (element.attributes.includes(node)) {
+    if (!restrictsFrame && !exposesHostAttributes(element.tagName, written, value) || element.attributes.includes(node)) {
       return;
     }
 
-    if (isFramePolicyAttribute(element.tagName, written)) {
+    if (restrictsFrame) {
       throw new Error(`${name} in a conditional binding of an <iframe> restricts only the page it loads next, not the one already loading: write it outside of the binding, or choose between two <iframe> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`, { cause: span });
     }
 
-    if (appliesDirectives(element, element.conditionalBindings) && exposesHostAttributes(element.tagName, written, value)) {
+    if (appliesDirectives(element, element.conditionalBindings)) {
       throw new Error(`${name}="${value}" in a conditional binding of a <${element.tagName}> applying directives makes the browser follow a URL one of them may have written in another attribute, which no check reaches: write it outside of the binding, or choose between two <${element.tagName}> with an @if block, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`, { cause: span });
     }
 
@@ -1185,6 +1186,18 @@ function exposesHostAttributes(tagName: string, written: string, value: string):
  * @returns What the binding does and what to do instead, `undefined` for an attribute that is safe to bind.
  */
 function describeUnsafeInBranches(element: ElementNode, binding: AttributeNode, name: string): string | undefined {
+  // Most attributes are safe, or unsafe, whatever the others are: only the ones asking for another walk the branches
+  let readsOther = false;
+  const alone = describeUnsafeElementAttribute(element.tagName, name, {
+    getAttribute: () => {
+      readsOther = true;
+      return undefined;
+    }
+  });
+  if (!readsOther) {
+    return alone;
+  }
+
   const applied = listAppliedAttributes(element.attributes, element.conditionalBindings, binding);
   for (let i = 0; i < applied.length; i++) {
     const { name: writtenName, attribute = writtenName, value } = applied[i];

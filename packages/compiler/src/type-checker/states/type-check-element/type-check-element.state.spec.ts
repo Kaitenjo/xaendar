@@ -447,6 +447,13 @@ describe('typeCheckElement', () => {
       });
     });
 
+    it('checks thousands of attributes bound in the conditional bindings of an element in linear time', () => {
+      const element = parse(`<p ${Array.from({ length: 4000 }, (_, i) => `@if (on) { data-x${i}="{ value }" }`).join(' ')}></p>`);
+      const start = process.cpuUsage();
+      expect(() => typeCheckElement(element, processNode, new TypeCheckContext())).not.toThrow();
+      expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
+    });
+
     describe('strictEvents', () => {
       it('checks the name of a native event against the event map of the element, recording the check of the binding', () => {
         const template = '<div (bubbling)="f($event)" (click)="g()"></div>';
