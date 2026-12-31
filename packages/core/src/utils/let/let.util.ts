@@ -1,8 +1,8 @@
-import { untracked } from '@xaendar/reactivity';
 import { COMPONENT, MAX_BLOCK_RENDERS } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
 import type { _Context } from '../../types/context.type';
 import type { LetBinding } from '../../types/let-binding.type';
+import { applyUntilSettled } from '../apply-until-settled/apply-until-settled.util';
 import { propagate, refreshesAtOnce, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
@@ -50,59 +50,25 @@ export function _runLet(context: _Context, _target: unknown, binding: LetBinding
     return;
   }
 
-  /*
-    N.B. Deliberate: the expression runs in a `Computed` of its own, whose sources the effect then reads, so that it runs
-    once per change. Compared with the one of another run after the refresh, a list the expression filters or sorts would
-    be computed two or three times, and a value differing at each run though nothing changed (a new array, the time)
-    could not be told from one the refresh changed
-  */
-  let runs = 0;
-  const expression = new Signal.Computed(() => {
-    runs++;
-    return binding.value.call(context[COMPONENT], context);
-  });
-  for (let refreshes = 1; update(context, variable, follow(expression)); refreshes++) {
-    const seen = runs;
-    // The bindings run again by the refresh are not dependencies of the @let
-    untracked(() => {
-      propagate(context, id);
-      // Runs the expression again only when a signal it read changed
-      settle(expression);
-    });
-    if (runs === seen) {
-      return;
-    }
+  applyUntilSettled(
+    () => binding.value.call(context[COMPONENT], context),
+    value => {
+      const changed = update(context, variable, value);
+      if (changed) {
+        propagate(context, id);
+      }
 
-    if (refreshes === MAX_BLOCK_RENDERS) {
-      throw new Error(DEV_MODE ? `A @let changed ${MAX_BLOCK_RENDERS} times in a row: what reads it keeps changing its value` : '@let: endless refreshes');
-    }
-  }
+      return changed;
+    },
+    endlessRefreshes
+  );
 }
 
 /**
- * Reads a `Computed`, making the effect running depend on the signals it read instead of on itself.
+ * Says that what reads a `@let` changes its value at each refresh (see `applyUntilSettled`).
  *
- * @param expression - The `Computed`.
- * @returns Its value.
- * @throws The error it holds, the signals read until then tracked all the same.
+ * @returns The message of the error.
  */
-function follow(expression: Signal.Computed<unknown>): unknown {
-  try {
-    return untracked(() => expression.get());
-  } finally {
-    Signal.subtle.introspectSources(expression).forEach(settle);
-  }
-}
-
-/**
- * Reads a signal for the dependency alone, or to bring it up to date: an error it holds is the one of who reads its value.
- *
- * @param signal - The signal.
- */
-function settle(signal: Signal.State<unknown> | Signal.Computed<unknown>): void {
-  try {
-    signal.get();
-  } catch {
-    // Thrown again by the expression, unless it handles it
-  }
+function endlessRefreshes(): string {
+  return DEV_MODE ? `A @let changed ${MAX_BLOCK_RENDERS} times in a row: what reads it keeps changing its value` : '@let: endless refreshes';
 }

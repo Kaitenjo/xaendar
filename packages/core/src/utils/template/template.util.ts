@@ -9,6 +9,7 @@ import type { NodeStrategy } from '../../types/node-strategy.type';
 import type { RenderTemplateConfig } from '../../types/render-template-config.type';
 import type { RenderTemplateRefConfig } from '../../types/render-template-ref-config.type';
 import type { _Template } from '../../types/template.type';
+import { applyUntilSettled } from '../apply-until-settled/apply-until-settled.util';
 import { openBlock, takeOpenedBlock } from '../branch/branch.util';
 import { _declare, blockParent, clear, containerSlot, disposeReporting, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
@@ -79,8 +80,8 @@ export function _renderTemplate(parentNode: Element, parentContext: _Context, re
 /**
  * Computes the arguments of a `@render`, then renders its instance, or updates it: the callback of the binding of
  * {@link _renderTemplate}, shared by every `@render` calling a template by name, which the compiler names in the
- * binding. Only the arguments are tracked, read again once the instance changed (see {@link readArguments}). The
- * instance, and where it renders until it does, live in the container of the `@render` (see `CONTAINER_SLOTS`).
+ * binding. Only the arguments are tracked, computed again when the content of the instance changed a signal they read (see
+ * `applyUntilSettled`). The instance, and where it renders until it does, live in the container of the `@render` (see `CONTAINER_SLOTS`).
  *
  * @param context - The context rendering the instance.
  * @param parentNode - The element the instance is rendered into, read by the first run alone.
@@ -90,12 +91,16 @@ export function _renderTemplate(parentNode: Element, parentContext: _Context, re
 export function _runRender(context: _Context, parentNode: Element | undefined, config: RenderTemplateConfig): void {
   const { args } = config;
   const container = containerSlot(context, config.container);
-  let values = readArguments(context, args);
-  // The signals read while rendering or refreshing the instance are not dependencies of the arguments
-  for (let renders = 1; untracked(() => showTemplate(context, container, parentNode, config, values)); renders++) {
-    assertSettles(renders);
-    values = readArguments(context, args, values);
+  if (!args) {
+    untracked(() => showTemplate(context, container, parentNode, config, NO_ARGUMENTS));
+    return;
   }
+
+  applyUntilSettled(
+    () => args.call(context[COMPONENT], context),
+    values => showTemplate(context, container, parentNode, config, values),
+    endlessRenders
+  );
 }
 
 /**
@@ -118,7 +123,8 @@ export function _renderTemplateRef(parentNode: HTMLElement, parentContext: _Cont
 /**
  * Computes the template a `@render` calls and its arguments, then renders its instance, or updates it: the callback of
  * the binding of {@link _renderTemplateRef}, shared by every `@render` calling an expression, which the compiler names
- * in the binding. Only the expression and the arguments are tracked: when the template changes, the instance is
+ * in the binding. Only the expression and the arguments are tracked, computed again when the content of the instance
+ * changed a signal they read (see `applyUntilSettled`): when the template changes, the instance is
  * replaced, and none is rendered while the expression gives `null` or `undefined`. The template rendered is in the
  * container of the `@render`, in place of the branch of an `@if`.
  *
@@ -127,19 +133,14 @@ export function _renderTemplateRef(parentNode: HTMLElement, parentContext: _Cont
  * @param config - The `@render`.
  * @throws When the content keeps changing the template or the arguments (see `MAX_BLOCK_RENDERS`).
  */
-export function _runRenderRef(context: _Context, _target: unknown, config: RenderTemplateRefConfig): void {
-  const { args, ref } = config;
+export function _runRenderRef(context: _Context, _target: unknown, { args, ref, container }: RenderTemplateRefConfig): void {
   const component = context[COMPONENT];
-  const container = containerSlot(context, config.container);
-  let bound = ref.call(component, context) ?? null;
-  let values = readArguments(context, args);
-  // The signals read while rendering or refreshing the instance are not dependencies of the template, nor of the arguments
-  for (let renders = 1; untracked(() => showInstance(context, container, bound, values)); renders++) {
-    assertSettles(renders);
-    const again = ref.call(component, context) ?? null;
-    values = readArguments(context, args, again === bound ? values : undefined);
-    bound = again;
-  }
+  const slot = containerSlot(context, container);
+  applyUntilSettled(
+    () => ({ bound: ref.call(component, context) ?? null, values: args ? args.call(component, context) : NO_ARGUMENTS }),
+    ({ bound, values }) => showInstance(context, slot, bound, values),
+    endlessRenders
+  );
 }
 
 /**
@@ -170,43 +171,12 @@ export function _templateRef<Template>(context: _Context, depth: number, templat
 }
 
 /**
- * Computes the arguments of a `@render`, tracked. They are read again after each render or refresh of the instance,
- * whose content may write what they read (an input of its component, an `onInit`): the effect running is not notified of
- * a write made during its own run.
+ * Says that the content of a `@render` changes what the `@render` reads at each render (see `applyUntilSettled`).
  *
- * An argument built at each read (an object literal) differs then from the one the instance has though nothing changed:
- * it differs from the one of another read as well, and the instance keeps its own, so that a component given it does not
- * take it for another value.
- *
- * @param context - The context rendering the instance.
- * @param args - The function computing the arguments, `undefined` for a `@render` passing none.
- * @param shown - The arguments the instance has, when they are read again.
- * @returns The arguments.
+ * @returns The message of the error.
  */
-function readArguments(context: _Context, args: RenderTemplateConfig['args'], shown?: readonly unknown[]): readonly unknown[] {
-  if (!args) {
-    return NO_ARGUMENTS;
-  }
-
-  const values = args.call(context[COMPONENT], context);
-  if (!shown || values.every((value, i) => Object.is(value, shown[i]))) {
-    return values;
-  }
-
-  const other = untracked(() => args.call(context[COMPONENT], context));
-  return values.map((value, i) => Object.is(value, other[i]) ? value : shown[i]);
-}
-
-/**
- * Tells that the content of a `@render` changes what the `@render` reads at each render, instead of rendering forever.
- *
- * @param renders - How many times in a row the instance was rendered or refreshed, in one run of the effect.
- * @throws At the last render allowed (see `MAX_BLOCK_RENDERS`).
- */
-function assertSettles(renders: number): void {
-  if (renders === MAX_BLOCK_RENDERS) {
-    throw new Error(DEV_MODE ? `A @render rendered ${MAX_BLOCK_RENDERS} times in a row: its content keeps changing its template or its arguments` : '@render: endless renders');
-  }
+function endlessRenders(): string {
+  return DEV_MODE ? `A @render rendered ${MAX_BLOCK_RENDERS} times in a row: its content keeps changing its template or its arguments` : '@render: endless renders';
 }
 
 /**

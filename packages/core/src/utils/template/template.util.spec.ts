@@ -408,7 +408,7 @@ describe('_renderTemplate', () => {
     const scopes = new Map([[first, 'first'], [second, 'second']]);
     expect(firstParent.innerHTML).toBe('<span>a 1</span>');
     expect(secondParent.innerHTML).toBe('<span>c 1</span>');
-    expect(args.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'first', 'second', 'second', 'second', 'second']);
+    expect(args.mock.calls.map(call => scopes.get(call[0]))).toEqual(['first', 'second', 'second']);
     expect(render).toHaveBeenCalledTimes(2);
     expect(render.mock.calls.map(call => call[1] === declarationContext)).toEqual([true, true]);
   });
@@ -469,6 +469,19 @@ describe('a @render whose content writes what it reads', () => {
     count.set(1);
     await flush();
     expect(given.mock.calls).toEqual([[{ count: 0 }], [{ count: 1 }]]);
+  });
+
+  it.each(kinds)('takes an argument differing at each read, as the time, for a change only when a signal it reads changed: a @render %s', async (_case, render) => {
+    let time = 0;
+    const count = signal(0);
+    const given = vi.fn();
+    render(document.createElement('div'), writing(given), () => `${count()} at ${++time}`);
+    await flush();
+    expect(given.mock.calls).toEqual([['0 at 1']]);
+
+    count.set(1);
+    await flush();
+    expect(given.mock.calls).toEqual([['0 at 1'], ['1 at 2']]);
   });
 
   it.each(kinds)('throws once the content keeps changing the arguments, with a short message in a build for production: a @render %s', (_case, render) => {
