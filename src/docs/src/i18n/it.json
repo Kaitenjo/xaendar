@@ -5992,6 +5992,8 @@
           "td8": "I metodi pubblici della classe sono metodi dell’elemento: <code>element.setValue(3)</code> funziona da ovunque.",
           "td9": "<strong>Stili</strong>",
           "td10": "I fogli di stile di chi ospita il componente non entrano nello shadow root; <code>::part</code>, <code>::slotted</code> e le custom property sì. Vedi <a href=\"/it/components/styling\">Stili</a>.",
+          "td11": "<strong>Template passati come contenuto</strong> (<code>@Query.contentTemplate</code>, un input di tipo <code>TemplateRef</code>)",
+          "td12": "Li dà solo un template di Xaendar: con un <code>&lt;template&gt;</code> di HTML, Angular, React o Vue il componente resta come se non ne avesse nessuno, senza un errore. Un componente le cui righe può disegnare chiunque dà a ognuna uno slot, <code>&lt;slot name=\"{ 'row-' + row.id }\"&gt;{ row.name }&lt;/slot&gt;</code>, che <code>&lt;b slot=\"row-1\"&gt;</code> riempie.",
           "p2": "<code>bubbles</code> e <code>composed</code> sono <code>false</code> se l’output non li imposta, quindi il listener deve stare sull’elemento stesso: un listener delegato su un antenato non vede mai l’evento. Tutti i framework qui sotto legano i listener sull’elemento, perciò la loro sintassi dichiarativa funziona. Dai agli output un nome minuscolo, come <code>changed</code>: alcuni di essi abbassano il nome di un listener dichiarativo, e un output in camelCase resterebbe irraggiungibile dai loro template."
         },
         "component": {
@@ -6029,7 +6031,7 @@
           "p4": "Cosa i wrapper non cambiano:",
           "p4Li1": "il nome di un wrapper è il tag in Pascal case (<code>ui-card</code> è <code>UiCard</code>), e un’applicazione carica solo gli elementi di cui importa il wrapper;",
           "p4Li2": "un evento dà il <code>CustomEvent</code> del componente, con il valore in <code>detail</code>; solo gli output dei model danno direttamente il valore;",
-          "p4Li3": "i figli vanno negli slot con il loro attributo <code>slot</code>, anche in Vue: <code>v-slot</code> è per i componenti di Vue;",
+          "p4Li3": "i figli vanno negli slot con il loro attributo <code>slot</code>, anche in Vue: <code>v-slot</code> è per i componenti di Vue, e un <code>&lt;template #row&gt;</code> non arriva mai a un componente che legge un template dal suo contenuto;",
           "p4Li4": "un input confronta i valori per identità: in Vue un array modificato sul posto (<code>items.push(…)</code>) arriva al componente, mentre un oggetto o un elemento dell’array modificato sul posto (<code>user.name = 'Ada'</code>) no, e serve un valore nuovo (<code>user = { ...user, name: 'Ada' }</code>); su un tag scritto senza il suo wrapper serve anche per un array;",
           "p4Li5": "l’elemento, con i suoi metodi, è il riferimento del tag in un template di Angular (<code>#card</code>, poi <code>card.close()</code>) e il <code>nativeElement</code> della sua direttiva, e il <code>$el</code> del componente in Vue;",
           "p4Li6": "un componente che estende un elemento nativo (<code>extends</code>) non ha wrapper, e uno generico è tipizzato con <code>any</code>;",

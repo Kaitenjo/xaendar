@@ -5992,6 +5992,8 @@
           "td8": "The public methods of the class are methods of the element: <code>element.setValue(3)</code> works from anywhere.",
           "td9": "<strong>Styles</strong>",
           "td10": "The stylesheets of the host do not reach inside the shadow root; <code>::part</code>, <code>::slotted</code> and custom properties do. See <a href=\"/en/components/styling\">Styling</a>.",
+          "td11": "<strong>Content templates</strong> (<code>@Query.contentTemplate</code>, an input typed <code>TemplateRef</code>)",
+          "td12": "Given only by a template of Xaendar: a <code>&lt;template&gt;</code> of HTML, Angular, React or Vue leaves the component as if it had none, without an error. A component whose rows any host may draw gives each of them a slot, <code>&lt;slot name=\"{ 'row-' + row.id }\"&gt;{ row.name }&lt;/slot&gt;</code>, which <code>&lt;b slot=\"row-1\"&gt;</code> fills.",
           "p2": "<code>bubbles</code> and <code>composed</code> are <code>false</code> unless the output sets them, so the listener has to be on the element itself: a delegated listener on an ancestor never sees the event. Every framework below binds its listeners on the element, so their declarative syntax works. Give an output a lowercase name, such as <code>changed</code>: some of them lowercase the name of a declarative listener, and a camelCase output would be out of reach from their templates."
         },
         "component": {
@@ -6029,7 +6031,7 @@
           "p4": "What the wrappers do not change:",
           "p4Li1": "the name of a wrapper is the tag in Pascal case (<code>ui-card</code> is <code>UiCard</code>), and an application loads only the elements whose wrapper it imports;",
           "p4Li2": "an event gives the <code>CustomEvent</code> of the component, its value in <code>detail</code>; only the outputs of the models give the value itself;",
-          "p4Li3": "the children go to the slots by their <code>slot</code> attribute, in Vue too: <code>v-slot</code> is for the components of Vue;",
+          "p4Li3": "the children go to the slots by their <code>slot</code> attribute, in Vue too: <code>v-slot</code> is for the components of Vue, and a <code>&lt;template #row&gt;</code> never reaches a component reading a content template;",
           "p4Li4": "an input compares its values by identity: in Vue an array changed in place (<code>items.push(…)</code>) reaches the component, while an object or an element of the array changed in place (<code>user.name = 'Ada'</code>) does not, and needs a new value (<code>user = { ...user, name: 'Ada' }</code>); on a tag written without its wrapper an array needs one too;",
           "p4Li5": "the element, with its methods, is the reference of the tag in a template of Angular (<code>#card</code>, then <code>card.close()</code>) and the <code>nativeElement</code> of its directive, and the <code>$el</code> of the component in Vue;",
           "p4Li6": "a component extending a native element (<code>extends</code>) has no wrapper, and a generic one is typed with <code>any</code>;",

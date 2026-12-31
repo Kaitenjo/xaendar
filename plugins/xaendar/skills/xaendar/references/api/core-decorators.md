@@ -142,7 +142,7 @@ Every child of the component matching a selector or a component class, in docume
 @Query.contentTemplateRequired<[item: Item]>('row') accessor row!: QuerySignal<TemplateRef<[item: Item]>>
 ```
 
-The template passed as content under its name, a `<template row(item: Item)>` written among the children of the component's element, as Angular's `contentChild(TemplateRef)`. Passed before the component connects and never changing: available from the first render (server and hydration included). The component's template renders it with `@render row()(item)`; `contentTemplateRequired` drops null and throws when none is passed. The parent's templates are type-checked against the type of the accessor, so the parent may write their parameters without type (`<template row(item)>`).
+The template passed as content under its name, a `<template row(item: Item)>` written among the children of the component's element, as Angular's `contentChild(TemplateRef)`. Passed before the component connects and never changing: available from the first render (server and hydration included). The component's template renders it with `@render row()(item)`; `contentTemplateRequired` drops null and throws when none is passed. The parent's templates are type-checked against the type of the accessor, so the parent may write their parameters without type (`<template row(item)>`). Only a template of Xaendar passes one, nor can other code create a `TemplateRef`: a `<template>` of plain HTML, Angular, React or Vue is ignored without an error. A component meant for any host gives each row a slot instead, `<slot name="{ 'row-' + row.id }">{ row.name }</slot>`, filled by `<b slot="row-1">`.
 
 ### Query.contentTemplateAll (decorator)
 
