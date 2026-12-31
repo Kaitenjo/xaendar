@@ -4,6 +4,7 @@ import { hydrateFixture } from '@xaendar/ssr/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { QueryTimingComponent } from './components/queries/query-timing/query-timing.xd.component';
 import { TracedDemoComponent } from './directives/conditional/traced/traced-demo.xd.component';
+import { SanitizedCommentComponent } from './directives/inner-html/sanitized-comment/sanitized-comment.xd.component';
 import { AdminPanelComponent } from './directives/structural/allowed-user/admin-panel.xd.component';
 import { TemperatureComponent } from './essentials/signals/temperature/temperature.xd.component';
 import { EffectBatchingComponent } from './signals/effects/batching/batching.xd.component';
@@ -16,6 +17,7 @@ describe('the examples whose template shows what their effects write', () => {
   it.each<new () => CustomElement>([
     QueryTimingComponent,
     TracedDemoComponent,
+    SanitizedCommentComponent,
     AdminPanelComponent,
     TemperatureComponent,
     EffectBatchingComponent,

@@ -217,9 +217,11 @@ describe('InnerHtmlDirective', () => {
     const { directive, element } = apply({ html: '<b onclick="x()">a</b>' });
     const dispatch = vi.spyOn(element, 'dispatchEvent');
     const effect = vi.spyOn(directive, 'effect');
-    vi.stubGlobal('window', undefined);
+    // As in a spec rendering a component as the server does, where the window of the test is there
+    const browser = core._setComponentRuntime({ ...core._getComponentRuntime(), createComponent: vi.fn<never>() });
 
     directive.onInit();
+    core._setComponentRuntime(browser);
 
     expect(element.innerHTML).toBe('<b>a</b>');
     expect(effect).not.toHaveBeenCalled();

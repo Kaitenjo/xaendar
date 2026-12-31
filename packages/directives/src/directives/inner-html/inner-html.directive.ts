@@ -1,5 +1,5 @@
 import type { InputSignal, Output } from '@xaendar/core';
-import { _DEV_MODE, CustomDirective, Directive, Event, Property } from '@xaendar/core';
+import { _DEV_MODE, _getComponentRuntime, CustomDirective, Directive, Event, Property } from '@xaendar/core';
 import { untracked } from '@xaendar/reactivity';
 import { TemplateContentCheck } from '../../models/template-content-check/template-content-check.model';
 import type { HtmlContent } from '../../types/html-content.type';
@@ -78,7 +78,8 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
    * read never render it again.
    */
   public onInit(): void {
-    if (typeof window === 'undefined') {
+    // Only a server gives the components a runtime creating them: a `window` is there in a spec rendering as it does
+    if (_getComponentRuntime().createComponent) {
       this._renderHtml();
       return;
     }
