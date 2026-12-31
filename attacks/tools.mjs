@@ -459,9 +459,17 @@ export async function toolsAttacks({ seed, rounds }) {
     },
 
     'Reading private files of a build': async () => {
+      // The pages `xd preview` serves, in a copy: the server of the target answers every request itself
+      const site = await copyTarget('preview', config => {
+        config.ssr.prerender = ['/login'];
+      });
+      const rendered = await xd(['prerender'], site);
+      expect(rendered.code === 0, `The pages cannot be written: the attack checks nothing\n${rendered.output}`);
       const port = await findPort();
-      const program = await start([CLI, 'preview', '--port', String(port)], { ready: /localhost:\d+/ });
+      const program = await start([CLI, 'preview', '--port', String(port)], { cwd: site, ready: /localhost:\d+/ });
       try {
+        const { status } = await request(port, '/login');
+        expect(status === 200, `The pages are not served (${status}): the attack checks nothing`);
         const broken = [];
         for (const path of PRIVATE_PATHS) {
           const { body } = await request(port, path);
@@ -476,12 +484,12 @@ export async function toolsAttacks({ seed, rounds }) {
         program.stop();
       }
 
-      const client = await findFiles(join(TARGET, 'dist/client'));
+      const client = await findFiles(join(site, 'dist/client'));
       const leaked = [];
       for (const path of client) {
         const text = await readFile(path, 'utf-8');
         if (text.includes(SECRET) || text.includes('xaendar-devtools') || path.endsWith('.map')) {
-          leaked.push(relative(TARGET, path));
+          leaked.push(relative(site, path));
         }
       }
 
