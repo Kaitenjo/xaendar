@@ -30,6 +30,8 @@ describe('readRouteTable()', () => {
   it('reads none when the types check nothing', async () => {
     expect((await read('declare const path: string;\nexport const routes = defineRoutes([{ path, component: Page }, { path: \'a\', component: Page }]);')).table).toBeUndefined();
     expect((await read('export const routes = 1;')).table?.records).toEqual([]);
+    // As while the module of the routes has a syntax error
+    expect((await read('export const routes = missing;')).table?.records).toEqual([]);
     expect(readRouteTable((await checkTargets('', `${HEADER}export const routes = defineRoutes([]);`)).context.project)).toBeUndefined();
   });
 

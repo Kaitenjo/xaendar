@@ -114,8 +114,9 @@ function readElements(type: Type, checker: TypeChecker, typescript: Typescript):
       return checker.getTypeArguments(member as Parameters<TypeChecker['getTypeArguments']>[0]).flatMap(membersOf);
     }
 
-    // ! is a safe assertion: an array has an index
-    return checker.isArrayLikeType(member) ? membersOf(checker.getIndexTypeOfType(member, typescript.IndexKind.Number)!) : [];
+    // The type of a table whose file has an error is `any`, which has no elements
+    const element = checker.getIndexTypeOfType(member, typescript.IndexKind.Number);
+    return element ? membersOf(element) : [];
   });
 }
 
