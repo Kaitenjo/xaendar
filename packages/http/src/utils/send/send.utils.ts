@@ -139,8 +139,8 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
       const forwarded = due && !isShared(page);
       if (forwarded) {
         keepForVisitor(page, reaching.url);
-      } else if (DEV && due) {
-        console.warn(`@xaendar/http: ${reaching.url} is requested without the cookies of the visitor, since the Cache-Control of ${new URL(page.request!.url).pathname} lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`);
+      } else if (DEV && due && page.request) {
+        console.warn(`@xaendar/http: ${reaching.url} is requested without the cookies of the visitor, since the Cache-Control of ${new URL(page.request.url).pathname} lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`);
       }
 
       if (toSite || forwarded || follows && language) {

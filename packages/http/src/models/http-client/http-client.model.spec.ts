@@ -458,6 +458,10 @@ describe('HttpClient on the server', () => {
     await own.fetch('api/me');
     expect(fetched.at(-1)!.headers.get('cookie')).toBe('session=abc');
     expect(warn).toHaveBeenCalledTimes(1);
+    // Without a request, no Cache-Control is to change: the page is of no visitor
+    const unasked = await clientOf({ [PAGE]: { base: '/', signal: undefined, url: '/', headers: { 'set-cookie': 'basket=1' } } }, ...features);
+    expect((await unasked.fetch('api/me')).status).toBe(200);
+    expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();
   });
 
