@@ -1851,7 +1851,7 @@
           "p3": "Cambia ciò che dipende dal posto:",
           "p3Li1": "le proprietà che eredita, compresi <code>color</code>, <code>font</code> e le custom properties di un tema, arrivano dal target, quindi metti il tema su <code>:root</code>;",
           "p3Li2": "<code>:host</code> è l'<code>&lt;xd-portal&gt;</code>, quindi uno stato va sull'elemento come classe, non sull'host;",
-          "p3Li3": "<code>::part()</code> e gli <code>&lt;slot&gt;</code> del componente non lo raggiungono più.",
+          "p3Li3": "<code>::part()</code>, gli <code>&lt;slot&gt;</code> e le query del componente (<code>@Query</code>) non lo raggiungono più: ciò che va cercato lì dentro, come un campo a cui dare il focus, sta in un piccolo componente nell’elemento, che ha la query.",
           "p4": "Il server renderizza l'elemento al suo posto, perché lì le direttive custom non spostano nulla: il browser lo sposta quando il componente si idrata. Un selettore di target che non trova nulla lancia un errore, e così, in sviluppo, un elemento in cima a una riga di un <code>@for</code>."
         },
         "edgeCases": {

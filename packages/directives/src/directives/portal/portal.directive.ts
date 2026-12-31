@@ -9,7 +9,8 @@ import { closePortal, movePortal, openPortal, resolvePortalTarget, resumePortal,
  * follow the component, which removes it with the context rendering it, once it left (`onLeave`, `@@animation`), and
  * puts it back in its place when a conditional binding stops applying the directive. It is moved into an `<xd-portal>` whose shadow
  * root adopts the stylesheets of the component, so its rules keep applying; the properties it inherits, custom
- * properties included, come from the target, and `:host`, `::part()` and the slots of the component no longer reach it.
+ * properties included, come from the target, and `:host`, `::part()`, the slots and the queries of the component no longer
+ * reach it.
  * The components inside find the services of `@xaendar/di` from the place the element is written in.
  *
  * Removed with the DOM APIs, the component holding the element takes the holder out of the target with it, until it

@@ -1851,7 +1851,7 @@
           "p3": "What changes is what depends on the place:",
           "p3Li1": "the properties it inherits, <code>color</code>, <code>font</code> and the custom properties of a theme included, come from the target, so put the theme on <code>:root</code>;",
           "p3Li2": "<code>:host</code> is the <code>&lt;xd-portal&gt;</code>, so a state goes on the element as a class, not on the host;",
-          "p3Li3": "<code>::part()</code> and the <code>&lt;slot&gt;</code>s of the component no longer reach it.",
+          "p3Li3": "<code>::part()</code>, the <code>&lt;slot&gt;</code>s and the queries of the component (<code>@Query</code>) no longer reach it: what has to be found in it, as a field to focus, goes in a small component inside the element, which has the query.",
           "p4": "The server renders the element in its place, since custom directives do not move anything there: the browser moves it once the component hydrates. A target selector matching nothing throws, and so does, in development, an element at the top of a row of a <code>@for</code>."
         },
         "edgeCases": {
