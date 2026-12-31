@@ -18,7 +18,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Runs the packages of the site and of the comparison, which never see the token of Cloudflare
+  # Runs the packages of the site and of the comparison, which never see the token of Cloudflare: they give the job below
+  # only the files to serve
   build:
     name: Build the documentation
     runs-on: ubuntu-latest
@@ -27,6 +28,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: read
+    outputs:
+      site: ${{ steps.site.outputs.artifact-id }}
     steps:
       # The tip of main: after a release, main with its commit "Release <version>", not the commit the workflow started from
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -59,13 +62,12 @@ jobs:
         working-directory: src/docs
         run: npm run prerender
 
-      # The folder src/docs of the job below, with what Wrangler reads alone
+      # Without the configuration of Wrangler, which names commands to run
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: site
         with:
           name: docs
-          path: |
-            src/docs/wrangler.jsonc
-            src/docs/dist/client
+          path: src/docs/dist/client
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
@@ -81,12 +83,16 @@ jobs:
     permissions:
       contents: read
     steps:
-      # The lockfile of Wrangler alone: nothing of the site is run here
+      # The lockfile of Wrangler and its configuration alone: nothing of the site is run here
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
-          sparse-checkout: .github/wrangler
+          sparse-checkout: |
+            /.github/wrangler/
+            /src/docs/wrangler.jsonc
+          # The second is a file: the default mode takes only folders
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -98,15 +104,15 @@ jobs:
         working-directory: .github/wrangler
         run: npm ci --ignore-scripts
 
+      # By its id: an artifact another job put in its place, under the same name, has another one
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: docs
-          path: docs
+          artifact-ids: ${{ needs.build.outputs.site }}
+          path: site
 
-      # The only step with the token
+      # The only step with the token. The configuration is the one of the repository, never one the job above could write
       - name: Deploy
-        working-directory: docs
-        run: ../.github/wrangler/node_modules/.bin/wrangler deploy
+        run: .github/wrangler/node_modules/.bin/wrangler deploy --config src/docs/wrangler.jsonc --assets site
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
