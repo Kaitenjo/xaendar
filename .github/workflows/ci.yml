@@ -117,6 +117,12 @@ jobs:
       - name: Run the attacks
         run: npm run test:attacks
 
+      # The two applications the site shows that read the sources of the packages: nothing else builds them before the deploy
+      - name: Build the demo and the comparison of the site made with Xaendar
+        run: |
+          npm run build:demos --prefix src/docs -- qty-picker
+          npm run build:comparison --prefix src/docs -- xaendar
+
       # Type-checks every template of the site, the ones no spec imports too: the tests compile only what they import
       - name: Build the documentation site
         run: npm run build --prefix src/docs
