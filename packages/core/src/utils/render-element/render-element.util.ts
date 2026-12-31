@@ -1109,20 +1109,25 @@ export function _setProperty(_context: _Context, target: Element | BindingHost, 
 /**
  * Sets a literal attribute the browser takes from a Trusted Types policy alone where the `Content-Security-Policy`
  * requires them, as `<iframe srcdoc="<p>a</p>">`, through the one of the templates (see `toTrustedAttribute`): the
- * developer wrote it. An element adopted from the HTML of the server holds it already, and is not written again.
+ * developer wrote it. An element adopted from the HTML of the server holds it already, and is not written again. On an
+ * element whose component or directives may write the attribute too, it is then given to what merges them, which finds it
+ * written.
  *
  * N.B. Deliberate: the literals alone. A bound value goes through {@link _setExpressionProperty}, which gives the browser a
  * text it refuses there, whoever it comes from. Do not give this setter to an expression.
  *
  * @param _context - The current template execution scope.
- * @param target - The element, whose attribute no other source writes.
+ * @param target - The element.
  * @param attribute - The attribute, whose value is the literal.
  */
-export function _setTrustedProperty(_context: _Context, target: Element | BindingHost, { name, value }: RenderElementAttribute): void {
+export function _setTrustedProperty(_context: _Context, target: Element | BindingHost, attribute: RenderElementAttribute): void {
+  const { name, value } = attribute;
   const element = membersOf(target as Element);
   if (element.getAttribute(name) !== value) {
     element.setAttribute(name, toTrustedAttribute(name, value as string));
   }
+
+  attribute.shared && writeTemplateAttribute(target as Element, attribute, value);
 }
 
 /**

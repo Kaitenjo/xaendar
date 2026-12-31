@@ -49,8 +49,8 @@ describe('Generator', () => {
     expect(code.match(/setter: _setTrustedProperty/g)).toHaveLength(3);
   });
 
-  it('writes with the ones of its directives the literals of an element applying some', async () => {
-    expect(await generate('<object data="/a.svg" @@style></object>')).not.toContain('_setTrustedProperty');
+  it('writes through a policy the literals of a component and of an element applying directives too, shared with them', async () => {
+    expect(await generate('<object data="/a.svg" @@style></object>')).toContain('{ name: \'data\', shared: true, value: \'/a.svg\', setter: _setTrustedProperty }');
   });
 
   it('keeps as written the comment markers of a static attribute value and of the strings of an expression', async () => {

@@ -530,8 +530,7 @@ async function mapAttributes(declared: AttributeNode[], owner: DescriptorOwner, 
     let role = '';
     let reads: string | undefined;
     if (typeof value === 'string') {
-      // Only an attribute no other source writes: the runtime writes the shared ones from what it keeps of all of them
-      const setter = trusted && !input && !shared ? '_setTrustedProperty' : `_set${kind}`;
+      const setter = trusted && !input ? '_setTrustedProperty' : `_set${kind}`;
       members.push(`value: ${toStringLiteral(value)}`, `setter: ${setter}`);
       if (setter === '_setTrustedProperty') {
         generatorContext.addRuntimeHelper({ module: '@xaendar/core', name: setter });

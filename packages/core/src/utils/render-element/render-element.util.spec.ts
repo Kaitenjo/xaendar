@@ -265,6 +265,21 @@ describe('property setters', () => {
     expect(element.attributes.getNamedItem('onsubmit')!.value).toBe('return false');
   });
 
+  it('_setTrustedProperty writes an attribute a component or a directive may write too, before the state merging it, which does not write it again', () => {
+    const write = vi.spyOn(Element.prototype, 'setAttribute');
+    // Its class is not defined yet: a state merges every shared attribute
+    const element = render(document.createElement('div'), createRoot(), {
+      tagName: 'x-trusted-late',
+      shared: ['onclick'],
+      attributes: [{ name: 'onclick', value: 'void 0', setter: _setTrustedProperty, shared: true }]
+    } as Partial<RenderElement>);
+    const written = write.mock.calls.slice();
+    write.mockRestore();
+
+    expect(written).toEqual([['onclick', 'void 0']]);
+    expect(_hasAttributeState(element, 'onclick')).toBe(true);
+  });
+
   it('_setProperty sets a literal attribute', () => {
     const element = document.createElement('div');
     _setProperty(createRoot(), element, attributeOf('title', 'hello'));
