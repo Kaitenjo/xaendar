@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "The empty interpolation ending an item of a `@for`, as in `@for (tag of tags(); track tag.id) {, { tag.label }}`, no longer takes the first text of the next item when the component hydrates: the texts of the server are all kept.",
+  "it": "L'interpolazione vuota che chiude un item di un `@for`, come in `@for (tag of tags(); track tag.id) {, { tag.label }}`, non prende più il primo testo dell'item successivo all'idratazione del componente: i testi del server restano tutti."
+}

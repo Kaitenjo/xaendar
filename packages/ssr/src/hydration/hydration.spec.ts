@@ -687,6 +687,31 @@ describe('hydration', () => {
     expect(root.innerHTML).toContain('<p class="on">a</p><b class="false">b</b><i part="true">c</i>');
   });
 
+  it('adopts the texts of the items of a @for whose last interpolation is empty', async () => {
+    /**
+     * The names of some tags, some of which have none.
+     */
+    class Names extends CustomElement {
+      public names = signal<(string | undefined)[]>(['', 'b', undefined, 'd']);
+    }
+    const names = await register('names', Names, () => '<p>@for (name of names(); track $index) {, { name }}</p>', ['names']);
+    const host = load(await renderToString(names.Server));
+    const paragraph = host.shadowRoot!.querySelector('p')!;
+    const first = paragraph.childNodes[2];
+    const report = observeHydration(host.shadowRoot!);
+
+    onServer = false;
+    names.define();
+
+    expect(report().mismatches).toEqual([]);
+    expect(first.isConnected).toBe(true);
+    expect(paragraph.textContent).toBe(', , b, , d');
+
+    (host as unknown as Names).names.set(['a', '', 'c', 'd']);
+    await flush();
+    expect(paragraph.textContent).toBe(', a, , c, d');
+  });
+
   it('leaves out on the server the attributes bound to null or undefined, as the browser does, which adopts them without writing', async () => {
     /**
      * A hint shown in the title of two elements only while there is one, the second one toggling a class.

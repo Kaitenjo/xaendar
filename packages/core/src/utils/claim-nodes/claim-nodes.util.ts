@@ -306,9 +306,19 @@ export class ClaimNodes implements NodeStrategy {
     }
 
     for (let i = 0; i < markers.length; i++) {
-      this._next(parentNode) === markers[i]
-        ? this._remove(parentNode, markers[i])
-        : membersOf(parentNode).removeChild(markers[i]);
+      const marker = markers[i];
+      if (this._next(parentNode) === marker) {
+        this._remove(parentNode, marker);
+        continue;
+      }
+
+      // An empty interpolation ending the item before, a separator with no text, would adopt the first text of this one
+      const { previousSibling, nextSibling } = membersOf(marker);
+      if (nextSibling?.nodeType === Node.TEXT_NODE && isMarker(previousSibling, _SSR_MARKERS.text)) {
+        membersOf(parentNode).insertBefore(document.createTextNode(''), marker);
+      }
+
+      membersOf(parentNode).removeChild(marker);
     }
 
     return this;

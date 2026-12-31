@@ -539,6 +539,20 @@ describe('ClaimNodes', () => {
       expect(parent.innerHTML).toBe('<b></b><i></i><!--/xd-for-->');
     });
 
+    it('gives a text of its own to the empty interpolation ending an item, never the first text of the next one', () => {
+      const parent = parse('<!--xd-for--><!--xd-item:n1-->, <!----><!--xd-item:n2-->, <!----><!--xd-item:n3--><b></b><!--/xd-for-->');
+      const block = nodeStrategy.block(context, parent, null, 'for', 'xd-for');
+      const [first, second] = [...parent.childNodes].filter(({ nodeType }) => nodeType === Node.TEXT_NODE);
+
+      expect(nodeStrategy.adoptItems(parent, block, [1, 2, 3])).toBe(nodeStrategy);
+      expect(nodeStrategy.text(context, parent, null, ', ', false)).toBe(first);
+      expect(nodeStrategy.text(context, parent, null, '', true).data).toBe('');
+      expect(nodeStrategy.text(context, parent, null, ', ', false)).toBe(second);
+      expect(nodeStrategy.text(context, parent, null, '', true).data).toBe('');
+      expect(nodeStrategy.element(context, parent, 'b')).toBe(parent.querySelector('b'));
+      expect(parent.innerHTML).toBe(', , <b></b><!--/xd-for-->');
+    });
+
     it('adopts a @for without items', () => {
       const parent = parse('<!--xd-for--><!--/xd-for-->');
       const block = nodeStrategy.block(context, parent, null, 'for', 'xd-for');
