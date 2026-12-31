@@ -10,6 +10,7 @@ import type { XaendarProject } from '../../types/xaendar-project.type';
 import { createBabelPlugin } from '../babel-plugin/babel-plugin.utils';
 import { resolveBuildConfig } from '../build-config/build-config.utils';
 import { createCachePlugin } from '../cache-plugin/cache-plugin.utils';
+import { assertLibraryTokens } from '../design-tokens/design-tokens.utils';
 import { isInside } from '../directory/directory.utils';
 import { findProjectLibrary } from '../library/library.utils';
 import { assertNoLibraryStyles, resolveSsrPaths } from '../xaendar-config/xaendar-config.utils';
@@ -29,6 +30,7 @@ import { assertNoLibraryStyles, resolveSsrPaths } from '../xaendar-config/xaenda
  * @param project - The workspace.
  * @param name - The library to build, every one when not given.
  * @returns A promise resolving once the libraries are built.
+ * @throws If a stylesheet of the `tokens` of a library is missing, whichever is built: every one reads them all.
  */
 export async function buildLibraries(project: XaendarProject, name?: string): Promise<void> {
   const libs = project.config.libs!;
@@ -41,6 +43,7 @@ export async function buildLibraries(project: XaendarProject, name?: string): Pr
 
   const version = readCliVersion();
   const { known } = listTokenFiles(project.config);
+  assertLibraryTokens(project.config, known, project.dir);
   const outDirs = new Map<string, string>();
   for (const [libraryName, dependencies] of order.ordered) {
     const { root } = order.libraries.get(libraryName)!;

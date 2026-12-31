@@ -1,7 +1,9 @@
+import { XaendarPluginError } from '@xaendar/build-tools';
 import { findPackageLibraries } from '@xaendar/compiler';
 import { designTokens, DesignTokenProject } from '@xaendar/design-tokens';
 import { listTokenFiles } from '@xaendar/language-core';
-import { resolve, sep } from 'node:path';
+import { existsSync } from 'node:fs';
+import { posix, resolve, sep } from 'node:path';
 import type { Plugin } from 'vite';
 import type { XaendarConfig } from '../../types/xaendar-config.type';
 
@@ -34,15 +36,36 @@ type TokenLibrary = {
  *
  * @param config - The content of the file.
  * @returns The plugins.
+ * @throws If a stylesheet of a library of the workspace they link is missing (see {@link assertLibraryTokens}).
  */
 export function createTokenPlugins(config: XaendarConfig | undefined): Plugin[] {
   const { linked } = listTokenFiles(config ?? {});
   const plugins = [createLibraryTokensPlugin(config, linked)];
   if (linked.length) {
+    assertLibraryTokens(config, linked, process.cwd());
     plugins.push(designTokens({ tokens: linked, dir: process.cwd(), folders: Object.values(config?.libs ?? {}).map(({ root }) => root) }));
   }
 
   return plugins;
+}
+
+/**
+ * Checks that the stylesheets a list takes from the `tokens` of the libraries of the workspace exist. The plugin of the
+ * design tokens refuses a missing one too, but knows only the list, whose paths start from the folder of the workspace: the
+ * ones of a library start from its own.
+ *
+ * @param config - The `xaendar.json` of the workspace.
+ * @param files - The stylesheets, as `listTokenFiles` gives them.
+ * @param dir - The folder of the workspace.
+ * @throws If one is missing.
+ */
+export function assertLibraryTokens(config: XaendarConfig | undefined, files: readonly string[], dir: string): void {
+  for (const [name, { root, tokens }] of Object.entries(config?.libs ?? {})) {
+    const missing = tokens?.find(token => files.includes(posix.join(root, token)) && !existsSync(resolve(dir, root, token)));
+    if (missing) {
+      throw new XaendarPluginError(`Cannot find ${resolve(dir, root, missing)}, which the tokens of the library ${name} list: write the path of a stylesheet from its folder, as src/tokens.css.`);
+    }
+  }
 }
 
 /**

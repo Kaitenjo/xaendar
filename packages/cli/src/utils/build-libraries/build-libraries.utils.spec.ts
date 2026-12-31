@@ -5,7 +5,8 @@ import type { ResolvedConfig } from 'vite';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
 vi.mock('@xaendar/build-tools', () => ({
-  buildLibrary: vi.fn()
+  buildLibrary: vi.fn(),
+  XaendarPluginError: class extends Error {}
 }));
 
 vi.mock('../babel-plugin/babel-plugin.utils', () => ({
@@ -85,12 +86,24 @@ describe('buildLibraries()', () => {
       '@acme/ui': [{ root: 'libraries/ui', tokens: ['src/tokens.css'] }, {}],
       charts: [{ root: 'libraries/charts' }, {}]
     });
+    mkdirSync(join(dir, 'libraries/ui/src'));
+    writeFileSync(join(dir, 'libraries/ui/src/tokens.css'), '');
     await buildLibraries(project);
 
     expect(vi.mocked(buildLibrary).mock.calls.map(([{ tokens, plugins }]) => [tokens, plugins!.map(plugin => (plugin as { name: string }).name)])).toEqual([
       [['src/tokens.css'], ['babel', 'xaendar:cache', 'xaendar-design-tokens']],
       [undefined, ['babel', 'xaendar:cache', 'xaendar-design-tokens']]
     ]);
+  });
+
+  it('refuses a missing stylesheet of the tokens of any library before building one', async () => {
+    const project = writeWorkspace({
+      charts: [{ root: 'libraries/charts' }, {}],
+      '@acme/ui': [{ root: 'libraries/ui', tokens: ['src/none.css'] }, {}]
+    });
+
+    await expect(buildLibraries(project)).rejects.toThrow(`Cannot find ${resolve(dir, 'libraries/ui/src/none.css')}, which the tokens of the library @acme/ui list`);
+    expect(buildLibrary).not.toHaveBeenCalled();
   });
 
   it('gives every library the compiler extensions the workspace lists', async () => {

@@ -1,3 +1,4 @@
+import { XaendarPluginError } from '@xaendar/build-tools';
 import { DesignTokenProject } from '@xaendar/design-tokens';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -89,9 +90,18 @@ describe('findUnloadedLibraryTokens()', () => {
 
 describe('createTokenPlugins()', () => {
   it('adds the plugin of the design tokens when the project lists some', () => {
+    write(WORKSPACE);
     expect(createTokenPlugins(undefined).map(({ name }) => name)).toEqual(['xaendar:library-tokens']);
     expect(createTokenPlugins({ tokens: ['src/tokens.css'] } as XaendarConfig).map(({ name }) => name)).toEqual(['xaendar:library-tokens', 'xaendar-design-tokens']);
     expect(createTokenPlugins({ tokens: ['@acme/kit/tokens.css'], libs: LIBS } as XaendarConfig)).toHaveLength(2);
+  });
+
+  it('refuses a missing stylesheet of a library its pages link by the path the library writes, and leaves one they do not to its build', () => {
+    const libs = { '@acme/kit': { root: 'libraries/kit', tokens: ['src/tokens.css', 'src/none.css'] } };
+    write(WORKSPACE);
+
+    expect(() => createTokenPlugins({ tokens: ['@acme/kit/tokens.css'], libs } as XaendarConfig)).toThrow(new XaendarPluginError(`Cannot find ${join(dir, 'libraries/kit/src/none.css')}, which the tokens of the library @acme/kit list: write the path of a stylesheet from its folder, as src/tokens.css.`));
+    expect(createTokenPlugins({ tokens: ['src/tokens.css'], libs } as XaendarConfig)).toHaveLength(2);
   });
 
   it('warns about the libraries whose tokens no page loads, but for the specs and the preview', () => {
