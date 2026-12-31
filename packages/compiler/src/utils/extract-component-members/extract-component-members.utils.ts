@@ -91,6 +91,32 @@ function createContext(compilerOptions: CompilerOptions, registry: ExtensionRegi
 }
 
 /**
+ * The names {@link getElementShadowingMembers} gives, once asked for.
+ */
+let elementShadowingMembers: ReadonlySet<string> | undefined;
+
+/**
+ * Gets the members named like a global identifier every component has, whatever its class: the ones of `HTMLElement`, which
+ * the class of every native element extends, and of `Object.prototype`. They are always among the `shadowingMembers` of
+ * {@link extractComponentMembers}, about a hundred names: what writes them down for each component leaves them out.
+ *
+ * @returns The names of the members.
+ */
+export function getElementShadowingMembers(): ReadonlySet<string> {
+  return elementShadowingMembers ??= new Set(listNativeShadowingMembers(HTML_ELEMENT));
+}
+
+/**
+ * Lists the members of a native class, and of `Object.prototype`, named like a global identifier.
+ *
+ * @param nativeClass - The name of the class (`HTMLElement`).
+ * @returns The names of the members.
+ */
+function listNativeShadowingMembers(nativeClass: string): string[] {
+  return [...getNativeClassMembers(nativeClass), ...Object.getOwnPropertyNames(Object.prototype)].filter(name => GLOBAL_IDENTIFIERS.has(name));
+}
+
+/**
  * Collects the members a component inherits from the native class it extends (`HTMLElement`, through `CustomElement`,
  * or the class `customElementOf(…)` gives it) and from `Object.prototype`, which no declaration of a class gives, named
  * like a global identifier: `focus`, `scrollTo`, `dispatchEvent`, the `on…` handlers, `toString`. A template reading
@@ -101,8 +127,7 @@ function createContext(compilerOptions: CompilerOptions, registry: ExtensionRegi
  * @returns The names of the members.
  */
 function collectNativeShadowingMembers(farthest: ResolvedClass, compilerOptions: CompilerOptions): string[] {
-  const members = [...getNativeClassMembers(findNativeClass(farthest, compilerOptions) ?? HTML_ELEMENT), ...Object.getOwnPropertyNames(Object.prototype)];
-  return members.filter(name => GLOBAL_IDENTIFIERS.has(name));
+  return listNativeShadowingMembers(findNativeClass(farthest, compilerOptions) ?? HTML_ELEMENT);
 }
 
 /**

@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeCalledSignal, describeExhaustiveSwitch, describeSelectorConflict, describeUncalledSignal, describeVariableCall, extractComponentsMetadataFromSourceFile, type ExtensionRegistry, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, locateConstraintError, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeCalledSignal, describeExhaustiveSwitch, describeSelectorConflict, describeUncalledSignal, describeVariableCall, extractComponentsMetadataFromSourceFile, type ExtensionRegistry, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, getElementShadowingMembers, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, locateConstraintError, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -68,14 +68,15 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
  * sharing the same template and signals import the very same module, which is therefore
  * compiled and bundled only once. Signals are sorted so their declaration order doesn't matter.
  * The class members named like a global identifier change the compiled code as well, so they are
- * encoded too, sorted, only when there are any. The names are identifiers, written as they are: they hold no
+ * encoded too, sorted, only when there are any besides the ones every element has (`onabort`…): the id is in the URLs of
+ * the dev server, in its warnings and in the comments of a server build. The names are identifiers, written as they are: they hold no
  * character a query reserves, and the browser percent-encodes the others (`größe`), which the dev server decodes back
  * into the same id, where it would decode a name written encoded into another one, a second module of the template.
  *
  * The trailing `chunk` parameter, whose value ends with `.js`, makes the id look like a JavaScript request to the
  * extension-based checks of the dev server (same convention used by Vue SFC sub-modules). The bundler names the chunk of a
  * template several chunks share after what follows the last `/` of the id: the name of the template, never the members,
- * which are all the ones of the elements (`onabort`…), more than the name of a file can hold.
+ * which may be more than the name of a file can hold.
  *
  * The `server` flag, before it, names the module rendering the template on the server whatever the environment loading
  * it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
@@ -89,7 +90,8 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
 export function createTemplateModuleSpecifier(templatePath: string, signals: readonly string[], shadowingMembers: readonly string[] = [], server = false): string {
   const path = escapeModulePath(toPosixPath(templatePath));
   const encode = (names: readonly string[]) => [...names].sort().join(',');
-  const shadowing = shadowingMembers.length ? `&shadowing=${encode(shadowingMembers)}` : '';
+  const ownMembers = shadowingMembers.filter(name => !getElementShadowingMembers().has(name));
+  const shadowing = ownMembers.length ? `&shadowing=${encode(ownMembers)}` : '';
   return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}${server ? `&${SERVER_MODULE_FLAG}` : ''}&chunk=/${toChunkName(path)}.js`;
 }
 
@@ -111,7 +113,7 @@ function toChunkName(path: string): string {
  * Decodes the resolved id of a template module built from {@link createTemplateModuleSpecifier}.
  *
  * @param id - The resolved module id.
- * @returns The template path, signals and shadowing members encoded in the id, with `server` when the module renders on
+ * @returns The template path, signals and shadowing members encoded in the id, the ones every element has included, with `server` when the module renders on
  *   the server whatever the environment loading it, or `undefined` if `id` doesn't identify a template module.
  */
 export function parseTemplateModuleId(id: string): TemplateModuleRequest | undefined {
@@ -127,8 +129,8 @@ export function parseTemplateModuleId(id: string): TemplateModuleRequest | undef
     templatePath: unescapeModulePath(slice(id, RESOLVED_TEMPLATE_MODULE_PREFIX.length, queryIndex)),
     // An empty list is encoded as `signals=`, which `split` would turn into `['']`
     signals: signals ? signals.split(',') : [],
-    // Omitted from the id when there are none
-    shadowingMembers: shadowingMembers ? shadowingMembers.split(',') : []
+    // The ones every element has are left out of the id
+    shadowingMembers: [...getElementShadowingMembers(), ...shadowingMembers?.split(',') ?? []]
   };
   return query.has(SERVER_MODULE_FLAG) ? { ...request, server: true } : request;
 }

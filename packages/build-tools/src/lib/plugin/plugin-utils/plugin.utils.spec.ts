@@ -40,7 +40,7 @@ vi.mock('../../registry/metadata-registry/metadata-registry', async (importOrigi
   registerSelectors: vi.fn()
 }));
 
-import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
+import { ASTNodeType, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findInheritanceFiles, getElementShadowingMembers, type ImportedSymbol, type ImportNode, isReactiveExport, parseTemplate, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan } from '@xaendar/compiler';
 import MagicString from 'magic-string';
 import { type CompilerOptions, createProgram, createSourceFile, Diagnostic, ModuleKind, ModuleResolutionKind, ScriptKind, ScriptTarget, type TypeChecker } from 'typescript';
 import { Span } from '../../../../../compiler/src/types/span.type';
@@ -147,14 +147,14 @@ describe('createTemplateModuleSpecifier()', () => {
     // The URL the browser requests, which the dev server decodes
     const requested = new URL(`/@id/__x00__${specifier}`, 'http://localhost');
     expect(decodeURI(requested.pathname + requested.search)).toBe(`/@id/__x00__${specifier}`);
-    expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/foo.html', signals: ['$count', 'größe'], shadowingMembers: ['ñame'] });
+    expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/foo.html', signals: ['$count', 'größe'], shadowingMembers: [...getElementShadowingMembers(), 'ñame'] });
   });
 
   it('ends with the name of the template, which names its chunk, without what a query, a server or a file system reserves', () => {
     const specifier = createTemplateModuleSpecifier('/src/a?b/größe & co?server&x%.v2.html', ['count'], ['name']);
 
     expect(specifier).toMatch(/&chunk=\/größe___co_server_x_25\.v2\.js$/);
-    expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/src/a?b/größe & co?server&x%.v2.html', signals: ['count'], shadowingMembers: ['name'] });
+    expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/src/a?b/größe & co?server&x%.v2.html', signals: ['count'], shadowingMembers: [...getElementShadowingMembers(), 'name'] });
   });
 
   it('flags the module rendering on the server whatever the environment loading it, after the members', () => {
@@ -175,26 +175,34 @@ describe('parseTemplateModuleId()', () => {
   it('decodes the template path and the signals of a resolved template module id', () => {
     const id = `\0${createTemplateModuleSpecifier('/src/foo/foo.xd.component.html', ['$count', 'items'])}`;
 
-    expect(parseTemplateModuleId(id)).toEqual({ templatePath: '/src/foo/foo.xd.component.html', signals: ['$count', 'items'], shadowingMembers: [] });
+    expect(parseTemplateModuleId(id)).toEqual({ templatePath: '/src/foo/foo.xd.component.html', signals: ['$count', 'items'], shadowingMembers: [...getElementShadowingMembers()] });
   });
 
   it('reads back the escaped template path', () => {
     for (const path of ['/a%zz/b%41~/foo.html', '/a~25/b~7E%25/foo.html']) {
-      expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier(path, ['a'])}`)).toEqual({ templatePath: path, signals: ['a'], shadowingMembers: [] });
+      expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier(path, ['a'])}`)).toEqual({ templatePath: path, signals: ['a'], shadowingMembers: [...getElementShadowingMembers()] });
     }
   });
 
   it('decodes an empty signal list', () => {
-    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', [])}`)).toEqual({ templatePath: '/foo.html', signals: [], shadowingMembers: [] });
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', [])}`)).toEqual({ templatePath: '/foo.html', signals: [], shadowingMembers: [...getElementShadowingMembers()] });
+  });
+
+  it('leaves out of the id the shadowing members every element has, which the module gets back', () => {
+    const specifier = createTemplateModuleSpecifier('/foo.html', [], ['onabort', 'toString', 'name', 'focus']);
+
+    expect(specifier).toBe('virtual:xaendar-template:/foo.html?signals=&shadowing=name&chunk=/foo.js');
+    expect(createTemplateModuleSpecifier('/foo.html', [], ['onabort'])).toBe(createTemplateModuleSpecifier('/foo.html', []));
+    expect(parseTemplateModuleId(`\0${specifier}`)?.shadowingMembers).toEqual(expect.arrayContaining(['onabort', 'toString', 'name', 'focus']));
   });
 
   it('decodes the shadowing members', () => {
-    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', [], ['name'])}`)).toEqual({ templatePath: '/foo.html', signals: [], shadowingMembers: ['name'] });
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', [], ['name'])}`)).toEqual({ templatePath: '/foo.html', signals: [], shadowingMembers: [...getElementShadowingMembers(), 'name'] });
   });
 
   it('decodes the flag of the module rendering on the server, missing from the others', () => {
-    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/a?b/foo.html', ['count'], ['name'], true)}`)).toStrictEqual({ templatePath: '/a?b/foo.html', signals: ['count'], shadowingMembers: ['name'], server: true });
-    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', ['server'])}`)).toStrictEqual({ templatePath: '/foo.html', signals: ['server'], shadowingMembers: [] });
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/a?b/foo.html', ['count'], ['name'], true)}`)).toStrictEqual({ templatePath: '/a?b/foo.html', signals: ['count'], shadowingMembers: [...getElementShadowingMembers(), 'name'], server: true });
+    expect(parseTemplateModuleId(`\0${createTemplateModuleSpecifier('/foo.html', ['server'])}`)).toStrictEqual({ templatePath: '/foo.html', signals: ['server'], shadowingMembers: [...getElementShadowingMembers()] });
   });
 
   it('returns undefined for ids of other modules', () => {

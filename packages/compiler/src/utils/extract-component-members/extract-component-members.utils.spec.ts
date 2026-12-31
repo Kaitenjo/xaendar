@@ -7,7 +7,7 @@ import type { ExtensionRegistry } from '../../extension/registry/extension-regis
 import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
 import type { ComponentMembers } from '../../types/component-members.type';
 import type { ClassDeclarationWithName } from '../../types/typescript-decorator-nodes/class-declaration-with-name.type';
-import { clearComponentMembersCache, extractComponentMembers, isModuleSignal, isReactiveExport, readsModuleSignal } from './extract-component-members.utils';
+import { clearComponentMembersCache, extractComponentMembers, getElementShadowingMembers, isModuleSignal, isReactiveExport, readsModuleSignal } from './extract-component-members.utils';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
@@ -481,6 +481,8 @@ describe('extractComponentMembers', () => {
       expect(shadowingMembers).toEqual(expect.arrayContaining(['focus', 'blur', 'scrollTo', 'dispatchEvent', 'onclick', 'toString', 'hasOwnProperty']));
       expect(shadowingMembers).not.toContain('name');
       expect(shadowingMembers).not.toContain('count');
+      // What a component declaring none has is what every other one has too
+      expect(getElementShadowingMembers()).toEqual(new Set(shadowingMembers));
     });
 
     it('lists the members of the native class a customized built-in element extends', () => {

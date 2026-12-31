@@ -31,7 +31,7 @@ vi.mock('../plugin-utils/plugin.utils', async (importOriginal) => {
   };
 });
 
-import { compile, createRegistry, getWebComponentDeclarations, type CompileOptions, type LoadedCompilerExtensions } from '@xaendar/compiler';
+import { compile, createRegistry, getElementShadowingMembers, getWebComponentDeclarations, type CompileOptions, type LoadedCompilerExtensions } from '@xaendar/compiler';
 import { fakeExtension } from '@xaendar/compiler/testing';
 import { compileServer, getServerDependencies } from '@xaendar/ssr-compiler';
 import type { PluginContext } from 'rolldown';
@@ -170,7 +170,7 @@ describe('createLoadHook()', () => {
     const result = await load(createState({ [TEMPLATE_PATH]: 'template source' }), ctx, TEMPLATE_MODULE_ID);
 
     // The symbols the template imports are resolved against its directory
-    expect(compile).toHaveBeenCalledWith('template source', { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], onWarning: expect.any(Function), cache: { getOrInsert: expect.any(Function), getImport: expect.any(Function), set: registerMetadata } });
+    expect(compile).toHaveBeenCalledWith('template source', { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [...getElementShadowingMembers()], customElements: [], onWarning: expect.any(Function), cache: { getOrInsert: expect.any(Function), getImport: expect.any(Function), set: registerMetadata } });
     expect(result).toEqual({ code: expect.stringContaining('function render() {}\n\nexport { render };'), map: { mappings: '' }, moduleType: 'js' });
     expect(ctx.addWatchFile).toHaveBeenCalledWith(TEMPLATE_PATH);
   });
@@ -336,7 +336,7 @@ describe('createLoadHook()', () => {
 
     const result = await load(createState({ [TEMPLATE_PATH]: template, [existing]: '' }), createPluginContext('server'), TEMPLATE_MODULE_ID);
 
-    expect(compileServer).toHaveBeenCalledWith(template, { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], cache: expect.any(Object) });
+    expect(compileServer).toHaveBeenCalledWith(template, { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [...getElementShadowingMembers()], customElements: [], cache: expect.any(Object) });
     expect(compile).not.toHaveBeenCalled();
     expect(result).toEqual({ code: `import ${JSON.stringify(existing)};\nfunction render(out) {}\n\nexport { render };\n`, map: { mappings: '' }, moduleType: 'js' });
   });
@@ -422,7 +422,7 @@ describe('createLoadHook()', () => {
     const templateModule = await load(state, ctx, `\0${createTemplateModuleSpecifier(TEMPLATE_PATH, ['items', 'count'], [], true)}`);
     const styleModule = await load(state, ctx, `\0${createStyleModuleSpecifier(STYLE_PATH, true)}`);
 
-    expect(compileServer).toHaveBeenCalledWith(template, { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [], customElements: [], cache: expect.any(Object) });
+    expect(compileServer).toHaveBeenCalledWith(template, { signals: ['count', 'items'], templateDir: '/src/foo', shadowingMembers: [...getElementShadowingMembers()], customElements: [], cache: expect.any(Object) });
     expect(compile).not.toHaveBeenCalled();
     expect(templateModule).toEqual({ code: `import ${JSON.stringify(existing)};\nfunction render(out) {}\n\nexport { render };\n`, map: { mappings: '' }, moduleType: 'js' });
     expect(styleModule).toEqual({ code: 'export const css = ".a { color: red; }";\n', map: { mappings: '' }, moduleType: 'js' });
