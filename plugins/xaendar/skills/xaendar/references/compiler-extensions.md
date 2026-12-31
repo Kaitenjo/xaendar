@@ -13,7 +13,7 @@ A package whose exports return signals needs no extension: it declares them as d
 
 Load order: the listed ones in the order written, then the ones of `@xaendar/*`, sorted by name. One of these that is listed loads once. Two extensions with one name are an error naming both sources (errors/build.md, "Compiler extensions"). The workspace list goes to every library of `libs`; a `libs` entry has no list of its own.
 
-The Vite plugin (`xaendarPlugin`, and `buildLibrary` through the same option `compilerExtensions`) loads the extensions once, in its `config` hook, so a failure stops the command with an error and its stack. The language server loads them per project and watches `package.json`, `package-lock.json`, `xaendar.json` and the modules of the extensions: a changed module warns once "reload the window to load the new code of <name>" (a module is imported once per process). The Claude plugin registers no watchers: restart the language server after a change.
+The Vite plugin (`xaendarPlugin`, and `buildLibrary` through the same option `compilerExtensions`) loads the extensions once, in its `config` hook, so a failure stops the command with an error and its stack. The language server loads them per project and watches `package.json`, `package-lock.json`, `xaendar.json` and the modules of the extensions: a changed module is loaded again with the ES modules it imports (these are not watched: save the module of the extension too). On a Node older than 22.15 what it imports keeps the old code, and the server warns once. The Claude plugin registers no watchers: restart the language server after a change.
 
 ## Writing one
 

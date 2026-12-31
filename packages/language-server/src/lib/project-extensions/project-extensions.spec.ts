@@ -1,5 +1,6 @@
 import { clearCompilerExtensionsCache, describeUnlistedExtensions } from '@xaendar/compiler';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import Module from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -122,7 +123,7 @@ describe('ProjectExtensions', () => {
     expect(projects.watches(`${root}/one/node_modules/@xaendar/ext-one/other.js`)).toBe(false);
   });
 
-  it('reads the signals a dependency declares, without asking to reload the window when they change', async () => {
+  it('reads the signals a dependency declares, without a warning when they change', async () => {
     write({ 'signals/package.json': { name: 'signals', dependencies: { store: '1' } }, 'signals/node_modules/store/package.json': { name: 'store', xaendar: { signals: { functions: ['store'] } } } });
     expect((await projects.get(templateOf('signals')))?.signalModules.get('store')).toEqual(new Set(['store']));
     expect(projects.watches(`${root}/signals/node_modules/store/package.json`)).toBe(true);
@@ -236,19 +237,29 @@ describe('ProjectExtensions', () => {
     expect(handlers.error).toHaveBeenCalledTimes(1);
   });
 
-  it('tells to reload the window when the module of an extension loaded changed, once', async () => {
+  it('loads the new code of an extension that changed, telling once that its imports keep the old one where Node has no hooks', async () => {
+    const change = async (name: string): Promise<string[] | undefined> => {
+      write({ 'changing/node_modules/@xaendar/ext-changing/compiler.js': extensionOf(name) });
+      touch('changing/node_modules/@xaendar/ext-changing/compiler.js');
+      projects.invalidate();
+      return (await projects.get(templateOf('changing')))?.extensions.map(({ name }) => name);
+    };
     expect((await projects.get(templateOf('changing')))?.extensions.map(({ name }) => name)).toEqual(['before']);
 
-    write({ 'changing/node_modules/@xaendar/ext-changing/compiler.js': extensionOf('after') });
-    touch('changing/node_modules/@xaendar/ext-changing/compiler.js');
-    projects.invalidate();
-    const changed = await projects.get(templateOf('changing'));
+    expect(await change('after')).toEqual(['after']);
+    expect(handlers.warn).not.toHaveBeenCalled();
 
-    expect(changed?.extensions.map(({ name }) => name)).toEqual(['after']);
-    expect(handlers.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('reload the window to load the new code of after'));
-    projects.invalidate();
-    await projects.get(templateOf('changing'));
-    expect(handlers.warn).toHaveBeenCalledTimes(1);
+    const { registerHooks } = Module;
+    Object.assign(Module, { registerHooks: undefined });
+    try {
+      expect(await change('last')).toEqual(['last']);
+      projects.invalidate();
+      await projects.get(templateOf('changing'));
+    } finally {
+      Object.assign(Module, { registerHooks });
+    }
+
+    expect(handlers.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('the new code of last is loaded, but the modules it imports keep the old one'));
   });
 
   it('does not tell a module that was not loaded before', async () => {

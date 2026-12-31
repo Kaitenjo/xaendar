@@ -389,8 +389,8 @@ all its stages.
 - **Language server.** The bundle (`server.cjs`) loads the extensions of the user's `node_modules` as it already loads
   the user's TypeScript (`createRequire` from the project folder); a dynamic `import()` of an ES module must survive
   the bundler (to verify, else hidden from it). The server watches `package.json` and `xaendar.json`; a changed
-  extension's code needs a window reload (Node never frees an imported module). Extensions must not import
-  `typescript`.
+  extension is imported again under another URL, with the modules it imports (Node never frees an imported module).
+  Extensions must not import `typescript`.
 - **Editor.** Keywords, hover, definition, completions, semantic tokens and layout come from the extension through the
   language server; no TextMate grammar is added for now (the static one stays, semantic tokens color the rest).
 - **Order.** (a) the registry and the open tables in `compiler`, `ssr-compiler` and the helpers of the editor, with the
@@ -425,10 +425,10 @@ all its stages.
   a failing load is logged and the project goes on without them. The bundle keeps the dynamic `import()` of the module
   of an extension (checked on `server.cjs` and on the server of the VS Code extension with a real ESM module). The server
   watches `package.json`, `package-lock.json`, `xaendar.json` and the modules of the extensions: a change drops the
-  loads and validates the open templates again; a module changed since it was loaded is warned once ("reload the
-  window"). The editor surfaces: the keywords of the extensions in the completions, and `editor.hover`,
-  `editor.definition` and `editor.semanticTokens` (new in `ExtensionEditor`), each wrapped so that a throwing one is
-  logged once and skipped. Left to (d) and (e): the `i18n` extension, the rules of writing an extension, the plugin and
+  loads and validates the open templates again; a changed module is loaded again with the ES modules it imports, or with a
+  warning where Node has no `registerHooks`. The editor surfaces: the keywords of the extensions in the completions, and
+  `editor.hover`, `editor.definition` and `editor.semanticTokens` (new in `ExtensionEditor`), each wrapped so that a
+  throwing one is logged once and skipped. Left to (d) and (e): the `i18n` extension, the rules of writing an extension, the plugin and
   the guide.
   **(d) done:** the `i18n` attribute is out of the compiler, which keeps no i18n rule, no `ElementNode.i18n` and no
   `public-api.ts` export of it: `i18n` is again an ordinary attribute, and the name an input may have, for whoever does

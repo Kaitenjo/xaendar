@@ -62,8 +62,8 @@ const loaded = new Map<string, { readonly fingerprint: string, readonly extensio
  * project gets the same object, so the caches keyed by the registry stay valid.
  *
  * N.B. Node never frees an ES module it has imported: a module changed is imported again under another URL, and the old one
- * stays in memory, with what it imports, which stays cached under its own URL. An extension changed (or the code it
- * imports) takes effect for good only in a new process.
+ * stays in memory. What it imports is imported again with it only in the language server (see {@link importExtensionModule}):
+ * a build takes the new code of those modules in a new process.
  *
  * @example
  * const { registry } = await loadCompilerExtensions(process.cwd(), { compilerExtensions: ['./tools/compiler-extension.js'] });

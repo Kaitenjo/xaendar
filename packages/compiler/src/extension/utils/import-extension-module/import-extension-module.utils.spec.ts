@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import Module, { type ResolveFnOutput, type ResolveHookContext } from 'node:module';
+import Module from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -69,30 +69,12 @@ describe('importExtensionModule()', () => {
     expect(calls).toEqual(['register', 'deregister', 'register', 'deregister']);
   });
 
-  it('gives the running compiler whatever the package of the extension reaches, and its own one when that cannot be found', async () => {
-    await importExtensionModule({ file: join(root, 'tools.mjs'), mtimeMs: 13 }, root);
-    const resolve = vi.mocked(Module.registerHooks).mock.calls[0][0].resolve!;
-    const context: ResolveHookContext = { conditions: ['import'], importAttributes: {}, parentURL: 'file:///work/shout/compiler.js' };
-    const own: ResolveFnOutput = { url: 'file:///work/shout/node_modules/found.js' };
-    const running: ResolveFnOutput = { url: 'file:///work/app/node_modules/@xaendar/compiler/extension.js' };
-    const both = vi.fn((_: string, { parentURL }: Partial<ResolveHookContext> = {}): ResolveFnOutput => parentURL === context.parentURL ? own : running);
+  it('imports again, once it can be, a module that failed and did not change since', async () => {
+    const file = join(root, 'installing.mjs');
+    writeFileSync(file, 'import { added } from "./dependency.mjs";\nexport const loaded = added;\n');
+    await expect(importExtensionModule({ file, mtimeMs: 1 }, root)).rejects.toThrow('dependency.mjs');
 
-    for (const specifier of ['@xaendar/compiler/extension', '@xaendar/compiler']) {
-      expect(resolve(specifier, context, both)).toBe(running);
-      expect(both).toHaveBeenLastCalledWith(specifier, { ...context, parentURL: expect.stringContaining('/import-extension-module.utils') });
-    }
-
-    for (const specifier of ['@acme/undeclared', '@xaendar/compiler-tools', 'magic-string']) {
-      expect(resolve(specifier, context, both)).toBe(own);
-    }
-
-    const ownOnly = (specifier: string, { parentURL }: Partial<ResolveHookContext> = {}): ResolveFnOutput => {
-      if (parentURL !== context.parentURL) {
-        throw new Error(`Cannot find package ${specifier}`);
-      }
-
-      return own;
-    };
-    expect(resolve('@xaendar/compiler/extension', context, ownOnly)).toBe(own);
+    writeFileSync(join(root, 'dependency.mjs'), 'export const added = 1;\n');
+    expect(await importExtensionModule({ file, mtimeMs: 1 }, root)).toHaveProperty('loaded', 1);
   });
 });

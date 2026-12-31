@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import Module from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  CompletionRequest, createProtocolConnection, DidOpenTextDocumentNotification, DocumentFormattingRequest, InitializedNotification, InitializeRequest,
-  LogMessageNotification, MessageType, PublishDiagnosticsNotification, StreamMessageReader, StreamMessageWriter, type Diagnostic
+  CompletionRequest, createProtocolConnection, DidChangeWatchedFilesNotification, DidOpenTextDocumentNotification, DocumentFormattingRequest, FileChangeType,
+  InitializedNotification, InitializeRequest, LogMessageNotification, MessageType, type Position, PublishDiagnosticsNotification, StreamMessageReader, StreamMessageWriter, type Diagnostic
 } from 'vscode-languageserver/node';
 
 /**
@@ -36,8 +37,33 @@ export class GreetingComponent extends CustomElement {
 const TEMPLATE = '<div>\n<p>{missingMember}</p>\n<p>{person}</p>\n</div>\n';
 
 /**
+ * The compiler extension of the project, which declares a block, and the module it imports its keyword from.
+ */
+const EXTENSION = 'extension.mjs';
+const EXTENSION_KEYWORD = 'keyword.mjs';
+
+/**
+ * Writes the compiler extension of the project.
+ *
+ * @param project - The folder of the project.
+ * @param keyword - The keyword of its block, which is also the name its two modules share.
+ */
+function writeExtension(project: string, keyword: string): void {
+  writeFileSync(join(project, EXTENSION_KEYWORD), `export const ${keyword} = '${keyword}';\n`);
+  writeFileSync(join(project, EXTENSION), [
+    `import { ${keyword} as keyword } from './${EXTENSION_KEYWORD}';`,
+    'const noop = () => undefined;',
+    'export default {',
+    '  name: \'block\', apiVersion: 1, lexer: { blocks: [{ keyword }] },',
+    '  typeCheck: { [keyword]: noop }, clientGenerator: { [keyword]: noop }, serverGenerator: { [keyword]: noop }',
+    '};',
+    ''
+  ].join('\n'));
+}
+
+/**
  * Opens a template in a language server and asks for what an editor does: the problems, the completions and the
- * formatting, each of which goes through code of its own.
+ * formatting, each of which goes through code of its own, and what a compiler extension adds, before and after an update.
  *
  * @param project - The folder of the project of the template.
  * @returns What the server answers wrongly, nothing when it works.
@@ -87,9 +113,7 @@ async function tryServer(project: string): Promise<string[]> {
     await connection.sendNotification(InitializedNotification.type, {});
     await connection.sendNotification(DidOpenTextDocumentNotification.type, { textDocument: { uri, languageId: 'html', version: 1, text: TEMPLATE } });
 
-    const completions = await connection.sendRequest(CompletionRequest.type, { textDocument: { uri }, position: { line: 2, character: 10 } });
-    const items = Array.isArray(completions) ? completions : completions?.items ?? [];
-    if (!items.some(({ label }) => label === 'personName')) {
+    if (!await completes(uri, { line: 2, character: 10 }, 'personName')) {
       problems.push('the completions leave out the members of the component');
     }
 
@@ -98,12 +122,49 @@ async function tryServer(project: string): Promise<string[]> {
       problems.push('the template is not formatted');
     }
 
+    await checkExtension(problems);
     if (problems.length) {
       return problems;
     }
 
     const messages = (await diagnosed).map(({ message }) => typeof message === 'string' ? message : message.value);
     return messages.some(message => message.includes('missingMember')) ? [] : [`the unknown member is not reported, but: ${messages.join(', ')}`];
+  }
+
+  /**
+   * Writes a block in another template, whose keywords the compiler extension gives, before and after its update.
+   *
+   * @param problems - Where to add what the server answers wrongly.
+   */
+  async function checkExtension(problems: string[]): Promise<void> {
+    const uri = pathToFileURL(join(project, 'block.xd.component.html')).href;
+    await connection.sendNotification(DidOpenTextDocumentNotification.type, { textDocument: { uri, languageId: 'html', version: 1, text: '@' } });
+    if (!await completes(uri, { line: 0, character: 1 }, '@shout')) {
+      problems.push('the completions leave out the block of the compiler extension');
+    }
+
+    // Before Node 22.15 the server keeps the old code of what an extension imports
+    if ((Module as Partial<typeof Module>).registerHooks) {
+      writeExtension(project, 'whisper');
+      await connection.sendNotification(DidChangeWatchedFilesNotification.type, { changes: [{ uri: pathToFileURL(join(project, EXTENSION)).href, type: FileChangeType.Changed }] });
+      if (!await completes(uri, { line: 0, character: 1 }, '@whisper')) {
+        problems.push('the new code of the compiler extension is not loaded');
+      }
+    }
+  }
+
+  /**
+   * Asks for the completions at a position of a template.
+   *
+   * @param uri - The template.
+   * @param position - The position.
+   * @param name - The completion expected.
+   * @returns Whether it is among them.
+   */
+  async function completes(uri: string, position: Position, name: string): Promise<boolean> {
+    const completions = await connection.sendRequest(CompletionRequest.type, { textDocument: { uri }, position });
+    const items = Array.isArray(completions) ? completions : completions?.items ?? [];
+    return items.some(({ label }) => label === name);
   }
 }
 
@@ -125,6 +186,8 @@ async function checkLanguageServer(): Promise<void> {
   writeFileSync(join(project, 'tsconfig.json'), '{ "compilerOptions": { "target": "esnext", "module": "esnext", "moduleResolution": "bundler", "strict": true }, "include": ["*.ts"] }');
   writeFileSync(join(project, 'greeting.xd.component.ts'), COMPONENT);
   writeFileSync(join(project, 'greeting.xd.component.html'), TEMPLATE);
+  writeFileSync(join(project, 'xaendar.json'), `{ "compilerExtensions": ["./${EXTENSION}"] }`);
+  writeExtension(project, 'shout');
   const problems = await tryServer(project).catch((error: Error) => [error.message]);
   rmSync(project, { recursive: true, force: true });
   if (problems.length) {

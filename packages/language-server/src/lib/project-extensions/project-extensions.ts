@@ -2,6 +2,7 @@ import { getOrInsertComputed } from '@xaendar/common';
 import { describeUnlistedExtensions, type ExtensionRegistry, loadCompilerExtensions, type LoadCompilerExtensionsOptions } from '@xaendar/compiler';
 import { findCompilerExtensionsProject, normalizeFileName } from '@xaendar/language-core';
 import { existsSync } from 'node:fs';
+import Module from 'node:module';
 import { basename, dirname, join, resolve } from 'node:path';
 import type { ProjectExtensionsHandlers } from '../types/project-extensions-handlers.type';
 import type { ProjectExtensionsState } from '../types/project-extensions-state.type';
@@ -19,8 +20,9 @@ import type { ProjectExtensionsState } from '../types/project-extensions-state.t
  * shown. The folder of that `xaendar.json` must be trusted too: it can be above the project, where others write (`/tmp`).
  * So must every folder above with a `node_modules`: Node takes from there the packages the project has not installed.
  *
- * Node never frees an ES module it imported: when the module of an extension changed, the new code is loaded under another
- * URL, but what it imports keeps its old code, so the user is told to reload the window.
+ * Node never frees an ES module it imported: when the module of an extension changed, its new code and the one of the
+ * modules it imports are loaded under other URLs (see `importExtensionModule`). Before Node 22.15, which some versions of
+ * VS Code run the server on, the modules it imports keep their old code, and the user is told.
  */
 export class ProjectExtensions {
   /**
@@ -120,9 +122,8 @@ export class ProjectExtensions {
         }
       }
 
-      if (changed.size) {
-        // The module is imported again under another URL, the modules it imports stay as they were
-        this._handlers.warn(`Xaendar: reload the window to load the new code of ${[...changed].join(', ')}: a module imported stays in memory, with the code it had`);
+      if (changed.size && !(Module as Partial<typeof Module>).registerHooks) {
+        this._handlers.warn(`Xaendar: the new code of ${[...changed].join(', ')} is loaded, but the modules it imports keep the old one: restart the language server if they changed`);
       }
 
       const notice = describeUnlistedExtensions(unlisted);

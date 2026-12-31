@@ -1597,13 +1597,13 @@ describe('XaendarLanguageServer and the compiler extensions of the projects', ()
   describe('what the projects tell the server', () => {
     const watchingClient = { workspaceFolders: null, capabilities: { workspace: { didChangeWatchedFiles: { dynamicRegistration: true, relativePatternSupport: true } } } } as never;
 
-    it('logs the extensions that cannot be loaded and the ones whose code changed', () => {
+    it('logs the extensions that cannot be loaded and the warnings of their load', () => {
       const { connection } = setup();
       projects.handlers.error(new Error('no extension'));
-      projects.handlers.warn('Xaendar: reload the window');
+      projects.handlers.warn('Xaendar: the new code of shout is loaded');
 
       expect(connection.console.error).toHaveBeenCalledWith(expect.stringMatching(/^Xaendar: Error: no extension/));
-      expect(connection.console.warn).toHaveBeenCalledWith('Xaendar: reload the window');
+      expect(connection.console.warn).toHaveBeenCalledWith('Xaendar: the new code of shout is loaded');
     });
 
     it('asks the client to watch the modules of the extensions once, by the folder holding them and their name', async () => {
