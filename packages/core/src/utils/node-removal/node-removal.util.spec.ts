@@ -75,6 +75,33 @@ describe('node move', () => {
     expect(moveBefore).not.toHaveBeenCalled();
   });
 
+  it('inserts a node an element holds into a shadow root itself, where moveBefore crashes Chromium, telling a move of the framework', () => {
+    const root = createParent().attachShadow({ mode: 'open' });
+    const other = createParent().attachShadow({ mode: 'open' });
+    const holder = root.appendChild(document.createElement('div'));
+    const child = holder.appendChild(document.createElement('input'));
+    const moveBefore = vi.fn();
+    const insertBefore = vi.fn((node: Node, reference: Node | null) => {
+      expect(isFrameworkMove()).toBe(true);
+      return Node.prototype.insertBefore.call(root, node, reference);
+    });
+    Object.assign(root, { moveBefore, insertBefore });
+    Object.assign(holder, { moveBefore });
+    Object.assign(other, { moveBefore });
+
+    _moveNode(root, child, holder);
+    expect(child.nextSibling).toBe(holder);
+    expect(insertBefore).toHaveBeenCalledOnce();
+    expect(moveBefore).not.toHaveBeenCalled();
+
+    // Within the shadow root, out of it and to another one it keeps the state of the node
+    _moveNode(root, child, null);
+    _moveNode(holder, child, null);
+    _moveNode(other, holder, null);
+    expect(moveBefore.mock.calls).toEqual([[child, null], [child, null], [holder, null]]);
+    expect(insertBefore).toHaveBeenCalledOnce();
+  });
+
   it('moves a node with insertBefore where the browser has no moveBefore', () => {
     const parent = createParent();
     const [first, last] = [parent.appendChild(document.createElement('p')), parent.appendChild(document.createElement('b'))];

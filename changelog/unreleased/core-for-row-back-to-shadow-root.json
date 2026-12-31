@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "In Chromium, a `@for` at the top of a template no longer crashes the tab when its list changes after code put the element of a row, which holds the focus, inside another element: the row goes back where the list wants it.",
+  "it": "In Chromium, un `@for` al primo livello di un template non fa più cadere la scheda quando la sua lista cambia dopo che del codice ha messo dentro un altro elemento l'elemento di una riga che tiene il focus: la riga torna dove la lista la vuole."
+}

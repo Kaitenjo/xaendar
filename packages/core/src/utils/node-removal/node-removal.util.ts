@@ -85,6 +85,9 @@ export function _removeChildren(parentNode: Element | ShadowRoot): void {
  * (an `<iframe>`, a picture-in-picture window), is inserted as any node is: `moveBefore` refuses it, and the components
  * entering the document resume.
  *
+ * N.B. Deliberate: from an element to a shadow root itself it is moved with `insertBefore` too, which loses what the browser
+ * keeps (the focus, a scroll, an open popover): Chromium crashes, with the whole tab, when `moveBefore` takes the focus there.
+ *
  * @param parentNode - The node the node is inserted into.
  * @param node - The node.
  * @param reference - The node to move it before, `null` to move it to the end.
@@ -97,10 +100,12 @@ export function _moveNode(parentNode: Node & ParentNode, node: Node, reference: 
     return;
   }
 
+  // The type of an element is lower than the one of a shadow root
+  const crashes = members.parentNode!.nodeType < parent.nodeType;
   const outer = moving;
   moving = true;
   try {
-    typeof parent.moveBefore === 'function' ? parent.moveBefore(node, reference) : parent.insertBefore(node, reference);
+    !crashes && typeof parent.moveBefore === 'function' ? parent.moveBefore(node, reference) : parent.insertBefore(node, reference);
   } finally {
     moving = outer;
   }
