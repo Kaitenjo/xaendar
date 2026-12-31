@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["router"],
+  "en": "A back or forward to a page whose guards or preloads answer at once is no longer lost in Chromium.",
+  "it": "Un indietro o avanti verso una pagina le cui guard o i cui preload rispondono subito non si perde più in Chromium."
+}
