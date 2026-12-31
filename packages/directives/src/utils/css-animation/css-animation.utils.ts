@@ -308,10 +308,12 @@ function collectAnimations(root: Node & Partial<DocumentOrShadowRoot>, running: 
  * the code started (`element.animate()`) are left out, and so are the ones ended already.
  *
  * @param animations - The animations of the element (`getAnimations`).
- * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
+ * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the ones that run, with their
+ *   names.
  */
 function readRunningTimes(animations: Animation[]): AnimationTimes {
   const names = new Set<string>();
+  const running = new Array<Animation>();
   let animates = false;
   let duration = 0;
   let end = 0;
@@ -329,13 +331,14 @@ function readRunningTimes(animations: Animation[]): AnimationTimes {
     const ends = Number(timing.delay) + run - Number(timing.localTime ?? 0);
     if (run > 0 && ends > 0) {
       names.add(name);
+      running.push(animations[i]);
       animates ||= name === animation.animationName;
       duration = Math.max(duration, run);
       end = Math.max(end, ends);
     }
   }
 
-  return { duration, end, names, animates };
+  return { duration, end, names, animations: running, animates };
 }
 
 /**

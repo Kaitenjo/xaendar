@@ -80,7 +80,7 @@ export class RowMotion implements _RowsObserver {
   }
 
   /**
-   * Forgets a row: the last one ends the observation of the node. A move running goes on while the row leaves.
+   * Forgets a row: the last one ends the observation of the node.
    *
    * @param element - The element of the row.
    */
@@ -88,6 +88,21 @@ export class RowMotion implements _RowsObserver {
     this._rows.delete(element);
     if (!this._rows.size) {
       _observeRows(this._parentNode, undefined);
+    }
+  }
+
+  /**
+   * Takes from a row about to leave the classes of a move still running: declared later in the stylesheet than the ones
+   * of its leave, their transition would win and end the leave at once. The browser goes on with the move, unless the
+   * leave declares transitions of its own.
+   *
+   * @param element - The element of the row.
+   */
+  public release(element: HTMLElement): void {
+    const row = this._rows.get(element)!;
+    if (isClasses(row.running)) {
+      element.classList.remove(...row.running);
+      row.running = undefined;
     }
   }
 

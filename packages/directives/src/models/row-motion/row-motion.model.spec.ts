@@ -139,6 +139,28 @@ describe('RowMotion', () => {
     expect([a.className, b.className]).toEqual(['', 'slide slow fade']);
   });
 
+  it('takes the classes of the move running from a row about to leave, whose end then changes nothing, never the animation of a function', async () => {
+    const cancel = vi.fn();
+    const { parent, rows: [a, b], motions, change } = setup(['slide slow', () => ({ cancel })]);
+    a.classList.add('card');
+
+    motions.get(a)!.release(a);
+    expect(a.className).toBe('card');
+
+    change();
+    parent.append(a);
+    await microtask();
+    expect(a.className).toBe('card slide slow');
+    motions.get(a)!.release(a);
+    motions.get(b)!.release(b);
+    expect(a.className).toBe('card');
+    expect(cancel).not.toHaveBeenCalled();
+
+    a.classList.add('slow');
+    vi.advanceTimersByTime(400);
+    expect(a.className).toBe('card slow');
+  });
+
   it('puts back the transition and the translation the style of the row declares', async () => {
     const { parent, rows: [a], change } = setup(['slide', 'slide']);
     a.style.transition = 'color 1s';

@@ -98,6 +98,20 @@ describe('AnimationDirective', () => {
     await leaving;
   });
 
+  it('has the row that moves give up the classes of its move before it leaves', () => {
+    const { directive, element } = apply({ leave: 'fade-out', move: 'slide' });
+    document.createElement('ul').append(element);
+    const release = vi.spyOn(RowMotion.prototype, 'release');
+    directive.onInit();
+    directive.afterRender();
+
+    void handlers.get(element)!(element);
+
+    expect(release).toHaveBeenCalledExactlyOnceWith(element);
+    expect(release).toHaveBeenCalledBefore(vi.mocked(leaveElement));
+    directive.onDestroy();
+  });
+
   it('registers no exit without an animation of leave as it starts', () => {
     const { directive, element } = apply({ enter: 'fade-in' });
 

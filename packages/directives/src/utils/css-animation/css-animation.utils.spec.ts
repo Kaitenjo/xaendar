@@ -84,7 +84,7 @@ describe('readAnimationTimes', () => {
     const style = vi.spyOn(window, 'getComputedStyle');
     const element = document.createElement('div');
     const timing = (activeDuration: number, duration: number, delay: number, localTime: number | null) => ({ effect: { getComputedTiming: () => ({ activeDuration, duration, delay, localTime }) } });
-    element.getAnimations = () => [
+    const animations = [
       { animationName: 'fadeOut', ...timing(1000, 1000, -600, null) },
       { transitionProperty: 'opacity', ...timing(2000, 2000, 0, 500) },
       { animationName: 'spin', ...timing(Infinity, 300, 0, 0) },
@@ -92,10 +92,11 @@ describe('readAnimationTimes', () => {
       { transitionProperty: 'width', ...timing(0, 0, 100, 0) },
       { ...timing(5000, 5000, 0, 0) }
     ] as unknown as Animation[];
+    element.getAnimations = () => animations;
 
-    expect(readAnimationTimes(element)).toEqual({ duration: 2000, end: 1500, names: new Set(['fadeOut', 'opacity', 'spin']), animates: true });
+    expect(readAnimationTimes(element)).toEqual({ duration: 2000, end: 1500, names: new Set(['fadeOut', 'opacity', 'spin']), animations: animations.slice(0, 3), animates: true });
     element.getAnimations = () => [];
-    expect(readAnimationTimes(element)).toEqual({ duration: 0, end: 0, names: new Set(), animates: false });
+    expect(readAnimationTimes(element)).toEqual({ duration: 0, end: 0, names: new Set(), animations: [], animates: false });
     expect(style).not.toHaveBeenCalled();
   });
 
@@ -172,7 +173,8 @@ describe('playClasses', () => {
     fragment.append(detached);
     const run = (target: Element | null, transitionProperty: string, pseudoElement: string | null = null) =>
       ({ transitionProperty, effect: { target, pseudoElement, getComputedTiming: () => ({ activeDuration: 200, duration: 200, delay: 0, localTime: 0 }) } });
-    const getAnimations = vi.fn(() => [run(twice, 'opacity'), run(twice, 'translate'), run(pseudo, 'opacity', '::before'), run(null, 'opacity')]);
+    const translation = Object.assign(run(twice, 'translate'), { playState: 'running' });
+    const getAnimations = vi.fn(() => [run(twice, 'opacity'), translation, run(pseudo, 'opacity', '::before'), run(null, 'opacity')]);
     Object.assign(root, { getAnimations });
     for (let i = 0; i < 16; i++) {
       playClasses(create(), ['fade']);
@@ -189,6 +191,7 @@ describe('playClasses', () => {
     expect(own).toHaveBeenCalledTimes(16);
     expect(left).toEqual(['pseudo', 'still', 'detached']);
 
+    translation.playState = 'idle';
     twice.dispatchEvent(Object.assign(new Event('transitioncancel'), { propertyName: 'translate' }));
     await Promise.resolve();
     expect(left).toEqual(['pseudo', 'still', 'detached', 'twice']);

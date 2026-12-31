@@ -21,7 +21,8 @@ const END_TOLERANCE = 16;
  * Waits for the CSS animations and transitions of an element to end: listens to their events on the element itself,
  * passing over the ones of its descendants, which bubble, and settles once the last one ends, one is cancelled, or
  * their time has passed with {@link END_MARGIN}. Only the cancel of an animation or a transition it waits for counts:
- * the class of an entry removed by a leave starting cancels the animation of the entry, not the one of the leave.
+ * the class of an entry removed by a leave starting cancels the animation of the entry, not the one of the leave, which
+ * may have the same name.
  */
 export class AnimationEnd {
   /**
@@ -37,6 +38,10 @@ export class AnimationEnd {
    * The names of the animations and the properties of the transitions waited for, whose cancel settles the wait.
    */
   private readonly _names: ReadonlySet<string>;
+  /**
+   * The animations and transitions waited for, when the browser lists them.
+   */
+  private readonly _animations: readonly Animation[] | undefined;
   /**
    * Settles the wait.
    */
@@ -59,6 +64,7 @@ export class AnimationEnd {
     this._element = element;
     this._endsAt = Date.now() + end;
     this._names = times.names;
+    this._animations = times.animations;
     this._resolve = resolve;
     for (let i = 0; i < END_EVENTS.length; i++) {
       element.addEventListener(END_EVENTS[i], this);
@@ -98,17 +104,24 @@ export class AnimationEnd {
   }
 
   /**
-   * Tells whether a cancelled animation or transition is one of the ones waited for.
+   * Tells whether a cancelled animation or transition is one of the ones waited for, not another one of the same name: a
+   * leave changing a property its entry, or a move, still changes cancels their transition and starts its own.
+   *
+   * N.B. Deliberate, to save time: the ones waited for tell whether they are cancelled. Do not ask the element which ones
+   * it runs (`getAnimations`) at each event: the browser looks for them among all the ones of the page, seconds for
+   * hundreds of rows leaving together while they enter.
    *
    * @param event - The `animationcancel` or the `transitioncancel`.
    * @returns `true` when the wait counts it.
    */
   private _waitsFor(event: Event): boolean {
-    if (event.type === 'animationcancel') {
-      return this._names.has((event as AnimationEvent).animationName);
+    const { animationName, propertyName } = event as Partial<AnimationEvent & TransitionEvent>;
+    const name = animationName ?? propertyName!;
+    if (!this._names.has(name)) {
+      return propertyName !== undefined && this._names.has('all');
     }
 
-    return this._names.has((event as TransitionEvent).propertyName) || this._names.has('all');
+    return !this._animations || this._animations.some(({ playState }) => playState === 'idle');
   }
 
   /**

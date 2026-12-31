@@ -89,6 +89,21 @@ describe('AnimationEnd', () => {
     expect(transition).toHaveBeenCalledOnce();
   });
 
+  it('waits on at the cancel of an animation or a transition one of the same name it waits for replaced, until that one is cancelled', () => {
+    const element = document.createElement('div');
+    const resolve = vi.fn();
+    const animations = [{ playState: 'running' }, { playState: 'running' }];
+    new AnimationEnd(element, { ...times(300, 'fade', 'opacity'), animations: animations as Animation[] }, resolve);
+
+    dispatch(element, 'transitioncancel', 0, 'opacity');
+    dispatch(element, 'animationcancel', 0, 'fade');
+    expect(resolve).not.toHaveBeenCalled();
+
+    animations[1].playState = 'idle';
+    dispatch(element, 'transitioncancel', 0, 'opacity');
+    expect(resolve).toHaveBeenCalledOnce();
+  });
+
   it('settles once the time of the animations has passed with the margin, without their events', () => {
     const element = document.createElement('div');
     const resolve = vi.fn();

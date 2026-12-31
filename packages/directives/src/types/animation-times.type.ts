@@ -17,6 +17,11 @@ export type AnimationTimes = {
    */
   readonly names: ReadonlySet<string>;
   /**
+   * The animations and transitions that run, as the browser lists them: `undefined` when only the computed style tells
+   * them, in the DOM of the tests.
+   */
+  readonly animations?: readonly Animation[];
+  /**
    * Whether one of them is an animation, not a transition.
    */
   readonly animates: boolean;
