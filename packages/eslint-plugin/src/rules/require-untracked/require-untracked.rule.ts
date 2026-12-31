@@ -2,7 +2,7 @@ import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { getParserServices } from '@typescript-eslint/utils/eslint-utils';
 import type { RuleServices } from '../../types/rule-services.type';
 import { createRule } from '../../utils/create-rule/create-rule.utils';
-import { getHtmlValue } from '../../utils/html-values/html-values.utils';
+import { getHtmlValues } from '../../utils/html-values/html-values.utils';
 import { getPropertyName } from '../../utils/signal-types/signal-types.utils';
 import { visitTrackedCode } from '../../utils/tracked-code/tracked-code.utils';
 
@@ -47,9 +47,9 @@ export const requireUntracked = createRule({
  * @returns `'dispatch'` for the listeners of an event, `'create'` for the code of an element, `undefined` for none.
  */
 function getProblem(node: TSESTree.Node, services: RuleServices): 'dispatch' | 'create' | undefined {
-  const html = getHtmlValue(node);
-  if (html) {
-    return CUSTOM_ELEMENT.test(services.sourceCode.getText(html)) ? 'create' : undefined;
+  const html = getHtmlValues(node, services);
+  if (html.length) {
+    return html.some(text => CUSTOM_ELEMENT.test(services.sourceCode.getText(text))) ? 'create' : undefined;
   }
 
   if (node.type !== AST_NODE_TYPES.CallExpression || node.callee.type !== AST_NODE_TYPES.MemberExpression) {

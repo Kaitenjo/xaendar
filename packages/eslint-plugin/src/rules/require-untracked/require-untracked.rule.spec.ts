@@ -14,6 +14,7 @@ describe('require-untracked', () => {
     ['effect(() => { body.dispatchEvent(new Event(\'x\')); });', ['body.dispatchEvent(new Event(\'x\'))']],
     ['effect(() => { body.append(document.createElement(\'x-row\')); });', ['document.createElement(\'x-row\')']],
     ['effect(() => { body.innerHTML = \'<x-row></x-row>\'; });', ['body.innerHTML = \'<x-row></x-row>\'']],
+    ['effect(() => { document.write(\'<b>\', \'<x-row></x-row>\'); });', ['document.write(\'<b>\', \'<x-row></x-row>\')']],
     ['effect(async () => { body.dispatchEvent(new Event(\'x\')); await 1; });', ['body.dispatchEvent(new Event(\'x\'))']],
     ['effect(async () => { if (body.hidden) { await 1; } body.dispatchEvent(new Event(\'x\')); });', ['body.dispatchEvent(new Event(\'x\'))']],
     ['effect(async () => { if (body.hidden) { await 1; } [1].forEach(() => body.dispatchEvent(new Event(\'x\'))); });', ['body.dispatchEvent(new Event(\'x\'))']],

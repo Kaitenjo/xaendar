@@ -3,7 +3,7 @@ import { findVariable } from '@typescript-eslint/utils/ast-utils';
 import { getParserServices } from '@typescript-eslint/utils/eslint-utils';
 import type { RuleServices } from '../../types/rule-services.type';
 import { createRule } from '../../utils/create-rule/create-rule.utils';
-import { getHtmlValue } from '../../utils/html-values/html-values.utils';
+import { getHtmlValues } from '../../utils/html-values/html-values.utils';
 import { getXaendarImport } from '../../utils/reactive-functions/reactive-functions.utils';
 import { getConstituents, unwrap } from '../../utils/signal-types/signal-types.utils';
 
@@ -57,15 +57,17 @@ export const noUnsafeHtml = createRule({
     const constants: Map<TSESTree.Node, boolean> = new Map();
 
     /**
-     * Checks the HTML a node writes.
+     * Checks each text a node writes as HTML.
      *
      * @param node - The node.
      */
     const check = (node: TSESTree.AssignmentExpression | TSESTree.CallExpression): void => {
       const trusted = node.type === AST_NODE_TYPES.CallExpression && getXaendarImport(node.callee, services) === 'trustHtml';
-      const value = trusted ? node.arguments[0] : getHtmlValue(node);
-      if (value && !isSafe(value, services, constants)) {
-        context.report({ node: value, messageId: trusted ? 'trust' : 'html' });
+      const values = trusted ? node.arguments.slice(0, 1) : getHtmlValues(node, services);
+      for (let i = 0; i < values.length; i++) {
+        if (!isSafe(values[i], services, constants)) {
+          context.report({ node: values[i], messageId: trusted ? 'trust' : 'html' });
+        }
       }
     };
 
