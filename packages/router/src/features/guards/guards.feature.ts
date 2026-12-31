@@ -119,10 +119,16 @@ export function guarded(Base: typeof Router): typeof Router {
      */
     private readonly _hide = ({ persisted }: PageTransitionEvent): void => {
       if (persisted && this._letIn()) {
-        const { style } = document.documentElement;
-        style.setProperty('visibility', 'hidden', 'important');
+        const root = document.documentElement;
+        root.style.setProperty('visibility', 'hidden', 'important');
         // for what the page makes visible itself, a menu open: never `display`, which would lose the scroll
-        style.setProperty('opacity', '0', 'important');
+        root.style.setProperty('opacity', '0', 'important');
+        // a modal dialog escapes both, visible by itself and painted over the root: only what is opened after it covers it
+        const cover = document.createElement('div');
+        cover.popover = 'manual';
+        cover.style.cssText = 'all:initial;color-scheme:inherit;position:fixed;inset:0;background:Canvas';
+        root.append(cover);
+        cover.showPopover();
       }
     };
 

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { withGuards } from '../../features/guards/guards.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { FakeNavigation } from '../../testing';
@@ -1291,7 +1291,19 @@ describe('Router guards', () => {
       { path: 'edit', component: UserPage, canDeactivate: [() => true] }
     ];
 
-    afterEach(() => document.documentElement.removeAttribute('style'));
+    // happy-dom has no popover
+    const showPopover = vi.fn<(this: HTMLElement) => void>();
+
+    beforeEach(() => {
+      HTMLElement.prototype.showPopover = showPopover;
+    });
+
+    afterEach(() => {
+      showPopover.mockReset();
+      Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
+      document.documentElement.removeAttribute('style');
+      document.querySelectorAll('[popover]').forEach(cover => cover.remove());
+    });
 
     it('hides a page a guard let in when the document is left, and loads it again when it is shown again', async () => {
       const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
@@ -1317,6 +1329,24 @@ describe('Router guards', () => {
         // the document did not leave: the router follows the navigations again
         await navigation.reload().finished;
       }
+    });
+
+    it('covers the modal dialog of a page a guard let in, which no style of the root hides', async () => {
+      const router = await start(routes, '/admin');
+      cached('pagehide', false);
+      expect(showPopover).not.toHaveBeenCalled();
+
+      cached('pagehide');
+      const [cover] = showPopover.mock.contexts as HTMLElement[];
+      expect(showPopover).toHaveBeenCalledOnce();
+      expect(cover.parentNode).toBe(document.documentElement);
+      expect(cover.popover).toBe('manual');
+      expect(cover.style.cssText).toContain('position: fixed; inset: 0');
+
+      showPopover.mockClear();
+      await router.navigate('/');
+      cached('pagehide');
+      expect(showPopover).not.toHaveBeenCalled();
     });
 
     it('loads again a document left while its first page was guarded, which shows nothing', async () => {
