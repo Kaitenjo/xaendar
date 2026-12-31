@@ -6,5 +6,5 @@
     "ssr-compiler"
   ],
   "en": "A `@render` calling an expression, as `@render content()()`, keeps its place when the template it gives changes, or arrives after `null`: the new content is rendered there, instead of after everything following the `@render`, as the footer of a dialog, or, in a row of a `@for`, before the row that followed it at first.",
-  "it": "Un `@render` che chiama un'espressione, come `@render content()()`, mantiene il suo posto quando il template che riceve cambia, o arriva dopo `null`: il nuovo contenuto viene renderizzato lì, invece che dopo tutto ciò che segue il `@render`, come il piè di pagina di una finestra, o, in una riga di un `@for`, prima della riga che la seguiva all'inizio."
+  "it": "Un `@render` che chiama un'espressione, come `@render content()()`, mantiene il suo posto quando il template che riceve cambia, o arriva dopo `null`: il nuovo contenuto viene renderizzato lì, invece che dopo tutto ciò che segue il `@render`, come il piè di pagina di una finestra di dialogo, o, in una riga di un `@for`, prima della riga che la seguiva all'inizio."
 }

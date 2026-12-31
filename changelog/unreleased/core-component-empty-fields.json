@@ -2,5 +2,5 @@
   "type": "fix",
   "packages": ["core"],
   "en": "Less memory for every component: one without queries and host directives no longer holds three empty fields, 17 bytes less each.",
-  "it": "Meno memoria per ogni componente: chi non ha query né direttive host non tiene più tre campi vuoti, 17 byte in meno ciascuno."
+  "it": "Meno memoria per ogni componente: chi non ha query né host directive non tiene più tre campi vuoti, 17 byte in meno ciascuno."
 }

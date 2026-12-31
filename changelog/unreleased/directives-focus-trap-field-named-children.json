@@ -5,5 +5,5 @@
     "internals"
   ],
   "en": "`@@focusTrap` around a `<form>` with a field whose `name` or `id` is `children` now focuses its first field and goes round its fields: Tab and Shift+Tab did nothing there, and the form could not be filled with the keyboard.",
-  "it": "`@@focusTrap` attorno a un `<form>` con un campo che ha `children` come `name` o `id` ora mette il focus sul primo campo e fa il giro dei campi: lì Tab e Shift+Tab non facevano nulla, e il modulo non si poteva compilare da tastiera."
+  "it": "`@@focusTrap` attorno a un `<form>` con un campo che ha `children` come `name` o `id` ora mette il focus sul primo campo e fa il giro dei campi: lì Tab e Shift+Tab non facevano nulla, e il form non si poteva compilare da tastiera."
 }
