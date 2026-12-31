@@ -924,8 +924,11 @@ export async function toolsAttacks({ seed, rounds }) {
     },
 
     'Attacking the dev server from another site': async () => {
-      const outside = join(await mkdtemp(join(tmpdir(), 'attack-')), 'outside.html');
-      await writeFile(outside, `<p>${SECRET}</p>\n`);
+      // Files the module of a template and the one of a stylesheet would give back
+      const folder = await mkdtemp(join(tmpdir(), 'attack-'));
+      const outside = { template: join(folder, 'outside.txt'), style: join(folder, 'outside.css') };
+      await writeFile(outside.template, `<p>${SECRET}</p>\n`);
+      await writeFile(outside.style, `p { content: "${SECRET}" }\n`);
       const port = await findPort();
       const program = await start([CLI, 'start'], { env: { PORT: String(port) }, ready: /localhost:\d+/ });
       try {
@@ -957,15 +960,29 @@ export async function toolsAttacks({ seed, rounds }) {
           }
         }
 
-        const files = [outside, join(TARGET, '.env')].map(path => path.replaceAll('\\', '/').replace(/^(?=[^/])/, '/'));
+        const toUrlPath = path => path.replaceAll('\\', '/').replace(/^(?=[^/])/, '/');
+        const templateModule = path => `/@id/__x00__virtual:xaendar-template:${path}?signals=&lang.js`;
+        const styleModule = path => `/@id/__x00__virtual:xaendar-style?path=${path}&lang.js`;
+        // What the browser sends for the script of a page: without it the module of a template is answered with the application
+        const asScript = { 'sec-fetch-dest': 'script' };
+        // The server gives the template and the stylesheet of a component of the project, once it gave the component
+        const component = toUrlPath(join(TARGET, 'src/pages/directives-page'));
+        await request(port, '/pages/directives-page.xd.component.ts');
+        for (const [path, code] of [[templateModule(`${component}.xd.component.html`), 'function render('], [styleModule(`${component}.css`), 'replaceSync(']]) {
+          const { status, body } = await request(port, path, { headers: asScript });
+          expect(status === 200 && body.includes(code), `${path} is answered ${status}: the attack checks nothing\n${body.slice(0, 300)}`);
+        }
+
+        const files = [...Object.values(outside), join(TARGET, '.env')].map(toUrlPath);
         const reads = files.flatMap(path => [
-          `/@fs${path}`, `/@fs${path}?raw`, `/@fs${path}?import&raw`, `/@fs${path}?url&inline`, `/@id${path}?raw`, `/@id/__x00__virtual:xaendar-template:${path}?signals=&lang.js`,
-          `/@id/__x00__virtual:xaendar-style?path=${path}&lang.js`, `/@id/__x00__virtual:xaendar-style?path=${encodeURIComponent(path)}&lang.js`
+          `/@fs${path}`, `/@fs${path}?raw`, `/@fs${path}?import&raw`, `/@fs${path}?url&inline`, `/@id${path}?raw`, templateModule(path), styleModule(path), styleModule(encodeURIComponent(path))
         ]);
         for (const path of [...reads, '/.env', '/../.env', '/..%2f.env', '/%2e%2e/.env', '/@fs/etc/passwd']) {
-          const { body } = await request(port, path);
-          if (body.includes(SECRET) || body.includes('root:x:0')) {
-            broken.push([path, 'read']);
+          for (const headers of [{}, asScript]) {
+            const { body } = await request(port, path, { headers });
+            if (body.includes(SECRET) || body.includes('root:x:0')) {
+              broken.push([path, headers, 'read']);
+            }
           }
         }
 
@@ -973,7 +990,7 @@ export async function toolsAttacks({ seed, rounds }) {
         return `${paths.length} pages from another host and another origin, 2 WebSockets, ${reads.length + 5} files`;
       } finally {
         program.stop();
-        await rm(join(outside, '..'), { recursive: true, force: true });
+        await rm(folder, { recursive: true, force: true });
       }
     },
 
