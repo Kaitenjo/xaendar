@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, isKeyboardScroller, type FocusableElement } from '@xaendar/internals';
+import { collectTabbables, deepActiveElement, isKeyboardScroller, type FocusableElement } from '@xaendar/internals/dom';
 import { focusInitial, takesFocus } from '../../utils/initial-focus/initial-focus.utils';
 
 /**

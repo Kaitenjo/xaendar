@@ -1,5 +1,5 @@
 import { focus, tab, whenStable } from '@xaendar/core/testing';
-import { collectTabbables } from '@xaendar/internals';
+import { collectTabbables } from '@xaendar/internals/dom';
 import { FocusTrapDirective } from '../directives/focus-trap/focus-trap.directive';
 import { focusedElement, holdsFocus, requireDirective } from './harness.utils';
 

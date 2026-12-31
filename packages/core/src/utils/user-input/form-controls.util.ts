@@ -1,4 +1,4 @@
-import { isDisabledByFieldset } from '@xaendar/internals';
+import { isDisabledByFieldset } from '@xaendar/internals/dom';
 
 /**
  * Selects the options of a `<select>` as the user does: the options of the values given become selected, the others

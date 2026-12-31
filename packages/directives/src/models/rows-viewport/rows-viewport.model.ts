@@ -1,4 +1,4 @@
-import { readActiveElement } from '@xaendar/internals';
+import { readActiveElement } from '@xaendar/internals/dom';
 import type { RowScrollOptions } from '../../types/row-scroll-options.type';
 import type { RowScroller } from '../../types/row-scroller.type';
 import { adoptSpacerSheet } from '../../utils/rows-spacer/rows-spacer.utils';

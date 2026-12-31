@@ -1,4 +1,4 @@
-import { isDisabled, isHiddenOrInert, isShown, readActiveElement } from '@xaendar/internals';
+import { isDisabled, isHiddenOrInert, isShown, readActiveElement } from '@xaendar/internals/dom';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 
 /**

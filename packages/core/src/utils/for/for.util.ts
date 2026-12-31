@@ -1,4 +1,4 @@
-import { readActiveElement } from '@xaendar/internals';
+import { readActiveElement } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';

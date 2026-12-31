@@ -23,6 +23,9 @@
       "@xaendar/internals": [
         "../../../../packages/internals/src/public-api"
       ],
+      "@xaendar/internals/dom": [
+        "../../../../packages/internals/src/dom/index"
+      ],
       "@xaendar/core": [
         "../../../../packages/core/src/public-api"
       ],

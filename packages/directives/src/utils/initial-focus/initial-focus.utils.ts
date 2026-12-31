@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, type FocusableElement } from '@xaendar/internals';
+import { collectTabbables, deepActiveElement, type FocusableElement } from '@xaendar/internals/dom';
 
 /**
  * Focuses the element of a container which gets the focus first: the first one with `autofocus` the browser can focus,

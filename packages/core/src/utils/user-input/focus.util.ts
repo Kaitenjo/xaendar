@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, isFocusable, isHiddenOrInert } from '@xaendar/internals';
+import { collectTabbables, deepActiveElement, isFocusable, isHiddenOrInert } from '@xaendar/internals/dom';
 import { INTERNAL_SHADOW_ROOT } from '../../costants';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 

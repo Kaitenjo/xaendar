@@ -134,6 +134,17 @@ injector.unknown;
     project, env
   );
 
+  // As the tsconfig.json of a project for its vite.config.ts: the declarations it reaches name no type of the DOM
+  writeFileSync(join(project, 'vite.config.ts'), `import { xaendarPlugin } from '@xaendar/build-tools';
+import { defineConfig } from 'vite';
+export default defineConfig({ plugins: [xaendarPlugin()] });
+`);
+  const node = await run(
+    'Type-check a vite.config.ts with the types of Node alone, without skipLibCheck',
+    'npx --no-install tsc --noEmit --strict --target esnext --module esnext --moduleResolution bundler --lib esnext --types node --skipLibCheck false --pretty false vite.config.ts',
+    project, env
+  );
+
   // The packages of the others stay out: only the imports of the ones of Xaendar must resolve. npm installs side by side
   // what a package depends on and what it does not, so each import must be of a package its package.json names too
   const declared = packages.map(({ packageJson: { name, dependencies, peerDependencies } }) => [name, [name, ...Object.keys({ ...dependencies, ...peerDependencies })]]);
@@ -167,7 +178,7 @@ if (problems.size) {
 }
 `);
   const bundled = await run('Bundle each entry, its imports resolved and named by the package.json of its package', 'node bundle.mjs', project, env);
-  return !missing.length && typed && disposable && bundled;
+  return !missing.length && typed && disposable && node && bundled;
 }
 
 /**

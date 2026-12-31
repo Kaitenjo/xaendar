@@ -1,4 +1,4 @@
-import { inlineStyleOf } from '@xaendar/internals';
+import { inlineStyleOf } from '@xaendar/internals/dom';
 import { _SERVER_STYLE_ATTRIBUTE } from '../../costants';
 
 /**

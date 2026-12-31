@@ -21,6 +21,7 @@
       "@xaendar/common": ["./packages/common/src/public-api"],
       "@xaendar/common/node": ["./packages/common/src/node/index"],
       "@xaendar/internals": ["./packages/internals/src/public-api"],
+      "@xaendar/internals/dom": ["./packages/internals/src/dom/index"],
       "@xaendar/core": ["./packages/core/src/public-api"],
       "@xaendar/core/apply-decorators": ["./packages/core/src/apply-decorators/index"],
       "@xaendar/core/devtools": ["./packages/core/src/devtools/index"],

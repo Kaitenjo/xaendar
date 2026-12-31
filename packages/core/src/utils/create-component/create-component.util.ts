@@ -1,5 +1,5 @@
 import { keys } from '@xaendar/common';
-import { looksUpThrough, lookUpFrom } from '@xaendar/internals';
+import { looksUpThrough, lookUpFrom } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
 import { CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, IS_SUSPENDED } from '../../costants';

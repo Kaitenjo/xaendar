@@ -1,5 +1,6 @@
 import { _observeRows, _rowsObserver, type _RowsObserver } from '@xaendar/core';
-import { inlineStyleOf, splitClasses } from '@xaendar/internals';
+import { splitClasses } from '@xaendar/internals';
+import { inlineStyleOf } from '@xaendar/internals/dom';
 import type { MoveSource } from '../../types/move-source.type';
 import type { MovingRow } from '../../types/moving-row.type';
 import { readAnimationTimes, removeClasses } from '../../utils/css-animation/css-animation.utils';

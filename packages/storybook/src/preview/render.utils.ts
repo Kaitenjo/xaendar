@@ -1,5 +1,5 @@
 import { _moveNode, createComponent, type CustomElement } from '@xaendar/core';
-import { deepActiveElement } from '@xaendar/internals';
+import { deepActiveElement } from '@xaendar/internals/dom';
 import { computed, signal, type Signal } from '@xaendar/reactivity';
 import type { Constructor } from '@xaendar/types';
 import { action } from 'storybook/actions';

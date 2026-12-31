@@ -1,4 +1,4 @@
-import { collectTabbables } from '@xaendar/internals';
+import { collectTabbables } from '@xaendar/internals/dom';
 import type { PressOptions } from '../../types/user-input/press-options.type';
 import type { TabOptions } from '../../types/user-input/tab-options.type';
 import { activeElement, warnWithoutDocumentFocus } from './focus.util';

@@ -4,7 +4,8 @@
     "skipLibCheck": true,
     "paths": {
       "@xaendar/*": ["../../dist/@xaendar/*"],
-      "@xaendar/core/testing": ["../../dist/@xaendar/core/dist/testing.d.ts"]
+      "@xaendar/core/testing": ["../../dist/@xaendar/core/dist/testing.d.ts"],
+      "@xaendar/internals/dom": ["../../dist/@xaendar/internals/dist/dom.d.ts"]
     }
   },
   "include": ["src/**/*.ts"],

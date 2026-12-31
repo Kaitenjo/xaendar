@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deepActiveElement } from '@xaendar/internals';
+import { deepActiveElement } from '@xaendar/internals/dom';
 import { focusInitial, takesFocus } from './initial-focus.utils';
 
 /**

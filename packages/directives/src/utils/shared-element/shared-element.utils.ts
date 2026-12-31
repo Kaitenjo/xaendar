@@ -1,4 +1,4 @@
-import { inlineStyleOf } from '@xaendar/internals';
+import { inlineStyleOf } from '@xaendar/internals/dom';
 
 /**
  * The part of the elements `@@sharedElement` names, which the stylesheet of the document selects through the shadow

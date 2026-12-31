@@ -1,4 +1,4 @@
 import { defineConfig } from 'vite';
 import getViteConfig from '../../vite-config.js';
 
-export default defineConfig(getViteConfig('@xaendar/internals', import.meta.dirname));
+export default defineConfig(getViteConfig('@xaendar/internals', import.meta.dirname, { secondaryEntryPoints: { dom: 'src/dom/index.ts' } }));

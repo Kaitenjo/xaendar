@@ -1,5 +1,5 @@
 import { _DEV_MODE, _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
-import { lookUpFrom } from '@xaendar/internals';
+import { lookUpFrom } from '@xaendar/internals/dom';
 import type { OpenPortal } from '../../types/open-portal.type';
 
 /**

@@ -1,5 +1,5 @@
 import { createComponent, type CreateComponentOptions, type CustomDirective, type CustomElement } from '@xaendar/core';
-import { lookUpFrom } from '@xaendar/internals';
+import { lookUpFrom } from '@xaendar/internals/dom';
 import type { Constructor } from '@xaendar/types';
 import { DialogContentDirective } from '../../directives/dialog-content/dialog-content.directive';
 import { AnimationEnd } from '../../models/animation-end/animation-end.model';

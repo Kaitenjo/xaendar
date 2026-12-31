@@ -1,4 +1,5 @@
-import { inlineStyleOf, stylePriority, styleValue } from '@xaendar/internals';
+import { stylePriority, styleValue } from '@xaendar/internals';
+import { inlineStyleOf } from '@xaendar/internals/dom';
 import type { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { ElementSources } from '../../types/element-sources.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
