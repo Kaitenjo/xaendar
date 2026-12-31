@@ -49,25 +49,28 @@ describe('checkTarget()', () => {
   }, TIMEOUT);
 
   it('says it in a sentence on the string written, with the route meant when one is really close', async () => {
-    const messagesOf = async (target: string) => {
-      const { diagnostics, source } = await checkTargets(`<a @@routerLink(to="${target}")>x</a>`, ROUTES, MEMBERS);
-      return diagnostics.map(({ message, span, severity, extension }) => {
-        expect({ severity, extension }).toEqual({ severity: 'error', extension: '@xaendar/router' });
-        return [source.slice(span!.start, span!.end), message];
-      });
-    };
+    // One program for them all, a target a line: checking a project takes seconds
+    const expected: Array<[target: string, messages: Array<[written: string, message: string]>]> = [
+      ['/usres/42', [['/usres/42', 'No route matches "/usres/42". Did you mean "/users/:id"?']]],
+      ['/users/42/eidt?a=1', [['/users/42/eidt?a=1', 'No route matches "/users/42/eidt?a=1". Did you mean "/users/:id/edit"?']]],
+      ['/Users', [['/Users', 'No route matches "/Users". Did you mean "/users"?']]],
+      ['/été', [['/été', 'No route matches "/été". Did you mean "/%C3%A9t%C3%A9"?']]],
+      ['/dosc/intro', [['/dosc/intro', 'No route matches "/dosc/intro". Did you mean "/docs/**"?']]],
+      ['/nope', [['/nope', 'No route matches "/nope".']]],
+      ['/poeple/1', [['/poeple/1', 'No route matches "/poeple/1".']]],
+      ['{ on ? \'/x\' : \'/usrs\' }', [['\'/x\'', 'No route matches "/x".'], ['\'/usrs\'', 'No route matches "/usrs". Did you mean "/users"?']]],
+      ['{ `/usrs/${ id }` }', [['`/usrs/${ id }`', 'No route matches "/usrs/${number}". Did you mean "/users/:id"?']]],
+      ['{ `/users/${id}/${id}` }', [['`/users/${id}/${id}`', 'No route matches "/users/${number}/${number}".']]],
+      ['{ either }', [['either', 'No route matches "/nope".']]]
+    ];
+    const { diagnostics, source } = await checkTargets(expected.map(([target]) => `<a @@routerLink(to="${target}")>x</a>`).join('\n'), ROUTES, MEMBERS);
+    const messages = expected.map(([target]): (typeof expected)[number] => [target, []]);
+    for (const { message, span, severity, extension } of diagnostics) {
+      expect({ severity, extension }).toEqual({ severity: 'error', extension: '@xaendar/router' });
+      messages[source.slice(0, span!.start).split('\n').length - 2][1].push([source.slice(span!.start, span!.end), message]);
+    }
 
-    expect(await messagesOf('/usres/42')).toEqual([['/usres/42', 'No route matches "/usres/42". Did you mean "/users/:id"?']]);
-    expect(await messagesOf('/users/42/eidt?a=1')).toEqual([['/users/42/eidt?a=1', 'No route matches "/users/42/eidt?a=1". Did you mean "/users/:id/edit"?']]);
-    expect(await messagesOf('/Users')).toEqual([['/Users', 'No route matches "/Users". Did you mean "/users"?']]);
-    expect(await messagesOf('/été')).toEqual([['/été', 'No route matches "/été". Did you mean "/%C3%A9t%C3%A9"?']]);
-    expect(await messagesOf('/dosc/intro')).toEqual([['/dosc/intro', 'No route matches "/dosc/intro". Did you mean "/docs/**"?']]);
-    expect(await messagesOf('/nope')).toEqual([['/nope', 'No route matches "/nope".']]);
-    expect(await messagesOf('/poeple/1')).toEqual([['/poeple/1', 'No route matches "/poeple/1".']]);
-    expect(await messagesOf('{ on ? \'/x\' : \'/usrs\' }')).toEqual([['\'/x\'', 'No route matches "/x".'], ['\'/usrs\'', 'No route matches "/usrs". Did you mean "/users"?']]);
-    expect(await messagesOf('{ `/usrs/${ id }` }')).toEqual([['`/usrs/${ id }`', 'No route matches "/usrs/${number}". Did you mean "/users/:id"?']]);
-    expect(await messagesOf('{ `/users/${id}/${id}` }')).toEqual([['`/users/${id}/${id}`', 'No route matches "/users/${number}/${number}".']]);
-    expect(await messagesOf('{ either }')).toEqual([['either', 'No route matches "/nope".']]);
+    expect(messages).toEqual(expected);
   }, TIMEOUT);
 
   it('says nothing of the other arguments, nor without a table the types check', async () => {
