@@ -3002,6 +3002,35 @@ describe('@for over iterables, with @empty', () => {
   });
 });
 
+describe('static attributes', () => {
+  it('leaves the classes and the parts another script added before the hydration, adding the ones the element lacks', async () => {
+    const page = await register('page', class extends CustomElement { }, () => '<p class="card  wide" part="text" title="a">kept</p><p class="card wide" part="text" title="a">lacking</p><p class="card" title="a">without</p>');
+    const host = load(await renderToString(page.Server));
+    const [kept, lacking, without] = host.shadowRoot!.querySelectorAll('p');
+    kept.className = ' dark\n card wide';
+    kept.setAttribute('part', 'text themed');
+    lacking.className = 'dark card';
+    lacking.setAttribute('part', 'themed');
+    lacking.title = 'b';
+    without.removeAttribute('class');
+    const report = observeHydration(host);
+    page.define();
+    await flush();
+
+    expect([kept, lacking, without].map(element => [element.className, element.getAttribute('part'), element.title])).toEqual([
+      [' dark\n card wide', 'text themed', 'a'],
+      ['dark card wide', 'themed text', 'a'],
+      ['card', null, 'a']
+    ]);
+    expect(report().mismatches).toEqual([
+      expect.objectContaining({ kind: 'attribute', name: 'class', server: 'dark card', browser: 'dark card wide' }),
+      expect.objectContaining({ kind: 'attribute', name: 'part', server: 'themed', browser: 'themed text' }),
+      expect.objectContaining({ kind: 'attribute', name: 'title', server: 'b', browser: 'a' }),
+      expect.objectContaining({ kind: 'attribute', name: 'class', server: null, browser: 'card' })
+    ]);
+  });
+});
+
 describe('style bindings', () => {
   it('writes the style properties on the server, with their unit and the custom properties, and adopts them in the browser without writing them again', async () => {
     /**

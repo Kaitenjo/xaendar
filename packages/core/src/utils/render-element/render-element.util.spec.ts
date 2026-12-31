@@ -713,7 +713,7 @@ describe('the render functions the compiler chooses', () => {
     const write = vi.spyOn(button, 'setAttribute');
     _renderPlainElement(server, _scope(null, EMPTY_LAYOUT, new ClaimNodes('x-host')), null, { tagName: 'button', statics: ['type', 'button', 'class', 'new'] });
     expect(server.firstChild).toBe(button);
-    expect(write.mock.calls).toEqual([['class', 'new']]);
+    expect(write.mock.calls).toEqual([['class', 'old new']]);
   });
 
   it('keeps with _renderRefElement and _renderDirectiveElement the element in the slot of its ref', () => {

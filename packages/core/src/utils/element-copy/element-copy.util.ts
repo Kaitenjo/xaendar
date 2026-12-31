@@ -1,5 +1,7 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { RenderElement } from '../../types/render-element.type';
 import { createNamespacedElement } from '../create-element/create-element.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { writeAttribute } from '../write-attribute/write-attribute.util';
 
 /**
@@ -51,13 +53,30 @@ export function copyElement(config: RenderElement, statics: readonly string[]): 
 
 /**
  * Writes the static attributes of an element, compared first, so that an element adopted from the HTML of the server is
- * not written again.
+ * not written again. Its `class` and its `part` then get only the names they lack: the others are of a script which ran
+ * before the hydration (an extension of the browser, a theme).
  *
  * @param element - The element.
  * @param statics - Its static attributes (see `RenderElement.statics`).
  */
 export function writeStatics(element: Element, statics: readonly string[]): void {
   for (let i = 0; i < statics.length; i += 2) {
-    writeAttribute(element, statics[i], statics[i + 1]);
+    const name = statics[i];
+    const text = statics[i + 1];
+    const held = HYDRATION && (name === 'class' || name === 'part') && membersOf(element).getAttribute(name);
+    writeAttribute(element, name, held ? addTokens(held, text) : text);
   }
+}
+
+/**
+ * Adds to the text of a `class`, or of a `part`, the names it lacks.
+ *
+ * @param held - The text the element holds.
+ * @param text - The names the template writes, separated by a space.
+ * @returns The text held, the names it lacks after it.
+ */
+function addTokens(held: string, text: string): string {
+  const tokens = held.split(/[\t\n\f\r ]+/);
+  const missing = text.split(' ').filter(token => !tokens.includes(token));
+  return missing.length ? `${held} ${missing.join(' ')}` : held;
 }
