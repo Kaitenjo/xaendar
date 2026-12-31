@@ -602,6 +602,30 @@ describe('prerenderCommand()', () => {
       expect(readManifest()).toEqual({ pages: { '/': { file: 'index.html' }, '/about': { file: 'about/index.html' } }, hidden: ['old/index.html', 'gone/index.html'] });
     });
 
+    it('leaves out of sitemap.xml the pages asking not to be indexed, with their robots meta, the one of the template or a header', async () => {
+      const list = async (): Promise<string[]> => {
+        await prerenderCommand().parseAsync([], { from: 'user' });
+        return [...readFileSync(join(projectDir, 'dist', 'client', 'sitemap.xml'), 'utf-8').matchAll(/<loc>https:\/\/example\.com(.*?)<\/loc>/g)].map(([, path]) => path);
+      };
+      const pages = {
+        '/': {},
+        '/meta': { meta: [{ name: 'Robots', content: 'NOINDEX, follow' }] },
+        '/none': { meta: [{ name: 'robots', content: 'none' }] },
+        '/follow': { meta: [{ name: 'robots', content: 'index, nofollow' }, { name: 'description', content: 'noindex' }] },
+        '/header': { headers: { 'X-Robots-Tag': 'nofollow, noindex' } },
+        '/headers': { headers: { 'x-robots-tag': ['nofollow', 'noindex'] } },
+        '/crawler': { headers: { 'x-robots-tag': 'somebot: noindex', 'x-other': 'noindex' } },
+        '/bare': { html: '<meta name="robots">' }
+      };
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: Object.keys(pages), sitemap: 'https://example.com' } }));
+      writeFileSync(join(projectDir, 'dist', 'server', 'entry-server.js'), `export const render = url => ({ html: '<app-root></app-root>', ...(${JSON.stringify(pages)})[url] });`);
+      expect(await list()).toEqual(['/', '/follow', '/crawler', '/bare']);
+
+      // A template asking it for the whole site, but the page saying otherwise
+      writeFileSync(join(projectDir, 'dist', 'client', 'index.html'), '<head><meta name="robots" content="noindex"></head><body><!--xd-ssr--></body>');
+      expect(await list()).toEqual(['/follow']);
+    });
+
     it('writes the redirects into _redirects, after the rules the build holds, and no page for them', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/', '/old', '/shop?ref=home'], redirects: '_redirects' } }));
       writeFileSync(join(projectDir, 'dist', 'client', '_redirects'), '/legacy /about 301');

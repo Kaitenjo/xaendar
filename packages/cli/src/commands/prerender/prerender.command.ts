@@ -1,4 +1,4 @@
-import { fillPageTemplate, isRedirectPage, type RenderedPage, toRenderedPage, toSameOriginPath, writeRedirectPage } from '@xaendar/common';
+import { fillPageTemplate, isRedirectPage, type RenderedPage, scanElements, toRenderedPage, toSameOriginPath, writeRedirectPage } from '@xaendar/common';
 import { getBasePath } from '@xaendar/common/node';
 import { Command } from 'commander';
 import { spawn } from 'node:child_process';
@@ -206,7 +206,8 @@ type PrerenderSite = {
  *
  * With `redirects` in the `ssr` of `xaendar.json`, the redirects are written for the host instead, in `_redirects` (after
  * the rules the build holds already) or `redirects.json` (`writeRedirects`), and their pages are not; with `sitemap`,
- * the URL of the site, `sitemap.xml` lists the pages written but the redirects and the ones answering an error.
+ * the URL of the site, `sitemap.xml` lists the pages written but the redirects, the ones answering an error and the ones
+ * asking not to be indexed (see {@link refusesIndexing}).
  *
  * Last, it writes `prerendered.json` into the build of the server (see {@link PrerenderManifest}), so that the server of
  * the application answers the pages answering 2xx with their files, with their status and their headers but
@@ -420,11 +421,13 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
             continue;
           }
         }
-      } else if (status < 400) {
+      }
+
+      const html = await orExit(route, writePage(file, templates[i], page, ssr.csp));
+      if (ssr.sitemap && status < 400 && !isRedirectPage(page) && !refusesIndexing(html, page.headers)) {
         listedPages.push(url);
       }
 
-      await orExit(route, writePage(file, templates[i], page, ssr.csp));
       console.log(`✔  ${route} → ${file}`);
       if (isRedirectPage(page) || status < 200 || status >= 300) {
         manifest.hidden.push(toManifestPath(clientDir, file));
@@ -640,11 +643,31 @@ async function joinParts(page: RenderedPage): Promise<RenderedPage> {
  * @param template - The `index.html` of the build.
  * @param page - The page.
  * @param csp - The `Content-Security-Policy` of the project.
+ * @returns A promise resolving to the HTML of the page, without that policy.
  */
-async function writePage(file: string, template: string, page: RenderedPage, csp: string | undefined): Promise<void> {
+async function writePage(file: string, template: string, page: RenderedPage, csp: string | undefined): Promise<string> {
   const html = isRedirectPage(page) ? writeRedirectPage(page.location) : fillPageTemplate(template, SSR_OUTLET, page);
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, csp ? writeContentSecurityPolicy(html, csp) : html);
+  return html;
+}
+
+/**
+ * The directives of a `robots` meta or of an `X-Robots-Tag` header asking the search engines to leave the page out.
+ */
+const NO_INDEX = /(?:^|,)\s*(?:noindex|none)\s*(?:,|$)/i;
+
+/**
+ * Tells whether a page asks every search engine not to index it, with its `<meta name="robots">`, the one of the template
+ * included, or with its `X-Robots-Tag` header: a sitemap listing it would ask the opposite.
+ *
+ * @param html - The HTML of the page.
+ * @param headers - The headers it answers.
+ * @returns `true` when the page is not to be indexed.
+ */
+function refusesIndexing(html: string, headers: RenderedPage['headers'] = {}): boolean {
+  return Object.entries(headers).some(([name, value]) => name.toLowerCase() === 'x-robots-tag' && [value].flat().some(directives => NO_INDEX.test(directives)))
+    || scanElements(html).some(({ name, attributes }) => name === 'meta' && attributes.get('name')?.value.toLowerCase() === 'robots' && NO_INDEX.test(attributes.get('content')?.value ?? ''));
 }
 
 /**

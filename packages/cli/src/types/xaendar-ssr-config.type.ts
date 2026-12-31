@@ -16,7 +16,8 @@ export type XaendarSsrConfig = {
   /**
    * The origin of the site (`https://example.com`, no path: the folder it is served below is the one of its
    * `<base href>`): `xd prerender` then writes `sitemap.xml` into the build of the browser, listing the pages it wrote
-   * but the redirects and the ones answering an error. No sitemap is written without it.
+   * but the redirects, the ones answering an error and the ones asking not to be indexed (`noindex` in their `robots`
+   * meta or their `X-Robots-Tag` header). No sitemap is written without it.
    */
   sitemap?: string;
   /**
