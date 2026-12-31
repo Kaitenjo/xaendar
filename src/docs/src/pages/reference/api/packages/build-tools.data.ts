@@ -67,6 +67,12 @@ export const BUILD_TOOLS_API: ApiPackage = {
           group: 'options',
           signature: 'devtools?: boolean',
           snippets: ['tools/devtools-off.json']
+        },
+        {
+          name: 'libraries',
+          group: 'options',
+          signature: 'libraries?: readonly { readonly name: string; readonly root: string; readonly entry?: string; readonly entries?: Readonly<Record<string, string>>; readonly ssr?: boolean; readonly customElements?: readonly string[]; readonly wrappers?: readonly (\'angular\' | \'vue\')[]; readonly tokens?: readonly string[]; readonly strictEvents?: boolean }[]',
+          snippets: ['api/build-tools/library-entries.json']
         }
       ],
       usage: [
@@ -100,6 +106,17 @@ export const BUILD_TOOLS_API: ApiPackage = {
         '  };',
         '  readonly staticReport?: boolean;',
         '  readonly devtools?: boolean;',
+        '  readonly libraries?: readonly {',
+        '    readonly name: string;',
+        '    readonly root: string;',
+        '    readonly entry?: string;',
+        '    readonly entries?: Readonly<Record<string, string>>;',
+        '    readonly ssr?: boolean;',
+        '    readonly customElements?: readonly string[];',
+        '    readonly wrappers?: readonly (\'angular\' | \'vue\')[];',
+        '    readonly tokens?: readonly string[];',
+        '    readonly strictEvents?: boolean;',
+        '  }[];',
         '};'
       ].join('\n'),
       members: [
@@ -147,6 +164,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           name: 'devtools',
           group: 'options',
           signature: 'readonly devtools?: boolean'
+        },
+        {
+          name: 'libraries',
+          group: 'options',
+          signature: 'readonly libraries?: readonly { readonly name: string; readonly root: string; readonly entry?: string; readonly entries?: Readonly<Record<string, string>>; readonly ssr?: boolean; readonly customElements?: readonly string[]; readonly wrappers?: readonly (\'angular\' | \'vue\')[]; readonly tokens?: readonly string[]; readonly strictEvents?: boolean }[]'
         }
       ],
       guides: ['tools/build', 'tools/devtools', 'components/registration', 'tools/ssr/static-components', 'tools/compiler-extensions']

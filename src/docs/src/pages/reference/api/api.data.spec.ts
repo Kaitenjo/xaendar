@@ -49,16 +49,35 @@ const INTERNAL_EXPORTS: ReadonlySet<string> = new Set([
 /**
  * The types whose signature is not the one of the sources, by package: it writes out what a type no package exports
  * stands for, or leaves out what only TypeScript or the CLI needs (a `never` telling the shapes of a union apart, the
- * key of a brand).
+ * key of a brand). Each one with the names of the members its signature leaves out on purpose: the members of the feature
+ * of a router, which an application never reads, and what `buildLibrary` alone gives the plugin.
  */
-const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, readonly string[]>>> = {
-  '@xaendar/core': ['WebComponentSsrOptions', 'CreateComponentOptions', 'CreateComponentOptionsWithOptionalTarget', 'ElementEventMap', 'ElementProperties', 'InputSignal'],
-  '@xaendar/reactivity': ['Computed', 'WatchedValues', 'ObservedValue', 'EventName', 'EventOf'],
-  '@xaendar/core/testing': ['FixtureInputs'],
-  '@xaendar/di': ['Token', 'InitializerProvider', 'ValueProvider', 'ClassProvider', 'FactoryProvider', 'ExistingProvider'],
-  '@xaendar/router': ['RouteTarget', 'ActiveTarget', 'RoutePattern', 'RouteParams', 'ViewRoute', 'RedirectRoute', 'RedirectCommand', 'ExternalRedirect', 'RouterFeature', 'RouteHeaders'],
-  '@xaendar/build-tools': ['XaendarPluginOptions', 'I18nRuntimeOptions'],
-  '@xaendar/ssr': ['RenderInputs']
+const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<string, readonly string[]>>>>> = {
+  '@xaendar/core': {
+    WebComponentSsrOptions: [],
+    CreateComponentOptions: [],
+    CreateComponentOptionsWithOptionalTarget: [],
+    ElementEventMap: [],
+    ElementProperties: [],
+    InputSignal: []
+  },
+  '@xaendar/reactivity': { Computed: [], WatchedValues: [], ObservedValue: [], EventName: [], EventOf: [] },
+  '@xaendar/core/testing': { FixtureInputs: [] },
+  '@xaendar/di': { Token: [], InitializerProvider: [], ValueProvider: [], ClassProvider: [], FactoryProvider: [], ExistingProvider: [] },
+  '@xaendar/router': {
+    RouteTarget: [],
+    ActiveTarget: [],
+    RoutePattern: [],
+    RouteParams: [],
+    ViewRoute: [],
+    RedirectRoute: [],
+    RedirectCommand: [],
+    ExternalRedirect: [],
+    RouterFeature: ['extend', 'options', 'order'],
+    RouteHeaders: []
+  },
+  '@xaendar/build-tools': { XaendarPluginOptions: ['library'], I18nRuntimeOptions: [] },
+  '@xaendar/ssr': { RenderInputs: [] }
 };
 
 /**
@@ -160,6 +179,72 @@ function printType(declaration: TypeDeclaration): string {
 }
 
 /**
+ * Parses the signature of a type of the reference.
+ *
+ * @param signature - The signature.
+ * @returns The declaration it writes.
+ */
+function parseType(signature: string): TypeDeclaration {
+  return ts.createSourceFile('signature.ts', signature, ts.ScriptTarget.ESNext, true).statements.find(isTypeDeclaration)!;
+}
+
+/**
+ * Finds the declaration of the type a reference names, one the sources declare without exporting it included.
+ *
+ * @param name - The name of the package, whose exports the signatures of the reference name.
+ * @param reference - The reference, in the sources or in a signature.
+ * @returns The declaration, `undefined` for a type of the DOM or of TypeScript, and for a type parameter.
+ */
+function referredType(name: ApiPackageName, { typeName }: ts.TypeReferenceNode): TypeDeclaration | undefined {
+  const symbol = CHECKER.getSymbolAtLocation(typeName);
+  const declared = symbol && symbol.flags & ts.SymbolFlags.Alias ? CHECKER.getAliasedSymbol(symbol) : symbol;
+  return declared?.declarations?.find(isTypeDeclaration) ?? typeOf(name, typeName.getText());
+}
+
+/**
+ * Collects the names of the members of an object type, the ones of the types it joins or refers to included. Neither the
+ * ones a mapped or a conditional type computes, nor the ones no value has: `never` or `undefined`, which tell the shapes
+ * of a union apart.
+ *
+ * @param name - The name of the package.
+ * @param node - The type, in the sources or in a signature.
+ * @returns The names.
+ */
+function memberNames(name: ApiPackageName, node: ts.Node | undefined): ReadonlySet<string> {
+  if (!node) {
+    return new Set();
+  }
+  if (ts.isTypeLiteralNode(node) || ts.isInterfaceDeclaration(node)) {
+    return new Set(node.members.filter(isGivenMember).map(member => member.name!.getText()));
+  }
+  if (ts.isTypeAliasDeclaration(node) || ts.isParenthesizedTypeNode(node)) {
+    return memberNames(name, node.type);
+  }
+  if (ts.isUnionTypeNode(node) || ts.isIntersectionTypeNode(node)) {
+    return new Set(node.types.flatMap(type => [...memberNames(name, type)]));
+  }
+  if (!ts.isTypeReferenceNode(node)) {
+    return new Set();
+  }
+  if (node.typeName.getText() === 'Omit') {
+    const omitted = node.typeArguments![1].getText();
+    return new Set([...memberNames(name, node.typeArguments![0])].filter(member => !omitted.includes(`'${member}'`)));
+  }
+  return memberNames(name, referredType(name, node));
+}
+
+/**
+ * Tells whether a member of an object type has a name and can have a value.
+ *
+ * @param member - The member.
+ * @returns `false` for a call signature, for the key of a brand, and for a member that is `never` or `undefined`.
+ */
+function isGivenMember(member: ts.TypeElement): boolean {
+  return !!member.name && !ts.isComputedPropertyName(member.name)
+    && !(ts.isPropertySignature(member) && /^(never|undefined)$/.test(member.type?.getText() ?? ''));
+}
+
+/**
  * Reads the texts of a package in a language.
  *
  * @param lang - The language.
@@ -219,13 +304,20 @@ describe.each(API.map(apiPackage => [apiPackage.name, apiPackage] as const))('AP
 
   it('writes every type as the sources declare it, but the ones listed as rewritten', () => {
     const rewritten = apiPackage.symbols.filter(symbol => symbol.kind === 'type').filter(({ name: type, signature }) => {
-      const [documented] = ts.createSourceFile('signature.ts', signature, ts.ScriptTarget.ESNext, true).statements.filter(isTypeDeclaration);
       const source = typeOf(name, type);
       expect(source, type).toBeDefined();
-      return printType(documented) !== printType(source!);
+      return printType(parseType(signature)) !== printType(source!);
     });
 
-    expect(rewritten.map(symbol => symbol.name).sort()).toEqual([...REWRITTEN_TYPES[name] ?? []].sort());
+    expect(rewritten.map(symbol => symbol.name).sort()).toEqual(Object.keys(REWRITTEN_TYPES[name] ?? {}).sort());
+  });
+
+  it('writes every member of the types it rewrites, but the ones left out on purpose', () => {
+    for (const [type, leftOut] of Object.entries(REWRITTEN_TYPES[name] ?? {})) {
+      const { signature } = apiPackage.symbols.find(symbol => symbol.kind === 'type' && symbol.name === type)!;
+      const documented = memberNames(name, parseType(signature));
+      expect([...documented, ...leftOut].sort(), type).toEqual([...memberNames(name, typeOf(name, type))].sort());
+    }
   });
 
   it('names the symbols and the members of a symbol once', () => {

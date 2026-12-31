@@ -100,10 +100,10 @@ export type XaendarPluginOptions = {
    */
   readonly libraries?: readonly XaendarLibraryOptions[];
   /**
-   * The library the build compiles, set by `buildLibrary`: its files are compiled with its options and type-checked
-   * with the `tsconfig.json` of its folder, and, when it renders on the server, the server environment compiles them for
-   * the server, without an entry rendering pages. The libraries of the workspace it depends on are read from their
-   * builds.
+   * Internal, set by `buildLibrary` alone, never by a project. The library the build compiles: its files are compiled
+   * with its options and type-checked with the `tsconfig.json` of its folder, and, when it renders on the server, the
+   * server environment compiles them for the server, without an entry rendering pages. The libraries of the workspace it
+   * depends on are read from their builds.
    */
   readonly library?: XaendarLibraryOptions & Pick<BuildLibraryOptions, 'dependencies' | 'compilerExtensions'>;
 };
