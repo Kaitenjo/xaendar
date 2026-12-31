@@ -3,6 +3,6 @@
   "packages": [
     "signals"
   ],
-  "en": "A build for production (`xd build`) leaves out the messages and the checks of the dev mode of the signals, about 1 KB less before compression: there `loadSignals({ devMode: true })` logs nothing. `xd start`, and an application bundled without the plugin of `@xaendar/build-tools`, log as before.",
-  "it": "Una build di produzione (`xd build`) esclude i messaggi e i controlli della dev mode dei signal, circa 1 KB in meno prima della compressione: lì `loadSignals({ devMode: true })` non registra nulla. `xd start`, e un'applicazione il cui bundle non usa il plugin di `@xaendar/build-tools`, registrano come prima."
+  "en": "A build for production (`xd build`) leaves out the messages and the checks of the dev mode of the signals, about 1 KB less before compression: there `loadSignals({ devMode: true })` logs nothing, as in the build for production of an application bundled by Vite or webpack without the plugin of `@xaendar/build-tools`. `xd start` logs as before.",
+  "it": "Una build di produzione (`xd build`) esclude i messaggi e i controlli della dev mode dei signal, circa 1 KB in meno prima della compressione: lì `loadSignals({ devMode: true })` non registra nulla, come nella build di produzione di un'applicazione il cui bundle è creato da Vite o webpack senza il plugin di `@xaendar/build-tools`. `xd start` registra come prima."
 }
