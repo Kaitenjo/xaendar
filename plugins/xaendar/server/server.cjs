@@ -14191,14 +14191,14 @@ var require_globals2 = __commonJS({
 // xaendar-project-typescript:typescript
 var require_typescript = __commonJS({
   "xaendar-project-typescript:typescript"(exports2, module2) {
-    var { realpathSync: realpathSync2, statSync: statSync8 } = require("fs");
+    var { realpathSync: realpathSync2, statSync: statSync9 } = require("fs");
     var { createRequire: createRequire2 } = require("module");
     var { join: join7, sep: sep2 } = require("path");
     var dir = process.env.XAENDAR_PROJECT_DIR || process.cwd();
     var projectRequire = createRequire2(join7(dir, "package.json"));
     var isReadable = (path) => {
       try {
-        const stats = statSync8(path);
+        const stats = statSync9(path);
         return stats.isFile() && stats.size > 0 && stats.size <= 10 * 1024 * 1024;
       } catch {
         return true;
@@ -14209,7 +14209,7 @@ var require_typescript = __commonJS({
     if (unreadable) {
       throw new Error("Xaendar: " + unreadable + " is no file, is empty or is larger than 10 MB: the TypeScript of the project cannot be looked for.");
     }
-    var isTrusted = (file) => !process.getuid || file.startsWith(realpathSync2(dir) + sep2) || [0, process.getuid()].includes(statSync8(file).uid);
+    var isTrusted = (file) => !process.getuid || file.startsWith(realpathSync2(dir) + sep2) || [0, process.getuid()].includes(statSync9(file).uid);
     var loadFrom = (findRequire) => {
       try {
         const require2 = findRequire();
@@ -15442,6 +15442,8 @@ function assertUniqueInBranches(conditionalBindings, declared, assertUnique) {
 // ../packages/compiler/src/utils/element-namespace/element-namespace.utils.ts
 var SVG_TAG_NAMES = new Map(["altGlyph", "altGlyphDef", "altGlyphItem", "animateColor", "animateMotion", "animateTransform", "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence", "foreignObject", "glyphRef", "linearGradient", "radialGradient", "textPath"].map((name) => [name.toLowerCase(), name]));
 var SVG_ATTRIBUTE_NAMES = new Map(["attributeName", "attributeType", "baseFrequency", "baseProfile", "calcMode", "clipPathUnits", "diffuseConstant", "edgeMode", "filterUnits", "glyphRef", "gradientTransform", "gradientUnits", "kernelMatrix", "kernelUnitLength", "keyPoints", "keySplines", "keyTimes", "lengthAdjust", "limitingConeAngle", "markerHeight", "markerUnits", "markerWidth", "maskContentUnits", "maskUnits", "numOctaves", "pathLength", "patternContentUnits", "patternTransform", "patternUnits", "pointsAtX", "pointsAtY", "pointsAtZ", "preserveAlpha", "preserveAspectRatio", "primitiveUnits", "refX", "refY", "repeatCount", "repeatDur", "requiredExtensions", "requiredFeatures", "specularConstant", "specularExponent", "spreadMethod", "startOffset", "stdDeviation", "stitchTiles", "surfaceScale", "systemLanguage", "tableValues", "targetX", "targetY", "textLength", "viewBox", "viewTarget", "xChannelSelector", "yChannelSelector", "zoomAndPan"].map((name) => [name.toLowerCase(), name]));
+var JSX_SVG_ATTRIBUTES = new Map(["alignment-baseline", "baseline-shift", "clip-path", "clip-rule", "color-interpolation", "color-interpolation-filters", "color-profile", "color-rendering", "dominant-baseline", "enable-background", "fill-opacity", "fill-rule", "flood-color", "flood-opacity", "font-family", "font-size", "font-size-adjust", "font-stretch", "font-style", "font-variant", "font-weight", "glyph-orientation-horizontal", "glyph-orientation-vertical", "image-rendering", "letter-spacing", "lighting-color", "marker-end", "marker-mid", "marker-start", "mask-type", "paint-order", "pointer-events", "shape-rendering", "stop-color", "stop-opacity", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-opacity", "stroke-width", "text-anchor", "text-decoration", "text-overflow", "text-rendering", "transform-origin", "unicode-bidi", "vector-effect", "white-space", "word-spacing", "writing-mode"].map((name) => [name.replaceAll("-", ""), name]).concat([["classname", "class"], ["xlinkhref", "href"]]));
+var ARIA_PROPERTY = /^aria(?=[A-Z])/;
 var SVG_HTML_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["foreignObject", "desc", "title"]);
 var MATHML_TEXT_INTEGRATION_POINTS = /* @__PURE__ */ new Set(["mi", "mo", "mn", "ms", "mtext"]);
 var HTML_ENCODINGS = /* @__PURE__ */ new Set(["text/html", "application/xhtml+xml"]);
@@ -15479,6 +15481,9 @@ function readAttributeNameIn(name, namespace) {
     default:
       return lowerCase;
   }
+}
+function findJsxSvgAttribute(name) {
+  return JSX_SVG_ATTRIBUTES.get(name.toLowerCase()) ?? (ARIA_PROPERTY.test(name) ? name.replace(ARIA_PROPERTY, "aria-").toLowerCase() : void 0);
 }
 function readsHtmlEncoding(attributes) {
   const encoding = attributes?.find(({ name, attribute }) => (attribute ?? name).toLowerCase() === "encoding")?.value;
@@ -17974,6 +17979,15 @@ function lexAttributeValue(cursor, context) {
   return retVal;
 }
 
+// ../packages/compiler/src/costants/closers.costant.ts
+var CLOSERS = /* @__PURE__ */ new Map([
+  [LPAREN, RPAREN],
+  [LEFT_BRACKET, RIGHT_BRACKET],
+  [LEFT_BRACE, RIGHT_BRACE],
+  [LESS_THAN, GREATER_THEN],
+  [GRAVE_ACCENT, GRAVE_ACCENT]
+]);
+
 // ../packages/compiler/src/lexer/utils/chars/chars.utils.ts
 function isNotBlank(str) {
   return /[^ \t\n\f\r]/.test(str);
@@ -18025,237 +18039,6 @@ function isAsciiLetter(code) {
 function isWhitespace(code) {
   return code === SPACE || code === TAB || code === LF || code === CR;
 }
-
-// ../packages/compiler/src/lexer/utils/class-name/class-name.utils.ts
-var CLASS_PREFIX = "class.";
-function findClassNameEnd(source, start) {
-  let depth = 0;
-  let open = start;
-  let i2 = start;
-  for (; i2 < source.length; i2++) {
-    const code = source.charCodeAt(i2);
-    if (code <= SPACE || code === DOUBLE_QUOTE || code === LESS_THAN) {
-      break;
-    }
-    if (code === LEFT_BRACKET || code === LPAREN && (depth > 0 || source.charCodeAt(i2 - 1) === MINUS)) {
-      if (depth === 0) {
-        open = i2;
-      }
-      depth++;
-    } else if (code === RIGHT_BRACKET || code === RPAREN) {
-      if (depth === 0) {
-        break;
-      }
-      depth--;
-    } else if (depth === 0 && endsClassName(source, i2, code)) {
-      break;
-    }
-  }
-  return depth ? open : i2;
-}
-function endsClassName(source, offset, code) {
-  switch (code) {
-    case EQUAL_THEN:
-    case GREATER_THEN:
-    case LPAREN:
-    case LEFT_BRACE:
-    case RIGHT_BRACE:
-      return true;
-    // The one of `/>` closes the tag
-    case SLASH:
-      return !/[^\s>="]/.test(source.charAt(offset + 1));
-    default:
-      return isForbiddenNameChar(code);
-  }
-}
-
-// ../packages/compiler/src/lexer/states/lex-attribute/lex-attribute.state.ts
-function lexAttribute(cursor, context) {
-  let read = true;
-  let attribute = "";
-  let retVal;
-  if (cursor.peekMatch(CLASS_PREFIX)) {
-    const start = cursor.currentChar.index + 1;
-    const end = findClassNameEnd(cursor.source, start + CLASS_PREFIX.length);
-    cursor.advance(end - start);
-    attribute = cursor.source.slice(start, end);
-  }
-  while (read) {
-    switch (cursor.peek()) {
-      /*
-              Cover the cases where the attribute is applied without any value
-              Ex:
-              <input disabled />
-      
-              A tag can span multiple lines, so the attribute name can also be followed
-              by a tab or a line break instead of a space.
-            */
-      case SPACE:
-      case TAB:
-      case LF:
-      case CR:
-        cursor.advance();
-        read = false;
-        retVal = {
-          state: resolveTagBodyState(context.history.at(-1)),
-          tokens: [{
-            type: 5 /* ATTRIBUTE */,
-            parts: [attribute]
-          }]
-        };
-        break;
-      /*
-        Cover cases where the attribute name is immediately followed by '>' or '/'
-        without a separating space.
-        Ex:
-        <input disabled>
-        <input disabled/>
-      */
-      case GREATER_THEN:
-      case SLASH:
-        read = false;
-        retVal = {
-          state: resolveTagBodyState(context.history.at(-1)),
-          tokens: [{
-            type: 5 /* ATTRIBUTE */,
-            parts: [attribute]
-          }]
-        };
-        break;
-      /*
-              Cover cases where the attribute name is immediately followed by the ')'
-              closing a directive, without a separating space.
-              The ')' is left to the directive body, which closes the directive.
-              Ex:
-              <input @@myDirective(disabled) />
-      
-              Outside of a directive there is nothing for ')' to close.
-              The ')' closing the name of a two-way binding, opened by its '[(', is part of the name.
-              Ex:
-              <x-counter [(value)]="count" />
-            */
-      case RPAREN:
-        if (isOpenTwoWayBinding(attribute)) {
-          cursor.advance();
-          attribute = `${attribute}${cursor.currentChar.value}`;
-          break;
-        }
-        if (resolveTagBodyState(context.history.at(-1)) !== "directive-body" /* DIRECTIVE_BODY */) {
-          throw new Error("Unexpected ')': there is no directive to close");
-        }
-        read = false;
-        retVal = {
-          state: "directive-body" /* DIRECTIVE_BODY */,
-          tokens: [{
-            type: 5 /* ATTRIBUTE */,
-            parts: [attribute]
-          }]
-        };
-        break;
-      /*
-              Cover cases where the attribute name is immediately followed by the '}'
-              closing a block of a conditional binding, without a separating space.
-              The '}' is left to the conditional binding body, which closes the block.
-              Ex:
-              <input @if (isDisabled()) { disabled} />
-      
-              Outside of a conditional binding there is nothing for '}' to close.
-            */
-      case RIGHT_BRACE:
-        if (resolveTagBodyState(context.history.at(-1)) !== "conditional-binding-body" /* CONDITIONAL_BINDING_BODY */) {
-          throw new Error("Unexpected '}': there is no conditional binding to close");
-        }
-        read = false;
-        retVal = {
-          state: "conditional-binding-body" /* CONDITIONAL_BINDING_BODY */,
-          tokens: [{
-            type: 5 /* ATTRIBUTE */,
-            parts: [attribute]
-          }]
-        };
-        break;
-      /*
-              '(' opens an event binding, so it cannot be part of an attribute name:
-              it means the separating space before the event binding is missing.
-              Ex:
-              <input disabled(input)="onInput()" />
-      
-              Right after a '[' it opens the name of a two-way binding instead, part of the name.
-              Ex:
-              <x-counter [(value)]="count" />
-            */
-      case LPAREN:
-        if (attribute === "[") {
-          cursor.advance();
-          attribute = `${attribute}${cursor.currentChar.value}`;
-          break;
-        }
-        throw new Error("Unexpected '(' in attribute name: event bindings must be separated from the previous binding by a space");
-      case EQUAL_THEN:
-        if (!attribute) {
-          throw new Error("Attribute cannot start with '='");
-        }
-        cursor.advance();
-        if (cursor.peek() !== DOUBLE_QUOTE) {
-          throw `Attribute value must start with double quotes '"'`;
-        }
-        cursor.advance();
-        read = false;
-        const isInterpolatedValue = cursor.peekVerbatim() === LEFT_BRACE;
-        retVal = {
-          state: isInterpolatedValue ? "interpolation" /* INTERPOLATION */ : "attribute-value" /* ATTRIBUTE_VALUE */,
-          /*
-                      This push is needed by
-                      - Interpolation Expression
-                      - Interpolation Literal
-          
-                      When we go back to their calling state, we need to consume Double Quotes '"'
-                      if we arrived there from an Attribute Value state, otherwise we are arrived from 'tag body' (or others in the future) state.
-                      In the case of 'tag body', we do not need to consume the double quotes beacuse there are no surrounding quotes to handle.
-          
-                      Example:
-                        <input class="{expression}" /> <-- We must consume Double Quotes
-          
-                        <div>
-                          {expression}                 <-- We do not need to consume Double Quotes
-                        </div>
-          
-                     */
-          pushState: true,
-          tokens: [{
-            type: 5 /* ATTRIBUTE */,
-            parts: [attribute]
-          }]
-        };
-        break;
-      case DOUBLE_QUOTE:
-      case SINGLE_QUOTE:
-        if (!attribute) {
-          throw new Error(`Attribute cannot start with ' or "`);
-        }
-      // Break is missing on purpose: a quote after the start of the name is rejected by the default case
-      default:
-        if (isForbiddenNameChar(cursor.peek())) {
-          throw new Error(`${describeNameChar(cursor.peek())} cannot be part of an attribute name`);
-        }
-        cursor.advance();
-        attribute = `${attribute}${cursor.currentChar.value}`;
-    }
-  }
-  return retVal;
-}
-function isOpenTwoWayBinding(attribute) {
-  return attribute.startsWith("[(") && !attribute.includes(")");
-}
-
-// ../packages/compiler/src/costants/closers.costant.ts
-var CLOSERS = /* @__PURE__ */ new Map([
-  [LPAREN, RPAREN],
-  [LEFT_BRACKET, RIGHT_BRACKET],
-  [LEFT_BRACE, RIGHT_BRACE],
-  [LESS_THAN, GREATER_THEN],
-  [GRAVE_ACCENT, GRAVE_ACCENT]
-]);
 
 // ../packages/compiler/src/models/expression-scanner/expression-scanner.model.ts
 var LINE_SEPARATOR = 8232;
@@ -18659,6 +18442,262 @@ var ExpressionScanner = class {
   }
 };
 
+// ../packages/compiler/src/lexer/utils/balanced-text/balanced-text.utils.ts
+function findEnd(text, start, terminators, scanner = new ExpressionScanner(), end = text.length) {
+  for (let i2 = start; i2 < end; i2++) {
+    const char = text.charCodeAt(i2);
+    if (scanner.endsAt(char, terminators)) {
+      return i2;
+    }
+    scanner.read(text, i2);
+  }
+  return void 0;
+}
+function findClosing(text, openIndex) {
+  const open = text.charCodeAt(openIndex);
+  return findEnd(text, openIndex + 1, String.fromCharCode(CLOSERS.get(open)), new ExpressionScanner(open === LESS_THAN));
+}
+function splitTopLevel(source, separator = ",", types = false) {
+  const parts = new Array();
+  let start = 0;
+  let end;
+  do {
+    end = findEnd(source, start, separator, new ExpressionScanner(types));
+    const raw = source.slice(start, end);
+    const trimmed = raw.trimStart();
+    parts.push({ text: trimmed.trimEnd(), start: start + raw.length - trimmed.length });
+    start = (end ?? source.length) + 1;
+  } while (end !== void 0);
+  return parts;
+}
+
+// ../packages/compiler/src/lexer/utils/class-name/class-name.utils.ts
+var CLASS_PREFIX = "class.";
+function findClassNameEnd(source, start) {
+  let depth = 0;
+  let open = start;
+  let i2 = start;
+  for (; i2 < source.length; i2++) {
+    const code = source.charCodeAt(i2);
+    if (code <= SPACE || code === DOUBLE_QUOTE || code === LESS_THAN) {
+      break;
+    }
+    if (code === LEFT_BRACKET || code === LPAREN && (depth > 0 || source.charCodeAt(i2 - 1) === MINUS)) {
+      if (depth === 0) {
+        open = i2;
+      }
+      depth++;
+    } else if (code === RIGHT_BRACKET || code === RPAREN) {
+      if (depth === 0) {
+        break;
+      }
+      depth--;
+    } else if (depth === 0 && endsClassName(source, i2, code)) {
+      break;
+    }
+  }
+  return depth ? open : i2;
+}
+function endsClassName(source, offset, code) {
+  switch (code) {
+    case EQUAL_THEN:
+    case GREATER_THEN:
+    case LPAREN:
+    case LEFT_BRACE:
+    case RIGHT_BRACE:
+      return true;
+    // The one of `/>` closes the tag
+    case SLASH:
+      return !/[^\s>="]/.test(source.charAt(offset + 1));
+    default:
+      return isForbiddenNameChar(code);
+  }
+}
+
+// ../packages/compiler/src/lexer/states/lex-attribute/lex-attribute.state.ts
+function lexAttribute(cursor, context) {
+  let read = true;
+  let attribute = "";
+  let retVal;
+  if (cursor.peek() === LEFT_BRACE) {
+    const start = cursor.currentChar.index + 1;
+    cursor.advance((findClosing(cursor.source, start) ?? start) - start + 1);
+    throw new Error('An attribute is written with its name, name="{ \u2026 }": the ones of an object cannot be written together');
+  }
+  if (cursor.peekMatch(CLASS_PREFIX)) {
+    const start = cursor.currentChar.index + 1;
+    const end = findClassNameEnd(cursor.source, start + CLASS_PREFIX.length);
+    cursor.advance(end - start);
+    attribute = cursor.source.slice(start, end);
+  }
+  while (read) {
+    switch (cursor.peek()) {
+      /*
+              Cover the cases where the attribute is applied without any value
+              Ex:
+              <input disabled />
+      
+              A tag can span multiple lines, so the attribute name can also be followed
+              by a tab or a line break instead of a space.
+            */
+      case SPACE:
+      case TAB:
+      case LF:
+      case CR:
+        cursor.advance();
+        read = false;
+        retVal = {
+          state: resolveTagBodyState(context.history.at(-1)),
+          tokens: [{
+            type: 5 /* ATTRIBUTE */,
+            parts: [attribute]
+          }]
+        };
+        break;
+      /*
+        Cover cases where the attribute name is immediately followed by '>' or '/'
+        without a separating space.
+        Ex:
+        <input disabled>
+        <input disabled/>
+      */
+      case GREATER_THEN:
+      case SLASH:
+        read = false;
+        retVal = {
+          state: resolveTagBodyState(context.history.at(-1)),
+          tokens: [{
+            type: 5 /* ATTRIBUTE */,
+            parts: [attribute]
+          }]
+        };
+        break;
+      /*
+              Cover cases where the attribute name is immediately followed by the ')'
+              closing a directive, without a separating space.
+              The ')' is left to the directive body, which closes the directive.
+              Ex:
+              <input @@myDirective(disabled) />
+      
+              Outside of a directive there is nothing for ')' to close.
+              The ')' closing the name of a two-way binding, opened by its '[(', is part of the name.
+              Ex:
+              <x-counter [(value)]="count" />
+            */
+      case RPAREN:
+        if (isOpenTwoWayBinding(attribute)) {
+          cursor.advance();
+          attribute = `${attribute}${cursor.currentChar.value}`;
+          break;
+        }
+        if (resolveTagBodyState(context.history.at(-1)) !== "directive-body" /* DIRECTIVE_BODY */) {
+          throw new Error("Unexpected ')': there is no directive to close");
+        }
+        read = false;
+        retVal = {
+          state: "directive-body" /* DIRECTIVE_BODY */,
+          tokens: [{
+            type: 5 /* ATTRIBUTE */,
+            parts: [attribute]
+          }]
+        };
+        break;
+      /*
+              Cover cases where the attribute name is immediately followed by the '}'
+              closing a block of a conditional binding, without a separating space.
+              The '}' is left to the conditional binding body, which closes the block.
+              Ex:
+              <input @if (isDisabled()) { disabled} />
+      
+              Outside of a conditional binding there is nothing for '}' to close.
+            */
+      case RIGHT_BRACE:
+        if (resolveTagBodyState(context.history.at(-1)) !== "conditional-binding-body" /* CONDITIONAL_BINDING_BODY */) {
+          throw new Error("Unexpected '}': there is no conditional binding to close");
+        }
+        read = false;
+        retVal = {
+          state: "conditional-binding-body" /* CONDITIONAL_BINDING_BODY */,
+          tokens: [{
+            type: 5 /* ATTRIBUTE */,
+            parts: [attribute]
+          }]
+        };
+        break;
+      /*
+              '(' opens an event binding, so it cannot be part of an attribute name:
+              it means the separating space before the event binding is missing.
+              Ex:
+              <input disabled(input)="onInput()" />
+      
+              Right after a '[' it opens the name of a two-way binding instead, part of the name.
+              Ex:
+              <x-counter [(value)]="count" />
+            */
+      case LPAREN:
+        if (attribute === "[") {
+          cursor.advance();
+          attribute = `${attribute}${cursor.currentChar.value}`;
+          break;
+        }
+        throw new Error("Unexpected '(' in attribute name: event bindings must be separated from the previous binding by a space");
+      case EQUAL_THEN:
+        if (!attribute) {
+          throw new Error("Attribute cannot start with '='");
+        }
+        cursor.advance();
+        if (cursor.peek() !== DOUBLE_QUOTE) {
+          throw `Attribute value must start with double quotes '"'`;
+        }
+        cursor.advance();
+        read = false;
+        const isInterpolatedValue = cursor.peekVerbatim() === LEFT_BRACE;
+        retVal = {
+          state: isInterpolatedValue ? "interpolation" /* INTERPOLATION */ : "attribute-value" /* ATTRIBUTE_VALUE */,
+          /*
+                      This push is needed by
+                      - Interpolation Expression
+                      - Interpolation Literal
+          
+                      When we go back to their calling state, we need to consume Double Quotes '"'
+                      if we arrived there from an Attribute Value state, otherwise we are arrived from 'tag body' (or others in the future) state.
+                      In the case of 'tag body', we do not need to consume the double quotes beacuse there are no surrounding quotes to handle.
+          
+                      Example:
+                        <input class="{expression}" /> <-- We must consume Double Quotes
+          
+                        <div>
+                          {expression}                 <-- We do not need to consume Double Quotes
+                        </div>
+          
+                     */
+          pushState: true,
+          tokens: [{
+            type: 5 /* ATTRIBUTE */,
+            parts: [attribute]
+          }]
+        };
+        break;
+      case DOUBLE_QUOTE:
+      case SINGLE_QUOTE:
+        if (!attribute) {
+          throw new Error(`Attribute cannot start with ' or "`);
+        }
+      // Break is missing on purpose: a quote after the start of the name is rejected by the default case
+      default:
+        if (isForbiddenNameChar(cursor.peek())) {
+          throw new Error(`${describeNameChar(cursor.peek())} cannot be part of an attribute name`);
+        }
+        cursor.advance();
+        attribute = `${attribute}${cursor.currentChar.value}`;
+    }
+  }
+  return retVal;
+}
+function isOpenTwoWayBinding(attribute) {
+  return attribute.startsWith("[(") && !attribute.includes(")");
+}
+
 // ../packages/compiler/src/lexer/utils/expression-text/expression-text.utils.ts
 function lexExpressionText(cursor, terminators, options) {
   const scanner = new ExpressionScanner(options?.types);
@@ -18715,7 +18754,7 @@ function lexCaseFlowControlCondition(cursor, context) {
 function closeEventParameters(cursor, context) {
   cursor.advance();
   if (cursor.peek() !== DOUBLE_QUOTE) {
-    throw "Event must be included in Double Quotes";
+    throw `A listener makes one call, closed by '"' right after its ')': do the rest in a method`;
   }
   cursor.advance();
   return resolveTagBodyState(context.history.at(-1));
@@ -19081,6 +19120,9 @@ function lexEventHandler(cursor, context) {
       case LPAREN:
         if (!handlerName) {
           throw "Event handler cannot be empty";
+        }
+        if (handlerName.endsWith("?.")) {
+          throw "A listener cannot call a method with ?.(: write a method that does it";
         }
         let state = "parameter" /* EVENT_PARAMETER */;
         cursor.advance();
@@ -21089,35 +21131,6 @@ function parseOrphanPlaceholder(_cursor, _parseNode, token) {
   throw new Error("@placeholder must follow the block of a @client or a @defer", { cause: token.span });
 }
 
-// ../packages/compiler/src/lexer/utils/balanced-text/balanced-text.utils.ts
-function findEnd(text, start, terminators, scanner = new ExpressionScanner(), end = text.length) {
-  for (let i2 = start; i2 < end; i2++) {
-    const char = text.charCodeAt(i2);
-    if (scanner.endsAt(char, terminators)) {
-      return i2;
-    }
-    scanner.read(text, i2);
-  }
-  return void 0;
-}
-function findClosing(text, openIndex) {
-  const open = text.charCodeAt(openIndex);
-  return findEnd(text, openIndex + 1, String.fromCharCode(CLOSERS.get(open)), new ExpressionScanner(open === LESS_THAN));
-}
-function splitTopLevel(source, separator = ",", types = false) {
-  const parts = new Array();
-  let start = 0;
-  let end;
-  do {
-    end = findEnd(source, start, separator, new ExpressionScanner(types));
-    const raw = source.slice(start, end);
-    const trimmed = raw.trimStart();
-    parts.push({ text: trimmed.trimEnd(), start: start + raw.length - trimmed.length });
-    start = (end ?? source.length) + 1;
-  } while (end !== void 0);
-  return parts;
-}
-
 // ../packages/compiler/src/parser/utils/error-name/error-name.utils.ts
 function readErrorName(cursor, node, kind) {
   const nameToken = cursor.peek();
@@ -21506,6 +21519,7 @@ function parseHead(cursor, keyword, mode) {
 }
 
 // ../packages/compiler/src/costants/html-elements.constant.ts
+var RECENT_HTML_ELEMENTS = /* @__PURE__ */ new Set(["camera", "fencedframe", "geolocation", "install", "microphone", "model", "usermedia"]);
 var HTML_ELEMENTS = /* @__PURE__ */ new Set([
   "abbr",
   "acronym",
@@ -21637,7 +21651,8 @@ var HTML_ELEMENTS = /* @__PURE__ */ new Set([
   "var",
   "video",
   "wbr",
-  "xmp"
+  "xmp",
+  ...RECENT_HTML_ELEMENTS
 ]);
 
 // ../packages/compiler/src/parser/utils/element-extensions/element-extensions.utils.ts
@@ -22357,6 +22372,10 @@ function assertAttributeCase(cursor, token, namespace) {
   const attribute = name.slice(prefix.length);
   const read = readAttributeNameIn(attribute, namespace);
   if (read !== attribute) {
+    const own = namespace === "svg" && findJsxSvgAttribute(attribute);
+    if (own) {
+      throw new Error(`"${attribute}" is no attribute of SVG: write ${prefix}${own}`, { cause: cursor.findSpan(name, token.span.start) });
+    }
     throw new Error(`"${attribute}" is read by the parser of the browser as ${read} on ${namespace === "svg" ? "an SVG" : "a MathML"} element: write ${prefix}${read}`, { cause: cursor.findSpan(name, token.span.start) });
   }
 }
@@ -24673,6 +24692,7 @@ var import_typescript16 = __toESM(require_typescript(), 1);
 var HTML_ELEMENT = "HTMLElement";
 var TAG_NAME_MAP = "HTMLElementTagNameMap";
 var TAG_NAME_MAPS = [TAG_NAME_MAP, "HTMLElementDeprecatedTagNameMap", "SVGElementTagNameMap", "MathMLElementTagNameMap"];
+var MATHML_EXTRA_ELEMENTS = /* @__PURE__ */ new Set(["menclose", "mfenced"]);
 var domLibrary;
 var nativeClassMembers = /* @__PURE__ */ new Map();
 function getNativeClassMembers(name) {
@@ -24690,7 +24710,7 @@ function getNativeClassOfTag(tagName) {
 }
 function isNativeTag(tagName) {
   const { interfaces } = getDomLibrary();
-  return !interfaces.size || HTML_ELEMENTS.has(tagName) || TAG_NAME_MAPS.some((name) => interfaces.get(name)?.members.includes(tagName));
+  return !interfaces.size || HTML_ELEMENTS.has(tagName) || MATHML_EXTRA_ELEMENTS.has(tagName) || TAG_NAME_MAPS.some((name) => interfaces.get(name)?.members.includes(tagName));
 }
 function getDomLibrary() {
   domLibrary ??= readDomLibrary(`${(0, import_typescript16.getDefaultLibFilePath)({}).replace(/[^\\/]*$/, "")}lib.dom.d.ts`);
@@ -25020,8 +25040,25 @@ function resolveImported(sourceFile, moduleSpecifier, exportedName, finder, cont
     return;
   }
   const resolvedFileName = resolveModulePath(moduleSpecifier.text, sourceFile.fileName, context.compilerOptions);
-  const moduleSourceFile = resolvedFileName && getSourceFile(resolvedFileName, context);
+  if (!resolvedFileName) {
+    addMissingFiles(moduleSpecifier.text, sourceFile.fileName, context);
+    return;
+  }
+  const moduleSourceFile = getSourceFile(resolvedFileName, context);
   return moduleSourceFile ? resolveExported(moduleSourceFile, exportedName, finder, context, visitedExports) : void 0;
+}
+function addMissingFiles(moduleName, containingFile, { compilerOptions, dependencies }) {
+  (0, import_typescript17.resolveModuleName)(moduleName, containingFile, compilerOptions, {
+    fileExists: (path) => {
+      if (path.endsWith(".ts") && !path.includes("/node_modules/")) {
+        dependencies.add(path);
+      }
+      return false;
+    },
+    readFile: import_typescript17.sys.readFile,
+    // What the `paths` of options read from no file are relative to
+    getCurrentDirectory: import_typescript17.sys.getCurrentDirectory
+  });
 }
 function resolveModuleExport(fileName, exportedName, finder, context) {
   const sourceFile = getSourceFile(fileName, context);
@@ -27285,21 +27322,19 @@ function typeCheckElement(node, processNode, context) {
   const selector = getElementSelector(node);
   const namespace = getElementNamespace(tagName, context.namespace);
   const eventMap = getEventMap(namespace);
-  let nativeEvents = { eventMap, tagName, foreign: false };
+  const nativeEvents = { eventMap, tagName, foreign: context.isForeignElement(selector) || RECENT_HTML_ELEMENTS.has(tagName) };
   if (node.is !== void 0 && namespace !== "html") {
     throw new Error(`<${tagName}> is not an HTML element: is="${node.is}" names a customized built-in element, which extends an HTML element, e.g. <button is="copy-button">`, { cause: node.isSpan });
   }
   if (isCustomElementSelector(selector)) {
     const metadata = context.getImportBySelector(selector);
-    const isForeign = context.isForeignElement(selector);
-    if (metadata && isForeign) {
+    if (metadata && nativeEvents.foreign) {
       throw new Error(`${selector} is both imported as a WebComponent and declared in customElements`, { cause: node.span });
     } else if (metadata) {
       assertExtendedTag(node, metadata);
       lines.push(...typeCheckComponentBindings(node, metadata, nativeEvents, context));
-    } else if (isForeign) {
+    } else if (nativeEvents.foreign) {
       assertUniqueForeignAttributes(node);
-      nativeEvents = { eventMap, tagName, foreign: true };
       lines.push(...typeCheckNativeBindings(node, nativeEvents, context));
     } else {
       throw new Error(`${selector} selector is not associated to any WebComponent imported in the template, nor declared in customElements`, { cause: node.span });
@@ -29175,6 +29210,10 @@ function createExtensionProject(typescript4, getProgram2) {
 
 // ../packages/compiler/src/extension/utils/import-extension-module/import-extension-module.utils.ts
 var import_node_module2 = __toESM(require("module"), 1);
+var import_node_url3 = require("url");
+
+// ../packages/compiler/src/extension/utils/extension-resolver/extension-resolver.utils.ts
+var import_node_fs3 = require("fs");
 var import_node_url2 = require("url");
 
 // ../packages/compiler/src/extension/utils/compiler-host/compiler-host.utils.ts
@@ -29187,9 +29226,32 @@ function findCompilerHost(compiler, projectDir) {
   return root && (0, import_node_url.pathToFileURL)(`${root}/package.json`).href;
 }
 
-// ../packages/compiler/src/extension/utils/import-extension-module/import-extension-module.utils.ts
+// ../packages/compiler/src/extension/utils/extension-resolver/extension-resolver.utils.ts
 var COMPILER_ENTRY = /^@xaendar\/compiler(?:\/|$)/;
+function createExtensionResolver(compiler, projectDir, versionUrl2) {
+  const find = (specifier, context, nextResolve) => {
+    const parentURL = COMPILER_ENTRY.test(specifier) ? findCompilerHost(compiler, projectDir) : void 0;
+    if (parentURL !== void 0) {
+      try {
+        return nextResolve(specifier, { ...context, parentURL });
+      } catch {
+      }
+    }
+    return nextResolve(specifier, context);
+  };
+  return (specifier, context, nextResolve) => {
+    const found = find(specifier, context, nextResolve);
+    const { url, format } = found;
+    if (compiler !== void 0 || !context.conditions.includes("import") || format === "commonjs" || !url.startsWith("file:") || url.includes("?")) {
+      return found;
+    }
+    return { ...found, url: versionUrl2(url, (0, import_node_fs3.statSync)((0, import_node_url2.fileURLToPath)(url)).mtimeMs) };
+  };
+}
+
+// ../packages/compiler/src/extension/utils/import-extension-module/import-extension-module.utils.ts
 var lastImport = Promise.resolve();
+var failures = 0;
 function importExtensionModule(entry, projectDir) {
   const imported = lastImport.then(() => importWithCompiler(entry, projectDir));
   lastImport = imported.catch(() => void 0);
@@ -29197,29 +29259,26 @@ function importExtensionModule(entry, projectDir) {
 }
 async function importWithCompiler({ file, mtimeMs }, projectDir) {
   const hooks = import_node_module2.default.registerHooks?.({
-    resolve(specifier, context, nextResolve) {
-      const parentURL = COMPILER_ENTRY.test(specifier) ? findCompilerHost(void 0, projectDir) : void 0;
-      if (parentURL !== void 0) {
-        try {
-          return nextResolve(specifier, { ...context, parentURL });
-        } catch {
-        }
-      }
-      return nextResolve(specifier, context);
-    }
+    resolve: createExtensionResolver(void 0, projectDir, versionUrl)
   });
   try {
     return await import(
       /* @vite-ignore */
-      `${(0, import_node_url2.pathToFileURL)(file).href}?v=${mtimeMs}`
+      versionUrl((0, import_node_url3.pathToFileURL)(file).href, mtimeMs)
     );
+  } catch (error) {
+    failures++;
+    throw error;
   } finally {
     hooks?.deregister();
   }
 }
+function versionUrl(url, mtimeMs) {
+  return `${url}?v=${mtimeMs}${failures ? `-${failures}` : ""}`;
+}
 
 // ../packages/compiler/src/extension/utils/load-compiler-extensions/load-compiler-extensions.utils.ts
-var import_node_fs3 = require("fs");
+var import_node_fs4 = require("fs");
 var import_node_path2 = require("path");
 var NO_EXTENSIONS = { extensions: [], registry: EMPTY_REGISTRY, fingerprint: "", sources: [], unlisted: [] };
 var loaded = /* @__PURE__ */ new Map();
@@ -29262,7 +29321,7 @@ function findListed(specifier, configDir, dependencies) {
     const file = (0, import_node_path2.resolve)(configDir, specifier).replaceAll("\\", "/");
     let mtimeMs;
     try {
-      mtimeMs = (0, import_node_fs3.statSync)(file).mtimeMs;
+      mtimeMs = (0, import_node_fs4.statSync)(file).mtimeMs;
     } catch (error) {
       throw new Error(`Cannot find the compiler extension ${label}, ${file}: write the path of its module relative to the folder of xaendar.json, e.g. "./tools/compiler-extension.js"`, { cause: error });
     }
@@ -31822,7 +31881,7 @@ function readName2(text, start, end) {
 }
 
 // ../packages/language-core/src/lib/component-definition/component-definition.ts
-var import_node_fs4 = require("fs");
+var import_node_fs5 = require("fs");
 var import_node_path4 = require("path");
 var import_typescript30 = __toESM(require_typescript(), 1);
 
@@ -31954,11 +32013,11 @@ async function extractComponents(fileName, text) {
 }
 function resolveUrls(fileName, urls) {
   const componentDir = (0, import_node_path4.dirname)(fileName);
-  return urls.filter((url) => url !== void 0).map((url) => resolvePosixPath(componentDir, url)).filter((path) => (0, import_node_fs4.existsSync)(path));
+  return urls.filter((url) => url !== void 0).map((url) => resolvePosixPath(componentDir, url)).filter((path) => (0, import_node_fs5.existsSync)(path));
 }
 
 // ../packages/language-core/src/lib/component-diagnostics/component-diagnostics.ts
-var import_node_fs8 = require("fs");
+var import_node_fs9 = require("fs");
 var import_node_path10 = require("path");
 var typescript2 = __toESM(require_typescript(), 1);
 var import_typescript39 = __toESM(require_typescript(), 1);
@@ -31969,7 +32028,7 @@ var typescript = __toESM(require_typescript(), 1);
 var import_typescript38 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/language-service/language-service.ts
-var import_node_fs5 = require("fs");
+var import_node_fs6 = require("fs");
 var import_typescript31 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/utils/disk-reads/disk-reads.utils.ts
@@ -32457,7 +32516,7 @@ function getOverlayVersion(fileName) {
 }
 function readFileVersion(fileName) {
   try {
-    return String((0, import_node_fs5.statSync)(fileName).mtimeMs);
+    return String((0, import_node_fs6.statSync)(fileName).mtimeMs);
   } catch {
     return void 0;
   }
@@ -32490,12 +32549,12 @@ function readOnce(facts, path, read) {
 var import_typescript33 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/utils/module-entries/module-entries.utils.ts
-var import_node_fs6 = require("fs");
+var import_node_fs7 = require("fs");
 var NOT_IMPORTABLE = /\.(d|spec|test)\.([cm]?ts|tsx)$/;
 var TYPESCRIPT_FILE = /\.(m?ts|tsx)$/;
 function listModuleEntries(directory) {
   try {
-    return (0, import_node_fs6.readdirSync)(directory, { withFileTypes: true }).flatMap((entry) => {
+    return (0, import_node_fs7.readdirSync)(directory, { withFileTypes: true }).flatMap((entry) => {
       if (entry.isDirectory()) {
         return entry.name.startsWith(".") || entry.name === "node_modules" ? [] : [{ name: `${entry.name}/`, isDirectory: true }];
       }
@@ -32507,7 +32566,7 @@ function listModuleEntries(directory) {
 }
 
 // ../packages/language-core/src/lib/utils/module-path/module-path.utils.ts
-var import_node_fs7 = require("fs");
+var import_node_fs8 = require("fs");
 var import_node_path5 = require("path");
 var import_typescript32 = __toESM(require_typescript(), 1);
 var DEFAULT_COMPILER_OPTIONS2 = { module: import_typescript32.ModuleKind.ESNext, moduleResolution: import_typescript32.ModuleResolutionKind.Bundler };
@@ -32539,7 +32598,7 @@ function toModulePath(baseDir, fileName) {
 function resolveRelativePath(baseDir, modulePath) {
   const resolvedPath = resolvePosixPath(baseDir, modulePath);
   const candidates = [resolvedPath, `${resolvedPath}.ts`, `${resolvedPath}/index.ts`];
-  return candidates.find((candidate) => isOpen(candidate) || (0, import_node_fs7.statSync)(candidate, { throwIfNoEntry: false })?.isFile());
+  return candidates.find((candidate) => isOpen(candidate) || (0, import_node_fs8.statSync)(candidate, { throwIfNoEntry: false })?.isFile());
 }
 function isOpen(fileName) {
   return readDocumentOverlay(fileName) !== void 0;
@@ -33025,7 +33084,7 @@ function readCompilerExtensions(fromDir) {
 function readTokens(fromDir) {
   const config = readConfig(fromDir);
   const tokens = config && listTokenFiles(config.config).known;
-  return tokens?.length ? { tokens, dir: config.dir } : void 0;
+  return tokens?.length ? { tokens, dir: config.dir, exclude: listBuildFolders(config.config) } : void 0;
 }
 function listTokenFiles({ tokens, libs }) {
   const published = /* @__PURE__ */ new Map();
@@ -33036,6 +33095,9 @@ function listTokenFiles({ tokens, libs }) {
   }
   const linked = isTokenList(tokens) ? tokens.flatMap((token) => published.get(token) ?? token) : [];
   return { linked, known: Array.from(new Set(linked.concat(...published.values()))) };
+}
+function listBuildFolders({ ssr, libs }) {
+  return [ssr, ...Object.values(libs ?? {})].flatMap((build) => typeof build?.outDir === "string" ? build.outDir : []);
 }
 function isTokenList(tokens) {
   return Array.isArray(tokens) && tokens.every((item) => typeof item === "string");
@@ -33372,7 +33434,7 @@ function findMissingFiles(sourceFile) {
     for (let j = 0; j < options.length; j++) {
       const { name, literal } = options[j];
       const path = resolvePosixPath(componentDir, literal.text);
-      if (!(0, import_node_fs8.existsSync)(path)) {
+      if (!(0, import_node_fs9.existsSync)(path)) {
         diagnostics.push({ message: `Could not find ${name === "templateUrl" ? "template" : "style"} at ${path}`, span: toSpan(literal) });
       }
     }
@@ -33949,7 +34011,8 @@ async function getTemplateImportCompletions(templatePath, source, offset) {
   if (exported?.length) {
     for (let i2 = 0; i2 < exported.length; i2++) {
       const { name, kind } = exported[i2];
-      if (!proposed.has(name)) {
+      const internal = name.startsWith("_") && path.startsWith("@xaendar/");
+      if (!internal && !proposed.has(name)) {
         completions.push(name === "default" ? { name, kind, sortText: "1", replacementSpan: span, snippet: "default as $1" } : { name, kind, sortText: "1", replacementSpan: span });
       }
     }
@@ -34186,6 +34249,7 @@ function addTarget(targets, span, declaration) {
 }
 
 // ../packages/language-core/src/lib/template-diagnostics/template-diagnostics.ts
+var import_node_path15 = require("path");
 var import_typescript49 = __toESM(require_typescript(), 1);
 
 // ../packages/language-core/src/lib/template-imports/template-imports.ts
@@ -34248,18 +34312,18 @@ function organizeTemplateImports(source, analysis) {
 var import_typescript45 = __toESM(require_typescript(), 1);
 var WRITTEN_INTERPOLATION = /\{\{([^{}]+)\}\}|\{([^{}]+)\}/g;
 var FIELDS = /* @__PURE__ */ new Set(["input", "select", "textarea"]);
-function getTemplateLintWarnings(ast, registry) {
+function getTemplateLintWarnings(ast, registry, customElements = []) {
   const warnings = new Array();
   walkTemplate(ast, [], {
     attribute: (node) => checkAttribute(node, warnings),
     forBlock: (node) => checkTrack(node, registry, warnings),
-    element: (node) => checkTag(node, warnings)
+    element: (node) => checkTag(node, customElements, warnings)
   }, false, registry);
   return warnings;
 }
-function checkTag({ tagName, nameSpan }, warnings) {
-  if (!tagName.includes("-") && !isNativeTag(tagName)) {
-    warnings.push({ span: nameSpan, message: `<${tagName}> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.` });
+function checkTag({ tagName, nameSpan }, customElements, warnings) {
+  if (!tagName.includes("-") && !isNativeTag(tagName) && !matchesCustomElementPattern(tagName, customElements)) {
+    warnings.push({ span: nameSpan, message: `<${tagName}> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists. If browsers have it, list it in customElements of xaendar.json.` });
   }
 }
 function checkAttribute({ name, value, valueSpan }, warnings) {
@@ -34617,7 +34681,7 @@ function getTemplateDiagnostics({ analysis, error, ast, registry }, report2) {
   for (let i2 = 0; i2 < parts.length; i2++) {
     diagnostics.push({ ...parts[i2], category: import_typescript49.DiagnosticCategory.Warning });
   }
-  const mistakes = getTemplateLintWarnings(analysis.ast, registry);
+  const mistakes = getTemplateLintWarnings(analysis.ast, registry, readCustomElements((0, import_node_path15.dirname)(analysis.templatePath)));
   for (let i2 = 0; i2 < mistakes.length; i2++) {
     diagnostics.push({ ...mistakes[i2], category: import_typescript49.DiagnosticCategory.Warning });
   }
@@ -34876,16 +34940,17 @@ function addToken(tokens, span, type, modifiers = []) {
 var import_typescript52 = __toESM(require_typescript(), 1);
 
 // ../packages/language-server/src/lib/server-handlers/server-handlers.ts
-var import_node_fs15 = require("fs");
+var import_node_fs16 = require("fs");
 var import_promises2 = require("fs/promises");
 var import_node_os = require("os");
-var import_node_path26 = require("path");
-var import_node_url3 = require("url");
+var import_node_path27 = require("path");
+var import_node_url4 = require("url");
 var import_node50 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/project-extensions/project-extensions.ts
-var import_node_fs9 = require("fs");
-var import_node_path15 = require("path");
+var import_node_fs10 = require("fs");
+var import_node_module3 = __toESM(require("module"), 1);
+var import_node_path16 = require("path");
 var ProjectExtensions = class {
   /**
    * Creates the registry of the projects.
@@ -34910,7 +34975,7 @@ var ProjectExtensions = class {
    *   that is not trusted, or whose extensions cannot be loaded: it is analyzed as before.
    */
   get(templatePath) {
-    const project = findCompilerExtensionsProject((0, import_node_path15.dirname)(templatePath));
+    const project = findCompilerExtensionsProject((0, import_node_path16.dirname)(templatePath));
     if (!project) {
       return Promise.resolve(void 0);
     }
@@ -34972,12 +35037,12 @@ var ProjectExtensions = class {
       const changed = /* @__PURE__ */ new Set();
       for (const { extension, file, mtimeMs } of sources) {
         const before = state.loaded.get(normalizeFileName2(file));
-        if (before !== void 0 && before !== mtimeMs && (0, import_node_path15.basename)(file) !== "package.json") {
+        if (before !== void 0 && before !== mtimeMs && (0, import_node_path16.basename)(file) !== "package.json") {
           changed.add(extension);
         }
       }
-      if (changed.size) {
-        this._handlers.warn(`Xaendar: reload the window to load the new code of ${[...changed].join(", ")}: a module imported stays in memory, with the code it had`);
+      if (changed.size && !import_node_module3.default.registerHooks) {
+        this._handlers.warn(`Xaendar: the new code of ${[...changed].join(", ")} is loaded, but the modules it imports keep the old one: restart the language server if they changed`);
       }
       const notice = describeUnlistedExtensions(unlisted);
       if (notice) {
@@ -34989,7 +35054,7 @@ var ProjectExtensions = class {
       return registry.isEmpty ? void 0 : registry;
     } catch (error) {
       this._handlers.error(new Error(`The compiler extensions of ${projectDir} cannot be loaded, the syntax they add is shown as errors: ${error.message}`, { cause: error }));
-      const listed = (options.compilerExtensions ?? []).filter((specifier) => specifier.startsWith(".")).map((specifier) => (0, import_node_path15.resolve)(options.configDir, specifier));
+      const listed = (options.compilerExtensions ?? []).filter((specifier) => specifier.startsWith(".")).map((specifier) => (0, import_node_path16.resolve)(options.configDir, specifier));
       state.watched = new Set(listed.map(normalizeFileName2));
       this._handlers.watch(listed);
       return void 0;
@@ -34999,9 +35064,9 @@ var ProjectExtensions = class {
 function findModulesHolders(projectDir) {
   const holders = new Array();
   let dir = projectDir;
-  while (dir !== (0, import_node_path15.dirname)(dir)) {
-    dir = (0, import_node_path15.dirname)(dir);
-    if ((0, import_node_fs9.existsSync)((0, import_node_path15.join)(dir, "node_modules"))) {
+  while (dir !== (0, import_node_path16.dirname)(dir)) {
+    dir = (0, import_node_path16.dirname)(dir);
+    if ((0, import_node_fs10.existsSync)((0, import_node_path16.join)(dir, "node_modules"))) {
       holders.push(dir);
     }
   }
@@ -35009,12 +35074,12 @@ function findModulesHolders(projectDir) {
 }
 
 // ../packages/language-server/src/lib/template-registry/template-registry.ts
-var import_node_path17 = require("path");
+var import_node_path18 = require("path");
 var import_typescript53 = __toESM(require_typescript(), 1);
 
 // ../packages/language-server/src/lib/utils/component-files/component-files.utils.ts
 var import_promises = require("fs/promises");
-var import_node_path16 = require("path");
+var import_node_path17 = require("path");
 async function findComponentFiles(folder, deep = true) {
   const files = new Array();
   let level = [folder];
@@ -35024,7 +35089,7 @@ async function findComponentFiles(folder, deep = true) {
     for (let i2 = 0; i2 < contents.length; i2++) {
       for (const entry of contents[i2]) {
         const { name } = entry;
-        const path = (0, import_node_path16.join)(level[i2], name);
+        const path = (0, import_node_path17.join)(level[i2], name);
         if (name.startsWith(".")) {
           continue;
         }
@@ -35159,7 +35224,7 @@ async function readTemplates(componentPath) {
   if (metadatas?.size) {
     for (const [className, { templateUrl }] of metadatas) {
       if (templateUrl) {
-        getOrInsertComputed(templates, normalizeFileName2((0, import_node_path17.resolve)((0, import_node_path17.dirname)(componentPath), templateUrl)), () => []).push(className);
+        getOrInsertComputed(templates, normalizeFileName2((0, import_node_path18.resolve)((0, import_node_path18.dirname)(componentPath), templateUrl)), () => []).push(className);
       }
     }
   }
@@ -35167,8 +35232,8 @@ async function readTemplates(componentPath) {
 }
 
 // ../packages/design-tokens/src/models/design-token-project/design-token-project.model.ts
-var import_node_fs13 = require("fs");
-var import_node_path22 = require("path");
+var import_node_fs14 = require("fs");
+var import_node_path23 = require("path");
 
 // ../packages/design-tokens/src/utils/copy-values/copy-values.utils.ts
 var COPIED_LENGTH = 12;
@@ -35199,12 +35264,12 @@ function copyValues(value, copies = /* @__PURE__ */ new Map()) {
 }
 
 // ../packages/design-tokens/src/utils/project-files/project-files.utils.ts
-var import_node_fs10 = require("fs");
+var import_node_fs11 = require("fs");
 
 // ../packages/design-tokens/src/utils/path/path.utils.ts
-var import_node_path18 = require("path");
+var import_node_path19 = require("path");
 function resolvePosixPath2(...segments) {
-  return (0, import_node_path18.resolve)(...segments).replaceAll("\\", "/");
+  return (0, import_node_path19.resolve)(...segments).replaceAll("\\", "/");
 }
 
 // ../packages/design-tokens/src/utils/project-files/project-files.utils.ts
@@ -35221,11 +35286,11 @@ function isStylesheet(path) {
 }
 function readTextFile(path) {
   try {
-    const stats = (0, import_node_fs10.statSync)(path);
+    const stats = (0, import_node_fs11.statSync)(path);
     if (!stats.isFile() || stats.size > MAX_SIZE) {
       return void 0;
     }
-    return stats.size ? (0, import_node_fs10.readFileSync)(path, "utf-8") : "";
+    return stats.size ? (0, import_node_fs11.readFileSync)(path, "utf-8") : "";
   } catch {
     return void 0;
   }
@@ -35233,7 +35298,7 @@ function readTextFile(path) {
 function listProjectFiles(dir, exclude) {
   let entries;
   try {
-    entries = (0, import_node_fs10.readdirSync)(dir, { withFileTypes: true });
+    entries = (0, import_node_fs11.readdirSync)(dir, { withFileTypes: true });
   } catch {
     return [];
   }
@@ -35280,7 +35345,7 @@ function readSourceVariables(text) {
 }
 
 // ../packages/design-tokens/src/utils/stylesheet-variables/stylesheet-variables.utils.ts
-var import_node_path19 = require("path");
+var import_node_path20 = require("path");
 var INTERPOLATION = "\0";
 var USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)[ \t\r\n\f]*([,)])/gi;
 var DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|[ \t\r\n\f]*:)/;
@@ -35306,7 +35371,7 @@ var PREPROCESSED_MASKED = new RegExp(`${MASKED.source}|(?<!:)//|[#@]\\{|\\$\\(`,
 var VALUE_BELOW = /^--[\w\-\u0080-\uffff\\]+[ \t\r\n\f]*:$/;
 var MAX_RULES = 64;
 function readStylesheetVariables(text, path) {
-  const extension = (0, import_node_path19.extname)(path);
+  const extension = (0, import_node_path20.extname)(path);
   const { code, comments } = maskStylesheet(text, extension !== ".css");
   const declarations = new Array();
   const registered = /* @__PURE__ */ new Map();
@@ -35686,9 +35751,9 @@ function shift(variables, offset) {
 }
 
 // ../packages/design-tokens/src/utils/stylesheet-imports/stylesheet-imports.utils.ts
-var import_node_fs11 = require("fs");
-var import_node_module3 = require("module");
-var import_node_path20 = require("path");
+var import_node_fs12 = require("fs");
+var import_node_module4 = require("module");
+var import_node_path21 = require("path");
 var ENDINGS = ["", ".css", ".scss", ".sass", ".less", ".styl", "/_index.scss", "/index.scss", "/_index.sass", "/index.sass", "/index.styl"];
 var PACKAGE = /^((?:@[^/]+\/)?[^/]+)(.*)$/s;
 var STYLE_NAMES = ["style", "sass", "less"];
@@ -35698,13 +35763,13 @@ function resolveStylesheet(path, from) {
   if (/^(?:[a-z]+:|\/\/)/i.test(name)) {
     return void 0;
   }
-  const beside = findStylesheet(resolvePosixPath2((0, import_node_path20.dirname)(from), name));
-  if (beside || /^(?:[./]|$)/.test(name) || (0, import_node_module3.isBuiltin)(name)) {
+  const beside = findStylesheet(resolvePosixPath2((0, import_node_path21.dirname)(from), name));
+  if (beside || /^(?:[./]|$)/.test(name) || (0, import_node_module4.isBuiltin)(name)) {
     return beside;
   }
-  const { resolve: resolve9 } = (0, import_node_module3.createRequire)(from);
-  const folders = resolve9.paths(name).filter((folder) => (0, import_node_fs11.existsSync)(folder));
-  const language = { ".scss": "sass", ".sass": "sass", ".less": "less" }[(0, import_node_path20.extname)(from)];
+  const { resolve: resolve9 } = (0, import_node_module4.createRequire)(from);
+  const folders = resolve9.paths(name).filter((folder) => (0, import_node_fs12.existsSync)(folder));
+  const language = { ".scss": "sass", ".sass": "sass", ".less": "less" }[(0, import_node_path21.extname)(from)];
   const names = language ? [language, ...STYLE_NAMES.filter((other) => other !== language)] : STYLE_NAMES;
   for (const folder of folders) {
     const found = findDeclaredStylesheet(folder, name, names);
@@ -35730,15 +35795,15 @@ function resolveStylesheet(path, from) {
 function canResolve(name, folders) {
   const [, id] = PACKAGE.exec(name);
   return folders.every((folder) => ["..", id, name].every((path) => {
-    const manifest = (0, import_node_path20.join)(folder, path, "package.json");
-    return !(0, import_node_fs11.existsSync)(manifest) || !!readTextFile(manifest);
+    const manifest = (0, import_node_path21.join)(folder, path, "package.json");
+    return !(0, import_node_fs12.existsSync)(manifest) || !!readTextFile(manifest);
   }));
 }
 function findDeclaredStylesheet(folder, name, names) {
   const [, id, rest] = PACKAGE.exec(name);
   let manifest;
   try {
-    manifest = Object(JSON.parse(readTextFile((0, import_node_path20.join)(folder, id, "package.json")) ?? ""));
+    manifest = Object(JSON.parse(readTextFile((0, import_node_path21.join)(folder, id, "package.json")) ?? ""));
   } catch {
     return void 0;
   }
@@ -35779,24 +35844,24 @@ function listTargets(target, conditions) {
   return Object.entries(Object(target)).flatMap(([key, value]) => Array.isArray(target) || conditions.has(key) ? listTargets(value, conditions) : []);
 }
 function findStylesheet(path) {
-  const candidates = [path, (0, import_node_path20.join)((0, import_node_path20.dirname)(path), `_${(0, import_node_path20.basename)(path)}`)].flatMap((start) => ENDINGS.map((ending) => start + ending));
+  const candidates = [path, (0, import_node_path21.join)((0, import_node_path21.dirname)(path), `_${(0, import_node_path21.basename)(path)}`)].flatMap((start) => ENDINGS.map((ending) => start + ending));
   const found = candidates.find((candidate) => isStylesheet(candidate) && isFile2(candidate));
   return found && resolvePosixPath2(found);
 }
 function isFile2(path) {
   try {
-    return !!(0, import_node_fs11.statSync)(path, { throwIfNoEntry: false })?.isFile();
+    return !!(0, import_node_fs12.statSync)(path, { throwIfNoEntry: false })?.isFile();
   } catch {
     return false;
   }
 }
 
 // ../packages/design-tokens/src/utils/token-files/token-files.utils.ts
-var import_node_fs12 = require("fs");
-var import_node_path21 = require("path");
+var import_node_fs13 = require("fs");
+var import_node_path22 = require("path");
 function resolveTokenFile(token, dir) {
   const path = resolvePosixPath2(dir, token);
-  return (0, import_node_fs12.existsSync)(path) ? path : resolveStylesheet(token, (0, import_node_path21.join)(dir, "package.json"));
+  return (0, import_node_fs13.existsSync)(path) ? path : resolveStylesheet(token, (0, import_node_path22.join)(dir, "package.json"));
 }
 
 // ../packages/design-tokens/src/utils/similar-names/similar-names.utils.ts
@@ -36117,22 +36182,26 @@ var DesignTokenProject = class {
     }
     const file = resolvePosixPath2(path);
     this._files.delete(file);
-    if (isVariablesFile(file) && this._paths?.has(file) !== (0, import_node_fs13.existsSync)(file)) {
+    if (isVariablesFile(file) && this._paths?.has(file) !== (0, import_node_fs14.existsSync)(file)) {
       this._imports.clear();
       this._paths = void 0;
     }
   }
   /**
-   * Finds the custom properties of a file which most likely do not do what it means (see `getFileWarnings`).
+   * Finds the custom properties of a file which most likely do not do what it means (see `getFileWarnings`). The names a file
+   * the project does not read declares are not known, and an editor asks about any file open: the one of a build gets none.
    *
    * @param path - The path of the file.
    * @param variables - The custom properties of the project, given by who checks many files: they are put together once.
-   * @returns The warnings, none for a file that cannot be read or holds none.
+   * @returns The warnings, none for a file that cannot be read, holds none or is not read with the project.
    */
-  getWarnings(path, variables = this.variables) {
+  getWarnings(path, variables) {
     const file = resolvePosixPath2(path);
-    const read = this.readFile(file);
-    return read ? getFileWarnings(read, file, variables) : [];
+    if (!this.paths.has(file)) {
+      this.invalidate(file);
+    }
+    const read = this.paths.has(file) || this._readFiles().has(file) ? this.readFile(file) : void 0;
+    return read ? getFileWarnings(read, file, variables ?? this.variables) : [];
   }
   /**
    * Reads the text of a file, the unsaved one when it is open in an editor, else the one on the disk at each call.
@@ -36206,7 +36275,7 @@ var DesignTokenProject = class {
    * @returns The path of the stylesheet, `undefined` when it is not found.
    */
   _resolveImport(path, from) {
-    const key = `${(0, import_node_path22.dirname)(from)}\0${(0, import_node_path22.extname)(from)}\0${path}`;
+    const key = `${(0, import_node_path23.dirname)(from)}\0${(0, import_node_path23.extname)(from)}\0${path}`;
     if (!this._imports.has(key)) {
       this._imports.set(key, resolveStylesheet(path, from));
     }
@@ -36258,12 +36327,12 @@ function listPrefixes(prefixes) {
 }
 
 // ../packages/design-tokens/src/plugin/design-tokens.plugin.ts
-var import_node_fs14 = require("fs");
-var import_node_path23 = require("path");
+var import_node_fs15 = require("fs");
+var import_node_path24 = require("path");
 var LIGHT_DARK = 1 << 20;
 
 // ../packages/design-tokens/src/utils/variable-info/variable-info.utils.ts
-var import_node_path24 = require("path");
+var import_node_path25 = require("path");
 var WRITTEN_NAME = /(?:\bvar\(\s*|(?<=\s)style[.:])(-[\w\-\u0080-\uffff]*)?$/;
 var PAGE_RULE = /^@(?:layer|theme|media (?:screen|all))\b/i;
 var LAYER = /^@(?:layer|theme)\b/i;
@@ -36276,7 +36345,7 @@ function describeVariable(name, { declarations }) {
   if (!located) {
     return void 0;
   }
-  const values = located.map(({ rules, value, path }) => `/* ${[(0, import_node_path24.basename)(path), ...rules.map(shortenRule)].join(" \xB7 ").replaceAll("*/", "* /")} */
+  const values = located.map(({ rules, value, path }) => `/* ${[(0, import_node_path25.basename)(path), ...rules.map(shortenRule)].join(" \xB7 ").replaceAll("*/", "* /")} */
 ${name}: ${value};`);
   const descriptions = new Set(located.flatMap(({ description }) => description?.replace(/[\\`*_[\]<>&~|]/g, "\\$&") ?? []));
   return [toCssBlock(values.join("\n")), ...descriptions].join("\n\n");
@@ -36318,7 +36387,7 @@ function getPrecedence(rules) {
 }
 
 // ../packages/language-server/src/lib/token-support/token-support.ts
-var import_node_path25 = require("path");
+var import_node_path26 = require("path");
 var import_node49 = __toESM(require_main3(), 1);
 
 // ../packages/language-server/src/lib/utils/lsp/lsp.utils.ts
@@ -36719,7 +36788,7 @@ function toCompletionItemKind(kind) {
 var COLOR = /^(?:#[\da-f]{3,8}|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\))$/i;
 var TokenSupport = class {
   /**
-   * The projects read so far, by the folder of their `xaendar.json` and the stylesheets it lists.
+   * The projects read so far, by the folder of their `xaendar.json` and what it lists.
    */
   _projects = /* @__PURE__ */ new Map();
   /**
@@ -36743,7 +36812,7 @@ var TokenSupport = class {
    * @returns `true` when it does.
    */
   covers(fileName) {
-    return !!readTokens((0, import_node_path25.dirname)(fileName));
+    return !!readTokens((0, import_node_path26.dirname)(fileName));
   }
   /**
    * Checks the custom properties of a document.
@@ -36833,11 +36902,11 @@ var TokenSupport = class {
    * @returns The project, `undefined` when its `xaendar.json` lists no stylesheet of design tokens.
    */
   _getProject({ uri }) {
-    const config = readTokens((0, import_node_path25.dirname)(fromUri(uri)));
+    const config = readTokens((0, import_node_path26.dirname)(fromUri(uri)));
     if (!config) {
       return void 0;
     }
-    const key = [config.dir, ...config.tokens].join("\0");
+    const key = JSON.stringify(config);
     let project = this._projects.get(key);
     if (!project) {
       project = new DesignTokenProject({ ...config, readUnsaved: readDocumentOverlay });
@@ -37177,7 +37246,7 @@ var XaendarLanguageServer = class {
     for (let i2 = 0; i2 < changes.length; i2++) {
       const { uri, type } = changes[i2];
       const fileName = fromUri(uri);
-      if ((0, import_node_path26.basename)(fileName) === XAENDAR_CONFIG_FILE) {
+      if ((0, import_node_path27.basename)(fileName) === XAENDAR_CONFIG_FILE) {
         this._dropExtensions();
         this._tokens.invalidate();
         this._scheduleOpenStylesheetsValidation();
@@ -37185,7 +37254,7 @@ var XaendarLanguageServer = class {
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (PACKAGE_FILE.test((0, import_node_path26.basename)(fileName)) || this._projects.watches(fileName)) {
+      if (PACKAGE_FILE.test((0, import_node_path27.basename)(fileName)) || this._projects.watches(fileName)) {
         this._dropExtensions();
         resolveModulesAgain();
         this._tokens.invalidate();
@@ -37194,14 +37263,14 @@ var XaendarLanguageServer = class {
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      if (PROJECT_CONFIG_FILE.test((0, import_node_path26.basename)(fileName))) {
+      if (PROJECT_CONFIG_FILE.test((0, import_node_path27.basename)(fileName))) {
         this._configErrors.clear();
         this._analyses.clear();
         this._scheduleOpenTemplatesValidation();
         this._scheduleOpenComponentsValidation();
         continue;
       }
-      this._tokens.invalidate((0, import_node_path26.extname)(fileName) ? fileName : void 0);
+      this._tokens.invalidate((0, import_node_path27.extname)(fileName) ? fileName : void 0);
       this._scheduleOpenStylesheetsValidation();
       if (!fileName.endsWith(TYPESCRIPT_SUFFIX)) {
         if (STYLESHEET_FILE.test(fileName) && this._tokens.covers(fileName)) {
@@ -37455,7 +37524,7 @@ var XaendarLanguageServer = class {
     const registry = await this._projects.get(templatePath);
     const { version } = document;
     const result = await analyzeTemplate(templatePath, document.getText(), components, registry);
-    this._reportConfigError((0, import_node_path26.dirname)(templatePath));
+    this._reportConfigError((0, import_node_path27.dirname)(templatePath));
     if (!this._documents.get(uri)) {
       removeTemplateAnalysis(templatePath);
       return void 0;
@@ -37533,7 +37602,7 @@ var XaendarLanguageServer = class {
       }
     }
     if (!this._registry.resolve(templatePath) && (!this._watchesFiles || this._isIndexed(templatePath))) {
-      await this._registry.indexFolder((0, import_node_path26.dirname)(templatePath), false);
+      await this._registry.indexFolder((0, import_node_path27.dirname)(templatePath), false);
     }
   }
   /**
@@ -37619,7 +37688,7 @@ var XaendarLanguageServer = class {
     }
     try {
       await this._connection.client.register(import_node50.DidChangeWatchedFilesNotification.type, {
-        watchers: added.map((file) => ({ globPattern: { baseUri: (0, import_node_url3.pathToFileURL)((0, import_node_path26.dirname)(file)).href, pattern: (0, import_node_path26.basename)(file) }, kind: import_node50.WatchKind.Create | import_node50.WatchKind.Change | import_node50.WatchKind.Delete }))
+        watchers: added.map((file) => ({ globPattern: { baseUri: (0, import_node_url4.pathToFileURL)((0, import_node_path27.dirname)(file)).href, pattern: (0, import_node_path27.basename)(file) }, kind: import_node50.WatchKind.Create | import_node50.WatchKind.Change | import_node50.WatchKind.Delete }))
       });
     } catch (error) {
       this._logError(error);
@@ -37770,7 +37839,7 @@ var XaendarLanguageServer = class {
    * @returns `true` if the index covers it.
    */
   _isIndexed(path) {
-    return this._workspaceRoots.some((root) => isInside(path, root) && (0, import_node_path26.relative)(root, path).split(import_node_path26.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
+    return this._workspaceRoots.some((root) => isInside(path, root) && (0, import_node_path27.relative)(root, path).split(import_node_path27.sep).every((segment) => !segment.startsWith(".") && segment !== "node_modules" && segment !== "dist"));
   }
   /**
    * Tells whether the code a folder names may run: it is inside a folder opened, or above one (the project whose `src` is
@@ -37846,7 +37915,7 @@ function toCurrentAnalysis(document, result) {
   return result?.analysis?.source === document.getText() ? result.analysis : void 0;
 }
 function holdsOwnCode(dir, uid) {
-  return ["package.json", XAENDAR_CONFIG_FILE, "node_modules"].every((name) => [0, uid].includes((0, import_node_fs15.lstatSync)((0, import_node_path26.join)(dir, name), { throwIfNoEntry: false })?.uid ?? uid));
+  return ["package.json", XAENDAR_CONFIG_FILE, "node_modules"].every((name) => [0, uid].includes((0, import_node_fs16.lstatSync)((0, import_node_path27.join)(dir, name), { throwIfNoEntry: false })?.uid ?? uid));
 }
 function isInside(folder, parent) {
   return normalizeFileName2(folder).replace(/\/?$/, "/").startsWith(normalizeFileName2(parent).replace(/\/?$/, "/"));
