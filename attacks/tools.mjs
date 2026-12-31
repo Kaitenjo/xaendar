@@ -1389,6 +1389,8 @@ export async function toolsAttacks({ seed, rounds }) {
         expectNone('A text of the project was read as markdown', broken);
       } finally {
         editor.stop();
+        // Its links lead who walks the folders of the repository later through the whole disk, and to files that never end
+        await rm(root, { recursive: true, force: true });
       }
 
       // The package.json is read where no folder above holds another
