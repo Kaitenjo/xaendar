@@ -7,6 +7,7 @@ import type { HtmlSanitizeReport } from '../../types/html-sanitize-report.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
 import type { HtmlSanitizer } from '../../types/html-sanitizer.type';
 import { releaseHtml, renderHtml } from '../../utils/inner-html/inner-html.utils';
+import { warnMisplacedTags } from '../../utils/misplaced-tags/misplaced-tags.utils';
 
 /**
  * Renders an HTML as the content of the element it is applied to, which an interpolation, writing text, cannot do: the
@@ -26,7 +27,7 @@ import { releaseHtml, renderHtml } from '../../utils/inner-html/inner-html.utils
  *
  * Apply it to an element that can hold the HTML: the tags with which the browser, reading the page the server rendered,
  * would close the element are removed, their content kept (a `div` in a `p`, a `tr` in a `td`, an `li` without its list
- * in a `div`). What holds the element is not known: a `div` of the HTML in a `span` closes a `p` around it, a link closes
+ * in a `div`); in development a warning names them. What holds the element is not known: a `div` of the HTML in a `span` closes a `p` around it, a link closes
  * a link.
  *
  * @example
@@ -114,13 +115,18 @@ export class InnerHtmlDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Renders the HTML, and reports what the sanitizer removed from it.
+   * Renders the HTML, and reports what the sanitizer removed from it, with a warning in development for the tags the
+   * element cannot hold.
    */
   private _render(html: HtmlContent, options: HtmlSanitizerOptions | undefined, sanitizer: HtmlSanitizer | undefined): void {
     this._check?.beforeWrite();
     const report = renderHtml(this.element, html, options, sanitizer);
     this._check?.afterWrite();
     if (report) {
+      if (_DEV_MODE) {
+        warnMisplacedTags(this.element, report, options);
+      }
+
       this.sanitized.dispatch(report);
     }
   }

@@ -1519,7 +1519,7 @@
           },
           "callout3": {
             "heading": "Un elemento che può contenere l’HTML",
-            "body": "In una pagina renderizzata sul server, un <code>tr</code> dell’HTML chiuderebbe la cella in cui sta l’elemento, un <code>div</code> il <code>p</code> che lo contiene. Il sanificatore toglie i tag che porterebbero l’HTML fuori dall’elemento, anche nel browser, e ne conserva il contenuto. Applica la direttiva a un elemento che può contenere l’HTML che renderizza: un <code>div</code> o un <code>article</code> per i blocchi, un <code>ul</code> per un <code>li</code> senza la sua lista, un <code>tbody</code> per un <code>tr</code> senza la sua tabella. Resta a te solo ciò che sta attorno all’elemento: in uno <code>span</code> dentro un <code>p</code> o un link, un <code>div</code> o un <code>a</code> dell’HTML chiude quel <code>p</code> o quel link."
+            "body": "In una pagina renderizzata sul server, un <code>tr</code> dell’HTML chiuderebbe la cella in cui sta l’elemento, un <code>div</code> il <code>p</code> che lo contiene. Il sanificatore toglie i tag che porterebbero l’HTML fuori dall’elemento, anche nel browser, e ne conserva il contenuto; in sviluppo un avviso li nomina. Applica la direttiva a un elemento che può contenere l’HTML che renderizza: un <code>div</code> o un <code>article</code> per i blocchi, un <code>ul</code> per un <code>li</code> senza la sua lista, un <code>tbody</code> per un <code>tr</code> senza la sua tabella. Resta a te solo ciò che sta attorno all’elemento: in uno <code>span</code> dentro un <code>p</code> o un link, un <code>div</code> o un <code>a</code> dell’HTML chiude quel <code>p</code> o quel link."
           }
         },
         "summary": {
@@ -7069,6 +7069,10 @@
     "The allowAttributes of the sanitizer list onclick, keeping an attribute the browser runs (on*, srcdoc): render a trusted HTML with trustHtml(), or with a sanitizer of the application, instead": {
       "cause": "Opzioni di @@innerHtml o di sanitizeHtml che mantengono ciò che esegue sempre codice: script, base o meta in allowElements, un event handler (on…) o srcdoc in allowAttributes, javascript o vbscript in urlSchemes. Conta anche un nome che finisce con * e li comprende.",
       "fix": "Renderizza un HTML di cui l’applicazione si fida con trustHtml(), o passa un sanificatore dell’applicazione, come DOMPurify."
+    },
+    "Xaendar: @@innerHtml on the <p> of <app-comment> wrote its HTML without the tags <p>, <ul>, <li>, which that element cannot hold: apply it to a <div> for blocks, a <ul> for an <li> without its list, a <tbody> for a <tr> without its table": {
+      "cause": "Un avviso in sviluppo, una volta per ogni tag ed elemento: l’HTML di <code>@@innerHtml</code> contiene tag per i quali il browser chiuderebbe l’elemento, o quello che lo contiene. Il sanificatore li toglie e ne conserva il contenuto, così due paragrafi in un <code>&lt;p&gt;</code> diventano una riga sola.",
+      "fix": "Applica la direttiva a un elemento che può contenere l’HTML: un <code>&lt;div&gt;</code> o un <code>&lt;article&gt;</code> per i blocchi, un <code>&lt;ul&gt;</code> per un <code>&lt;li&gt;</code> senza la sua lista, un <code>&lt;tbody&gt;</code> per un <code>&lt;tr&gt;</code> senza la sua tabella."
     },
     "@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html=\"{ html }\") />": {
       "cause": "In sviluppo, un elemento che applica @@innerHtml a cui il template dà un contenuto: la direttiva scrive il suo HTML prima che i figli vengano resi, e l’HTML successivo li sostituisce.",

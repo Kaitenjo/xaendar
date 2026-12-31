@@ -89,6 +89,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** Options of @@innerHtml/sanitizeHtml keeping what always runs code: on*/srcdoc in allowAttributes (also `The allowElements of the sanitizer list script…` for script, base, meta, and `The urlSchemes of the sanitizer list javascript…`).
 - **Fix:** Render trusted HTML with trustHtml(), or pass a sanitizer such as DOMPurify.
 
+### `Xaendar: @@innerHtml on the <p> of <app-comment> wrote its HTML without the tags <p>, <ul>, <li>, which that element cannot hold: apply it to a <div> for blocks, a <ul> for an <li> without its list, a <tbody> for a <tr> without its table`
+
+- **Cause:** A warning in development, once for each tag and element: the HTML of @@innerHtml holds tags the browser would close the element for, or the one holding it: the sanitizer removes them and keeps their content.
+- **Fix:** Apply the directive to an element that can hold the HTML: a `div` or an `article` for blocks, a `ul` for an `li` without its list, a `tbody` for a `tr` without its table.
+
 ### `@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html="{ html }") />`
 
 - **Cause:** In development, an element applying @@innerHtml that the template gives content: the directive writes its HTML before the children render, and the next HTML replaces them.

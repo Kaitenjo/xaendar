@@ -48,6 +48,37 @@ describe('InnerHtmlDirective', () => {
     expect(_resolveDirective({ selector: 'innerHtml' }, CustomDirective, undefined)).toBe(InnerHtmlDirective);
   });
 
+  it('names in development the tags the element cannot hold, once for each, never the ones removed for safety', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const root = document.createElement('app-comment').attachShadow({ mode: 'open' });
+    const render = async (host: string, inputs: Record<string, unknown>): Promise<string> => {
+      const element = root.appendChild(document.createElement(host));
+      const directive = new InnerHtmlDirective();
+      directive[core._SET_DIRECTIVE_ELEMENT] = element;
+      Object.entries(inputs).forEach(([name, value]) => setInput(directive, name, value));
+      directive.onInit();
+      await flush();
+      return element.innerHTML;
+    };
+
+    expect(await render('p', { html: '<p>a</p><p>b</p><ul><li>c</li></ul><script>d()</script><form>e</form>' })).toBe('abce');
+    expect(warn.mock.calls).toEqual([['Xaendar: @@innerHtml on the <p> of <app-comment> wrote its HTML without the tags <p>, <ul>, <li>, which that element cannot hold: apply it to a <div> for blocks, a <ul> for an <li> without its list, a <tbody> for a <tr> without its table']]);
+
+    await render('p', { html: '<p>a</p><h2>b</h2>' });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenLastCalledWith(expect.stringContaining('without the tags <h2>, which'));
+
+    await render('h2', { html: '<h2>a</h2>', options: { removeElements: ['h2'] } });
+    await render('div', { html: '<p>a</p><script>b()</script>' });
+    expect(warn).toHaveBeenCalledTimes(2);
+
+    const { directive } = apply({ html: '<tr><td>a</td></tr>' });
+    directive.onInit();
+    await flush();
+    expect(warn).toHaveBeenLastCalledWith(expect.stringMatching(/on the <article> wrote its HTML without the tags <tr>, <td>/));
+    warn.mockRestore();
+  });
+
   it('checks in development, once the template rendered the element, that it gave the element no content', () => {
     const checks = new Array<VoidFunction>();
     vi.stubGlobal('queueMicrotask', (check: VoidFunction) => checks.push(check));

@@ -3,7 +3,7 @@ import { HtmlSanitization } from '../../models/html-sanitization/html-sanitizati
 import type { HtmlSanitizeResult } from '../../types/html-sanitize-result.type';
 import type { HtmlSanitizerOptions } from '../../types/html-sanitizer-options.type';
 import type { HtmlSanitizerPolicy } from '../../types/html-sanitizer-policy.type';
-import { createAttributePolicy, createNamePolicy } from '../html-name-policy/html-name-policy.utils';
+import { createAttributePolicy, createNamePolicy, isAllowedName } from '../html-name-policy/html-name-policy.utils';
 import { describeUnsafeSanitizerOptions } from '../html-sanitizer-options/html-sanitizer-options.utils';
 import { toAsciiLowerCase } from '../html-syntax/html-syntax.utils';
 
@@ -163,6 +163,17 @@ export function sanitizeHtml(html: string, options?: HtmlSanitizerOptions, eleme
  */
 export function sanitizeHtmlWithReport(html: string, options?: HtmlSanitizerOptions, element = 'div'): HtmlSanitizeResult {
   return new HtmlSanitization(readPolicy(options), element).run(html);
+}
+
+/**
+ * Tells whether the sanitizer keeps the elements of a name, where the element filled can hold them.
+ *
+ * @param name - The name, in lower case.
+ * @param options - The options, `undefined` for the default ones.
+ * @returns `true` when it keeps them.
+ */
+export function keepsElement(name: string, options: HtmlSanitizerOptions | undefined): boolean {
+  return isAllowedName(readPolicy(options).elements, name);
 }
 
 /**

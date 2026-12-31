@@ -1519,7 +1519,7 @@
           },
           "callout3": {
             "heading": "An element that can hold the HTML",
-            "body": "On a page rendered on the server, a <code>tr</code> of the HTML would close the cell the element is in, a <code>div</code> the <code>p</code> holding it. The sanitizer removes the tags that would take the HTML out of the element, in the browser too, and keeps their content. Apply the directive to an element that can hold the HTML it renders: a <code>div</code> or an <code>article</code> for blocks, a <code>ul</code> for an <code>li</code> without its list, a <code>tbody</code> for a <code>tr</code> without its table. Only what is around the element stays with you: in a <code>span</code> inside a <code>p</code> or a link, a <code>div</code> or an <code>a</code> of the HTML closes that <code>p</code> or that link."
+            "body": "On a page rendered on the server, a <code>tr</code> of the HTML would close the cell the element is in, a <code>div</code> the <code>p</code> holding it. The sanitizer removes the tags that would take the HTML out of the element, in the browser too, and keeps their content; in development a warning names them. Apply the directive to an element that can hold the HTML it renders: a <code>div</code> or an <code>article</code> for blocks, a <code>ul</code> for an <code>li</code> without its list, a <code>tbody</code> for a <code>tr</code> without its table. Only what is around the element stays with you: in a <code>span</code> inside a <code>p</code> or a link, a <code>div</code> or an <code>a</code> of the HTML closes that <code>p</code> or that link."
           }
         },
         "summary": {
@@ -7069,6 +7069,10 @@
     "The allowAttributes of the sanitizer list onclick, keeping an attribute the browser runs (on*, srcdoc): render a trusted HTML with trustHtml(), or with a sanitizer of the application, instead": {
       "cause": "Options of @@innerHtml or sanitizeHtml keeping what always runs code: script, base or meta in allowElements, an event handler (on…) or srcdoc in allowAttributes, javascript or vbscript in urlSchemes. A name ending with * matching one counts.",
       "fix": "Render an HTML the application trusts with trustHtml(), or pass a sanitizer of the application, such as DOMPurify."
+    },
+    "Xaendar: @@innerHtml on the <p> of <app-comment> wrote its HTML without the tags <p>, <ul>, <li>, which that element cannot hold: apply it to a <div> for blocks, a <ul> for an <li> without its list, a <tbody> for a <tr> without its table": {
+      "cause": "A warning in development, once for each tag and element: the HTML of <code>@@innerHtml</code> holds tags the browser would close the element for, or the one holding it. The sanitizer removes them and keeps their content, so two paragraphs in a <code>&lt;p&gt;</code> become one line.",
+      "fix": "Apply the directive to an element that can hold the HTML: a <code>&lt;div&gt;</code> or an <code>&lt;article&gt;</code> for blocks, a <code>&lt;ul&gt;</code> for an <code>&lt;li&gt;</code> without its list, a <code>&lt;tbody&gt;</code> for a <code>&lt;tr&gt;</code> without its table."
     },
     "@@innerHtml is applied to an <article> the template gives content: the HTML replaces it, write the element empty, e.g. <article @@innerHtml(html=\"{ html }\") />": {
       "cause": "In development, an element applying @@innerHtml that the template gives content: the directive writes its HTML before the children render, and the next HTML replaces them.",
