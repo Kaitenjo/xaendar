@@ -23,6 +23,7 @@ import { createGenerateBundleHook } from '../generate-bundle/generate-bundle';
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
 import { createRemovedSignalsHook } from '../removed-signals/removed-signals';
+import { createRenderChunkHook } from '../render-chunk/render-chunk';
 import { createResolveIdHook } from '../resolve-id/resolve-id';
 import { createSourceTransformHook } from '../source-transform/source-transform';
 import { createTransformIndexHtmlHook } from '../transform-index-html/transform-index-html';
@@ -174,6 +175,8 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     load: createLoadHook(state),
     transform: createTransformHook(state),
     transformIndexHtml: createTransformIndexHtmlHook(state),
+    // On the code as Rolldown wrote it
+    renderChunk: { order: 'pre', handler: createRenderChunkHook() },
     generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
     buildEnd: createBuildEndHook(state),
     watchChange: createWatchChangeHook(state, () => tsConfig = undefined),

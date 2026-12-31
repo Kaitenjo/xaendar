@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The page of a built application no longer stays blank for ever, without an error, when a guard of the first page, or `bootstrap.ts`, loads with `import()` a part of a package, or of the `index.ts` of a folder, and the code already imports another part of it: the files of the build waited for each other, while the dev server showed the page.",
+  "it": "La pagina di un'applicazione costruita non resta più bianca per sempre, senza errori, quando una guard della prima pagina, o `bootstrap.ts`, carica con `import()` una parte di un pacchetto, o dell'`index.ts` di una cartella, e il codice ne importa già un'altra: i file della build si aspettavano a vicenda, mentre il server di sviluppo mostrava la pagina."
+}
