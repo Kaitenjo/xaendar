@@ -94,11 +94,15 @@ function preloading(Base: typeof Router): typeof Router {
       const path = this._pathOf(url)!;
       const key = path + url.search;
       const prefetched = this._prefetched;
-      // what was preloaded too long ago is never taken (`_apply` drops what was preloaded from another page)
+      const now = performance.now();
+      // what was preloaded too long ago is never taken (`_apply` drops what was preloaded from another page): the first
+      // ones of the map, which holds them in the order they were asked for
       for (const [other, { time }] of prefetched) {
-        if (performance.now() - time > PREFETCH_LIFE) {
-          prefetched.delete(other);
+        if (now - time <= PREFETCH_LIFE) {
+          break;
         }
+
+        prefetched.delete(other);
       }
 
       let entry = prefetched.get(key);

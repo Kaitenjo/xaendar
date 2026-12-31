@@ -180,6 +180,30 @@ describe('prefetch', () => {
       expect(value).toHaveBeenCalledTimes(calls += 2);
     });
 
+    it('drops the values too old only, reading the clock as often whatever the values kept', async () => {
+      const value = vi.fn(({ params }: { readonly params: Readonly<Record<string, string>> }) => Promise.resolve(params.id));
+      using app = await startRouter([
+        { path: '', component: Page },
+        { path: 'items/:id', component: Page, preload: { value } }
+      ], { features: [withPreloads()] });
+      const now = vi.spyOn(performance, 'now');
+      const readsFor = async (id: number, time: number): Promise<number> => {
+        now.mockClear().mockReturnValue(time);
+        await prefetch(app.router, `/items/${id}`, { preloads: true });
+        return now.mock.calls.length;
+      };
+
+      const reads = await readsFor(0, 0);
+      for (let id = 1; id < 20; id++) {
+        expect(await readsFor(id, id * 1_000)).toBe(reads);
+      }
+
+      // 0 to 4 are older than 30 seconds: asked for again, they load again, and the others do not
+      await readsFor(4, 34_500);
+      await readsFor(5, 34_500);
+      expect(value.mock.calls.slice(20).map(([{ params }]) => params.id)).toEqual(['4']);
+    });
+
     it('lets the navigation call again a preload that failed, and show its error', async () => {
       let fail = true;
       const value = vi.fn(() => fail ? Promise.reject(new Error('down')) : 'value');
