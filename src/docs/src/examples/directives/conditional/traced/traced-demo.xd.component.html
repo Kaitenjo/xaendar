@@ -23,8 +23,10 @@
 >
   Different inputs can be bound by a condition
 </p>
-<ol class="log">
-  @for (line of trace(); track line.id) {
-    <li>{ line.text }</li>
-  }
-</ol>
+@client {
+  <ol class="log">
+    @for (line of trace(); track line.id) {
+      <li>{ line.text }</li>
+    }
+  </ol>
+}

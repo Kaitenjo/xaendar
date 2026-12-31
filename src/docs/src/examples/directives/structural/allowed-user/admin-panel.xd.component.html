@@ -9,8 +9,10 @@
   <span>User: { user() }</span>
 </div>
 <p *exAllowedUser(user="{user()}") class="panel">🔑 Admin panel</p>
-<ol class="log">
-  @for (line of checks(); track line.id) {
-    <li>{ line.text }</li>
-  }
-</ol>
+@client {
+  <ol class="log">
+    @for (line of checks(); track line.id) {
+      <li>{ line.text }</li>
+    }
+  </ol>
+}

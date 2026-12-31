@@ -2,7 +2,8 @@ import { CustomElement, Query, WebComponent, type QuerySignal } from '@xaendar/c
 import { signal } from '@xaendar/reactivity';
 
 /**
- * Logs what a query holds before the render, after it, and right after a change of the template.
+ * Logs what a query holds before the render, after it, and right after a change of the template. The browser alone
+ * renders the log (@client): the effect and afterRender, which write into it, do not run on a server.
  */
 @WebComponent({
   selector: 'ex-query-timing',

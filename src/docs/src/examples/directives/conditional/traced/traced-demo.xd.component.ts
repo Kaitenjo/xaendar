@@ -2,7 +2,8 @@ import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/reactivity';
 
 /**
- * A directive applied by a condition, and a directive whose input is bound by a condition.
+ * A directive applied by a condition, and a directive whose input is bound by a condition. The browser alone renders
+ * the trace (@client): the effects writing into it do not run on a server.
  */
 @WebComponent({
   selector: 'ex-traced-demo',

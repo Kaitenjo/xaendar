@@ -29,9 +29,10 @@ export class TemperatureComponent extends CustomElement {
 
   /**
    * Creates an effect bound to the component: it runs once now, then whenever `celsius` changes,
-   * and it is disposed when the component leaves the page.
+   * and it is disposed when the component leaves the page. The template shows what it writes, and a server runs no
+   * effect: created after the first render, it lets the browser start from the page the server rendered.
    */
-  public onInit(): void {
+  public afterRender(): void {
     this.effect(() => {
       const celsius = this.celsius();
       // update() reads the previous value without tracking it: the effect depends on celsius only

@@ -24,9 +24,10 @@ export class UntrackedReadComponent extends CustomElement {
   public readonly sent = signal<Array<{ id: number; text: string }>>([]);
 
   /**
-   * Sends every new message, signed by whoever is the user at that moment.
+   * Sends every new message, signed by whoever is the user at that moment. The template shows the messages sent, and a
+   * server runs no effect: created after the first render, it lets the browser start from the page the server rendered.
    */
-  public onInit(): void {
+  public afterRender(): void {
     this.effect(() => {
       const message = this.message();
       const user = untracked(() => this.user());

@@ -3,7 +3,8 @@ import type { HtmlSanitizeReport } from '@xaendar/directives';
 import { signal } from '@xaendar/reactivity';
 
 /**
- * A comment written in HTML, rendered sanitized, with what the sanitizer removed from it.
+ * A comment written in HTML, rendered sanitized, with what the sanitizer removed from it. The browser alone renders the
+ * report (@client): a server sanitizes the comment too, but dispatches no event.
  */
 @WebComponent({
   selector: 'ex-sanitized-comment',

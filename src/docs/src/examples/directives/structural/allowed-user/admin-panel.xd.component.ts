@@ -2,7 +2,8 @@ import { CustomElement, WebComponent } from '@xaendar/core';
 import { signal } from '@xaendar/reactivity';
 
 /**
- * A panel shown after an asynchronous permission check.
+ * A panel shown after an asynchronous permission check. The browser alone renders the checks (@client): a server keeps
+ * the signals of a module from a page to the next, and would list the checks of them all.
  */
 @WebComponent({
   selector: 'ex-admin-panel',
