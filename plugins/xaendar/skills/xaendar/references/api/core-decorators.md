@@ -25,7 +25,7 @@ Defines a class extending CustomElement as a custom element, with its compiled t
 @Property(defaultValue?, { alias?, transform?: (value: In) => T, equals?, watched?, unwatched? }) accessor name!: InputSignal<T, In>
 ```
 
-Declares an input. The accessor holds an InputSignal, set by the bindings of the parent template (or by `createComponent`) and by assignments to the property of the element from outside (`element.name = value`, also before the element is defined), never by attributes. Templates, `createComponent` and `renderToString` bind an input declaring `alias` only by its alias, which the accessor declares in its type (`Aliased<InputSignal<T>, 'alias'>`, or the decorator does not compile); `element.name` from outside uses the name of the property. `transform` converts every bound or assigned value, not the default; templates, `createComponent` and `renderToString` take the type it accepts, `In`, which the accessor declares (`InputSignal<number, string>`) when it differs from `T`, or the decorator does not compile. `equals` compares the transformed value with the current one (`Object.is` by default). A conditional binding that stops holding resets the input to its default. Only the input writes the attribute it is reflected on (`@Reflected`), and an attribute writes it only with `@Attribute`: see them below.
+Declares an input. The accessor holds an InputSignal, set by the bindings of the parent template (or by `createComponent`) and by assignments to the property of the element from outside (`element.name = value`, in TypeScript through `ElementProperties` below, also before the element is defined), never by attributes. Templates, `createComponent` and `renderToString` bind an input declaring `alias` only by its alias, which the accessor declares in its type (`Aliased<InputSignal<T>, 'alias'>`, or the decorator does not compile); `element.name` from outside uses the name of the property. `transform` converts every bound or assigned value, not the default; templates, `createComponent` and `renderToString` take the type it accepts, `In`, which the accessor declares (`InputSignal<number, string>`) when it differs from `T`, or the decorator does not compile. `equals` compares the transformed value with the current one (`Object.is` by default). A conditional binding that stops holding resets the input to its default. Only the input writes the attribute it is reflected on (`@Reflected`), and an attribute writes it only with `@Attribute`: see them below.
 
 ### Property.required (decorator)
 
@@ -174,7 +174,7 @@ The events of a component's element by name. Every class extending `CustomElemen
 ElementProperties<Element> = { [input property]?: value it accepts (before transform) }
 ```
 
-The inputs by property name (never alias), models included, as code outside the templates or React 19 assigns them. The accessor is typed `InputSignal`, so `card.size = 3` works at runtime but is a type error: type the values with this.
+The inputs by property name (never alias), models included, as code outside the templates or React 19 assigns them. The accessor is typed `InputSignal`, so `card.size = 3` works at runtime but is a type error: write `Object.assign(card, { size: 3 } satisfies ElementProperties<CardComponent>)`.
 
 ### TemplateRef (type)
 

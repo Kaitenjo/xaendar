@@ -72,6 +72,12 @@ declare const router: import('@xaendar/router').Router;
 declare const id: string;
 declare const pathFromServer: string;`
   },
+  'tools~integrations~integrations~INTEGRATIONS_SET_INPUTS': {
+    'elements.d.ts': `import type { QtyPickerComponent } from './qty-picker/qty-picker.xd.component';
+declare global { interface HTMLElementTagNameMap { 'ex-qty-picker': QtyPickerComponent } }`,
+    'qty-picker/qty-picker.xd.component.ts': `import { CustomElement, type InputSignal } from '@xaendar/core';
+export declare class QtyPickerComponent extends CustomElement { public accessor value: InputSignal<number>; }`
+  },
   'reference~api~packages~router~TITLES': {
     'home-page.xd.component.ts': 'export declare class HomePageComponent extends HTMLElement {}',
     'users/user-page.xd.component.ts': USER_PAGE,

@@ -231,3 +231,18 @@ await import('@acme/ui/elements');
 
 const panel = <ui-card size="3" onclosed={event => console.log(event.detail.reason)} />;`
 };
+
+/**
+ * The snippet writing the inputs of an element in TypeScript, shown by the page tools/integrations.
+ */
+export const INTEGRATIONS_SET_INPUTS: SourceFile = {
+  name: 'main.ts',
+  lang: 'ts',
+  code: `import type { ElementProperties } from '@xaendar/core';
+import type { QtyPickerComponent } from './qty-picker/qty-picker.xd.component';
+
+const picker = document.querySelector('ex-qty-picker')!;
+picker.value = 3; // error: Type 'number' is not assignable to type 'InputSignal<number>'
+// The same assignment, with the values the inputs accept
+Object.assign(picker, { value: 3 } satisfies ElementProperties<QtyPickerComponent>);`
+};

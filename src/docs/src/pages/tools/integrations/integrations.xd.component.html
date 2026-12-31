@@ -3,7 +3,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsDemoComponent } from '../../../ui/docs-demo/docs-demo.xd.component.ts'
-@import { INTEGRATIONS_ANGULAR_DEFINE, INTEGRATIONS_ANGULAR_WRAPPERS, INTEGRATIONS_BUNDLE_VITE_CONFIG, INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_NEXT_ELEMENTS, INTEGRATIONS_TAG_NAME_MAP, INTEGRATIONS_VITE_DEFINE, INTEGRATIONS_VUE_WRAPPERS, INTEGRATIONS_WRAPPERS_CONFIG } from './integrations.snippets.ts'
+@import { INTEGRATIONS_ANGULAR_DEFINE, INTEGRATIONS_ANGULAR_WRAPPERS, INTEGRATIONS_BUNDLE_VITE_CONFIG, INTEGRATIONS_HOST_VITE_CONFIG, INTEGRATIONS_LIBRARY_TYPES, INTEGRATIONS_NEXT_ELEMENTS, INTEGRATIONS_SET_INPUTS, INTEGRATIONS_TAG_NAME_MAP, INTEGRATIONS_VITE_DEFINE, INTEGRATIONS_VUE_WRAPPERS, INTEGRATIONS_WRAPPERS_CONFIG } from './integrations.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.tools.integrations.eyebrow') }
@@ -218,6 +218,7 @@
 <docs-code snippet="{INTEGRATIONS_LIBRARY_TYPES}" />
 <p @@htmlTranslation(key="pages.tools.integrations.types.p3") />
 <p @@htmlTranslation(key="pages.tools.integrations.types.p4") />
+<docs-code snippet="{INTEGRATIONS_SET_INPUTS}" />
 
 <h2>
   { t(i18n.translations(), 'pages.tools.integrations.checklist.title') }
