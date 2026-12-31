@@ -36,9 +36,10 @@ export const noUncalledSignal = createRule({
   defaultOptions: [],
   create(context) {
     const services: RuleServices = { sourceCode: context.sourceCode, types: getParserServices(context) };
-    const { strict, strictNullChecks } = services.types.program.getCompilerOptions();
-    // Without the checks of null no type tells a signal that may be missing
-    const checksConditions = strictNullChecks ?? strict ?? true;
+    const checker = services.types.program.getTypeChecker();
+    // Without the checks of null no type tells a signal that may be missing. The types tell whether they are on: an option
+    // left out has a default of its own in each version of TypeScript
+    const checksConditions = !checker.isTypeAssignableTo(checker.getUndefinedType(), checker.getStringType());
 
     /**
      * Reports an expression giving a signal.

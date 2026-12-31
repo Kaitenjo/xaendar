@@ -1,5 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import type { CreateProgramOptions } from 'typescript';
+import { describe, expect, it, vi } from 'vitest';
 import { lint } from '../../testing/lint.testing';
+
+/**
+ * Whether the programs tell none of their options, as when a `tsconfig.json` leaves them out.
+ */
+const options = vi.hoisted(() => ({ hidden: false }));
+
+vi.mock('typescript', async importOriginal => {
+  const typescript = await importOriginal<typeof import('typescript')>();
+  return {
+    ...typescript,
+    createProgram: (...args: [CreateProgramOptions]) => {
+      const program = typescript.createProgram(...args);
+      if (options.hidden) {
+        // The types are made with the options, before they are hidden
+        program.getTypeChecker();
+        program.getCompilerOptions = () => ({});
+      }
+
+      return program;
+    }
+  };
+});
 
 /**
  * The signals the code of the specs reads.
@@ -99,5 +122,14 @@ describe('no-uncalled-signal', () => {
 
   it('says nothing of a condition when the types do not tell what may be missing', () => {
     expect(lint('no-uncalled-signal', `${PREAMBLE}if (count) { text = \`\${count}\`; }`, { strictNullChecks: false }).messages.map(([text]) => text)).toEqual(['count']);
+  });
+
+  it('asks the types whether they tell what may be missing, not the options, whose default depends on the version of TypeScript', () => {
+    options.hidden = true;
+    try {
+      expect(lint('no-uncalled-signal', `${PREAMBLE}if (count) { text = \`\${count}\`; }`, { strictNullChecks: false }).messages.map(([text]) => text)).toEqual(['count']);
+    } finally {
+      options.hidden = false;
+    }
   });
 });
