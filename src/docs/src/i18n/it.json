@@ -3397,15 +3397,31 @@
             },
             "folder": {
               "case": "Uscire dalla cartella e iniettare comandi",
-              "how": "31 nomi e route ostili dati a <code>xd generate</code> e <code>xd prerender</code>, e comandi di shell a <code>xd update</code>."
+              "how": "30 nomi e route ostili dati a <code>xd generate</code> e <code>xd prerender</code>, e comandi di shell a <code>xd update</code>."
             },
             "dev": {
               "case": "Attaccare il server di sviluppo da un altro sito",
-              "how": "DNS rebinding, letture da un’altra origine, dirottamento del suo WebSocket: rifiutati."
+              "how": "DNS rebinding, letture da un’altra origine, dirottamento del suo WebSocket, un <code>Host</code> falsificato per raggiungere un altro programma della macchina: rifiutati."
+            },
+            "unsafe": {
+              "case": "Nascondere un URL pericoloso ai controlli di un template",
+              "how": "14 template: un’animazione SVG o il refresh di un <code>&lt;meta&gt;</code> divisi tra due condizioni o completati da una direttiva, il <code>sandbox</code> di un frame in una condizione, HTML dentro un <code>&lt;svg&gt;</code>. La build li rifiuta tutti."
+            },
+            "dependency": {
+              "case": "Eseguire codice da un pacchetto",
+              "how": "Dipendenze che dichiarano un’estensione del compilatore non elencata, anche con un nome di Xaendar: nessuna è stata eseguita durante la build. 1.500 manifest di una libreria con un nome casuale: nessuno è uscito dal codice generato."
+            },
+            "catalog": {
+              "case": "URL pericolosi e caratteri di controllo in un catalogo",
+              "how": "Link, frame e immagini tradotti verso <code>javascript:</code> o un’altra origine: la build fallisce. I caratteri di controllo vengono rifiutati, o stampati come testo."
+            },
+            "repository": {
+              "case": "Un progetto ostile appena clonato",
+              "how": "Link a dispositivi e alle cartelle superiori, file che ripetono ciò che cercano i design token, decine di migliaia di pattern, il nome di un tag di 240.000 caratteri: i token vengono letti e l’editor risponde. Le traduzioni scritte come markdown sono mostrate come testo."
             },
             "supply": {
               "case": "Segreti e dipendenze manomesse",
-              "how": "Il contenuto dei 24 pacchetti, tutta la storia di Git e ogni lockfile: nessun segreto, e ogni dipendenza viene da npm con il suo hash di integrità."
+              "how": "Il contenuto dei 25 pacchetti, tutta la storia di Git e ogni lockfile: nessun segreto, e ogni dipendenza viene da npm con il suo hash di integrità."
             }
           }
         },
@@ -3470,6 +3486,21 @@
             "weakness": "Un <code>ssr.outDir</code> errato poteva far cancellare i sorgenti dalla build",
             "now": "Rifiutato"
           },
+          "libraryOutDir": {
+            "severity": "Media",
+            "weakness": "Un <code>outDir</code> errato di una libreria poteva far cancellare i sorgenti dalla sua build",
+            "now": "Rifiutato"
+          },
+          "frame": {
+            "severity": "Media",
+            "weakness": "Il <code>sandbox</code> di un <code>&lt;iframe&gt;</code> scritto in una condizione non limitava la pagina già in caricamento",
+            "now": "La build lo rifiuta"
+          },
+          "parts": {
+            "severity": "Media",
+            "weakness": "Un valore poteva diventare l’URL di un’animazione SVG o del refresh di un <code>&lt;meta&gt;</code> scritti in due condizioni",
+            "now": "La build lo rifiuta"
+          },
           "p2": "Le altre 9, di gravità bassa, sono in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
         },
         "untested": {
@@ -3487,7 +3518,7 @@
           "paths": "<strong>Valori nei percorsi di un’API.</strong> I parametri di una route e della query sono decodificati, e li scrive chi ha creato il link: passali, come ogni testo di un utente, da <a href=\"/it/reference/api/http/pathSegment\"><code>pathSegment()</code></a> di <code>@xaendar/http</code>. <code>encodeURIComponent()</code> da solo lascia <code>..</code> com’è, e l’URL porta allora a un altro indirizzo dell’API.",
           "trust": "<strong>Ciò che dichiari fidato.</strong> <code>trustHtml()</code> e le funzioni simili spengono i controlli per quel valore.",
           "messages": "<strong>Messaggi di errore.</strong> Il messaggio di una <code>resource</code> con chiave che fallisce arriva alla pagina: non metterci dettagli interni.",
-          "extensions": "<strong>Le estensioni del compilatore</strong> eseguono codice durante la build, come i plugin di Vite: installale con la stessa cura."
+          "extensions": "<strong>Le estensioni del compilatore</strong> eseguono codice durante la build, come i plugin di Vite. Vengono eseguite solo quelle dei pacchetti <code>@xaendar/*</code> e quelle elencate in <code>compilerExtensions</code> di <code>xaendar.json</code>: elencale con la stessa cura."
         },
         "report": {
           "title": "Segnala una vulnerabilità",
@@ -3496,7 +3527,7 @@
         "again": {
           "title": "Rifai gli attacchi",
           "p1": "43 attacchi sono una suite del repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. Crea un’applicazione con i pacchetti, ne attacca il server, le pagine in Chromium e gli strumenti, e gira a ogni pull request:",
-          "p2": "Usa meno input casuali dei numeri qui sopra, per finire in circa tre minuti: <code>--rounds</code> gliene dà di più, <code>--seed</code> gliene dà altri. Per verificare la suite stessa abbiamo tolto 31 protezioni da una copia dei pacchetti e del server che generano: in 29 casi un attacco è passato, negli altri due una seconda protezione lo ha fermato comunque."
+          "p2": "Usa meno input casuali dei numeri qui sopra, per finire in pochi minuti: <code>--rounds</code> gliene dà di più, <code>--seed</code> gliene dà altri. Per verificare la suite stessa abbiamo tolto 31 protezioni da una copia dei pacchetti e del server che generano: in 29 casi un attacco è passato, negli altri due una seconda protezione lo ha fermato comunque."
         }
       },
       "templateSyntax": {
