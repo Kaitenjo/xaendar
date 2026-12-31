@@ -14,6 +14,7 @@ import { _scope, addCleanup, clear, containerSlot, getNodeStrategy, removeCleanu
 import { setAdopted } from '../hydrating-components/hydrating-components.util';
 import { armTriggers, isInteraction, keepInert, recordEvents, replayEvents, watchedTriggers } from '../hydration-triggers/hydration-triggers.util';
 import { reportError } from '../report-error/report-error.util';
+import { enableStaleRemoval } from '../stale-attributes/stale-attributes.util';
 import { onStreamSwap } from '../stream-parts/stream-parts.util';
 import { bindWhen, unbindWhen } from '../when-binding/when-binding.util';
 
@@ -418,6 +419,7 @@ function adopt(run: HydrateRun): void {
   run.hydrated = true;
   run.unlisten?.();
   try {
+    enableStaleRemoval();
     const claim = new ClaimNodes(hostOf(parentNode), true);
     claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
     // Without anchor, last of its parent: what follows the nodes of the server was appended by other code since

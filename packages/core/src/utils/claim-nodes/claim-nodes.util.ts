@@ -17,6 +17,7 @@ import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/h
 import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
+import { STALE_REMOVAL } from '../stale-keys/stale-keys.util';
 import { awaitPart } from '../stream-parts/stream-parts.util';
 import { _encodeTrackKey } from '../track-key/track-key.util';
 
@@ -113,6 +114,17 @@ export class ClaimNodes implements NodeStrategy {
     const element = createNamespacedElement(tagName, namespace, is, _elementScope(context, tagName, scope)?.registry);
     this._created.add(element);
     return element;
+  }
+
+  /**
+   * Tells whether the state may have changed since the server wrote an element: this hydration waited for a trigger, or
+   * the part of a streamed page came, or the component the element is waits for its own.
+   *
+   * @param element - The element.
+   * @returns `true` when it may have, `false` for an element created.
+   */
+  public isLate(element: Element): boolean {
+    return !this._created.has(element) && (this._quiet || membersOf(element).hasAttribute(_HYDRATE_ATTRIBUTE));
   }
 
   /**
@@ -706,7 +718,8 @@ function describe(node: Node | null): string {
 }
 
 /**
- * Starts the hydration of an element adopted: an element whose class is not defined yet starts it once the class is
+ * Starts the hydration of an element adopted, once what the server wrote on it and nothing writes any more is removed (see
+ * `STALE_REMOVAL`): an element whose class is not defined yet starts it once the class is
  * defined. The error of the component is reported, as the browser reports the one of a component a template rendered
  * in the browser inserts, rather than ending the hydration of the components holding it; inside a `@try` the
  * connection keeps it for the template, which throws it (see `connectChild`).
@@ -714,6 +727,7 @@ function describe(node: Node | null): string {
  * @param element - The element.
  */
 function startHydration(element: Element): void {
+  STALE_REMOVAL.remove?.(element);
   try {
     (element as Partial<Record<typeof HYDRATE, NoArgsVoidFunction>>)[HYDRATE]?.();
   } catch (error) {

@@ -23,6 +23,15 @@ export type NodeStrategy = {
    */
   element(context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string, scope?: ElementScope): Element;
   /**
+   * Tells whether an element got by {@link element} was adopted later than the state it shows may have changed: the
+   * hydration, or the one of the element, waited for a trigger. Left out by a strategy adopting nothing.
+   *
+   * @param element - The element.
+   * @returns `true` when it was.
+   */
+  isLate?(element: Element): boolean;
+
+  /**
    * Puts an element got by {@link element} in its place, once its bindings are applied: an element created is inserted,
    * which connects a component, while one adopted already is in its place, and a component starts its hydration.
    *

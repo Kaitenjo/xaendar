@@ -10,8 +10,10 @@ import type { StylingState } from '../../types/styling/styling-state.type';
 import type { StylingViews } from '../../types/styling/styling-views.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
 import { ensureElementSources, getElementSources } from '../element-sources/element-sources.util';
+import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { SERVER } from '../server-flag/server-flag.util';
 import { entrySize, findEntry, insertEntry, removeEntry, tierOf } from '../source-rank/source-rank.util';
+import { staleKeys } from '../stale-keys/stale-keys.util';
 import { hostKeys, hostString, templateKeys, templateString } from '../styling-opinions/styling-opinions.util';
 
 /**
@@ -379,6 +381,41 @@ export function resolveOpinion(keys: StylingOpinions | null, string: StylingOpin
 }
 
 /**
+ * Gives what `staleKeys` holds for a key of `class`, of `style` or of `part`: a shorthand by the longhands it writes, as
+ * the inline style of an element lists them.
+ *
+ * @param attribute - The attribute.
+ * @param key - The key.
+ * @returns The names, after the attribute.
+ */
+export function staleNames(attribute: StylingAttribute, key: string): string[] {
+  const names = attribute === 'style' ? longhandsOf(key) : [];
+  return (names.length ? names : [key]).map(name => `${attribute} ${name}`);
+}
+
+/**
+ * Gives the keys an element holds in its `class`, its `style` or its `part`, whatever wrote them.
+ *
+ * @param element - The element.
+ * @param attribute - The attribute.
+ * @returns The classes, the parts, or the longhands of the inline style.
+ */
+export function heldKeys(element: Element, attribute: StylingAttribute): string[] {
+  return attribute === 'style' ? Array.from(inlineStyleOf(element)) : (membersOf(element).getAttribute(attribute) ?? '').split(TOKEN_SEPARATOR).filter(Boolean);
+}
+
+/**
+ * Removes a key of `class`, of `style` or of `part` from an element, whatever wrote it.
+ *
+ * @param element - The element.
+ * @param attribute - The attribute.
+ * @param key - The key.
+ */
+export function removeKey(element: Element, attribute: StylingAttribute, key: string): void {
+  writeKey(element, attribute, key, undefined, true);
+}
+
+/**
  * Gives the binding of the template an element keeps among the sources of an attribute (see `StylingSlot`).
  *
  * @param slot - What the element keeps.
@@ -712,6 +749,11 @@ function isPresent(value: string | boolean | undefined): boolean {
  * @param written - Whether the key was present by the opinion of the runtime.
  */
 function writeKey(element: Element, attribute: StylingAttribute, key: string, value: string | boolean | undefined, written: boolean): void {
+  const stale = HYDRATION && isPresent(value) && staleKeys.get(element);
+  if (stale) {
+    staleNames(attribute, key).forEach(name => stale.delete(name));
+  }
+
   if (attribute === 'class') {
     const { classList } = membersOf(element);
     if (value === true) {

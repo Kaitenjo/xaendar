@@ -51,6 +51,7 @@ import { _renderLiteralText, _renderText, _updateText } from '../render-text/ren
 import { reportError } from '../report-error/report-error.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
+import { STALE_REMOVAL } from '../stale-keys/stale-keys.util';
 import { _prepareBranchStyling, _prepareStyling, enableStylingMerge, removeServerStyling } from '../styling-binding/styling-binding.util';
 import { TEMPLATE_CONTENT_POLICY, toTrustedAttribute, toTrustedHtml } from '../trusted-html/trusted-html.util';
 import { connectChild } from '../try-scope/try-scope.util';
@@ -204,6 +205,10 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
   const copy = statics && !prepare && nodeStrategy === CREATE_NODES ? copyElement(config, statics) : undefined;
   const element = copy ?? nodeStrategy.element(context, parentNode, config.tagName, config.namespace, config.is, config.scope);
   trackNode(element, parentNode, context, slot);
+  if (HYDRATION && STALE_REMOVAL.track && nodeStrategy.isLate?.(element)) {
+    STALE_REMOVAL.track(element, config, context);
+  }
+
   if (prepare) {
     prepare(element, context, config);
   }
@@ -690,7 +695,8 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
  * does not select, since the conditions may have changed after the server rendered it (a `@hydrate` waiting for its
  * trigger): the attributes, unless the branch selected writes them too, left alone then so that a resource is not loaded
  * again, and the classes, the declarations and the parts a branch names, before the other bindings of the element write
- * theirs. The ones only an expression gives (`class="{ kind() }"`) stay, since nothing tells which ones the server wrote.
+ * theirs. The ones only an expression gives (`class="{ kind() }"`) are removed with what the other bindings of the element
+ * no longer give, from an element adopted late (see `STALE_REMOVAL`).
  *
  * @param element - The element.
  * @param context - The context the element is rendered in, or the one of the branch holding the conditional bindings.

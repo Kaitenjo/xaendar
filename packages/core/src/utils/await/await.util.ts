@@ -12,6 +12,7 @@ import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { _removeNode } from '../node-removal/node-removal.util';
 import { reportError } from '../report-error/report-error.util';
+import { enableStaleRemoval } from '../stale-attributes/stale-attributes.util';
 import { insertPart } from '../stream-parts/stream-parts.util';
 
 /**
@@ -228,6 +229,7 @@ function showPart(context: _Context, config: AwaitBlock, selected: number | null
   }
 
   const { parent, anchor, nodes } = part;
+  enableStaleRemoval();
   const claim = new ClaimNodes(hostOf(parent), false, true);
   claim.startAt(parent, nodes[0] ?? anchor);
   try {

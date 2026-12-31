@@ -253,6 +253,29 @@ describe('a streamed page', () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
+  it('removes from a part what the server wrote and the state changed meanwhile no longer gives', async () => {
+    const later = Promise.withResolvers<string>();
+    /**
+     * A profile whose tab changes before its user comes.
+     */
+    class Profile extends CustomElement {
+      public tab = signal('old');
+      public user: Resource<string | undefined> = streamed(this, 'user', later.promise, 'browser');
+    }
+    const profile = await register('stale', Profile, () => '@await (user) {<b class="{ tab() }" @if (tab() === \'old\') { title="old" }>{ user() }</b>} @loading {<i>loading</i>}', ['tab', 'user']);
+    const { host, next } = await open(profile.Server);
+    onServer = false;
+    profile.define();
+    (host as Profile).tab.set('new');
+    await flush();
+    later.resolve('Ada');
+    await next();
+    await flush();
+
+    expect(host.shadowRoot!.querySelector('b')!.outerHTML).toBe('<b class="new">Ada</b>');
+    expect(loads).toEqual(['server user']);
+  });
+
   it('adopts the @error of a resource failing, and the parts of a part', async () => {
     const outer = Promise.withResolvers<string>();
     const inner = Promise.withResolvers<string>();

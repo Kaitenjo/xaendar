@@ -92,6 +92,6 @@ export function prepareWaitingElement(element: Element): void {
  * @param binding - The binding.
  * @returns `true` for a binding of the styling.
  */
-function isStyling(binding: _RenderStyling): boolean {
+export function isStyling(binding: _RenderStyling): boolean {
   return !('value' in binding);
 }

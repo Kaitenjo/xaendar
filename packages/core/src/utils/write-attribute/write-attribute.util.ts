@@ -2,6 +2,7 @@ import { membersOf } from '@xaendar/internals/dom';
 import { MATHML_NS, SVG_NS, XLINK_NS, XML_NS } from '../../costants';
 import { isBeingAdopted } from '../hydrating-components/hydrating-components.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
+import { staleKeys } from '../stale-keys/stale-keys.util';
 
 /**
  * The enumerated attributes whose keywords include `false` (lowercase), which a boolean writes as `"true"` or `"false"`
@@ -69,6 +70,10 @@ export function writeAttribute(element: Element, name: string, value: unknown): 
  * @param text - The text, `null` to remove the attribute.
  */
 export function writeAttributeText(element: Element, name: string, text: string | null): void {
+  if (HYDRATION && text !== null) {
+    staleKeys.get(element)?.delete(name);
+  }
+
   const members = membersOf(element);
   if (members.getAttribute(name) === text || (HYDRATION && name === 'open' && (members.localName === 'details' || members.localName === 'dialog') && isBeingAdopted(element))) {
     return;

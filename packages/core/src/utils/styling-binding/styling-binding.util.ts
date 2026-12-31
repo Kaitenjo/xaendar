@@ -256,7 +256,7 @@ export function _prepareStyling(element: Element, config: RenderElement, context
  * @param element - The element.
  * @returns The flags: `1` for `class`, `2` for `style`, `4` for `part`.
  */
-function hostFlags(element: Element): number {
+export function hostFlags(element: Element): number {
   if (element instanceof CustomElement) {
     return _hostStylingFlags(classOf(element));
   }
@@ -296,7 +296,7 @@ function branchFlags(conditionalBindings: readonly RenderElementConditionalBindi
  * @param context - The context applying them.
  * @returns The flags: `1` for `class`, `2` for `style`, `4` for `part`.
  */
-function directiveFlags(directives: readonly RenderElementDirective[] | undefined, context: _Context): number {
+export function directiveFlags(directives: readonly RenderElementDirective[] | undefined, context: _Context): number {
   let flags = 0;
   if (directives?.length) {
     for (let i = 0; i < directives.length; i++) {

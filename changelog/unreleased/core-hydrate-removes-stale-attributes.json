@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "What hydrates after the state changed (the content of a `@hydrate`, a component with `ssr: { hydrate }`) no longer keeps the classes, the styles and the parts the server wrote with the old state: a tab going from `class=\"n1\"` to `class=\"n2\"` stayed with both.",
+  "it": "Ciò che si idrata dopo che lo stato è cambiato (il contenuto di un `@hydrate`, un componente con `ssr: { hydrate }`) non conserva più le classi, gli stili e le part che il server ha scritto con lo stato di prima: una scheda passata da `class=\"n1\"` a `class=\"n2\"` restava con entrambe."
+}

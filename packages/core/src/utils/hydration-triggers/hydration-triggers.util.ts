@@ -17,6 +17,7 @@ import type { VisibleWatch } from '../../types/triggers/visible-watch.type';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { reportError } from '../report-error/report-error.util';
+import { enableStaleRemoval } from '../stale-attributes/stale-attributes.util';
 import { onStreamSwap } from '../stream-parts/stream-parts.util';
 
 /**
@@ -379,6 +380,7 @@ export function replayContractEvents(): void {
 export function _enableHydrateTriggers(): void {
   if (HYDRATION) {
     waitForElementTrigger = waitForTrigger;
+    enableStaleRemoval();
   }
 }
 

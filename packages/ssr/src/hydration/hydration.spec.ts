@@ -3412,6 +3412,121 @@ describe('directives of a component', () => {
     expect(element.style.getPropertyValue('color')).toBe('green');
   });
 
+  describe('once the state changed while the server HTML waited', () => {
+    let kind = 'old';
+
+    /**
+     * A page changing its state before what it holds hydrates.
+     */
+    class Page extends CustomElement {
+      public on = signal<true | null>(true);
+      public name = signal('old');
+      public look = signal('color: red; order: 4');
+    }
+    const signals = ['on', 'name', 'look'];
+
+    /**
+     * A tile with a class of its own, adding another one with its code.
+     */
+    class Tile extends CustomElement {
+      public onInit(): void {
+        this.classList.add('code');
+      }
+    }
+
+    beforeEach(() => {
+      kind = 'old';
+      Object.defineProperty(Tile, Symbol.for('Symbol.metadata'), { configurable: true, value: hostAttributes({ class: () => `tile-${kind}` }) });
+    });
+
+    /**
+     * Changes what the page shows.
+     */
+    const change = (page: Page): void => {
+      kind = 'new';
+      page.on.set(null);
+      page.name.set('new');
+      page.look.set('order: 5');
+    };
+
+    it('removes from the content of a @hydrate what the server wrote and nothing gives any more, keeping what other code writes', async () => {
+      /**
+       * A directive naming what its element is, adding a class with its code.
+       */
+      class Tone extends CustomDirective {
+        public onInit(): void {
+          this.element.classList.add('code');
+        }
+      }
+      Object.defineProperty(Tone, Symbol.for('Symbol.metadata'), { value: hostAttributes({ class: () => `tone-${kind}`, role: () => 'note' }) });
+      _defineDirective('staleTone', Tone);
+      customElements.define(tag('client', 'foreign'), class extends HTMLElement { });
+      const tile = await register('tile', Tile, () => '<p>tile</p>');
+      const page = await register('page', Page, child => `@hydrate (interaction) {<section>${[
+        '<p class="{ name() }" part="{ name() }">string</p>',
+        '<p class="base" class.on="{ on() }" style.margin="{ on() ? \'1px\' : null }" style.--gap="{ on() ? \'1px\' : null }">keys</p>',
+        '<p style="{ look() }">style</p>',
+        '<p class.base="{ true }" @if (on()) { class="extra" title="t" style.order="{ 3 }" @if (name()) { lang="en" } }>branch</p>',
+        '<p @if (on()) { title="old" class="{ name() }" } @else { title="new" class="other" }>branches</p>',
+        '<p @@staleTone>directive</p>',
+        '<p @if (on()) { @@staleTone } @else if (!name()) { @@staleUnknown }>directive of a branch</p>',
+        `<${child('foreign')} class="{ name() }" class.on="{ on() }"></${child('foreign')}>`,
+        `<${child('tile')}></${child('tile')}>`
+      ].join('')}</section>}`, signals);
+      const host = load(await renderToString(page.Server)) as Page;
+      const elements = Array.from(host.shadowRoot!.querySelector('section')!.children) as HTMLElement[];
+      tile.define();
+      page.define();
+      elements[7].classList.add('library');
+      change(host);
+
+      elements[0].click();
+      await flush();
+
+      const { children } = host.shadowRoot!.querySelector('section')!;
+      expect(Array.from(children)).toEqual(elements);
+      expect(elements.map(({ attributes }) => Object.fromEntries(Array.from(attributes, ({ name, value }) => [name, value])))).toEqual([
+        { class: 'new', part: 'new' },
+        { class: 'base' },
+        { style: 'order: 5;' },
+        { class: 'base' },
+        { title: 'new', class: 'other' },
+        { class: 'code tone-new', role: 'note' },
+        { class: '' },
+        { class: 'old library new' },
+        { class: 'code tile-new' }
+      ]);
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('removes what the server wrote on a component waiting for its own trigger as it hydrates, but under the directives of the template, whose code already ran', async () => {
+      class Waiting extends Tile { }
+      Object.defineProperty(Waiting, Symbol.for('Symbol.metadata'), { value: Object.assign(hostAttributes({ class: () => `tile-${kind}` }), { hydrate: 'interaction' }) });
+      class Raw extends CustomDirective {
+        public onInit(): void {
+          this.element.classList.add('raw');
+        }
+      }
+      _defineDirective('staleRaw', Raw);
+      const tile = await register('tile', Waiting, () => '<p>tile</p>');
+      const page = await register('page', Page, child => `<${child('tile')} class="{ name() }"></${child('tile')}><${child('tile')} @@staleRaw></${child('tile')}>`, signals);
+      const host = load(await renderToString(page.Server)) as Page;
+      const [alone, directed] = host.shadowRoot!.querySelectorAll<HTMLElement>(tag('client', 'tile'));
+      tile.define();
+      page.define();
+      change(host);
+      await flush();
+
+      expect(alone.className.split(' ').sort()).toEqual(['code', 'new', 'tile-old']);
+      alone.click();
+      directed.click();
+      await flush();
+
+      expect(alone.className.split(' ').sort()).toEqual(['code', 'new', 'tile-new']);
+      expect(directed.className.split(' ').sort()).toEqual(['code', 'raw', 'tile-new', 'tile-old']);
+    });
+  });
+
   it('writes the content a directive assigns to a component into its light DOM, after its shadow root, and adopts the component', async () => {
     const assigned = new Array<string>();
 
