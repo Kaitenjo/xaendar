@@ -6,10 +6,12 @@
   <ex-button (click)="unwatch()">watcher.unwatch(total)</ex-button>
 </div>
 <table>
-  @for (row of rows(); track row) {
-    <tr>
-      <td>{ row.call }</td>
-      <td>{ row.result }</td>
-    </tr>
-  }
+  <tbody>
+    @for (row of rows(); track row) {
+      <tr>
+        <td>{ row.call }</td>
+        <td>{ row.result }</td>
+      </tr>
+    }
+  </tbody>
 </table>
