@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../../internals/src/testing/time-growth.testing';
 import { getBindingContext } from './binding-context.utils';
 
 /**
@@ -11,10 +12,10 @@ const contextOf = (template: string) => {
 
 describe('getBindingContext', () => {
   it('finds the start of the name in linear time, after a long run of name characters', () => {
-    const start = process.cpuUsage();
+    const read = (length: number): ReturnType<typeof contextOf> => contextOf(`<div ${'a'.repeat(length)}=`);
 
-    expect(contextOf(`<div ${'a'.repeat(200_000)}=`)).toBeUndefined();
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(500);
+    expect(read(200_000)).toBeUndefined();
+    expect(isLinear(read, 25_000)).toBe(true);
   });
 
   it('reads the static is written before the binding, the selector of a customized built-in element', () => {

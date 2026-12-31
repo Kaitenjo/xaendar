@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { ServerDocument } from '../server-document/server-document';
 import { ServerElement } from './server-element';
 
@@ -132,17 +133,21 @@ describe('ServerElement', () => {
   });
 
   it('sets the properties of a style of many declarations in a time linear in their number', () => {
-    const element = new ServerElement();
-    element.setAttribute('style', Array.from({ length: 4_000 }, (_, i) => `--v${i}: ${i}px`).join('; '));
-    const started = process.cpuUsage();
-    for (let i = 0; i < 4_000; i++) {
-      const { style } = element;
-      if (style.getPropertyValue(`--v${i}`) !== `${i + 1}px` || style.getPropertyPriority(`--v${i}`)) {
-        style.setProperty(`--v${i}`, `${i + 1}px`);
+    const create = (length: number): ServerElement => {
+      const element = new ServerElement();
+      element.setAttribute('style', Array.from({ length }, (_, i) => `--v${i}: ${i}px`).join('; '));
+      for (let i = 0; i < length; i++) {
+        const { style } = element;
+        if (style.getPropertyValue(`--v${i}`) !== `${i + 1}px` || style.getPropertyPriority(`--v${i}`)) {
+          style.setProperty(`--v${i}`, `${i + 1}px`);
+        }
       }
-    }
 
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+      return element;
+    };
+    const element = create(4_000);
+
+    expect(isLinear(create, 500)).toBe(true);
     expect(element.getAttribute('style')!.startsWith('--v0: 1px; --v1: 2px;')).toBe(true);
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLinear } from '../../utils/time-growth/time-growth.testing';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { HtmlTokenizer } from './html-tokenizer.model';
 
 /**

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../../internals/src/testing/time-growth.testing';
 import { getContentTemplateContext } from './content-template-context.utils';
 
 /**
@@ -23,10 +24,9 @@ describe('getContentTemplateContext', () => {
   });
 
   it('reads thousands of elements left open before end tags closing nothing in linear time', () => {
-    const template = `${'<i>'.repeat(20_000)}${'</b>'.repeat(20_000)}<template `;
-    const start = process.cpuUsage();
-    expect(contextAt(template)).toEqual({ tagName: 'i', is: undefined, written: '' });
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
+    const read = (length: number): ReturnType<typeof contextAt> => contextAt(`${'<i>'.repeat(length)}${'</b>'.repeat(length)}<template `);
+    expect(read(20_000)).toEqual({ tagName: 'i', is: undefined, written: '' });
+    expect(isLinear(read, 2_500)).toBe(true);
   });
 
   it('finds nothing outside the name of a <template>, nor when the template cannot be lexed up to it', () => {

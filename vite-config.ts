@@ -92,7 +92,7 @@ export default function getViteConfig(name: string, dirName: string, options?: V
     createCheckNodeModulesPlugin(fileName),
     createGeneratePackageJsonPlugin(dirName, fileName, outDir, secondaryEntryPoints, flagSources),
     dts({
-      exclude: [`**/packages/${fileName.split('-')[1]}/**/*.spec.ts`],
+      exclude: ['spec', 'testing'].map(kind => `**/packages/${fileName.split('-')[1]}/**/*.${kind}.ts`),
       include: [
         `**/packages/${fileName.split('-')[1]}/**/*.ts`,
         '**/packages/signals/**/globals.d.ts',

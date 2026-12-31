@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { readStylesheetVariables } from './stylesheet-variables.utils';
 
 /**
@@ -230,9 +231,7 @@ describe('readStylesheetVariables()', () => {
     ['a.scss', '$a: ', '--é', ':'],
     ['a.styl', ':root\n  --a', '\u2028', '']
   ])('reads %s made of %j and many %j in a time growing with their number', (path, before, repeated, after) => {
-    const start = process.cpuUsage();
-    readStylesheetVariables(before + repeated.repeat(150_000 / repeated.length) + after, path);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+    expect(isLinear((text: string) => readStylesheetVariables(text, path), 18_000, length => before + repeated.repeat(length / repeated.length) + after)).toBe(true);
   });
 
   it('reads a line of millions of characters', () => {
@@ -240,12 +239,12 @@ describe('readStylesheetVariables()', () => {
   });
 
   it('reads thousands of descriptions, and of imports left open, in a time growing with their number', () => {
-    const start = process.cpuUsage();
-    const { declarations } = readStylesheetVariables(`:root {\n${'/* x */\n--a: 1; /* y */\n'.repeat(20_000)}`, 'a.css');
-    readStylesheetVariables('@import ('.repeat(40_000), 'a.css');
+    const read = (length: number): ReturnType<typeof readStylesheetVariables> => readStylesheetVariables(`:root {\n${'/* x */\n--a: 1; /* y */\n'.repeat(length)}`, 'a.css');
+    const { declarations } = read(20_000);
     expect(declarations).toHaveLength(20_000);
     expect(new Set(declarations.map(({ description }) => description))).toEqual(new Set(['x']));
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
+    expect(isLinear(read, 2_500)).toBe(true);
+    expect(isLinear(length => readStylesheetVariables('@import ('.repeat(length), 'a.css'), 5_000)).toBe(true);
   });
 
   it('keeps the outer rules of a statement nested deeper than any stylesheet, whose memory they would exhaust', () => {

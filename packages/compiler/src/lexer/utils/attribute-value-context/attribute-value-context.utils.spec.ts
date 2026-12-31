@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../../internals/src/testing/time-growth.testing';
 import { getAttributeValueContext } from './attribute-value-context.utils';
 
 /**
@@ -64,9 +65,9 @@ describe('getAttributeValueContext', () => {
   });
 
   it('finds the start of the name in linear time, after a long run of name characters', () => {
-    const start = process.cpuUsage();
+    const read = (length: number): ReturnType<typeof contextOf> => contextOf(`<div ${'a'.repeat(length)}="`);
 
-    expect(contextOf(`<div ${'a'.repeat(200_000)}="`)?.attribute).toHaveLength(200_000);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(500);
+    expect(read(200_000)?.attribute).toHaveLength(200_000);
+    expect(isLinear(read, 25_000)).toBe(true);
   });
 });

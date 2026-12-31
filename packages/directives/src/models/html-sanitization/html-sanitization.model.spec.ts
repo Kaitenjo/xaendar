@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HtmlSanitizerPolicy } from '../../types/html-sanitizer-policy.type';
 import { createAttributePolicy, createNamePolicy } from '../../utils/html-name-policy/html-name-policy.utils';
-import { isLinear } from '../../utils/time-growth/time-growth.testing';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { HtmlSanitization } from './html-sanitization.model';
 
 /**

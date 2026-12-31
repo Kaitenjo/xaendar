@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../../internals/src/testing/time-growth.testing';
 import { parseTemplate } from '../../../compile/compile';
 import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import { createRegistry } from '../../../extension/utils/create-registry/create-registry.utils';
@@ -84,14 +85,14 @@ describe('outlineTemplate', () => {
     expect(() => parseTemplate(`${template}a }${expected.split('|')[1]}`, REGISTRY)).not.toThrow();
   });
 
-  it.each([
-    ['elements left open before end tags closing nothing', `<b>@if (a) { ${'<i>'.repeat(20_000)}${'</b>'.repeat(20_000)}{ `],
-    ['conditional bindings around structural directives', `<b ${'@if (a) { '.repeat(20_000)}${'*role() '.repeat(20_000)}title="{ `]
-  ])('reads thousands of %s in linear time', (_name, template) => {
-    const { tokens } = new Lexer(template).tokenizeTolerant();
-    const start = process.cpuUsage();
+  it.each<[string, (length: number) => string]>([
+    ['elements left open before end tags closing nothing', length => `<b>@if (a) { ${'<i>'.repeat(length)}${'</b>'.repeat(length)}{ `],
+    ['conditional bindings around structural directives', length => `<b ${'@if (a) { '.repeat(length)}${'*role() '.repeat(length)}title="{ `]
+  ])('reads thousands of %s in linear time', (_name, create) => {
+    const tokenize = (template: string) => ({ template, tokens: new Lexer(template).tokenizeTolerant().tokens });
+    const { template, tokens } = tokenize(create(20_000));
     expect(outlineTemplate(template, tokens).text).toHaveLength(template.length);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
+    expect(isLinear(({ template, tokens }) => outlineTemplate(template, tokens), 2_500, length => tokenize(create(length)))).toBe(true);
   });
 });
 

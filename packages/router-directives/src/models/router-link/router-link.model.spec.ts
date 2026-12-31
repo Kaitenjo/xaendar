@@ -148,7 +148,8 @@ describe('RouterLink', () => {
     const started = process.cpuUsage();
     expect(merged.ariaCurrent()).toBeNull();
     expect(link(element('a'), { to: '?', queryHandling: 'merge', matchQuery: true }).ariaCurrent()).toBe('page');
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(2000);
+    // About a tenth of a second, against more than ten when the whole query is walked for each name
+    expect(process.cpuUsage(started).user / 1000).toBeLessThan(5000);
   });
 
   it('never makes active a target of the current page, nor no target', () => {

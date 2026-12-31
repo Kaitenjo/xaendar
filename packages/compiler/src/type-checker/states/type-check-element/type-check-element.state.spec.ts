@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../../internals/src/testing/time-growth.testing';
 import { Lexer } from '../../../lexer/lexer/lexer';
 import { Parser } from '../../../parser/parser/parser';
 import { ASTNodeType } from '../../../parser/types/node.enum';
@@ -448,10 +449,8 @@ describe('typeCheckElement', () => {
     });
 
     it('checks thousands of attributes bound in the conditional bindings of an element in linear time', () => {
-      const element = parse(`<p ${Array.from({ length: 4000 }, (_, i) => `@if (on) { data-x${i}="{ value }" }`).join(' ')}></p>`);
-      const start = process.cpuUsage();
-      expect(() => typeCheckElement(element, processNode, new TypeCheckContext())).not.toThrow();
-      expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
+      const create = (length: number): ElementNode => parse(`<p ${Array.from({ length }, (_, i) => `@if (on) { data-x${i}="{ value }" }`).join(' ')}></p>`);
+      expect(isLinear(element => typeCheckElement(element, processNode, new TypeCheckContext()), 500, create)).toBe(true);
     });
 
     describe('strictEvents', () => {

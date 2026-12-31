@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isLinear } from '../../testing/time-growth.testing';
 import { acceptsShadowRoot, isValidCustomElementName, matchesCustomElementPattern } from './tags.util';
 
 
@@ -80,10 +81,10 @@ describe('isValidCustomElementName()', () => {
     });
 
     it('should refuse a name of many hyphens in a time linear in their number', () => {
-      const started = process.cpuUsage();
+      const isValid = (length: number): boolean => isValidCustomElementName(`a${'-'.repeat(length)}!`, false);
 
-      expect(isValidCustomElementName(`a${'-'.repeat(50_000)}!`, false)).toBe(false);
-      expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+      expect(isValid(50_000)).toBe(false);
+      expect(isLinear(isValid, 6_250)).toBe(true);
     });
 
     it('logs an error containing "is not a valid custom element name"', () => {
@@ -166,11 +167,11 @@ describe('matchesCustomElementPattern()', () => {
   });
 
   it('refuses a long tag name with many wildcards in a time linear in its length', () => {
-    const started = process.cpuUsage();
+    const matches = (length: number): boolean => matchesCustomElementPattern(`a${'-'.repeat(length)}x`, ['*-*-!*']);
 
     expect(matchesCustomElementPattern(`a${'-'.repeat(60)}`, [`${'*-'.repeat(7)}!`])).toBe(false);
-    expect(matchesCustomElementPattern(`a${'-'.repeat(50_000)}x`, ['*-*-!*'])).toBe(false);
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+    expect(matches(50_000)).toBe(false);
+    expect(isLinear(matches, 6_250)).toBe(true);
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { readFileVariables } from './file-variables.utils';
 
 describe('readFileVariables()', () => {
@@ -65,16 +66,13 @@ describe('readFileVariables()', () => {
     ['a.html', '--é', ''],
     ['a.svelte', '--\u2028', '']
   ])('reads %s made of many %j in a time growing with their number', (path, repeated, after) => {
-    const start = process.cpuUsage();
-    readFileVariables(`styleUrls: "${repeated.repeat(150_000 / repeated.length)}${after}`, path);
-    readFileVariables(`styleUrls: ${repeated.repeat(150_000 / repeated.length)}${after}`, path);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+    for (const quote of ['"', '']) {
+      expect(isLinear((text: string) => readFileVariables(text, path), 18_000, length => `styleUrls: ${quote}${repeated.repeat(length / repeated.length)}${after}`)).toBe(true);
+    }
   });
 
   it.each(['a.ts', 'a.svelte'])('reads in %s a name going on with thousands of spaces in a time growing with their number', path => {
-    const start = process.cpuUsage();
-    readFileVariables(` --a${'\u2028'.repeat(150_000)}`, path);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+    expect(isLinear((text: string) => readFileVariables(text, path), 18_000, length => ` --a${'\u2028'.repeat(length)}`)).toBe(true);
   });
 
   it('reads the names given to a component of Svelte as attributes, which are none elsewhere', () => {

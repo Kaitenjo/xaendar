@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { CompilerContext } from '../../models/compiler-context/compiler-context.model';
 import type { ComponentMetadata } from '../../types/component-metadata.type';
 import type { ContextCache } from '../../types/context-cache.type';
@@ -158,14 +159,17 @@ describe('GeneratorContext', () => {
     });
 
     it('takes thousands of names alike in linear time', () => {
-      const context = new GeneratorContext(cache);
-      const start = process.cpuUsage();
-      for (let i = 0; i < 20000; i++) {
-        context.declareConstant('td0$element', '1');
-      }
+      const declare = (length: number): GeneratorContext => {
+        const context = new GeneratorContext(cache);
+        for (let i = 0; i < length; i++) {
+          context.declareConstant('td0$element', '1');
+        }
 
-      expect(context.constantDeclarations.at(-1)).toBe('const td0$element19999 = 1;');
-      expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
+        return context;
+      };
+
+      expect(declare(20_000).constantDeclarations.at(-1)).toBe('const td0$element19999 = 1;');
+      expect(isLinear(declare, 2_500)).toBe(true);
     });
 
     it('holds the constants of every scope in the root one, in the order they are declared', () => {

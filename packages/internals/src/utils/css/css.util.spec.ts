@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../testing/time-growth.testing';
 import { CSS_UNITS, parseStyleDeclarations, readStyleDeclarations, readStyleValue, splitClasses, stylePriority, styleValue, toCssPropertyName } from './css.util';
 
 describe('CSS_UNITS', () => {
@@ -35,11 +36,11 @@ describe('splitClasses()', () => {
   });
 
   it('keeps each class once past the classes it searches one after the other, in a time linear in their number', () => {
-    const classes = Array.from({ length: 40_000 }, (_, i) => `c${i % 20_000}`);
-    const started = process.cpuUsage();
+    const create = (length: number): string[] => Array.from({ length }, (_, i) => `c${i % (length / 2)}`);
+    const classes = create(40_000);
 
     expect(splitClasses(classes.join(' '))).toEqual(classes.slice(0, 20_000));
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+    expect(isLinear(splitClasses, 5_000, length => create(length).join(' '))).toBe(true);
   });
 
   it('returns undefined when there is no class', () => {
@@ -88,13 +89,12 @@ describe('parseStyleDeclarations()', () => {
   });
 
   it('keeps the last value of each property of many declarations, in a time linear in their number', () => {
-    const declarations = Array.from({ length: 40_000 }, (_, i) => `--v${i % 20_000}: ${i}`);
-    const started = process.cpuUsage();
-    const parsed = parseStyleDeclarations(declarations.join('; '))!;
+    const create = (length: number): string => Array.from({ length }, (_, i) => `--v${i % (length / 2)}: ${i}`).join('; ');
+    const parsed = parseStyleDeclarations(create(40_000))!;
 
     expect(parsed.length).toBe(40_000);
     expect(parsed.slice(0, 4)).toEqual(['--v0', '20000', '--v1', '20001']);
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+    expect(isLinear(parseStyleDeclarations, 5_000, create)).toBe(true);
     expect(parseStyleDeclarations(Array.from({ length: 40 }, (_, i) => `--v${i}: ${i}`).join(';'))!.length).toBe(80);
   });
 
@@ -162,16 +162,23 @@ describe('parseStyleDeclarations()', () => {
     expect(parseStyleDeclarations(' ; ')).toBeUndefined();
   });
 
-  it('reads long runs of comments and blocks left open in a time linear in their length', () => {
-    const started = process.cpuUsage();
-
+  it('reads long runs of comments and blocks left open', () => {
     expect(parseStyleDeclarations(`a: x${'/**/'.repeat(40_000)}y`)).toEqual(['a', `x${' '.repeat(40_000)}y`]);
     expect(parseStyleDeclarations(`a: ${'('.repeat(40_000)}`)).toEqual(['a', '('.repeat(40_000)]);
     expect(parseStyleDeclarations(`a: ${'(['.repeat(20_000)}${'])'.repeat(20_000)}; b: c`)![2]).toBe('b');
     // A ) closes no [: the blocks stay open
     expect(parseStyleDeclarations(`a: ${'['.repeat(20_000)}${')'.repeat(20_000)}; b: c`)).toBeUndefined();
     expect(parseStyleDeclarations(`a: ${'url(x) '.repeat(10_000)}`)![1].length).toBe(69_999);
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+  });
+
+  it.each<[string, (length: number) => string]>([
+    ['comments', length => `a: x${'/**/'.repeat(length)}y`],
+    ['blocks left open', length => `a: ${'('.repeat(length)}`],
+    ['blocks in one another', length => `a: ${'(['.repeat(length / 2)}${'])'.repeat(length / 2)}; b: c`],
+    ['blocks closed by another bracket', length => `a: ${'['.repeat(length / 2)}${')'.repeat(length / 2)}; b: c`],
+    ['URLs', length => `a: ${'url(x) '.repeat(length / 4)}`]
+  ])('reads a long run of %s in a time linear in its length', (_run, create) => {
+    expect(isLinear(parseStyleDeclarations, 5_000, create)).toBe(true);
   });
 });
 
@@ -277,12 +284,14 @@ describe('stylePriority() and styleValue()', () => {
   });
 
   it('read a long run of whitespace in linear time', () => {
-    const value = `red${' '.repeat(200_000)}x`;
-    const start = process.cpuUsage();
+    const create = (length: number): string => `red${' '.repeat(length)}x`;
+    const value = create(200_000);
 
     expect(stylePriority(value)).toBe('');
     expect(styleValue(value)).toBe(value);
     expect(parseStyleDeclarations(`color: ${value}`)).toEqual(['color', value]);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(500);
+    for (const read of [stylePriority, styleValue, (value: string) => parseStyleDeclarations(`color: ${value}`)]) {
+      expect(isLinear(read, 25_000, create)).toBe(true);
+    }
   });
 });

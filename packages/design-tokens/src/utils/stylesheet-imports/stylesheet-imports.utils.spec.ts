@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { createTemporaryProject } from '../../testing/temporary-project.testing';
 import { resolveStylesheet } from './stylesheet-imports.utils';
 
@@ -37,10 +38,10 @@ describe('resolveStylesheet()', () => {
   }
 
   it('reads a path of many question marks in a time growing with their number', () => {
-    const start = process.cpuUsage();
+    const resolve = (length: number): string | undefined => resolveStylesheet(`./a${'?'.repeat(length)}\n`, '/none/a.css');
 
-    expect(resolveStylesheet(`./a${'?'.repeat(100_000)}\n`, '/none/a.css')).toBeUndefined();
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+    expect(resolve(100_000)).toBeUndefined();
+    expect(isLinear(resolve, 12_500)).toBe(true);
   });
 
   it('finds the stylesheet the exports of a package give under a condition of the tools of the stylesheets', () => {

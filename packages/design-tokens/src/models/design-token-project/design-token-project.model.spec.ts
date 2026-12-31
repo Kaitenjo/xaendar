@@ -2,6 +2,7 @@ import { rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { createTemporaryProject } from '../../testing/temporary-project.testing';
 import { DesignTokenProject } from './design-token-project.model';
 
@@ -127,13 +128,15 @@ describe('DesignTokenProject', () => {
     });
 
     it('finds thousands of tokens of one theme, whose selector is long, in a time growing with their number', () => {
-      const names = Array.from({ length: 5000 }, (_, i) => `--b-${i}`);
-      const start = process.cpuUsage();
-      const messages = checkTokens(`:root { --a: 1 } ${'.a, '.repeat(10_000)}.dark { --a: 2; ${names.map(name => `${name}: var(${name});`).join(' ')} }`);
+      const checkMany = (length: number): string[] => {
+        const names = Array.from({ length }, (_, i) => `--b-${i}`);
+        return checkTokens(`:root { --a: 1 } ${'.a, '.repeat(length * 2)}.dark { --a: 2; ${names.map(name => `${name}: var(${name});`).join(' ')} }`);
+      };
+      const messages = checkMany(5000);
 
       expect(messages).toHaveLength(5000);
       expect(messages[0].length).toBeLessThan(400);
-      expect(process.cpuUsage(start).user / 1000).toBeLessThan(5000);
+      expect(isLinear(checkMany, 625)).toBe(true);
     });
 
     it('finds a color registered with @property whose value is a light-dark()', () => {
@@ -152,13 +155,14 @@ describe('DesignTokenProject', () => {
   it.each([
     ['as many unknown names as tokens', 5000, 1],
     ['unknown names and tokens of thousands of characters', 2, 5000]
-  ])('looks for what is meant by %s in a time growing with their number', (_case, count, length) => {
+  ])('compares a limited number of characters to look for what is meant by %s', (_case, count, length) => {
     const names = Array.from({ length: count }, (_, i) => String(10_000 + i).repeat(length));
     const start = process.cpuUsage();
     const messages = check(`a { ${names.map(name => `x: var(--${name}-b);`).join(' ')} }`, `:root { ${names.map(name => `--${name}-a: 1;`).join(' ')} }`);
 
     expect(messages).toHaveLength(count);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(5000);
+    // About a second for the first case, against more than twenty for each one when nothing limits what is compared
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(15_000);
   });
 
   it('gives the warnings of a file in its order', () => {

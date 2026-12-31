@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { isLinear } from '../../testing/time-growth.testing';
 import { cleanUrl, everySrcsetUrl, holdsUnsafeUrl, holdsUrlList, holdsUrls, isMediaDataUrl, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, isUrlAttribute, readUrlOrigin, readUrlScheme, showsUrl } from './url.util';
 
 const TAB = String.fromCharCode(9);
@@ -23,12 +24,12 @@ describe('cleanUrl()', () => {
     expect(cleanUrl('   ')).toBe('');
   });
 
-  it('reads an image of some megabytes, as a data: URL, in a time short enough not to stop the page', () => {
-    const image = `data:image/png;base64,${'iVBORw0K'.repeat(1_000_000)}`;
-    const started = process.cpuUsage();
+  it('reads an image of some megabytes, as a data: URL, in a time linear in its size', () => {
+    const create = (length: number): string => `data:image/png;base64,${'iVBORw0K'.repeat(length)}`;
+    const image = create(1_000_000);
 
     expect(cleanUrl(` ${image}${LINE_FEED}`)).toBe(image);
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+    expect(isLinear(cleanUrl, 125_000, length => ` ${create(length)}${LINE_FEED}`)).toBe(true);
   });
 });
 
@@ -172,10 +173,9 @@ describe('everySrcsetUrl()', () => {
 
   it('drops the commas ending a URL in a time linear in their number', () => {
     const urls = new Array<string>();
-    const started = process.cpuUsage();
 
     expect(everySrcsetUrl(`a${','.repeat(80_000)}b,,, c,`, url => urls.push(url) > 0)).toBe(true);
-    expect(process.cpuUsage(started).user / 1000).toBeLessThan(500);
+    expect(isLinear(length => everySrcsetUrl(`a${','.repeat(length)}b,,, c,`, () => true), 10_000)).toBe(true);
     expect(urls).toEqual([`a${','.repeat(80_000)}b`, 'c']);
   });
 

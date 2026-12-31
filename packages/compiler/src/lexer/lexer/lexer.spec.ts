@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { createRegistry } from '../../extension/utils/create-registry/create-registry.utils';
 import { TemplateError } from '../../models/template-error/template-error.model';
 import { fakeExtension } from '../../testing/fake-extension/fake-extension.constant';
@@ -161,13 +162,11 @@ describe('Lexer', () => {
   });
 
   it('tokenizes a large template in linear time, the states reading the tokens without copying them', () => {
-    // A copy of the tokens per transition took more than ten seconds for these 360 KB, now a few tens of milliseconds
     const row = '<tr class="row" (click)="select(item)"><td>{ item.id }</td>@if (item.done) { <b>done</b> } @else { <i>todo</i> }</tr>\n';
-    const start = process.cpuUsage();
-    const tokens = new Lexer(`<table>${row.repeat(3000)}</table>`).tokenize();
+    const tokenize = (length: number): unknown[] => new Lexer(`<table>${row.repeat(length)}</table>`).tokenize();
 
-    expect(tokens).toHaveLength(3000 * 27 + 3);
-    expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
+    expect(tokenize(3000)).toHaveLength(3000 * 27 + 3);
+    expect(isLinear(tokenize, 375)).toBe(true);
   });
 
   it('tokenizes an element ref, and the declaration of a template with its parameters', () => {
@@ -545,9 +544,8 @@ describe('Lexer', () => {
     });
 
     it('shows an error holding thousands of line breaks in linear time', () => {
-      const start = process.cpuUsage();
-      expect(() => new Lexer(`<p title="{ a${'\n'.repeat(80_000)}b } c"></p>`).tokenize()).toThrow('The value of an attribute');
-      expect(process.cpuUsage(start).user / 1000).toBeLessThan(2000);
+      const refuse = (length: number): void => expect(() => new Lexer(`<p title="{ a${'\n'.repeat(length)}b } c"></p>`).tokenize()).toThrow('The value of an attribute');
+      expect(isLinear(refuse, 10_000)).toBe(true);
     });
 
     it('holds no escape sequence of the terminals, which a log or a page would show', () => {

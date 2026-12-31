@@ -2,6 +2,7 @@
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { isLinear } from '../../../../internals/src/testing/time-growth.testing';
 import { FakeNavigation } from '../../testing';
 import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { Route } from '../../types/route.type';
@@ -829,9 +830,9 @@ describe('Router', () => {
 
     it('takes a time growing with the length of a target full of slashes, not with its square', async () => {
       const router = await start('/admin/users/5');
-      const started = process.cpuUsage();
-      expect(router.isActive(`a${'/'.repeat(200_000)}b`)).toBe(false);
-      expect(process.cpuUsage(started).user / 1000).toBeLessThan(1000);
+      const isActive = (length: number): boolean => router.isActive(`a${'/'.repeat(length)}b`);
+      expect(isActive(200_000)).toBe(false);
+      expect(isLinear(isActive, 25_000)).toBe(true);
     });
 
     it('runs again the computations reading it when the path changes', async () => {
