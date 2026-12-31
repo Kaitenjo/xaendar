@@ -32,6 +32,7 @@ import { _removeChildren, isFrameworkMove, isFrameworkRemoval, noteSuspension, o
 import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import { adoptHostServerStyle } from '../../utils/server-styles/server-styles.util';
+import { STALE_REMOVAL } from '../../utils/stale-keys/stale-keys.util';
 import { _parseState } from '../../utils/state-serialization/state-serialization.util';
 import { runConnection } from '../../utils/try-scope/try-scope.util';
 import type { CreatedComponent } from '../created-component/created-component';
@@ -1126,13 +1127,16 @@ export class CustomElement extends HTMLElement {
    * attribute holding it. The root of a page waits only for its trigger, which hydrates it once it fires, and so does an
    * element holding its inputs in `data-xd-inputs` in the shadow root of a static component, which never adopts it. An
    * element removed before its trigger fired stopped waiting for it (see `cancelElementHydration`): inserted again, it
-   * arms it again.
+   * arms it again, and what the server wrote on it with an old state goes as it fires, as when `ClaimNodes` armed it.
    *
    * @returns `true` when the element waits.
    */
   private _xdWaitsForHydration(): boolean {
     return HYDRATION && (membersOf(this).getRootNode() instanceof ShadowRoot && !membersOf(this).hasAttribute(_SERVER_INPUTS_ATTRIBUTE) && !isClaimed(this)
-      || deferElementHydration(this, () => this[HYDRATE]()));
+      || deferElementHydration(this, () => {
+        STALE_REMOVAL.remove?.(this);
+        this[HYDRATE]();
+      }));
   }
 
   /**

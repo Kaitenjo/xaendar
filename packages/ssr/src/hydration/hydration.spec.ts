@@ -3554,6 +3554,29 @@ describe('directives of a component', () => {
       expect(alone.className.split(' ').sort()).toEqual(['code', 'new', 'tile-new']);
       expect(directed.className.split(' ').sort()).toEqual(['code', 'raw', 'tile-new', 'tile-old']);
     });
+
+    it('removes it too from a component moved while it waited for its trigger', async () => {
+      class Waiting extends Tile { }
+      Object.defineProperty(Waiting, Symbol.for('Symbol.metadata'), { value: Object.assign(hostAttributes({ class: () => `tile-${kind}`, part: () => kind }), { hydrate: 'interaction' }) });
+      const tile = await register('tile', Waiting, () => '<p>tile</p>');
+      const page = await register('page', Page, child => `<${child('tile')}></${child('tile')}><p></p>`);
+      const host = load(await renderToString(page.Server)) as Page;
+      const moved = host.shadowRoot!.querySelector<HTMLElement>(tag('client', 'tile'))!;
+      tile.define();
+      page.define();
+      change(host);
+      await flush();
+
+      moved.remove();
+      await flush();
+      host.shadowRoot!.append(moved);
+      await flush();
+      expect([moved.className.split(' ').sort().join(' '), moved.getAttribute('part')]).toEqual(['code tile-old', 'old']);
+
+      moved.click();
+      await flush();
+      expect([moved.className.split(' ').sort().join(' '), moved.getAttribute('part')]).toEqual(['code tile-new', 'new']);
+    });
   });
 
   it('writes the content a directive assigns to a component into its light DOM, after its shadow root, and adopts the component', async () => {
