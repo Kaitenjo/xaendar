@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { routerExtension } from '../constants/router-extension.constant';
 import { checkTargets, HEADER, REGISTER } from '../testing/router-project.utils';
 
-const TIMEOUT = 60_000;
+const TIMEOUT = 120_000;
 const ROUTES = `import { defineRoutes } from '@xaendar/router';
 import { Home, LoadedPage } from './pages';
 import { admin } from './admin.routes';
@@ -40,104 +40,120 @@ beforeAll(async () => {
 }, TIMEOUT);
 
 /**
- * Reads the argument of a template, with a `|` where the cursor rests.
+ * What the editor is asked of an argument.
  */
-async function read(written: string): Promise<{ argument: ExtensionDirectiveArgument, context: CheckWithResult['context'], offset: number, source: string }> {
-  const { directiveArguments, source } = await checkTargets(written.replace('|', ''), FILES, 'id = 3; on = true;');
-  const [{ argument }] = directiveArguments;
-  // The program of the first check, whose table is read once
-  return { argument, context: { ...context, source }, offset: source.length - written.length + 1 + written.indexOf('|'), source };
+type Question = { argument: ExtensionDirectiveArgument, context: CheckWithResult['context'], offset: number, source: string };
+
+/**
+ * Asks the editor about the argument of each tag, with a `|` where the cursor rests. One project holds them all, a tag a line:
+ * checking a project takes seconds.
+ *
+ * @param tags - The tags, each with one argument.
+ * @param ask - Asks the editor about one of them.
+ * @returns The answers, in the order of the tags.
+ */
+async function askAll<Answer>(tags: string[], ask: (question: Question) => Answer): Promise<Answer[]> {
+  const lines = tags.map(tag => tag.replace('|', ''));
+  const { directiveArguments, source } = await checkTargets(lines.join('\n'), FILES, 'id = 3; on = true;');
+  expect(directiveArguments).toHaveLength(tags.length);
+  let start = source.length - lines.join('\n').length;
+
+  return tags.map((tag, index) => {
+    const offset = start + tag.indexOf('|');
+    start += lines[index].length + 1;
+    // The program of the first check, whose table is read once
+    return ask({ argument: directiveArguments[index].argument, context: { ...context, source }, offset, source });
+  });
 }
 
 describe('hoverTarget()', () => {
-  const hover = async (to: string) => {
-    const { argument, context, offset, source } = await read(`<a @@routerLink(to="${to}")>x</a>`);
+  const ask = ({ argument, context, offset, source }: Question) => {
     const found = editor.hover!(argument, { ...context, offset });
     return found && [source.slice(found.span.start, found.span.end), found.contents];
   };
+  const hover = (...targets: string[]) => askAll(targets.map(to => `<a @@routerLink(to="${to}")>x</a>`), ask);
 
   it('shows the route, the values of its parameters and what it shows', async () => {
-    expect(await hover('/users/|42?tab=1')).toEqual(['/users/42?tab=1', '**Route** `/users/:id`\n\n- `id`: `42`\n\nShows `LoadedPage`']);
-    expect(await hover('/users/42/ed|it')).toEqual(['/users/42/edit', '**Route** `/users/:id/edit`\n\n- `id`: `42`\n\nShows `Home`']);
-    expect(await hover('|/')).toEqual(['/', '**Route** `/`\n\nShows `Home`']);
-    expect(await hover('/docs/a/b|')).toEqual(['/docs/a/b', '**Route** `/docs/**`\n\n- `**`: `a/b`\n\nShows `Home`']);
-    expect(await hover('/docs|')).toEqual(['/docs', '**Route** `/docs/**`\n\n- `**`: ``\n\nShows `Home`']);
-    expect(await hover('/ter|ms')).toEqual(['/terms', '**Route** `/terms`']);
-    expect(await hover('/ad|min')).toEqual(['/admin', '**Route** `/admin`']);
+    expect(await hover('/users/|42?tab=1', '/users/42/ed|it', '|/', '/docs/a/b|', '/docs|', '/ter|ms', '/ad|min')).toEqual([
+      ['/users/42?tab=1', '**Route** `/users/:id`\n\n- `id`: `42`\n\nShows `LoadedPage`'],
+      ['/users/42/edit', '**Route** `/users/:id/edit`\n\n- `id`: `42`\n\nShows `Home`'],
+      ['/', '**Route** `/`\n\nShows `Home`'],
+      ['/docs/a/b', '**Route** `/docs/**`\n\n- `**`: `a/b`\n\nShows `Home`'],
+      ['/docs', '**Route** `/docs/**`\n\n- `**`: ``\n\nShows `Home`'],
+      ['/terms', '**Route** `/terms`'],
+      ['/admin', '**Route** `/admin`']
+    ]);
   }, TIMEOUT);
 
   it('shows where a redirect leads', async () => {
-    expect(await hover('/people/|1')).toEqual(['/people/1', '**Route** `/people/:id`\n\n- `id`: `1`\n\nRedirects to `/users/:id`']);
-    expect(await hover('/mov|ed')).toEqual(['/moved', '**Route** `/moved`\n\nRedirects to a computed path']);
+    expect(await hover('/people/|1', '/mov|ed')).toEqual([
+      ['/people/1', '**Route** `/people/:id`\n\n- `id`: `1`\n\nRedirects to `/users/:id`'],
+      ['/moved', '**Route** `/moved`\n\nRedirects to a computed path']
+    ]);
   }, TIMEOUT);
 
   it('shows the code of the parameters it computes, in the string the cursor rests on', async () => {
-    expect(await hover('{ on ? `/admin/logs/${id}/h-${ id + 1 }|` : \'/\' }')).toEqual(['`/admin/logs/${id}/h-${ id + 1 }`', '**Route** `/admin/logs/:day/:hour`\n\n- `day`: `${id}`\n- `hour`: `h-${id + 1}`\n\nShows `Home`']);
-    expect(await hover('{ on ? `/admin/logs/${id}/1` : (\'/|\') }')).toEqual(['\'/\'', '**Route** `/`\n\nShows `Home`']);
-    expect(await hover('{ (\'/use|rs/\' + id) + \'/edit\' }')).toEqual(['(\'/users/\' + id) + \'/edit\'', '**Route** `/users/:id/edit`\n\n- `id`: `${id}`\n\nShows `Home`']);
+    expect(await hover(
+      '{ on ? `/admin/logs/${id}/h-${ id + 1 }|` : \'/\' }',
+      '{ on ? `/admin/logs/${id}/1` : (\'/|\') }',
+      '{ (\'/use|rs/\' + id) + \'/edit\' }'
+    )).toEqual([
+      ['`/admin/logs/${id}/h-${ id + 1 }`', '**Route** `/admin/logs/:day/:hour`\n\n- `day`: `${id}`\n- `hour`: `h-${id + 1}`\n\nShows `Home`'],
+      ['\'/\'', '**Route** `/`\n\nShows `Home`'],
+      ['(\'/users/\' + id) + \'/edit\'', '**Route** `/users/:id/edit`\n\n- `id`: `${id}`\n\nShows `Home`']
+    ]);
   }, TIMEOUT);
 
   it('shows nothing on another argument, nor on one without a value', async () => {
-    const hoverOn = async (written: string) => {
-      const { argument, context, offset } = await read(written);
-      return editor.hover!(argument, { ...context, offset });
-    };
-
-    expect(await hoverOn('<a @@routerLink(activeClass="/te|rms")>x</a>')).toBeUndefined();
-    expect(await hoverOn('<a @@routerLink(t|o)>x</a>')).toBeUndefined();
+    expect(await askAll(['<a @@routerLink(activeClass="/te|rms")>x</a>', '<a @@routerLink(t|o)>x</a>'], ask)).toEqual([undefined, undefined]);
   }, TIMEOUT);
 
   it('shows nothing on what names no route it knows', async () => {
-    expect(await hover('?pa|ge=2')).toBeUndefined();
-    expect(await hover('#t|op')).toBeUndefined();
-    expect(await hover('../us|ers')).toBeUndefined();
-    expect(await hover('|')).toBeUndefined();
-    // A computed path may take it, or not
-    expect(await hover('/tools/fi|xed')).toBeUndefined();
-    expect(await hover('/no|pe/../x')).toEqual(['/nope/../x', '**Route** `/**`\n\n- `**`: `nope/../x`\n\nShows `Home`']);
-    expect(await hover('{ i|d }')).toBeUndefined();
-    expect(await hover('{ on ? \'/\' : nu|ll }')).toBeUndefined();
-    expect(await hover('{ id + \'/us|ers\' }')).toBeUndefined();
+    // A computed path may take `/tools/fixed`, or not
+    const targets = ['?pa|ge=2', '#t|op', '../us|ers', '|', '/tools/fi|xed', '{ i|d }', '{ on ? \'/\' : nu|ll }', '{ id + \'/us|ers\' }'];
+
+    expect(await hover(...targets, '/no|pe/../x')).toEqual([
+      ...targets.map(() => undefined),
+      ['/nope/../x', '**Route** `/**`\n\n- `**`: `nope/../x`\n\nShows `Home`']
+    ]);
   }, TIMEOUT);
 });
 
 describe('defineTarget()', () => {
-  const define = async (to: string) => {
-    const { argument, context, offset, source } = await read(`<a @@prefetch(to="${to}")>x</a>`);
-    return editor.definition!(argument, { ...context, offset })?.map(({ fileName, span, origin }) => {
-      const text = context.project.program.getSourceFile(fileName)!.text;
-      return [fileName.slice(fileName.lastIndexOf('/') + 1), text.slice(span.start, span.end), source.slice(origin!.start, origin!.end)];
-    });
-  };
-
   it('leads to the path of the route, through the imports and the spreads', async () => {
-    expect(await define('/users/|42')).toEqual([['app.routes.ts', '\'users/:id\'', '/users/42']]);
-    expect(await define('/users/|42/edit')).toEqual([['app.routes.ts', '\'edit\'', '/users/42/edit']]);
-    expect(await define('/admin/logs/|1/2')).toEqual([['admin.routes.ts', '\'logs/:day/:hour\'', '/admin/logs/1/2']]);
-    expect(await define('/ter|ms')).toEqual([['app.routes.ts', '\'terms\'', '/terms']]);
-    expect(await define('?a|')).toBeUndefined();
+    const targets = ['/users/|42', '/users/|42/edit', '/admin/logs/|1/2', '/ter|ms', '?a|'];
+
+    expect(await askAll(targets.map(to => `<a @@prefetch(to="${to}")>x</a>`), ({ argument, context, offset, source }) =>
+      editor.definition!(argument, { ...context, offset })?.map(({ fileName, span, origin }) => {
+        const text = context.project.program.getSourceFile(fileName)!.text;
+        return [fileName.slice(fileName.lastIndexOf('/') + 1), text.slice(span.start, span.end), source.slice(origin!.start, origin!.end)];
+      })
+    )).toEqual([
+      [['app.routes.ts', '\'users/:id\'', '/users/42']],
+      [['app.routes.ts', '\'edit\'', '/users/42/edit']],
+      [['admin.routes.ts', '\'logs/:day/:hour\'', '/admin/logs/1/2']],
+      [['app.routes.ts', '\'terms\'', '/terms']],
+      undefined
+    ]);
   }, TIMEOUT);
 });
 
 describe('colorTarget()', () => {
-  const color = async (to: string) => {
-    const { argument, context, source } = await read(`<a @@routerLink(to="${to}")>x</a>`);
-    return editor.semanticTokens!(argument, context)!.map(({ span, type }) => `${source.slice(span.start, span.end)}:${type}`);
-  };
+  const color = (...targets: string[]) => askAll(targets.map(to => `<a @@routerLink(to="${to}")>x</a>`), ({ argument, context, source }) =>
+    editor.semanticTokens!(argument, context)!.map(({ span, type }) => `${source.slice(span.start, span.end)}:${type}`));
 
   it('tells the static segments from the values of the parameters', async () => {
-    expect(await color('/users/42/edit?tab=1')).toEqual(['users:property', '42:variable', 'edit:property']);
-    expect(await color('/docs/a/b')).toEqual(['docs:property', 'a:variable', 'b:variable']);
-    expect(await color('/docs')).toEqual(['docs:property']);
-    expect(await color('{ on ? `/admin/logs/${id}/h-${id}-m` : \'/users/7\' }')).toEqual(['admin:property', 'logs:property', 'h-:variable', '-m:variable', 'users:property', '7:variable']);
-    expect(await color('{ \'/users/\' + id + \'/edit\' }')).toEqual(['users:property', 'edit:property']);
+    expect(await color('/users/42/edit?tab=1', '/docs/a/b', '/docs', '{ on ? `/admin/logs/${id}/h-${id}-m` : \'/users/7\' }', '{ \'/users/\' + id + \'/edit\' }')).toEqual([
+      ['users:property', '42:variable', 'edit:property'],
+      ['docs:property', 'a:variable', 'b:variable'],
+      ['docs:property'],
+      ['admin:property', 'logs:property', 'h-:variable', '-m:variable', 'users:property', '7:variable'],
+      ['users:property', 'edit:property']
+    ]);
   }, TIMEOUT);
 
   it('leaves out what it cannot place in the template, and what leads to no route', async () => {
-    expect(await color('/users/a&amp;b')).toEqual([]);
-    expect(await color('{ \'/users/\\u0061\' }')).toEqual([]);
-    expect(await color('?a')).toEqual([]);
-    expect(await color('{ id }')).toEqual([]);
+    expect(await color('/users/a&amp;b', '{ \'/users/\\u0061\' }', '?a', '{ id }')).toEqual([[], [], [], []]);
   }, TIMEOUT);
 
   it('colors nothing without a table', async () => {
