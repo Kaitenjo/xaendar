@@ -495,6 +495,75 @@ export function serverAttacks({ api, port, program, rounds }) {
       return `no-store when guarded, private otherwise, and ${Object.keys(SHARED).length} pages of routes a cache may keep`;
     },
 
+    'Data written for the browser': async () => {
+      const me = parameters => `/api?path=${encodeURIComponent(`api/me?${parameters}`)}`;
+      const headers = { cookie: 'user=ada' };
+      const crossed = { ...headers, 'sec-fetch-site': 'cross-site' };
+      expect(readState((await request(port, me('x=1'), { headers })).body).includes('user=ada'), 'A page carries no data: the attack checks nothing');
+      const cases = {
+        'a page a link of another site opens, whose answer depends on the cookies': [me('header=Vary:Cookie'), crossed],
+        'a page a link of another site opens, whose answer is private': [me('header=Cache-Control:private'), crossed],
+        'an answer to a token of the server': [me('signed=twice'), headers],
+        'an answer the server gives itself to a page a cache may keep': [`/shared/page?path=${encodeURIComponent('api/me?alone=1')}`, headers]
+      };
+      const broken = [];
+      for (const [name, [path, sent]] of Object.entries(cases)) {
+        const { body } = await request(port, path, { headers: sent });
+        expect(/api\/me|answered alone/.test(readText(body).replace(readState(body), '')), `${name}: the page does not show the answer: the attack checks nothing`);
+        if (/api\/me|answered alone/.test(readState(body).replace(/"[^"]*":/g, ''))) {
+          broken.push([name, readState(body)]);
+        }
+      }
+
+      // As xd prerender renders it: for nobody
+      await writeFile(join(TARGET, 'written.mjs'), `const [, , origin, ...urls] = process.argv;
+process.env.API_ORIGIN = origin;
+const { render } = await import('./dist/server/entry-server.js');
+const pages = [];
+for (const url of urls) {
+  pages.push((await render(url)).html);
+}
+
+process.stdout.write(\`PAGES\${JSON.stringify(pages)}\`, () => process.exit());
+`);
+      const paths = [me('x=1'), me('header=Vary:Cookie'), me('header=Cache-Control:private'), me('header=Set-Cookie:session=opened')];
+      const output = await succeed(run(process.execPath, ['written.mjs', `http://localhost:${api.port}`, ...paths], TARGET), 'The rendering of the pages for nobody');
+      const [open, ...written] = JSON.parse(output.slice(output.indexOf('PAGES') + 5)).map(readState);
+      expect(open.includes('api/me'), 'A page written for nobody carries no data: the attack checks nothing');
+      written.forEach((state, index) => state.includes('markup') && broken.push(['a page written for nobody', paths[index + 1]]));
+      expectNone('A page carries data the browser would not have received', broken);
+
+      const { headers: { 'set-cookie': given } } = await request(port, me('signed=once&header=Set-Cookie:session=of-the-server'), { headers });
+      expect(!given, `The visitor received the session of the server: ${given}`);
+      const { body: first } = await request(port, me('kept=1'), { headers: { cookie: 'user=ada' } });
+      expect(first.includes('user=ada'), 'The first visitor does not see their data: the attack checks nothing');
+      for (const cookie of ['user=bob', '']) {
+        const { body } = await request(port, me('kept=1'), { headers: { cookie } });
+        expect(!body.includes('user=ada'), `The server kept the data of a visitor for ${cookie || 'a guest'}`);
+      }
+
+      return `${Object.keys(cases).length + written.length} pages, the session of the server and an answer it keeps`;
+    },
+
+    'Failing pages and the cookies of others': async () => {
+      const broken = [];
+      const seen = { throw: 0, slow: 0, guest: 0, page: 0 };
+      await Promise.all(Array.from({ length: 48 }, async (_, index) => {
+        const how = ['throw', 'slow', 'guest', 'page'][index % 4];
+        const path = `api/me?ms=${index % 7 * 5}${how === 'guest' ? '' : `&header=Set-Cookie:session=s${index}x`}`;
+        const { status, headers } = await request(port, `/renew/${how}?path=${encodeURIComponent(path)}`, { headers: { cookie: `user=u${index}x` } });
+        const given = String(headers['set-cookie'] ?? '');
+        const right = how === 'guest' ? given === '' : given.includes(`session=s${index}x`) && given.split('session=').length === 2;
+        seen[how] += status === (how === 'page' ? 200 : 500);
+        if (!right || given && headers['cache-control'] !== 'no-store') {
+          broken.push([how, index, status, given, headers['cache-control'] ?? '']);
+        }
+      }));
+      expect(Object.values(seen).every(count => count === 12), `The pages did not end as they should: ${JSON.stringify(seen)}`);
+      expectNone('A page failed with the cookies of another visitor, without its own, or for a cache to keep', broken);
+      return '48 visitors at once, 36 pages failing, 24 with the same error';
+    },
+
     'Pages that leave something behind': async () => {
       await askMany(300, 20, () => request(port, '/kept'));
       const grown = [];
