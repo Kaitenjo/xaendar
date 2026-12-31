@@ -4,7 +4,7 @@ import type { ValueEntry, ValueView } from '../../types/value-view.type';
 import { classNameOf } from '../class-name/class-name.util';
 
 /**
- * The longest string shown whole.
+ * The longest line of a value, and the longest name of a member, shown whole.
  */
 const TEXT_LENGTH = 200;
 
@@ -190,7 +190,7 @@ function readMembers(value: object, limit: number, listed: ListedNames): Members
   }
 
   if (value instanceof Map) {
-    return { count: value.size, members: take(value as Map<unknown, unknown>, limit).map(([key, held], index) => ({ name: typeof key === 'object' && key ? `#${index}` : String(key), value: held })) };
+    return { count: value.size, members: take(value as Map<unknown, unknown>, limit).map(([key, held], index) => ({ name: typeof key === 'object' && key ? `#${index}` : cutName(String(key), index), value: held })) };
   }
 
   // The members of an element are the ones of the DOM: the browser shows them better
@@ -205,11 +205,24 @@ function readMembers(value: object, limit: number, listed: ListedNames): Members
 
   return {
     count: names.length,
-    members: names.slice(0, limit).map(name => {
-      const { value: held, get } = Object.getOwnPropertyDescriptor(value, name)!;
+    members: names.slice(0, limit).map((written, index) => {
+      const { value: held, get } = Object.getOwnPropertyDescriptor(value, written)!;
+      const name = cutName(written, index);
       return get ? { name, value: undefined, getter: true } : { name, value: held as unknown };
     })
   };
+}
+
+/**
+ * Cuts the name of a member, which may hold millions of characters: it is sent with the member and in the place of what the
+ * member holds. A name cut has its index, which tells it from another one starting alike.
+ *
+ * @param name - The name.
+ * @param index - The index of the member.
+ * @returns The name, or its start.
+ */
+function cutName(name: string, index: number): string {
+  return name.length > TEXT_LENGTH ? `${cut(name)} #${index}` : name;
 }
 
 /**
@@ -244,7 +257,7 @@ function isList(value: object): value is ArrayLike<unknown> {
 }
 
 /**
- * Writes a value in one line, without ever throwing: the recorder calls it in the `set` of the signals of the application.
+ * Writes a value in one line, cut when it is long, without ever throwing: the recorder calls it in the `set` of the signals of the application.
  *
  * @param value - The value.
  * @param core - The runtime of the application, which tells its signals from its functions.
@@ -254,14 +267,14 @@ function isList(value: object): value is ArrayLike<unknown> {
  */
 export function toText(value: unknown, core: CoreRuntime, names: ListedNames = new Map(), nested = false): string {
   try {
-    return writeText(value, core, names, nested);
+    return cut(writeText(value, core, names, nested));
   } catch {
     return UNREADABLE;
   }
 }
 
 /**
- * Writes a value in one line, as {@link toText} does.
+ * Writes a value in one line, as {@link toText} does, not cut yet.
  *
  * @param value - The value.
  * @param core - The runtime of the application.
@@ -278,7 +291,7 @@ function writeText(value: unknown, core: CoreRuntime, names: ListedNames, nested
   switch (typeof value) {
     case 'string':
       // Cut before it is written too: it may hold millions of characters
-      return cut(JSON.stringify(value.slice(0, TEXT_LENGTH)));
+      return JSON.stringify(value.slice(0, TEXT_LENGTH));
 
     case 'function': {
       // The name a proxy gives may be no text: the one of Comlink calls the worker when it is written
@@ -320,7 +333,7 @@ function objectToText(value: object, core: CoreRuntime, names: ListedNames, nest
   }
 
   if (value instanceof Error) {
-    return cut(String(value));
+    return String(value);
   }
 
   if (value instanceof Date) {
@@ -347,7 +360,7 @@ function objectToText(value: object, core: CoreRuntime, names: ListedNames, nest
     shown.push('…');
   }
 
-  return cut(shown.length ? `${prefix}{ ${shown.join(', ')} }` : `${prefix}{}`);
+  return shown.length ? `${prefix}{ ${shown.join(', ')} }` : `${prefix}{}`;
 }
 
 /**

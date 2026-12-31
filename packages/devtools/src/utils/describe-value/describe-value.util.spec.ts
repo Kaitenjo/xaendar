@@ -48,6 +48,20 @@ describe('describeValue()', () => {
     expect(describeAt(document.body, [])).toEqual({ type: 'object', text: '<body>', expandable: false });
   });
 
+  it('cuts the names, however long, following each to its member', () => {
+    const long = 'x'.repeat(100_000);
+    const fn = Object.defineProperty(() => 1, 'name', { value: long });
+    const LongMap = Object.defineProperty(class extends Map { }, 'name', { value: long });
+    expect([fn, Symbol(long), new LongMap(), { [long]: 1 }].map(value => toText(value, core).length)).toEqual([200, 200, 200, 200]);
+
+    const other = `${long}y`;
+    for (const value of [new Map([['a', 0], [long, 1], [other, 2]]), { a: 0, [long]: 1, [other]: 2 }]) {
+      const names = describeAt(value, []).entries!.map(({ name }) => name);
+      expect(names).toEqual(['a', `${'x'.repeat(199)}… #1`, `${'x'.repeat(199)}… #2`]);
+      expect(names.map(name => readPath(core, value, [name]))).toEqual([0, 1, 2]);
+    }
+  });
+
   it('sends a part of the members of a long list', () => {
     const { entries, more } = describeAt(Array.from({ length: 150 }, (_value, index) => index), []);
     expect([entries!.length, more]).toEqual([100, 50]);
