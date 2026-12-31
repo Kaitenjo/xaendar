@@ -45,6 +45,14 @@ describe('flatten', () => {
     expect(await flatten([])).toBe('');
   });
 
+  it('joins the texts of an output without parts rendered later as they are, keeping none of them apart', async () => {
+    const output: ServerOutput = ['a', 'b', 'c'];
+    const values = vi.spyOn(output, 'values');
+
+    expect(await flatten(output)).toBe('abc');
+    expect(values).not.toHaveBeenCalled();
+  });
+
   it('joins thousands of parts nested in one another, each level waiting for its content, in a time growing with them alone', async () => {
     const LEVELS = 3000;
     const nest = (level: number): ServerOutput => {

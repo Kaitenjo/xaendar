@@ -603,7 +603,7 @@ function renderShadowRoot(out: ServerOutput, element: CustomElement, definition:
   const styles: ServerStyles = { blocks: null, inert: runtime.styles.inert };
   const slot = out.push('') - 1;
   _renderInTree(styles, element.shadowRoot as unknown as ServerShadowRoot, () => definition.render.call(element, out));
-  out[slot] = writeShadowStyles(out.slice(slot + 1), styles, nonce);
+  out[slot] = writeShadowStyles(out, slot + 1, styles, nonce);
   out.push('</template>');
 }
 

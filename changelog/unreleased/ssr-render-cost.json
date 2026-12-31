@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr"
+  ],
+  "en": "Rendering a page on the server takes less CPU and memory, the more the larger the page.",
+  "it": "Il render di una pagina sul server richiede meno CPU e meno memoria, tanto più quanto la pagina è grande."
+}

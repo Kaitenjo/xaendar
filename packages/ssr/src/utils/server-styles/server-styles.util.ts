@@ -3,7 +3,7 @@ import { escapeRawText, readStyleDeclarations, readStyleValue } from '@xaendar/i
 import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerStyles } from '../../types/server-styles.type';
 import { writeNonceAttribute } from '../escape/escape.util';
-import { settle } from '../flatten/flatten.util';
+import { findLater, settle } from '../flatten/flatten.util';
 
 /**
  * The name of a property a rule declares: a custom property, or one of CSS, with its vendor prefix if any.
@@ -114,15 +114,17 @@ function markOf(blocks: Iterable<string>): string {
  * once, or, while a part of the content rendered later is pending, the promise of it, which settles once every part has,
  * since their elements add rules too.
  *
- * @param content - The output of the content of the shadow root.
+ * @param out - The output the content of the shadow root ends.
+ * @param start - The index of the first part of the content.
  * @param styles - The inline styles of the shadow root.
  * @param nonce - The nonce of the `Content-Security-Policy` of the response, if any.
  * @returns The `<style>`, or the promise of the output holding it.
  */
-export function writeShadowStyles(content: ServerOutput, styles: ServerStyles, nonce: string | undefined): string | Promise<ServerOutput> {
-  return content.some(part => typeof part !== 'string')
-    ? settle(content).then(() => [writeStyleElement(styles, nonce)])
-    : writeStyleElement(styles, nonce);
+export function writeShadowStyles(out: ServerOutput, start: number, styles: ServerStyles, nonce: string | undefined): string | Promise<ServerOutput> {
+  const later = findLater(out, start);
+  return later === -1
+    ? writeStyleElement(styles, nonce)
+    : settle(out, later).then(() => [writeStyleElement(styles, nonce)]);
 }
 
 /**

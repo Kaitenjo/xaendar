@@ -182,7 +182,13 @@ describe('server styles', () => {
       const styles: ServerStyles = { blocks: null };
       addStyleRule(styles, 'color: red');
 
-      expect(writeShadowStyles(['<p data-xd-style="0"></p>'], styles, undefined)).toBe(`<style data-xd-style="">${rule(0, 'color: red;')}</style>`);
+      expect(writeShadowStyles(['<p data-xd-style="0"></p>'], 0, styles, undefined)).toBe(`<style data-xd-style="">${rule(0, 'color: red;')}</style>`);
+    });
+
+    it('waits for no part written before the content', () => {
+      const before = new Promise<ServerOutput>(() => undefined);
+
+      expect(writeShadowStyles([before, '', '<p></p>'], 2, { blocks: null }, undefined)).toBe('');
     });
 
     it('writes the promise of the <style> while a part is pending, with the rules its parts add, nested ones included', async () => {
@@ -191,7 +197,7 @@ describe('server styles', () => {
       const inner = new Promise<ServerOutput>(resolve => resolveInner = resolve);
       const content: ServerOutput = ['<i></i>', Promise.resolve(['<b></b>', inner])];
 
-      const written = writeShadowStyles(content, styles, 'n') as Promise<ServerOutput>;
+      const written = writeShadowStyles(content, 0, styles, 'n') as Promise<ServerOutput>;
       addStyleRule(styles, 'gap: 1px');
       await Promise.resolve();
       addStyleRule(styles, 'color: red');
@@ -203,7 +209,7 @@ describe('server styles', () => {
     it('rejects the promise of the <style> with a part rejected while an earlier one is pending, leaving no rejection unhandled', async () => {
       const pending = Promise.withResolvers<ServerOutput>();
 
-      await expect(writeShadowStyles([pending.promise, Promise.reject(new Error('failed'))], { blocks: null }, undefined)).rejects.toThrow('failed');
+      await expect(writeShadowStyles([pending.promise, Promise.reject(new Error('failed'))], 0, { blocks: null }, undefined)).rejects.toThrow('failed');
       pending.resolve([]);
     });
   });
