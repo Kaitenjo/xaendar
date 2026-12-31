@@ -325,7 +325,7 @@ A parameter of the query the page also writes (search, page number, sort, tab): 
 ### canGoBack, back: a "Back" button
 
 ```ts
-canGoBack(router: Router): boolean              // the entry before the page shown is a page of the application; reactive on the URL
+canGoBack(router: Router): boolean              // the entry before the page shown is a page of the application; reactive on the history
 back(router: Router, fallback: RouteTarget<Target> = '/'): boolean   // history back when canGoBack, else navigate(fallback, { replace: true }); true when it moved in the history
 public get canGoBack(): boolean { return canGoBack(this.router); }
 public goBack(): void { back(this.router, '/orders'); }

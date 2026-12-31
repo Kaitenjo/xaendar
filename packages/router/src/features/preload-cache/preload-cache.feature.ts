@@ -53,7 +53,7 @@ function caching(Base: typeof Router): typeof Router {
       const first = this._state.get() === INITIAL_STATE;
       super._apply(...shown);
       // the one of the page shown: `refresh()` may end while the browser is on the entry of a page still loading
-      const entry = this._navigation?.entries().find(({ key }) => key === this._entry);
+      const entry = this._navigation?.entries().find(({ key }) => key === this._entry.get());
       if (first) {
         for (const values of this._state.get().preloads.values()) {
           this._unkept.add(values);

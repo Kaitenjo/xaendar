@@ -43,6 +43,7 @@ async function start(...paths: string[]): Promise<Router> {
     { path: '', component: Page },
     { path: 'orders', component: Page },
     { path: 'orders/:id', component: Page },
+    { path: 'moved', component: Page, canActivate: [() => '/orders'] },
     { path: 'locked', component: Page, canDeactivate: [(_element, { path }) => path === '/failing'] },
     { path: 'failing', component: Page, canActivate: [() => { throw failure; }] }
   ], withGuards()));
@@ -76,6 +77,21 @@ describe('canGoBack()', () => {
     await router.navigate('/orders/7');
     expect(watched.get()).toBe(true);
     expect(runs).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells it again for an entry with the URL already shown: one a script makes, and a redirect to the page shown', async () => {
+    const router = await start('/orders');
+    const watched = new Signal.Computed(() => canGoBack(router));
+    expect(watched.get()).toBe(false);
+
+    await navigation.dispatch(`${ORIGIN}/orders`, { navigationType: 'push', sameDocument: true }).finished;
+    expect(watched.get()).toBe(true);
+    await navigation.traverse(0).finished;
+    expect(watched.get()).toBe(false);
+
+    expect(await router.navigate('/moved')).toBe('redirected');
+    expect(router.url()).toBe('/orders');
+    expect(watched.get()).toBe(true);
   });
 
   it('counts no entry out of the base of the application, nor a server without history', async () => {

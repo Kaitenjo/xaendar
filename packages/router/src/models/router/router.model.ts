@@ -546,7 +546,7 @@ export const ANCHOR: unique symbol = Symbol('anchor');
 export const START: unique symbol = Symbol('start');
 
 /**
- * The key of the getter of the state after the last navigation: read by `matchedRoutes()` only.
+ * The key of the getter of the state after the last navigation, for the functions of the package.
  */
 export const SHOWN: unique symbol = Symbol('shown');
 
@@ -927,11 +927,11 @@ export class Router {
    */
   protected _loading = false;
   /**
-   * The key of the history entry of the page shown, `undefined` before the router starts.
+   * The key of the history entry of the page shown, `undefined` before the router starts: a signal, for `canGoBack()`.
    *
    * @internal
    */
-  protected _entry: string | undefined;
+  protected readonly _entry = new Signal.State<string | undefined>(undefined);
   /**
    * The key of the last entry `traverseTo` did not go back to (see `_revert`).
    *
@@ -1153,7 +1153,7 @@ export class Router {
     addEventListener('pageshow', this._shownListener);
     // only the initial `about:blank` of a frame and a document no longer active have no current entry, nor an URL
     const entry = navigation.currentEntry!;
-    this._entry = entry.key;
+    this._entry.set(entry.key);
     const url = new URL(entry.url!);
     const data = entry.getState();
     const pending = this._begin(url, 'initial');
@@ -1696,7 +1696,7 @@ export class Router {
     const { destination, info, navigationType } = event;
     const asked = info === REVERT || (this._returning && navigationType === 'traverse');
     this._returning = false;
-    return asked && (navigationType !== 'traverse' || (this._untracked ? destination.url === this._state.get().href : destination.key === this._entry));
+    return asked && (navigationType !== 'traverse' || (this._untracked ? destination.url === this._state.get().href : destination.key === this._entry.get()));
   }
 
   /**
@@ -1740,7 +1740,7 @@ export class Router {
     this._track(event, event.destination.url);
     const navigation = this._navigation!;
     const entry = navigation.currentEntry!;
-    this._entry = entry.key;
+    this._entry.set(entry.key);
     const shown = this._state.get();
     // the one of the entry: WebKit's `event.destination` gives the state of the History API
     const data = entry.getState();
@@ -1800,7 +1800,7 @@ export class Router {
         void this._revert();
       } else if (this._abandoned) {
         const { href, data } = this._state.get();
-        this._entry = this._navigation!.currentEntry!.key;
+        this._entry.set(this._navigation!.currentEntry!.key);
         this._replaceUrl(href, data);
       }
     });
@@ -1856,7 +1856,7 @@ export class Router {
   protected _isAstray(): boolean {
     const entry = this._navigation?.currentEntry;
     const state = this._state.get();
-    return !!entry && state !== INITIAL_STATE && (entry.key !== this._entry || this._address() !== state.href);
+    return !!entry && state !== INITIAL_STATE && (entry.key !== this._entry.get() || this._address() !== state.href);
   }
 
   /**
@@ -1872,11 +1872,11 @@ export class Router {
   protected async _revert(): Promise<void> {
     const navigation = this._navigation!;
     const { index, key } = navigation.currentEntry!;
-    const entry = this._entry;
+    const entry = this._entry.get();
     const shown = key === entry ? undefined : navigation.entries().find(one => one.key === entry);
     if (!shown) {
       const { href, data } = this._state.get();
-      this._entry = key;
+      this._entry.set(key);
       await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT }), navigation).catch(ignore);
     } else if (entry === this._lost) {
       await this._goBack(shown.index - index);
@@ -2296,7 +2296,7 @@ export class Router {
       if (!signal?.aborted) {
         if (signal) {
           // before what the page shown asks as it connects; the first URL keeps its own, whatever was navigated meanwhile
-          this._entry = this._navigation?.currentEntry?.key;
+          this._entry.set(this._navigation?.currentEntry?.key);
         }
 
         this._apply(url, path, data, decided, force);
