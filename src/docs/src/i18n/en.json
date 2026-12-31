@@ -4872,7 +4872,7 @@
         },
         "failure": {
           "title": "Errors of the resources",
-          "p1": "The <code>@error</code> is shown with the error the loader threw or rejected with, the one of the first resource in error in the list: when a resource before it fails while it is shown, the error changes and only what reads it is updated. Once the resource loads again, by <code>reload()</code> or new params, the block shows <code>@loading</code> then the content.",
+          "p1": "The <code>@error</code> is shown with the error the loader threw or rejected with, the one of the first resource in error in the list: when a resource before it fails while it is shown, the error changes and only what reads it is updated. Once the resource loads again, by <code>reload()</code> or new params, the block shows <code>@loading</code> then the content; a <code>reload()</code> of a resource already holding a value loaded or set shows the content with it at once.",
           "p2": "Without an <code>@error</code>, the block shows nothing and reports the error, as an error no code catches, each time it starts showing it. The render never throws it: a <code>@try</code> around the block does not catch it, since a resource fails after the render."
         },
         "ssr": {

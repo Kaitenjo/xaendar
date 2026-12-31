@@ -4872,7 +4872,7 @@
         },
         "failure": {
           "title": "Errori delle resource",
-          "p1": "L'<code>@error</code> viene mostrato con l'errore che il loader ha lanciato o con cui ha rifiutato, quello della prima resource in errore nell'elenco: quando una resource che la precede fallisce mentre è mostrato, l'errore cambia e si aggiorna solo ciò che lo legge. Quando la resource carica di nuovo, con <code>reload()</code> o nuovi params, il blocco mostra <code>@loading</code> e poi il contenuto.",
+          "p1": "L'<code>@error</code> viene mostrato con l'errore che il loader ha lanciato o con cui ha rifiutato, quello della prima resource in errore nell'elenco: quando una resource che la precede fallisce mentre è mostrato, l'errore cambia e si aggiorna solo ciò che lo legge. Quando la resource carica di nuovo, con <code>reload()</code> o nuovi params, il blocco mostra <code>@loading</code> e poi il contenuto; il <code>reload()</code> di una resource che ha già un valore caricato o impostato mostra subito il contenuto con quel valore.",
           "p2": "Senza un <code>@error</code>, il blocco non mostra niente e segnala l'errore, come un errore che nessun codice cattura, ogni volta che inizia a mostrarlo. Il render non lo lancia mai: un <code>@try</code> attorno al blocco non lo cattura, perché una resource fallisce dopo il render."
         },
         "ssr": {

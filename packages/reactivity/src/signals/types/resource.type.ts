@@ -3,8 +3,9 @@ import type { EffectOwner } from './effect-owner.type';
 /**
  * Where a {@link Resource} stands:
  * - `idle`: its params are `undefined`, so nothing is loaded and its value is the default one;
- * - `loading`: the loader runs for new params, its value the default one meanwhile;
- * - `reloading`: the loader runs again for the same params (`reload()`), its value the previous one meanwhile;
+ * - `loading`: the loader runs for new params, or again for the same ones while none of its runs has succeeded, its value
+ *   the default one meanwhile;
+ * - `reloading`: the loader runs again for the same params (`reload()`), its value the one loaded or set before meanwhile;
  * - `resolved`: the loader gave its value;
  * - `error`: the loader threw or rejected, its value the last one it gave (or the default one), the error in `error()`;
  * - `local`: the value was set by `set()` or `update()`.

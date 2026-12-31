@@ -121,7 +121,7 @@
       },
       "lifecycle": {
         "title": "Valori e stati",
-        "body": "<p>Dei nuovi params riportano il valore a quello predefinito mentre caricano (<code>loading</code>); <code>reload()</code> lo tiene (<code>reloading</code>). Un errore tiene l'ultimo valore. <code>set()</code> e <code>update()</code> scrivono subito un valore (<code>local</code>) e annullano l'esecuzione in corso.</p>"
+        "body": "<p>Dei nuovi params riportano il valore a quello predefinito mentre caricano (<code>loading</code>); <code>reload()</code> tiene quello caricato o impostato (<code>reloading</code>), e torna a essere un <code>loading</code> finché nessun caricamento è riuscito. Un errore tiene l'ultimo valore. <code>set()</code> e <code>update()</code> scrivono subito un valore (<code>local</code>) e annullano l'esecuzione in corso.</p>"
       },
       "server": {
         "title": "Sul server",
@@ -302,8 +302,8 @@
     "description": "<p>Gli stati sono quelli di <code>resource</code> di Angular.</p>",
     "members": {
       "idle": "<p>I params sono <code>undefined</code>, o l'owner non ha ancora avviato la risorsa: niente carica, il valore è quello predefinito.</p>",
-      "loading": "<p>Il loader gira per nuovi params, con il valore predefinito nel frattempo.</p>",
-      "reloading": "<p>Il loader gira di nuovo per gli stessi params (<code>reload()</code>), tenendo il valore precedente.</p>",
+      "loading": "<p>Il loader gira per nuovi params, o di nuovo per gli stessi finché nessun caricamento è riuscito, con il valore predefinito nel frattempo.</p>",
+      "reloading": "<p>Il loader gira di nuovo per gli stessi params (<code>reload()</code>), tenendo il valore caricato o impostato prima.</p>",
       "resolved": "<p>Il loader ha dato il valore.</p>",
       "error": "<p>Il loader o i params hanno lanciato o rifiutato: l'ultimo valore viene tenuto, l'errore si legge con <code>error()</code>.</p>",
       "local": "<p>Il valore è stato scritto da <code>set()</code> o <code>update()</code>.</p>"

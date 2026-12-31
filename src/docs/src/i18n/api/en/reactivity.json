@@ -121,7 +121,7 @@
       },
       "lifecycle": {
         "title": "Values and statuses",
-        "body": "<p>New params reset the value to the default one while they load (<code>loading</code>); <code>reload()</code> keeps it (<code>reloading</code>). An error keeps the last value. <code>set()</code> and <code>update()</code> write a value at once (<code>local</code>) and abort the run in progress.</p>"
+        "body": "<p>New params reset the value to the default one while they load (<code>loading</code>); <code>reload()</code> keeps the one loaded or set (<code>reloading</code>), and is a <code>loading</code> again while no load has succeeded. An error keeps the last value. <code>set()</code> and <code>update()</code> write a value at once (<code>local</code>) and abort the run in progress.</p>"
       },
       "server": {
         "title": "On the server",
@@ -302,8 +302,8 @@
     "description": "<p>The statuses are the ones of Angular's <code>resource</code>.</p>",
     "members": {
       "idle": "<p>The params are <code>undefined</code>, or the owner did not start the resource yet: nothing loads, the value is the default one.</p>",
-      "loading": "<p>The loader runs for new params, the value the default one meanwhile.</p>",
-      "reloading": "<p>The loader runs again for the same params (<code>reload()</code>), the previous value kept.</p>",
+      "loading": "<p>The loader runs for new params, or again for the same ones while no load has succeeded, the value the default one meanwhile.</p>",
+      "reloading": "<p>The loader runs again for the same params (<code>reload()</code>), the value loaded or set before kept.</p>",
       "resolved": "<p>The loader gave the value.</p>",
       "error": "<p>The loader or the params threw or rejected: the last value is kept, the error read with <code>error()</code>.</p>",
       "local": "<p>The value was written by <code>set()</code> or <code>update()</code>.</p>"

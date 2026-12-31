@@ -253,6 +253,40 @@ describe('resource', () => {
     expect([count(), count.status()]).toEqual([2, 'resolved']);
   });
 
+  it('is loading during a reload() while no load succeeded, its value the default one, and reloading once one did', async () => {
+    const loads = new Array<ReturnType<typeof deferred<string[]>>>();
+    const id = signal(1);
+    const users = standalone(resource(() => id(), () => {
+      const load = deferred<string[]>();
+      loads.push(load);
+      return load.promise;
+    }, { defaultValue: [] }));
+    const seen: unknown[] = [];
+    const reload = (): void => {
+      users.reload();
+      seen.push([users.status(), users()]);
+    };
+
+    reload();
+    loads[1].reject(new Error('down'));
+    await flush();
+    reload();
+    loads[2].resolve([]);
+    await flush();
+    reload();
+    loads[3].reject(new Error('down'));
+    await flush();
+    reload();
+    id.set(2);
+    await flush();
+    loads[5].reject(new Error('down'));
+    await flush();
+    reload();
+    users.set(['Ada']);
+    reload();
+    expect(seen).toEqual([['loading', []], ['loading', []], ['reloading', []], ['reloading', []], ['loading', []], ['reloading', ['Ada']]]);
+  });
+
   it('runs the loader of reload() untracked', () => {
     const other = signal(0);
     let reads = 0;
@@ -442,7 +476,8 @@ describe('resource', () => {
     failing = false;
     const error = failed.error();
     failed.reload();
-    expect([failed.status(), failed.error()]).toEqual(['reloading', undefined]);
+    expect([failed.status(), failed.error()]).toEqual(['loading', undefined]);
+    failed.reload();
     failed[Symbol.dispose]();
     expect([failed(), failed.status(), failed.error()]).toEqual(['nobody', 'error', error]);
 
