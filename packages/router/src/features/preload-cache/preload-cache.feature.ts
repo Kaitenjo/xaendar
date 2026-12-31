@@ -115,6 +115,7 @@ function caching(Base: typeof Router): typeof Router {
      * @param record - The record of the route.
      */
     protected override _forget(record: RouteRecord): void {
+      super._forget?.(record);
       for (const kept of this._history.values()) {
         for (const one of kept.keys()) {
           let above: RouteRecord | undefined = one;

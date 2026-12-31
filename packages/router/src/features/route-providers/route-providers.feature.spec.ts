@@ -7,9 +7,11 @@ import { Router } from '../../models/router/router.model';
 import { FakeNavigation, startRouter, type RouterHarness } from '../../testing';
 import type { GuardInject } from '../../types/guard.type';
 import type { Route } from '../../types/route.type';
+import { dropKeptPages } from '../../utils/drop-kept-pages/drop-kept-pages.utils';
 import { prefetch } from '../../utils/prefetch/prefetch.utils';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { withBases } from '../bases/bases.feature';
+import { withKeepAlive } from '../keep-alive/keep-alive.feature';
 import { withPreloadCache } from '../preload-cache/preload-cache.feature';
 import { withPreloads } from '../preloads/preloads.feature';
 import { withViewTransitions } from '../view-transitions/view-transitions.feature';
@@ -251,6 +253,62 @@ describe('withRouteProviders', () => {
     await leaving;
     await pruned();
     expect(made!.disposed).toBe(true);
+  });
+
+  it.each<[string, (router: Router) => unknown]>([
+    ['refresh()', router => router.refresh()],
+    ['dropKeptPages()', dropKeptPages]
+  ])('keeps the values the navigation in progress created while %s runs, disposed of when it shows no page', async (_name, run) => {
+    const task = (): Promise<void> => new Promise(resolve => setTimeout(resolve, 0));
+    const made: Store[] = [];
+    const loading = [Promise.withResolvers<typeof StorePage>(), Promise.withResolvers<typeof StorePage>()];
+    const route = (path: string, index: number): Route => ({ path, providers: [Store], load: () => loading[index].promise, preload: { store: async ({ inject }) => made.push(inject(Store)) } });
+    app = await startRouter([{ path: '', component: OtherPage }, route('shop', 0), route('broken', 1)], { features: [withPreloads(), withRouteProviders(), withKeepAlive()] });
+    const { router } = app;
+    const shown = router.navigate('/shop');
+    await task();
+    await run(router);
+    await task();
+    loading[0].resolve(StorePage);
+    expect(await shown).toBe('done');
+    await pruned();
+    expect(seen.connected).toEqual([made[0]]);
+    expect(made[0].disposed).toBe(false);
+
+    const failed = router.navigate('/broken');
+    await task();
+    await run(router);
+    await task();
+    // refresh() preloads the page shown again
+    const last = made.findLast(store => store !== made[0])!;
+    expect([made[0].disposed, last.disposed]).toEqual([false, false]);
+    loading[1].reject(new Error('no such file'));
+    await expect(failed).rejects.toThrow('no such file');
+    await pruned();
+    expect([made[0].disposed, last.disposed]).toEqual([false, true]);
+  });
+
+  it('preloads again the values prefetched which read the values of a route disposed of since, not the others', async () => {
+    const made: Store[] = [];
+    const news = vi.fn(() => Promise.resolve('news'));
+    app = await startRouter([
+      { path: '', component: OtherPage },
+      { path: 'shop', component: StorePage, providers: [Store], preload: { store: async ({ inject }) => made.push(inject(Store)) } },
+      { path: 'news', component: OtherPage, preload: { news } }
+    ], { features: [withPreloads(), withRouteProviders(), withKeepAlive()] });
+    await prefetch(app.router, '/shop', { preloads: true });
+    dropKeptPages(app.router);
+    expect(made[0].disposed).toBe(true);
+    await app.navigate('/shop');
+    expect(seen.connected).toEqual([made[1]]);
+
+    await app.navigate('/');
+    await prefetch(app.router, '/news', { preloads: true });
+    await prefetch(app.router, '/shop', { preloads: true });
+    dropKeptPages(app.router);
+    expect(made[2].disposed).toBe(true);
+    await app.navigate('/news');
+    expect(news).toHaveBeenCalledOnce();
   });
 
   it('gives an outlet inserted again the values of its route created anew', async () => {

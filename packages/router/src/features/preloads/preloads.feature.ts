@@ -167,6 +167,19 @@ function preloading(Base: typeof Router): typeof Router {
       super._apply(...shown);
     }
 
+    /**
+     * Drops what `prefetch()` preloaded for the pages of a route whose values are disposed of: its preloads read them.
+     *
+     * @param record - The record of the route.
+     */
+    protected override _forget(record: RouteRecord): void {
+      for (const [key, { match }] of this._prefetched) {
+        if (match.records.includes(record)) {
+          this._prefetched.delete(key);
+        }
+      }
+    }
+
     public override [Symbol.dispose](): void {
       this._prefetched.clear();
       super[Symbol.dispose]();

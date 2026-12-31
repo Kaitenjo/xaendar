@@ -1,6 +1,6 @@
 import { createInjector, inject, type InjectOptions, type Injector, provideOn, type Token } from '@xaendar/di';
 import type { RouteRecord } from '../../models/route-record/route-record.model';
-import { ErrorView, PROVIDE, type Router } from '../../models/router/router.model';
+import { ErrorView, INITIAL_STATE, PROVIDE, type Router } from '../../models/router/router.model';
 import type { GuardInject } from '../../types/guard.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 
@@ -65,6 +65,10 @@ function routeProviding(Base: typeof Router): typeof Router {
      * Whether the router is disposed of: a preload resuming afterwards creates no value nothing would dispose of.
      */
     private _disposed = false;
+    /**
+     * Whether the injectors nothing reads any more wait for the navigation in progress to be disposed of.
+     */
+    private _waits = false;
 
     /**
      * Gives an outlet the injector of the route it shows: the closest route declaring `providers` among it and the
@@ -114,6 +118,16 @@ function routeProviding(Base: typeof Router): typeof Router {
       }
     }
 
+    /**
+     * Disposes of the injectors which waited for a navigation, once it showed no page either.
+     */
+    protected override _end(...ended: Parameters<Router['_end']>): void {
+      super._end(...ended);
+      if (this._waits) {
+        queueMicrotask(() => this._prune());
+      }
+    }
+
     public override [Symbol.dispose](): void {
       super[Symbol.dispose]();
       this._disposed = true;
@@ -144,10 +158,16 @@ function routeProviding(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Disposes of the injectors of the routes neither the page shown nor a page kept (`withKeepAlive()`) matches, and forgets the values kept for a move in
-     * the history their preloads read from them (see `withPreloadCache()`).
+     * Disposes of the injectors of the routes neither the page shown nor a page kept (`withKeepAlive()`) matches, and
+     * forgets the values their preloads read from them. Once the navigation in progress to another page is over: its
+     * guards and preloads may have filled the values that page reads.
      */
     protected override _prune(): void {
+      this._waits = this._state.get() === INITIAL_STATE || this._goesElsewhere();
+      if (this._waits) {
+        return;
+      }
+
       const { records } = this._state.get().match;
       const left: Injector[] = [];
       for (const [record, injector] of this._injectors) {

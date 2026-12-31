@@ -2132,8 +2132,9 @@ export class Router {
   protected _injectFor?(record: RouteRecord | undefined): GuardInject | undefined;
 
   /**
-   * Forgets the values a route and the routes nested in it preloaded and kept for a move in the history, read from the
-   * values of the route now disposed of: defined by `withPreloadCache()` only, called by `withRouteProviders()`.
+   * Forgets the values a route and the routes nested in it preloaded, prefetched or kept for a move in the history, read
+   * from the values of the route now disposed of: defined by `withPreloads()`, extended by `withPreloadCache()`, called
+   * by `withRouteProviders()`.
    *
    * @param record - The record of the route.
    * @internal
