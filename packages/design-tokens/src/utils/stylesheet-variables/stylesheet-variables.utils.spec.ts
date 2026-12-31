@@ -99,6 +99,10 @@ describe('readStylesheetVariables()', () => {
     expect(readStylesheetVariables('@import url(a.css); @import url( b.css ) screen, print; @import "c", url(\'d\' ),\n url(e.css), "l"; @use "f" with ($font: "g", $other: "h"); @import "i" layer(j), "k"', 'a.scss').imports).toEqual(['a.css', 'b.css', 'c', 'd', 'e.css', 'l', 'f', 'i']);
   });
 
+  it.each(['a.css', 'a.scss'])('takes an escaped quote for no string in %s', path => {
+    expect(declared('.a\\"b { --a: 1 } :root { --b: 1 }', path)).toEqual(['.a\\"b | --a: 1', ':root | --b: 1']);
+  });
+
   it.each(['a.scss', 'a.less', 'a.pcss', 'a.styl'])('takes for no comment the slashes of an unquoted URL in %s', path => {
     const { declarations } = readStylesheetVariables(':root {\n  --a: http://a.it/b;\n  --b: c, https://a.it; // --c: 1;\n  --d: 1px;\n}', path);
 

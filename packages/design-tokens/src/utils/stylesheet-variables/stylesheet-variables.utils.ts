@@ -110,9 +110,10 @@ const PATHS = new RegExp(PATH, 'g');
 const BARE_IMPORT = /^[ \t]*@import[ \t]+([^\s"'(\0][^"'(\n\0]*)$/gm;
 
 /**
- * What a stylesheet holds that is no code, its beginning: a comment, a string, an unquoted URL.
+ * What a stylesheet holds that is no code, its beginning: a comment, a string, an unquoted URL. An escaped quote is a character of
+ * a name (`.content-\[\"a\"\]`).
  */
-const MASKED = /\/\*|["']|url\((?=\s*[^\s"'])/gi;
+const MASKED = /\/\*|(?<!\\)["']|url\((?=\s*[^\s"'])/gi;
 
 /**
  * The same in the other languages, which have comments of a line and interpolations too. The slashes of an unquoted URL
