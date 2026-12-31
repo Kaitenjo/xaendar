@@ -6,7 +6,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { collectTabbables, deepActiveElement, isDisabled, isDisabledByFieldset, isHiddenOrInert, isRendered, readActiveElement } = await import('./tabbable.util');
+const { collectTabbables, deepActiveElement, isDisabled, isDisabledByFieldset, isFocusable, isHiddenOrInert, isRendered, readActiveElement } = await import('./tabbable.util');
 
 /**
  * Creates a container in the body holding the HTML given.
@@ -268,6 +268,25 @@ describe('collectTabbables', () => {
     Object.defineProperty(element.querySelector('#horizontal')!, 'scrollWidth', { value: 100 });
 
     expect(names(collectTabbables(element))).toEqual(['vertical', 'horizontal', 'button']);
+    expect(['vertical', 'holding'].map(id => isFocusable(element.querySelector<HTMLElement>(`#${id}`)!))).toEqual([true, false]);
+    // Listed for the focus it holds, or for its `autofocus`, a heading the Tab key does not reach leaves the element listed
+    const heading = element.querySelector('h2')!;
+    heading.id = 'heading';
+    heading.setAttribute('autofocus', '');
+    expect(names(collectTabbables(element, { including: heading }))).toEqual(['vertical', 'heading', 'horizontal', 'button']);
+    expect(names(collectTabbables(element, { autofocus: true }))).toEqual(['vertical', 'heading', 'horizontal', 'button']);
+    expect(names(collectTabbables(element, { including: element.querySelector('#vertical') }))).toEqual(['vertical', 'horizontal', 'button']);
+  });
+
+  it('lists the innermost of the elements that scroll nested in one another, each one looked at once', () => {
+    const element = container(`${'<pre style="overflow-y: auto">'.repeat(12)}t${'</pre>'.repeat(12)}`);
+    const scrollers = [...element.querySelectorAll('pre')];
+    const read = vi.fn(() => 100);
+    scrollers.forEach(scroller => Object.defineProperty(scroller, 'scrollHeight', { get: read }));
+    scrollers[11].id = 'innermost';
+
+    expect(names(collectTabbables(element))).toEqual(['innermost']);
+    expect(read.mock.calls.length).toBeLessThanOrEqual(12);
   });
 
   it('lists an <embed>, and an <object> showing a document or having a tabindex', () => {

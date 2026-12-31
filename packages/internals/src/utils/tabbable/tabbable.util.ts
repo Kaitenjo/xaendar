@@ -118,14 +118,16 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): Focusa
  * @param tabbables - The list the elements are added to.
  * @param including - An element added where it is, tabbable or not.
  * @param autofocus - Whether an element with `autofocus` the browser can focus is added, tabbable or not.
+ * @returns `true` when the Tab key reaches one of the elements the parent shows, whatever the options add.
  */
-function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], including: Element | null | undefined, autofocus: boolean): void {
+function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], including: Element | null | undefined, autofocus: boolean): boolean {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements() : undefined;
   const listed = assigned?.length ? assigned : undefined;
   if ((listed || parent.shadowRoot) && !isRendered(parent)) {
-    return;
+    return false;
   }
 
+  let reached = false;
   let index = 0;
   // Never `children`: a `<form>` gives in its place its field of that name
   for (let child = listed ? listed[0] : (parent.shadowRoot ?? parent).firstElementChild; child; child = listed ? listed[++index] : child.nextElementSibling) {
@@ -135,16 +137,36 @@ function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], incl
     }
 
     const start = tabbables.length;
-    if (hasFocusMethods(child) && (child === including || isTabbable(child) || (autofocus && child.hasAttribute('autofocus') && isFocusable(child)))) {
-      tabbables.push(child);
+    const focusable = hasFocusMethods(child) ? child : null;
+    let tabbable = focusable !== null && isTabbable(focusable, false);
+    if (focusable && (child === including || tabbable || (autofocus && child.hasAttribute('autofocus') && isFocusable(focusable, false)))) {
+      tabbables.push(focusable);
     }
 
-    collectTabbablesOf(child, tabbables, including, autofocus);
-    if (isSkippedScope(child) && !tabbables.includes(including as FocusableElement, start)) {
-      // `focus()` still reaches the elements with `autofocus`
-      tabbables.push(...tabbables.splice(start).filter(element => autofocus && element.hasAttribute('autofocus')));
+    let holdsTabbable = collectTabbablesOf(child, tabbables, including, autofocus);
+    if (isSkippedScope(child)) {
+      holdsTabbable = false;
+      if (!tabbables.includes(including as FocusableElement, start)) {
+        // `focus()` still reaches the elements with `autofocus`
+        tabbables.push(...tabbables.splice(start).filter(element => autofocus && element.hasAttribute('autofocus')));
+      }
     }
+
+    /*
+      N.B. Deliberate: told once its content is visited, never by `isKeyboardScroller`, which visits it again: elements that
+      scroll nested in one another, as the HTML of a user may write them, would take a time doubling with each one
+    */
+    if (focusable && !tabbable && !holdsTabbable && isScrollable(focusable) && isTabbable(focusable, true)) {
+      tabbable = true;
+      if (child !== including) {
+        tabbables.splice(start, 0, focusable);
+      }
+    }
+
+    reached ||= tabbable || holdsTabbable;
   }
+
+  return reached;
 }
 
 /**
@@ -205,11 +227,12 @@ function isGroupedRadio(element: Element): element is HTMLInputElement {
  * delegate its focus to its shadow root.
  *
  * @param element - The element.
+ * @param scroller - Whether it is an element scrolled with the keys (see {@link isFocusable}).
  * @returns `true` when the Tab key reaches it.
  */
-function isTabbable(element: FocusableElement): boolean {
+function isTabbable(element: FocusableElement, scroller: boolean): boolean {
   // Without an attribute a focusable element is tabbable: `tabIndex` differs between engines for `contenteditable`
-  return (!element.hasAttribute('tabindex') || element.tabIndex >= 0) && !element.shadowRoot?.delegatesFocus && isFocusable(element);
+  return (!element.hasAttribute('tabindex') || element.tabIndex >= 0) && !element.shadowRoot?.delegatesFocus && isFocusable(element, scroller);
 }
 
 /**
@@ -223,11 +246,12 @@ function isTabbable(element: FocusableElement): boolean {
  * them with {@link isHiddenOrInert}.
  *
  * @param element - The element.
+ * @param scroller - Whether it is an element scrolled with the keys, when the caller knows: read from it by default.
  * @returns `true` when the element can hold the focus.
  */
-export function isFocusable(element: FocusableElement): boolean {
+export function isFocusable(element: FocusableElement, scroller?: boolean): boolean {
   const focusable = element instanceof HTMLElement
-    ? (isNaturallyFocusable(element) || isKeyboardScroller(element)) && !isDisabled(element) && !isDisabledByFieldset(element)
+    ? (isNaturallyFocusable(element) || (scroller ?? isKeyboardScroller(element))) && !isDisabled(element) && !isDisabledByFieldset(element)
     : (element.hasAttribute('tabindex') || isSvgLink(element)) && !isNeverRendered(element);
   return focusable && !isEdited(element) && isShown(element);
 }
@@ -252,6 +276,16 @@ function isNaturallyFocusable(element: HTMLElement): boolean {
  * @returns `true` when the element is scrolled with the keys.
  */
 export function isKeyboardScroller(element: Element): boolean {
+  return isScrollable(element) && !collectTabbables(element).length;
+}
+
+/**
+ * Tells whether the content of an element overflows it, and the user can scroll it.
+ *
+ * @param element - The element.
+ * @returns `true` when the user can scroll it.
+ */
+function isScrollable(element: Element): boolean {
   const overflowsX = element.scrollWidth > element.clientWidth;
   const overflowsY = element.scrollHeight > element.clientHeight;
   if (!overflowsX && !overflowsY) {
@@ -259,7 +293,7 @@ export function isKeyboardScroller(element: Element): boolean {
   }
 
   const { overflowX, overflowY } = getComputedStyle(element);
-  return ((overflowsX && SCROLLABLE.test(overflowX)) || (overflowsY && SCROLLABLE.test(overflowY))) && !collectTabbables(element).length;
+  return (overflowsX && SCROLLABLE.test(overflowX)) || (overflowsY && SCROLLABLE.test(overflowY));
 }
 
 /**
