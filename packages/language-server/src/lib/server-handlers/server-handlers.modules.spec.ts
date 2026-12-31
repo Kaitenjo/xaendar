@@ -8,7 +8,6 @@ import { type Connection, FileChangeType, type InitializeParams, type TextDocume
 import { URI } from 'vscode-uri';
 import { XaendarLanguageServer } from './server-handlers';
 
-const TIMEOUT = 60_000;
 const TEMPLATE = [
   '@import { fromMts } from \'./from-mts.mjs\';',
   '@import { fromJs } from \'./from-js.js\';',
@@ -56,7 +55,7 @@ async function open() {
   const report = async (path: string, type: FileChangeType): Promise<string[]> => {
     connection.sendDiagnostics.mockClear();
     await server.onDidChangeWatchedFiles({ changes: [{ uri: URI.file(join(root, path)).toString(), type }] });
-    await vi.waitFor(() => expect(connection.sendDiagnostics).toHaveBeenCalled(), { timeout: TIMEOUT / 4 });
+    await vi.waitFor(() => expect(connection.sendDiagnostics).toHaveBeenCalled(), { timeout: 15_000 });
     return problems();
   };
   return { server, document, refresh, problems, report };
@@ -95,7 +94,7 @@ describe('XaendarLanguageServer when a module of the project changes', () => {
 
     rmSync(join(root, path));
     expect(await report(path, FileChangeType.Deleted)).toContainEqual(expect.stringMatching(/^Cannot find module "\.\/from-/));
-  }, TIMEOUT);
+  });
 
   it('checks again the template whose component alone reads the module, through another one', async () => {
     const { problems, report } = await open();
@@ -106,7 +105,7 @@ describe('XaendarLanguageServer when a module of the project changes', () => {
 
     write('src/model/user.ts', 'export type User = { name: string };\n');
     expect(await report('src/model/user.ts', FileChangeType.Changed)).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('checks again the template when a folder of modules is deleted, reported alone', async () => {
     const { report } = await open();
@@ -114,7 +113,7 @@ describe('XaendarLanguageServer when a module of the project changes', () => {
     rmSync(join(root, 'src/model'), { recursive: true });
     write('src/from-tsx.tsx', 'export function fromTsx(value: string): string { return value; }\n');
     expect(await report('src/model', FileChangeType.Deleted)).toHaveLength(1);
-  }, TIMEOUT);
+  });
 
   it('shows nothing of the component once the last one of the template is deleted', async () => {
     const { server, document, refresh, report } = await open();
@@ -130,5 +129,5 @@ describe('XaendarLanguageServer when a module of the project changes', () => {
     expect((await server.onSemanticTokens({ textDocument })).data).toEqual([]);
     expect(await server.onHover({ textDocument, position })).toBeNull();
     expect(await server.onCompletion({ textDocument, position })).toEqual([]);
-  }, TIMEOUT);
+  });
 });

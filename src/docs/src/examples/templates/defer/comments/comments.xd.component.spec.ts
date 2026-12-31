@@ -49,7 +49,7 @@ describe('CommentsComponent', () => {
 
     expect(root.querySelector('ex-button')).toBeNull();
     expect(commentsOf(root)).toEqual(['Clear and short.', 'The counter example helped.', 'More on effects, please.']);
-  }, 20000);
+  });
 
   it('shows each part of the @defer driven by hand', async () => {
     setDeferBlockBehavior('manual');
@@ -64,5 +64,5 @@ describe('CommentsComponent', () => {
     expect(comments.state).toBe('complete');
     expect(root.querySelector('.note')).toBeNull();
     expect(commentsOf(root)).toHaveLength(3);
-  }, 20000);
+  });
 });

@@ -296,7 +296,7 @@ describe('the i18n option of the plugin for the messages in code', () => {
     expect(code).toMatch(/\$\{_1\}: stato \$\{_0\}`\)\("open", count\)/);
     // The map goes back to the source, through the plugins leaving the module as it is
     expect(map!.sourcesContent).toEqual([source]);
-  }, 60_000);
+  });
 });
 
 describe('the i18n option of the plugin for a build holding every locale', () => {

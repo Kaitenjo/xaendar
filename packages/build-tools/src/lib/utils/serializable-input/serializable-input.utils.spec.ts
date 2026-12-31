@@ -58,7 +58,7 @@ describe('isSerializableInput', () => {
     '{ id: number }', 'Point', 'Row', 'Row[]', 'Tree', 'Record<string, number>', '{ a: { b: string[] } }', 'Point & Row', '{ }'
   ])('accepts %s', async type => {
     expect(await isSerializable(type)).toBe(true);
-  }, 30_000);
+  });
 
   it.each([
     'any', 'unknown', 'never', 'symbol', 'object', 'Function', '() => void', '{ onSave(): void }', '{ onSave: () => void }',
@@ -66,20 +66,20 @@ describe('isSerializableInput', () => {
     'Record<string, () => void>', 'HTMLElement', 'RegExp', 'SafeHtml', '{ [Symbol.iterator]: string }'
   ])('rejects %s', async type => {
     expect(await isSerializable(type)).toBe(false);
-  }, 30_000);
+  });
 
   it('reads the input by the alias it is written with', async () => {
     const { program, metadata } = await compileInput('', '@Property(\'\', { alias: \'kind\' }) public accessor value!: InputSignal<string>;');
 
     expect(isSerializableInput(program, metadata, 'kind')).toBe(true);
-  }, 30_000);
+  });
 
   it('rejects an exposed input of a host directive, which does not exist on the server', async () => {
     const { program, metadata } = await compileInput('string');
     metadata.properties.get('value')!.exposed = true;
 
     expect(isSerializableInput(program, metadata, 'value')).toBe(false);
-  }, 30_000);
+  });
 
   it('reads the type the input accepts from outside, before its transform, which data-xd-inputs holds', async () => {
     const url = await compileInput('', '@Property(undefined, { transform: (url: URL) => url.href }) public accessor value!: InputSignal<string, URL>;');
@@ -87,13 +87,13 @@ describe('isSerializableInput', () => {
 
     expect(isSerializableInput(url.program, url.metadata, 'value')).toBe(false);
     expect(isSerializableInput(text.program, text.metadata, 'value')).toBe(true);
-  }, 30_000);
+  });
 
   it('reads the value of a signal without the type it accepts from outside', async () => {
     const { program, metadata } = await compileInput('', '@Property() public accessor value!: () => string;');
 
     expect(isSerializableInput(program, metadata, 'value')).toBe(true);
-  }, 30_000);
+  });
 
   it('rejects an input of a class outside of the program, or a value that is not a signal', async () => {
     const { program, metadata } = await compileInput('string', '@Property() public accessor value!: string;');
@@ -101,12 +101,12 @@ describe('isSerializableInput', () => {
 
     expect(isSerializableInput(program, metadata, 'value')).toBe(false);
     expect(isSerializableInput(program, other, 'value')).toBe(false);
-  }, 30_000);
+  });
 
   it('rejects a class of the program that does not declare the property', async () => {
     const { program, metadata } = await compileInput('string');
     metadata.properties.get('value')!.name = 'missing';
 
     expect(isSerializableInput(program, metadata, 'value')).toBe(false);
-  }, 30_000);
+  });
 });

@@ -9,7 +9,6 @@ import type { FixtureProject } from '../types/fixture-project.type';
 import { toPosixPath } from '../utils/path/path.utils';
 import { getTemplateHover } from './template-hover';
 
-const TIMEOUT = 60_000;
 const registry = createRegistry([i18nExtension]);
 const source = '<h1 i18n="greeting|On the home@@home.title" title="Close" i18n.title="d">Hello, { title }!</h1>\n@plural (items.length, \'@@cart\') { @one { One } @other { { items.length } items } }';
 let project: FixtureProject;
@@ -63,7 +62,7 @@ describe('the editor of the messages of a template', () => {
     expect(hover?.contents).toContain('| `it` | `Ciao, {title}!` |');
     expect(getTemplateHover(analysis!, source.indexOf('@plural') + 2)?.contents).toContain('**Message** `cart`, a plural');
     expect(getTemplateHover(analysis!, source.indexOf('Hello'))).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('leads from a message to its key in the catalogs', async () => {
     const { analysis } = await project.analyze(source, registry);
@@ -71,12 +70,12 @@ describe('the editor of the messages of a template', () => {
     expect(getTemplateDefinition(analysis!, source.indexOf('home.title')).map(({ fileName }) => toPosixPath(fileName))).toEqual([project.path('locale/messages.en.json'), project.path('locale/it.json')]);
     expect(getTemplateDefinition(analysis!, source.indexOf('@plural') + 2).map(({ fileName }) => toPosixPath(fileName))).toEqual([project.path('locale/messages.en.json')]);
     expect(getTemplateDefinition(analysis!, source.indexOf('Hello'))).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('colors the markers and the keywords of the blocks', async () => {
     const { analysis } = await project.analyze(source, registry);
     const tokens = getTemplateSemanticTokens(analysis!).map(({ span, type }) => `${source.slice(span.start, span.end)}:${type}`);
 
     expect(tokens).toEqual(expect.arrayContaining(['i18n:decorator', 'i18n.title:decorator', '@plural:decorator', '@one:decorator', '@other:decorator']));
-  }, TIMEOUT);
+  });
 });

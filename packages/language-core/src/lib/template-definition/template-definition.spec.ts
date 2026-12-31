@@ -10,7 +10,6 @@ import type { TemplateAnalysis } from '../types/template-analysis.type';
 import type { TemplateDefinition } from '../types/template-definition.type';
 import { findDefinitionTarget, getTemplateDefinition } from './template-definition';
 
-const TIMEOUT = 60_000;
 const template = [
   '@import { Child } from \'./child\';',
   '@import { Tooltip, Media } from \'./directives\';',
@@ -28,7 +27,7 @@ beforeAll(async () => {
   analysis = (await project.analyze(template)).analysis!;
   // Builds the program and type-checks the shim once, so that the tests ask TypeScript about a warm program
   analysis.languageService.getSemanticDiagnostics(analysis.shimPath);
-}, TIMEOUT);
+});
 
 afterAll(() => {
   project.dispose();
@@ -74,7 +73,7 @@ describe('getTemplateDefinition', () => {
     expect(read(getTemplateDefinition(aliased, 41))).toEqual(['src/reexported.ts']);
     const missing = (await project.analyze('<legacy:old-child></old-child>')).analysis;
     expect(missing === undefined || getTemplateDefinition(missing, 2).length === 0).toBe(true);
-  }, TIMEOUT);
+  });
 
   it('leads the path of an @import to the imported file', () => {
     expect(getTemplateDefinition(analysis, at('./directives'))).toEqual([{ fileName: project.path('src/directives.ts'), span: { start: 0, end: 0 }, origin: expect.objectContaining({ start: expect.any(Number), end: expect.any(Number) }) }]);
@@ -93,7 +92,7 @@ describe('getTemplateDefinition', () => {
 
     // The shim of App is written again for the other template: the next tests read the one of the template above
     analysis = (await project.analyze(template)).analysis!;
-  }, TIMEOUT);
+  });
 
   it('leads the tag name of a component, in the opening and in the closing tag, to its class', () => {
     expect(textsOf(getTemplateDefinition(analysis, at('my-child')))).toEqual([['src/child.ts', 'Child']]);
@@ -121,7 +120,7 @@ describe('getTemplateDefinition', () => {
     expect(relative(getTemplateDefinition(twoWay!, offsetOf('value')))).toEqual([['src/counter.ts', 'value']]);
     expect(relative(getTemplateDefinition(twoWay!, offsetOf('title')))).toEqual([['src/app.ts', 'title']]);
     own.dispose();
-  }, TIMEOUT);
+  });
 
   it('leads the selector of a directive or structural directive to its class', () => {
     expect(textsOf(getTemplateDefinition(analysis, at('tooltip(')))).toEqual([['src/directives.ts', 'Tooltip']]);
@@ -168,14 +167,14 @@ describe('getTemplateDefinition', () => {
     expect(removed!.errors).toHaveLength(1);
     expect(getTemplateDefinition(removed!, removed!.source.indexOf('tooltip') + 2)).toEqual([]);
     expect(textsOf(getTemplateDefinition(removed!, removed!.source.indexOf('my-child') + 2))).toEqual([['src/child.ts', 'Child']]);
-  }, TIMEOUT);
+  });
 
   it('finds nothing for a symbol TypeScript doesn\'t define, or for an implicit variable without alias', async () => {
     const { analysis: loop } = await project.analyze('@for (items; track $index) { { $index } { 2 } }');
 
     expect(getTemplateDefinition(loop!, loop!.source.indexOf('$index') + 2)).toEqual([]);
     expect(getTemplateDefinition(loop!, loop!.source.indexOf('2'))).toEqual([]);
-  }, TIMEOUT);
+  });
 
 
   it('finds nothing when TypeScript has no definition at all', () => {
@@ -201,7 +200,7 @@ describe('getTemplateDefinition of imported symbols', () => {
     expect(read('total()')).toEqual([['src/state.ts', 'total']]);
     expect(read('items()')).toEqual([['src/state.ts', 'items']]);
     expect(read('read()')).toEqual([[called!.templatePath.replace(`${project.root}/`, ''), 'read']]);
-  }, TIMEOUT);
+  });
 
   it('leads the name of an imported symbol, its alias and the expressions reading it to its declaration', async () => {
     const source = '@import { formatDate, Status as State, default as shout } from \'./utils\';\n{ formatDate(1) } { State.Active } { shout(\'a\') }';
@@ -214,7 +213,7 @@ describe('getTemplateDefinition of imported symbols', () => {
     expect(definitionsAt('State')).toEqual([['src/utils.ts', 'Status']]);
     expect(definitionsAt('State', 1)).toEqual([['src/utils.ts', 'Status']]);
     expect(definitionsAt('shout', 1)[0][0]).toBe('src/utils.ts');
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateDefinition of templates', () => {
@@ -225,7 +224,7 @@ describe('getTemplateDefinition of templates', () => {
 
     expect(definitionsAt(source.indexOf('row') + 1)).toEqual([['src/app.html', 'row', source.indexOf('row(label')]]);
     expect(definitionsAt(source.indexOf('label') + 1)).toEqual([['src/app.html', 'label', source.indexOf('label:')]]);
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateDefinition of a compiled library', () => {
@@ -242,7 +241,7 @@ describe('getTemplateDefinition of a compiled library', () => {
     expect(library.metadatas).toMatchObject([{ selector: 'kit-badge', library: { name: '@acme/kit' } }]);
     expect(findDefinitionTarget(library, library.source.indexOf('Badge') + 1)).toBeUndefined();
     expect(findDefinitionTarget(library, library.source.indexOf('kit-badge') + 1)).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateDefinition in the blocks of a compiler extension', () => {
@@ -252,7 +251,7 @@ describe('getTemplateDefinition in the blocks of a compiler extension', () => {
 
     expect(getTemplateDefinition(extended!, source.indexOf('my-child') + 2).map(({ fileName }) => fileName.replaceAll('\\\\', '/').split('/').pop())).toEqual(['child.ts']);
     expect(getTemplateDefinition(extended!, source.indexOf('label') + 2)).toHaveLength(1);
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateDefinition with the definition of a compiler extension', () => {
@@ -269,7 +268,7 @@ describe('getTemplateDefinition with the definition of a compiler extension', ()
     expect(getTemplateDefinition(extension!, origin.start + 2)).toEqual([]);
     expect(getTemplateDefinition(extension!, origin.start + 3)).toEqual([]);
     expect(getTemplateDefinition(extension!, 2)).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('leads where the compiler does before asking the extension', async () => {
     definition.mockClear();
@@ -277,7 +276,7 @@ describe('getTemplateDefinition with the definition of a compiler extension', ()
 
     expect(getTemplateDefinition(extension!, source.indexOf('my-child') + 2)).toHaveLength(1);
     expect(definition).not.toHaveBeenCalled();
-  }, TIMEOUT);
+  });
 
   it('reports the error of an extension and leads nowhere, as without it', async () => {
     const failing = defineExtension({ ...fakeExtension, editor: { definition: () => { throw new Error('broken'); } } });
@@ -286,7 +285,7 @@ describe('getTemplateDefinition with the definition of a compiler extension', ()
 
     expect(getTemplateDefinition(extension!, origin.start + 1, report)).toEqual([]);
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/fake', 'editor.definition');
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateDefinition with the definition of the elements of a compiler extension', () => {
@@ -298,7 +297,7 @@ describe('getTemplateDefinition with the definition of the elements of a compile
 
     expect(getTemplateDefinition(extension!, 2)).toEqual([{ fileName: '/work/audit.json', span: { start: 2, end: 3 } }]);
     expect(getTemplateDefinition(extension!, source.indexOf('none'))).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('leads nowhere when the extension answers none, gives no function for the elements or throws', async () => {
     const report = vi.fn();
@@ -310,5 +309,5 @@ describe('getTemplateDefinition with the definition of the elements of a compile
     expect(getTemplateDefinition(bare, 2)).toEqual([]);
     expect(getTemplateDefinition(failing, 2, report)).toEqual([]);
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.element.definition');
-  }, TIMEOUT);
+  });
 });

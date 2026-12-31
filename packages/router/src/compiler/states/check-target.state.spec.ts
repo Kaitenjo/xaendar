@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkTargets, HEADER, REGISTER } from '../testing/router-project.utils';
 
-const TIMEOUT = 60_000;
 const ROUTES = `${HEADER}export const routes = defineRoutes([
   { path: '', component: Page },
   { path: 'users', component: Page },
@@ -46,7 +45,7 @@ describe('checkTarget()', () => {
     expect(linesOf(checked).sort()).toEqual(linesOf(types).sort());
     // Every type error on a target became one sentence: the ones left are about values that are no text
     expect(checked.diagnostics.filter(({ extension }) => !extension).map(({ message }) => message)).toEqual([expect.stringContaining('constraint'), expect.stringContaining('constraint')]);
-  }, TIMEOUT);
+  });
 
   it('says it in a sentence on the string written, with the route meant when one is really close', async () => {
     // One program for them all, a target a line: checking a project takes seconds
@@ -71,7 +70,7 @@ describe('checkTarget()', () => {
     }
 
     expect(messages).toEqual(expected);
-  }, TIMEOUT);
+  });
 
   it('says nothing of the other arguments, nor without a table the types check', async () => {
     const template = '<a @@routerLink(to="/nope" activeClass="/nope")>x</a><a @@prefetch(to="/nope")>x</a>';
@@ -81,5 +80,5 @@ describe('checkTarget()', () => {
     expect((await checkTargets(template, `${HEADER}export const routes = defineRoutes([{ path: 'users', component: Page }]);`)).diagnostics).toEqual([]);
     expect((await checkTargets(template, `${HEADER}const path = String(1);\nexport const routes = defineRoutes([{ path: 'users', component: Page }, { path, component: Page }]);\n${REGISTER}`)).diagnostics).toEqual([]);
     expect((await checkTargets(template, `${HEADER}export const routes = defineRoutes([{ path: '**', component: Page }]);\n${REGISTER}`)).diagnostics).toEqual([]);
-  }, TIMEOUT);
+  });
 });

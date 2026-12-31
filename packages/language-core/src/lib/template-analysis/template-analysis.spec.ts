@@ -10,7 +10,6 @@ import type { FixtureProject } from '../types/fixture-project.type';
 import { normalizeFileName } from '../utils/path/path.utils';
 import { analyzeCompletionTemplate, analyzeTemplate, invalidateTemplateMetadata, removeTemplateAnalysis, resolveExportCandidates, resolveImportCandidates, resolveModuleExports, resolveModuleMetadatas, resolveTemplateImports } from './template-analysis';
 
-const TIMEOUT = 60_000;
 let project: FixtureProject;
 
 beforeAll(() => {
@@ -44,7 +43,7 @@ describe('analyzeTemplate', () => {
       normalizeFileName(project.path('src/directives.ts')),
       normalizeFileName(project.path('stubs/core.ts'))
     ].sort());
-  }, TIMEOUT);
+  });
 
   it('shares the libraries of TypeScript between the projects compiled with the same options, each with its own paths', async () => {
     const other = createFixtureProject();
@@ -65,7 +64,7 @@ describe('analyzeTemplate', () => {
     expect(analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath)).toEqual([]);
     const { analysis: next } = await project.analyze('<b>{title}</b>');
     expect(next!.languageService.getProgram()!.getSourceFile(library.fileName)).toBe(library);
-  }, TIMEOUT);
+  });
 
   it('walks the folders of the project once a request and reads again no file that did not change', async () => {
     await project.analyze('<p>{title}</p>');
@@ -82,7 +81,7 @@ describe('analyzeTemplate', () => {
       readDirectory.mockRestore();
       readFile.mockRestore();
     }
-  }, TIMEOUT);
+  });
 
   it('reads in the next event a file changed on disk, also through an analysis made before', async () => {
     const { analysis } = await project.analyze('<p>{items.length}</p>');
@@ -97,7 +96,7 @@ describe('analyzeTemplate', () => {
     } finally {
       project.write('src/app.ts', text);
     }
-  }, TIMEOUT);
+  });
 
   it('lists no template for a component of a compiled library or one without a template', async () => {
     project.write('src/plain.ts', 'import { WebComponent } from \'@xaendar/core\';\n@WebComponent({ selector: \'plain-button\', extends: \'button\' })\nexport class PlainButton extends HTMLButtonElement {}\n');
@@ -117,7 +116,7 @@ describe('analyzeTemplate', () => {
       // The other specs list the components of the project
       rmSync(project.path('src/plain.ts'));
     }
-  }, TIMEOUT);
+  });
 
   it('finds the components and the directives of a scope by their qualified selector, reporting a scope that cannot be read', async () => {
     project.write('src/scopes.ts', 'import { createScope } from \'@xaendar/core\';\nimport { Child } from \'./child\';\nimport { Tooltip } from \'./directives\';\nexport const legacy = createScope(\'legacy\', { elements: { \'old-child\': Child }, directives: { tip: Tooltip } });\nexport const broken = createScope(\'broken\', { elements: { \'old-child\': Tooltip } });\n');
@@ -130,7 +129,7 @@ describe('analyzeTemplate', () => {
 
     const { analysis: broken } = await project.analyze('@import { broken } from \'./scopes\';\n<p></p>');
     expect(broken!.errors.map(({ message }) => message)).toEqual([expect.stringContaining('Element "old-child" of the scope "broken" is Tooltip, which is not a component')]);
-  }, TIMEOUT);
+  });
 
   it('reads the members of the component shadowing a global, and the files declaring its base classes', async () => {
     project.write('src/shadowing.ts', 'import { ChildBase } from \'./child-base\';\nexport class Shadowing extends ChildBase { history = 1; }\nclass Other {}\n');
@@ -138,7 +137,7 @@ describe('analyzeTemplate', () => {
 
     expect(analysis!.typeCheck.text).toContain('root.history;');
     expect(analysis!.dependencies.has(normalizeFileName(project.path('src/child-base.ts')))).toBe(true);
-  }, TIMEOUT);
+  });
 
   it('imports a component exported as default, or under another name, by the name it is exported as', async () => {
     project.write('src/defaults.ts', 'export default class Defaulted { title = \'\'; }\nclass Renamed { title = \'\'; }\nexport { Renamed as Other };\n');
@@ -147,7 +146,7 @@ describe('analyzeTemplate', () => {
 
     expect(shim.text).toContain('import { default as Defaulted, Other as Renamed } from \'./defaults\';');
     expect(analysis!.languageService.getSemanticDiagnostics(analysis!.shimPath)).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('types the @let with the value of their expression, the ones reading a signal member of the component or a reactive import too', async () => {
     project.write('src/counter.ts', 'import type { Signal } from \'@xaendar/reactivity\';\nexport class Counter { count!: Signal<number>; }\n');
@@ -160,14 +159,14 @@ describe('analyzeTemplate', () => {
     expect(analysis!.typeCheck.text).toContain(`const __let${at('@let doubled')} = root.count() * 2;`);
     expect(analysis!.typeCheck.text).toContain(`const __let${at('@let sum')} = total() + 1;`);
     expect(analysis!.typeCheck.text).toContain(`const __let${at('@let plain')} = 1;`);
-  }, TIMEOUT);
+  });
 
   it('analyzes a template whose component file cannot be read, ignoring the namespace imports', async () => {
     const { analysis, error } = await analyzeTemplate(project.path('src/missing.html'), '@import { * as all } from \'./child\';\n<b></b>', new Map([[project.path('src/missing.ts'), ['Missing']]]));
 
     expect(error).toBeUndefined();
     expect(analysis!.imports).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('returns the error of a template that cannot be parsed, without analysis when it never compiled', async () => {
     const path = project.path('src/broken.html');
@@ -176,7 +175,7 @@ describe('analyzeTemplate', () => {
     expect(error).toBeInstanceOf(TemplateError);
     expect(analysis).toBeUndefined();
     expect(ast).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('keeps the last analysis while the template cannot be parsed, until it is removed', async () => {
     const components = new Map([[project.path('src/app.ts'), ['App']]]);
@@ -190,7 +189,7 @@ describe('analyzeTemplate', () => {
 
     removeTemplateAnalysis(path);
     expect((await analyzeTemplate(path, '<div>', components)).analysis).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('analyzes a template with the syntax of the compiler extensions of the project, which it keeps for every later reading of the tree', async () => {
     const registry = createRegistry([fakeExtension]);
@@ -202,7 +201,7 @@ describe('analyzeTemplate', () => {
     expect(analysis!.typeCheck.text).toContain('const __shout');
     // Without the extension the block is an error, as in a project that has none
     expect((await project.analyze(source)).error).toBeInstanceOf(TemplateError);
-  }, TIMEOUT);
+  });
 
   it('keeps the last analysis of a template for each set of extensions, and forgets all of them once it is removed', async () => {
     const components = new Map([[project.path('src/app.ts'), ['App']]]);
@@ -221,7 +220,7 @@ describe('analyzeTemplate', () => {
     removeTemplateAnalysis(path);
     expect((await analyzeTemplate(path, '<div>', components, registry)).analysis).toBeUndefined();
     expect((await analyzeTemplate(path, '<div>', components)).analysis).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('analyzes the version of a template a completion is asked on beside its shim, without keeping it as the last analysis', async () => {
     const components = new Map([[project.path('src/app.ts'), ['App']]]);
@@ -234,7 +233,7 @@ describe('analyzeTemplate', () => {
     expect(analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)!.text).toContain('root.title');
     expect((await analyzeTemplate(path, '<div>', components)).analysis).toBe(analysis);
     expect(await analyzeCompletionTemplate(path, '<div>', components)).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('takes the shims of a template out of the program once it is removed, unless another template of the component has them', async () => {
     project.write('src/closed.ts', 'export class Closed { title = \'\'; }\n');
@@ -252,7 +251,7 @@ describe('analyzeTemplate', () => {
     expect(shims()).toEqual([]);
     removeTemplateAnalysis(other);
     expect(shims()).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('replaces the shim of a template whose component is renamed', async () => {
     project.write('src/renamed.ts', 'export class Before { title = \'\'; }\nexport class After { title = \'\'; }\n');
@@ -264,7 +263,7 @@ describe('analyzeTemplate', () => {
     expect(program.getSourceFile(before.shimPath)).toBeUndefined();
     expect(program.getSourceFile(after.shimPath)).toBeDefined();
     removeTemplateAnalysis(path);
-  }, TIMEOUT);
+  });
 
   it('analyzes a template with nodes failing type-checking, collecting the error of each of them', async () => {
     const source = '<my-unknown></my-unknown>\n<b>{ title }</b><my-other></my-other>';
@@ -279,7 +278,7 @@ describe('analyzeTemplate', () => {
     ]);
     expect(analysis!.errors.map(failure => (failure as TemplateError).span.start)).toEqual([0, 42]);
     expect(analysis!.typeCheck.text).toContain('root.title');
-  }, TIMEOUT);
+  });
 
   it('reads whether the project renders on the server from the nearest xaendar.json, and the members shadowing a global', async () => {
     project.write('src/ssr/xaendar.json', JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
@@ -303,7 +302,7 @@ describe('analyzeTemplate', () => {
       'my-unknown selector is not associated to any WebComponent imported in the template, nor declared in customElements'
     ]);
     expect(analysis!.typeCheck.text).toContain('root.title');
-  }, TIMEOUT);
+  });
 
   it('imports a specifier naming neither a component nor a directive as a symbol, which the type-check imports from its module', async () => {
     const { analysis, error } = await project.analyze('@import { Missing, Child } from \'./child\';');
@@ -314,7 +313,7 @@ describe('analyzeTemplate', () => {
     expect(analysis!.symbols).toEqual([expect.objectContaining({ imported: 'Missing', local: 'Missing', type: 'symbol', modulePath: project.path('src/child.ts'), reactive: false })]);
     expect(analysis!.typeCheck.text).toContain(`import { Missing } from '${project.path('src/child')}';`);
     expect(analysis!.dependencies.has(normalizeFileName(project.path('src/child.ts')))).toBe(true);
-  }, TIMEOUT);
+  });
 
   it('reports a module that cannot be found on its path, even when only a namespace is imported from it, and goes on with the others', async () => {
     const { analysis } = await project.analyze('@import { Child } from \'./missing\';\n@import { Tooltip } from \'./directives\';');
@@ -327,7 +326,7 @@ describe('analyzeTemplate', () => {
 
     const namespace = await project.analyze('@import { * as all } from "./missing";');
     expect((namespace.analysis!.errors[0] as TemplateError).span).toEqual({ start: 27, end: 36 });
-  }, TIMEOUT);
+  });
 
   it('reports a component whose metadata cannot be extracted on its name', async () => {
     project.write('src/duplicated.ts', [
@@ -343,7 +342,7 @@ describe('analyzeTemplate', () => {
 
     expect((analysis!.errors[0] as TemplateError).span).toEqual({ start: 10, end: 20 });
     expect(analysis!.errors[0].message).toContain('A property identified by name b was already defined');
-  }, TIMEOUT);
+  });
 
   it('extracts again the metadata of an invalidated file', async () => {
     const source = '@import { Child } from \'./child\';';
@@ -352,13 +351,13 @@ describe('analyzeTemplate', () => {
     invalidateTemplateMetadata(project.path('src/child.ts'));
 
     expect((await project.analyze(source)).analysis!.metadatas[0]).not.toBe(first);
-  }, TIMEOUT);
+  });
 
   it('resolves a default import by its local name', async () => {
     const { analysis } = await project.analyze('@import { default as Child } from \'./child\';');
 
     expect(analysis!.imports.map(({ metadata }) => metadata.className)).toEqual(['Child']);
-  }, TIMEOUT);
+  });
 
   it('finds the component and the imports of a template in a project resolving the modules as Node does', async () => {
     const other = createFixtureProject();
@@ -376,7 +375,7 @@ describe('analyzeTemplate', () => {
       getProjectLanguageService(other.path('tsconfig.json')).dispose();
       other.dispose();
     }
-  }, TIMEOUT);
+  });
 
   it('keeps the analyses made before a change of the tsconfig.json working once a template is analyzed with the new options', async () => {
     const original = readFileSync(project.path('tsconfig.json'), 'utf8');
@@ -392,7 +391,7 @@ describe('analyzeTemplate', () => {
     } finally {
       project.write('tsconfig.json', original);
     }
-  }, TIMEOUT);
+  });
 
   it('reads again the inputs and the events a component inherits once the file of its base class is invalidated', async () => {
     const original = readFileSync(project.path('src/child-base.ts'), 'utf8');
@@ -407,7 +406,7 @@ describe('analyzeTemplate', () => {
       project.write('src/child-base.ts', original);
       invalidateTemplateMetadata(project.path('src/child-base.ts'));
     }
-  }, TIMEOUT);
+  });
 
   it('resolves an import of a folder to its index file', async () => {
     project.write('src/units/index.ts', 'export const UNIT = \'kg\';\n');
@@ -415,7 +414,7 @@ describe('analyzeTemplate', () => {
 
     expect(analysis!.errors).toEqual([]);
     expect(analysis!.symbols).toEqual([expect.objectContaining({ local: 'UNIT', modulePath: project.path('src/units/index.ts') })]);
-  }, TIMEOUT);
+  });
 
   it('resolves the imports with the options of the tsconfig.json once it changes, e.g. a paths alias added', async () => {
     const original = readFileSync(project.path('tsconfig.json'), 'utf8');
@@ -431,7 +430,7 @@ describe('analyzeTemplate', () => {
     } finally {
       project.write('tsconfig.json', original);
     }
-  }, TIMEOUT);
+  });
 });
 
 describe('resolveTemplateImports', () => {
@@ -445,11 +444,11 @@ describe('resolveTemplateImports', () => {
     const metadatas = await resolveTemplateImports(project.path('src/app.html'), source);
 
     expect(metadatas.map(({ selector }) => selector)).toEqual(['my-child', 'tooltip', 'media']);
-  }, TIMEOUT);
+  });
 
   it('resolves nothing for a source without imports', async () => {
     expect(await resolveTemplateImports(project.path('src/app.html'), '<b></b>')).toEqual([]);
-  }, TIMEOUT);
+  });
 });
 
 describe('resolveModuleMetadatas', () => {
@@ -458,7 +457,7 @@ describe('resolveModuleMetadatas', () => {
 
     expect(metadatas?.map(({ className }) => className)).toEqual(['Tooltip', 'Media']);
     expect(await resolveModuleMetadatas(project.path('src/app.html'), './missing')).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('resolveModuleExports', () => {
@@ -466,7 +465,7 @@ describe('resolveModuleExports', () => {
     expect(resolveModuleExports(project.path('src/app.html'), './utils')?.map(({ name, kind }) => `${name}:${kind}`)).toEqual([
       'formatDate:function', 'title:function', 'default:function', 'Status:enum', 'Row:interface', 'LIMIT:const', 'Shape:class'
     ]);
-  }, TIMEOUT);
+  });
 
   it('lists nothing for a module that cannot be resolved, is not in the program, or is not a module', () => {
     project.write('outside/module.ts', 'export const outside = 1;\n');
@@ -475,7 +474,7 @@ describe('resolveModuleExports', () => {
     expect(resolveModuleExports(project.path('src/app.html'), './missing')).toBeUndefined();
     expect(resolveModuleExports(project.path('src/app.html'), '../outside/module')).toBeUndefined();
     expect(resolveModuleExports(project.path('src/app.html'), './script')).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('resolveExportCandidates', () => {
@@ -485,7 +484,7 @@ describe('resolveExportCandidates', () => {
 
     expect(candidates).toContainEqual({ fileName: project.path('src/utils.ts'), name: 'formatDate', kind: 'function' });
     expect(candidates.some(({ name }) => name === 'fromSpec')).toBe(false);
-  }, TIMEOUT);
+  });
 });
 
 describe('resolveImportCandidates', () => {
@@ -497,7 +496,7 @@ describe('resolveImportCandidates', () => {
       [project.path('src/directives.ts'), 'Tooltip'],
       [project.path('src/directives.ts'), 'Media']
     ]);
-  }, TIMEOUT);
+  });
 
   it('resolves nothing when the project declares nothing but the component of the template, or nothing at all', async () => {
     const other = createFixtureProject();
@@ -508,5 +507,5 @@ describe('resolveImportCandidates', () => {
     other.write('src/app.ts', 'export {};\n');
     expect(await resolveImportCandidates(other.path('src/app.html'))).toBeUndefined();
     other.dispose();
-  }, TIMEOUT);
+  });
 });

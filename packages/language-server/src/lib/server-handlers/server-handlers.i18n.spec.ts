@@ -14,7 +14,6 @@ const projects = vi.hoisted(() => ({ get: vi.fn(), invalidate: vi.fn(), watches:
 
 vi.mock('../project-extensions/project-extensions', () => ({ ProjectExtensions: vi.fn(function () { return projects; }) }));
 
-const TIMEOUT = 60_000;
 const TEMPLATE = [
   '<h1 i18n="greeting@@home.title" title="Close" i18n.title="d">Hello, { name }!</h1>',
   '<img alt="x" />',
@@ -78,7 +77,7 @@ describe('XaendarLanguageServer with the extension of @xaendar/i18n', () => {
       [expect.stringMatching(/^The translation of "home.title" in it is not valid \(unknown-placeholder/), DiagnosticSeverity.Error],
       ['No translation of "home.other" in it: Other', DiagnosticSeverity.Warning]
     ]));
-  }, TIMEOUT);
+  });
 
   it('shows a message on its marker, with its translations', async () => {
     const { server } = setup();
@@ -86,7 +85,7 @@ describe('XaendarLanguageServer with the extension of @xaendar/i18n', () => {
     const hover = await server.onHover({ textDocument: { uri }, position: at('home.title') });
 
     expect(hover?.contents).toEqual({ kind: 'markdown', value: expect.stringContaining('| `it` | `Ciao, {nome}!` |') });
-  }, TIMEOUT);
+  });
 
   it('leads from a message to its keys in the catalogs', async () => {
     const { server } = setup();
@@ -95,7 +94,7 @@ describe('XaendarLanguageServer with the extension of @xaendar/i18n', () => {
 
     expect(links.map(({ targetUri }) => targetUri)).toEqual([URI.file(join(root, 'locale', 'messages.en.json')).toString(), URI.file(join(root, 'locale', 'it.json')).toString()]);
     expect(links[1].targetRange.start.line).toBe(1);
-  }, TIMEOUT);
+  });
 
   it('colors the markers', async () => {
     const { server } = setup();
@@ -104,7 +103,7 @@ describe('XaendarLanguageServer with the extension of @xaendar/i18n', () => {
 
     // [line, character, length, type, modifiers] by token: `i18n` of the heading, `i18n.title` after it
     expect(data.slice(0, 10)).toEqual([0, 4, 4, 2, 0, 0, 42, 10, 2, 0]);
-  }, TIMEOUT);
+  });
 
   it('proposes the markers and the syntax of their values', async () => {
     const { server } = setup();
@@ -122,5 +121,5 @@ describe('XaendarLanguageServer with the extension of @xaendar/i18n', () => {
     expect(attribute.map(({ label }) => label)).toEqual(['i18n', 'i18n.title']);
     expect(values.map(({ label }) => label)).toEqual(['meaning|description@@id', 'meaning|description', 'description', '@@id']);
     expect(values[0].insertTextFormat).toBe(2);
-  }, TIMEOUT);
+  });
 });

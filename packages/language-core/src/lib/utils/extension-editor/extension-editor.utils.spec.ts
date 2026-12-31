@@ -7,7 +7,6 @@ import type { FixtureProject } from '../../types/fixture-project.type';
 import { createAuditExtension } from '../../testing/audit-extension/audit-extension.utils';
 import { askExtensionElements, askExtensions, callExtension, findExtensionElements, findExtensionNodes, getExtensionDiagnostics } from './extension-editor.utils';
 
-const TIMEOUT = 60_000;
 const SOURCE = '@shout (title) { @shout (title) { inner } @other { tail } } @other { none }';
 let project: FixtureProject;
 
@@ -31,14 +30,14 @@ describe('findExtensionNodes', () => {
     expect(tail[0].context.branch?.kind).toBe('other');
     expect(tail.map(({ node }) => node.kind)).toEqual(['shout', 'shout']);
     expect(findExtensionNodes(analysis!, SOURCE.length + 1)).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('finds none in a project without extensions', async () => {
     const { analysis } = await project.analyze('<b>{ title }</b>');
 
     expect(findExtensionNodes(analysis!, 1)).toEqual([]);
     expect(findExtensionNodes({ ...analysis!, registry: createRegistry([]) }, 1)).toEqual([]);
-  }, TIMEOUT);
+  });
 });
 
 describe('askExtensions', () => {
@@ -52,21 +51,21 @@ describe('askExtensions', () => {
     expect(answer?.contents).toBe('outer');
     expect(hover).toHaveBeenCalledTimes(2);
     expect(hover.mock.calls[0][0].span.start).toBe(SOURCE.indexOf('@shout', 1));
-  }, TIMEOUT);
+  });
 
   it('skips an extension giving nothing for the editor, and the nodes no function answers for', async () => {
     const registry = createRegistry([fakeExtension]);
     const { analysis } = await project.analyze(SOURCE, registry);
 
     expect(askExtensions(analysis!, SOURCE.indexOf('inner'), 'editor.hover', (editor, node, context) => editor.hover?.(node, context))).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('skips an extension giving the editor nothing at all', async () => {
     const registry = createRegistry([defineExtension({ ...fakeExtension, editor: undefined })]);
     const { analysis } = await project.analyze(SOURCE, registry);
 
     expect(askExtensions(analysis!, SOURCE.indexOf('inner'), 'editor.hover', () => ({ contents: 'never' }))).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('reports the error of a function that throws and goes on with the next node', async () => {
     const hover = vi.fn((node: ExtensionNode) => {
@@ -82,7 +81,7 @@ describe('askExtensions', () => {
 
     expect(askExtensions(analysis!, SOURCE.indexOf('inner'), 'editor.hover', (editor, node, context) => editor.hover?.(node, context), report)?.contents).toBe('outer');
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/fake', 'editor.hover');
-  }, TIMEOUT);
+  });
 });
 
 describe('callExtension', () => {
@@ -109,14 +108,14 @@ describe('findExtensionElements', () => {
     expect(inner[0].context).toEqual({ templatePath: analysis!.templatePath, source: template, offset: template.indexOf('inner'), registry });
     expect(findExtensionElements(analysis!, template.indexOf('plain'))).toEqual([]);
     expect(findExtensionElements(analysis!, template.length + 5)).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('finds none in a project without extensions', async () => {
     const { analysis } = await project.analyze('<b>x</b>');
 
     expect(findExtensionElements(analysis!, 1)).toEqual([]);
     expect(findExtensionElements({ ...analysis!, registry: createRegistry([]) }, 1)).toEqual([]);
-  }, TIMEOUT);
+  });
 });
 
 describe('askExtensionElements', () => {
@@ -131,7 +130,7 @@ describe('askExtensionElements', () => {
     expect(answer?.contents).toBe('outer');
     expect(hover).toHaveBeenCalledTimes(2);
     expect(hover.mock.calls[0][0].tagName).toBe('i');
-  }, TIMEOUT);
+  });
 
   it('skips an extension giving the editor nothing, and reports the error of a function that throws', async () => {
     const report = vi.fn();
@@ -142,7 +141,7 @@ describe('askExtensionElements', () => {
     expect(ask(none)).toBeUndefined();
     expect(ask(failing)).toBeUndefined();
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.element.hover');
-  }, TIMEOUT);
+  });
 });
 
 describe('getExtensionDiagnostics', () => {
@@ -158,7 +157,7 @@ describe('getExtensionDiagnostics', () => {
       { span: { start: 1, end: 2 }, message: 'warning', category: DiagnosticCategory.Warning }
     ]);
     expect(diagnostics.mock.calls[0][0]).toEqual(expect.objectContaining({ source: '<b>x</b>', registry: analysis!.registry }));
-  }, TIMEOUT);
+  });
 
   it('reports the error of an extension and collects nothing of it, as of one with no function or none at all', async () => {
     const report = vi.fn();
@@ -173,5 +172,5 @@ describe('getExtensionDiagnostics', () => {
     expect(getExtensionDiagnostics(noEditor)).toEqual([]);
     expect(getExtensionDiagnostics(silent)).toEqual([]);
     expect(getExtensionDiagnostics((await project.analyze('<b>x</b>')).analysis!)).toEqual([]);
-  }, TIMEOUT);
+  });
 });

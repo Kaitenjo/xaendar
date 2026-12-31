@@ -2,16 +2,13 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { Program } from 'typescript';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
 import { collectLibraryElements } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectInputTypes } from './library-form-fields.utils';
-
-// Each case checks the types of a project of its own, slow on a loaded machine
-vi.setConfig({ testTimeout: 60000 });
 
 /**
  * Temporary directory holding the fixture libraries, a folder for each case.

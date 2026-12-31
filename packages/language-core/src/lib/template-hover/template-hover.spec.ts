@@ -8,7 +8,6 @@ import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import { getTemplateHover } from './template-hover';
 
-const TIMEOUT = 60_000;
 const template = [
   '@import { Child } from \'./child\';',
   '@import { Tooltip } from \'./directives\';',
@@ -24,7 +23,7 @@ beforeAll(async () => {
   analysis = (await project.analyze(template)).analysis!;
   // Builds the program and type-checks the shim once, so that the tests ask TypeScript about a warm program
   analysis.languageService.getSemanticDiagnostics(analysis.shimPath);
-}, TIMEOUT);
+});
 
 afterAll(() => {
   project.dispose();
@@ -153,14 +152,14 @@ describe('getTemplateHover of imported symbols', () => {
     expect(contentsOf('items()')).toBe('```ts\n(property) items: () => number[]\n```\n\nThe items of the cart.');
     expect(contentsOf('rows()')).toBe('```ts\n(property) rows: () => number[]\n```\n\n*@deprecated* — Use items.');
     expect(contentsOf('total()')).toBe('```ts\n(property) total: () => number\n```\n\nGet the current value.\n\n*@returns* — The current value.');
-  }, TIMEOUT);
+  });
 
   it('shows what TypeScript knows about a name it has no definition of', async () => {
     const source = '@import { formatDate } from \'./utils\';\n{ formatDate(1).missing() }';
     const { analysis: called } = await project.analyze(source);
 
     expect(getTemplateHover(called!, source.indexOf('missing') + 1)?.contents).toBe('```ts\nany\n```');
-  }, TIMEOUT);
+  });
 
   it('shows what TypeScript knows about an imported symbol, on its @import and in the expressions', async () => {
     const source = '@import { formatDate } from \'./utils\';\n{ formatDate(1) }';
@@ -168,14 +167,14 @@ describe('getTemplateHover of imported symbols', () => {
 
     expect(getTemplateHover(symbols, source.indexOf('formatDate') + 1)?.contents).toContain('formatDate(value: number): string');
     expect(getTemplateHover(symbols, source.lastIndexOf('formatDate') + 1)?.contents).toContain('Formats a date.');
-  }, TIMEOUT);
+  });
 
   it('shows what TypeScript knows about a type named by a cast', async () => {
     const source = '@import { Row } from \'./utils\';\n{ items[0] as Row }';
     const symbols = (await project.analyze(source)).analysis!;
 
     expect(getTemplateHover(symbols, source.lastIndexOf('Row') + 1)?.contents).toContain('interface Row');
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateHover of a component reading templates from its content', () => {
@@ -216,7 +215,7 @@ describe('getTemplateHover of a component reading templates from its content', (
       ? { ...metadata, contentTemplates: new Map([...metadata.contentTemplates].map(([name, template]) => [name, { ...template, declaration: { fileName: '/nowhere.ts', span: { start: 0, end: 1 } } }])) }
       : metadata));
     expect(getTemplateHover({ ...listAnalysis, metadatas }, source.indexOf('my-list') + 1)?.contents).toContain('`row(…)`');
-  }, TIMEOUT);
+  });
 
   it('writes the parts before the content templates', async () => {
     listProject.write('src/list.html', '<b part="label"></b>');
@@ -224,7 +223,7 @@ describe('getTemplateHover of a component reading templates from its content', (
     const hover = getTemplateHover((await listProject.analyze(source)).analysis!, source.indexOf('my-list') + 1);
 
     expect(hover?.contents).toMatch(/\*\*Parts\*\*: `label`\n\n\*\*Content templates\*\*: `row/);
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateHover in the blocks of a compiler extension', () => {
@@ -233,7 +232,7 @@ describe('getTemplateHover in the blocks of a compiler extension', () => {
     const { analysis: extended } = await project.analyze(source, createRegistry([fakeExtension]));
 
     expect(getTemplateHover(extended!, source.indexOf('my-child') + 2)?.contents).toContain('A child component.');
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateHover with the hover of a compiler extension', () => {
@@ -250,7 +249,7 @@ describe('getTemplateHover with the hover of a compiler extension', () => {
     expect(getTemplateHover(extension!, branch)?.contents).toBe(`shout:other:${branch}`);
     // The first line holds no node of the extension
     expect(getTemplateHover(extension!, 2)).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('shows what the compiler knows before asking the extension', async () => {
     hover.mockClear();
@@ -258,7 +257,7 @@ describe('getTemplateHover with the hover of a compiler extension', () => {
 
     expect(getTemplateHover(extension!, source.indexOf('my-child') + 2)?.contents).toContain('A child component.');
     expect(hover).not.toHaveBeenCalled();
-  }, TIMEOUT);
+  });
 
   it('reports the error of an extension and shows nothing, as without it', async () => {
     const failing = defineExtension({ ...fakeExtension, editor: { hover: () => { throw new Error('broken'); } } });
@@ -267,7 +266,7 @@ describe('getTemplateHover with the hover of a compiler extension', () => {
 
     expect(getTemplateHover(extension!, source.indexOf('@shout') + 1, report)).toBeUndefined();
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/fake', 'editor.hover');
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateHover with the hover of the elements of a compiler extension', () => {
@@ -281,7 +280,7 @@ describe('getTemplateHover with the hover of the elements of a compiler extensio
     expect(getTemplateHover(analysis!, inner)).toEqual({ contents: `i:${inner}`, span: { start: 0, end: 3 } });
     expect(getTemplateHover(analysis!, 2)?.contents).toBe('b:2');
     expect(getTemplateHover(analysis!, source.indexOf('none'))).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('goes on with the next element when the innermost answers nothing, and reports the error of an extension', async () => {
     const answers = vi.fn((element: { tagName: string }) => { if (element.tagName === 'i') { throw new Error('broken'); } return { contents: 'outer', span: { start: 0, end: 3 } }; });
@@ -290,11 +289,11 @@ describe('getTemplateHover with the hover of the elements of a compiler extensio
 
     expect(getTemplateHover(analysis!, source.indexOf('inner') + 1, report)?.contents).toBe('outer');
     expect(report).toHaveBeenCalledWith(new Error('broken'), '@acme/audit', 'editor.element.hover');
-  }, TIMEOUT);
+  });
 
   it('shows nothing when the extension gives no function for the elements', async () => {
     const { analysis } = await project.analyze(source, createRegistry([createAuditExtension({})]));
 
     expect(getTemplateHover(analysis!, 2)).toBeUndefined();
-  }, TIMEOUT);
+  });
 });

@@ -10,7 +10,6 @@ import { getTemplateSemanticTokens } from '../../template-semantic-tokens/templa
 import { createFixtureProject } from '../../testing/fixture-project/fixture-project.utils';
 import type { FixtureProject } from '../../types/fixture-project.type';
 
-const TIMEOUT = 60_000;
 const IMPORTS = '@import { Tooltip, Media } from \'@app/directives\';\n';
 const TEMPLATE = `${IMPORTS}<b @@tooltip(text="hello" (shown)="select(1)")>x</b><i @@tooltip(text="{ title + 'end' }")>y</i><u @@media(query="wide")>z</u>`;
 const report = vi.fn();
@@ -53,7 +52,7 @@ describe('the arguments of the directives the extensions know', () => {
     expect(getTemplateHover(analysis, at('\'end'))).toBeUndefined();
     expect(getTemplateHover(analysis, at('wide'))).toBeUndefined();
     expect(hover).toHaveBeenCalledTimes(2);
-  }, TIMEOUT);
+  });
 
   it('lead where the extension says, where the editor leads nowhere', async () => {
     const definition = { fileName: '/src/app.routes.ts', span: { start: 3, end: 4 } };
@@ -62,7 +61,7 @@ describe('the arguments of the directives the extensions know', () => {
     expect(getTemplateDefinition(analysis, at('hello'))).toEqual([expect.objectContaining(definition)]);
     expect(getTemplateDefinition(analysis, at('\'end'))).toEqual([]);
     expect(getTemplateDefinition(analysis, at('wide'))).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('are colored by each extension', async () => {
     const analysis = await analyze(TEMPLATE, knowing({ editor: undefined, check: () => undefined }, 'idle'), knowing({ editor: { semanticTokens: broken } }, 'broken'), knowing({ editor: { semanticTokens: ({ valueSpan }) => [{ span: valueSpan!, type: 'function' }] } }));
@@ -72,7 +71,7 @@ describe('the arguments of the directives the extensions know', () => {
     expect(spans).not.toContainEqual(spanOf('wide'));
     expect(report).toHaveBeenCalledTimes(2);
     expect(report).toHaveBeenCalledWith(new Error('broken'), 'broken', 'directives.editor.semanticTokens');
-  }, TIMEOUT);
+  });
 
   it('are checked: the problems join the ones of the template, and may replace the type errors on the argument', async () => {
     const source = `${IMPORTS}<b @@tooltip(text="{ 3 }")></b><i @@tooltip(text="{ items }")></i>`;
@@ -95,7 +94,7 @@ describe('the arguments of the directives the extensions know', () => {
     expect(report).toHaveBeenCalledTimes(2);
     expect(report).toHaveBeenCalledWith(new Error('broken'), 'broken', 'directives.check');
     expect(() => getTemplateDiagnostics(result)).not.toThrow();
-  }, TIMEOUT);
+  });
 
   it('are checked in the nodes the compiler rejects too', async () => {
     const check = vi.fn();
@@ -103,7 +102,7 @@ describe('the arguments of the directives the extensions know', () => {
 
     expect(getTemplateDiagnostics(result).some(({ message }) => message.includes('nope'))).toBe(true);
     expect(check).toHaveBeenCalledOnce();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateDirectiveValueCompletions', () => {
@@ -126,12 +125,12 @@ describe('getTemplateDirectiveValueCompletions', () => {
 
     expect(await complete(written)).toEqual([{ name: 'b tooltip he undefined true', kind: 'string', sortText: '2', detail: 'a text', replacementSpan: { start: written.indexOf('he|'), end: written.indexOf('|') }, snippet: undefined, retrigger: undefined }]);
     expect(report).toHaveBeenCalledExactlyOnceWith(new Error('broken'), 'broken', 'directives.editor.complete');
-  }, TIMEOUT);
+  });
 
   it('proposes them in a string of the expression, and for a structural directive', async () => {
     expect((await complete(`${IMPORTS}<b @@tooltip(text="{ title ? 'he| }")>x</b>`))?.[0].name).toBe('b tooltip he \' true');
     expect((await complete(`${IMPORTS}<b *tooltip(text="|")>x</b>`))?.[0].name).toBe('b tooltip  undefined true');
-  }, TIMEOUT);
+  });
 
   it('proposes nothing for another argument, another directive or the attribute of an element, nor without extensions knowing one', async () => {
     expect(await complete(`${IMPORTS}<b @@tooltip(other="he|`)).toBeUndefined();
@@ -140,7 +139,7 @@ describe('getTemplateDirectiveValueCompletions', () => {
     expect(await complete(`${IMPORTS}<b title="he|`)).toBeUndefined();
     expect(await complete(`${IMPORTS}<b @@tooltip(text="he|`, createRegistry([]))).toBeUndefined();
     expect(await getTemplateDirectiveValueCompletions('/a.html', '<b @@tooltip(text="', 19)).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('leaves the argument of a directive out of what the extensions propose for an attribute', () => {
     const attributes = vi.fn(() => []);
@@ -163,7 +162,7 @@ describe('getComponentDiagnostics with the checks of the modules', () => {
 
     expect(await getComponentDiagnostics(project.path('src/plain.xd.component.ts'), text, registry)).toEqual([{ message: 'wrong', span: { start: 37, end: 46 } }, { message: 'odd', span: { start: 0, end: 6 }, warning: true }]);
     expect(await getComponentDiagnostics(project.path('src/plain.xd.component.ts'), 'route();', registry)).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('reports what a check throws and shows the other problems', async () => {
     const registry = createRegistry([extension(broken)]);
@@ -171,5 +170,5 @@ describe('getComponentDiagnostics with the checks of the modules', () => {
     expect(await getComponentDiagnostics(project.path('src/plain.xd.component.ts'), text, registry, report)).toEqual([]);
     expect(report).toHaveBeenCalledExactlyOnceWith(new Error('broken'), 'links', 'checkModule');
     expect(await getComponentDiagnostics(project.path('src/plain.xd.component.ts'), text, registry)).toEqual([]);
-  }, TIMEOUT);
+  });
 });

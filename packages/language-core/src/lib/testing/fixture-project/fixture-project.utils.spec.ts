@@ -17,5 +17,5 @@ describe('createFixtureProject', () => {
 
     project.dispose();
     expect(existsSync(project.root)).toBe(false);
-  }, 60_000);
+  });
 });

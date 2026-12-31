@@ -3,15 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { dirname } from 'node:path';
 import { createProgram, flattenDiagnosticMessageText, getPreEmitDiagnostics, JsxEmit, ModuleKind, ModuleResolutionKind, ScriptTarget } from 'typescript';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { FormField } from '../../types/form-field.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryElement } from '../../types/library-element.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { collectLibraryElements, createElementsDeclarations, createElementsModule, createJsxDeclarations, createVueDeclarations, writeElementsModule, writeLibraryElementTypes } from './library-element-types.utils';
-
-// Two cases check the types of an application, slow on a loaded machine
-vi.setConfig({ testTimeout: 60000 });
 
 /**
  * A component or a directive of a library, with the selector given, and the type parameters given for a generic class.

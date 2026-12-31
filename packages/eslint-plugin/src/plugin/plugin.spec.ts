@@ -24,5 +24,5 @@ describe('plugin', () => {
   it('gives a configuration ESLint accepts, reading the types of a file', () => {
     const messages = new Linter({ cwd: import.meta.dirname }).verify('const text = `${1}`;', [plugin.configs.recommended], join(import.meta.dirname, 'plugin.ts'));
     expect(messages).toEqual([]);
-  }, 60_000);
+  });
 });

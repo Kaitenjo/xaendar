@@ -13,7 +13,6 @@ const projects = vi.hoisted(() => ({ get: vi.fn(), invalidate: vi.fn(), watches:
 
 vi.mock('../project-extensions/project-extensions', () => ({ ProjectExtensions: vi.fn(function () { return projects; }) }));
 
-const TIMEOUT = 60_000;
 const IMPORT = '@import { LinkDirective } from \'./links\';';
 const TEMPLATE = `${IMPORT}\n<a @@link(to="/users")>x</a>\n<a @@link(to="/nowhere")>y</a>`;
 const COMPONENT = 'import { route } from \'@acme/links\';\nexport const home = route(\'/home/\');\n';
@@ -109,7 +108,7 @@ describe('XaendarLanguageServer with an extension looking after a directive', ()
 
     expect(connection.sendDiagnostics.mock.calls[0][0].diagnostics).toEqual([expect.objectContaining({ message: 'No route is /nowhere', severity: DiagnosticSeverity.Error, range: { start: { line: 2, character: 14 }, end: { line: 2, character: 22 } } })]);
     expect(connection.sendDiagnostics.mock.calls[1][0].diagnostics).toEqual([expect.objectContaining({ message: 'A route ends with no slash', severity: DiagnosticSeverity.Warning, range: { start: { line: 1, character: 32 }, end: { line: 1, character: 33 } } })]);
-  }, TIMEOUT);
+  });
 
   it('answers a hover, a definition and the semantic tokens on an argument', async () => {
     const { server } = setup();
@@ -118,7 +117,7 @@ describe('XaendarLanguageServer with an extension looking after a directive', ()
     expect(await server.onDefinition(at('/users'))).toEqual([expect.objectContaining({ targetUri: URI.file(routesPath).toString(), targetSelectionRange: { start: { line: 0, character: 24 }, end: { line: 0, character: 32 } } })]);
     // [line, character, length, type, modifiers] by token, each one from the one before: the directive, `to` and its value
     expect((await server.onSemanticTokens({ textDocument: { uri } })).data.slice(5, 13)).toEqual([0, 5, 2, 0, 0, 0, 4, 6]);
-  }, TIMEOUT);
+  });
 
   it.each([
     ['between the quotes of the argument', '<a @@link(to="/ad|'],
@@ -132,7 +131,7 @@ describe('XaendarLanguageServer with an extension looking after a directive', ()
 
     expect(items.map(({ label, detail }) => [label, detail])).toEqual([['/admin', 'route']]);
     expect(items[0].textEdit).toMatchObject({ newText: '/admin', range: { start: document.positionAt(text.indexOf('/ad|')), end: document.positionAt(text.indexOf('|')) } });
-  }, TIMEOUT);
+  });
 
   it('logs once what it throws and goes on without it', async () => {
     const broken = () => {
@@ -151,5 +150,5 @@ describe('XaendarLanguageServer with an extension looking after a directive', ()
       expect.stringContaining('"links" failed in checkModule'),
       expect.stringContaining('"links" failed in directives.editor.hover')
     ]);
-  }, TIMEOUT);
+  });
 });

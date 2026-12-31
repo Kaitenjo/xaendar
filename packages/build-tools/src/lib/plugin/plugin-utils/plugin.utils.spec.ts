@@ -217,7 +217,7 @@ describe('generateTemplateModule()', () => {
 
     expect(exported.has('_renderElement') && exported.has('CustomElement')).toBe(true);
     expect(imported.filter(name => !exported.has(name))).toEqual([]);
-  }, 60000);
+  });
 
   it('imports the dependencies of the template for their side effects, before the runtime helpers', () => {
     const code = generateTemplateModule('function render() {}', ['/src/a.xd.component.ts', 'C:/my src/b.xd.component.ts']);

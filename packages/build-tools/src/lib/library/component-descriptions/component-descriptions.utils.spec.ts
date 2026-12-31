@@ -1,11 +1,8 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createComponentDescriber } from './component-descriptions.utils';
-
-// Each case checks the types of a project of its own, slow on a loaded machine
-vi.setConfig({ testTimeout: 60000 });
 
 /**
  * Temporary directory holding the fixture projects.

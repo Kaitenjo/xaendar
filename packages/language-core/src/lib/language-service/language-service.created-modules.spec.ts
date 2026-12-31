@@ -6,7 +6,6 @@ import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
 import { startDiskReads } from '../utils/disk-reads/disk-reads.utils';
 import { disposeProjectLanguageServices, getProjectLanguageService, type ProjectLanguageService, resolveModulesAgain } from './language-service';
 
-const TIMEOUT = 60_000;
 let project: FixtureProject;
 let service: ProjectLanguageService;
 
@@ -64,7 +63,7 @@ describe('ProjectLanguageService with the real files cached', () => {
     expect(check().errors).toEqual([]);
     compile(shim);
     expect(check().errors).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('finds the types a package is given after a shim importing it was checked', () => {
     project.write('node_modules/plain/package.json', JSON.stringify({ name: 'plain', version: '1.0.0', main: './index.js' }));
@@ -77,7 +76,7 @@ describe('ProjectLanguageService with the real files cached', () => {
     service.invalidateRealFiles();
     compile(shim);
     expect(check().errors).toEqual(['Type \'number\' is not assignable to type \'string\'.']);
-  }, TIMEOUT);
+  });
 
   it('keeps the program of a shim written again with the same text, an import found nowhere too', () => {
     const shim = 'import { format } from \'./format\';\nexport const text: string = format(1);\n';
@@ -89,7 +88,7 @@ describe('ProjectLanguageService with the real files cached', () => {
 
     expect(again.program).toBe(program);
     expect(again.errors).toEqual(errors);
-  }, TIMEOUT);
+  });
 });
 
 describe('resolveModulesAgain()', () => {
@@ -107,5 +106,5 @@ describe('resolveModulesAgain()', () => {
 
     startDiskReads();
     expect(check().program).toBe(program);
-  }, TIMEOUT);
+  });
 });

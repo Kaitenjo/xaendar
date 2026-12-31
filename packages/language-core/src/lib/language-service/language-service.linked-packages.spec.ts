@@ -7,7 +7,6 @@ import type { FixtureProject } from '../types/fixture-project.type';
 import { loadTsConfig } from '../utils/compiler-options/compiler-options.utils';
 import { disposeProjectLanguageServices, getProjectLanguageService } from './language-service';
 
-const TIMEOUT = 60_000;
 let project: FixtureProject;
 
 /**
@@ -56,5 +55,5 @@ describe('ProjectLanguageService with the packages linked by pnpm', () => {
     const diagnostics = service.getLanguageService(options, fileNames).getSemanticDiagnostics(project.path('src/users.ts'));
 
     expect(diagnostics.map(({ messageText }) => flattenDiagnosticMessageText(messageText, '\n'))).toEqual([]);
-  }, TIMEOUT);
+  });
 });

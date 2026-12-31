@@ -5,7 +5,6 @@ import type { ExtensionDirective } from '../../../extension/types/extension-dire
 import type { ExtensionDirectiveCheckFunction } from '../../../extension/types/extension-directive-check-function.type';
 import { checkWith } from './check-with.utils';
 
-const TIMEOUT = 60_000;
 const LINKS = `
 import { Directive, Event, Property, type InputSignal, type ModelSignal, type Output, Model } from '@xaendar/core';
 export type Path = '/users' | '/admin';
@@ -63,14 +62,14 @@ describe('checkWith', () => {
     expect(directiveArguments).toHaveLength(7);
     expect(existsSync(context.templatePath)).toBe(false);
     expect(context.project.program.getSourceFiles().length).toBeGreaterThan(0);
-  }, TIMEOUT);
+  });
 
   it('reads a member named as a global, as the build does', async () => {
     const check = `${IMPORT}<a @@link(to="{ name }")></a>`;
 
     expect((await checkWith([], check, { files, members: 'name = \'/users\' as const;' })).diagnostics).toEqual([]);
     expect((await checkWith([], check, { files, members: 'name = \'/x\' as const;' })).diagnostics).toEqual([expect.objectContaining({ severity: 'error', message: expect.stringContaining('/x') })]);
-  }, TIMEOUT);
+  });
 
   it('finds the value of an argument in the program, with its type', async () => {
     const types = new Array<string | undefined>();
@@ -80,7 +79,7 @@ describe('checkWith', () => {
     })], `${IMPORT}<a @@link(to="/users")></a><a @@link(to="{ go(path) }" swap="{ !admin }")></a><a @@link(to="/users" [(open)]="opened")></a><a @@link(swap)></a>`, { files, members: 'path = \'/admin\' as const; admin = true; go<T>(value: T): T { return value; }\nopened = Object.assign(() => true, { set(value: boolean) {} });' });
 
     expect(types).toEqual(['to: \'/users\': "/users"', 'to: root.go(root.path): "/admin"', 'swap: !root.admin: boolean', 'to: \'/users\': "/users"', 'open: root.opened(): true', undefined]);
-  }, TIMEOUT);
+  });
 
   it('shows the type error of an argument, unless the check replaces it', async () => {
     const template = `${IMPORT}<a @@link(to="/nowhere")></a><a @@link(to="{ path }" swap="{ 3 }")></a>`;
@@ -98,7 +97,7 @@ describe('checkWith', () => {
       ['No such page', 'to="/nowhere"'],
       ['No such page', 'to="{ path }"']
     ]);
-  }, TIMEOUT);
+  });
 
   it('knows a directive by its class and its module: not a class of the project of the same name, nor through a barrel of a source', async () => {
     const check = vi.fn();
@@ -111,7 +110,7 @@ describe('checkWith', () => {
     await checkWith([extension(check)], '@import { legacy } from \'./scope\';\n<a @@legacy:link(to="/users")></a>', { files });
     expect(check).toHaveBeenCalledOnce();
     expect(check.mock.calls[0][0].directive.selector).toBe('legacy:link');
-  }, TIMEOUT);
+  });
 
   it('knows a directive of a compiled library by its package', async () => {
     const check = vi.fn();
@@ -121,7 +120,7 @@ describe('checkWith', () => {
 
     expect(diagnostics.map(({ message }) => message)).toEqual([expect.stringContaining('Unknown property "nope"')]);
     expect(check.mock.calls.map(([{ name, text }]) => [name, text])).toEqual([['to', '/users'], ['to', '/users'], ['to', '/b'], ['to', '/b']]);
-  }, TIMEOUT);
+  });
 
   it('resolves the other imports of the template, and reports the errors of the compiler', async () => {
     const { diagnostics, directiveArguments, context } = await checkWith([], '@import { LIMIT, Shape as Form } from \'./barrel\';\n@import { default as Shape } from \'./barrel\';\n@import { * as all } from \'./barrel\';\n@import { Card } from \'./card\';\n<acme-card></acme-card>{ LIMIT + all.LIMIT }<b @@tooltip()></b>{ missing }', { files, compilerOptions: { lib: ['lib.esnext.d.ts', 'lib.dom.d.ts'] } });
@@ -129,14 +128,14 @@ describe('checkWith', () => {
     expect(diagnostics.map(({ message, severity }) => [message, severity])).toEqual([[expect.stringContaining('tooltip'), 'error'], [expect.stringContaining('\'missing\''), 'error']]);
     expect(directiveArguments).toEqual([]);
     expect(context.registry.isEmpty).toBe(true);
-  }, TIMEOUT);
+  });
 
   it('needs no option', async () => {
     expect((await checkWith([], '<b>x</b>')).diagnostics).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('throws what a check throws, and on a module that does not exist', async () => {
     await expect(checkWith([extension(() => { throw new Error('broken'); })], `${IMPORT}<a @@link(to="/users")></a>`, { files })).rejects.toThrow('broken');
     await expect(checkWith([], '@import { a } from \'./missing\';')).rejects.toThrow('Cannot find module "./missing"');
-  }, TIMEOUT);
+  });
 });

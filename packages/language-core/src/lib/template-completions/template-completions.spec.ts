@@ -9,7 +9,6 @@ import type { FixtureProject } from '../types/fixture-project.type';
 import type { TemplateAnalysis } from '../types/template-analysis.type';
 import { getTemplateAttributeValueCompletions, getTemplateBindingCompletions, getTemplateCompletions, getTemplateContentTemplateCompletions, getTemplateExportPartsCompletions, getTemplateExpressionCompletions, getTemplateImportCompletions, getTemplateImportPathCompletions, getTemplateKeyEventCompletions, getTemplateKeywordCompletions, getTemplateSelectorCompletions, getTemplateSourceBindingCompletions, getTemplateStyleCompletions, getTemplateTriggerCompletions } from './template-completions';
 
-const TIMEOUT = 60_000;
 const source = '<b title="{ title }">{ items[0].na }</b>';
 let project: FixtureProject;
 let analysis: TemplateAnalysis;
@@ -19,7 +18,7 @@ beforeAll(async () => {
   analysis = (await project.analyze(source)).analysis!;
   // Builds the program and type-checks the shim once, so that the tests ask TypeScript about a warm program
   analysis.languageService.getSemanticDiagnostics(analysis.shimPath);
-}, TIMEOUT);
+});
 
 afterAll(() => {
   project.dispose();
@@ -47,7 +46,7 @@ describe('getTemplateCompletions', () => {
     expect(inTuple).toContain('tree');
     expect(inTuple.filter(name => /^(root|typeCheck|\$\$|__)/.test(name))).toEqual([]);
     expect(names(template.indexOf('root }'), analysis!)).toEqual(['root']);
-  }, TIMEOUT);
+  });
 
   it('proposes nothing outside of an expression, when the shim is not in the program or TypeScript has no completions', () => {
     expect(names(1)).toEqual([]);
@@ -64,14 +63,14 @@ describe('getTemplateCompletions of the beginning of $event', () => {
     const { analysis } = await project.analyze(template);
 
     expect(names(template.indexOf(beginning) + beginning.length, analysis!)).toContain('$event');
-  }, TIMEOUT);
+  });
 
   it('proposes $event in the parameters of the event of a directive while its beginning is being written', async () => {
     const template = '@import { Tooltip } from \'./directives\';\n<b @@tooltip((shown)="select($e)")>x</b>';
     const { analysis } = await project.analyze(template);
 
     expect(names(template.indexOf('$e') + 2, analysis!)).toContain('$event');
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateExpressionCompletions', () => {
@@ -96,7 +95,7 @@ describe('getTemplateExpressionCompletions', () => {
     expect((await completionsOf('<b>{ ti|</b>'))).toContain('title:property:1@5-7');
     expect((await completionsOf('<b title="{ |"></b>'))).toContain('title:property:1@12-12');
     expect((await completionsOf('@import { Child } from \'./child\';\n<my-child label="{ | }"></my-child>'))).toContain('title:property:1@53-53');
-  }, TIMEOUT);
+  });
 
   it('sorts the members of the classes of the component first, then the ones of CustomElement, then the ones of the DOM, fields before methods', async () => {
     const completions = await sortedCompletionsOf('<b>{|</b>');
@@ -105,14 +104,14 @@ describe('getTemplateExpressionCompletions', () => {
     expect(completions).toEqual(expect.arrayContaining(['effect:method:4', 'onInit:method:4', 'hidden:property:5', 'click:method:6']));
     // A member of the DOM declared again by the component is one of its own
     expect(completions.filter(completion => completion.startsWith('title:'))).toEqual(['title:property:1']);
-  }, TIMEOUT);
+  });
 
   it('proposes the variables of the template in scope first, in the order they are declared, a member named like one of them left out', async () => {
     expect((await sortedCompletionsOf('@for (title of items; track title.id) { { | } }')).slice(0, 9)).toEqual([
       'title:let:0000', '$index:let:0001', '$first:let:0002', '$last:let:0003', '$even:let:0004', '$odd:let:0005', '$count:let:0006',
       'items:property:1', 'select:method:2'
     ]);
-  }, TIMEOUT);
+  });
 
   it('proposes only the variables of the template on one of them, and only the members of an object after its dot', async () => {
     expect(await completionsOf(`${FOR}{ item| } }`)).toEqual(['item:let:0000@40-44', '$index:let:0001@40-44', '$first:let:0002@40-44', '$last:let:0003@40-44', '$even:let:0004@40-44', '$odd:let:0005@40-44', '$count:let:0006@40-44']);
@@ -120,7 +119,7 @@ describe('getTemplateExpressionCompletions', () => {
     // Named as the component is in the type-check code, and after the dots of a spread
     expect(await completionsOf('@let tree = { root: items[0] };\n{ tree.root.| }')).toEqual(['id:property:11@44-44', 'name:property:11@44-44']);
     expect(await completionsOf(`${FOR}{ select(...item|) } }`)).toHaveLength(7);
-  }, TIMEOUT);
+  });
 
   it('proposes the methods of the component first on the method an event calls, then the variables and the fields with methods to call', async () => {
     const completions = await sortedCompletionsOf(`${FOR}<b (click)="|">x</b> }`);
@@ -131,7 +130,7 @@ describe('getTemplateExpressionCompletions', () => {
     expect(completions.filter(completion => /^(title|hidden|\$index|LIMIT):/.test(completion))).toEqual([]);
     expect(await completionsOf('<b (click)="se|">x</b>')).toContain('select:method:1@12-14');
     expect(await completionsOf(`${FOR}<b (click)="item|">x</b> }`)).toEqual(['$event:let:1000@50-54', 'item:let:1001@50-54']);
-  }, TIMEOUT);
+  });
 
   it('proposes what an event can call of an object after its dot, before its call is written too', async () => {
     project.write('src/cart.ts', [
@@ -160,14 +159,14 @@ describe('getTemplateExpressionCompletions', () => {
     expect((await cartCompletionsOf('<b (click)="handlers[|">x</b>')).slice(0, 1)).toEqual(['$event']);
     expect(await cartCompletionsOf('<b (click)="handlers[|">x</b>')).toEqual(expect.arrayContaining(['title', 'Status']));
     rmSync(project.path('src/cart.ts'));
-  }, TIMEOUT);
+  });
 
   it('proposes $event first in the arguments of the method of an event, also after the ( triggering the completion', async () => {
     expect((await sortedCompletionsOf('<b (click)="select(|">x</b>', '(')).slice(0, 4)).toEqual(['$event:let:0000', 'items:property:1', 'title:property:1', 'select:method:2']);
     expect(await completionsOf('<b (click)="select(|">x</b>', '(')).toContain('$event:let:0000@19-19');
     expect(await completionsOf('<b (click)="select($e|)">x</b>')).toEqual(['$event:let:0000@19-21']);
     expect((await sortedCompletionsOf(`${FOR}<b (click)="select(|)">x</b> }`)).slice(0, 3)).toEqual(['$event:let:0000', 'item:let:0001', '$index:let:0002']);
-  }, TIMEOUT);
+  });
 
   it('proposes the variables of the template and the members of the component in the condition of a block, also after the ( opening it', async () => {
     expect((await sortedCompletionsOf('@if (|', '(')).slice(0, 3)).toEqual(['items:property:1', 'title:property:1', 'select:method:2']);
@@ -177,13 +176,13 @@ describe('getTemplateExpressionCompletions', () => {
     expect(await completionsOf('@for (item of ite|')).toContain('items:property:1@14-17');
     expect((await sortedCompletionsOf(`${FOR}@switch (item.id) { @case (|, 2) { a } } }`)).slice(0, 2)).toEqual(['item:let:0000', '$index:let:0001']);
     expect(await completionsOf('@switch (title) { @case (1)\n@case (items[0].|) { a } }')).toEqual(['id:property:11@44-44', 'name:property:11@44-44']);
-  }, TIMEOUT);
+  });
 
   it('proposes the variables of the template and the members of the component in the arguments of a @render, also after the ( opening them', async () => {
     const declaration = '\n<template row(label: string, count: number) />';
     expect((await sortedCompletionsOf(`@render row(|${declaration}`, '(')).slice(0, 3)).toEqual(['row:let:0000', 'items:property:1', 'title:property:1']);
     expect(await completionsOf(`@render row(title, ite|)${declaration}`)).toContain('items:property:1@19-22');
-  }, TIMEOUT);
+  });
 
   it('proposes the same completions in the first half of a conditional operator, before its : is written too', async () => {
     const first = ['items:property:1', 'title:property:1', 'select:method:2'];
@@ -191,7 +190,7 @@ describe('getTemplateExpressionCompletions', () => {
     expect((await sortedCompletionsOf('<b title="{ title ? ti| : \'x\' }"></b>')).slice(0, 3)).toEqual(first);
     expect((await sortedCompletionsOf('<b (click)="select(title ? | : 1)">x</b>')).slice(0, 4)).toEqual(['$event:let:0000', ...first]);
     expect(await completionsOf('<b>{ title ? items[0].| : 1 }</b>')).toEqual(['id:property:11@22-22', 'name:property:11@22-22']);
-  }, TIMEOUT);
+  });
 
   it('proposes the values the template imports with the fields of the component, its types left out', async () => {
     const template = '@import { formatDate, Status as State, Row, * as utils } from \'./utils\';\n<b>{|</b>';
@@ -201,7 +200,7 @@ describe('getTemplateExpressionCompletions', () => {
     expect(completions).toEqual(expect.arrayContaining([`formatDate:function:1@${at}-${at}`, `State:enum:1@${at}-${at}`, `utils:module:1@${at}-${at}`, `title:property:1@${at}-${at}`]));
     // A type, and an export imported already under another name
     expect(completions!.some(completion => completion.startsWith('Row:') || completion.startsWith('Status:'))).toBe(false);
-  }, TIMEOUT);
+  });
 
   it('proposes the values of the project the template doesn\'t import yet last, adding their @import, the ones named like a member left out', async () => {
     const header = '@import { formatDate } from \'./utils\';\n';
@@ -219,7 +218,7 @@ describe('getTemplateExpressionCompletions', () => {
     });
     // Imported already, a member of the component, a type, the class of the component itself
     expect(completions!.filter(({ name }) => ['formatDate', 'title', 'Row', 'App'].includes(name)).map(({ name, sortText }) => `${name}:${sortText}`).toSorted()).toEqual(['formatDate:1', 'title:1']);
-  }, TIMEOUT);
+  });
 
   it('proposes no value to import when the files of the project export none', async () => {
     const other = createFixtureProject();
@@ -230,7 +229,7 @@ describe('getTemplateExpressionCompletions', () => {
     expect(completions).toContainEqual(expect.objectContaining({ name: 'title', sortText: '1' }));
     expect(completions!.some(({ sortText }) => sortText === '9')).toBe(false);
     other.dispose();
-  }, TIMEOUT);
+  });
 
   it('proposes the functions the template imports or could import on the name of the method an event calls', async () => {
     const template = '@import { formatDate, Status, LIMIT, * as utils } from \'./utils\';\n<b (click)="|">x</b>';
@@ -239,11 +238,11 @@ describe('getTemplateExpressionCompletions', () => {
 
     expect(completions).toEqual(expect.arrayContaining([`formatDate:function:1@${at}-${at}`, `utils:module:1@${at}-${at}`]));
     expect(completions!.some(completion => /^(Status|LIMIT|Shape):/.test(completion))).toBe(false);
-  }, TIMEOUT);
+  });
 
   it('proposes nothing after the ( of a call triggering the completion in an interpolation', async () => {
     expect(await completionsOf('<b>{ select(| }</b>', '(')).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it.each([
     ['an element not closed after it', '<p>{ ti| }</p>\n<div>'],
@@ -255,7 +254,7 @@ describe('getTemplateExpressionCompletions', () => {
   ])('proposes the members of the component with a mistake in the template: %s', async (_name, template) => {
     const offset = template.indexOf('|');
     expect(await completionsOf(template)).toContain(`title:property:1@${offset - 2}-${offset}`);
-  }, TIMEOUT);
+  });
 
   it('proposes the variables in scope and the members of their type with a mistake in the template', async () => {
     const template = `@let total = 1;\n<img src="a">\n<input #field />\n${FOR}<b>{ | }</b> }\n<div>`;
@@ -263,16 +262,16 @@ describe('getTemplateExpressionCompletions', () => {
 
     expect(await completionsOf(template)).toEqual(expect.arrayContaining(['total', 'field', 'item'].map(name => expect.stringMatching(new RegExp(`^${name}:let:0\\d+@${at}-${at}$`)))));
     expect((await completionsOf(`<img src="a">\n${FOR}<b (click)="select(item.|)">x</b> }`))!.map(completion => completion.split(':')[0])).toEqual(expect.arrayContaining(['id', 'name']));
-  }, TIMEOUT);
+  });
 
   it('proposes nothing when the closed template doesn\'t compile either, or leaves out the expression', async () => {
     expect(await completionsOf('<b title="{ a. }">{ ti|</b>')).toEqual([]);
     expect(await completionsOf('@import { Child } from \'./child\';\n<my-child (picked)="select(|)"></my-child>')).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('leaves the offsets not in an expression to the other completions', async () => {
     expect(await completionsOf('<b>ti|</b>')).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateKeywordCompletions', () => {
@@ -367,18 +366,18 @@ describe('getTemplateSourceBindingCompletions', () => {
     const completions = await getTemplateSourceBindingCompletions(project.path('src/never-analyzed.html'), source, source.length);
 
     expect(completions?.map(({ name }) => name)).toEqual(['shown']);
-  }, TIMEOUT);
+  });
 
   it('proposes the events of a component on the name of an attribute, while the template cannot be lexed', async () => {
     const source = `${imports}<my-child (`;
     const completions = await getTemplateSourceBindingCompletions(project.path('src/never-analyzed.html'), source, source.length);
 
     expect(completions?.map(({ name }) => name)).toEqual(['closed', 'picked']);
-  }, TIMEOUT);
+  });
 
   it('leaves the offsets not on the name of a binding to the other completions', async () => {
     expect(await getTemplateSourceBindingCompletions(project.path('src/never-analyzed.html'), `${imports}<p>{ ti`, imports.length + 9)).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateStyleCompletions', () => {
@@ -436,7 +435,7 @@ describe('getTemplateBindingCompletions', () => {
 
   beforeAll(async () => {
     metadatas = (await project.analyze(`${imports}<my-child label="a"></my-child>`)).analysis!.metadatas;
-  }, TIMEOUT);
+  });
 
   /**
    * Returns the completions at the end of a template being written after the imports, as `name@start-end`.
@@ -506,7 +505,7 @@ describe('getTemplateExportPartsCompletions', () => {
     expect(await completionsOf('<my-child exportparts=\'lab')).toEqual(['label@23-26', 'icon@23-26']);
     expect(await completionsOf('<my-child attr.exportparts="')).toEqual(['label@28-28', 'icon@28-28']);
     expect(await completionsOf('<my-child EXPORTPARTS="ic')).toEqual(['label@23-25', 'icon@23-25']);
-  }, TIMEOUT);
+  });
 
   it('proposes nothing for the name a part is forwarded by, nor outside the value of an exportparts of a component', async () => {
     expect(await completionsOf('<my-child exportparts="label: ')).toBeUndefined();
@@ -514,7 +513,7 @@ describe('getTemplateExportPartsCompletions', () => {
     expect(await completionsOf('<div exportparts="')).toBeUndefined();
     expect(await completionsOf('<my-child @@tip(exportparts="')).toBeUndefined();
     expect(await completionsOf('<p>exportparts="</p>')).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateContentTemplateCompletions', () => {
@@ -553,13 +552,13 @@ describe('getTemplateContentTemplateCompletions', () => {
       { name: 'empty', detail: 'Content template (required)', snippet: 'empty($1)$0', span: [22, 24] },
       { name: 'column', detail: 'Content template (any number)', snippet: 'column($1)$0', span: [22, 24] }
     ]);
-  }, TIMEOUT);
+  });
 
   it('proposes nothing for a component reading no template, an element that is no component, nor outside the name of a <template>', async () => {
     expect(await completionsOf('<my-child><template ')).toBeUndefined();
     expect(await completionsOf('<div><template ')).toBeUndefined();
     expect(await completionsOf('<my-list><b ')).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateSelectorCompletions', () => {
@@ -581,17 +580,17 @@ describe('getTemplateSelectorCompletions', () => {
     expect(completions!.find(({ name }) => name === 'legacy:old-child')!.detail).toBe('Child - scope legacy');
     const bindings = (await getTemplateSourceBindingCompletions(project.path('src/app.html'), `${header}<legacy:old-child `, header.length + 18))?.map(({ name }) => name);
     expect(bindings).toContain('label');
-  }, TIMEOUT);
+  });
 
   it('proposes the imported components after the < of a tag, while the template doesn\'t compile', async () => {
     expect(await completionsOf('<')).toEqual(['my-child:component:0@1-1']);
     expect(await completionsOf('<p>x</p>\n<my-')).toEqual(['my-child:component:0@10-13']);
-  }, TIMEOUT);
+  });
 
   it('proposes the imported directives after the @@ or the * of a binding', async () => {
     expect(await completionsOf('<my-child @@')).toEqual(['tooltip:directive:0@12-12', 'media:directive:0@12-12']);
     expect(await completionsOf('<my-child *me')).toEqual(['tooltip:directive:0@11-13', 'media:directive:0@11-13']);
-  }, TIMEOUT);
+  });
 
   it('proposes the components of the project that are not imported yet, with the import to add, after the imported ones', async () => {
     const completions = await getTemplateSelectorCompletions(project.path('src/app.html'), '<', 1);
@@ -604,7 +603,7 @@ describe('getTemplateSelectorCompletions', () => {
       replacementSpan: { start: 1, end: 1 },
       additionalEdits: [{ span: { start: 0, end: 0 }, newText: '@import { Child } from \'./child\';\n' }]
     }]);
-  }, TIMEOUT);
+  });
 
   it('proposes the directives not imported yet after the imported ones, adding them to the statement importing from their module', async () => {
     const header = '@import { Child } from \'./child\';\n@import { Tooltip } from \'./directives\';\n';
@@ -614,7 +613,7 @@ describe('getTemplateSelectorCompletions', () => {
     expect(completions!.map(({ name, sortText }) => `${name}:${sortText}`)).toEqual(['tooltip:0', 'media:1']);
     expect(completions![1].detail).toBe('Media - ./directives');
     expect(completions![1].additionalEdits).toEqual([{ span: { start: insertAt, end: insertAt }, newText: ', Media' }]);
-  }, TIMEOUT);
+  });
 
   it('imports a component named like a name the template declares under another name', async () => {
     project.write('src/other/child.ts', 'import { WebComponent } from \'@xaendar/core\';\n@WebComponent({ selector: \'other-child\', templateUrl: \'./child.html\' })\nexport class Child { }\nexport const OTHER = 1;\n');
@@ -635,14 +634,14 @@ describe('getTemplateSelectorCompletions', () => {
     const added = await importOf('@import { Child } from \'./child\';\n@import { OTHER } from \'./other/child\';');
     expect(added.newText).toBe(', Child as Child2');
     expect((await project.analyze(added.template)).error).toBeUndefined();
-  }, TIMEOUT);
+  });
 
   it('writes the import of a component not imported yet after the last statement', async () => {
     const header = '@import { Tooltip, Media } from \'./directives\';';
     const [completion] = (await getTemplateSelectorCompletions(project.path('src/app.html'), `${header}\n<`, header.length + 2))!;
 
     expect(completion.additionalEdits).toEqual([{ span: { start: header.length, end: header.length }, newText: '\n@import { Child } from \'./child\';' }]);
-  }, TIMEOUT);
+  });
 
   it('proposes a customized built-in element as the tag it extends with its is, imported or not', async () => {
     const other = createFixtureProject();
@@ -653,7 +652,7 @@ describe('getTemplateSelectorCompletions', () => {
     expect(await namesOf(`${header}<`)).toContain('button is="copy-button"');
     expect(await namesOf('<')).toContain('button is="copy-button"');
     other.dispose();
-  }, TIMEOUT);
+  });
 
   it('proposes only the imported ones when the project declares nothing else', async () => {
     const other = createFixtureProject();
@@ -662,12 +661,12 @@ describe('getTemplateSelectorCompletions', () => {
 
     expect(await getTemplateSelectorCompletions(other.path('src/app.html'), '<', 1)).toEqual([]);
     other.dispose();
-  }, TIMEOUT);
+  });
 
   it('leaves to the other completions the offsets not on a selector', async () => {
     expect(await completionsOf('<my-child la')).toBeUndefined();
     expect(await completionsOf('{ title }')).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateImportCompletions', () => {
@@ -681,11 +680,11 @@ describe('getTemplateImportCompletions', () => {
     expect(await completionsOf('@import { | } from \'./directives\';')).toEqual(['Tooltip:directive:tooltip@10-10', 'Media:directive:media@10-10']);
     expect(await completionsOf('@import { | } from \'./child\';')).toEqual(['Child:component:my-child@10-10']);
     expect(await completionsOf('@import { Med| } from \'./directives\';')).toEqual(['Tooltip:directive:tooltip@10-13', 'Media:directive:media@10-13']);
-  }, TIMEOUT);
+  });
 
   it('leaves out the symbols already imported', async () => {
     expect(await completionsOf('@import { Tooltip, | } from \'./directives\';')).toEqual(['Media:directive:media@19-19']);
-  }, TIMEOUT);
+  });
 
   it('proposes the other exports of the module with what they declare, the default one as a snippet naming it', async () => {
     expect(await completionsOf('@import { LIMIT, | } from \'./utils\';')).toEqual([
@@ -698,14 +697,14 @@ describe('getTemplateImportCompletions', () => {
     ]);
     const completions = await getTemplateImportCompletions(project.path('src/app.html'), '@import {  } from \'./utils\';', 10);
     expect(completions!.find(({ name }) => name === 'default')).toEqual(expect.objectContaining({ snippet: 'default as $1', sortText: '1' }));
-  }, TIMEOUT);
+  });
 
   it('proposes the exports of a package, and the components of a module reached through an alias of the project', async () => {
     expect(await completionsOf('@import { | } from \'@app/child\';')).toEqual(['Child:component:my-child@10-10']);
     // The declarations of a package are part of the program once the template imports from it
     await project.analyze('@import { formatPrice } from \'@acme/format\';\n{ formatPrice(1) }');
     expect(await completionsOf('@import { formatPrice, | } from \'@acme/format\';')).toEqual(['CURRENCY:const:undefined@23-23']);
-  }, TIMEOUT);
+  });
 
   it('proposes the exports of a module whose metadata cannot be extracted as they are, the analysis telling the error of the class', async () => {
     project.write('src/clash.ts', [
@@ -720,12 +719,12 @@ describe('getTemplateImportCompletions', () => {
     ].join('\n'));
 
     expect(await completionsOf('@import { | } from \'./clash\';')).toEqual(['helper:function:undefined@10-10', 'Clash:class:undefined@10-10']);
-  }, TIMEOUT);
+  });
 
   it('proposes nothing for a module that cannot be resolved, and leaves to the other completions the offsets not on a symbol of an @import', async () => {
     expect(await completionsOf('@import { | } from \'./missing\';')).toEqual([]);
     expect(await completionsOf('@import { Child } from \'./child\';\n<|')).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('getTemplateImportPathCompletions', () => {
@@ -801,7 +800,7 @@ describe('the completions inside the blocks of a compiler extension', () => {
 
     expect((await getTemplateSourceBindingCompletions(path(), binding, binding.length, registry))?.map(({ name }) => name)).toEqual(['closed', 'picked']);
     expect((await getTemplateSelectorCompletions(path(), selector, selector.length, registry))?.map(({ name }) => name)).toContain('my-child');
-  }, TIMEOUT);
+  });
 
   it('proposes the blocks, the triggers, the styles and the key events written inside a block of an extension', () => {
     const block = '@shout (title) { ';
@@ -827,7 +826,7 @@ describe('the completions inside the blocks of a compiler extension', () => {
     const completions = await getTemplateExpressionCompletions(path(), source, source.indexOf('ite') + 3, new Map([[project.path('src/app.ts'), ['App']]]), undefined, registry);
 
     expect(completions?.map(({ name }) => name)).toContain('items');
-  }, TIMEOUT);
+  });
 
   it('proposes the content templates and the parts of a component written inside a block of an extension', async () => {
     const parts = `${imports}@shout (title) { <my-child exportparts="`;
@@ -836,7 +835,7 @@ describe('the completions inside the blocks of a compiler extension', () => {
 
     expect((await getTemplateExportPartsCompletions(path(), parts, parts.length, registry))?.map(({ name }) => name)).toEqual(['label']);
     expect(await getTemplateContentTemplateCompletions(path(), contents, contents.length, registry)).toBeUndefined();
-  }, TIMEOUT);
+  });
 });
 
 describe('the keywords of the extensions in getTemplateKeywordCompletions', () => {
@@ -877,7 +876,7 @@ describe('the attributes the extensions propose', () => {
 
   beforeAll(async () => {
     metadatas = (await project.analyze(`${imports}<my-child label="a"></my-child>`)).analysis!.metadatas;
-  }, TIMEOUT);
+  });
 
   it('proposes them on the name of an attribute of an element that is no component, with what it asks', () => {
     const template = '<b title="x" ti rel="y">z</b>';

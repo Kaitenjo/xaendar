@@ -8,7 +8,6 @@ import { CodeActionKind, CompletionItemKind, type Connection, type Diagnostic, D
 import { URI } from 'vscode-uri';
 import { XaendarLanguageServer } from './server-handlers';
 
-const TIMEOUT = 60_000;
 const TOKENS = ':root {\n  /* The actions */\n  --app-accent: #5b45e8;\n  --app-gap: 4px;\n}\n';
 const FILES = {
   'xaendar.json': JSON.stringify({ tokens: ['src/tokens.css'] }),
@@ -56,7 +55,7 @@ async function open(...paths: string[]) {
     /** Waits for the validations, and gives the messages published last for a file. */
     messages: async (path: string): Promise<string[] | undefined> => {
       await vi.advanceTimersByTimeAsync(300);
-      await vi.waitFor(() => expect(connection.sendDiagnostics.mock.calls.some(([{ uri }]) => uri === uriOf(path))).toBe(true), TIMEOUT);
+      await vi.waitFor(() => expect(connection.sendDiagnostics.mock.calls.some(([{ uri }]) => uri === uriOf(path))).toBe(true), 60_000);
       return connection.sendDiagnostics.mock.calls.findLast(([{ uri }]) => uri === uriOf(path))?.[0].diagnostics.map(({ message }: Diagnostic) => message);
     }
   };
@@ -86,7 +85,7 @@ describe('XaendarLanguageServer with design tokens', () => {
 
     await server.validate(uriOf('src/app.xd.component.html'));
     expect(await messages('src/app.xd.component.html')).toEqual(['Nothing reads --app-accet: the value given to it has no effect. Did you mean --app-accent?']);
-  }, TIMEOUT);
+  });
 
   it('checks the open documents again when a stylesheet of the project changes, open or on the disk', async () => {
     const { server, documents, uriOf, write, messages } = await open('src/app.scss', 'src/tokens.css');
@@ -110,7 +109,7 @@ describe('XaendarLanguageServer with design tokens', () => {
     writeFileSync(join(root, 'xaendar.json'), '{}');
     await server.onDidChangeWatchedFiles({ changes: [{ uri: uriOf('xaendar.json'), type: FileChangeType.Changed }] });
     expect(await messages('src/app.scss')).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('gives nothing to a stylesheet of a project without design tokens, nor to one closed before it is checked', async () => {
     writeFileSync(join(root, 'xaendar.json'), '{}');
@@ -125,7 +124,7 @@ describe('XaendarLanguageServer with design tokens', () => {
     documents.clear();
     await server.validateStylesheet(uriOf('src/app.scss'));
     expect(connection.sendDiagnostics).not.toHaveBeenCalled();
-  }, TIMEOUT);
+  });
 
   it('describes a custom property and finds where it is declared', async () => {
     const { server, at } = await open('src/app.scss', 'src/app.xd.component.html');
@@ -135,7 +134,7 @@ describe('XaendarLanguageServer with design tokens', () => {
     // Declared by no stylesheet
     expect(await server.onHover(at('src/app.scss', 'var(--app'))).toBeNull();
     expect(await server.onDefinition(at('src/app.scss', 'var(--app'))).toEqual([]);
-  }, TIMEOUT);
+  });
 
   it('proposes a token declared again with the value the page uses, not the one a theme or a component gives it', async () => {
     writeFileSync(join(root, 'xaendar.json'), JSON.stringify({ tokens: ['src/tokens.css', 'src/brand.css'] }));
@@ -144,7 +143,7 @@ describe('XaendarLanguageServer with design tokens', () => {
     const { server, at } = await open('src/app.scss');
 
     expect((await server.onCompletion(at('src/app.scss', 'var(--app'))).find(({ label }) => label === '--app-accent')?.detail).toBe('red');
-  }, TIMEOUT);
+  });
 
   it('proposes the custom properties of the project, the tokens first, and in a template the ones of CSS too', async () => {
     const { server, at } = await open('src/app.scss', 'src/app.xd.component.html');
@@ -160,7 +159,7 @@ describe('XaendarLanguageServer with design tokens', () => {
     const labels = (await server.onCompletion(at('src/app.xd.component.html', 'style.'))).map(({ label }) => label);
     expect(labels).toEqual(expect.arrayContaining(['color', '--app-accent']));
     expect((await server.onCompletion(at('src/app.xd.component.html', 'var(--app'))).map(({ label }) => label)).toContain('--app-gap');
-  }, TIMEOUT);
+  });
 
   it('proposes to write the name most likely meant', async () => {
     const { server, at, uriOf } = await open('src/app.scss');
@@ -171,5 +170,5 @@ describe('XaendarLanguageServer with design tokens', () => {
     expect(await ask(0)).toEqual([]);
     expect(await ask(40)).toEqual([]);
     expect(await ask(position.character, [CodeActionKind.SourceOrganizeImports])).toEqual([]);
-  }, TIMEOUT);
+  });
 });

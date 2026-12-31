@@ -53,9 +53,9 @@ describe('the page of a build', () => {
     expect(preloads).toEqual(expect.arrayContaining(['bootstrap', 'root']));
     expect(preloads).not.toContain('lazy');
     expect(asksAgain).toBe(true);
-  }, 60_000);
+  });
 
   it('does neither when Vite is told to preload no module', async () => {
     expect(await buildPage(false)).toEqual({ preloads: [], asksAgain: false });
-  }, 60_000);
+  });
 });

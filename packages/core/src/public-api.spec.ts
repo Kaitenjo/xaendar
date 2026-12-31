@@ -144,7 +144,7 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(['*'], true, false), code)).toEqual([]);
     expect(found(await bundle(['*'], true, true), code)).toEqual(['DEVTOOLS', 'registerQuery']);
     expect(found(await bundle(['*'], true, true, 'devtools/index.ts'), code)).toEqual(['DEVTOOLS', 'getSignalKind', 'getEffects']);
-  }, 30_000);
+  });
 
   it('leaves the checks of the code and the explanations of the errors out of a build for production', async () => {
     const exports = ['CustomDirective', 'WebComponent', 'HostAttribute', 'HostListener', 'Attribute', 'Reflected', 'createComponent', '_await', '_for', '_if', '_setProperty'];

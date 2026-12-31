@@ -223,7 +223,7 @@ jobs:
 
       # The temporary folder of the runner is a short name (RUNNER~1), which the specs would compare with the real path
       - name: Type-check and test
-        run: npm test -- --testTimeout=60000
+        run: npm test
         env:
           TEMP: ${{ runner.temp }}
           TMP: ${{ runner.temp }}
