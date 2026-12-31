@@ -54,8 +54,8 @@ const window = { activeTextEditor: undefined };
 const workspace = {
   onDidChangeTextDocument: listener => listeners.push(listener),
   getConfiguration: () => ({ get: (_name, value) => value }),
-  // No project of Xaendar: the language server is not started
-  findFiles: async () => [],
+  // A window without a folder: the language server is not started
+  workspaceFolders: undefined,
   textDocuments: []
 };
 const withAnything = members => new Proxy(members, { get: (target, key) => key in target ? target[key] : anything });
