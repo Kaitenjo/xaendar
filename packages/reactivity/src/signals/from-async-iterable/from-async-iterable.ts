@@ -3,7 +3,6 @@ import { connect, deliver, liveSignal } from '../../utils/live-signal/live-signa
 import type { Computed } from '../types/computed.type';
 import type { IterableContext } from '../types/iterable-context.type';
 import type { SourceOptions } from '../types/source-options.type';
-import { untracked } from '../untracked';
 
 /**
  * Creates a read-only signal of the last value of an asynchronous iterable: an async generator, a `ReadableStream`, the
@@ -13,6 +12,9 @@ import { untracked } from '../untracked';
  * then, and again whenever a signal it reads changes, the previous iteration stopped and the signal back to its initial
  * value. Once nothing reads the signal the iteration stops, the last value kept: it needs no owner, and never iterates on
  * the server.
+ *
+ * As in any function, what is read after an `await` is not followed: an async generator given as the `source` follows the
+ * signals it reads before its first `await` or `yield`.
  *
  * @example
  * ```ts
@@ -31,7 +33,8 @@ export function fromAsyncIterable<Value, Initial = undefined>(source: (context: 
   return liveSignal<Value | Initial>(connect(initial, (node, abortSignal) => {
     const iterable = source({ abortSignal });
     if (iterable) {
-      untracked(() => iterate(node, iterable, abortSignal));
+      // Tracked: the body of an async generator runs at its first `next()`, not when `source` is called
+      void iterate(node, iterable, abortSignal);
     }
   }), undefined, initial);
 }

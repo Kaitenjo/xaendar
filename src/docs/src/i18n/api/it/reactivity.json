@@ -205,7 +205,7 @@
     "summary": "Un signal dell’ultimo valore di un iterabile asincrono: un generatore asincrono, uno stream.",
     "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>La funzione viene chiamata allora, e di nuovo ogni volta che cambia un signal che legge: il signal torna a <code>initial</code> finché il nuovo iterabile non dà il primo valore. Quando nessuno legge più il signal l’iterazione viene chiusa, il suo <code>abortSignal</code> annullato e l’ultimo valore conservato; letto di nuovo, ne avvia un’altra. Leggerlo lancia l’errore dell’iterazione, finché non ne parte un’altra. Per un valore solo usa <a href=\"/it/reference/api/reactivity/resource\"><code>resource</code></a>.</p>",
     "members": {
-      "source": "<p>Dà un nuovo iterabile a ogni chiamata, <code>undefined</code> per nessuno, e riceve un <a href=\"/it/reference/api/reactivity/IterableContext\"><code>IterableContext</code></a>.</p>",
+      "source": "<p>Dà un nuovo iterabile a ogni chiamata, <code>undefined</code> per nessuno, e riceve un <a href=\"/it/reference/api/reactivity/IterableContext\"><code>IterableContext</code></a>. Segue i signal che legge prima del primo <code>await</code>; un generatore asincrono dato come sorgente, quelli che legge prima del primo <code>await</code> o <code>yield</code>.</p>",
       "initial": "<p>Il valore fino al primo di ogni sorgente, <code>undefined</code> per impostazione predefinita.</p>"
     },
     "usage": {

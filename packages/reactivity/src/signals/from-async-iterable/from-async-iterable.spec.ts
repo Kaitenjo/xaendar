@@ -114,6 +114,24 @@ describe('fromAsyncIterable', () => {
     dispose();
   });
 
+  it('follows the signals an async generator given as its function reads before its first value, none it reads later', async () => {
+    const symbol = signal('a');
+    const currency = signal('EUR');
+    const source = vi.fn(async function* () {
+      yield symbol();
+      yield currency();
+    });
+    const { values, dispose } = record(fromAsyncIterable(source));
+    await settled();
+    symbol.set('b');
+    await settled();
+    currency.set('USD');
+    await settled();
+    expect(source).toHaveBeenCalledTimes(2);
+    expect(values).toEqual([undefined, 'a', 'EUR', undefined, 'b', 'EUR']);
+    dispose();
+  });
+
   it('goes back to its initial value, the error forgotten, until another iterable gives its own', async () => {
     const error = new Error('not listed');
     const symbol = signal('a');

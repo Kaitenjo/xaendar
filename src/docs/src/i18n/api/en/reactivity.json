@@ -205,7 +205,7 @@
     "summary": "A signal of the last value of an asynchronous iterable: an async generator, a stream.",
     "description": "<p>It works only while something live reads it, a binding of a component in the page or an effect, starting in a microtask: it needs no owner, and does nothing on the server.</p><p>The function is called then, and again whenever a signal it reads changes, the signal back to <code>initial</code> until the new iterable gives its first value. Once nothing reads the signal the iteration is closed, its <code>abortSignal</code> aborted and the last value kept; read again, it starts another one. Reading it throws the error of the iteration, until another one starts. For a single value use <a href=\"/en/reference/api/reactivity/resource\"><code>resource</code></a>.</p>",
     "members": {
-      "source": "<p>Gives a new iterable at each call, <code>undefined</code> for none, and receives an <a href=\"/en/reference/api/reactivity/IterableContext\"><code>IterableContext</code></a>.</p>",
+      "source": "<p>Gives a new iterable at each call, <code>undefined</code> for none, and receives an <a href=\"/en/reference/api/reactivity/IterableContext\"><code>IterableContext</code></a>. It follows the signals it reads before its first <code>await</code>; an async generator given as the source, the ones it reads before its first <code>await</code> or <code>yield</code>.</p>",
       "initial": "<p>The value until the first one of each source, <code>undefined</code> by default.</p>"
     },
     "usage": {
