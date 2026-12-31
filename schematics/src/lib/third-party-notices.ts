@@ -114,12 +114,14 @@ function createNotice(folder: string): string {
  *
  * @param folders - The folders of the packages, from {@link collectBundledPackages}.
  * @param outDir - The folder to write the file into.
+ * @param ownNotices - The notices of the code of others the published files hold copied from no package, written as
+ *   {@link createNotice} does.
  * @throws If a package holds no license, or the one another holds the code of is not installed.
  */
-export function writeNotices(folders: ReadonlySet<string>, outDir: string): void {
+export function writeNotices(folders: ReadonlySet<string>, outDir: string, ownNotices: readonly string[] = []): void {
   const all = Array.from(folders).flatMap(folder => [folder, ...findEmbeddedPackages(folder)]);
   // A package found in two folders at the same version has one notice. By code unit: the order is the same on every computer
-  const notices = Array.from(new Set(all.map(createNotice))).sort();
+  const notices = Array.from(new Set([...all.map(createNotice), ...ownNotices])).sort();
   const introduction = 'The files published here hold code of the packages below, each under its own license.\n';
   writeFileSync(join(outDir, NOTICES_FILE), [introduction, ...notices].join(`\n${SEPARATOR}\n\n`), 'utf-8');
 }

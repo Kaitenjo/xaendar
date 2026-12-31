@@ -24,14 +24,14 @@ vi.mock('vscode', () => ({
 }));
 
 /**
- * Tells what is written after the cursor once the last character of a line has been typed.
+ * Tells what is written at the cursor once the last character of a line has been typed.
  *
  * @param text - The line, up to the cursor.
  * @param event - What differs from typing it in the editor in use.
  * @returns The snippet written, `undefined` for none.
  */
-function type(text: string, event: { languageId?: string; reason?: number; change?: object; changes?: number; active?: boolean } = {}): string | undefined {
-  const document = { languageId: event.languageId ?? 'xaendar-template', getText: ({ endCharacter }: { endCharacter: number }) => text.slice(0, endCharacter) };
+function type(text: string, event: { languageId?: string; reason?: number; change?: object; changes?: number; active?: boolean; after?: string } = {}): string | undefined {
+  const document = { languageId: event.languageId ?? 'xaendar-template', getText: ({ endCharacter }: { endCharacter: number }) => text.slice(0, endCharacter), lineAt: () => ({ text: `${text}${event.after ?? ''}` }) };
   mocks.window.activeTextEditor = event.active === false ? undefined : { document, insertSnippet: mocks.insertSnippet };
 
   const start = { translate: (line: number, character: number) => ({ line, character: text.length - 1 + character }) };
@@ -67,7 +67,36 @@ describe('registerTagClosing', () => {
     expect(type(text)).toBeUndefined();
   });
 
-  it('answers only a > typed in a template with one cursor, unless the setting of VS Code turns it off', () => {
+  it.each([
+    ['<div></', 'div'],
+    ['<ul><li>a</li><li>b</', 'li'],
+    ['<ul><li>a</li></', 'ul'],
+    ['<p>a<br><img src="b" /><my-icon /></', 'p'],
+    ['<my-list(Item) items="{ a > b }"><!-- <b> --></', 'my-list'],
+    ['<legacy:acme-card><b>a</b></', 'legacy:acme-card'],
+    ['<p><legacy:acme-card>a</acme-card></', 'p'],
+    ['<p>a</b></', 'p'],
+    ['<p title="</p>">a</', 'p'],
+    ['<p>a <!-- b --></', 'p'],
+    ['@if (a < b) { <b>a</', 'b']
+  ])('completes the closing tag of %s with the innermost element left open, leaving the cursor after it', (text, name) => {
+    expect(type(text)).toBe(`${name}>$0`);
+    expect(mocks.insertSnippet.mock.lastCall![1]).toEqual({ line: 0, character: text.length });
+    expect(type(text, { after: '></i>' })).toBe(`${name}$0`);
+    expect(type(text, { after: 'a <i>b</i>' })).toBe(`${name}>$0`);
+  });
+
+  it('completes nothing when the / makes a closing tag of an opening one', () => {
+    expect(type('<ul><li>a</', { after: 'li></ul>' })).toBeUndefined();
+    expect(type('<p><legacy:acme-card>a</', { after: 'legacy:acme-card >' })).toBeUndefined();
+  });
+
+  it.each(['/', 'a/', '<br/', '<p>a</p></', '<br></', '</', '<p title="</', '<p title="--></', '<p>a<b</', '<p @if (a </', '<p><!-- <b></'])('completes nothing after %s', text => {
+    expect(type(text)).toBeUndefined();
+  });
+
+  it('answers only a > or a / typed in a template with one cursor, unless the setting of VS Code turns it off', () => {
+    expect(type('<div></', { changes: 2 })).toBeUndefined();
     expect(type('<div', {})).toBeUndefined();
     expect(type('<div>', { languageId: 'html' })).toBeUndefined();
     expect(type('<div>', { active: false })).toBeUndefined();
@@ -77,5 +106,6 @@ describe('registerTagClosing', () => {
 
     mocks.autoClosingTags = false;
     expect(type('<div>')).toBeUndefined();
+    expect(type('<div></')).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CompletionItemProvider, DocumentHighlightProvider, DocumentSymbolProvider, HoverProvider, RenameProvider, TextDocument, TextDocumentContentProvider } from 'vscode';
+import type { CompletionItemProvider, DocumentHighlightProvider, DocumentSymbolProvider, HoverProvider, LinkedEditingRangeProvider, RenameProvider, TextDocument, TextDocumentContentProvider } from 'vscode';
 import { registerHtmlFeatures } from './html-features';
 
 const mocks = vi.hoisted(() => ({
@@ -26,8 +26,11 @@ vi.mock('vscode', () => {
       registerHoverProvider: register('hover'),
       registerDocumentSymbolProvider: register('symbols'),
       registerDocumentHighlightProvider: register('highlights'),
-      registerRenameProvider: register('rename')
+      registerRenameProvider: register('rename'),
+      registerLinkedEditingRangeProvider: register('linkedEditing')
     },
+    LinkedEditingRanges: class { constructor(public ranges: unknown, public wordPattern: RegExp) {} },
+    Range: class { constructor(public start: unknown, public end: unknown) {} },
     Uri: { from: (parts: unknown) => parts },
     workspace: { textDocuments: mocks.textDocuments, openTextDocument: mocks.openTextDocument, registerTextDocumentContentProvider: register('content') },
     WorkspaceEdit: class { public edits: unknown[] = []; public set(uri: unknown, edits: unknown): void { this.edits.push(uri, edits); } }
@@ -53,12 +56,12 @@ beforeEach(() => {
 
 describe('registerHtmlFeatures', () => {
   it('serves the language of the templates only, until disposed', () => {
-    for (const name of ['completion', 'hover', 'symbols', 'highlights', 'rename']) {
+    for (const name of ['completion', 'hover', 'symbols', 'highlights', 'rename', 'linkedEditing']) {
       expect(mocks.registered[name][0]).toBe('xaendar-template');
     }
 
     registerHtmlFeatures().dispose();
-    expect(mocks.dispose.mock.calls.flat()).toEqual(['content', 'completion', 'hover', 'symbols', 'highlights', 'rename']);
+    expect(mocks.dispose.mock.calls.flat()).toEqual(['content', 'completion', 'hover', 'symbols', 'highlights', 'rename', 'linkedEditing']);
   });
 
   it('gives the HTML copy the text of its template, and none once the template is closed', () => {
@@ -125,5 +128,34 @@ describe('registerHtmlFeatures', () => {
     expect(mocks.openTextDocument).toHaveBeenCalledWith(htmlCopy);
     expect(mocks.openTextDocument.mock.invocationCallOrder[0]).toBeLessThan(mocks.executeCommand.mock.invocationCallOrder[0]);
     expect(await provideRenameEdits(template, position, 'b')).toEqual({ edits: [template.uri, []] });
+  });
+
+  describe('the change of the two names of an element while one is typed', () => {
+    const text = '<b:acme-card onclick="run(run)"><i></i></b:acme-card>';
+    const document = { ...template, getText: ({ start, end }: { start: { character: number }, end: { character: number } }) => text.slice(start.character, end.character) };
+    const at = (character: number): object => ({ line: 0, character, translate: (_line: number, delta: number) => at(character + delta) });
+    const rangesAt = (...characters: number[]) => characters.map(character => ({ start: at(character), end: at(character + 3) }));
+    const provide = (ranges: object[] | undefined) => {
+      mocks.executeCommand.mockResolvedValue(ranges?.map(range => ({ range })));
+      return providerOf<LinkedEditingRangeProvider>('linkedEditing').provideLinkedEditingRanges(document, position);
+    };
+
+    it('links the names HTML highlights, a scope included', async () => {
+      const ranges = rangesAt(1, text.lastIndexOf('</') + 2);
+      const linked = await provide(ranges) as { ranges: unknown, wordPattern: RegExp };
+
+      expect(mocks.executeCommand).toHaveBeenCalledWith('vscode.executeDocumentHighlights', htmlCopy, position);
+      expect(linked.ranges).toEqual(ranges);
+      expect(linked.wordPattern.exec('b:acme-card onclick')![0]).toBe('b:acme-card');
+    });
+
+    it.each([
+      ['the name of a tag that is not closed', rangesAt(1)],
+      ['a name of the code of a handler', rangesAt(text.indexOf('run'), text.indexOf('run)'))],
+      ['what starts the line', rangesAt(0, 1)],
+      ['nothing', undefined]
+    ])('links nothing for %s', async (_name, ranges) => {
+      expect(await provide(ranges)).toBeUndefined();
+    });
   });
 });

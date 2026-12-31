@@ -49,6 +49,7 @@ describe('buildExtensionProject', () => {
     write('packages/vscode-client/src/extension.ts', 'import { greet } from \'of-client\';\nconsole.info(greet(process.argv[2]));\n');
     write('packages/vscode-client/syntaxes/template.json', '{}');
     write('packages/vscode-client/language-configuration.json', '{}');
+    write('packages/vscode-client/THIRD-PARTY-NOTICES.txt', 'language-configuration.json (MIT)\n\nCopyright (c) Editor\n');
     write('packages/language-server/src/lib/server/server.ts', 'import { greet } from \'of-server\';\nconsole.info(greet(process.argv[2]));\n');
     write('CHANGELOG.md', '# Changelog\n\n## 1.6.0\n\n### Fixes\n\n- **@xaendar/router**: A route.\n- **VS Code extension**: A color.\n');
     write('tsconfig.json', '{}');
@@ -76,6 +77,7 @@ describe('buildExtensionProject', () => {
 
     const notices = readFileSync(join(outDir, NOTICES_FILE), 'utf-8');
     expect(notices).toContain('of-client 1.0.0 (MIT)\n\nCopyright (c) of-client');
+    expect(notices).toContain('language-configuration.json (MIT)\n\nCopyright (c) Editor');
     expect(notices).toContain('of-server 1.0.0 (MIT)\n\nCopyright (c) of-server');
   });
 });

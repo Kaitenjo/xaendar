@@ -1,4 +1,4 @@
-import { commands, CompletionItemKind, type CompletionList, Disposable, type DocumentHighlight, type DocumentSymbol, Hover, languages, type SymbolInformation, type TextDocument, Uri, workspace, WorkspaceEdit } from 'vscode';
+import { commands, CompletionItemKind, type CompletionList, Disposable, type DocumentHighlight, type DocumentSymbol, Hover, languages, LinkedEditingRanges, Range, type SymbolInformation, type TextDocument, Uri, workspace, WorkspaceEdit } from 'vscode';
 import { TEMPLATE_LANGUAGE } from '../constants/template-language.const';
 
 /**
@@ -22,7 +22,13 @@ const COMPLETION_TRIGGERS = ['.', ':', '<', '"', '=', '/'];
 const EMMET_DETAIL = 'Emmet Abbreviation';
 
 /**
- * Gives the templates what VS Code, and the other extensions, give HTML: completions, hover, outline, highlight of the matching tag and rename of both.
+ * The name of a tag, a scope included (`legacy:acme-card`), which the words of the language end at.
+ */
+const TAG_NAME = /[a-z][\w:.-]*/i;
+
+/**
+ * Gives the templates what VS Code, and the other extensions, give HTML: completions, hover, outline, highlight of the
+ * matching tag, rename of both and, with `editor.linkedEditing`, change of both while one is typed.
  *
  * The templates have a language of their own, so nothing registered for HTML answers for them: each request is made
  * again on a read-only copy of the template whose language is HTML, with the same text and so the same positions.
@@ -68,8 +74,31 @@ export function registerHtmlFeatures(): Disposable {
         edit.set(document.uri, copyEdit?.get(copy) ?? []);
         return edit;
       }
+    }),
+    // No command of VS Code asks for these ranges, but the highlights on the name of a tag are the two names
+    languages.registerLinkedEditingRangeProvider(TEMPLATE_LANGUAGE, {
+      provideLinkedEditingRanges: async (document, position) => {
+        const highlights = await commands.executeCommand<DocumentHighlight[] | undefined>('vscode.executeDocumentHighlights', toHtmlCopy(document), position);
+        const ranges = highlights?.map(({ range }) => range) ?? [];
+        return areTagNames(document, ranges) ? new LinkedEditingRanges(ranges, TAG_NAME) : undefined;
+      }
     })
   );
+}
+
+/**
+ * Tells whether the ranges highlighted are the names of the opening and of the closing tag of an element. Any extension
+ * can highlight other places of an HTML file, such as the ones of a name in the code of a handler, which change on their own.
+ *
+ * @param document - The template.
+ * @param ranges - The ranges.
+ * @returns `true` if they are.
+ */
+function areTagNames(document: TextDocument, ranges: readonly Range[]): boolean {
+  return ranges.length === 2 && ranges.every(({ start }, i) => {
+    const before = i ? '</' : '<';
+    return start.character >= before.length && document.getText(new Range(start.translate(0, -before.length), start)) === before;
+  });
 }
 
 /**

@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { build as tsupBuild } from 'tsup';
 import { XaendarPackageJson } from '../types/xaendar-package-json.type.js';
 import { createExtensionChangelog } from './extension-changelog.js';
-import { collectBundledPackages, writeNotices } from './third-party-notices.js';
+import { collectBundledPackages, NOTICES_FILE, writeNotices } from './third-party-notices.js';
 
 /**
  * Options for building an extension package and its embedded language server.
@@ -49,7 +49,7 @@ export type BuildExtensionProjectOptions = {
 
 /**
  * Builds a VS Code extension package and its bundled language server, with the licenses of the packages the two bundles
- * hold (see {@link writeNotices}). Both are minified, but in watch mode: each window loads them, and keeps them in memory.
+ * hold and of the files it copies from others, which its own `THIRD-PARTY-NOTICES.txt` tells (see {@link writeNotices}). Both are minified, but in watch mode: each window loads them, and keeps them in memory.
  *
  * @param options Build options for extension and server targets.
  */
@@ -101,7 +101,8 @@ export async function buildExtensionProject(options: BuildExtensionProjectOption
     bundledPackages,
   });
 
-  writeNotices(bundledPackages, outDir);
+  const ownNotices = resolve(projectPath, NOTICES_FILE);
+  writeNotices(bundledPackages, outDir, existsSync(ownNotices) ? [readFileSync(ownNotices, 'utf-8')] : []);
 }
 
 /**
