@@ -6007,7 +6007,7 @@
           "p2": "Importare una classe definisce il suo tag, perché il decoratore <code>@WebComponent</code> chiama <code>customElements.define</code>. Un import di solo tipo viene eliminato da TypeScript e non definisce niente, quindi il modulo va importato per il suo effetto collaterale. Finché la classe non è caricata, il tag resta un elemento sconosciuto, e viene aggiornato quando la definizione arriva: vedi <a href=\"/it/components/registration\">Selettori e registrazione</a>. Una proprietà assegnata nel frattempo arriva all’input al momento dell’aggiornamento, ma molti framework assegnano una proprietà solo se l’elemento ce l’ha già, e altrimenti scrivono un attributo, che l’input ignora: definisci i componenti prima che chi li ospita ne renderizzi i tag, come fanno tutte le applicazioni di questa pagina.",
           "callout1": {
             "heading": "Il server dell’app ospite non renderizza i componenti",
-            "body": "<code>@xaendar/ssr</code> renderizza un’intera applicazione Xaendar, non i componenti dentro le pagine di un altro framework: il server dell’app ospite scrive il loro tag così com’è, e il browser li renderizza quando la loro classe viene definita. Il loro modulo non può nemmeno essere importato lì: <code>CustomElement</code> estende <code>HTMLElement</code> quando il modulo viene valutato, e <code>@WebComponent</code> chiama <code>customElements.define</code>. Su Next.js, SvelteKit, SolidStart e Qwik City, importa i componenti solo nel browser; i wrapper per Angular e Vue lo fanno da soli. Per renderizzare sul server un’applicazione Xaendar, vedi <a href=\"/it/tools/ssr/overview\">Rendering lato server</a>."
+            "body": "Il server di un altro framework scrive il tag dei componenti così com’è, e il browser li renderizza quando la loro classe viene definita. Il loro modulo non può nemmeno essere importato lì: <code>CustomElement</code> estende <code>HTMLElement</code> quando il modulo viene valutato, e <code>@WebComponent</code> chiama <code>customElements.define</code>. Su Next.js, SvelteKit, SolidStart e Qwik City, importa i componenti solo nel browser; i wrapper per Angular e Vue lo fanno da soli. Per renderizzare sul server un’applicazione Xaendar, vedi <a href=\"/it/tools/ssr/overview\">Rendering lato server</a>."
           }
         },
         "sameApp": {
@@ -6046,7 +6046,7 @@
           "p1": "Il server di Angular, Nuxt o Next.js scrive i tag dei componenti con i figli che la pagina gli dà, leggibili prima che giri qualunque script; il browser definisce gli elementi, che renderizzano la loro shadow root. Riserva il loro spazio nel foglio di stile della pagina (<code>ui-card:not(:defined) { min-height: 8rem }</code>), così nel frattempo non si sposta nulla.",
           "li1": "<strong>Angular SSR</strong> e <strong>Nuxt</strong>, con i wrapper: non c’è nulla da fare. Sul server un wrapper non importa l’elemento, la cui classe ha bisogno del DOM, e non scrive nessun input; nel browser il framework idrata il tag e ne assegna gli input, poi l’elemento si disegna.",
           "li2": "<strong>Next.js</strong>: non esiste un wrapper per React, che dalla versione 19 renderizza i custom element da solo. Definisci gli elementi in un effect, che sul server non gira mai, e renderizza il tag quando sono definiti: React assegna un input solo a un elemento che lo ha già.",
-          "p2": "Senza un wrapper lo stesso vale per ogni altra app ospite: importa i componenti solo nel browser."
+          "p2": "Senza un wrapper lo stesso vale per ogni altro framework: importa i componenti solo nel browser. Un server tuo, le cui pagine non sono idratate da nessun framework, può renderizzare i componenti di una libreria che dichiara <code>\"ssr\": true</code> nella sua voce di <code>libs</code>: avvia Node con <code>--conditions=xaendar-server</code>, chiama <code>loadSignals()</code> e <a href=\"/it/reference/api/ssr/dom/loadServerDom\"><code>loadServerDom()</code></a> prima di importarli, e passa ognuno a <a href=\"/it/reference/api/ssr/renderToString\"><code>renderToString()</code></a>."
         },
         "frameworks": {
           "title": "Framework per framework",
@@ -6120,7 +6120,7 @@
           "li2": "Chiama <code>loadSignals()</code> per primo, e carica i moduli dei componenti con un import dinamico dopo di esso.",
           "li3": "Fai entrare i dati assegnando gli input come proprietà, con il binding di proprietà del framework, oppure con un metodo pubblico, un modulo di signal condivisi o un genitore Xaendar: mai con un attributo.",
           "li4": "Ascolta gli output sull’elemento stesso, con il nome dell’accessor, e dai loro nomi minuscoli.",
-          "li5": "Tieni i componenti nel browser: il server dell’app ospite non li renderizza."
+          "li5": "Con un altro framework tieni i componenti nel browser: il suo server non li renderizza."
         }
       },
       "languageService": {
