@@ -8,6 +8,9 @@ export type HttpQueryValue = string | number | boolean | null | undefined | read
  * a stream) as it is; any other object, an instance of a class included, an array, a number or a boolean as JSON (with
  * `Content-Type: application/json` unless the headers give one).
  *
+ * To upload a file give the `File` itself, which works everywhere: the browsers send a stream only over HTTP/2 or later
+ * (`xd start` without https and the generated `server.ts` speak HTTP/1.1), and Safari never does.
+ *
  * N.B. Deliberate: not `object` alone, which takes what JSON writes as nothing or as `{}` too, told by a member no data
  * has: a function (a signal given in place of its value), a collection (a `Map`, a `Set`) and a promise.
  */
