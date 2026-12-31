@@ -19,16 +19,19 @@ true: tick an item, or update its notes, in the same branch that implements it.
 ## What Xaendar already has
 
 So that no session proposes it again: components and directives (host directives, structural directives, scoped
-registries, customized built-ins), signals (TC39 polyfill, `writableComputed`, models, queries), a compiled template
-language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusable templates, `@import lazy`), DI
-(`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
-`@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
-hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
-the Vite plugin, whose dev server reloads the page when a component changes, `buildLibrary` (with JSX/Vue element types
-and its own manifest), the `xd` CLI, the language
-service and the VS Code extension, sanitization and Trusted Types, component fixtures and defer-block testing helpers (`@xaendar/core/testing`), suspension
-of the components removed with the DOM APIs (as Lit, FAST and Stencil: `onDisconnect`/`onConnect`, only the framework
-destroys).
+registries, customized built-ins), signals (TC39 polyfill, `writableComputed`, `resource`, models, queries), a compiled
+template language (`@if`, `@for` with `track`, `@switch`, `@let`, `@await`, `@defer`, `@try`, reusable templates,
+`@import lazy`) and its extensions, DI (`@xaendar/di`), the router (`@xaendar/router`, `@@routerLink`, `@@prefetch`),
+HTTP (`@xaendar/http`: `httpResource`, `HttpClient` with interceptors), forms (`FormAssociatedDirective`,
+`FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
+`@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`),
+internationalization (`@xaendar/i18n`), offline applications (`@xaendar/pwa`), design tokens (`@xaendar/design-tokens`),
+SSR with hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components),
+prerendering, the Vite plugin, whose dev server reloads the page when a component changes, `buildLibrary` (with JSX/Vue
+element types and its own manifest), the `xd` CLI, the devtools, Storybook (`@xaendar/storybook`), the ESLint rules
+(`@xaendar/eslint-plugin`), the language service and the VS Code extension, sanitization and Trusted Types, component
+fixtures and defer-block testing helpers (`@xaendar/core/testing`), suspension of the components removed with the DOM
+APIs (as Lit, FAST and Stencil: `onDisconnect`/`onConnect`, only the framework destroys).
 
 ## Priorities
 
