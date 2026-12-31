@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Provide } from '../../decorators/provide/provide.decorator';
 import { DIToken } from '../../models/di-token/di-token.model';
@@ -1308,6 +1310,65 @@ describe('provideInitializer', () => {
     defineClassProviders(ServerElement as never, [provideInitializer(initializer), waitForInitializers()]);
     await expect(serverConnect(new ServerElement())).rejects.toThrow('root failed');
     expect(initializer).not.toHaveBeenCalled();
+  });
+
+  it('lets an element removed while it waits for a host never defined be collected', async () => {
+    const waiting = Promise.withResolvers<CustomElementConstructor>();
+    const registry = { get: () => undefined, whenDefined: () => waiting.promise };
+    const host = { nodeType: 1, localName: 'x-server-host', shadowRoot: {}, customElementRegistry: registry, parentNode: null };
+    const initializer = vi.fn();
+    const ServerElement = class {
+      public readonly nodeType = 1;
+      public readonly parentNode = host;
+    };
+    defineClassProviders(ServerElement as never, [provideInitializer(initializer)]);
+    const connected = (): WeakRef<object> => {
+      const element = new ServerElement();
+      void serverConnect(element);
+      return new WeakRef(element);
+    };
+    const removed = connected();
+    // What a `WeakRef` is created with is kept until the task ends
+    await new Promise(resolve => setTimeout(resolve));
+    setFlagsFromString('--expose-gc');
+    (runInNewContext('gc') as () => void)();
+    expect(removed.deref()).toBeUndefined();
+    // Defined after all, the host resumes nothing
+    waiting.resolve(HTMLElement);
+    await flush();
+    expect(initializer).not.toHaveBeenCalled();
+  });
+
+  it('starts the injectors below one started again while a host above is not defined, waiting for its first start', async () => {
+    const tag = `x-late-host-${tags++}`;
+    const host = document.body.appendChild(document.createElement(tag));
+    host.attachShadow({ mode: 'open' });
+    const order = new Array<string>();
+    const panel = connect([provideInitializer(() => void order.push('panel'))], host);
+    connect([provideInitializer(() => void order.push('child'))], panel);
+    disposeProviders(panel);
+    panel.remove();
+    host.append(panel);
+    customElements.define(tag, class extends HTMLElement {});
+    await flush();
+    expect(order).toEqual(['panel', 'child']);
+  });
+
+  it('waits for the next host not defined yet once the first one is', async () => {
+    const outer = `x-outer-host-${tags++}`;
+    const inner = `x-inner-host-${tags++}`;
+    const host = document.body.appendChild(document.createElement(outer));
+    host.attachShadow({ mode: 'open' });
+    const below = host.appendChild(document.createElement(inner));
+    below.attachShadow({ mode: 'open' });
+    const initializer = vi.fn();
+    connect([provideInitializer(initializer)], below);
+    customElements.define(inner, class extends HTMLElement {});
+    await flush();
+    expect(initializer).not.toHaveBeenCalled();
+    customElements.define(outer, class extends HTMLElement {});
+    await flush();
+    expect(initializer).toHaveBeenCalledOnce();
   });
 
   it('calls no more initializers of an injector ended or started again while one is pending', async () => {

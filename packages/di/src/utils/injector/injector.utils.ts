@@ -146,6 +146,12 @@ export const INITIALIZED = Symbol('initialized');
 export const DEFERRED = Symbol('deferred');
 
 /**
+ * The key of the promise an element waiting for an ancestor to be defined goes on after (see {@link definitionAbove}),
+ * `undefined` again once it is fulfilled.
+ */
+export const DEFINITION = Symbol('definition');
+
+/**
  * The key of the link of the injector out of the DOM given to a node (see {@link provideOn}), set only on such a node:
  * the lookups reaching the node read the injector after the providers of its class (see {@link findLinked}).
  *
@@ -1656,7 +1662,7 @@ function aboveOf(node: InjectionNode): Started | undefined {
     }
 
     if (current.shadowRoot && isPending(current)) {
-      return registryOf(current)!.whenDefined(current.localName!).then(() => aboveOf(node) ?? true);
+      return definitionAbove(node, registryOf(current)!, current.localName!);
     }
 
     top = current;
@@ -1666,6 +1672,47 @@ function aboveOf(node: InjectionNode): Started | undefined {
   const root = rootOf(top);
   startRoot(root);
   return rootStarts.get(root);
+}
+
+/**
+ * Waits for an ancestor of a node to be defined, then tells how the injector above the node is (see {@link aboveOf}).
+ *
+ * N.B. Deliberate, to save memory: the promise of the registry never settles for a component never defined, a static one
+ * or one whose module did not load, and keeps for good what is waiting on it. So it reaches the node through a
+ * `WeakRef`, and the node alone holds what goes on: removed from the page, it is collected with its tree. Do not chain
+ * on the promise of the registry a function naming the node, nor create {@link resumeOnDefinition} here, where it would
+ * share its scope with the one that does.
+ *
+ * The promise is one for all the starts of the node waiting: an injector ended and started again meanwhile settles the
+ * first start too, which the injectors below it may be waiting for.
+ *
+ * @param node - The node waiting.
+ * @param registry - The registry defining the ancestor.
+ * @param localName - The tag name of the ancestor.
+ * @returns The promise of whether the injector above is over, rejected with what an initializer of the root throws.
+ */
+function definitionAbove(node: InjectionNode, registry: CustomElementRegistry, localName: string): Promise<boolean | undefined> {
+  void registry.whenDefined(localName).then(resumeOnDefinition(new WeakRef(node)));
+  const { promise } = node[DEFINITION] ??= Promise.withResolvers<void>();
+  return promise.then(() => aboveOf(node) ?? true);
+}
+
+/**
+ * Creates the function a registry calls once it defines the ancestor a node waits for (see {@link definitionAbove}).
+ *
+ * @param waiting - The node, held weakly.
+ * @returns The function, which does nothing for a node collected meanwhile, nor for one resumed already.
+ */
+function resumeOnDefinition(waiting: WeakRef<InjectionNode>): () => void {
+  return () => {
+    const node = waiting.deref();
+    const definition = node?.[DEFINITION];
+    if (definition) {
+      // Before what waits goes on, which may wait again, for another ancestor
+      node![DEFINITION] = undefined;
+      definition.resolve();
+    }
+  };
 }
 
 /**
