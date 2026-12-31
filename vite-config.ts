@@ -45,6 +45,12 @@ export type ViteConfigOptions = {
    */
   bundled?: string[],
   /**
+   * Whether each module of the sources stays a file beside the entry, which imports them: a bundler divides the code of an
+   * application by file, so a package of one file is loaded whole by the first page as soon as it uses a function of it,
+   * with what only the pages loaded later need.
+   */
+  preserveModules?: boolean,
+  /**
    * A declaration file of the package (path relative to its directory) declaring the modules an application imports without
    * declarations of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
    * entry, which reference it.
@@ -181,7 +187,10 @@ export default function getViteConfig(name: string, dirName: string, options?: V
       emptyOutDir: true,
       rollupOptions: {
         // The declarations hold the comments of the API: the code keeps only the annotations of the bundlers and the licenses
-        output: { comments: { jsdoc: false } },
+        output: {
+          comments: { jsdoc: false },
+          ...(options?.preserveModules && { preserveModules: true, preserveModulesRoot: resolve(dirName, 'src') })
+        },
         external: [
           '@xaendar/common',
           '@xaendar/compiler',
