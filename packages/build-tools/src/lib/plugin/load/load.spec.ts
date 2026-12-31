@@ -41,7 +41,6 @@ import { registerMetadata } from '../../registry/metadata-registry/metadata-regi
 import { clearStyleRegistry, findFailedStyleModules } from '../../registry/style-registry/style-registry';
 import { clearTemplateRegistry, findFailedTemplateModules } from '../../registry/template-registry/template-registry';
 import { createStyleModuleSpecifier, createTemplateModuleSpecifier, getImportOrExtract, getMetadataOrExtract } from '../plugin-utils/plugin.utils';
-import { RELOAD_MODULE_CODE } from '../../costants/reload-module';
 import { generateDevtoolsModule } from '../../utils/devtools/devtools.utils';
 import { createLoadHook } from './load';
 
@@ -134,10 +133,6 @@ describe('createLoadHook()', () => {
     state.i18nRuntime = { sourceLocale: 'en', catalogs: new Map([['it', '{"a":"b"}']]) } as unknown as XaendarPluginState['i18nRuntime'];
     expect(await load(state, createPluginContext(), '\0virtual:xaendar-i18n/messages-it')).toEqual({ code: 'export default JSON.parse("{\\"a\\":\\"b\\"}");\n', map: { mappings: '' }, moduleType: 'js' });
     expect(await load(state, createPluginContext(), '/src/other.ts')).toBeNull();
-  });
-
-  it('writes the module the pages of the dev server load first', async () => {
-    expect(await load(createState({}), createPluginContext(), '\0virtual:xaendar-reload')).toEqual({ code: RELOAD_MODULE_CODE, map: { mappings: '' }, moduleType: 'js' });
   });
 
   it('writes the module starting the devtools, with the injectors of a project using them', async () => {

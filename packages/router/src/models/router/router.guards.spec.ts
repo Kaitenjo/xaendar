@@ -269,17 +269,14 @@ describe('Router guards', () => {
       expect(router.url()).toBe('/users/1?tab=a#bio');
     });
 
-    it('calls every guard again for a forced navigation and a reload', async () => {
+    it('calls every guard again for a forced navigation', async () => {
       const activate = vi.fn<CanActivate>(async () => true);
       const deactivate = vi.fn<CanDeactivate>(() => true);
       const router = await start([{ path: 'users/:id', component: UserPage, canActivate: [activate], canDeactivate: [deactivate] }], '/users/1');
       expect(await router.navigate('/users/1', { force: true })).toBe('done');
       expect(router[RELOADS]()).toBe(1);
-      navigation.reload();
-      await flush();
-      expect(router[RELOADS]()).toBe(2);
-      expect(activate).toHaveBeenCalledTimes(3);
-      expect(deactivate).toHaveBeenCalledTimes(2);
+      expect(activate).toHaveBeenCalledTimes(2);
+      expect(deactivate).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -1307,8 +1304,8 @@ describe('Router guards', () => {
 
     it('hides a page a guard let in when the document is left, and loads it again when it is shown again', async () => {
       const reload = vi.spyOn(location, 'reload').mockImplementation(() => {});
-      const router = await start(routes);
       for (const path of ['/admin', '/team']) {
+        const router = await start(routes);
         await router.navigate(path);
         vi.spyOn(location, 'href', 'get').mockReturnValue(ORIGIN + path);
         cached('pagehide', false);
@@ -1326,8 +1323,8 @@ describe('Router guards', () => {
 
         document.documentElement.removeAttribute('style');
         reload.mockClear();
-        // the document did not leave: the router follows the navigations again
-        await navigation.reload().finished;
+        disposeProviders(document);
+        resetRoot();
       }
     });
 

@@ -11,7 +11,8 @@ export type PendingNavigation = {
    */
   readonly path: string;
   /**
-   * How the navigation happens: `'initial'` for the URL the page opens on.
+   * How the navigation happens: `'initial'` for the URL the page opens on, `'reload'` for `refresh()` (a reload of the
+   * document is no navigation of the router).
    */
   readonly navigationType: NavigationType | 'initial';
 };

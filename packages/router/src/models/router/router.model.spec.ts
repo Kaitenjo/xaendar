@@ -418,17 +418,14 @@ describe('Router', () => {
       expect(router.path()).toBe('/users/1');
     });
 
-    it('refuses a link to the current URL, and follows a reload and a move in the history to it', async () => {
+    it('refuses a link to the current URL, and follows a move in the history to it', async () => {
       const router = await start('/users/1');
       await router.navigate('/users/2');
       const link = navigation.dispatch(`${ORIGIN}/users/2`, { navigationType: 'push' });
       await expect(link.finished).rejects.toThrow('Prevented');
-      expect(router[RELOADS]()).toBe(0);
-      await navigation.reload().finished;
-      expect(router[RELOADS]()).toBe(1);
       navigation.history[0].url = `${ORIGIN}/users/2`;
       await navigation.traverse(0).finished;
-      expect(router[RELOADS]()).toBe(1);
+      expect(router[RELOADS]()).toBe(0);
       expect(router.params()).toEqual({ id: '2' });
     });
 

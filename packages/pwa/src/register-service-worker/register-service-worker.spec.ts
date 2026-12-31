@@ -192,37 +192,6 @@ describe('registerServiceWorker', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
-  it('loads the document, which a router would take as a navigation of its own, the event of the reload coming at once or, in WebKit, later', async () => {
-    class NavigateEvent extends Event {
-      get canIntercept(): boolean {
-        return true;
-      }
-    }
-
-    const navigation = new EventTarget();
-    vi.stubGlobal('NavigateEvent', NavigateEvent);
-    vi.stubGlobal('navigation', navigation);
-    const seen = new Array<boolean>();
-    // As a router does, added before
-    navigation.addEventListener('navigate', event => seen.push((event as NavigateEvent).canIntercept));
-    const navigate = (): void => void navigation.dispatchEvent(new NavigateEvent('navigate'));
-    const reload = vi.spyOn(location, 'reload').mockImplementation(navigate);
-    const updates = registerServiceWorker({ url });
-    await container.takeOver('same');
-    await container.takeOver('same');
-    updates.apply();
-    navigate();
-    expect(seen.splice(0)).toEqual([false, true]);
-
-    reload.mockImplementation(() => undefined);
-    updates.apply();
-    // Clicked twice
-    updates.apply();
-    navigate();
-    navigate();
-    expect(seen).toEqual([false, true]);
-  });
-
   it('takes a worker after another as a new version for a page with no script', async () => {
     const updates = registerServiceWorker({ url });
     await container.takeOver('same');

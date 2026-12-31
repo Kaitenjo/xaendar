@@ -103,7 +103,7 @@ describe('withFocus()', () => {
     }
   });
 
-  it('leaves the focus where it is for the query, to the router for a fragment, to the browser for the history and a reload', async () => {
+  it('leaves the focus where it is for the query, to the router for a fragment, to the browser for the history', async () => {
     using app = await startRouter(ROUTES, { url: '/users/1', features: [withPreloads(), withFocus()] });
     const { navigation } = app;
 
@@ -113,8 +113,6 @@ describe('withFocus()', () => {
     expect(navigation.intercepted!.focusReset).toBe('manual');
     expect(focused(app.page())).toBe(document.body);
     await app.back();
-    expect(navigation.intercepted!.focusReset).toBeUndefined();
-    await navigation.reload().finished;
     expect(navigation.intercepted!.focusReset).toBeUndefined();
     expect(focused(app.page())).toBe(document.body);
   });

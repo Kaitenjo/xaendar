@@ -220,9 +220,10 @@ export class ProductFiltersComponent extends CustomElement {
   }
 
   /**
-   * The current URL is refused ('same-url') unless forced: force creates the elements of the routes again.
+   * The current URL is refused ('same-url') unless forced: force creates the elements of the routes again,
+   * in the same document, which location.reload() would load.
    */
-  public reload(): void {
+  public recreate(): void {
     void this.router.navigate(this.router.url(), { force: true, replace: true });
   }
 }`
@@ -631,7 +632,7 @@ export const routes = defineRoutes([
   {
     path: 'users/:id',
     load: () => import('./users/user-page.xd.component').then(module => module.UserPageComponent),
-    // Run again when :id changes, with force and on a reload; never for a change of the query alone
+    // Run again when :id changes, with force and refresh(); never for a change of the query alone
     preload: { user, roles: ({ inject }) => inject(UserApi).roles() }
   }
 ]);

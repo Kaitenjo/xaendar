@@ -13,7 +13,7 @@ function focusing(Base: typeof Router): typeof Router {
   return class FocusingRouter extends Base {
     /**
      * Intercepts a navigation to another page as the router does, keeping the focus for itself: once the page is
-     * shown, the element the options name takes it. A move in the history and a reload, an URL with a fragment, where
+     * shown, the element the options name takes it. A move in the history, an URL with a fragment, where
      * the reader goes on from its element, and a change of the query of the page shown, whose focus stays, are left as
      * they are; so is the focus when no route is shown before nor after at the same path.
      *
@@ -24,8 +24,7 @@ function focusing(Base: typeof Router): typeof Router {
      */
     protected override _intercept(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll = false): void {
       const from = this._state.get();
-      const { navigationType } = event;
-      if (navigationType === 'traverse' || navigationType === 'reload' || url.hash.length > 1 || from === INITIAL_STATE || (this._pathOf(url) === from.path && !from.failure && from.match !== NOTHING.match)) {
+      if (event.navigationType === 'traverse' || url.hash.length > 1 || from === INITIAL_STATE || (this._pathOf(url) === from.path && !from.failure && from.match !== NOTHING.match)) {
         super._intercept(event, url, commit, keepScroll);
         return;
       }
@@ -83,8 +82,8 @@ function findDeep(root: Document | ShadowRoot, selector: string): Element | null
  * default it goes back to the `body`, or to the first element with `autofocus`.
  *
  * The element takes the focus once the outlets show the page, without scrolling, and gets `tabindex="-1"` when it
- * could not take it. Only for a navigation to another page (a link, `navigate`): a move in the history, a reload and an
- * URL with a fragment, whose element takes it, are left as without the feature, and a change of the query alone leaves
+ * could not take it. Only for a navigation to another page (a link, `navigate`): a move in the history and an URL
+ * with a fragment, whose element takes it, are left as without the feature, and a change of the query alone leaves
  * the focus where it is. A page without the element gives the focus to its first element with `autofocus`, scrolling to
  * it as without the feature, else back to the document, as the browser does: it never stays on the link followed. A
  * selector or a function throwing is reported (`reportError`), the page shown.

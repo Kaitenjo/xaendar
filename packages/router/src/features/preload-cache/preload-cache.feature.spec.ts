@@ -168,7 +168,7 @@ describe('withPreloadCache', () => {
     expect(user).toHaveBeenCalledTimes(2);
   });
 
-  it('preloads again for a new entry, a reload and a move redirected, keeping the values of the reload', async () => {
+  it('preloads again for a new entry, with force and for a move redirected, keeping the values of the last time', async () => {
     const user = counted();
     let redirect = false;
     const harness = await start([
@@ -180,8 +180,7 @@ describe('withPreloadCache', () => {
     await harness.navigate('/');
     await harness.navigate('/users/1');
     expect(user).toHaveBeenCalledTimes(2);
-    await harness.navigation.reload().finished;
-    await harness.settled();
+    await harness.navigate('/users/1', { force: true, replace: true });
     expect(user).toHaveBeenCalledTimes(3);
     await harness.navigate('/');
     await harness.back();
@@ -256,10 +255,9 @@ describe('withPreloadCache', () => {
     ]);
     await harness.navigate('/users/1');
     await harness.navigate('/users/2');
-    // the entry of /users/2 shows the error page of its reload
+    // the entry of /users/2 shows the error page of the page tried again
     fail = true;
-    await harness.navigation.reload().finished;
-    await harness.settled();
+    await harness.navigate('/users/2', { force: true, replace: true });
     expect(harness.page()).toBeInstanceOf(ErrorPage);
     fail = false;
     await harness.back();

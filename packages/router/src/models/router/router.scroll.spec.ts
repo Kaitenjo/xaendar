@@ -242,9 +242,8 @@ describe('Router scroll and announcements', () => {
 
     // out of view, it is scrolled to unless the scroll is kept or restored
     await router.navigate('/users/1', { scroll: 'preserve' });
-    await navigation.reload().finished;
     await navigation.traverse(0).finished;
-    expect(focused.mock.calls).toEqual([false, false, true, true, true].map(preventScroll => [{ preventScroll }]));
+    expect(focused.mock.calls).toEqual([false, false, true, true].map(preventScroll => [{ preventScroll }]));
     await router.navigate('/users/2');
 
     // the page stays: the focus too
@@ -309,8 +308,6 @@ describe('Router scroll and announcements', () => {
     // the elements are created again
     await router.navigate('/users/1?q=a', { force: true });
     expect(reset()).toBeUndefined();
-    await navigation.reload().finished;
-    expect(reset()).toBeUndefined();
     await router.navigate('/users/2');
     expect(reset()).toBeUndefined();
 
@@ -321,16 +318,15 @@ describe('Router scroll and announcements', () => {
     flaky = false;
   });
 
-  it('restores the scroll on a move in the history and a reload, whatever the fragment', async () => {
+  it('restores the scroll on a move in the history, whatever the fragment', async () => {
     const scrollTo = vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     deepTarget('bio');
     await start('/#bio');
     await navigation.navigate(`${ORIGIN}/users/1`).finished;
     await navigation.traverse(0).finished;
-    await navigation.reload().finished;
     expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
-    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenCalledOnce();
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
@@ -351,10 +347,6 @@ describe('Router scroll and announcements', () => {
     leave(500);
     await navigation.traverse(1).finished;
     expect(wentTo()).toEqual([{ left: 0, top: 3000, behavior: 'instant' }]);
-
-    leave(700);
-    await navigation.reload().finished;
-    expect(wentTo()).toEqual([{ left: 0, top: 700, behavior: 'instant' }]);
 
     // the address bar shows the first entry, the page still the one of the second
     navigation.traverse(0).finished!.catch(() => undefined);

@@ -124,7 +124,7 @@ export type GuardContext<Path extends string = string, FromPath extends string =
     readonly params: RouteParams<FromPath>;
   };
   /**
-   * The type of the navigation, `initial` for the URL the page opens on.
+   * The type of the navigation, `initial` for the URL the page opens on, `reload` for the preloads `refresh()` runs again.
    */
   readonly navigationType: NavigationType | 'initial';
   /**
@@ -211,7 +211,7 @@ export type CanMatch<Path extends string = string> = {
 
 /**
  * Tells whether the navigation enters a route: called when the route was not shown, or was with other parameters, its
- * own or the ones of the routes above (or with `force`, a reload), the outermost route first.
+ * own or the ones of the routes above (or with `force`), the outermost route first.
  *
  * For the first URL of a page rendered on the server it is called there, then in the browser before the page hydrates: a
  * guard answering `true` on the server lets the browser decide, and what it writes in a service is there on both sides.

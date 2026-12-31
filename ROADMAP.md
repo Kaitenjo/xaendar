@@ -76,8 +76,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
 - `@xaendar/router` depends on `@xaendar/di`, never on `core`: its state is made of the global TC39 `Signal.State` and
   `Signal.Computed` (installed by `loadSignals()`), exposed as callable getters as core's signals are.
 - Routes are data (`defineRoutes`), given to the root by `provideRouter(routes, ...features)` spread into `provideRoot`; each part beyond matching and navigating is a feature bundled only when given (`withGuards()`, `withPreloads()`, `withAnnouncer()`, `withErrorComponent()`, `withTitle()`, `withHead()`, `withViewTransitions()`).
-- The Navigation API only (Baseline 2026): its `navigate` event intercepts the links, back/forward and the reloads,
-  scroll and focus included; no History API fallback, no hash mode (real paths only).
+- The Navigation API only (Baseline 2026): its `navigate` event intercepts the links and back/forward,
+  scroll and focus included, a reload being left to the browser; no History API fallback, no hash mode (real paths only).
 - A routed component reads `router.params()`, `router.query()`, `router.data()`: a change of query or of path params
   keeps the component; another route, or `navigate(url, { force: true })`, creates it again. The same URL is refused
   unless `force`. Hidden data travels in the state of the history entry (`navigate(url, { data })`, structured-cloneable,
@@ -96,7 +96,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    `true`, `false` or a redirect, the services of the root through `context.inject`), `redirectTo`, the outcomes
    `blocked` and `redirected`. A navigation an async guard holds is prevented then issued again; a back or forward is
    guarded while its URL shows, then taken back when refused. Resolvers ☑ as the blocking `preload` of a route (`router.preloaded()`, run
-   again when the parameters of its path change, with `force` and reloads). Dropped: binding the values of the route
+   again when the parameters of its path change, with `force` and `refresh()`). Dropped: binding the values of the route
    to the inputs of the pages automatically (Angular's `withComponentInputBinding`): the router cannot tell the
    inputs of any custom element without reading core's metadata; if needed, an explicit mapping per route
    (`inputs: ({ params, query, preloaded }) => ({ … })`). Later: the non-blocking variant (a page showing at once,
@@ -104,7 +104,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    hover; a `precommitHandler` path where the browser has it (one `navigate` event, the URL deferred natively).
    ☑ The navigation state and the page around it: `router.navigating()` while guards, preloads and lazy routes run;
    error pages (`errorComponent` per route, the innermost winning, or `withErrorComponent()`; `router.error()`,
-   the outcome `error`, `notFound()`); scrolling after the outlets update (restored on back, forward and reloads, a
+   the outcome `error`, `notFound()`); scrolling after the outlets update (restored on back and forward, a
    fragment found in the open shadow roots too) and a polite live region announcing the pages; `title` per route
    (`router.title()`, the `title` template of the options) and `meta` typed by `RouteMeta`; view transitions
    (`withViewTransitions()`, per call `viewTransition`, types `xd-<navigationType>` and `xd-back`/`xd-forward`).
@@ -176,7 +176,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      once the navigation leaving it is shown; nothing transferred, each request its own on the server.
    - ☑ The values preloaded kept for a move in the history (back, forward) instead of preloaded again:
      `withPreloadCache()` keeps the values of the routes declaring `preloadKeep` (milliseconds since loaded, or `true`
-     while the entry is in the history) by history entry; the guards still run, a new entry, a reload and `refresh()`
+     while the entry is in the history) by history entry; the guards still run, a new entry and `refresh()`
      preload again, `refresh()` forgetting every entry.
    - ☑ The generated `server.ts` serving the pages `xd prerender` wrote before rendering the others: `xd build` keeps
      the template apart (`dist/server/index.html`), `xd prerender` lists the pages it wrote with their status and

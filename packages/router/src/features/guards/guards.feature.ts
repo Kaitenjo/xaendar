@@ -96,7 +96,7 @@ export function startRun(from: RouterState, type: Run['type'], force: boolean, s
     hops: [],
     loads: new Map(),
     entry,
-    replace: type === 'replace' || type === 'reload' || type === 'initial'
+    replace: type === 'replace' || type === 'initial'
   };
 }
 
@@ -177,6 +177,8 @@ export function guarded(Base: typeof Router): typeof Router {
       if (this._letIn() || this._state.get() === INITIAL_STATE) {
         // the visitor accepted to leave this document: a `beforeunload` of the application asking again, answered no, would keep the page hidden
         addEventListener('beforeunload', event => event.stopImmediatePropagation(), { capture: true, once: true });
+        // for good: WebKit tells of the move back before the reload, which would show a page meanwhile
+        this._loading = true;
         loadDocument(this, location.href, true);
       } else {
         super._restored();
@@ -402,7 +404,7 @@ export function guarded(Base: typeof Router): typeof Router {
           ticket.deferred = true;
         }
 
-        this._settle(guarded, ticket, controller, navigationType, pending);
+        this._settle(guarded, ticket, controller, pending);
         return;
       }
 
@@ -420,10 +422,9 @@ export function guarded(Base: typeof Router): typeof Router {
      * @param guarded - What the guards answer.
      * @param ticket - The ticket of the navigation, for the ones `navigate` asked for.
      * @param controller - Aborted when another navigation supersedes it.
-     * @param type - The type of the navigation.
      * @param pending - The navigation in progress, which it ends.
      */
-    protected _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, type: NavigationType, pending: PendingNavigation): void {
+    protected _settle(guarded: MaybeAsync<Allowed | typeof BLOCKED>, ticket: Ticket | undefined, controller: AbortController, pending: PendingNavigation): void {
       const { signal } = controller;
       const end = (): void => this._end(pending);
       // nothing else tells the error of a navigation without ticket, the one of a link
@@ -455,16 +456,7 @@ export function guarded(Base: typeof Router): typeof Router {
 
           const navigation = this._navigation!;
           const info = new Passed(result, ticket?.viewTransition, ticket?.keepScroll);
-          let finished: Promise<unknown>;
-          if (result.redirected) {
-            finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info }), navigation);
-          } else if (type === 'reload') {
-            finished = finishedOf(navigation.reload({ state: result.data, info }));
-          } else {
-            finished = finishedOf(navigation.navigate(result.url.href, { state: result.data, history: type === 'replace' ? 'replace' : 'push', info }), navigation);
-          }
-
-          finished.then(
+          finishedOf(navigation.navigate(result.url.href, { state: result.data, history: result.replace ? 'replace' : 'push', info }), navigation).then(
             () => ticket?.settle(this._state.get().failure ? 'error' : result.redirected ? 'redirected' : 'done'),
             (error: unknown) => {
               if (isCancellation(error)) {

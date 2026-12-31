@@ -1,15 +1,14 @@
 import { getTextDirection } from '@xaendar/common';
 import type { IndexHtmlTransformContext, IndexHtmlTransformHook } from 'vite';
 import { DEVTOOLS_MODULE_PATH } from '../../costants/devtools-module';
-import { RELOAD_MODULE_PATH } from '../../costants/reload-module';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findPathLocale } from '../../utils/i18n-runtime/i18n-runtime.utils';
 import { createStartPreloads } from '../../utils/start-modules/start-modules.utils';
 import { writeLocaleHtml } from '../../utils/locale-html/locale-html.utils';
 
 /**
- * Vite plugin `transformIndexHtml` hook. The dev server makes each page load, before the application, the module that lets it
- * load the page again (see `RELOAD_MODULE_CODE`), then, with the `devtools` option, the one starting the devtools.
+ * Vite plugin `transformIndexHtml` hook. With the `devtools` option the dev server makes each page load, before the
+ * application, the module starting the devtools.
  *
  * The page of a build preloads the modules the application always loads as it starts (see `createStartPreloads`).
  *
@@ -35,12 +34,13 @@ export function createTransformIndexHtmlHook(state: Pick<XaendarPluginState, 'lo
       return modules ? { html: page, tags: createStartPreloads(page, chunk!, bundle!, modules) } : page;
     }
 
-    const base = context.server.config.base.replace(/\/$/, '');
-    return {
-      html: page,
-      // The devtools start before the application creates its signals and its components
-      tags: [RELOAD_MODULE_PATH, ...(state.devtools ? [DEVTOOLS_MODULE_PATH] : [])].map(path => ({ tag: 'script', attrs: { type: 'module', src: base + path }, injectTo: 'head-prepend' }))
-    };
+    if (!state.devtools) {
+      return page;
+    }
+
+    const src = context.server.config.base.replace(/\/$/, '') + DEVTOOLS_MODULE_PATH;
+    // Before the application creates its signals and its components
+    return { html: page, tags: [{ tag: 'script', attrs: { type: 'module', src }, injectTo: 'head-prepend' }] };
   };
 }
 

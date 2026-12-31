@@ -168,7 +168,9 @@ export class FakeNavigation extends EventTarget {
   }
 
   /**
-   * Reloads the current entry.
+   * Asks for the document again, as `location.reload()` does in the browser: the `navigate` event tells it, and the router
+   * leaves it alone. No document is loaded in a spec, whose page stays as it was: `router.navigate(url, { force: true })`
+   * is what creates it again.
    *
    * @param options - The info and the new state.
    * @returns The promises of the navigation.

@@ -4,7 +4,6 @@ import { escapeControls } from '@xaendar/internals';
 import { getExportPartsWarnings, getTemplateLintWarnings, getTemplateWarnings } from '@xaendar/language-core';
 import { dirname, resolve } from 'node:path';
 import { RESOLVED_DEVTOOLS_MODULE } from '../../costants/devtools-module';
-import { RELOAD_MODULE_CODE, RESOLVED_RELOAD_MODULE } from '../../costants/reload-module';
 import { registerMetadata } from '../../registry/metadata-registry/metadata-registry';
 import { setFailedStyleModule } from '../../registry/style-registry/style-registry';
 import { setFailedTemplateModule } from '../../registry/template-registry/template-registry';
@@ -39,8 +38,7 @@ import { minifyCss } from '../style/minify-css/minify-css.utils';
  * the server, and the names of its `exportparts` its components do not expose (see `getExportPartsWarnings`), from the
  * one of the browser: once per template.
  *
- * It also writes the modules of the locales of an application holding them all (see `generateI18nModule`), and the one the
- * pages of the dev server load first (see `RELOAD_MODULE_CODE`).
+ * It also writes the modules of the locales of an application holding them all (see `generateI18nModule`).
  */
 export function createLoadHook(state: XaendarPluginState): LoadHook {
   return async function load(this, id) {
@@ -65,7 +63,7 @@ export function createLoadHook(state: XaendarPluginState): LoadHook {
       return { code, map: { mappings: '' }, moduleType: 'js' };
     }
 
-    const code = id === RESOLVED_RELOAD_MODULE ? RELOAD_MODULE_CODE : state.i18nRuntime && generateI18nModule(id, state.i18nRuntime);
+    const code = state.i18nRuntime && generateI18nModule(id, state.i18nRuntime);
     return code === undefined ? null : { code, map: { mappings: '' }, moduleType: 'js' };
 }
 

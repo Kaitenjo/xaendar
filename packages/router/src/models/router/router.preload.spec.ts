@@ -164,7 +164,7 @@ describe('Router preload', () => {
     expect(inner).toHaveBeenCalledTimes(3);
   });
 
-  it('runs the preloads again with force and on a reload, notifying only when a value changed', async () => {
+  it('runs the preloads again with force, notifying only when a value changed', async () => {
     let count = 0;
     const router = await start([{ path: 'users/:id', component: UserPage, preload: { same: () => 'same', count: async () => ++count } }], '/users/1');
     const notified = vi.fn();
@@ -173,9 +173,7 @@ describe('Router preload', () => {
     watcher.watch(preloaded);
     preloaded.get();
     await router.navigate('/users/1', { force: true });
-    navigation.reload();
-    await flush();
-    expect(router.preloaded()).toEqual({ same: 'same', count: 3 });
+    expect(router.preloaded()).toEqual({ same: 'same', count: 2 });
     expect(preloaded.get()).toBe('same');
     watcher.unwatch(preloaded);
   });

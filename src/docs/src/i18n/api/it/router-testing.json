@@ -28,7 +28,7 @@
       "back": "<p>Si sposta alla voce precedente, come fa uno script: l’evento si può prevenire. Rifiutato con un <code>InvalidStateError</code> se non ce n’è una.</p>",
       "navigate": "<p>Naviga verso un URL, come <code>navigation.navigate</code>: <code>history</code>, <code>state</code> e <code>info</code> delle opzioni; lo stesso URL sostituisce la voce a meno che <code>history</code> chieda un push.</p>",
       "updateCurrentEntry": "<p>Cambia lo stato della voce corrente, come <code>navigation.updateCurrentEntry</code>, senza navigare.</p>",
-      "reload": "<p>Ricarica la voce corrente, con lo stato delle opzioni se dato.</p>",
+      "reload": "<p>Chiede di nuovo il documento, come fa <code>location.reload()</code> nel browser. Il router la lascia stare e in uno spec nessun documento viene caricato, quindi la pagina resta com’era: a crearla di nuovo è <code>router.navigate(url, { force: true })</code>.</p>",
       "traverse": "<p>Si sposta alla voce di un indice, come fanno i pulsanti indietro e avanti: l’evento non si può prevenire a meno di <code>cancelable</code>, come un pulsante premuto con un’attivazione dell’utente.</p>",
       "traverseTo": "<p>Si sposta alla voce di una chiave, come fa uno script: l’evento si può prevenire. Rifiutato con un <code>InvalidStateError</code> per una chiave che nessuna voce ha.</p>",
       "dispatch": "<p>Emette l’evento <code>navigate</code> di una navigazione descritta da <a href=\"/it/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> e la esegue: ciò che avvierebbero un link, un form o un download, per i casi che <code>navigate</code> non crea.</p>"

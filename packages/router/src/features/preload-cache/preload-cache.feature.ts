@@ -152,7 +152,7 @@ const PRELOAD_CACHE: RouterFeature = { order: 10, extend: caching };
  * of preloading them again: for the routes declaring `preloadKeep`, the time in milliseconds the values stay fresh
  * since they were loaded, or `true` while the entry is in the history. Needs `withPreloads()`, which runs the preloads.
  *
- * The guards still run on every move; a navigation to a new entry (a link, `navigate`, a redirect), a reload and
+ * The guards still run on every move; a navigation to a new entry (a link, `navigate`, a redirect) and
  * `refresh()` preload again, `refresh()` also forgetting the values of the other entries: call it after a login or a
  * logout, so that no page shows the values of the previous user going back. A route below one that preloads again
  * preloads again too. The first page of the document, whose values may come from the server, is never kept. Values

@@ -28,7 +28,7 @@
       "back": "<p>Moves to the previous entry, as a script does: the event can be prevented. Rejected with an <code>InvalidStateError</code> without one.</p>",
       "navigate": "<p>Navigates to an URL, as <code>navigation.navigate</code>: <code>history</code>, <code>state</code> and <code>info</code> of the options; the same URL replaces the entry unless <code>history</code> asks for a push.</p>",
       "updateCurrentEntry": "<p>Changes the state of the current entry, as <code>navigation.updateCurrentEntry</code>, navigating nowhere.</p>",
-      "reload": "<p>Reloads the current entry, with the state of the options if given.</p>",
+      "reload": "<p>Asks for the document again, as <code>location.reload()</code> does in the browser. The router leaves it alone and no document is loaded in a spec, whose page stays as it was: <code>router.navigate(url, { force: true })</code> is what creates it again.</p>",
       "traverse": "<p>Moves to the entry of an index, as the back and forward buttons do: the event cannot be prevented unless <code>cancelable</code>, as a button pressed with a user activation.</p>",
       "traverseTo": "<p>Moves to the entry of a key, as a script does: the event can be prevented. Rejected with an <code>InvalidStateError</code> for a key no entry has.</p>",
       "dispatch": "<p>Dispatches the <code>navigate</code> event of a navigation described by <a href=\"/en/reference/api/router/testing/FakeNavigateInit\"><code>FakeNavigateInit</code></a> and runs it: what a link, a form or a download would start, for the cases <code>navigate</code> does not make.</p>"

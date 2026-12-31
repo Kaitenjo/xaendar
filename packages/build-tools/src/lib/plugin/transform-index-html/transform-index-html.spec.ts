@@ -41,17 +41,12 @@ describe('createTransformIndexHtmlHook()', () => {
     expect(run({ startModules }, html)).toBe(html);
   });
 
-  it('makes the pages of the dev server load first the module letting it load them again, below its base', () => {
+  it('starts the devtools in the pages of the dev server, before the application, with their option', () => {
     const html = '<html><head></head></html>';
     const tags = (src: string): object => ({ html, tags: [{ tag: 'script', attrs: { type: 'module', src }, injectTo: 'head-prepend' }] });
 
-    expect(run({}, html, { server: { config: { base: '/' } } })).toEqual(tags('/@id/__x00__virtual:xaendar-reload'));
-    expect(run({}, html, { server: { config: { base: '/app/' } } })).toEqual(tags('/app/@id/__x00__virtual:xaendar-reload'));
-  });
-
-  it('starts the devtools in the pages of the dev server, before the application, with their option', () => {
-    const { tags } = run({ devtools: true }, '<html></html>', { server: { config: { base: '/app/' } } }) as { tags: Array<{ attrs: { src: string }, injectTo: string }> };
-
-    expect(tags.map(({ attrs, injectTo }) => [attrs.src, injectTo])).toEqual([['/app/@id/__x00__virtual:xaendar-reload', 'head-prepend'], ['/app/@id/__x00__virtual:xaendar-devtools', 'head-prepend']]);
+    expect(run({ devtools: true }, html, { server: { config: { base: '/' } } })).toEqual(tags('/@id/__x00__virtual:xaendar-devtools'));
+    expect(run({ devtools: true }, html, { server: { config: { base: '/app/' } } })).toEqual(tags('/app/@id/__x00__virtual:xaendar-devtools'));
+    expect(run({}, html, { server: { config: { base: '/' } } })).toBe(html);
   });
 });

@@ -25,7 +25,7 @@ export type NavigateOptions = HrefOptions & {
   /**
    * Where the page is scrolled once shown: `'auto'` (by default) to the element of the fragment, else the top;
    * `'preserve'` leaves the scroll position as it is, for a navigation changing the page in place (a switch of
-   * language, a tab or a filter in the query). Back, forward and reloads always get the position the browser restores.
+   * language, a tab or a filter in the query). Back and forward always get the position the browser restores.
    */
   readonly scroll?: 'auto' | 'preserve';
 };

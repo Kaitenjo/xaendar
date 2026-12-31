@@ -186,7 +186,7 @@ function preloading(Base: typeof Router): typeof Router {
     }
 
     /**
-     * Runs the preloads of the routes shown again, as a reload does, keeping their elements: no guard is called, and the
+     * Runs the preloads of the routes shown again, keeping their elements: no guard is called, and the
      * values replace the ones of `preloaded()` once they are all loaded. What `prefetch()` preloaded is dropped, older than
      * what it loads, even when it shows no page (an error page, before the first navigation). A page whose lazy routes are
      * loading stays the navigation in progress.
@@ -249,7 +249,7 @@ function preloading(Base: typeof Router): typeof Router {
     /**
      * Gives the values of the routes a navigation shows: for the first URL of a page the server rendered, the ones it
      * transferred (see `preloadedByServer`); for another, the ones `prefetch()` preloaded for its URL from this page.
-     * Unless it carries what the preloads would read (its data) or asks for them again (`force`, a reload); else loads
+     * Unless it carries what the preloads would read (its data) or asks for them again (`force`); else loads
      * them.
      *
      * @param run - The guarding.
@@ -289,7 +289,7 @@ function preloading(Base: typeof Router): typeof Router {
     /**
      * Loads the values the routes of a match preload, all at once: the routes entered, and the routes kept whose
      * parameters (of their segments and of their parents') changed or whose `preloadOn` names what changed of the query, or
-     * all with `force` and reloads; the other routes keep the values they preloaded. The ones this guarding called already
+     * all with `force`; the other routes keep the values they preloaded. The ones this guarding called already
      * are waited for, not called again.
      *
      * @param run - The guarding.

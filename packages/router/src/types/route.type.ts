@@ -101,7 +101,7 @@ export type ViewRoute = RouteBase & {
   /**
    * The values loaded before the route is shown, with `withPreloads()`, by key, read with `router.preloaded()`: the
    * navigation waits for them, after its guards, the previous page shown meanwhile. Called again when the parameters of
-   * the path change, with `force` and on a reload, never for a change of the fragment alone, nor of the query unless
+   * the path change, with `force` and by `refresh()`, never for a change of the fragment alone, nor of the query unless
    * `preloadOn` names it. All the preloads of a navigation run at once: one needing the values of the routes above asks
    * for them with its second argument (see `Preload`).
    */

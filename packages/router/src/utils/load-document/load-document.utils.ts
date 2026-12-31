@@ -12,13 +12,13 @@ import type { Router } from '../../models/router/router.model';
  * @param replace - Whether it replaces the current entry of the history.
  */
 export function loadDocument(router: Router, href: string, replace: boolean): void {
-  router['_loading'] = router['_leaving'] = true;
+  router['_leaving'] = true;
   if (location.href === href) {
-    // WebKit fires the event of a reload in a later task: `_onNavigate` ends the loading
     location.reload();
     return;
   }
 
+  router['_loading'] = true;
   location[replace ? 'replace' : 'assign'](href);
   router['_loading'] = false;
 }

@@ -87,19 +87,17 @@ describe('Router view transitions', () => {
     expect(transitions).toEqual([]);
     expect(await router.navigate('/users/1')).toBe('done');
     await router.navigate('/users/2', { replace: true });
-    await navigation.reload().finished;
     await navigation.navigate(`${ORIGIN}/users/3`).finished;
     await navigation.traverse(0).finished;
     await navigation.traverse(1).finished;
     expect(transitions).toEqual([
       { types: ['xd-push'], path: '/users/1' },
       { types: ['xd-replace'], path: '/users/2' },
-      { types: ['xd-reload'], path: '/users/2' },
       { types: ['xd-push'], path: '/users/3' },
       { types: ['xd-traverse', 'xd-back'], path: '/' },
       { types: ['xd-traverse', 'xd-forward'], path: '/users/2' }
     ]);
-    expect([navigation.scrolls.length, scrollTo.mock.calls.length]).toEqual([3, 3]);
+    expect([navigation.scrolls.length, scrollTo.mock.calls.length]).toEqual([3, 2]);
   });
 
   it('lets navigate decide per call', async () => {

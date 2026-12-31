@@ -59,7 +59,7 @@ export type RouterState = {
    */
   readonly preloads: Preloaded;
   /**
-   * How many navigations created the elements of the routes again (`force`, reloads).
+   * How many navigations created the elements of the routes again (`force`).
    */
   readonly reloads: number;
   /**
@@ -700,17 +700,6 @@ function findById(root: Document | ShadowRoot, id: string): Element | null {
 }
 
 /**
- * Tells whether a navigation goes back to the scroll position of its entry, a move in the history and a reload, instead
- * of to a fragment or to the top.
- *
- * @param event - The event of the navigation.
- * @returns Whether it does.
- */
-function restoresScroll({ navigationType }: NavigateEvent): boolean {
-  return navigationType === 'traverse' || navigationType === 'reload';
-}
-
-/**
  * Goes to the element of a fragment once the browser was asked to (`event.scroll()`), which moves the focus, `:target`
  * and where Tab goes on from there: by hand where it did not, for an element in a shadow root, where no browser looks,
  * and in Firefox, which goes to a single fragment per document in the navigations intercepted.
@@ -924,7 +913,7 @@ export class Router {
   protected _pending: AbortController | undefined;
   /**
    * Whether the router is asking the browser for a document (`loadDocument`): the `navigate` event of that navigation is
-   * left alone.
+   * left alone. For good in a document shown again that is loaded again (see `_restored` of `withGuards()`).
    *
    * @internal
    */
@@ -967,7 +956,7 @@ export class Router {
   protected _leaving = false;
   /**
    * Whether that navigation ended one that made the current entry, whose page is never shown: what the browser loads may
-   * be a file, the document staying, which nothing tells.
+   * be a file, the document staying, which nothing tells. Never for a reload, which loads that very page.
    *
    * @internal
    */
@@ -1641,11 +1630,15 @@ export class Router {
 
   /**
    * Intercepts a navigation of the document into the application. It refuses the current URL unless the navigation is
-   * forced, a reload or a move in the history, or goes to its fragment again (`#` too, the top of the page): a reader
+   * forced or a move in the history, or goes to its fragment again (`#` too, the top of the page): a reader
    * who scrolled away follows the same link of an index. An entry a script makes for that URL is left as it is. With
    * guards, it shows the URL at once when they all let it go at once; else it prevents the navigation and issues it
    * again once they let it (a move in the history is guarded while the address bar shows it, then taken back when
    * refused).
+   *
+   * N.B. Deliberate: a reload is left to the browser, whoever asks for it. Who calls `location.reload()` wants a new
+   * document, its modules and its memory included; `navigate` with `force` creates the page again without one, and
+   * `refresh()` only loads its values.
    *
    * @param event - The event of the navigation.
    * @internal
@@ -1681,13 +1674,18 @@ export class Router {
     }
 
     const loading = this._loading;
-    if (event.navigationType === 'reload') {
-      // not for another event: WebKit tells a document it shows again of the move back to it, before the reload `loadDocument` asked for
-      this._loading = false;
+    const { info, navigationType } = event;
+    const url = new URL(event.destination.url);
+    const isReload = navigationType === 'reload';
+    if (isReload) {
+      // Firefox forgets the data of the entry when a script asks for the reload, unless they are written during its event
+      const data = this._dataOf(event);
+      if (data !== undefined) {
+        this._navigation!.updateCurrentEntry({ state: data });
+      }
     }
 
-    const url = new URL(event.destination.url);
-    const path = loading || !event.canIntercept || event.formData ? undefined : this._pathOf(url);
+    const path = loading || isReload || !event.canIntercept || event.formData ? undefined : this._pathOf(url);
     const leaving = this._leaving = path === undefined || this._leftToServer(path);
     if (!leaving || this._navigating.get()?.navigationType !== 'initial') {
       // a navigation supersedes the guarding running, but the one of the first URL when another document is
@@ -1699,8 +1697,9 @@ export class Router {
     if (leaving) {
       if (!loading && this._overtaken()) {
         const ended = this._navigating.get()!;
-        // the entry of a move in the history is the one of another page, to keep
-        this._abandoned = ended.navigationType !== 'traverse';
+        // the entry of a move in the history is the one of another page, to keep; the one a reload loads keeps its URL:
+        // replaced meanwhile, Firefox loads the page shown under it
+        this._abandoned = ended.navigationType !== 'traverse' && !isReload;
         // aborted by the browser, whatever its lazy routes still wait for
         this._end(ended);
       }
@@ -1710,14 +1709,13 @@ export class Router {
 
     this._abandoned = false;
 
-    const { info, navigationType } = event;
     if (this._resume(event, url)) {
       return;
     }
 
     const data = this._dataOf(event);
     const ticket = info instanceof Ticket ? info : undefined;
-    const force = !!ticket?.force || navigationType === 'reload';
+    const force = !!ticket?.force;
     // `url.hash` is empty for `#`
     if (!force && navigationType !== 'traverse' && this._shows(url.href) && (ticket?.keepScroll || !url.href.includes('#'))) {
       event.preventDefault();
@@ -1757,12 +1755,14 @@ export class Router {
    * Gives the data of the entry a navigation goes to.
    *
    * @param event - The event of the navigation.
-   * @returns The data: for a move in the history, the ones of its entry, which WebKit leaves out of `event.destination`.
+   * @returns The data: for a move in the history, the ones of its entry, which WebKit leaves out of `event.destination`, as
+   *   Firefox does the ones of the entry `location.reload()` loads again.
    * @internal
    */
   protected _dataOf({ destination, navigationType }: NavigateEvent): unknown {
-    return destination.getState()
-      ?? (navigationType === 'traverse' ? this._navigation!.entries().find(({ key }) => key === destination.key)?.getState() : undefined);
+    const navigation = this._navigation!;
+    const entry = navigationType === 'reload' ? navigation.currentEntry : navigationType === 'traverse' ? navigation.entries().find(({ key }) => key === destination.key) : undefined;
+    return destination.getState() ?? entry?.getState();
   }
 
   /**
@@ -2012,7 +2012,7 @@ export class Router {
     const stays = this._keepsPage(event, url);
     // the guards refusing the path are asked again: only once they answered it is known whether a page is shown
     const unshown = this._state.get().match === NOTHING.match && this._pathOf(url) === this._state.get().path;
-    const keepsScroll = keepScroll || restoresScroll(event);
+    const keepsScroll = keepScroll || event.navigationType === 'traverse';
     const toFragment = !keepsScroll && url.hash.length > 1;
     event.intercept({
       scroll: 'manual',
@@ -2038,19 +2038,18 @@ export class Router {
    * @returns Whether it does: never for an error page, tried again, nor before the first page or after one refused.
    * @internal
    */
-  protected _keepsPage({ info, navigationType }: NavigateEvent, url: URL): boolean {
+  protected _keepsPage({ info }: NavigateEvent, url: URL): boolean {
     const from = this._state.get();
     return from.match !== NOTHING.match
       && !from.failure
       && this._pathOf(url) === from.path
-      && navigationType !== 'reload'
       && !((info instanceof Ticket || info instanceof Passed) && info.force);
   }
 
   /**
    * Shows the page of a navigation, then, unless it showed nothing new (superseded, taken back, redirected), scrolls
-   * once the outlets updated and announces the page (with `withAnnouncer()`). A move in the history and a reload get the scroll the browser
-   * restores; a fragment, the element of its `id`, found in the open shadow roots too, which takes the focus (see
+   * once the outlets updated and announces the page (with `withAnnouncer()`). A move in the history gets the scroll
+   * the browser restores; a fragment, the element of its `id`, found in the open shadow roots too, which takes the focus (see
    * `goTo`); anything else, the top of the page (or the named anchor the browser finds); nothing with
    * `scroll: 'preserve'`. The page is announced when the path changed, or an error
    * page was shown or left: by its title when the routes give one or the page changed it, else by its path. When it
@@ -2061,7 +2060,7 @@ export class Router {
    * in the next task: WebKit makes its entry the current one only once the handlers ran, and until then the document is
    * on the entry left, whose scroll `event.scroll()` would restore.
    *
-   * N.B. Deliberate: a move in the history and a reload go where the router saw the reader leave the entry, instead of
+   * N.B. Deliberate: a move in the history goes where the router saw the reader leave the entry, instead of
    * calling `event.scroll()`, which restores something else: Chromium the scroll of the page left, once the layout of the
    * new one was read, Firefox no more than the page left could scroll, and Firefox and WebKit the top after a move back
    * refused once. It stays for an entry left by another document, which the router did not see.
@@ -2076,7 +2075,8 @@ export class Router {
    */
   protected async _show(event: NavigateEvent, url: URL, commit: () => Promise<void>, keepScroll: boolean): Promise<boolean> {
     this._track(event, url.href);
-    if (event.navigationType === 'traverse') {
+    const isMove = event.navigationType === 'traverse';
+    if (isMove) {
       await nextTask();
     }
 
@@ -2110,9 +2110,9 @@ export class Router {
     const scrolled = this._scrolled.get(entry);
     this._scrolled.delete(entry);
     if (!keepScroll) {
-      target = url.hash.length > 1 && !restoresScroll(event) ? findById(document, decodeFragment(url.hash.slice(1))) : null;
+      target = url.hash.length > 1 && !isMove ? findById(document, decodeFragment(url.hash.slice(1))) : null;
       const left = deepActiveElement();
-      if (scrolled && restoresScroll(event)) {
+      if (scrolled && isMove) {
         scrollTo(scrolled);
       } else {
         event.scroll();

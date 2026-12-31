@@ -22,7 +22,7 @@ navigation.addEventListener('navigate', event => {
   if (!event.canIntercept || event.downloadRequest !== null) {
     return;                                                    // left to the browser
   }
-  // links, back and forward, reloads, navigation.navigate(): the URL commits, scroll and focus follow the handler
+  // links, back and forward, navigation.navigate(): the URL commits, scroll and focus follow the handler
   event.intercept({ handler: () => render(new URL(event.destination.url).pathname) });
 });
 navigation.navigate('/users/42', { state: { from: 'list' } });  // the state of the new history entry`
