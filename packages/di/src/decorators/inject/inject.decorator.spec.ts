@@ -181,6 +181,19 @@ describe('Inject', () => {
       expect(cart.read(badge)).toBe(second);
     });
 
+    it('keeps it out of the page for a form whose control is named isConnected', () => {
+      const { page, badge } = connect([CartService]);
+      const cart = decorate(Inject(CartService));
+      cart.attach(badge);
+      const first = cart.read(badge);
+      Object.defineProperty(badge, 'isConnected', { value: document.createElement('input') });
+      page.remove();
+      disposeProviders(page);
+      expect(cart.read(badge)).toBe(first);
+      document.body.append(page);
+      expect(cart.read(badge)).not.toBe(first);
+    });
+
     it('keeps a value received or taken from another token, which a disposal does not forget, and a value assigned', () => {
       const config = { url: '/api' };
       const CONFIG = new DIToken<{ url: string }>('CONFIG');

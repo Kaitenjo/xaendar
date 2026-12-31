@@ -44,6 +44,11 @@ type Starts = {
 };
 
 /**
+ * The properties of a node read whatever the names of the elements of the page (see {@link unshadowed}).
+ */
+type UnshadowedName = 'isConnected' | 'nodeType' | 'ownerDocument' | 'parentNode';
+
+/**
  * An element as the browser connects and disconnects it, its class declaring its callbacks or not.
  */
 type ConnectedElement = {
@@ -967,7 +972,7 @@ class OutOfDomInjector {
    * be kept for the wrong document.
    */
   get isConnected(): boolean {
-    return this.parentNode.isConnected !== false;
+    return !isDetached(this.parentNode);
   }
 
   /**
@@ -1037,7 +1042,7 @@ function findLinked(node: InjectionNode, token: Token<unknown>, merge: boolean |
   }
 
   // Every injector of the chain descends from the same node or document: checking the first one checks them all
-  if (current.isConnected === false) {
+  if (isDetached(current)) {
     throw notConnected(`the injector given to ${describe(node)}`, token);
   }
 
@@ -1224,7 +1229,7 @@ export function toFlags(options: InjectOptions | undefined): number {
  *   would be kept. When no provider gives a token that is not optional.
  */
 export function injectInto(node: InjectionNode, token: Token<unknown>, flags: number): unknown {
-  if (node.isConnected === false) {
+  if (isDetached(node)) {
     throw notConnected(describe(node), token);
   }
 
@@ -1421,7 +1426,7 @@ function holdConnection(target: CustomElementConstructor, initializers: readonly
   wrapCallback(target, 'connectedCallback', (element, forward) => {
     // Told late, once the element was removed again (see startInjector): the connection never reaches the class, nor
     // does the disconnection that follows
-    if (element[INITIALIZED] === undefined && element.isConnected === false) {
+    if (element[INITIALIZED] === undefined && isDetached(element)) {
       element[DEFERRED] = NEVER_READY;
       return;
     }
@@ -1450,7 +1455,7 @@ function holdConnection(target: CustomElementConstructor, initializers: readonly
     element[DEFERRED] = undefined;
     // An element moved is connected again at once: it goes on waiting, with the values it has
     queueMicrotask(() => {
-      if (!element.isConnected) {
+      if (isDetached(element)) {
         disposeProviders(element as Node);
       }
     });
@@ -1631,7 +1636,7 @@ function readiness(node: InjectionNode, started: Promise<void> | undefined): Pro
 function startInjector(node: InjectionNode, run: Runner = runDirectly): Promise<void> | undefined {
   const providers = node[INITIALIZED] === undefined ? providersOf(node) : null;
   const initializers = providers && INITIALIZERS.get(providers);
-  return initializers && node.isConnected !== false ? start(node, initializers, NODE_STARTS, aboveOf(node), run) : undefined;
+  return initializers && !isDetached(node) ? start(node, initializers, NODE_STARTS, aboveOf(node), run) : undefined;
 }
 
 /**
@@ -1758,7 +1763,7 @@ function start(owner: InjectionNode, initializers: readonly GivenInitializer[], 
   // One with initializers left whose node was removed meanwhile ends here, and starts again at its next connection: out
   // of its tree they would find the values of the root, which the node would keep once it is back
   const goesOn = (left: boolean): boolean => {
-    if (left && current() && owner.isConnected === false) {
+    if (left && current() && isDetached(owner)) {
       starts.set(owner, undefined);
     }
 
@@ -2319,7 +2324,7 @@ function checkOwners(): void {
  * @param read - Its accessor, `undefined` where the DOM has none.
  * @returns Its value.
  */
-function unshadowed(node: InjectionNode, name: 'nodeType' | 'ownerDocument' | 'parentNode', read: (() => unknown) | undefined): unknown {
+function unshadowed(node: InjectionNode, name: UnshadowedName, read: (() => unknown) | undefined): unknown {
   if (!read) {
     return node[name];
   }
@@ -2338,7 +2343,7 @@ function unshadowed(node: InjectionNode, name: 'nodeType' | 'ownerDocument' | 'p
  * @param read - The accessor of this page.
  * @returns Its value.
  */
-function foreign(node: InjectionNode, name: 'nodeType' | 'ownerDocument' | 'parentNode', read: () => unknown): unknown {
+function foreign(node: InjectionNode, name: UnshadowedName, read: () => unknown): unknown {
   let value: unknown;
   // An injector out of the DOM is told first: an accessor throwing at each lookup from one would cost much more
   if (node.nodeType !== 0) {
@@ -2358,7 +2363,7 @@ function foreign(node: InjectionNode, name: 'nodeType' | 'ownerDocument' | 'pare
  * @param name - The property.
  * @returns The accessor, `undefined` where the DOM has none.
  */
-function accessorOf(name: 'nodeType' | 'ownerDocument' | 'parentNode'): (() => unknown) | undefined {
+function accessorOf(name: UnshadowedName): (() => unknown) | undefined {
   return NODE && Object.getOwnPropertyDescriptor(NODE.prototype, name)?.get;
 }
 
@@ -2370,6 +2375,18 @@ function accessorOf(name: 'nodeType' | 'ownerDocument' | 'parentNode'): (() => u
  */
 function isDocument(node: InjectionNode): boolean {
   return unshadowed(node, 'nodeType', NODE_TYPE) === DOCUMENT_NODE;
+}
+
+/**
+ * Tells whether a node is out of its tree, an element of it named `isConnected` notwithstanding (see
+ * {@link unshadowed}). The accessor is found for such an element alone.
+ *
+ * @param node - The node.
+ * @returns Whether it is, `false` for a node which does not tell.
+ */
+export function isDetached(node: InjectionNode): boolean {
+  const isConnected: unknown = node.isConnected;
+  return (isConnected && isConnected !== true ? unshadowed(node, 'isConnected', accessorOf('isConnected')) : isConnected) === false;
 }
 
 /**
@@ -2435,7 +2452,7 @@ function mergeProviders(current: readonly GivenProvider[] | null, given: readonl
  * @param target - The class, anything else for a node without one.
  * @returns The providers, `null` when the class declares none.
  */
-function classProvidersOf(target: object): readonly GivenProvider[] | null {
+function classProvidersOf(target: object | null | undefined): readonly GivenProvider[] | null {
   if (!target) {
     return null;
   }
@@ -2468,13 +2485,14 @@ function indexOfToken(providers: readonly GivenProvider[], token: Token<unknown>
 }
 
 /**
- * Gives the providers of a node: the ones of its class (see `@Provide`).
+ * Gives the providers of a node: the ones of its class (see `@Provide`), read from its prototype, since a form gives a
+ * control named `constructor` before its class.
  *
  * @param node - The node.
  * @returns The providers, `null` when it has none.
  */
 function providersOf(node: InjectionNode): readonly GivenProvider[] | null {
-  return classProvidersOf(node.constructor);
+  return classProvidersOf((Object.getPrototypeOf(node) as InjectionNode | null)?.constructor);
 }
 
 /**

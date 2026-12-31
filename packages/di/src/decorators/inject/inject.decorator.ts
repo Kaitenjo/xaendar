@@ -4,7 +4,7 @@ import type { MergeInjectOptions } from '../../types/merge-inject-options.type';
 import type { OptionalInjectOptions } from '../../types/optional-inject-options.type';
 import type { Token } from '../../types/token.type';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
-import { holdsForgotten, injectInto, isForgotten, MERGE, toFlags } from '../../utils/injector/injector.utils';
+import { holdsForgotten, injectInto, isDetached, isForgotten, MERGE, toFlags } from '../../utils/injector/injector.utils';
 
 /**
  * The value of an accessor `@Inject` has not looked up yet.
@@ -102,7 +102,7 @@ export function Inject<Value, Class extends Node>(token: Token<Value>, options?:
     get(this: Class): Value {
       const value = target.get.call(this);
       // A value its provider disposed of is looked up again once the element is connected, under its providers
-      return value === UNRESOLVED || (forgotten(value) && this.isConnected) ? injectAccessor(this, target, token, flags) : value;
+      return value === UNRESOLVED || (forgotten(value) && !isDetached(this)) ? injectAccessor(this, target, token, flags) : value;
     },
     init: unresolved
   });

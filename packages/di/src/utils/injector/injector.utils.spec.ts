@@ -279,13 +279,36 @@ describe('providers', () => {
     expect(inject(node, API_URL)).toBe('/root');
   });
 
+  it('reads the class and the connection of a form whose controls are named constructor and isConnected', async () => {
+    const page = connect([{ token: API_URL, value: '/api' }]);
+    const input = document.createElement('input');
+    Object.defineProperty(page, 'constructor', { value: input });
+    Object.defineProperty(page, 'isConnected', { value: input });
+    page.append(input);
+    expect(inject(input, API_URL)).toBe('/api');
+    const injector = createInjector([], page);
+    expect(inject(injector, API_URL)).toBe('/api');
+    const loaded = Promise.withResolvers<void>();
+    const last = vi.fn();
+    const form = connect([provideInitializer(() => loaded.promise), provideInitializer(last)]);
+    Object.defineProperty(form, 'isConnected', { value: input });
+    form.remove();
+    page.remove();
+    loaded.resolve();
+    await flush();
+    expect(last).not.toHaveBeenCalled();
+    expect(() => inject(page, API_URL)).toThrow('before being connected');
+    expect(() => inject(injector, API_URL)).toThrow('before being connected');
+  });
+
   it('gives a form out of its document, whose control is named ownerDocument, the root of the document', () => {
     const factory = vi.fn(() => 'made');
     const TOKEN = new DIToken<string>('TOKEN', { factory });
     const form = document.createElement('form');
     const input = form.appendChild(document.createElement('input'));
     Object.defineProperty(form, 'ownerDocument', { value: input });
-    Object.defineProperty(form, 'isConnected', { value: input });
+    // As a node of a DOM that does not tell whether it is connected
+    Object.defineProperty(form, 'isConnected', { value: undefined });
     expect(inject(form, TOKEN)).toBe('made');
     expect(factory).toHaveBeenCalledExactlyOnceWith(document);
   });
@@ -458,7 +481,7 @@ describe('providers', () => {
     const descriptor = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')!;
     const form = document.body.appendChild(document.createElement('form'));
     class Page {}
-    Object.defineProperty(form, 'parentNode', { value: { nodeType: 1, constructor: Page }, configurable: true });
+    Object.defineProperty(form, 'parentNode', { value: Object.assign(new Page(), { nodeType: 1 }), configurable: true });
     Object.defineProperty(Node.prototype, 'parentNode', { value: null, writable: true, configurable: true });
     try {
       for (const nodes of [Node, undefined]) {
