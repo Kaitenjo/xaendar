@@ -1,7 +1,7 @@
 import { type DesignToken, listDesignTokens, readFileVariables } from '@xaendar/design-tokens';
 import { existsSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
-import { preprocessCSS, resolveConfig } from 'vite';
+import { build, preprocessCSS, type PreprocessCSSResult, type ResolvedConfig } from 'vite';
 import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { CustomElementsManifest } from '../../types/custom-elements-manifest/custom-elements-manifest.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
@@ -13,6 +13,11 @@ import type { WorkspaceLibrary } from '../../types/workspace-library.type';
  * The stylesheet of the design tokens of a library, at the root of its package.
  */
 export const LIBRARY_TOKENS = 'tokens.css';
+
+/**
+ * The module of the build compiling the design tokens, which is empty (see {@link compileTokens}).
+ */
+const TOKENS_MODULE = '\0xaendar-library-tokens';
 
 /**
  * A file a stylesheet names by a path relative to it, after its comments, which name none.
@@ -38,11 +43,11 @@ export async function readLibraryTokens({ name, root, tokens }: WorkspaceLibrary
     throw new XaendarPluginError(`Cannot find ${missing}, which the tokens of the library ${name} list: write the path of a stylesheet from its folder, as src/tokens.css.`);
   }
 
-  // N.B. Deliberate: in production, as the build of the library after it, which finds the NODE_ENV Vite writes in the environment here
-  const config = await resolveConfig({ configFile: false, root, logLevel: 'warn' }, 'build', 'production', 'production');
   // One stylesheet importing them all: Vite puts the imports left to the browser before the rules
   const entry = tokens.map(token => `@import ${JSON.stringify(`./${posix.relative(root, token)}`)};`).join('\n');
-  const { code } = await preprocessCSS(entry, `${root}/${LIBRARY_TOKENS}`, config);
+  const { code } = await compileTokens(entry, root).catch(error => {
+    throw new XaendarPluginError(`The tokens of the library ${name} do not compile: ${(error as Error).message}`, { cause: error });
+  });
   const file = Array.from(code.matchAll(RELATIVE_URL), ([, url]) => url).find(url => url !== undefined);
   if (file) {
     throw new XaendarPluginError(`The tokens of the library ${name} read ${file}, a file its package does not hold: write its content in a data: URL, or an absolute URL.`);
@@ -50,6 +55,43 @@ export async function readLibraryTokens({ name, root, tokens }: WorkspaceLibrary
 
   const css = `${code.trim()}\n`;
   return { css, tokens: listDesignTokens(css) };
+}
+
+/**
+ * Compiles the stylesheet of the design tokens of a library, inside a build of Vite of a module that is empty.
+ *
+ * N.B. Deliberate: with the configuration of a build, not one resolved alone. Vite closes at the end of a build the compiler
+ * of Sass its configuration started: the one of `sass-embedded`, a process of its own, would stay open, and the command
+ * would never end. It runs in production, as the build of the library after it, which finds the NODE_ENV Vite writes in the
+ * environment here.
+ *
+ * @param source - The stylesheet, importing the ones of the library.
+ * @param root - The folder of the library, its real path.
+ * @returns A promise resolving to the stylesheet compiled.
+ * @throws The error of the stylesheet that does not compile, as its compiler gives it.
+ */
+async function compileTokens(source: string, root: string): Promise<PreprocessCSSResult> {
+  let config: ResolvedConfig;
+  let compiled!: Promise<PreprocessCSSResult>;
+  await build({
+    configFile: false,
+    root,
+    logLevel: 'warn',
+    build: { write: false, rolldownOptions: { input: TOKENS_MODULE } },
+    plugins: [{
+      name: 'xaendar:library-tokens',
+      configResolved(resolved) {
+        config = resolved;
+      },
+      resolveId: id => id,
+      load() {
+        compiled = preprocessCSS(source, `${root}/${LIBRARY_TOKENS}`, config);
+        // The build waits for it, and ends well even when it fails: the error is the one of the compiler, not the one of the build
+        return compiled.then(() => '', () => '');
+      }
+    }]
+  });
+  return compiled;
 }
 
 /**

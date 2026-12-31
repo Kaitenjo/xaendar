@@ -1,13 +1,20 @@
 import type { ComponentOrDirectiveMetadata } from '@xaendar/compiler';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { XaendarPluginError } from '../../models/plugin-error/plugin-error.model';
 import type { CustomElementsManifest } from '../../types/custom-elements-manifest/custom-elements-manifest.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
 import { toPosixPath } from '../../utils/path/path.utils';
 import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from './library-tokens.utils';
+
+// The files of Windows, which no other system holds
+vi.mock('node:fs', async importOriginal => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return { ...fs, existsSync: vi.fn(fs.existsSync), readFileSync: vi.fn(fs.readFileSync) };
+});
 
 let root: string;
 
@@ -32,7 +39,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.resetAllMocks();
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -70,6 +79,27 @@ describe('readLibraryTokens()', () => {
 
   it('refuses a stylesheet that is missing', async () => {
     await expect(read({}, ['src/none.css'])).rejects.toThrow(`Cannot find ${root}/src/none.css, which the tokens of the library @acme/ui list`);
+  });
+
+  it('refuses a stylesheet that does not compile, with the message of its compiler', async () => {
+    const failed = read({ 'src/tokens.scss': ':root { --ui-gap: #{$missing} }' });
+
+    await expect(failed).rejects.toBeInstanceOf(XaendarPluginError);
+    await expect(failed).rejects.toThrow(/^The tokens of the library @acme\/ui do not compile: .*Undefined variable/s);
+  });
+
+  it('closes the process of the compiler of sass-embedded, which would keep the command open', async () => {
+    const dispose = vi.fn();
+    vi.stubGlobal('disposeSass', dispose);
+
+    const { tokens } = (await read({
+      'node_modules/sass-embedded/package.json': '{ "name": "sass-embedded", "version": "1.0.0", "type": "module", "main": "index.js" }',
+      'node_modules/sass-embedded/index.js': 'export const initAsyncCompiler = async () => ({ compileStringAsync: async css => ({ css, loadedUrls: [] }), dispose: async () => disposeSass() });\n',
+      'src/tokens.scss': ':root { --ui-gap: 4px }'
+    }, ['src/tokens.scss']))!;
+
+    expect(tokens).toEqual([{ name: '--ui-gap', value: '4px' }]);
+    expect(dispose).toHaveBeenCalledOnce();
   });
 
   it('refuses a file named by a relative path, which the package does not hold', async () => {
@@ -115,5 +145,18 @@ describe('addTokensToElements()', () => {
 
     expect(manifest.modules[0].declarations[0].cssProperties).toEqual([{ name: '--ui-gap', description: 'Mine' }, { name: '--ui-accent', default: 'red', description: 'The actions' }, { name: '--ui-danger', default: '#f00' }]);
     expect(manifest.modules[1].declarations).toEqual([element('Tile'), element('Plain')]);
+  });
+
+  it('finds the stylesheets of a library on Windows, whose paths begin with the letter of a drive', () => {
+    vi.mocked(existsSync).mockImplementation(path => path === 'C:/ws/src/card/card.css');
+    vi.mocked(readFileSync).mockReturnValue(':host { color: var(--ui-accent) }');
+    const analysis = { base: 'C:/ws/src', declarations: new Map([['card/card#Card', { styleUrls: ['./card.css'] }]]) } as unknown as LibraryAnalysis;
+    const manifest: CustomElementsManifest = {
+      schemaVersion: '2.1.0',
+      modules: [{ kind: 'javascript-module', path: 'card/card.js', declarations: [{ kind: 'class', customElement: true, name: 'Card', tagName: 'ui-card' }], exports: [] }]
+    };
+    addTokensToElements(manifest, analysis, [{ name: '--ui-accent', value: 'red' }]);
+
+    expect(manifest.modules[0].declarations[0].cssProperties).toEqual([{ name: '--ui-accent', default: 'red' }]);
   });
 });
