@@ -53,6 +53,22 @@ describe('importExtensionModule()', () => {
     expect(deregister).toHaveBeenCalledOnce();
   });
 
+  it('imports one module at a time, each with the compiler of its own project, after one that fails too', async () => {
+    const calls = new Array<string>();
+    vi.mocked(Module.registerHooks).mockImplementation(() => {
+      calls.push('register');
+      return { deregister: () => calls.push('deregister') };
+    });
+
+    const [missing, tools] = await Promise.allSettled([
+      importExtensionModule({ file: join(root, 'missing.mjs'), mtimeMs: 2 }, join(root, 'a')),
+      importExtensionModule({ file: join(root, 'tools.mjs'), mtimeMs: 15 }, join(root, 'b'))
+    ]);
+
+    expect([missing.status, tools.status]).toEqual(['rejected', 'fulfilled']);
+    expect(calls).toEqual(['register', 'deregister', 'register', 'deregister']);
+  });
+
   it('gives the running compiler whatever the package of the extension reaches, and its own one when that cannot be found', async () => {
     await importExtensionModule({ file: join(root, 'tools.mjs'), mtimeMs: 13 }, root);
     const resolve = vi.mocked(Module.registerHooks).mock.calls[0][0].resolve!;
