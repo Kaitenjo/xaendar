@@ -133,6 +133,15 @@ describe('createLibraryManifest()', () => {
     expect(createLibraryManifest({}, analysisOf([['card#Card', { ...card, templateUrl: './missing.html' } as ComponentOrDirectiveMetadata]]), program, LIBRARY, '1.2.0').declarations['card#Card']).not.toHaveProperty('parts');
   });
 
+  it('names a .mts module of the library, which the compiler gives the extension of its JavaScript, as its package does', () => {
+    writeFileSync(`${root}/src/theme.mts`, 'export type Theme = string;');
+    const withTheme = createProgram([`${root}/src/card.ts`, `${root}/src/theme.mts`], {});
+
+    expect(createLibraryManifest({}, analysisOf([['card#Card', component('Card', `import('${root}/src/theme.mjs').Theme`)]]), withTheme, LIBRARY, '1.2.0').declarations['card#Card'].inputs).toEqual([
+      { name: 'size', type: 'import(\'./theme\').Theme' }
+    ]);
+  });
+
   it('throws on a type reading a name its module does not export, or a file outside of the library', () => {
     const analysis = analysisOf([
       ['tile#Tile', component('Tile', `import('${root}/src/tile').Hidden`)],

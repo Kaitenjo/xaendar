@@ -837,6 +837,23 @@ describe('getTemplateDiagnostics imported symbols', () => {
     ]);
   }, TIMEOUT);
 
+  it.each([['esm.mts', './esm.mjs'], ['esm.mts', './esm.mts'], ['common.cts', './common.cjs']])('reads the exports and the directives of src/%s imported as %s', async (file, path) => {
+    project.write(`src/${file}`, [
+      'import { Directive, InputSignal, Property } from \'@xaendar/core\';',
+      'export declare function double(value: number): number;',
+      '@Directive({ selector: \'badge\' })',
+      'export class Badge { @Property(0) accessor count!: InputSignal<number>; }',
+      ''
+    ].join('\n'));
+    const imports = `@import { Badge, double } from '${path}';\n`;
+
+    expect(await diagnose(`${imports}<p @@badge(count="{ 1 }")>{ double(1) }</p>`)).toEqual([]);
+    expect(await diagnose(`${imports}<p @@badge(count="{ 'a' }")>{ double('b') }</p>`)).toEqual([
+      ['count="{ \'a\' }"', 'Type \'string\' does not satisfy the expected type \'number\'.', DiagnosticCategory.Error],
+      ['\'b\'', 'Argument of type \'string\' is not assignable to parameter of type \'number\'.', DiagnosticCategory.Error]
+    ]);
+  }, TIMEOUT);
+
   it('reports a package that is not installed, and an alias the project doesn\'t declare, on their path', async () => {
     expect(await diagnose('@import { x } from \'@acme/missing\';\n@import { y } from \'@nope/utils\';')).toEqual([
       ['@acme/missing', 'Cannot find module "@acme/missing"', DiagnosticCategory.Error],

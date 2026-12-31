@@ -75,6 +75,18 @@ describe('emitLibraryDeclarations()', () => {
     expect(readFileSync(`${dist}/public-api.d.ts`, 'utf-8')).toBe('export * from "./.shared/badge.js";\n');
   });
 
+  it('writes the declarations of a .mts module, and the ones written by hand, as .d.ts files, which the package.json names', () => {
+    const dist = emitLibrary('mts', {
+      'src/public-api.ts': 'export * from \'./tools/format.mjs\';\nexport type { Theme } from \'./tools/theme.mjs\';\n',
+      'src/tools/format.mts': 'export const format = (value: number): string => `${value}`;\n',
+      'src/tools/theme.d.mts': 'export type Theme = string;\n'
+    });
+
+    expect(readFileSync(`${dist}/public-api.d.ts`, 'utf-8')).toBe('export * from "./tools/format.js";\nexport type { Theme } from "./tools/theme.js";\n');
+    expect(readFileSync(`${dist}/tools/format.d.ts`, 'utf-8')).toBe('export declare const format: (value: number) => string;\n');
+    expect(readFileSync(`${dist}/tools/theme.d.ts`, 'utf-8')).toBe('export type Theme = string;\n');
+  });
+
   it('writes the declaration files of the library, and leaves the paths of the packages and the ones written so already', () => {
     const dist = emitLibrary('declaration-files', {
       'src/public-api.ts': 'export * from \'./card/card.js\';\nexport type { Legacy } from \'@ui/types/legacy\';\nexport type { Fake } from \'fake-pkg\';\nexport type { Missing } from \'missing-pkg\';\n',

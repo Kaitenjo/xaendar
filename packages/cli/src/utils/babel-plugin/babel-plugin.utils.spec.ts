@@ -1,5 +1,7 @@
 import decorators from '@babel/plugin-proposal-decorators';
 import babel from '@rolldown/plugin-babel';
+import { join } from 'node:path';
+import { build, type Rolldown } from 'vite';
 import { describe, expect, it, vi } from 'vitest';
 import { linkDecoratorForms } from '../decorator-forms/decorator-forms.utils';
 import { importDecoratorHelper } from '../decorator-helper/decorator-helper.utils';
@@ -29,5 +31,22 @@ describe('createBabelPlugin()', () => {
       plugins: [linkDecoratorForms, [decorators, { version: '2023-11' }], importDecoratorHelper]
     });
     expect(presetEntry.rolldown.filter.code).toBe('@');
+  });
+
+  it.each(['module.mts', 'module.cts', 'module.ts'])('transpiles the decorators of %s, a TypeScript file', async name => {
+    const { default: createPlugin } = await vi.importActual<{ default: typeof babel }>('@rolldown/plugin-babel');
+    vi.mocked(babel).mockImplementationOnce(createPlugin);
+    const file = join(import.meta.dirname, name);
+    const code = 'declare const Tag: (value: Function, context: ClassDecoratorContext) => void;\n@Tag\nexport class Item { public accessor count: number = 1; }\n';
+
+    const [{ output }] = await build({
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [createBabelPlugin(), { name: 'source', enforce: 'pre', resolveId: id => id === file ? id : undefined, load: id => id === file ? code : undefined }],
+      build: { write: false, lib: { entry: file, formats: ['es'] }, rolldownOptions: { external: /apply-decorators/ } }
+    }) as Rolldown.RolldownOutput[];
+
+    expect(output[0].code).toContain('apply-decorators');
+    expect(output[0].code).not.toContain('@Tag');
   });
 });

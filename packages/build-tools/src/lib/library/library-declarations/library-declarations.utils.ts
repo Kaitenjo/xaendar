@@ -35,8 +35,9 @@ export function checkLibraryDeclarations(program: Program): void {
  * so that neither the aliases of the `paths` of `tsconfig.json`, which an application does not have, nor a path without
  * extension, which `nodenext` does not resolve, reach the application. The declaration files of the library, written by
  * hand, which TypeScript does not emit, are written beside them, their paths rewritten the same way: the declarations
- * and the types of the manifest may read them. The packages of Xaendar they import are recorded, as a type-only import
- * (`@xaendar/types`) leaves no import in the code the builds read.
+ * and the types of the manifest may read them. Each one is a `.d.ts` file, the one of a `.mts` module too, as its
+ * JavaScript is a `.js` one. The packages of Xaendar they import are recorded, as a type-only import (`@xaendar/types`)
+ * leaves no import in the code the builds read.
  *
  * The library is checked first (see {@link checkLibraryDeclarations}).
  *
@@ -56,7 +57,7 @@ export function emitLibraryDeclarations(program: Program, base: string, xaendarP
   }
 
   const transformer = createSpecifierTransformer(rewrite);
-  const { diagnostics: emitted } = program.emit(undefined, undefined, undefined, true, { afterDeclarations: [transformer] });
+  const { diagnostics: emitted } = program.emit(undefined, writeDeclaration, undefined, true, { afterDeclarations: [transformer] });
   if (emitted.length) {
     throw new XaendarPluginError(formatTypeDiagnostics(emitted));
   }
@@ -86,11 +87,21 @@ function writeDeclarationFiles({ program, base, declarationFiles }: Declarations
   const printer = createPrinter();
   for (const fileName of declarationFiles) {
     const result = transform(program.getSourceFile(fileName)!, [transformer]);
-    const path = `${outDir}/${posix.relative(base, fileName)}`;
-    mkdirSync(posix.dirname(path), { recursive: true });
-    writeFileSync(path, printer.printFile(result.transformed[0] as SourceFile));
+    writeDeclaration(`${outDir}/${posix.relative(base, fileName)}`, printer.printFile(result.transformed[0] as SourceFile));
     result.dispose();
   }
+}
+
+/**
+ * Writes a declaration file of the package, with the `.d.ts` extension the `package.json` and the manifest name it by.
+ *
+ * @param fileName - The path TypeScript gives it (`format.d.mts` for `format.mts`).
+ * @param text - Its content.
+ */
+function writeDeclaration(fileName: string, text: string): void {
+  const path = toPosixPath(fileName).replace(DECLARATION_FILE, '.d.ts');
+  mkdirSync(posix.dirname(path), { recursive: true });
+  writeFileSync(path, text);
 }
 
 /**
@@ -149,7 +160,7 @@ function toLibrarySpecifier(specifier: string, fileName: string, { program, base
     declarationFiles.add(target);
   }
 
-  const path = posix.relative(posix.dirname(toPosixPath(fileName)), target).replace(/(?:\.d)?\.([cm]?)tsx?$/, '.$1js');
+  const path = posix.relative(posix.dirname(toPosixPath(fileName)), target).replace(/(?:\.d)?\.[cm]?tsx?$/, '.js');
   // A name can start with a dot (`.shared/badge`): only `../` makes the path relative already
   const relative = path.startsWith('../') ? path : `./${path}`;
   return relative === specifier ? undefined : relative;

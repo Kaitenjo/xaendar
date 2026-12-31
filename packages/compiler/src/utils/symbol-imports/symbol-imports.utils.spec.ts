@@ -56,9 +56,11 @@ describe('toTypeCheckModuleSpecifier', () => {
     ['/src/utils.ts', '/src/utils'],
     ['/src/utils.d.ts', '/src/utils'],
     ['/src/view.tsx', '/src/view'],
-    ['/src/esm.mts', '/src/esm'],
+    ['/src/esm.mts', '/src/esm.mjs'],
+    ['/src/esm.d.mts', '/src/esm.mjs'],
+    ['/src/common.cts', '/src/common.cjs'],
     ['/src/legacy.js', '/src/legacy.js']
-  ])('drops the TypeScript extension of %s', (modulePath, specifier) => {
+  ])('names %s as TypeScript resolves it without allowImportingTsExtensions', (modulePath, specifier) => {
     expect(toTypeCheckModuleSpecifier({ modulePath })).toBe(specifier);
   });
 

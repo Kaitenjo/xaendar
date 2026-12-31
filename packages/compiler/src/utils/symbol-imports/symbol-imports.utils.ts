@@ -54,15 +54,17 @@ export function toRuntimeImport({ imported, local, modulePath, importPath = modu
 /**
  * Returns the specifier the type-check code imports the module of a symbol with: the path of a package as written in
  * the `@import`, resolved like the imports of the project, or the path of a file of the project without the
- * TypeScript extension, which TypeScript resolves without `allowImportingTsExtensions`.
+ * TypeScript extension, which TypeScript resolves without `allowImportingTsExtensions`. A `.mts` or a `.cts` file, found
+ * by no path without an extension, is named by the one of the JavaScript it becomes.
  *
  * @example
  * toTypeCheckModuleSpecifier({ modulePath: '/src/format.ts', … });                                 // '/src/format'
+ * toTypeCheckModuleSpecifier({ modulePath: '/src/format.mts', … });                                // '/src/format.mjs'
  * toTypeCheckModuleSpecifier({ modulePath: '/node_modules/pkg/index.d.ts', importPath: 'pkg', … }); // 'pkg'
  *
  * @param symbol - The imported symbol.
  * @returns The module specifier.
  */
 export function toTypeCheckModuleSpecifier({ modulePath, importPath }: Pick<SymbolImport, 'modulePath' | 'importPath'>): string {
-  return importPath ?? modulePath.replace(/(?:\.d)?\.[cm]?tsx?$/, '');
+  return importPath ?? modulePath.replace(/(?:\.d)?\.([cm])ts$/, '.$1js').replace(/(?:\.d)?\.tsx?$/, '');
 }

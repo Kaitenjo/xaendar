@@ -21,7 +21,7 @@ const LEFT_OUT_FIELDS: ReadonlySet<string> = new Set(['scripts', 'devDependencie
  * The extensions a module referenced by a type of a binding of a library may have, without them in the type: a source
  * file, or a declaration file written by hand.
  */
-const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.d.ts'];
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.d.ts', '.d.mts', '.d.cts'];
 
 /**
  * The declaration files: the ones of a package, or of a library of the workspace the library depends on.
@@ -217,7 +217,9 @@ function isFilePath(module: string): boolean {
  */
 function resolveTypeModule(module: string, program: Program, base: string): string {
   if (isFilePath(module)) {
-    return module.startsWith(`${base}/`) ? module : toLibraryExport(module);
+    // The compiler names a .mts file by the extension of its JavaScript, which TypeScript needs, unlike the package
+    const path = module.replace(/\.[cm]js$/, '');
+    return path.startsWith(`${base}/`) ? path : toLibraryExport(path);
   }
 
   const { resolvedModule } = resolveModuleName(module, `${base}/index.ts`, program.getCompilerOptions(), sys);

@@ -1,0 +1,11 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli",
+    "compiler",
+    "language-core",
+    "build-tools"
+  ],
+  "en": "An `@import` of a `.mts` file no longer fails with \"Cannot find module\" in the build and in the editor, and the build compiles the ones holding a decorator, or just an `@` in a comment, which it refused as wrong JavaScript. The path takes the extension of the file or, as in TypeScript, the one of the JavaScript it becomes (`./format.mjs`, and `./format.js` for a `.ts` file). The editor proposes these files, and the `.tsx` ones, while the path is typed.",
+  "it": "Un `@import` di un file `.mts` non fallisce più con \"Cannot find module\" nella build e nell'editor, e la build compila quelli che contengono un decorator, o anche solo una `@` in un commento, che rifiutava come JavaScript sbagliato. Il percorso si scrive con l'estensione del file oppure, come in TypeScript, con quella del JavaScript che diventa (`./format.mjs`, e `./format.js` per un file `.ts`). L'editor propone questi file, e quelli `.tsx`, mentre si scrive il percorso."
+}

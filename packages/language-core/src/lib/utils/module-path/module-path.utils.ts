@@ -12,23 +12,36 @@ import { normalizeFileName, resolvePosixPath, toPosixPath } from '../path/path.u
 const DEFAULT_COMPILER_OPTIONS: CompilerOptions = { module: ModuleKind.ESNext, moduleResolution: ModuleResolutionKind.Bundler };
 
 /**
+ * A file of declarations, which holds no code to import.
+ */
+const DECLARATION_FILE = /\.d\.[cm]?ts$/;
+
+/**
  * Resolves the path of an `@import` to the module it leads to. A relative path (`./button.component`) is resolved
- * against the directory of the template; any other one, the name of a package (`@scope/pkg`) or an alias of the
- * project (`paths`, `baseUrl`), as the TypeScript files of the project resolve it.
+ * against the directory of the template, first as {@link resolveRelativePath} does, with no extension whatever the options
+ * of the project say. Any other one, the name of a package (`@scope/pkg`), an alias of the project (`paths`, `baseUrl`) or
+ * the extension of the JavaScript a file becomes (`./format.mjs` for `format.mts`), as the TypeScript files of the project
+ * resolve it.
  *
  * @param baseDir - The directory of the template.
  * @param modulePath - The path, as written in the `@import`.
- * @param compilerOptions - The options of the project, which drive how the paths that are not relative are resolved.
+ * @param compilerOptions - The options of the project, which drive how the other paths are resolved.
  * @returns The module, `undefined` if the path leads to no file.
  */
 export function resolveModule(baseDir: string, modulePath: string, compilerOptions = DEFAULT_COMPILER_OPTIONS): ResolvedModule | undefined {
-  if (modulePath.startsWith('.')) {
-    const fileName = resolveRelativePath(baseDir, modulePath);
-    return fileName ? { fileName, external: false } : undefined;
+  const isRelative = modulePath.startsWith('.');
+  const relativeFileName = isRelative && resolveRelativePath(baseDir, modulePath);
+  if (relativeFileName) {
+    return { fileName: relativeFileName, external: false };
   }
 
   const { resolvedModule } = resolveModuleName(modulePath, resolvePosixPath(baseDir, '__template__.ts'), compilerOptions, { ...sys, fileExists: fileName => isOpen(fileName) || sys.fileExists(fileName) });
-  return resolvedModule && { fileName: toPosixPath(resolvedModule.resolvedFileName), external: !!resolvedModule.isExternalLibraryImport };
+  // The generated code imports the file a relative path leads to: one of declarations is not the module
+  if (!resolvedModule || (isRelative && DECLARATION_FILE.test(resolvedModule.resolvedFileName))) {
+    return undefined;
+  }
+
+  return { fileName: toPosixPath(resolvedModule.resolvedFileName), external: !isRelative && !!resolvedModule.isExternalLibraryImport };
 }
 
 /**
@@ -36,7 +49,7 @@ export function resolveModule(baseDir: string, modulePath: string, compilerOptio
  *
  * @param baseDir - The directory of the template.
  * @param modulePath - The path, as written in the `@import`.
- * @param compilerOptions - The options of the project, which drive how the paths that are not relative are resolved.
+ * @param compilerOptions - The options of the project (see {@link resolveModule}).
  * @returns The path of the file, in posix format, `undefined` if the path leads to no file.
  */
 export function resolveModulePath(baseDir: string, modulePath: string, compilerOptions?: CompilerOptions): string | undefined {

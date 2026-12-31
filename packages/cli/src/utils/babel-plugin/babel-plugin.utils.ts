@@ -41,6 +41,13 @@ export function createBabelPlugin(): PluginOption {
             }
           }
         }
+      ],
+      // The plugin reads as TypeScript the .ts and the .tsx files alone
+      overrides: [
+        {
+          include: /\.[cm]ts(?:$|\?)/,
+          parserOpts: { plugins: ['typescript'] }
+        }
       ]
     }),
     {

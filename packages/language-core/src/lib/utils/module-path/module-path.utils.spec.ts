@@ -88,12 +88,17 @@ describe('resolveModule()', () => {
       include: ['src/**/*.ts']
     }));
     write('src/lib/format.ts', 'export const format = (value: number) => `${value}`;');
+    write('src/lib/esm.mts', 'export {};');
+    write('src/lib/common.cts', 'export {};');
+    write('src/lib/view.tsx', 'export {};');
+    write('src/lib/declared.d.ts', 'export {};');
     write('node_modules/@scope/pkg/package.json', JSON.stringify({
       name: '@scope/pkg',
       exports: { '.': { types: './dist/index.d.ts', default: './dist/index.js' } }
     }));
     write('node_modules/@scope/pkg/dist/index.d.ts', 'export declare const LIMIT: number;');
     write('node_modules/@scope/pkg/dist/index.js', 'export const LIMIT = 5;');
+    write('node_modules/@scope/pkg/dist/source.ts', 'export {};');
   });
 
   afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -108,6 +113,29 @@ describe('resolveModule()', () => {
     files();
 
     expect(resolveModule('/src', './button')).toBeUndefined();
+  });
+
+  it.each([
+    ['./esm.mjs', 'src/lib/esm.mts'],
+    ['./common.cjs', 'src/lib/common.cts'],
+    ['./format.js', 'src/lib/format.ts'],
+    ['./view', 'src/lib/view.tsx']
+  ])('resolves %s to %s, as the TypeScript files of the project do', (path, fileName) => {
+    files();
+
+    expect(resolveModule(join(root, 'src/lib'), path)).toEqual({ fileName: resolvePosixPath(root, fileName), external: false });
+  });
+
+  it('returns undefined for a relative path leading to declarations alone, which hold no code to import', () => {
+    files();
+
+    expect(resolveModule(join(root, 'src/lib'), './declared')).toBeUndefined();
+  });
+
+  it('tells no module reached by a relative path external, not even inside a package', () => {
+    files();
+
+    expect(resolveModule(join(root, 'node_modules/@scope/pkg/dist'), './source.js')).toEqual({ fileName: resolvePosixPath(root, 'node_modules/@scope/pkg/dist/source.ts'), external: false });
   });
 
   it('resolves the name of a package to its declarations, through the exports of its package.json', () => {
