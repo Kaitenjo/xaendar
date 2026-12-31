@@ -3,10 +3,10 @@ import { GeneratorContext } from '../../context/context';
 import type { GeneratorFunctionToProcess } from '../../types/generator-function-to-process.type';
 import { GeneratorTransitionFunctionReturnType } from '../../types/generator-transition-function-return-type.type';
 import { allocateBlockSlot, appendBlockPosition, appendContainer, getContentAnchor } from '../../utils/block-position/block-position.utils';
-import { getReadForVariables, writeIterationVariables } from '../../utils/for-reads/for-reads.utils';
+import { declareReadVariables, getReadForVariables, writeIterationVariables } from '../../utils/for-reads/for-reads.utils';
 import { getBlockIdentifier, getTextIdentifier, joinVariables, resolveExpression } from '../../utils/generator/generator.utils';
 import { declareExpression } from '../../utils/module-code/module-code.utils';
-import { resolveImplicit, resolveTrack } from '../../utils/track/track.utils';
+import { resolveTrack } from '../../utils/track/track.utils';
 
 /**
  * Generates code for a `@for` iteration node.
@@ -77,10 +77,7 @@ export async function generateFor(node: ForNode, parentNode: string, index: stri
     updated when the row is reused for a new item with the same key or at another index
   */
   const read = getReadForVariables(node, generatorContext.registry);
-  const readNames = read.map(variable => variable === 'item' ? node.itemAlias! : resolveImplicit(node, variable));
-  for (let i = 0; i < readNames.length; i++) {
-    forContext.addIdentifier(readNames[i], 'variable');
-  }
+  const ids = declareReadVariables(node, read, forContext);
 
   // The variables, the same for every item, are a constant of the module, read by the @for and by _iterationVariables
   const forKey = getBlockIdentifier('for', parentNode, index);
@@ -92,7 +89,7 @@ export async function generateFor(node: ForNode, parentNode: string, index: stri
   };
   const members = new Array<string>();
   if (read.length) {
-    const variables = generatorContext.declareConstant(`${forKey}Variables`, writeIterationVariables(read, readNames.map(name => forContext.idOf(name)!)));
+    const variables = generatorContext.declareConstant(`${forKey}Variables`, writeIterationVariables(read, ids));
     fn.precode = `_iterationVariables(context, ${itemsName}, ${counterName}, ${variables});`;
     members.push(`variables: ${variables}`);
   }

@@ -4314,7 +4314,7 @@
         "nestedLoops": {
           "title": "Nested loops",
           "example1": "A multiplication table",
-          "p1": "The inner loop sees the variables of the outer one. Both have their own <code>$index</code>, and the inner one hides the outer: the alias <code>rowIndex = $index</code> keeps the index of the row reachable from the cells."
+          "p1": "The inner loop sees the variables of the outer one. Both have their own <code>$index</code>, and the inner one hides the outer, with an alias of its own too: in the outer loop, the alias <code>rowIndex = $index</code> keeps the index of the row reachable from the cells."
         },
         "emptyLists": {
           "title": "Empty lists",

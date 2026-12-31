@@ -1,6 +1,5 @@
-import { ForImplicitVariables } from '../../../parser/types/nodes/for-implicit-variables.type';
 import { ForNode } from '../../../parser/types/nodes/for-node.type';
-import { FOR_IMPLICIT_VARIABLES } from '../../../parser/utils/for-variables/for-variables.utils';
+import { getImplicitNames } from '../../../parser/utils/for-variables/for-variables.utils';
 import type { Span } from '../../../types/span.type';
 import { TypeCheckContext } from '../../models/context/context';
 import type { Line } from '../../types/line.type';
@@ -56,8 +55,9 @@ export function typeCheckFor(node: ForNode, processNode: ProcessNode, context: T
     forContext.addUnresolvableIdentifier(node.itemAlias, 'variable');
   }
 
-  for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
-    forContext.addUnresolvableIdentifier(resolveImplicit(node, FOR_IMPLICIT_VARIABLES[i]), 'variable');
+  const implicitNames = getImplicitNames(node);
+  for (const name of implicitNames.keys()) {
+    forContext.addUnresolvableIdentifier(name, 'variable');
   }
 
   const lines = new Array<Line>();
@@ -70,10 +70,9 @@ export function typeCheckFor(node: ForNode, processNode: ProcessNode, context: T
     body.push(declareVariable(node.itemAlias, node.itemAliasSpan, `typeof ${FOR_VALUE}`));
   }
 
-  // $index and $count are numbers, the other implicit variables booleans
-  for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
-    const variable = FOR_IMPLICIT_VARIABLES[i];
-    body.push(declareVariable(resolveImplicit(node, variable), node.implicitAliasSpans.get(variable), variable === '$index' || variable === '$count' ? 'number' : 'boolean'));
+  // $index and $count are numbers, the other implicit variables booleans; only an alias is written in the template
+  for (const [name, variable] of implicitNames) {
+    body.push(declareVariable(name, name === variable ? undefined : node.implicitAliasSpans.get(variable), variable === '$index' || variable === '$count' ? 'number' : 'boolean'));
   }
 
   // The body is a scope of its own: the element refs it declares follow the ones of the loop
@@ -101,26 +100,10 @@ export function typeCheckFor(node: ForNode, processNode: ProcessNode, context: T
  * of the item or of an implicit variable, so that the definition of a variable read in the loop leads to the template.
  *
  * @param name - The name of the variable.
- * @param span - The span of the template declaring the name, `undefined` for an implicit variable without alias.
+ * @param span - The span of the template declaring the name, `undefined` for the own name of an implicit variable.
  * @param type - The type of the variable.
  * @returns The line declaring the variable.
  */
 function declareVariable(name: string, span: Span | undefined, type: string): Line {
   return span ? line('let ', mapped(name, span), `!: ${type};`) : plain(`let ${name}!: ${type};`);
-}
-
-/**
- * Resolves the name that should be used in generated code for a given
- * implicit variable.
- *
- * If the template declared an explicit alias for the variable
- * (e.g. `; $index = i`) that alias is returned. Otherwise the default
- * implicit variable name (e.g. `$index`) is used.
- *
- * @param node - The `ForNode` whose implicit alias map is consulted.
- * @param implicit - The implicit variable to look up (e.g. `'$index'`).
- * @returns The alias string if one was declared, otherwise `implicit` itself.
- */
-function resolveImplicit(node: ForNode, implicit: ForImplicitVariables): string {
-  return node.implicitAliases.get(implicit) ?? implicit;
 }

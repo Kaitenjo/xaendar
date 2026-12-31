@@ -186,17 +186,17 @@ describe('generateFor', () => {
     const track = functionOf(context, 'for0$track')!;
 
     expect(track).toBe('function for0$track(context, __context) {\n  return _read(context, 0, 5) + __context.id;\n}');
-    expect(functionOf(context, 'for1$track')).toBe('function for1$track(context, item, __context) {\n  return __context;\n}');
+    expect(functionOf(context, 'for1$track')).toBe('function for1$track(context, item, $index) {\n  return $index;\n}');
     const _read = (scope: unknown[], _depth: number, slot: number) => scope[slot];
     expect(new Function('_read', `'use strict';\n${track}\nreturn for0$track;`)(_read)([0, 0, 0, 0, 0, 'p'], { id: 7 })).toBe('p7');
   });
 
-  it('names the parameter of an item without alias so that no alias repeats it, as a module does not parse a repeated parameter', async () => {
+  it('reads an alias through the parameter of its variable, the one of an item without alias hiding no name the track reads', async () => {
     const context = new GeneratorContext(cache);
     await generateFor(parse('@for (items; track _; _ = $index) { x }'), 'root', '0', context, null);
     const track = functionOf(context, 'for0$track')!;
 
-    expect(track).toBe('function for0$track(context, __, _) {\n  return _;\n}');
+    expect(track).toBe('function for0$track(context, __, $index) {\n  return $index;\n}');
     expect(new Function(`'use strict';\n${track}\nreturn for0$track;`)()(null, 'item', 3)).toBe(3);
   });
 
@@ -217,15 +217,16 @@ describe('generateFor', () => {
     expect(functionsToProcess?.get('for0')?.fn.precode).toBeUndefined();
   });
 
-  it('applies the aliases declared for implicit variables, reading a variable by the name the template writes', async () => {
+  it('applies the aliases declared for implicit variables, which read the slot of the variable beside its own name', async () => {
     const generatorContext = new GeneratorContext(cache);
-    const { functionsToProcess } = await generateFor(parse('@for (item of items; track item; i = $index) { <li>{ i }</li> }'), 'root', '0', generatorContext, null);
+    const { functionsToProcess } = await generateFor(parse('@for (item of items; track item; i = $index) { <li>{ i }{ $index }</li> }'), 'root', '0', generatorContext, null);
     const { context } = functionsToProcess!.get('for0')!.fn;
 
     expect(functionOf(generatorContext, 'for0$track')).toBe('function for0$track(context, item) {\n  return item;\n}');
     expect(constantOf(generatorContext, 'for0Variables')).toBe('const for0Variables = { used: [\'$index\'], ids: [0] };');
     expect(context.getIdentifierKind('i')).toBe('variable');
-    expect(context.getIdentifierKind('$index')).toBeUndefined();
+    expect(context.addressOf('i')).toEqual({ depth: 0, slot: 5, id: 0 });
+    expect(context.addressOf('$index')).toEqual(context.addressOf('i'));
   });
 
   describe('creates only the variables the body reads', () => {
@@ -279,7 +280,7 @@ describe('generateFor', () => {
       const { created, names } = await generateBody('@for (item of items(); track item.id; i = $index, odd = $odd) { <li class.odd="{odd}">{ i }</li> }');
 
       expect(created).toBe('\'$index\', \'$odd\'');
-      expect(names).toBe('\'i\', \'odd\'');
+      expect(names).toBe('\'$index\', \'$odd\'');
     });
 
     it('creates a variable read only by a template declared in the body', async () => {

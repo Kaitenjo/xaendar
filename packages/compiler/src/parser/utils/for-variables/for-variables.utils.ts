@@ -7,21 +7,47 @@ import type { ForNode } from '../../types/nodes/for-node.type';
 export const FOR_IMPLICIT_VARIABLES: readonly ForImplicitVariables[] = ['$index', '$first', '$last', '$even', '$odd', '$count'];
 
 /**
- * Returns the names of the variables a `@for` block declares: the item alias and the implicit variables, by their alias if any.
- *
- * @param node - The `@for` block, or the item alias and the aliases of the implicit variables it declares.
- * @returns The names of the variables.
+ * What tells the variables a `@for` declares.
  */
-export function getForVariables(node: Pick<ForNode, 'itemAlias' | 'implicitAliases'>): string[] {
-  const variables = new Array<string>();
-  if (node.itemAlias) {
-    variables.push(node.itemAlias);
+type ForDeclaration = Pick<ForNode, 'itemAlias' | 'implicitAliases' | 'itemOnly'>;
+
+/**
+ * Returns the names the implicit variables of a `@for` are read by, whether its body reads them or not: their own, then the
+ * aliases the template gives them. A variable with an alias keeps its own name, so that in a nested `@for` it never is
+ * the one of the enclosing list.
+ *
+ * @example
+ * // @for (row of rows(); track row.id; i = $index) { … }
+ * getImplicitNames(node); // Map { '$index' => '$index', '$first' => '$first', …, 'i' => '$index' }
+ *
+ * @param node - The `@for` block, or the variables it declares.
+ * @returns The variable each name reads, by name.
+ */
+export function getImplicitNames({ implicitAliases, itemOnly }: Omit<ForDeclaration, 'itemAlias'>): Map<string, ForImplicitVariables> {
+  const names = new Map<string, ForImplicitVariables>();
+  if (itemOnly) {
+    return names;
   }
 
   for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
-    const implicit = FOR_IMPLICIT_VARIABLES[i];
-    variables.push(node.implicitAliases.get(implicit) ?? implicit);
+    names.set(FOR_IMPLICIT_VARIABLES[i], FOR_IMPLICIT_VARIABLES[i]);
   }
 
-  return variables;
+  for (const [implicit, alias] of implicitAliases) {
+    names.set(alias, implicit);
+  }
+
+  return names;
+}
+
+/**
+ * Returns the names of the variables a `@for` block declares: the item alias, then the implicit variables and their
+ * aliases (see {@link getImplicitNames}).
+ *
+ * @param node - The `@for` block, or the variables it declares.
+ * @returns The names of the variables.
+ */
+export function getForVariables(node: ForDeclaration): string[] {
+  const names = getImplicitNames(node).keys();
+  return node.itemAlias ? [node.itemAlias, ...names] : [...names];
 }

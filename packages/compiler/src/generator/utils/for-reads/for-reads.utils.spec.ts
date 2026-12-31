@@ -14,8 +14,10 @@ describe('getReadForVariables', () => {
     expect(readIn('@for (item of items(); track item.id) { { $odd } { $index } { item } { $last } { $even } { $first } }')).toEqual(['item', '$index', '$first', '$last', '$even', '$odd']);
   });
 
-  it('reads the variables by their aliases, not by their own names', () => {
+  it('reads the variables by their aliases and by their own names, each one once', () => {
     expect(readIn('@for (item of items(); track item.id; i = $index) { { i } { $index } }')).toEqual(['$index']);
+    expect(readIn('@for (item of items(); track item.id; c = $count, i = $index) { { c } { i } }')).toEqual(['$index', '$count']);
+    expect(readIn('@for (item of items(); track item.id; i = $index) { { $index } }')).toEqual(['$index']);
   });
 
   it('returns no item for a @for declaring none', () => {

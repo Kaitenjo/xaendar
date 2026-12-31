@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "In a `@for` giving an alias to a variable, as `i = $index`, `$index` can still be read: it was unknown, and in a nested `@for` it was the one of the outer list, with no error. An item can no longer be named like one of these variables, not even when it has an alias.",
+  "it": "In un `@for` che dà un alias a una variabile, come `i = $index`, si può ancora leggere `$index`: era sconosciuto, e in un `@for` annidato era quello della lista esterna, senza alcun errore. Un item non può più chiamarsi come una di queste variabili, neanche quando ha un alias."
+}

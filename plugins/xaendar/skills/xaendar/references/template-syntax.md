@@ -254,7 +254,7 @@ public accessor columns!: QuerySignal<readonly ContentTemplate<[row: Row]>[]>;
 @for (entry of scores(); track entry[0]) {               <!-- any iterable: Map entries, Set values -->
   <li>{ entry[0] }: { entry[1] }</li>
 }
-@for (row of rows(); track row.id; index = $index) {  <!-- alias -->
+@for (row of rows(); track row.id; index = $index) {  <!-- alias, another name of $index -->
   …
 }
 @for (5) {                                               <!-- a number of times -->

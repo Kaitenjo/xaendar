@@ -1,4 +1,3 @@
-import type { ForImplicitVariables } from '../../../parser/types/nodes/for-implicit-variables.type';
 import type { ForNode } from '../../../parser/types/nodes/for-node.type';
 import { FOR_IMPLICIT_VARIABLES } from '../../../parser/utils/for-variables/for-variables.utils';
 import { GeneratorContext } from '../../context/context';
@@ -26,13 +25,12 @@ const EXPRESSION_HELPERS: readonly string[] = ['_read', '_templateRef'];
  * and the variables of the enclosing scopes are resolved like in any other expression of the scope of the `@for`.
  *
  * No two parameters share a name, which a module would not parse, and none hides a name the resolved expression writes:
- * an item or an alias named `context`, like a helper reading the variables (`_read`), like the object the globals of
+ * an item named `context`, like a helper reading the variables (`_read`), like the object the globals of
  * the browser are read from (`globalThis` on the server) or like a name of the module an identifier is read through (a
  * template, `template_row_12$template`) is read through the parameter `__context`, `__read`, `__template_row_12$template`…,
- * which no name of the template starts with, and the item without alias, which the expression cannot read, takes a
- * name of underscores no alias has (`_`, `__` when an alias is `_`: an alias never starts with `__`). The parameters
+ * which no name of the template starts with, an alias of an implicit variable through the parameter of the variable, and
+ * the item without alias, which the expression cannot read, is `_`, or `__` when the expression reads a `_`. The parameters
  * after the last one the expression reads are left out (`track row.id` → `(context, row)`), for the size of the bundles.
-
  *
  * @param node - The `@for` node.
  * @param generatorContext - The context of the scope of the `@for`.
@@ -42,7 +40,7 @@ const EXPRESSION_HELPERS: readonly string[] = ['_read', '_templateRef'];
 export function resolveTrack(node: ForNode, generatorContext: GeneratorContext, options?: ResolveExpressionOptions): ResolvedTrack {
   // Called with the scope of the @for, it stands for no scope of the runtime
   const trackContext = new GeneratorContext(generatorContext, undefined, 'declarations');
-  const names = FOR_IMPLICIT_VARIABLES.map(variable => resolveImplicit(node, variable));
+  const names: string[] = FOR_IMPLICIT_VARIABLES.slice();
   if (node.itemAlias) {
     names.unshift(node.itemAlias);
   }
@@ -59,17 +57,20 @@ export function resolveTrack(node: ForNode, generatorContext: GeneratorContext, 
     }
   }
 
-  if (!node.itemAlias) {
-    let item = '_';
-    while (names.includes(item)) {
-      item = `_${item}`;
+  // An alias reads the parameter of its variable
+  const reads = new Set(collectReads(node.trackExpression).map(read => read.text));
+  for (const [implicit, alias] of node.implicitAliases) {
+    trackContext.addIdentifier(alias, 'value', parameters[names.indexOf(implicit)]);
+    if (reads.has(alias)) {
+      reads.add(implicit);
     }
+  }
 
-    parameters.unshift(item);
+  if (!node.itemAlias) {
+    parameters.unshift(reads.has('_') ? '__' : '_');
   }
 
   // The parameters after the last one the expression reads are left out: the item without alias reads nothing
-  const reads = new Set(collectReads(node.trackExpression).map(read => read.text));
   const offset = node.itemAlias ? 0 : 1;
   let count = parameters.length;
   while (count > offset && !reads.has(names[count - 1 - offset])) {
@@ -82,16 +83,4 @@ export function resolveTrack(node: ForNode, generatorContext: GeneratorContext, 
 
   const track = resolveExpression(node.trackExpression, trackContext, options);
   return Object.assign(track, { parameters: [CONTEXT_PARAMETER].concat(parameters.slice(0, count)).join(', ') });
-}
-
-/**
- * Resolves the name of an implicit variable of a `@for`: the alias the template declares for it (`; $index = i`), or
- * its own name.
- *
- * @param node - The `@for` node.
- * @param implicit - The implicit variable.
- * @returns The name of the variable.
- */
-export function resolveImplicit(node: ForNode, implicit: ForImplicitVariables): string {
-  return node.implicitAliases.get(implicit) ?? implicit;
 }

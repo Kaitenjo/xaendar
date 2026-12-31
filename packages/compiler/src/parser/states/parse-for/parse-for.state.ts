@@ -151,7 +151,6 @@ export function parseForExpression(source: string, offset = 0): ForExpression {
   const iterValidation = validateExpression(iterable.text, iterable.offset);
 
   // ---- Section 2 (optional): "i = $index, l = $last" ----
-  // Parsed before the track section, whose fallback may depend on the `$index` alias.
   const implicitAliases = new Map<ForImplicitVariables, string>;
   const implicitAliasSpans = new Map<ForImplicitVariables, Span>;
 
@@ -164,7 +163,7 @@ export function parseForExpression(source: string, offset = 0): ForExpression {
   // ---- Section 3 (optional): "track item.id" ----
   // Without it the loop tracks by the value of the item, or of the index when there is no item alias.
   const trackSection = sections[1];
-  let trackSource = itemAlias ?? implicitAliases.get('$index') ?? '$index';
+  let trackSource = itemAlias ?? '$index';
   // The default track expression is not written in the template, so it has no offset
   let trackOffset: number | undefined;
 
@@ -244,7 +243,7 @@ function parseImplicitAliases({ text, offset }: ForSection, out: Map<ForImplicit
 
 /**
  * Rejects two variables of a `@for` sharing a name, which the body could not tell apart: the item, the aliases and the
- * implicit variables keeping their own name, which the `@for` declares whether the body reads them or not.
+ * implicit variables, which the `@for` declares by their own names too, whether the body reads them or not.
  *
  * @param itemAlias - The item alias, if any.
  * @param itemAliasSpan - The span of the item alias, if any.
@@ -271,7 +270,7 @@ function assertUniqueForVariables(itemAlias: string | undefined, itemAliasSpan: 
 
   for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
     const implicit = FOR_IMPLICIT_VARIABLES[i];
-    const first = implicitAliases.has(implicit) ? undefined : declared.get(implicit);
+    const first = declared.get(implicit);
     if (first) {
       throw new Error(describeDuplicate(implicit, first.role, `the implicit variable ${implicit} of the @for`), { cause: first.span });
     }

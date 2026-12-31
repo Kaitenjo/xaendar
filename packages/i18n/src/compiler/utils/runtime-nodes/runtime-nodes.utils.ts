@@ -2,7 +2,6 @@ import {
     ASTNodeType,
     collectReadNames,
     createRuntimeCall,
-    FOR_IMPLICIT_VARIABLES,
     toStringLiteral,
     validateExpression,
     type ASTNode,
@@ -214,11 +213,12 @@ function buildParts({ expression }: InterpolationNode, shape: MessageShape, cont
     iterableSource: expression.getText(),
     trackExpression: validateExpression(key).node,
     trackSource: key,
-    // Renamed, so that the content of the message still reads the ones of the `@for` holding it
-    implicitAliases: new Map(FOR_IMPLICIT_VARIABLES.map(name => [name, `${variable}${name}`])),
+    implicitAliases: new Map(),
     implicitAliasSpans: new Map(),
     children: [{ type: ASTNodeType.Switch, expression: validateExpression(key).node, children: cases, span }],
     empty: null,
+    // The content of the message reads the implicit variables of the `@for` holding it
+    itemOnly: true,
     span
   };
 }

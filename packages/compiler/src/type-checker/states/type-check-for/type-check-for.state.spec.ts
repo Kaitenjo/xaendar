@@ -78,9 +78,10 @@ describe('typeCheckFor', () => {
     expect(contexts[1].hasUnresolvableIdentifier('item')).toBe(false);
   });
 
-  it('uses the aliases declared for implicit variables', () => {
+  it('declares the aliases of the implicit variables beside their own names', () => {
     const lines = typeCheckFor(parse('@for (item of items; track item; i = $index) { <li></li> }'), processNode, new TypeCheckContext());
-    expect(lines[2].text).toBe('  let i!: number;');
+    expect(lines[2].text).toBe('  let $index!: number;');
+    expect(lines[8].text).toBe('  let i!: number;');
   });
 
   it('maps the declarations of the item and of the aliases onto the template, and the expressions finely', () => {
@@ -91,9 +92,9 @@ describe('typeCheckFor', () => {
     // `items` in `root.items`
     expect(lines[0].mappings).toContainEqual({ columnStart: lines[0].text.indexOf('items'), columnEnd: lines[0].text.indexOf('items') + 5, original: at('items') });
     expect(lines[1].mappings).toEqual([{ columnStart: 6, columnEnd: 10, original: at('item') }]);
-    expect(lines[2].mappings).toEqual([{ columnStart: 6, columnEnd: 7, original: { start: template.indexOf('i ='), end: template.indexOf('i =') + 1 } }]);
-    expect(lines[3].mappings).toBeUndefined();
+    expect(lines[2].mappings).toBeUndefined();
+    expect(lines[8].mappings).toEqual([{ columnStart: 6, columnEnd: 7, original: { start: template.indexOf('i ='), end: template.indexOf('i =') + 1 } }]);
     const track = template.indexOf('track item') + 'track '.length;
-    expect(lines[8].mappings).toContainEqual({ columnStart: 2, columnEnd: 6, original: { start: track, end: track + 4 } });
+    expect(lines[9].mappings).toContainEqual({ columnStart: 2, columnEnd: 6, original: { start: track, end: track + 4 } });
   });
 });

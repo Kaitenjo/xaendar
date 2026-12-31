@@ -4314,7 +4314,7 @@
         "nestedLoops": {
           "title": "Cicli annidati",
           "example1": "Una tavola pitagorica",
-          "p1": "Il ciclo interno vede le variabili di quello esterno. Entrambi hanno il proprio <code>$index</code>, e quello interno nasconde quello esterno: l’alias <code>rowIndex = $index</code> mantiene raggiungibile dalle celle l’indice della riga."
+          "p1": "Il ciclo interno vede le variabili di quello esterno. Entrambi hanno il proprio <code>$index</code>, e quello interno nasconde quello esterno, anche quando ha un alias: nel ciclo esterno, l’alias <code>rowIndex = $index</code> mantiene raggiungibile dalle celle l’indice della riga."
         },
         "emptyLists": {
           "title": "Liste vuote",

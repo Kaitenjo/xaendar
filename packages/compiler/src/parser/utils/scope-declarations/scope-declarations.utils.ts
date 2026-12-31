@@ -12,7 +12,7 @@ import type { ForNode } from '../../types/nodes/for-node.type';
 import type { IfNode } from '../../types/nodes/if-node.type';
 import type { ScopeDeclarationVisitor } from '../../types/scope-declaration-visitor.type';
 import type { Span } from '../../../types/span.type';
-import { FOR_IMPLICIT_VARIABLES } from '../for-variables/for-variables.utils';
+import { getImplicitNames } from '../for-variables/for-variables.utils';
 
 /**
  * Visits the names a scope of a template declares, in the order they are written, which are visible in the whole of it,
@@ -230,22 +230,20 @@ function assertUniqueInBranches(node: IfNode | ElseIfNode | ElseNode, registry?:
 }
 
 /**
- * Lists the variables a `@for` declares in its body, whether the body reads them or not: the item, the aliases and the
- * implicit variables keeping their own name.
+ * Lists the variables a `@for` declares in its body, whether the body reads them or not: the item, the implicit variables
+ * and their aliases.
  *
  * @param node - The `@for`.
  * @returns What declares each variable, by name.
  */
-function declareForVariables({ itemAlias, implicitAliases }: ForNode): Map<string, string> {
+function declareForVariables(node: ForNode): Map<string, string> {
   const declared = new Map<string, string>();
-  if (itemAlias) {
-    declared.set(itemAlias, 'the item of the @for');
+  if (node.itemAlias) {
+    declared.set(node.itemAlias, 'the item of the @for');
   }
 
-  for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
-    const implicit = FOR_IMPLICIT_VARIABLES[i];
-    const alias = implicitAliases.get(implicit);
-    declared.set(alias ?? implicit, alias ? `the alias of ${implicit}` : `the implicit variable ${implicit} of the @for`);
+  for (const [name, implicit] of getImplicitNames(node)) {
+    declared.set(name, name === implicit ? `the implicit variable ${implicit} of the @for` : `the alias of ${implicit}`);
   }
 
   return declared;

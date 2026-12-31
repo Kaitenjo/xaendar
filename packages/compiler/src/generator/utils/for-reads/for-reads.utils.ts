@@ -1,12 +1,13 @@
 import type { ExtensionRegistry } from '../../../extension/registry/extension-registry.model';
 import type { ForNode } from '../../../parser/types/nodes/for-node.type';
-import { FOR_IMPLICIT_VARIABLES } from '../../../parser/utils/for-variables/for-variables.utils';
+import { FOR_IMPLICIT_VARIABLES, getImplicitNames } from '../../../parser/utils/for-variables/for-variables.utils';
+import type { GeneratorContext } from '../../context/context';
 import type { ForVariable } from '../../types/for-variable.type';
 import { collectReadNames } from '../template-reads/template-reads.utils';
 
 /**
  * Lists the variables of a `@for` its body reads, the ones the runtime creates for each item. A variable counts as read
- * when its name, the alias the template gives it if any, is read anywhere in the body (see `collectReadNames`, whose
+ * when its name, or the alias the template gives it, is read anywhere in the body (see `collectReadNames`, whose
  * analysis is wider than needed, never narrower).
  *
  * @example
@@ -25,14 +26,40 @@ export function getReadForVariables(node: ForNode, registry?: ExtensionRegistry)
     read.push('item');
   }
 
-  for (let i = 0; i < FOR_IMPLICIT_VARIABLES.length; i++) {
-    const implicit = FOR_IMPLICIT_VARIABLES[i];
-    if (names.has(node.implicitAliases.get(implicit) ?? implicit)) {
-      read.push(implicit);
+  const readImplicit = new Set<ForVariable>();
+  for (const [name, implicit] of getImplicitNames(node)) {
+    if (names.has(name)) {
+      readImplicit.add(implicit);
     }
   }
 
-  return read;
+  return read.concat(FOR_IMPLICIT_VARIABLES.filter(implicit => readImplicit.has(implicit)));
+}
+
+/**
+ * Declares in the scope of the body of a `@for` the variables it reads, each one in its slot, which the alias of an
+ * implicit variable reads too.
+ *
+ * @param node - The `@for` block.
+ * @param read - The variables its body reads (see {@link getReadForVariables}).
+ * @param context - The scope of the body.
+ * @returns The identifier of each variable, at the same index.
+ */
+export function declareReadVariables({ itemAlias, implicitAliases }: ForNode, read: readonly ForVariable[], context: GeneratorContext): number[] {
+  const ids = new Array<number>(read.length);
+  for (let i = 0; i < read.length; i++) {
+    const variable = read[i];
+    const name = variable === 'item' ? itemAlias! : variable;
+    context.addIdentifier(name, 'variable');
+    ids[i] = context.idOf(name)!;
+
+    const alias = variable === 'item' ? undefined : implicitAliases.get(variable);
+    if (alias) {
+      context.addAlias(alias, name);
+    }
+  }
+
+  return ids;
 }
 
 /**

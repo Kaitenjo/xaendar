@@ -98,7 +98,7 @@ describe('generateServerFor', () => {
     expect(context.constantDeclarations).toEqual(['const for0Variables = { used: [\'$index\'], ids: [0] };']);
   });
 
-  it('writes the track as the client does: an item or an alias named context read through a parameter of another name, an item without alias named apart from the aliases', () => {
+  it('writes the track as the client does: an item named context read through a parameter of another name, an alias through the one of its variable, an item without alias hiding no name read', () => {
     const context = new GeneratorContext(cache);
     context.addIdentifier('prefix');
 
@@ -108,8 +108,8 @@ describe('generateServerFor', () => {
 
     expect(context.functionDeclarations).toEqual([
       'function for0$track(context, __context) {\n  return _read(context, 0, 5) + __context.id;\n}',
-      'function for1$track(context, item, __context) {\n  return __context;\n}',
-      'function for2$track(context, __, _) {\n  return _;\n}'
+      'function for1$track(context, item, $index) {\n  return $index;\n}',
+      'function for2$track(context, __, $index) {\n  return $index;\n}'
     ]);
   });
 });

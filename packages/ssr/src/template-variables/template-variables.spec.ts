@@ -647,6 +647,23 @@ describe('the scopes of a template', () => {
     expect(texts(root, 'i')).toEqual(['s0x0', 's0y1', 'r1x0', 'r1y1']);
   });
 
+  it('reads the index of a nested @for by its own name beside its alias, never the one of the outer list, tracked by either', async () => {
+    class Grid extends CustomElement {
+      public cells = signal(['x', 'y']);
+    }
+    const { element, root } = await mount('@for (2; track $index) { @for (cell of cells(); track key(cell, $index, i); i = $index) { <i>{ cell }{ $index }{ i }</i><b>{ $index }</b> } }', class extends Grid {
+      public key = (...parts: unknown[]) => parts.join();
+    }, ['cells']);
+
+    expect(texts(root, 'i')).toEqual(['x00', 'y11', 'x00', 'y11']);
+
+    element.cells.set(['z', 'x', 'y']);
+    await flush();
+
+    expect(texts(root, 'i')).toEqual(['z00', 'x11', 'y22', 'z00', 'x11', 'y22']);
+    expect(texts(root, 'b')).toEqual(['0', '1', '2', '0', '1', '2']);
+  });
+
   it('computes a @let reading another @let again when the first one changes, by a signal or by a variable of a reused row', async () => {
     class Rows extends CustomElement {
       public count = signal(1);

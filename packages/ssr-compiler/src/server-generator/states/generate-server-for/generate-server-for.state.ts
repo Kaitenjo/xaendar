@@ -1,4 +1,4 @@
-import { declareExpression, GeneratorContext, getBlockIdentifier, getReadForVariables, resolveExpression, resolveImplicit, resolveTrack, toStringLiteral, writeIterationVariables, type ForNode } from '@xaendar/compiler';
+import { declareExpression, declareReadVariables, GeneratorContext, getBlockIdentifier, getReadForVariables, resolveExpression, resolveTrack, toStringLiteral, writeIterationVariables, type ForNode } from '@xaendar/compiler';
 import { SSR_MARKERS } from '../../../costants/ssr-markers.constants';
 import type { ServerFunctionToProcess } from '../../types/server-function-to-process.type';
 import type { ServerParent } from '../../types/server-parent.type';
@@ -40,18 +40,11 @@ import { SERVER_RESOLVE_OPTIONS, toBlockFunction } from '../../utils/server-code
  * @returns The code of the node, and the function rendering its body.
  */
 export function generateServerFor(node: ForNode, parent: ServerParent, index: string, generatorContext: GeneratorContext, _generateChildren?: unknown, last = false): ServerTransitionResult {
-  const { itemAlias } = node;
   const iterable = resolveExpression(node.iterableExpression, generatorContext, SERVER_RESOLVE_OPTIONS).expression;
   // Only the variables the body reads are created for each item, as the client does
   const context = new GeneratorContext(generatorContext);
   const read = getReadForVariables(node, generatorContext.registry);
-  const ids = new Array<number>(read.length);
-  for (let i = 0; i < read.length; i++) {
-    const variable = read[i];
-    const name = variable === 'item' ? itemAlias! : resolveImplicit(node, variable);
-    context.addIdentifier(name, 'variable');
-    ids[i] = context.idOf(name)!;
-  }
+  const ids = declareReadVariables(node, read, context);
 
   const key = getBlockIdentifier('for', parent.id, index);
   const fn: ServerFunctionToProcess['fn'] = { node, context, parent: { id: key, tag: parent.tag } };

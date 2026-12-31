@@ -209,6 +209,16 @@ export class CompilerContext {
   }
 
   /**
+   * Registers another name of an identifier of this scope, which reads the same slot.
+   *
+   * @param alias - The name to register, none of this scope.
+   * @param name - The name of the identifier, registered in this scope.
+   */
+  public addAlias(alias: string, name: string): void {
+    this._identifiers.set(alias, this._identifiers.get(name)!);
+  }
+
+  /**
    * Returns where a variable of the template lives at runtime, seen from this scope: how many runtime scopes up the
    * chain it is declared, its slot there and its identifier. Only the scopes standing for a scope of the runtime count
    * (see {@link opensScope}).

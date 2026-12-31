@@ -20,4 +20,9 @@ export type ForNode = ASTNodeWithSpan<ForExpression & {
    * The `@empty` following the block, rendered while there are no items, `null` without one.
    */
   empty: EmptyNode | null;
+  /**
+   * Whether the block declares its item only, as the one an extension writes around content of the template, whose
+   * `$index` is the one of the `@for` holding it. Never set by the parser.
+   */
+  itemOnly?: true;
 }>
