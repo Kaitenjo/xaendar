@@ -107,12 +107,13 @@ jobs:
       - name: Test the wrappers in Angular and Vue
         run: npm run test:interop
 
-      # The attacks of SECURITY.md on an application built by those packages, its server and Chromium (attacks/README.md)
+      # The attacks of SECURITY.md on an application built by those packages, its server and Chromium (attacks/README.md): the
+      # whole browser beside its headless shell, which has no back/forward cache
       - name: Install the browser of the attacks
         working-directory: attacks
         run: |
           npm ci --ignore-scripts
-          npx playwright install --with-deps --only-shell chromium
+          npx playwright install --with-deps chromium
 
       - name: Run the attacks
         run: npm run test:attacks
