@@ -29,6 +29,9 @@ import { enterElement, leaveElement } from '../../utils/element-animation/elemen
  * function gets how far it was. Only its place is animated, not its size, and only for the changes of the rows beside it.
  * It is read as the directive starts, as `leave` is: empty by then, the row is not followed.
  *
+ * The classes of `enter` and of `move` are removed at the end even when the element has them in its own `class`: a class it
+ * has to keep goes there alone.
+ *
  * With `prefers-reduced-motion: reduce` nothing is animated, unless `ignoreReducedMotion` is bound to `true`.
  *
  * @example
