@@ -14,7 +14,9 @@ export type PageResponse = {
    * The headers of the response, over the ones of the routes shown: `set('cache-control', 'private')`,
    * `append('set-cookie', …)` once per cookie, `append('vary', 'Cookie')`: those two add to the ones of the routes and
    * of the entry, the fields of `Vary` united and each cookie kept. The other ones the entry set stay, and
-   * `content-type` and `location`, which the server writes itself, are never sent from here.
+   * `content-type` and `location`, which the server writes itself, are never sent from here. A page answering a request
+   * with a cookie given here is of its visitor alone: a header letting a cache keep it, whoever gives it, is replaced by
+   * `Cache-Control: no-store`.
    */
   readonly headers: Headers;
 };

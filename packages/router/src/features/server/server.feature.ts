@@ -11,6 +11,11 @@ import { isNotFound } from '../../utils/not-found/not-found.utils';
  * Akamai) or by nginx (`X-Accel-Expires`).
  */
 const CACHE_HEADER = /^(?:(?:.+-)?cache-control|surrogate-control|edge-control|x-accel-expires)$/;
+/**
+ * The values of those headers by which no cache gives the page to others: `private`, `no-store`, and the `0` of
+ * `X-Accel-Expires`, whose value is a time.
+ */
+const PRIVATE = /(?:^|,)\s*(?:private|no-store|0)\s*(?:,|$)/i;
 
 /**
  * Extends the router with the rendering of the page of a request on the server: applied by `provideRouter` wherever the
@@ -132,6 +137,10 @@ export function served(Base: typeof Router): typeof Router {
         } finally {
           // whatever the URL answers, a redirect included (a start rejected leaves them on the page, whose cookies alone are sent)
           writeHeaders(page, response.headers, own);
+          if (page.request && response.headers.has('set-cookie')) {
+            keepForVisitor(page);
+          }
+
           // decided by a guard for the cookies of a request, a cache keeping it would give what this visitor sees to
           // another one, a browser to who moves back after a logout
           if (this._asked && page.request && !namesOf(page).has('cache-control')) {
@@ -149,9 +158,15 @@ export function served(Base: typeof Router): typeof Router {
      * them. What the preloads call reads there whether the page may reach other visitors: the `HttpClient` of
      * `@xaendar/http` then forwards no cookie, which would have their values, written for this visitor, kept for everyone.
      *
+     * None once a guard has written a cookie, which makes the page the one of its visitor (see {@link keepForVisitor}).
+     *
      * @param records - The routes the page shows, their guards passed.
      */
     protected override _announceCache(records: readonly RouteRecord[]): void {
+      if (this._response!.headers.has('set-cookie')) {
+        return;
+      }
+
       const page = this._server!;
       const own = namesOf(page);
       const announce = (name: string, value: string): void => {
@@ -322,4 +337,19 @@ function writeHeaders(page: ServerPage, given: Headers, taken: ReadonlySet<strin
   }
 
   page.headers = headers ?? page.headers;
+}
+
+/**
+ * Keeps for its visitor a page sent with a cookie a guard or a preload wrote, the session it renews for one: a cache
+ * keeping the page would give that cookie to whoever asks next. When a header, of a route, a guard or the entry, lets
+ * one keep it, the headers for the caches (see `CACHE_HEADER`) are replaced by `no-store`.
+ *
+ * @param page - The page, answering a request, the headers of its response written, that cookie among them.
+ */
+function keepForVisitor(page: ServerPage): void {
+  const headers = Object.entries(page.headers!);
+  const kept = headers.filter(([name]) => !CACHE_HEADER.test(name.toLowerCase()));
+  if (headers.some(([name, value]) => CACHE_HEADER.test(name.toLowerCase()) && !PRIVATE.test(String(value)))) {
+    page.headers = { ...Object.fromEntries(kept), 'cache-control': 'no-store' };
+  }
 }

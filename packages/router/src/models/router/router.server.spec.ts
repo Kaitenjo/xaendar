@@ -431,6 +431,37 @@ describe('Router on the server', () => {
     expect((await render('/products/7/edit', { routes })).page.headers).toEqual({ 'cache-control': 'public, max-age=300', 'cdn-cache-control': 'max-age=600', 'edge-control': 'max-age=600', 'x-accel-expires': '600', 'x-section': 'products' });
   });
 
+  it('keeps from the caches a page sent with a cookie a guard or a preload wrote, unless its headers do already', async () => {
+    const seen: unknown[] = [];
+    const renew = ({ response }: GuardContext): true => (response!.headers.append('Set-Cookie', 'session=Ada'), true);
+    const routes: Route[] = [
+      { path: 'blog', canActivate: [renew], children: [
+        { path: '', component: User, headers: { 'Cache-Control': 'public', 'X-Accel-Expires': '600', 'X-Section': 'blog' }, preload: { posts: () => {
+          seen.push({ ...documents.at(-1)![PAGE]!.headers });
+          return 1;
+        } } },
+        { path: 'mine', component: User, headers: { 'Cache-Control': 'private, max-age=60', 'X-Accel-Expires': '0' } }
+      ] },
+      { path: 'basket', component: User, headers: { 'Cache-Control': 'public' }, preload: { basket: ({ response }) => response!.headers.append('Set-Cookie', 'basket=1') } },
+      { path: 'plain', component: User, preload: { basket: ({ response }) => response!.headers.append('Set-Cookie', 'basket=1') } },
+      { path: 'static', component: User, headers: { 'Cache-Control': 'public', 'Set-Cookie': 'seen=1' } }
+    ];
+    const headers = async (url: string, given?: Record<string, string>) => (await render(url, { routes, headers: given, request: new Request(`http://localhost${url}`) })).page.headers;
+
+    expect(await headers('/blog')).toEqual({ 'cache-control': 'no-store', 'x-section': 'blog', 'set-cookie': ['session=Ada'] });
+    // the preloads after the guard ask what they need for the visitor
+    expect(seen).toEqual([{}]);
+    expect(await headers('/blog/mine')).toEqual({ 'cache-control': 'private, max-age=60', 'x-accel-expires': '0', 'set-cookie': ['session=Ada'] });
+    expect(await headers('/basket')).toEqual({ 'cache-control': 'no-store', 'set-cookie': ['basket=1'] });
+    expect(await headers('/plain')).toEqual({ 'set-cookie': ['basket=1'] });
+    // the entry's too
+    expect(await headers('/plain', { 'CDN-Cache-Control': 'max-age=600' })).toEqual({ 'cache-control': 'no-store', 'set-cookie': ['basket=1'] });
+    // the same for everyone
+    expect(await headers('/static')).toEqual({ 'cache-control': 'public', 'set-cookie': ['seen=1'] });
+    // written by `xd prerender`, which leaves the cookie out
+    expect((await render('/basket', { routes })).page.headers).toEqual({ 'cache-control': 'public', 'set-cookie': ['basket=1'] });
+  });
+
   it('never sends the headers the server writes itself, from a route nor from a guard', async () => {
     // @ts-expect-error: the type of the headers of a route refuses them as usually written
     const refused: Route = { path: 'typed', component: User, headers: { 'Content-Type': 'text/plain' } };
