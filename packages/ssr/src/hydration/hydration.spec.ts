@@ -18,9 +18,12 @@ const { resource, signal } = await import('@xaendar/reactivity');
 const { compile } = await import('@xaendar/compiler');
 type ContextCache = import('@xaendar/compiler').ContextCache;
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { Attribute, CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender } = core;
+const { Attribute, CustomDirective, CustomElement, Property, StructuralDirective, _defineDirective, _defineRender, _enableHostDirectives } = core;
 const { renderToString, _defineServerRender } = ssr;
 const { loadServerHtml, observeHydration } = await import('@xaendar/ssr/testing');
+
+// The components of this spec are not compiled by the plugin, which installs their host directives
+_enableHostDirectives();
 
 type Component = InstanceType<typeof CustomElement>;
 
@@ -3115,10 +3118,6 @@ describe('directives of a component', () => {
 
   it('writes on the server what the host directives of a component and the ones its template applies write on its tag, merged as in the browser, and adopts it without writing it again', async () => {
     const started = new Array<string>();
-    // What `@WebComponent` does for a component declaring host directives, whose metadata are written by hand here
-    const install = Object.getOwnPropertySymbols(CustomDirective).find(key => key.description === 'InstallHostDirectives')!;
-    (CustomDirective as unknown as Record<symbol, () => void>)[install]();
-
     /**
      * A host directive naming the role its component gives it.
      */

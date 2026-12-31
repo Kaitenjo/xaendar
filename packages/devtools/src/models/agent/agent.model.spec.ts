@@ -23,7 +23,9 @@ const { hook } = await vi.hoisted(async () => {
 const core = await import('@xaendar/core');
 const runtime = await import('@xaendar/core/devtools');
 const { computed, effect, resource, signal } = await import('@xaendar/reactivity');
-const { CustomDirective, CustomElement, Event: EventDecorator, Property, WebComponent } = core;
+const { CustomDirective, CustomElement, Event: EventDecorator, Property, WebComponent, _enableHostDirectives } = core;
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 const helpers: Record<string, unknown> = { ...core };
 const cache = {

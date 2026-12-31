@@ -4,7 +4,7 @@ import type { ResolvedHostDirectives } from '../../types/web-component/resolved-
 
 /**
  * What applies the host directives to the components: the functions of `utils/host-directives` and
- * `utils/host-callbacks`, which `CustomDirective` installs (see {@link _installHostDirectives}).
+ * `utils/host-callbacks`, which `_enableHostDirectives` installs (see {@link _installHostDirectives}).
  */
 export type HostDirectiveHooks = {
   /**
@@ -64,13 +64,12 @@ export const NO_HOST_DIRECTIVE_MAP = {
 export const NO_HOST_DIRECTIVES: ResolvedHostDirectives = /* @__PURE__ */ Object.freeze({ directives: Object.freeze([]), inputs: null });
 
 /**
- * The hooks installed, `null` until a component declares a host directive.
+ * The hooks installed, `null` until the module of a component declaring host directives is evaluated.
  */
 let hooks: HostDirectiveHooks | null = null;
 
 /**
- * Installs what applies the host directives, which `@WebComponent` asks `CustomDirective` for when a component declares
- * some: until then no component has any, and an application declaring none bundles none of that code.
+ * Installs what applies the host directives (see `_enableHostDirectives`): until then no component has any.
  *
  * @param installed - The hooks.
  */
@@ -125,15 +124,4 @@ export function checkExposedFields(element: CustomElement): void {
  */
 export function applyHostCallbacks(klass: object): boolean {
   return hooks ? hooks.applyCallbacks(klass, hooks.resolve(klass)) : false;
-}
-
-/**
- * Describes a host directive that is not a custom directive.
- *
- * @param className - The name of the class declaring it.
- * @param directiveName - The name of the class declared.
- * @returns The message.
- */
-export function describeInvalidHostDirective(className: string, directiveName: string): string {
-  return `${className} declares ${directiveName} among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective`;
 }

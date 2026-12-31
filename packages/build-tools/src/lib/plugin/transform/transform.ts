@@ -21,6 +21,7 @@ import type { RenderRegistration } from '../../types/render-registration.type';
 import type { TemplateTypeCheck } from '../../types/template-type-check.type';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { generateSignalNames } from '../../utils/devtools/devtools.utils';
+import { enableOptionalFeatures } from '../../utils/optional-features/optional-features.utils';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { collectProjectDependencies } from '../../utils/project-dependencies/project-dependencies.utils';
 import { removeTemplateOptions } from '../../utils/template-options/template-options.utils';
@@ -431,6 +432,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       return { code: generateStaticModule(renderedModules, metadatas.values()), map: { mappings: '' } };
     }
 
+    enableOptionalFeatures(magicString, metadatas.values());
     fixDecoratorExport(magicString, jsSourceFile);
     if (state.isBuild) {
       removeTemplateOptions(magicString, jsSourceFile, metadatas.values());

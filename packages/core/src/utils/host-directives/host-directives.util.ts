@@ -16,7 +16,7 @@ import type { ResolvedHostDirectives } from '../../types/web-component/resolved-
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
-import { describeInvalidHostDirective, NO_HOST_DIRECTIVE_MAP, NO_HOST_DIRECTIVES } from '../host-directive-hooks/host-directive-hooks.util';
+import { NO_HOST_DIRECTIVE_MAP, NO_HOST_DIRECTIVES } from '../host-directive-hooks/host-directive-hooks.util';
 
 /**
  * The key the decorators keep the metadata of a class under (see `getWebComponentMetadata`).
@@ -498,4 +498,15 @@ function throwIfDescribed(message: string | undefined): void {
  */
 function toExposure(member: HostDirectiveMember): Exposure {
   return typeof member === 'string' ? { name: member, alias: member } : member;
+}
+
+/**
+ * Describes a host directive that is not a custom directive.
+ *
+ * @param className - The name of the class declaring it.
+ * @param directiveName - The name of the class declared.
+ * @returns The message.
+ */
+function describeInvalidHostDirective(className: string, directiveName: string): string {
+  return `${className} declares ${directiveName} among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective`;
 }

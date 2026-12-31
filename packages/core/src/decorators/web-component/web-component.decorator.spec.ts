@@ -9,8 +9,12 @@ import type { ShadowRootOptions } from '../../types/web-component/shadow-root-op
 import type { WebComponentOptions } from '../../types/web-component/web-component-options.type';
 import { _applyAttributeInputs } from '../../utils/attribute-inputs/attribute-inputs.util';
 import { customElementOf } from '../../utils/custom-element-of/custom-element-of.util';
+import { _enableHostDirectives } from '../../utils/enable-host-directives/enable-host-directives.util';
 import { _defineRender, _markTemplate } from '../../utils/render-registry/render-registry.util';
 import { WebComponent } from './web-component.decorator';
+
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 type Initializer = (this: Constructor<CustomElement>) => void;
 
@@ -69,24 +73,19 @@ describe('WebComponent decorator', () => {
     expect(metadata).toEqual({ [INTERNAL_SELECTOR]: 'x-with-host-directives', [INTERNAL_HOST_DIRECTIVES]: hostDirectives });
   });
 
-  it('throws for host directives none of which is a custom directive, before any component installed what applies them', async () => {
-    // Fresh modules: no component of this spec has installed the host directives yet
+  it('throws for host directives whose module does not install what applies them', async () => {
+    // Fresh modules: nothing installed the host directives yet
     vi.resetModules();
     const { WebComponent: FreshWebComponent } = await import('./web-component.decorator');
-    const { CustomElement: FreshElement } = await import('../../models/custom-element/custom-element');
-    const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
-    /**
-     * A structural directive declared as a host directive.
-     */
-    class Repeat extends StructuralDirective {
-      public shouldRender(): boolean {
-        return true;
-      }
-    }
-    const declare = (hostDirectives: WebComponentOptions['hostDirectives']) => () => FreshWebComponent({ selector: 'x-invalid-host', hostDirectives, templateUrl: './x.html' })(class Invalid extends FreshElement { }, { metadata: {}, addInitializer: () => undefined } as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
+    const { _enableHostDirectives: enableFreshHostDirectives } = await import('../../utils/enable-host-directives/enable-host-directives.util');
+    class Tip extends CustomDirective { }
+    const metadata = {};
+    const declare = () => FreshWebComponent({ selector: 'x-not-compiled', hostDirectives: [Tip], templateUrl: './x.html' })(class NotCompiled extends CustomElement { }, { metadata, addInitializer: () => undefined } as unknown as ClassDecoratorContext<Constructor<CustomElement>>);
 
-    expect(declare([Repeat as never])).toThrow('Invalid declares Repeat among its hostDirectives, which is not a custom directive: a host directive extends CustomDirective, never StructuralDirective');
-    expect(declare([{ directive: Repeat as never }])).toThrow('Invalid declares Repeat among its hostDirectives, which is not a custom directive');
+    expect(declare).toThrow('NotCompiled declares hostDirectives, but nothing installed what applies them: compile the .xd.component.ts file declaring it with the CLI, or with xaendarPlugin');
+    enableFreshHostDirectives();
+    declare();
+    expect(metadata).toMatchObject({ [INTERNAL_HOST_DIRECTIVES]: [Tip] });
   });
 
   it('stores no host directives when it declares none', () => {

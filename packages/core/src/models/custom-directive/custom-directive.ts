@@ -1,27 +1,14 @@
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
-import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, INSTALL_HOST_DIRECTIVES, IS_SUSPENDED, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
+import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, IS_SUSPENDED, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
-import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
-import { _installHostDirectives, type HostDirectiveHooks } from '../../utils/host-directive-hooks/host-directive-hooks.util';
-import { _checkExposedFields, _createHostDirectives, _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
 import { keepInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { endDirective, startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
-
-/**
- * What applies the host directives, installed by the first component declaring some.
- */
-const HOST_DIRECTIVE_HOOKS: HostDirectiveHooks = {
-  resolve: _resolveHostDirectives,
-  create: _createHostDirectives,
-  checkFields: _checkExposedFields,
-  applyCallbacks: _applyHostCallbacks
-};
 
 /**
  * Base class for custom directives: behaviors applied to an existing HTML element
@@ -34,15 +21,6 @@ const HOST_DIRECTIVE_HOOKS: HostDirectiveHooks = {
  * on disconnection.
  */
 export abstract class CustomDirective<T extends Element = Element> {
-  /**
-   * Installs what applies the host directives to the components, which `@WebComponent` calls for a component declaring
-   * this directive among its `hostDirectives`: that code comes with `CustomDirective`, which every host directive extends,
-   * and an application declaring none bundles none of it.
-   */
-  public static [INSTALL_HOST_DIRECTIVES](): void {
-    _installHostDirectives(HOST_DIRECTIVE_HOOKS);
-  }
-
   /**
    * The order of the directive among the ones of its element (see `DIRECTIVE_ORDER`), set by the runtime before
    * `DIRECTIVE_CONNECT`: of two directives writing the same key of `class` or `style`, the one with the greater order

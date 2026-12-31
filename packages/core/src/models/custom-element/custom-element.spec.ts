@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
-import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import type { Aliased, InputSignal, ModelSignal } from '@xaendar/core';
+import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import { effect, EffectOptions } from '@xaendar/reactivity';
 import { loadSignals } from '@xaendar/signals';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import { _DISCARD_KEY, _EXTERNAL_REMOVALS_KEY, CLEANUP, HEADER, HYDRATE, INSTALL_HOST_DIRECTIVES, IS_RENDERED, QUERIES, WAITS_FOR_HYDRATION } from '../../costants';
+import { _DISCARD_KEY, _EXTERNAL_REMOVALS_KEY, CLEANUP, HEADER, HYDRATE, IS_RENDERED, QUERIES, WAITS_FOR_HYDRATION } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { _bindEffect } from '../../signals/binding/binding';
 import { input } from '../../signals/input/input';
@@ -20,6 +20,7 @@ import { ClaimNodes } from '../../utils/claim-nodes/claim-nodes.util';
 import { createComponent } from '../../utils/component-creation/component-creation.util';
 import { _scope, addCleanup, clearInline, EMPTY_LAYOUT, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
+import { _enableHostDirectives } from '../../utils/enable-host-directives/enable-host-directives.util';
 import { _moveNode, _removeChildren, _removeNode, asFrameworkRemoval } from '../../utils/node-removal/node-removal.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { _stringifyState } from '../../utils/state-serialization/state-serialization.util';
@@ -28,8 +29,8 @@ import { CustomDirective } from '../custom-directive/custom-directive';
 import type { Output } from '../output/output';
 import { CustomElement } from './custom-element';
 
-// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
-CustomDirective[INSTALL_HOST_DIRECTIVES]();
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 /**
  * The scopes a scope holds: the ones of its containers, then the ones of the components created in code among its

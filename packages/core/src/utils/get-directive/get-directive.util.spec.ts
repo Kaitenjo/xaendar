@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { INSTALL_HOST_DIRECTIVES } from '../../costants';
 import type { CustomElement as CustomElementType } from '../../models/custom-element/custom-element';
 import type { NodeStrategy } from '../../types/node-strategy.type';
+import { _enableHostDirectives } from '../enable-host-directives/enable-host-directives.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -10,8 +10,8 @@ await vi.hoisted(async () => {
 });
 
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
-// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
-CustomDirective[INSTALL_HOST_DIRECTIVES]();
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { _scope, EMPTY_LAYOUT } = await import('../context/context.util');
 const { _defineRender } = await import('../render-registry/render-registry.util');

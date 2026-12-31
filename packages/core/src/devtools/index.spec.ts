@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CONTAINER_SLOTS, HEADER, INSTALL_HOST_DIRECTIVES } from '../costants';
+import { CONTAINER_SLOTS, HEADER } from '../costants';
 import type { CustomElement as CustomElementType } from '../models/custom-element/custom-element';
 import type { DevtoolsHook } from '../types/devtools/devtools-hook.type';
 import type { NodeStrategy } from '../types/node-strategy.type';
+import { _enableHostDirectives } from '../utils/enable-host-directives/enable-host-directives.util';
 
 // The devtools give the page what they listen to before the runtime is evaluated
 const { hook } = await vi.hoisted(async () => {
@@ -17,7 +18,7 @@ const { hook } = await vi.hoisted(async () => {
 
 const { computed, fromExternal, resource, signal, writableComputed } = await import('@xaendar/reactivity');
 const { CustomDirective, CustomElement, Event: EventDecorator, HostAttribute, Model, Property, Query } = await import('../public-api');
-CustomDirective[INSTALL_HOST_DIRECTIVES]();
+_enableHostDirectives();
 const { _scope, addCleanup } = await import('../utils/context/context.util');
 const { _defineRender } = await import('../utils/render-registry/render-registry.util');
 const { _bindEffect, _bindSite } = await import('../signals/binding/binding');

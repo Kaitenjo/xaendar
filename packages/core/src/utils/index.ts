@@ -30,6 +30,7 @@ export { _defer } from './defer/defer.util';
 export { DEV_MODE as _DEV_MODE } from './dev-mode/dev-mode.util';
 export * from './directive-registry/directive-registry.util';
 export { _checkGlobals, _componentScope, _elementScope, _getScope, createScope } from './element-scope/element-scope.util';
+export { _enableHostDirectives } from './enable-host-directives/enable-host-directives.util';
 export { _forItems } from './for-items/for-items.util';
 export { _for, _iterationVariables, _runFor } from './for/for.util';
 export { _applyHostAttributes } from './host-bindings/host-bindings.util';

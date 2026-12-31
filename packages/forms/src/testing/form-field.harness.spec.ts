@@ -6,12 +6,15 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
-const { _defineRender, _renderDirectiveElement, _scope, CustomElement, WebComponent } = await import('@xaendar/core');
+const { _defineRender, _enableHostDirectives, _renderDirectiveElement, _scope, CustomElement, WebComponent } = await import('@xaendar/core');
 const { signal } = await import('@xaendar/reactivity');
 const { activeElement, createFixture, destroyFixtures, installFakeElementInternals } = await import('@xaendar/core/testing');
 const { FormAssociatedDirective } = await import('../directives/form-associated/form-associated.directive');
 const { FormFieldDirective } = await import('../directives/form-field/form-field.directive');
 const { formFieldHarness } = await import('./form-field.harness');
+
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 /**
  * The layout of the scopes the renders written by hand create.

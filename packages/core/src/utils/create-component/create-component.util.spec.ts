@@ -1,13 +1,14 @@
 // @vitest-environment happy-dom
+import type { Constructor } from '@xaendar/types';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import type { Constructor } from '@xaendar/types';
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, INSTALL_HOST_DIRECTIVES, IS_SUSPENDED } from '../../costants';
+import { CLEANUP, IS_SUSPENDED } from '../../costants';
 import type { Aliased } from '../../signals/types/aliased.type';
 import type { InputSignal } from '../../signals/types/input-signal.type';
 import type { ModelSignal } from '../../signals/types/model-signal.type';
 import type { _Context } from '../../types/context.type';
+import { _enableHostDirectives } from '../enable-host-directives/enable-host-directives.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -19,8 +20,8 @@ const { createModelPrototype, model } = await import('../../signals/model/model'
 const { computed, effect, signal } = await import('@xaendar/reactivity');
 const { CreatedComponent } = await import('../../models/created-component/created-component');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
-// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
-CustomDirective[INSTALL_HOST_DIRECTIVES]();
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { Output } = await import('../../models/output/output');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');

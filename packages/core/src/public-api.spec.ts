@@ -33,7 +33,8 @@ const CREATE_COMPONENT_CODE = ['_createComponent', 'collectBindings', 'REQUIRED_
 const MODULE_CODE = ['CustomElement', 'CustomDirective', 'StructuralDirective', 'QUERY_PROTOTYPE', 'MODEL_PROTOTYPE', 'COMPUTED_PROTOTYPE', 'NO_HOST_DIRECTIVES', 'DISCONNECTED_CONTEXT', 'EMPTY_LAYOUT', 'NO_CONTENT_TEMPLATES'];
 
 /**
- * What the runtime keeps only for the host directives and their native form callbacks, which come with `CustomDirective`.
+ * What the runtime keeps only for the host directives and their native form callbacks, which the plugin of the build installs in
+ * the modules of the components declaring some.
  */
 const HOST_DIRECTIVE_CODE = ['_createHostDirectives', 'HostDirectiveMap', '_applyHostCallbacks', 'FORM_CALLBACKS'];
 
@@ -93,7 +94,7 @@ const TRY_CODE = ['TryScope = class', 'createScopedElement', 'takeConstructorErr
  * The explanations of the errors a build for development throws, which one for production replaces with a short message,
  * or leaves out with the check of a mistake of the code.
  */
-const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element', 'cannot expose', 'declares the host directive', 'which is not a custom directive', 'is not a modifier of the key event', 'names no event', 'virtualKeyboardPolicy'];
+const DEV_MESSAGES = ['a customized built-in element cannot be', 'a clone would hold a copy', 'only a templateUrl gives it', 'its rows keep changing its items', 'the content of each branch changes', 'changes the resources selecting', 'an iterable (a Map, a Set', 'which runs again once it is inserted again', 'bound as an attribute', 'which another member binds already', 'is not a unit of CSS', 'the classes, the style and the parts are not', 'a structural directive holds no element', 'cannot expose', 'declares the host directive', 'which is not a custom directive', 'nothing installed what applies them', 'is not a modifier of the key event', 'names no event', 'virtualKeyboardPolicy'];
 
 /**
  * What only `@xaendar/core/testing` holds: the fixtures, the waiting for the work scheduled, the keyboard, focus and
@@ -249,10 +250,10 @@ describe('the bundle of @xaendar/core', () => {
     expect(found(await bundle(exports.concat('createComponent')), CREATE_COMPONENT_CODE)).toEqual(CREATE_COMPONENT_CODE);
   });
 
-  it('leaves the host directives out of an application declaring no custom directive', async () => {
-    const exports = ['CustomElement', 'WebComponent', 'Property', 'Model', 'Query', '_renderPlainElement', '_renderText', '_scope', '_setStyling', '_setInput'];
+  it('leaves the host directives out of an application whose components declare none, the ones applying directives in their templates included', async () => {
+    const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Property', 'Model', 'Query', '_renderPlainElement', '_renderDirectiveElement', '_renderText', '_scope', '_setStyling', '_setInput'];
     expect(found(await bundle(exports), HOST_DIRECTIVE_CODE)).toEqual([]);
-    expect(found(await bundle(exports.concat('CustomDirective')), HOST_DIRECTIVE_CODE)).toEqual(HOST_DIRECTIVE_CODE);
+    expect(found(await bundle(exports.concat('_enableHostDirectives')), HOST_DIRECTIVE_CODE)).toEqual(HOST_DIRECTIVE_CODE);
   });
 
   it('leaves the host attributes and the attribute inputs out of an application declaring no @Reflected nor @Attribute', async () => {

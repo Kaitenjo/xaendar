@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { parseStyleDeclarations } from '@xaendar/internals';
 import { describe, expect, it, vi } from 'vitest';
-import { DIRECTIVE_ORDER, HEADER, INSTALL_HOST_DIRECTIVES } from '../../costants';
+import { DIRECTIVE_ORDER, HEADER } from '../../costants';
 import { HostAttribute } from '../../decorators/host-attribute/host-attribute.decorator';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
@@ -11,12 +11,13 @@ import type { _RenderStyling } from '../../types/styling/render-styling.type';
 import { _scope, clear, EMPTY_LAYOUT, refresh, update } from '../context/context.util';
 import { _defineDirective } from '../directive-registry/directive-registry.util';
 import { getElementSources } from '../element-sources/element-sources.util';
+import { _enableHostDirectives } from '../enable-host-directives/enable-host-directives.util';
 import { _bindHost } from '../host-bindings/host-bindings.util';
 import { _hasStylingState, createStylingState } from '../styling-state/styling-state.util';
 import { _createStylingState, _internedStylingCount, _prepareStyling, _removeStyling, _setExpressionStyling, _setReactiveStyling, _setStyling, enableStylingMerge, internStyling } from './styling-binding.util';
 
-// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
-CustomDirective[INSTALL_HOST_DIRECTIVES]();
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 /**
  * The context rendering the elements prepared: its component is in no scope.

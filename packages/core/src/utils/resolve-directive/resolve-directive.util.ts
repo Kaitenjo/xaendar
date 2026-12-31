@@ -1,7 +1,7 @@
 import type { AbstractConstructor, Constructor } from '@xaendar/types';
+import { DIRECTIVE_CONNECT } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { StructuralDirective } from '../../models/structural-directive/structural-directive';
-import { DIRECTIVE_CONNECT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderElementDirective } from '../../types/render-element-directive.type';
 import { _getDirective } from '../directive-registry/directive-registry.util';
@@ -9,8 +9,7 @@ import { _componentScope } from '../element-scope/element-scope.util';
 
 /**
  * Stands for `CustomDirective` as the kind `_resolveDirective` checks, telling its subclasses by the members of its
- * prototype: the code every application bundles checks the directives of a template without importing the class, which
- * brings the host directives (see `INSTALL_HOST_DIRECTIVES`).
+ * prototype: the code every application bundles checks the directives of a template without importing the class.
  */
 export const CUSTOM_DIRECTIVE_KIND = {
   name: 'CustomDirective',

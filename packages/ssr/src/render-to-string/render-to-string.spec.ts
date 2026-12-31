@@ -18,11 +18,10 @@ const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const { debounced, effect: standaloneEffect, fromEvent, fromObservable, resource, signal, watch } = await import('@xaendar/reactivity');
 const { compileServer } = await import('@xaendar/ssr-compiler');
-const { Attribute, createComponent, CustomDirective, CustomElement, HostAttribute, Property, Reflected, StructuralDirective, _defineDirective, _getComponentRuntime, getTransferState } = core;
+const { Attribute, createComponent, CustomDirective, CustomElement, HostAttribute, Property, Reflected, StructuralDirective, _defineDirective, _enableHostDirectives, _getComponentRuntime, getTransferState } = core;
 const { _defineServerRender } = ssr;
-// The components of this spec declare their host directives in metadata written by hand: install them as @WebComponent does
-const installHostDirectives = Object.getOwnPropertySymbols(CustomDirective).find(key => key.description === 'InstallHostDirectives')!;
-(CustomDirective as unknown as Record<symbol, () => void>)[installHostDirectives]();
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 /**
  * Renders a page, leaving out the script of the event contract, which `event-contract.util.spec.ts` covers: the text of

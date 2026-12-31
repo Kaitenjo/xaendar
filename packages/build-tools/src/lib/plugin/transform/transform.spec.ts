@@ -1,6 +1,7 @@
 import type { CompileOptions, ComponentMetadata, TypeCheckResult } from '@xaendar/compiler';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { createSourceFile, ScriptTarget, type ClassDeclaration } from 'typescript';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NodeCompilerHost } from '../../models/node-compiler-host/node-compiler-host.model';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
@@ -154,7 +155,7 @@ function createMetadata(overrides: Partial<ComponentMetadata> = {}): ComponentMe
     templateUrl: './foo.xd.component.html',
     properties: new Map(),
     events: new Map(),
-    typescriptNodes: { klass: {}, decorator: { expression: { expression: { getText: () => 'Component' } } } } as unknown as ComponentMetadata['typescriptNodes'],
+    typescriptNodes: { klass: {}, decorator: { expression: { expression: { getText: () => 'Component' }, arguments: [] } } } as unknown as ComponentMetadata['typescriptNodes'],
     ...overrides
   };
 }
@@ -933,7 +934,7 @@ describe('createTransformHook()', () => {
 
   it('gives the shim the name the module exports the class as, default included', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}\nexport default FooComponent;');
-    const metadata = createMetadata({ typescriptNodes: { klass: { name: { text: 'FooComponent' } } } as ComponentMetadata['typescriptNodes'] });
+    const metadata = createMetadata({ typescriptNodes: { ...createMetadata().typescriptNodes, klass: { name: { text: 'FooComponent' } } } as ComponentMetadata['typescriptNodes'] });
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', metadata]]));
     const hook = createTransformHook(createState());
 
@@ -1135,6 +1136,19 @@ describe('createTransformHook()', () => {
     await expect(createTransformHook(state).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
     expect(getImportConflictDiagnostics).toHaveBeenCalledWith(languageService, '/virtual/foo.__typecheck__.ts', 2);
     expect(state.logError).toHaveBeenCalledWith('', expect.stringContaining('conflict problem'));
+  });
+
+  it('installs in the module what applies the host directives its component declares, for the browser and for the server', async () => {
+    const source = '@WebComponent({ hostDirectives: [Tip] })\nclass FooComponent {}';
+    vi.mocked(readFile).mockResolvedValue(source);
+    const klass = createSourceFile(COMPONENT_PATH, source, ScriptTarget.Latest, true).statements[0] as ClassDeclaration;
+    const decorator = klass.modifiers![0];
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata({ typescriptNodes: { klass, decorator } as unknown as ComponentMetadata['typescriptNodes'] })]]));
+
+    for (const consumer of ['client', 'server'] as const) {
+      const result = await createTransformHook(createState()).call(createPluginContext(consumer), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+      expect(result).toMatchObject({ code: expect.stringMatching(/^import \{ _enableHostDirectives \} from '@xaendar\/core';\n_enableHostDirectives\(\);\n[^]*original code$/) });
+    }
   });
 
   it('processes every declared component sharing the same module imports of the file', async () => {

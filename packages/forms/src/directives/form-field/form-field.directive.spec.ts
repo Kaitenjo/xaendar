@@ -8,10 +8,13 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const { signal } = await import('@xaendar/reactivity');
-const { CustomElement, WebComponent, _defineRender, _resolveDirective, _scope, _setInput, CustomDirective } = core;
+const { CustomElement, WebComponent, _defineRender, _enableHostDirectives, _resolveDirective, _scope, _setInput, CustomDirective } = core;
 const { FormAssociatedDirective } = await import('../form-associated/form-associated.directive');
 const { FormFieldDirective } = await import('./form-field.directive');
 const { maxLength, required } = await import('../../utils/validators/validators.utils');
+
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 type Control = InstanceType<typeof FormFieldDirective>;
 

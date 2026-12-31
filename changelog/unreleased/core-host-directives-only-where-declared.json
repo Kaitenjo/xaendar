@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "core",
+    "build-tools"
+  ],
+  "en": "An application whose components declare no `hostDirectives` no longer bundles the code of the host directives and of their form callbacks, also when its templates apply directives: about 5 KB less before compression.",
+  "it": "Un'applicazione i cui componenti non dichiarano `hostDirectives` non include più nel bundle il codice delle host directive e delle loro callback dei form, anche quando i suoi template applicano direttive: circa 5 KB in meno prima della compressione."
+}

@@ -9,8 +9,11 @@ await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const { effect, signal } = await import('@xaendar/reactivity');
-const { CustomElement, WebComponent, _defineRender, _scope } = core;
+const { CustomElement, WebComponent, _defineRender, _enableHostDirectives, _scope } = core;
 const { FormAssociatedDirective } = await import('./form-associated.directive');
+
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 
 const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
 

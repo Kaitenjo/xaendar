@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, INSTALL_HOST_DIRECTIVES, LAYOUT, PARENT_NODE } from '../../costants';
+import { CLEANUP, CONTAINER_SLOTS, DIRECTIVE_ORDER, HEADER, LAYOUT, PARENT_NODE } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderChildren } from '../../types/render-children.type';
 import type { RenderElementAttributeTemplateValue } from '../../types/render-element-attribute-template-value.type';
@@ -11,6 +11,7 @@ import type { RenderElementStructuralDirective } from '../../types/render-elemen
 import type { RenderElement } from '../../types/render-element.type';
 import type { _ScopeLayout } from '../../types/scope-layout.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
+import { _enableHostDirectives } from '../enable-host-directives/enable-host-directives.util';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -68,8 +69,8 @@ const {
 const { effect, signal } = await import('@xaendar/reactivity');
 const { AttributeUnbinding } = await import('../../models/attribute-unbinding/attribute-unbinding');
 const { CustomDirective } = await import('../../models/custom-directive/custom-directive');
-// The components of this spec declare their host directives in metadata written by hand, as @WebComponent installs them
-CustomDirective[INSTALL_HOST_DIRECTIVES]();
+// The components of this spec are not compiled by the plugin, which installs what applies their host directives
+_enableHostDirectives();
 const { CustomElement } = await import('../../models/custom-element/custom-element');
 const { StructuralDirective } = await import('../../models/structural-directive/structural-directive');
 const { TemplateListener } = await import('../../models/template-listener/template-listener');
