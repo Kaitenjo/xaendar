@@ -131,16 +131,23 @@ export class DesignTokenProject {
   }
 
   /**
-   * Finds the custom properties of a file which most likely do not do what it means (see `getFileWarnings`).
+   * Finds the custom properties of a file which most likely do not do what it means (see `getFileWarnings`). The names a file
+   * the project does not read declares are not known, and an editor asks about any file open: the one of a build gets none.
    *
    * @param path - The path of the file.
    * @param variables - The custom properties of the project, given by who checks many files: they are put together once.
-   * @returns The warnings, none for a file that cannot be read or holds none.
+   * @returns The warnings, none for a file that cannot be read, holds none or is not read with the project.
    */
-  public getWarnings(path: string, variables: ProjectVariables = this.variables): DesignTokenWarning[] {
+  public getWarnings(path: string, variables?: ProjectVariables): DesignTokenWarning[] {
     const file = resolvePosixPath(path);
-    const read = this.readFile(file);
-    return read ? getFileWarnings(read, file, variables) : [];
+    if (!this.paths.has(file)) {
+      // Created since the files were listed: not every editor tells it
+      this.invalidate(file);
+    }
+
+    // The second look is for the stylesheets of the packages the project imports
+    const read = this.paths.has(file) || this._readFiles().has(file) ? this.readFile(file) : undefined;
+    return read ? getFileWarnings(read, file, variables ?? this.variables) : [];
   }
 
   /**

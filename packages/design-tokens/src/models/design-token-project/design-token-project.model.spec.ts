@@ -183,6 +183,18 @@ describe('DesignTokenProject', () => {
     expect(Array.from(new DesignTokenProject({ dir, tokens: [], exclude: ['out'] }).paths, path => path.slice(dir.length + 1)).sort()).toEqual(['a.css', 'a.ts', 'src/out/a.css']);
   });
 
+  it('warns about no file it does not read, whose own names it does not know, but for the stylesheets the project imports', () => {
+    const css = ':host { --mine: 1px } a { gap: var(--mine) }';
+    const dir = createTemporaryProject({ 'a.css': '@import "@acme/ui/ui.css";', 'dist/a.css': css, 'out/a.css': css, 'node_modules/@acme/ui/package.json': '{ "name": "@acme/ui" }', 'node_modules/@acme/ui/ui.css': 'a { gap: var(--none) }', 'node_modules/@acme/ui/other.css': css });
+    const project = new DesignTokenProject({ dir, tokens: [], exclude: ['out'] });
+
+    expect(['dist/a.css', 'out/a.css', 'node_modules/@acme/ui/other.css'].flatMap(path => project.getWarnings(`${dir}/${path}`))).toEqual([]);
+    expect(project.getWarnings(`${dir}/node_modules/@acme/ui/ui.css`)).toHaveLength(1);
+
+    writeFileSync(`${dir}/b.css`, `${css} b { gap: var(--none) }`);
+    expect(project.getWarnings(`${dir}/b.css`)).toHaveLength(1);
+  });
+
   it('reads the folders it is given besides its own, a file once, and takes one that cannot be read for empty', () => {
     const dir = createTemporaryProject({ 'app/a.css': '', 'app/lib/b.css': '', 'ui/c.css': '', 'ui/dist/d.css': '' });
 
