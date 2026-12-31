@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, wait } from './assert.mjs';
+import { readMemory } from './measure.mjs';
 import { PACKAGES, start } from './project.mjs';
 
 /**
@@ -13,6 +14,12 @@ const SERVER = join(PACKAGES, 'vscode-client/server/server.cjs');
  * How long an answer may take, in milliseconds: some seconds on a machine that has much else to do.
  */
 const LIMIT = 45_000;
+
+/**
+ * The megabytes the server may take, some times what it needs, before it is stopped: a file that never ends, read by a
+ * server without its protections, would fill the memory of the machine.
+ */
+const MEMORY_LIMIT = 1500;
 
 /**
  * Reads what a program took of the processor since it started.
@@ -47,6 +54,12 @@ function findPosition(text, at) {
  */
 export async function openEditor(folder) {
   const program = await start([SERVER, '--stdio'], { cwd: folder });
+  const guard = setInterval(async () => {
+    if (await readMemory(program.child.pid) > MEMORY_LIMIT) {
+      program.stop();
+    }
+  }, 50);
+  program.child.on('exit', () => clearInterval(guard));
   const answers = new Map();
   const problems = new Map();
   let received = Buffer.alloc(0);

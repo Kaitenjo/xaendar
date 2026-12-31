@@ -24,6 +24,17 @@ export async function measure(action) {
 }
 
 /**
+ * Reads the memory a program takes, which Linux alone tells of another program.
+ *
+ * @param pid - The id of its process.
+ * @returns The megabytes, 0 where the system does not tell them.
+ */
+export async function readMemory(pid) {
+  const status = await readFile(`/proc/${pid}/status`, 'utf-8').catch(() => '');
+  return Number(/VmRSS:\s*(\d+)/.exec(status)?.[1] ?? 0) / 1024;
+}
+
+/**
  * Runs a program that may never end or fill the memory of the machine, stopped as soon as it takes more than it may.
  * For Linux, which tells the memory of another program.
  *
@@ -38,9 +49,7 @@ export async function runBounded(args, { megabytes, ms }) {
   program.child.on('close', () => closed = true);
   try {
     while (!closed) {
-      const status = await readFile(`/proc/${program.child.pid}/status`, 'utf-8').catch(() => '');
-      const used = Number(/VmRSS:\s*(\d+)/.exec(status)?.[1] ?? 0) / 1024;
-      if (used > megabytes) {
+      if (await readMemory(program.child.pid) > megabytes) {
         return { output: program.output, stopped: `more than ${megabytes} MB` };
       }
 

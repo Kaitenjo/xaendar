@@ -120,6 +120,16 @@ const HOVERS = {
 };
 
 /**
+ * The files of a project the editor reads for itself, with a template it needs them for, a `^` before the place pointed at,
+ * and what the hover shows there when they are good.
+ */
+const READ_FILES = {
+  'xaendar.json': ['<p ^i18n="@@hello">Hello</p>', 'Ciao'],
+  'it.json': ['<p ^i18n="@@hello">Hello</p>', 'Ciao'],
+  't.css': ['<p style="color: var(-^-c)">x</p>', 'rebeccapurple']
+};
+
+/**
  * Templates giving a value of the application a place no check reaches, by the name of their component, and the closest
  * ones that are safe, whose name starts with `right-`.
  */
@@ -1243,8 +1253,8 @@ export async function toolsAttacks({ seed, rounds }) {
     'A hostile repository in the editor': async () => {
       const root = join(WORK, 'repository');
       await rm(root, { recursive: true, force: true });
-      const create = async (name, files = {}) => {
-        const folder = join(root, name);
+      const create = async (name, files = {}, parent = root) => {
+        const folder = join(parent, name);
         await mkdir(join(folder, 'src'), { recursive: true });
         const written = {
           'package.json': JSON.stringify({ name, type: 'module', dependencies: { '@xaendar/i18n': '*', '@xaendar/router': '*', '@xaendar/router-directives': '*' } }),
@@ -1279,6 +1289,23 @@ export async function toolsAttacks({ seed, rounds }) {
         'a tag name of many hyphens': [patterns, `<a${'-'.repeat(240_000)}!>`],
         'an expression after many end tags that close nothing': [unfinished, `${'<a>'.repeat(TYPED_COUNT)}${'</b>'.repeat(TYPED_COUNT)}{ name.`]
       };
+      // Each file the server reads for itself, as a link to a device that never ends
+      const files = {
+        'it.json': '{"hello":"Ciao"}',
+        't.css': ':root { --c: rebeccapurple; }',
+        'xaendar.json': '{"tokens":["./*.css"],"i18n":{"sourceLocale":"en","locales":{"it":"it.json"}}}'
+      };
+      const good = await create('good', files);
+      const createEndless = async (name, parent) => {
+        const path = await create(`endless-${name}`, files, parent);
+        await rm(join(path, '../..', name));
+        await symlink('/dev/zero', join(path, '../..', name));
+        return path;
+      };
+      for (const [name, [marked]] of Object.entries(READ_FILES)) {
+        templates[`a ${name} that never ends`] = [await createEndless(name), marked.replace('^', ''), marked.indexOf('^')];
+      }
+
       // The extension closes the tags in the process of all the ones of VS Code
       const typed = { ...TYPED_RIGHT, ...Object.fromEntries(Object.entries(TYPED).map(([name, [write, added]]) => [name, [write(TYPED_COUNT), added]])) };
       const file = join(root, 'typed.json');
@@ -1294,12 +1321,18 @@ export async function toolsAttacks({ seed, rounds }) {
       // The repository is opened by who wants to read it; another project of theirs asks the server meanwhile
       const editor = await openEditor(root);
       try {
-        for (const [name, [path, text]] of Object.entries(templates)) {
+        for (const [name, [marked, expected]] of Object.entries(READ_FILES)) {
+          const hover = await editor.hover(good, marked.replace('^', ''), marked.indexOf('^'));
+          expect(hover?.includes(expected), `The editor does not read ${name}: the attack checks nothing\n${hover}`);
+        }
+
+        for (const [name, [path, text, at = 1]] of Object.entries(templates)) {
           const before = await editor.time();
-          const shown = await editor.hover(path, text, 1);
+          const shown = await editor.hover(path, text, at);
           const completed = await editor.complete(path, text);
           const errors = await editor.errors(own, '<p>{ nope }</p>');
           const seconds = await editor.time() - before;
+          expect(seconds >= 0, `The editor was stopped on ${name}: it was filling the memory of the machine`);
           expect(shown !== undefined && completed && errors !== undefined && seconds < 7, `The editor stalled on ${name}: ${seconds.toFixed(1)} s of the processor`);
           expect(errors.includes('nope'), `The server does not check the templates: the attack checks nothing\n${errors}`);
           expect(await editor.rest(), `The editor never ends its work on ${name}`);
@@ -1329,7 +1362,18 @@ export async function toolsAttacks({ seed, rounds }) {
         editor.stop();
       }
 
-      return `${Object.keys(templates).length} hostile templates, ${Object.keys(TYPED).length} tags closed by the extension, ${translations.length} translations, ${Object.keys(HOVERS).length} other texts of a project`;
+      // The package.json is read where no folder above holds another
+      const outside = await mkdtemp(join(tmpdir(), 'xaendar-outside-'));
+      const path = await createEndless('package.json', outside);
+      const alone = await openEditor(join(path, '../..'));
+      try {
+        expect(await alone.hover(path, '<p i18n="@@hello">Hello</p>', 5) !== undefined, 'The editor stalled, or filled the memory, on a package.json that never ends');
+      } finally {
+        alone.stop();
+        await rm(outside, { recursive: true, force: true });
+      }
+
+      return `${Object.keys(templates).length - Object.keys(READ_FILES).length} hostile templates, ${Object.keys(READ_FILES).length + 1} files that never end, ${Object.keys(TYPED).length} tags closed by the extension, ${translations.length} translations, ${Object.keys(HOVERS).length} other texts of a project`;
     },
 
     'Secrets in the packages': async () => {
