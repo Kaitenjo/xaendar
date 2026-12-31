@@ -99,12 +99,16 @@ describe('prepareRequest', () => {
     vi.unstubAllGlobals();
   });
 
-  it('takes a body typed by an interface or a class, never a function: a signal in place of its value', () => {
+  it('takes a body typed by an interface or a class, never what JSON writes as nothing or as {}', () => {
     expectTypeOf<NewOrder>().toExtend<HttpBody>();
     expectTypeOf<Order>().toExtend<HttpBody>();
     expectTypeOf<readonly NewOrder[]>().toExtend<HttpBody>();
     expectTypeOf<Ticket>().toExtend<HttpBody>();
+    expectTypeOf<Date>().toExtend<HttpBody>();
     expectTypeOf<() => NewOrder>().not.toExtend<HttpBody>();
+    expectTypeOf<Map<string, string>>().not.toExtend<HttpBody>();
+    expectTypeOf<ReadonlySet<string>>().not.toExtend<HttpBody>();
+    expectTypeOf<Promise<NewOrder>>().not.toExtend<HttpBody>();
     expectTypeOf<undefined>().not.toExtend<HttpBody>();
   });
 });

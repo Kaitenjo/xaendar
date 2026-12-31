@@ -106,7 +106,7 @@
   },
   "HttpBody": {
     "summary": "Ciò che invia una richiesta.",
-    "description": "<p>Ciò che accetta <code>fetch</code> (una stringa, un <code>FormData</code>, un <code>URLSearchParams</code>, un <code>Blob</code>, un buffer, uno stream) è inviato così com'è. Ogni altro oggetto, un array, un numero o un booleano è inviato come JSON, con <code>Content-Type: application/json</code> se gli header non ne danno uno: anche un oggetto descritto da un'<code>interface</code> e l'istanza di una classe. I tipi rifiutano una funzione: di un segnale si dà il valore, <code>body: this.order()</code>.</p>"
+    "description": "<p>Ciò che accetta <code>fetch</code> (una stringa, un <code>FormData</code>, un <code>URLSearchParams</code>, un <code>Blob</code>, un buffer, uno stream) è inviato così com'è. Ogni altro oggetto, un array, un numero o un booleano è inviato come JSON, con <code>Content-Type: application/json</code> se gli header non ne danno uno: anche un oggetto descritto da un'<code>interface</code> e l'istanza di una classe. I tipi rifiutano ciò che JSON scriverebbe come nulla o come <code>{}</code>: una funzione (di un segnale si dà il valore, <code>body: this.order()</code>), una promise, una <code>Map</code> e un <code>Set</code> (si dà <code>Object.fromEntries(map)</code> o <code>[...set]</code>).</p>"
   },
   "HttpQueryValue": {
     "summary": "Un valore della query di una <code>HttpRequest</code>.",
