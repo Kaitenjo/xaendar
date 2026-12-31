@@ -218,16 +218,18 @@ describe('getTemplateDiagnostics of an input with a transform', () => {
 });
 
 describe('getTemplateDiagnostics of a static value', () => {
+  const PANEL = [
+    'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
+    'import type { InputSignal } from \'@xaendar/core\';',
+    '@WebComponent({ selector: \'my-panel\', templateUrl: \'./panel.html\' })',
+    'export class Panel extends CustomElement {',
+    '  @Property(\'auto\') public accessor scroll!: InputSignal<\'auto\' | \'preserve\'>;',
+    '}',
+    ''
+  ].join('\n');
+
   it('checks a static value as its literal, so that it fits an input typed by a union of literals', async () => {
-    project.write('src/panel.ts', [
-      'import { CustomElement, Property, WebComponent } from \'@xaendar/core\';',
-      'import type { InputSignal } from \'@xaendar/core\';',
-      '@WebComponent({ selector: \'my-panel\', templateUrl: \'./panel.html\' })',
-      'export class Panel extends CustomElement {',
-      '  @Property(\'auto\') public accessor scroll!: InputSignal<\'auto\' | \'preserve\'>;',
-      '}',
-      ''
-    ].join('\n'));
+    project.write('src/panel.ts', PANEL);
     const diagnostics = await diagnose('@import { Panel } from \'./panel\';\n<my-panel scroll="preserve"></my-panel>\n<my-panel scroll="keep"></my-panel>');
 
     expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([
@@ -236,6 +238,7 @@ describe('getTemplateDiagnostics of a static value', () => {
   }, TIMEOUT);
 
   it('names the value as written in the message, a root. it holds included', async () => {
+    project.write('src/panel.ts', PANEL);
     const diagnostics = await diagnose('@import { Panel } from \'./panel\';\n<my-panel scroll="see root.config"></my-panel>');
 
     expect(diagnostics.map(([text, message]) => [text, message.split('\n')[0]])).toEqual([

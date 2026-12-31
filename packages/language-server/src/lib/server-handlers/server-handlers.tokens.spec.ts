@@ -128,7 +128,7 @@ describe('XaendarLanguageServer with design tokens', () => {
   }, TIMEOUT);
 
   it('describes a custom property and finds where it is declared', async () => {
-    const { server, at, uriOf } = await open('src/app.scss', 'src/app.xd.component.html');
+    const { server, at } = await open('src/app.scss', 'src/app.xd.component.html');
 
     expect(await server.onHover(at('src/app.xd.component.html', '--app-g'))).toMatchObject({ contents: { value: '```css\n/* tokens.css · :root */\n--app-gap: 4px;\n```' }, range: { start: { line: 0 } } });
     expect(await server.onDefinition(at('src/app.xd.component.html', '--app-g'))).toEqual([expect.objectContaining({ targetUri: URI.file(join(root, 'src/tokens.css')).toString(), targetRange: { start: { line: 3, character: 2 }, end: { line: 3, character: 11 } } })]);
