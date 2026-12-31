@@ -1,8 +1,8 @@
 /**
  * The elements whose text the HTML parser reads as text up to their end tag, never as markup: a `<script>` written in a
- * `<textarea>` is not an element.
+ * `<textarea>` is not an element. Both calls are marked pure: a bundler dropping the first one alone keeps its argument.
  */
-const RAW_TEXT_ELEMENTS = new Map(['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes'].map(name => [name, new RegExp(`</${name}[\\s/>]`, 'gi')]));
+const RAW_TEXT_ELEMENTS = /* @__PURE__ */ new Map(/* @__PURE__ */ ['script', 'style', 'textarea', 'title', 'xmp', 'iframe', 'noembed', 'noframes'].map(name => [name, new RegExp(`</${name}[\\s/>]`, 'gi')]));
 
 /**
  * The end tag of a `<noscript>`, whose text a browser running scripts reads as text.
