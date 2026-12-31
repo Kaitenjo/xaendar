@@ -154,6 +154,21 @@ describe('Router navigating', () => {
     expect(router.navigating()).toBeNull();
   });
 
+  it('has no active target until the first page is shown, which runs again what reads it, at the root too', async () => {
+    for (const url of ['/', '/users/1']) {
+      const load = deferred<CustomElementConstructor>();
+      const { router, started } = begin([{ path: '', load: () => load.promise }, { path: 'users/:id', load: () => load.promise }], url);
+      const root = new Signal.Computed(() => router.isActive('/', { exact: true }));
+      const users = new Signal.Computed(() => router.isActive('/users'));
+      expect([root.get(), users.get(), router.isActive('/')]).toEqual([false, false, false]);
+      load.resolve(class extends HomePage {});
+      await started;
+      expect([root.get(), users.get(), router.isActive('/')]).toEqual([url === '/', url !== '/', true]);
+      disposeProviders(document);
+      resetRoot();
+    }
+  });
+
   it('replaces the entry of a page still loading when its link is followed again, where WebKit would add one', async () => {
     const load = deferred<CustomElementConstructor>();
     const { router, started } = begin([{ path: '', component: HomePage }, { path: 'users/:id', load: () => load.promise }], '/');

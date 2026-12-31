@@ -1450,7 +1450,7 @@ export class Router {
   /**
    * Tells whether a target is the current path, or holds it with `exact: false` (the default): for the active class or
    * `aria-current` of a link, read in a binding, which runs again when the path changes. The query and the fragment of
-   * the target are not compared.
+   * the target are not compared. No target is active until the first page is shown.
    *
    * @param target - A path from the root of the application (`/users`, `users/42`).
    * @param options - Whether only the same path is active, not the paths below it.
@@ -1463,6 +1463,11 @@ export class Router {
    * ```
    */
   public isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean {
+    if (this[PENDING]() && !this._unrouted) {
+      // `path()` is `/` until then, whatever the URL
+      return false;
+    }
+
     const current = this.path();
     const path = trimSlashes(current);
     // a target starting with a dot segment is resolved from the path shown, as `href` resolves it
