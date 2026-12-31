@@ -1521,7 +1521,8 @@ export class Router {
    *
    * @param target - The URL: a target as `navigate` takes it, or the URL itself (the one of a link).
    * @param _values - Whether the routes also preload their values, which only `withPreloads()` does.
-   * @returns What is loading, nothing for an URL out of the application, before the router starts and on a server.
+   * @returns What is loading, nothing for an URL out of the application or left to the server (see `withServerPaths`),
+   *   before the router starts and on a server.
    * @throws {TypeError} When the target is a string out of the application.
    * @internal
    */
@@ -1531,7 +1532,7 @@ export class Router {
     }
 
     const path = this._pathOf(typeof target === 'string' ? new URL(this.href(target), this._origin) : target);
-    if (path === undefined) {
+    if (path === undefined || this._leftToServer(path)) {
       return undefined;
     }
 

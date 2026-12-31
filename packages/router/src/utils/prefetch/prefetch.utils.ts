@@ -22,7 +22,8 @@ export type PrefetchOptions = {
  * No guard is called: a route with `canMatch` is taken as matching, and a route redirecting loads nothing. The values
  * preloaded wait thirty seconds for a navigation to the same path and query from the page shown, which takes them
  * unless it carries `data`, is forced or matches other routes; a preload that failed is called again by the
- * navigation, which shows its error. Nothing is loaded on a server nor before the router starts.
+ * navigation, which shows its error. Nothing is loaded for a path the server answers (`withServerPaths()`), on a server
+ * nor before the router starts.
  *
  * @param router - The router of the document.
  * @param target - Where the navigation would go: a target as `router.navigate` takes it, or an `URL` (the `href` of a
