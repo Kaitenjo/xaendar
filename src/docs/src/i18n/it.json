@@ -3307,11 +3307,11 @@
             },
             "csp": {
               "case": "Una Content-Security-Policy rigida con Trusted Types",
-              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portali, animazioni, righe virtuali e dati strutturati: nessuna violazione, nessun <code>unsafe-inline</code>, nessun <code>eval</code>."
+              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portali, animazioni, righe virtuali e dati strutturati: nessuna violazione, nessun <code>unsafe-inline</code>, nessun <code>eval</code>. Un valore del visitatore legato a un attributo <code>on*</code> o a un <code>srcdoc</code> viene rifiutato."
             },
             "guard": {
               "case": "Raggiungere una pagina protetta",
-              "how": "16 modi di scriverne l’URL, 3 corse tra guard lenti, un guard che fallisce e il ritorno indietro dopo un logout, anche dalla back/forward cache del browser: la pagina non si è mai vista."
+              "how": "16 modi di scriverne l’URL, 3 corse tra guard lenti, un guard che fallisce e il ritorno indietro dopo un logout, anche dalla back/forward cache del browser e con un dialog rimasto aperto: la pagina non si è mai vista."
             },
             "leave": {
               "case": "Uscire dal sito tramite il router",
@@ -3328,6 +3328,10 @@
             "offline": {
               "case": "Avvelenare un’applicazione usabile offline",
               "how": "Un login al posto della pagina durante un rilascio, una pagina con il nome del suo utente, un file salvato e riscritto da uno script, una policy più severa: nulla di un utente viene salvato, e il rilascio successivo ripara il resto."
+            },
+            "library": {
+              "case": "I componenti di una libreria in Angular, Vue e React",
+              "how": "40 testi ostili dati come testo, URL, HTML, colore, nome di un campo, attributo e figlio, attraverso i wrapper per Angular e Vue e i tag in React, anche con il rendering sul server. Prova fatta a mano in Chromium, Firefox e WebKit: nessuno script è stato eseguito."
             }
           },
           "server": {

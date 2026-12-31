@@ -3307,11 +3307,11 @@
             },
             "csp": {
               "case": "A strict Content-Security-Policy with Trusted Types",
-              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portals, animations, virtual rows and structured data: no violation, no <code>unsafe-inline</code>, no <code>eval</code>."
+              "how": "Streaming, <code>@await</code>, <code>@defer</code>, portals, animations, virtual rows and structured data: no violation, no <code>unsafe-inline</code>, no <code>eval</code>. A value of the visitor bound to an <code>on*</code> attribute or to a <code>srcdoc</code> is refused."
             },
             "guard": {
               "case": "Reaching a guarded page",
-              "how": "16 spellings of its URL, 3 races between slow guards, a guard that fails, and back after a logout, from the back/forward cache of the browser too: the page never showed."
+              "how": "16 spellings of its URL, 3 races between slow guards, a guard that fails, and back after a logout, from the back/forward cache of the browser and with a dialog left open too: the page never showed."
             },
             "leave": {
               "case": "Leaving the site through the router",
@@ -3328,6 +3328,10 @@
             "offline": {
               "case": "Poisoning an application usable offline",
               "how": "A login in place of the page during a release, a page holding the name of its user, a stored file overwritten by a script, a policy tightened: nothing of a user is stored, and the next release repairs the rest."
+            },
+            "library": {
+              "case": "The components of a library in Angular, Vue and React",
+              "how": "40 hostile texts given as text, URL, HTML, colour, name of a field, attribute and child, through the wrappers for Angular and Vue and the tags in React, rendered on the server too. Run by hand, in Chromium, Firefox and WebKit: no script ran."
             }
           },
           "server": {
