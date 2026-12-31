@@ -73,6 +73,18 @@ describe('Event decorator', () => {
     expect(metadata[INTERNAL_EVENTS]).toEqual(new Set(['clicked', 'closed']));
   });
 
+  it('dispatches the event of a component that is a form whatever the names of its fields', () => {
+    const form = document.createElement('form');
+    // The one of the DOM of the specs does not run on a form whose members are hidden
+    const dispatchEvent = vi.spyOn(HTMLFormElement.prototype, 'dispatchEvent').mockReturnValue(true);
+    Object.defineProperty(form, 'dispatchEvent', { configurable: true, value: document.createElement('input') });
+
+    decorate<void>('clicked').get.call(form).dispatch();
+
+    expect(dispatchEvent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: 'clicked' }));
+    dispatchEvent.mockRestore();
+  });
+
   it('creates the output of an instance only when the accessor is first read, keeping it in its storage', () => {
     const target = createTarget();
     const decorated = decorate('clicked', undefined, target);

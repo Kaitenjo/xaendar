@@ -10,6 +10,7 @@ import type { HostAttributeBinding } from '../../types/host/host-attribute-bindi
 import type { HostAttributeGroups } from '../../types/host/host-attribute-groups.type';
 import type { StylingAttribute } from '../../types/styling/styling-attribute.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { classOf } from '../class-of/class-of.util';
 import { addCleanup } from '../context/context.util';
 import { applyHostAttribute, registerHostAttributes } from '../host-attributes/host-attributes.util';
 import { applyHostStyling, registerHostStyling } from '../host-styling/host-styling.util';
@@ -71,7 +72,7 @@ export function _identifyMember(context: ClassMemberDecoratorContext): string | 
  * @param context - The context the bindings live in.
  */
 export function _bindHost(owner: EventHost, element: Element, context: _Context): void {
-  const metadata = (owner.constructor as unknown as Record<symbol, WebComponentMetadata | undefined>)[Symbol.for('Symbol.metadata')];
+  const metadata = (classOf(owner) as unknown as Record<symbol, WebComponentMetadata | undefined>)[Symbol.for('Symbol.metadata')];
   if (!metadata) {
     return;
   }
@@ -160,7 +161,7 @@ export function _bindHostListeners(owner: EventHost, element: Element, context: 
  * @param element - Its host element.
  */
 export function _applyHostAttributes(owner: EventHost, element: Element): void {
-  const metadata = (owner.constructor as unknown as Record<symbol, WebComponentMetadata | undefined>)[Symbol.for('Symbol.metadata')];
+  const metadata = (classOf(owner) as unknown as Record<symbol, WebComponentMetadata | undefined>)[Symbol.for('Symbol.metadata')];
   const groups = getGroups(metadata);
   if (!groups) {
     return;

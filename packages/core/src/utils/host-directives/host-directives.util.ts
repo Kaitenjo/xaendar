@@ -14,6 +14,7 @@ import type { HostDirectives } from '../../types/web-component/host-directives.t
 import type { ResolvedHostDirective } from '../../types/web-component/resolved-host-directive.type';
 import type { ResolvedHostDirectives } from '../../types/web-component/resolved-host-directives.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { classOf } from '../class-of/class-of.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { NO_HOST_DIRECTIVE_MAP, NO_HOST_DIRECTIVES } from '../host-directive-hooks/host-directive-hooks.util';
@@ -65,7 +66,7 @@ const CHECKED_FIELDS = new WeakSet<object>();
  * @throws When the host directives of the class cannot be resolved (see {@link _resolveHostDirectives}).
  */
 export function _createHostDirectives(element: CustomElement): HostDirectives {
-  const { directives, inputs } = _resolveHostDirectives(element.constructor);
+  const { directives, inputs } = _resolveHostDirectives(classOf(element));
   if (!directives.length) {
     return NO_HOST_DIRECTIVE_MAP as HostDirectives;
   }
@@ -122,7 +123,7 @@ function createHostDirective(element: CustomElement, directives: ResolvedHostDir
  *   with.
  */
 export function _checkExposedFields(element: CustomElement): void {
-  const klass = element.constructor;
+  const klass = classOf(element);
   if (DEV_MODE && !CHECKED_FIELDS.has(klass)) {
     const { inputs } = _resolveHostDirectives(klass);
     if (inputs) {
@@ -171,7 +172,7 @@ export function _resolveHostDirectives(klass: object): ResolvedHostDirectives {
  * @returns The input signal.
  */
 export function _exposedInputOf(element: CustomElement, name: string): SettableInputSignal {
-  return inputOf(element.hostDirectives, _resolveHostDirectives(element.constructor).inputs![name]!);
+  return inputOf(element.hostDirectives, _resolveHostDirectives(classOf(element)).inputs![name]!);
 }
 
 /**

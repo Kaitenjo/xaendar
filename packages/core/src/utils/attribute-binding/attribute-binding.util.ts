@@ -10,6 +10,7 @@ import type { RenderElementDirective } from '../../types/render-element-directiv
 import type { RenderElement } from '../../types/render-element.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
 import { ensureAttributeState, mergeAllAttributes, removeSharedAttribute, writeSharedAttribute } from '../attribute-state/attribute-state.util';
+import { classOf } from '../class-of/class-of.util';
 import { _hostAttributeNames } from '../host-attributes/host-attributes.util';
 import { isBeingAdopted } from '../hydrating-components/hydrating-components.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
@@ -170,7 +171,7 @@ export function _prepareAttributes(element: Element, config: RenderElement, cont
  */
 function declaresHostAttribute(element: Element, name: string, directives: readonly RenderElementDirective[] | undefined, context: _Context): boolean {
   if (element instanceof CustomElement) {
-    if (_hostAttributeNames(element.constructor)?.includes(name)) {
+    if (_hostAttributeNames(classOf(element))?.includes(name)) {
       return true;
     }
   } else if (isUndefinedCustomElement(element)) {

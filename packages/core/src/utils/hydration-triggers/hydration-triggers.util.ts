@@ -405,7 +405,7 @@ export function deferElementHydration(element: Element, start: NoArgsVoidFunctio
   }
 
   if (DEV_MODE && WAITS_FOR_HYDRATION in element) {
-    console.warn(`Xaendar: <${element.localName}> declares ssr: { hydrate: '${trigger}' }, but nothing installed what waits for it, so it hydrates at once: compile the .xd.component.ts file declaring it with the CLI, or with xaendarPlugin of @xaendar/build-tools`);
+    console.warn(`Xaendar: <${membersOf(element).localName}> declares ssr: { hydrate: '${trigger}' }, but nothing installed what waits for it, so it hydrates at once: compile the .xd.component.ts file declaring it with the CLI, or with xaendarPlugin of @xaendar/build-tools`);
   }
 
   return false;
@@ -451,10 +451,11 @@ function waitForTrigger(element: Element, trigger: HydrateTrigger, start: NoArgs
  * @param armed - The trigger armed, `undefined` for `interaction`, fired by the events recorded.
  */
 function hydrateElement(element: Element, start: NoArgsVoidFunction, armed: ArmedTriggers<NoArgsVoidFunction> | undefined): void {
-  if (element.hasAttribute(_HYDRATE_ATTRIBUTE)) {
+  const members = membersOf(element);
+  if (members.hasAttribute(_HYDRATE_ATTRIBUTE)) {
     armed?.disarm();
     elementTriggers.delete(element);
-    element.removeAttribute(_HYDRATE_ATTRIBUTE);
+    members.removeAttribute(_HYDRATE_ATTRIBUTE);
     start();
   }
 }
@@ -469,7 +470,7 @@ function hydrateElement(element: Element, start: NoArgsVoidFunction, armed: Arme
 export function cancelElementHydration(element: Element): void {
   const recorded = elementEvents.get(element);
   // Once its trigger fired, the events recorded wait for its hydration to replay them
-  if (recorded && element.hasAttribute(_HYDRATE_ATTRIBUTE)) {
+  if (recorded && membersOf(element).hasAttribute(_HYDRATE_ATTRIBUTE)) {
     elementTriggers.get(element)?.disarm();
     elementTriggers.delete(element);
     elementEvents.delete(element);

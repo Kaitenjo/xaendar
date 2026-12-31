@@ -4,6 +4,6 @@
     "core",
     "ssr"
   ],
-  "en": "A `<form>` with a field whose `name` or `id` is the one of a member of the DOM (`getAttribute`, `insertBefore`, `firstElementChild`, `parentNode`, `classList`…) is rendered, hydrated, updated and removed as any other: the browser gives the field in place of the member, and the component stopped working, its page submitted by the browser with the values of the fields in the URL.",
-  "it": "Un `<form>` con un campo il cui `name` o `id` è quello di un membro del DOM (`getAttribute`, `insertBefore`, `firstElementChild`, `parentNode`, `classList`…) viene renderizzato, idratato, aggiornato e rimosso come ogni altro: il browser dà il campo al posto del membro, e il componente smetteva di funzionare, con la pagina inviata dal browser con i valori dei campi nell'URL."
+  "en": "A `<form>` with a field whose `name` or `id` is the one of a member of the DOM (`getAttribute`, `insertBefore`, `firstElementChild`, `parentNode`, `classList`…), also when it is a component extending `form`, is rendered, hydrated, updated and removed as any other: the browser gives the field in place of the member, and the component stopped working, its page submitted by the browser with the values of the fields in the URL.",
+  "it": "Un `<form>` con un campo il cui `name` o `id` è quello di un membro del DOM (`getAttribute`, `insertBefore`, `firstElementChild`, `parentNode`, `classList`…), anche quando è un componente che estende `form`, viene renderizzato, idratato, aggiornato e rimosso come ogni altro: il browser dà il campo al posto del membro, e il componente smetteva di funzionare, con la pagina inviata dal browser con i valori dei campi nell'URL."
 }

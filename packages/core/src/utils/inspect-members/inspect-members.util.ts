@@ -2,6 +2,7 @@ import { INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, INTERNAL_QUERIES } from '
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import type { InspectedMember } from '../../types/devtools/inspected-member.type';
+import { classOf } from '../class-of/class-of.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { getSignalKind } from '../inspect-signal/inspect-signal.util';
 
@@ -23,7 +24,7 @@ const FRAMEWORK_PREFIX = '_xd';
  */
 export function inspectMembers(owner: CustomElement | CustomDirective): InspectedMember[] {
   const instance = owner as unknown as Record<string, unknown>;
-  const metadata = getWebComponentMetadata(owner.constructor);
+  const metadata = getWebComponentMetadata(classOf(owner));
   const members = new Array<InspectedMember>();
   for (const [alias, name] of Object.entries(metadata?.[INTERNAL_ALIAS_TO_ATTRIBUTE] ?? {}) as [string, string][]) {
     members.push(toMember(name, instance[name], alias));

@@ -556,7 +556,7 @@ function findFirstInRoot(element: CustomElement, selector: string): Element | nu
  * @returns The children.
  */
 function findChildren(element: CustomElement, selector: string): Element[] {
-  return Array.from(element.children).filter(child => membersOf(child).matches(selector));
+  return Array.from(membersOf(element).children).filter(child => membersOf(child).matches(selector));
 }
 
 /**
@@ -567,7 +567,7 @@ function findChildren(element: CustomElement, selector: string): Element[] {
  * @returns The elements.
  */
 function findDescendants(element: CustomElement, selector: string): Element[] {
-  return Array.from(element.querySelectorAll(selector));
+  return Array.from(membersOf(element).querySelectorAll(selector));
 }
 
 /**
@@ -578,5 +578,5 @@ function findDescendants(element: CustomElement, selector: string): Element[] {
  * @returns The first one, `null` when there is none.
  */
 function findFirstDescendant(element: CustomElement, selector: string): Element | null {
-  return element.querySelector(selector);
+  return membersOf(element).querySelector(selector);
 }

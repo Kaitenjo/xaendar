@@ -1,5 +1,7 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import { AccessorDecorator, ClassAccessorDecoratorValue, DecoratorMetadataContext, Function } from '@xaendar/types';
+import type { CustomElement } from '../../models/custom-element/custom-element';
 import { EventOptions } from '../../models/event-options/event-options';
 import { Output } from '../../models/output/output';
 import type { EventHost } from '../../types/event/event-host.type';
@@ -49,7 +51,7 @@ function createDispatch<Data>(name: string, options: Partial<EventOptions> | und
     }
 
     // The listeners run code of others: the signals they read are no dependency of the effect dispatching the event
-    untracked(() => this.dispatchEvent(new CustomEvent(name, eventOptions)));
+    untracked(() => membersOf(this as CustomElement).dispatchEvent(new CustomEvent(name, eventOptions)));
   };
 }
 

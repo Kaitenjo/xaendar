@@ -11,6 +11,7 @@ import type { RenderElement } from '../../types/render-element.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
 import type { StylingOpinions } from '../../types/styling/styling-opinions.type';
 import type { TemplateStyling } from '../../types/styling/template-styling.type';
+import { classOf } from '../class-of/class-of.util';
 import { getElementSources } from '../element-sources/element-sources.util';
 import { _hostStylingFlags } from '../host-styling/host-styling.util';
 import { _findDirective, _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
@@ -234,7 +235,7 @@ export function _prepareStyling(element: Element, config: RenderElement, context
  */
 function hostFlags(element: Element): number {
   if (element instanceof CustomElement) {
-    return _hostStylingFlags(element.constructor);
+    return _hostStylingFlags(classOf(element));
   }
 
   return isUndefinedCustomElement(element) ? 7 : 0;

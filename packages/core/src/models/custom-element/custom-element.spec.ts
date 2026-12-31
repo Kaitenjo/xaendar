@@ -20,6 +20,7 @@ import { ClaimNodes } from '../../utils/claim-nodes/claim-nodes.util';
 import { createComponent } from '../../utils/component-creation/component-creation.util';
 import { _scope, addCleanup, clearInline, EMPTY_LAYOUT, forEachChild, mountNode, renderInline } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
+import { customElementOf } from '../../utils/custom-element-of/custom-element-of.util';
 import { _enableHostDirectives } from '../../utils/enable-host-directives/enable-host-directives.util';
 import { _enableHydrateTriggers } from '../../utils/hydration-triggers/hydration-triggers.util';
 import { _moveNode, _removeChildren, _removeNode, asFrameworkRemoval } from '../../utils/node-removal/node-removal.util';
@@ -1449,6 +1450,54 @@ describe('CustomElement', () => {
 
       expect(calls).toEqual(['directive onDisconnect', 'effect 1', 'directive onConnect']);
       destroy(element);
+    });
+
+    it('starts, suspends and resumes when it is a form, whatever the names of its fields', () => {
+      const calls = new Array<string>();
+      const hide = (form: HTMLFormElement, ...names: string[]) => {
+        for (const name of names) {
+          Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+        }
+      };
+      /**
+       * A form whose field hides its class from its construction on, as the ones the parser creates.
+       */
+      class NamedFields extends HTMLFormElement {
+        constructor() {
+          super();
+          hide(this, 'constructor');
+        }
+      }
+      class Form extends customElementOf(NamedFields) {
+        public onInit(): void {
+          calls.push('onInit');
+        }
+
+        public onConnect(): void {
+          calls.push('onConnect');
+        }
+
+        public onDisconnect(): void {
+          calls.push('onDisconnect');
+        }
+      }
+      Object.defineProperty(Form, Symbol.for('Symbol.metadata'), { value: { extends: 'form' } });
+      const name = `x-base-${counter++}`;
+      customElements.define(name, Form, { extends: 'form' });
+      const form = document.createElement('form', { is: name });
+      hide(form, 'shadowRoot', 'hasAttribute', 'getRootNode', 'isConnected');
+      // happy-dom calls no callback of a customized built-in element
+      const callbacks = form as unknown as { connectedCallback: NoArgsVoidFunction, disconnectedCallback: NoArgsVoidFunction };
+
+      document.body.append(form);
+      callbacks.connectedCallback();
+      form.remove();
+      callbacks.disconnectedCallback();
+      document.body.append(form);
+      callbacks.connectedCallback();
+
+      expect(calls).toEqual(['onInit', 'onDisconnect', 'onConnect']);
+      form.remove();
     });
 
     describe('removed or moved again by its code while it resumes', () => {

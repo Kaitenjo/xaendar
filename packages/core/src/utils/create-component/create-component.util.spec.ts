@@ -786,6 +786,26 @@ describe('_createComponent', () => {
       expect(form.childNodes).toHaveLength(0);
     });
 
+    it('takes out, puts back and destroys a component that is a form whatever the names of its fields', async () => {
+      const { customElementOf } = await import('../custom-element-of/custom-element-of.util');
+      class Form extends customElementOf(HTMLFormElement) { }
+      Object.defineProperty(Form, Symbol.for('Symbol.metadata'), { value: { selector: 'x-created-form', extends: 'form' } });
+      customElements.define('x-created-form', Form, { extends: 'form' });
+      const target = document.body.appendChild(document.createElement('div'));
+      const { parent } = mount(target);
+      const { element } = createComponent(Form, { owner: parent.element, target });
+      for (const name of ['isConnected', 'parentNode', 'remove', 'constructor']) {
+        Object.defineProperty(element, name, { configurable: true, value: document.createElement('input') });
+      }
+
+      parent.element.remove();
+      expect(target.childNodes).toHaveLength(0);
+      document.body.append(parent.element);
+      expect(target.firstChild).toBe(element);
+      parent.destroy();
+      expect(target.childNodes).toHaveLength(0);
+    });
+
     it('takes out also what a directive applied to the component created outside', () => {
       const created = new Array<Element>();
       class Pointer extends CustomDirective {

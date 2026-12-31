@@ -99,7 +99,7 @@ function bindComponent(element: Element, properties: Record<string, string>, mem
     (HostAttribute(name) as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name: member, static: false, metadata, access: { get: () => members[member] } });
   }
 
-  Object.defineProperty(element, 'constructor', { value: { [Symbol.for('Symbol.metadata')]: metadata } });
+  Object.setPrototypeOf(element, Object.create(Object.getPrototypeOf(element) as object, { constructor: { value: { [Symbol.for('Symbol.metadata')]: metadata } } }) as object);
   const context = _scope(null, EMPTY_LAYOUT);
   _bindHost(element as unknown as CustomDirective, element, context);
   return context;

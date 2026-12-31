@@ -129,7 +129,7 @@ export function _createComponent<
       });
       // Appended once the directives are applied, as a template renders the children of a tag: they are not tracked, so they stay in the element
       if (options.content?.length) {
-        element.append(...options.content);
+        membersOf(element).append(...options.content);
       }
     });
   } finally {

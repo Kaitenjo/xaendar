@@ -69,7 +69,7 @@ function bindDirective(element: Element, Directive: new () => CustomDirective, o
  * Binds host attributes as the component the element is: the owner is the element itself.
  */
 function bindComponent(element: Element, properties: Record<string, string>, members: Record<string, unknown>): _Context {
-  Object.defineProperty(element, 'constructor', { value: { [Symbol.for('Symbol.metadata')]: metadataOf(properties, members) } });
+  Object.setPrototypeOf(element, Object.create(Object.getPrototypeOf(element) as object, { constructor: { value: { [Symbol.for('Symbol.metadata')]: metadataOf(properties, members) } } }) as object);
   const context = _scope(null, EMPTY_LAYOUT);
   _bindHost(element as unknown as CustomDirective, element, context);
   return context;

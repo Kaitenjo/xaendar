@@ -1,5 +1,6 @@
 import { keys } from '@xaendar/common';
 import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
+import { membersOf } from '@xaendar/internals/dom';
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, CREATION, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, IS_SUSPENDED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
@@ -13,6 +14,7 @@ import type { RenderDefinition } from '../../types/render-definition.type';
 import type { HostDirectives } from '../../types/web-component/host-directives.type';
 import { adoptStyleSheets } from '../../utils/adopt-style-sheets/adopt-style-sheets.util';
 import { claimShadowRoot, isClaimed, markClaimed, releaseClaim } from '../../utils/claim-nodes/claim-nodes.util';
+import { classOf } from '../../utils/class-of/class-of.util';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup, renderComponent, resumeScope, suspendScope } from '../../utils/context/context.util';
 import { CREATE_NODES } from '../../utils/create-nodes/create-nodes.util';
@@ -129,9 +131,10 @@ function disconnectHostDirective(directive: CustomDirective): void {
  * @param element - The element connecting without hydrating.
  */
 function warnUnhydratedServerElement(element: CustomElement): void {
-  const attribute = element.hasAttribute(_SERVER_INPUTS_ATTRIBUTE) ? _SERVER_INPUTS_ATTRIBUTE : element.hasAttribute(_CLIENT_ATTRIBUTE) ? _CLIENT_ATTRIBUTE : null;
+  const members = membersOf(element);
+  const attribute = members.hasAttribute(_SERVER_INPUTS_ATTRIBUTE) ? _SERVER_INPUTS_ATTRIBUTE : members.hasAttribute(_CLIENT_ATTRIBUTE) ? _CLIENT_ATTRIBUTE : null;
   if (attribute) {
-    console.warn(`Xaendar: <${element.localName}> holds the ${attribute} attribute the server writes, but its class was defined before the parser created it, so it renders again without its server HTML and inputs: load the bundle with <script type="module"> without async, which runs once the page is parsed`);
+    console.warn(`Xaendar: <${members.localName}> holds the ${attribute} attribute the server writes, but its class was defined before the parser created it, so it renders again without its server HTML and inputs: load the bundle with <script type="module"> without async, which runs once the page is parsed`);
   }
 }
 
@@ -154,19 +157,20 @@ function warnUnhydratedServerElement(element: CustomElement): void {
  * @throws When a name written into the attribute is not an input of the component.
  */
 function restoreServerInputs(element: CustomElement): void {
-  if (!element.hasAttribute(_SERVER_INPUTS_ATTRIBUTE)) {
+  const members = membersOf(element);
+  if (!members.hasAttribute(_SERVER_INPUTS_ATTRIBUTE)) {
     return;
   }
 
-  const serialized = element.getAttribute(_SERVER_INPUTS_ATTRIBUTE)!;
-  element.removeAttribute(_SERVER_INPUTS_ATTRIBUTE);
+  const serialized = members.getAttribute(_SERVER_INPUTS_ATTRIBUTE)!;
+  members.removeAttribute(_SERVER_INPUTS_ATTRIBUTE);
   const inputs = _parseState<Record<string, unknown>>(serialized);
   const names = keys(inputs);
   for (let i = 0; i < names.length; i++) {
     const name = names[i];
     const input: unknown = element[name as keyof CustomElement];
     if (!isInputSignal(input)) {
-      throw new Error(`${element.constructor.name} does not declare an input named "${name}", written into its ${_SERVER_INPUTS_ATTRIBUTE} attribute`);
+      throw new Error(`${classOf(element).name} does not declare an input named "${name}", written into its ${_SERVER_INPUTS_ATTRIBUTE} attribute`);
     }
 
     input.set(inputs[name], INPUT_SIGNAL_SET_SYMBOL);
@@ -373,11 +377,13 @@ export class CustomElement extends HTMLElement {
    */
   public [INITIALIZE](): void {
     this._xdContext = _scope(null, EMPTY_LAYOUT);
-    this._xdState = HYDRATION && (this.shadowRoot || this.hasAttribute(_CLIENT_ATTRIBUTE)) ? 'hydrating' : 'idle';
-    const metadata = getWebComponentMetadata(this.constructor);
+    const members = membersOf(this);
+    const klass = classOf(this);
+    this._xdState = HYDRATION && (members.shadowRoot || members.hasAttribute(_CLIENT_ATTRIBUTE)) ? 'hydrating' : 'idle';
+    const metadata = getWebComponentMetadata(klass);
     const options = metadata?.[INTERNAL_SHADOW_ROOT];
     // Almost no component declares options: the others share the ones of a plain open root instead of an object each
-    this._xdRoot = this.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _hasTemplate(this.constructor) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
+    this._xdRoot = members.shadowRoot ?? (!metadata?.[INTERNAL_EXTENDS] || _hasTemplate(klass) ? this.attachShadow(options ? { ...options, mode: 'open' } : OPEN_SHADOW_ROOT) : null);
     
     const hostDirectives = createHostDirectives(this);
     if (hostDirectives.size) {
@@ -395,7 +401,7 @@ export class CustomElement extends HTMLElement {
    * rendered, nor while it is out of the page: removed before its trigger fires, it waits for it again once inserted.
    */
   public [HYDRATE](): void {
-    if (this._xdState === 'hydrating' && this.isConnected) {
+    if (this._xdState === 'hydrating' && membersOf(this).isConnected) {
       this.connectedCallback();
     }
   }
@@ -550,11 +556,12 @@ export class CustomElement extends HTMLElement {
       still), nor for one run again with no removal in between (rendered and in the document): happy-dom calls it twice
       for an element it upgrades as it inserts it, created before its class was defined or in another document
     */
+    const { isConnected } = membersOf(this);
     if (this._xdState === 'suspended') {
-      if (this.isConnected) {
+      if (isConnected) {
         this._xdResume();
       }
-    } else if (this.isConnected ? this._xdState !== 'rendered' : this._xdState !== 'destroyed') {
+    } else if (isConnected ? this._xdState !== 'rendered' : this._xdState !== 'destroyed') {
       runConnection(() => DEV_MODE && DEVTOOLS.connection ? DEVTOOLS.connection(this, () => this._xdConnect()) : this._xdConnect());
     }
   }
@@ -580,7 +587,7 @@ export class CustomElement extends HTMLElement {
    * in its new place already when the browser tells it that it was disconnected, then that it is connected.
    */
   private disconnectedCallback(): void {
-    if (isFrameworkMove() && this.isConnected) {
+    if (isFrameworkMove() && membersOf(this).isConnected) {
       return;
     }
 
@@ -591,7 +598,7 @@ export class CustomElement extends HTMLElement {
         this.hostDirectives.forEach(stopInstanceCreations);
         this._xdClearHostDirectivesContext();
         // Its trigger would keep the element observed, and held, for good
-        if (HYDRATION && this.hasAttribute(_HYDRATE_ATTRIBUTE)) {
+        if (HYDRATION && membersOf(this).hasAttribute(_HYDRATE_ATTRIBUTE)) {
           cancelElementHydration(this);
         }
         return;
@@ -780,7 +787,7 @@ export class CustomElement extends HTMLElement {
    */
   private adoptedCallback(): void {
     if (this._xdRoot && (this._xdState === 'suspended' || this._xdState === 'rendered')) {
-      const styleSheets = _getRender(this.constructor)?.styleSheets;
+      const styleSheets = _getRender(classOf(this))?.styleSheets;
       if (styleSheets) {
         adoptStyleSheets(this._xdRoot, styleSheets);
       }
@@ -798,7 +805,7 @@ export class CustomElement extends HTMLElement {
     // The guard of the whole hydration: without it, the bundle of an application not rendered on the server has none
     const hydrating = HYDRATION && state === 'hydrating';
     // Its wrapper for another framework inserted it before giving it its inputs, and connects it once it has
-    if (hydrating ? this._xdWaitsForHydration() : state === 'idle' && this.hasAttribute(WRAPPED_ATTRIBUTE)) {
+    if (hydrating ? this._xdWaitsForHydration() : state === 'idle' && membersOf(this).hasAttribute(WRAPPED_ATTRIBUTE)) {
       return;
     }
 
@@ -813,7 +820,7 @@ export class CustomElement extends HTMLElement {
         renders only in the browser (`data-xd-client` with a template: `ssr: { render: false }`), which the server never
         constructed: a customized built-in element without template holds the attribute too, but the server ran it
       */
-      if (!this.hasAttribute(_CLIENT_ATTRIBUTE) || !_hasTemplate(this.constructor)) {
+      if (!membersOf(this).hasAttribute(_CLIENT_ATTRIBUTE) || !_hasTemplate(classOf(this))) {
         startHydration(this);
       }
 
@@ -845,9 +852,10 @@ export class CustomElement extends HTMLElement {
     const hydrating = HYDRATION && state === 'hydrating';
     // Only a customized built-in element without a template has no shadow root, and no render function (see `_xdRoot`)
     const root = this._xdRoot;
-    const definition = _getRender(this.constructor);
+    const klass = classOf(this);
+    const definition = _getRender(klass);
     if (root && !definition) {
-      throw new Error(`${this.constructor.name} does not seem to have a Render Function`);
+      throw new Error(`${klass.name} does not seem to have a Render Function`);
     }
 
     // The fields exist only once the constructors of the subclasses have run
@@ -866,9 +874,9 @@ export class CustomElement extends HTMLElement {
       customized built-in element without a template: the server writes no shadow root with `data-xd-client`. Read here,
       the element keeps no field for it once hydrated
     */
-    const serverRoot = hydrating && !this.hasAttribute(_CLIENT_ATTRIBUTE);
+    const serverRoot = hydrating && !membersOf(this).hasAttribute(_CLIENT_ATTRIBUTE);
     if (hydrating) {
-      this.removeAttribute(_CLIENT_ATTRIBUTE);
+      membersOf(this).removeAttribute(_CLIENT_ATTRIBUTE);
     }
 
     root && definition ? this._xdRender(root, definition, state, serverRoot) : this._xdStart();
@@ -970,7 +978,7 @@ export class CustomElement extends HTMLElement {
       The effects its constructor created start once its inputs are set, before its host directives and its `onInit`, and
       again after a removal: started while it renders, the code they run creates effects and components as `onInit` does
     */
-    startInstanceCreations(this, this.constructor.name, this._xdContext);
+    startInstanceCreations(this, classOf(this).name, this._xdContext);
     // Removed or moved by one of them, as by `onInit` (see `_xdConnect`): destroyed, or started by the nested connection
     if (this._xdState !== 'rendering') {
       return;
@@ -1001,7 +1009,7 @@ export class CustomElement extends HTMLElement {
    * @returns `true` when the element waits.
    */
   private _xdWaitsForHydration(): boolean {
-    return HYDRATION && (this.getRootNode() instanceof ShadowRoot && !this.hasAttribute(_SERVER_INPUTS_ATTRIBUTE) && !isClaimed(this)
+    return HYDRATION && (membersOf(this).getRootNode() instanceof ShadowRoot && !membersOf(this).hasAttribute(_SERVER_INPUTS_ATTRIBUTE) && !isClaimed(this)
       || deferElementHydration(this, () => this[HYDRATE]()));
   }
 

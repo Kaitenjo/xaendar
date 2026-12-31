@@ -67,8 +67,9 @@ export class CreatedComponent {
 
     clear(this.context);
     // The scope no longer holds one the framework destroyed, which other code inserted again
-    if (element?.parentNode) {
-      _removeNode(element.parentNode, element);
+    const parentNode = membersOf(element)?.parentNode;
+    if (parentNode) {
+      _removeNode(parentNode, element!);
     }
   }
 
@@ -92,9 +93,9 @@ export class CreatedComponent {
    * with it. When the owner is already back in the document, moved by one call, the component stays where it is.
    */
   public suspend(): void {
-    const element = this._element;
+    const element = membersOf(this._element);
     // Before its bindings: what its directives created outside it reads whether it is in the document
-    if (element?.isConnected && !this._ownerElement?.isConnected) {
+    if (element?.isConnected && !membersOf(this._ownerElement)?.isConnected) {
       this._parent = element.parentNode!;
       element.remove();
     }
@@ -111,7 +112,7 @@ export class CreatedComponent {
     // Read then: a binding resuming may destroy the component
     const parent = this._parent;
     this._parent = undefined;
-    if (parent && !this._element!.parentNode) {
+    if (parent && !membersOf(this._element!).parentNode) {
       membersOf(parent).append(this._element!);
     }
   }

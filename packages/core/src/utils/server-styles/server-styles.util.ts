@@ -70,13 +70,14 @@ function adoptServerStyle(element: Element, sheet: CSSStyleSheet | null): void {
  * @returns The `<style>`, `null` when there is none.
  */
 function findServerStyle(element: Element): HTMLStyleElement | null {
-  const root = element.getRootNode();
+  const members = membersOf(element);
+  const root = members.getRootNode();
   const inShadowRoot = root instanceof ShadowRoot;
-  let node = inShadowRoot ? root.firstElementChild : element.previousElementSibling;
+  let node = inShadowRoot ? root.firstElementChild : members.previousElementSibling;
   while (node?.localName === 'style') {
     const part = node.getAttribute(_SERVER_STYLE_ATTRIBUTE);
     // The ones of the parts of a streamed page, which name their part, come before the one of the shadow root
-    if (part !== null && (!part || !inShadowRoot || element.getAttribute(_SERVER_STYLE_ATTRIBUTE)!.startsWith(`${part}.`))) {
+    if (part !== null && (!part || !inShadowRoot || members.getAttribute(_SERVER_STYLE_ATTRIBUTE)!.startsWith(`${part}.`))) {
       return node as HTMLStyleElement;
     }
 

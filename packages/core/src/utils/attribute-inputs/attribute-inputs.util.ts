@@ -1,4 +1,5 @@
 import { toKebabCase } from '@xaendar/common';
+import { membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import { COMPONENT, INTERNAL_ATTRIBUTE_INPUTS } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
@@ -10,6 +11,7 @@ import type { AttributeInput } from '../../types/property/attribute-input.type';
 import type { RenderElementAttribute } from '../../types/render-element-attribute.type';
 import type { TemplateExpression } from '../../types/template-expression.type';
 import type { WebComponentMetadata } from '../../types/web-component/web-component-metadata.type';
+import { classOf } from '../class-of/class-of.util';
 import { getWebComponentMetadata } from '../get-metadata/get-metadata.util';
 import { _attributeValue } from '../write-attribute/write-attribute.util';
 
@@ -131,7 +133,7 @@ export function _applyAttributeInputs(klass: object): void {
  * @param name - The name of the attribute.
  */
 export function keepPreUpgradeValue(element: Element, propertyKey: string, name: string): void {
-  if (!Object.hasOwn(element, propertyKey) || !element.hasAttribute(name)) {
+  if (!Object.hasOwn(element, propertyKey) || !membersOf(element).hasAttribute(name)) {
     return;
   }
 
@@ -194,7 +196,8 @@ export function _setReactiveAttributeInput(context: _Context, target: Element, a
  * @param text - The text.
  */
 function writeInputText(element: Element, name: string, text: string): void {
-  element.getAttribute(name) === text ? writeAttributeInput(element, name, text) : element.setAttribute(name, text);
+  const members = membersOf(element);
+  members.getAttribute(name) === text ? writeAttributeInput(element, name, text) : members.setAttribute(name, text);
 }
 
 /**
@@ -206,7 +209,7 @@ function writeInputText(element: Element, name: string, text: string): void {
  * @param attribute - The attribute, by its name.
  */
 export function _removeAttributeInput(_context: unknown, element: Element, attribute: RenderElementAttribute): void {
-  element.removeAttribute(attribute.name);
+  membersOf(element).removeAttribute(attribute.name);
 }
 
 /**
@@ -303,7 +306,7 @@ function wrapAttributeChanged(declared: AttributeChangedCallback): AttributeChan
  * @param value - The text of the attribute, `null` once removed.
  */
 function writeAttributeInput(element: Element, name: string, value: string | null): void {
-  const entry = getWebComponentMetadata(element.constructor)?.[INTERNAL_ATTRIBUTE_INPUTS]?.[name];
+  const entry = getWebComponentMetadata(classOf(element))?.[INTERNAL_ATTRIBUTE_INPUTS]?.[name];
   if (!entry || ignoredAttributes.get(element)?.delete(name)) {
     return;
   }

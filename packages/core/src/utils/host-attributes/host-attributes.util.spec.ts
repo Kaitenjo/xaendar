@@ -54,7 +54,7 @@ function bindDirective(element: Element, properties: Record<string, string>, mem
  * Binds host attributes as the component the element is: the owner is the element itself.
  */
 function bindComponent(element: Element, properties: Record<string, string>, members: Record<string, unknown>): _Context {
-  Object.defineProperty(element, 'constructor', { value: { [Symbol.for('Symbol.metadata')]: metadataOf(properties, members) } });
+  Object.setPrototypeOf(element, Object.create(Object.getPrototypeOf(element) as object, { constructor: { value: { [Symbol.for('Symbol.metadata')]: metadataOf(properties, members) } } }) as object);
   const context = _scope(null, EMPTY_LAYOUT);
   _bindHost(element as unknown as CustomDirective, element, context);
   return context;
@@ -119,7 +119,7 @@ describe('host attributes of attributes', () => {
     const Directive = class extends CustomDirective { };
     Object.defineProperty(Directive, Symbol.for('Symbol.metadata'), { value: metadataOf({ id: 'id' }, { id: 'directive' }) });
     const directive = new Directive();
-    Object.defineProperty(element, 'constructor', { value: { [Symbol.for('Symbol.metadata')]: metadataOf({ id: 'id', role: 'role' }, { id: 'component', role: 'note' }) } });
+    Object.setPrototypeOf(element, Object.create(Object.getPrototypeOf(element) as object, { constructor: { value: { [Symbol.for('Symbol.metadata')]: metadataOf({ id: 'id', role: 'role' }, { id: 'component', role: 'note' }) } } }) as object);
     // The component first: the directive wins all the same
     _applyHostAttributes(element as unknown as CustomDirective, element);
     _applyHostAttributes(directive, element);
