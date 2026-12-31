@@ -9,7 +9,8 @@ export type ServerRenderDefinition = {
    */
   readonly render: ServerRenderFunction;
   /**
-   * The CSS of the stylesheet of the component, written in a `<style>` of its shadow root, if it declares any style.
+   * The CSS of the stylesheet of the component, written as it is in a `<style>` of its shadow root (the end tag it could
+   * hold is escaped already), if it declares any style.
    */
   readonly css?: string;
   /**

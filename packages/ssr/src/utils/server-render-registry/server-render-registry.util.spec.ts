@@ -37,6 +37,14 @@ describe('server render registry', () => {
     expect(_getServerRender(Bare)).toEqual({ render });
   });
 
+  it('keeps the CSS ready to be written in a <style>, whose end tag it cannot hold', () => {
+    class Styled { }
+
+    _defineServerRender(Styled, () => undefined, 'a::before{content:"</style>"}');
+
+    expect(_getServerRender(Styled)?.css).toBe('a::before{content:"<\\/style>"}');
+  });
+
   it('keeps the files the browser hydrates the component with', () => {
     class Page { }
     const render = () => undefined;

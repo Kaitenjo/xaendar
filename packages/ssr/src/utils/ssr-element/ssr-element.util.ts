@@ -1,5 +1,5 @@
 import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _SUBMIT_ATTRIBUTE, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, CustomDirective, type _Context, type CustomElement, type ElementScope, type WebComponentOptions } from '@xaendar/core';
-import { escapeAttribute, escapeRawText, isVoidElement } from '@xaendar/internals';
+import { escapeAttribute, isVoidElement } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
 import { constructInRegistry, type ServerHTMLElement } from '../../dom/server-html-element/server-html-element';
@@ -590,7 +590,7 @@ function renderShadowRoot(out: ServerOutput, element: CustomElement, definition:
   const { nonce } = runtime;
   out.push(writeShadowRootTemplate(element.shadowRoot, inScope || !!definition.render.scoped));
   if (definition.css) {
-    out.push(`<style${writeNonceAttribute(nonce)}>${escapeRawText(definition.css, 'style')}</style>`);
+    out.push(`<style${writeNonceAttribute(nonce)}>${definition.css}</style>`);
   }
 
   if (!runtime.styles) {
