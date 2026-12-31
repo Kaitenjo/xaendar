@@ -399,6 +399,20 @@ describe('Router preload', () => {
   });
 
   describe('refresh', () => {
+    it('makes an effect asking for it depend on nothing it reads, what a preload reads included', async () => {
+      const preloaded = new Signal.State(1);
+      const router = await start([{ path: '', component: HomePage, preload: { value: () => preloaded.get() } }, { path: 'other', component: UserPage }]);
+      const outcomes: unknown[] = [];
+      const asking = new Signal.Computed(() => void outcomes.push(router.refresh()));
+      asking.get();
+      asking.get();
+      expect(await Promise.all(outcomes)).toEqual(['done']);
+      preloaded.set(2);
+      await router.navigate('/other');
+      asking.get();
+      expect(outcomes).toHaveLength(1);
+    });
+
     it('runs the preloads of the routes shown again, their elements kept and no guard called', async () => {
       const calls: string[] = [];
       let count = 0;
@@ -550,6 +564,19 @@ describe('Router preload', () => {
   });
 
   describe('cancel', () => {
+    it('makes an effect asking for it depend on nothing it reads, the next navigations going on', async () => {
+      const value = deferred<number>();
+      const router = await start([{ path: '', component: HomePage }, { path: 'slow', component: UserPage, preload: { value: () => value.promise } }]);
+      const stopped = router.navigate('/slow');
+      const asking = new Signal.Computed(() => router.cancel());
+      expect(asking.get()).toBe(true);
+      expect(await stopped).toBe('cancelled');
+      const outcome = router.navigate('/slow');
+      asking.get();
+      value.resolve(1);
+      expect(await outcome).toBe('done');
+    });
+
     it('stops the navigation whose preloads run, the page shown staying', async () => {
       const routes: Route[] = [{ path: '', component: HomePage }, { path: 'slow', component: UserPage, preload: { value: () => new Promise(() => {}) } }];
       const router = await start(routes);

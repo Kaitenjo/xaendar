@@ -3,6 +3,7 @@ import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
+import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { Route } from '../../types/route.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import type { RouteRecord } from '../route-record/route-record.model';
@@ -270,6 +271,24 @@ describe('Router', () => {
       expect(router.query()).toBe(query);
       expect(router.matches()).toBe(matches);
       expect(navigation.history.map(entry => entry.url)).toEqual([`${ORIGIN}/users/1?tab=a`, `${ORIGIN}/users/2?tab=a`]);
+    });
+
+    it('makes an effect asking for it depend on nothing it reads, the navigation it starts included', async () => {
+      const router = await start('/users/1');
+      const page = new Signal.State(1);
+      const outcomes: Promise<NavigationOutcome>[] = [];
+      const asking = new Signal.Computed(() => void outcomes.push(router.navigate(`?page=${page.get()}`)));
+      asking.get();
+      asking.get();
+      expect(await Promise.all(outcomes)).toEqual(['done']);
+      await router.navigate('/users/2');
+      asking.get();
+      expect(router.url()).toBe('/users/2');
+      page.set(2);
+      asking.get();
+      expect(await outcomes[1]).toBe('done');
+      expect(outcomes).toHaveLength(2);
+      expect(router.url()).toBe('/users/2?page=2');
     });
 
     it('notifies only what reads a value that changed', async () => {

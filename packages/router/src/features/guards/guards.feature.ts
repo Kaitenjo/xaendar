@@ -657,15 +657,18 @@ export function guarded(Base: typeof Router): typeof Router {
      * @returns Whether one was running: never the first URL, which the application starts on.
      */
     public override cancel(): boolean {
-      const pending = this._pending;
-      if (!pending || this._navigating.get()?.navigationType === 'initial') {
-        return false;
-      }
+      // an effect calling it depends on what it reads itself, not on the navigation in progress, which this one ends
+      return Signal.subtle.untrack(() => {
+        const pending = this._pending;
+        if (!pending || this._navigating.get()?.navigationType === 'initial') {
+          return false;
+        }
 
-      pending.abort();
-      this._pending = undefined;
-      this._stay();
-      return true;
+        pending.abort();
+        this._pending = undefined;
+        this._stay();
+        return true;
+      });
     }
 
 

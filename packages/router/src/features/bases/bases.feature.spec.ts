@@ -232,6 +232,16 @@ describe('withBases()', () => {
     expect(matchedRoutes(app.router).map(({ path }) => path)).toEqual(['/users/2']);
   });
 
+  it('makes an effect asking for a base depend on nothing it reads, a link to another base followed after it', async () => {
+    using app = await start();
+    const asking = new Signal.Computed(() => switchBase(app.router, 'it'));
+    expect(await asking.get()).toBe('done');
+    await follow(app, '/en/about');
+    void asking.get();
+    await flush();
+    expect(shown(app)).toEqual(['/en/about', '/en/', '/en/', 'en']);
+  });
+
   it('moves back and forward between entries of different bases, prevented or not', async () => {
     using app = await start();
     const page = app.page();

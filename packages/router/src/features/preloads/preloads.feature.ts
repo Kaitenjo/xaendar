@@ -177,46 +177,49 @@ function preloading(Base: typeof Router): typeof Router {
      *   throws, the page and its values kept.
      */
     public override refresh(): Promise<NavigationOutcome> {
-      this._prefetched.clear();
-      const from = this._state.get();
-      if (from === INITIAL_STATE || from.failure || !this._navigation) {
-        return super.refresh();
-      }
-
-      const guarding = this._pending;
-      guarding?.abort();
-      const controller = this._pending = new AbortController();
-      const url = new URL(from.href);
-      const pending = this._begin(url, 'reload');
-      if (guarding) {
-        // a move in the history the browser made already
-        this._realign(pending);
-      }
-
-      const run = startRun(from, 'reload', true, controller.signal);
-      const loaded = attempt(() => this._preload(run, from.match, 0, from.search, this._context!(run, url, from.path, from.data)));
-      return new Promise<NavigationOutcome>((resolve, reject) => {
-        // a navigation, another refresh or `cancel` ends it at once, whatever its preloads still wait for
-        controller.signal.addEventListener('abort', () => resolve('cancelled'), { once: true });
-        Promise.resolve(loaded).then(
-          preloads => {
-            // never once aborted: `_preload` then throws
-            if (this._state.get() !== from) {
-              // a navigation whose lazy routes were loading showed its page meanwhile
-              resolve('cancelled');
-              return;
-            }
-
-            this._apply(url, from.path, from.data, { match: from.match, preloads }, false);
-            resolve('done');
-          },
-          (error: unknown) => reject(error instanceof Blamed ? error.error : error)
-        );
-      }).finally(() => {
-        this._end(pending);
-        if (this._pending === controller) {
-          this._pending = undefined;
+      // an effect calling it depends on what it reads itself, not on the navigation in progress, which this one ends
+      return Signal.subtle.untrack(() => {
+        this._prefetched.clear();
+        const from = this._state.get();
+        if (from === INITIAL_STATE || from.failure || !this._navigation) {
+          return super.refresh();
         }
+
+        const guarding = this._pending;
+        guarding?.abort();
+        const controller = this._pending = new AbortController();
+        const url = new URL(from.href);
+        const pending = this._begin(url, 'reload');
+        if (guarding) {
+          // a move in the history the browser made already
+          this._realign(pending);
+        }
+
+        const run = startRun(from, 'reload', true, controller.signal);
+        const loaded = attempt(() => this._preload(run, from.match, 0, from.search, this._context!(run, url, from.path, from.data)));
+        return new Promise<NavigationOutcome>((resolve, reject) => {
+          // a navigation, another refresh or `cancel` ends it at once, whatever its preloads still wait for
+          controller.signal.addEventListener('abort', () => resolve('cancelled'), { once: true });
+          Promise.resolve(loaded).then(
+            preloads => {
+              // never once aborted: `_preload` then throws
+              if (this._state.get() !== from) {
+                // a navigation whose lazy routes were loading showed its page meanwhile
+                resolve('cancelled');
+                return;
+              }
+
+              this._apply(url, from.path, from.data, { match: from.match, preloads }, false);
+              resolve('done');
+            },
+            (error: unknown) => reject(error instanceof Blamed ? error.error : error)
+          );
+        }).finally(() => {
+          this._end(pending);
+          if (this._pending === controller) {
+            this._pending = undefined;
+          }
+        });
       });
     }
 

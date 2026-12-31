@@ -28,31 +28,34 @@ import { loadDocument } from '../load-document/load-document.utils';
  * ```
  */
 export function switchBase(router: Router, key: string, options?: SwitchBaseOptions): Promise<NavigationOutcome> {
-  const { bases } = router['_options'];
-  const base = bases?.get(key);
-  if (base === undefined) {
-    throw new TypeError(`@xaendar/router: switchBase() is given ${JSON.stringify(key)}, which is no key of the bases of withBases()`);
-  }
-
-  const state = router[SHOWN]();
-  const pending = router.navigating();
-  const leaving = pending && findBase(bases!, new URL(pending.url).pathname)?.[1] !== base;
-  // without a page shown yet, there is none to stay on: the first one is asked for again
-  if (base === router['_base'] && !(leaving && state === INITIAL_STATE)) {
-    if (leaving) {
-      router['_return']();
+  // an effect navigating depends on what it reads itself, not on the URL nor on the navigation it starts
+  return Signal.subtle.untrack(() => {
+    const { bases } = router['_options'];
+    const base = bases?.get(key);
+    if (base === undefined) {
+      throw new TypeError(`@xaendar/router: switchBase() is given ${JSON.stringify(key)}, which is no key of the bases of withBases()`);
     }
 
-    return Promise.resolve('same-url');
-  }
+    const state = router[SHOWN]();
+    const pending = router.navigating();
+    const leaving = pending && findBase(bases!, new URL(pending.url).pathname)?.[1] !== base;
+    // without a page shown yet, there is none to stay on: the first one is asked for again
+    if (base === router['_base'] && !(leaving && state === INITIAL_STATE)) {
+      if (leaving) {
+        router['_return']();
+      }
 
-  const shown = new URL(router['_shownHref']());
-  const url = shown.origin + base + (router['_pathOf'](shown) ?? '/').slice(1) + shown.search + shown.hash;
-  if (router['_navigation'] && router['_pathOf'](new URL(url)) === undefined) {
-    // a document under none of the bases, which the router leaves to the browser
-    loadDocument(router, url, !!options?.replace);
-    return Promise.resolve('cancelled');
-  }
+      return Promise.resolve('same-url');
+    }
 
-  return router.navigate(url, { ...options, data: state.data, scroll: 'preserve' });
+    const shown = new URL(router['_shownHref']());
+    const url = shown.origin + base + (router['_pathOf'](shown) ?? '/').slice(1) + shown.search + shown.hash;
+    if (router['_navigation'] && router['_pathOf'](new URL(url)) === undefined) {
+      // a document under none of the bases, which the router leaves to the browser
+      loadDocument(router, url, !!options?.replace);
+      return Promise.resolve('cancelled');
+    }
+
+    return router.navigate(url, { ...options, data: state.data, scroll: 'preserve' });
+  });
 }

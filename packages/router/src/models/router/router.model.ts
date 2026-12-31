@@ -1320,38 +1320,41 @@ export class Router {
    * @throws {TypeError} Before the router starts.
    */
   public navigate<const Target extends string>(target: RouteTarget<Target>, options: NavigateOptions = {}): Promise<NavigationOutcome> {
-    const navigation = this._navigation;
-    if (!navigation) {
-      throw new TypeError('The router navigates once started, by provideRouter in provideRoot');
-    }
-
-    const url = this._resolve(target, options, new URL(readsCurrent(target, options) ? this._currentHref() : this._state.get().href));
-    const keepScroll = options.scroll === 'preserve';
-    if (!options.force && this._shows(url.href) && (keepScroll || !url.href.includes('#'))) {
-      this._return();
-      return Promise.resolve('same-url');
-    }
-
-    const ticket = new Ticket(!!options.force, options.viewTransition, keepScroll);
-    const finished = finishedOf(navigation.navigate(url.href, {
-      state: options.data,
-      info: ticket,
-      history: options.replace ? 'replace' : 'auto'
-    }), navigation);
-    if (ticket.deferred) {
-      return ticket.promise;
-    }
-
-    return finished.then(
-      (): NavigationOutcome => this._state.get().failure ? 'error' : 'done',
-      (error: unknown): NavigationOutcome => {
-        if ((error as { name?: unknown } | null)?.name === 'AbortError') {
-          return 'cancelled';
-        }
-
-        throw error;
+    // an effect navigating depends on what it reads itself, not on the URL nor on the navigation it starts
+    return Signal.subtle.untrack(() => {
+      const navigation = this._navigation;
+      if (!navigation) {
+        throw new TypeError('The router navigates once started, by provideRouter in provideRoot');
       }
-    );
+
+      const url = this._resolve(target, options, new URL(readsCurrent(target, options) ? this._currentHref() : this._state.get().href));
+      const keepScroll = options.scroll === 'preserve';
+      if (!options.force && this._shows(url.href) && (keepScroll || !url.href.includes('#'))) {
+        this._return();
+        return Promise.resolve('same-url');
+      }
+
+      const ticket = new Ticket(!!options.force, options.viewTransition, keepScroll);
+      const finished = finishedOf(navigation.navigate(url.href, {
+        state: options.data,
+        info: ticket,
+        history: options.replace ? 'replace' : 'auto'
+      }), navigation);
+      if (ticket.deferred) {
+        return ticket.promise;
+      }
+
+      return finished.then(
+        (): NavigationOutcome => this._state.get().failure ? 'error' : 'done',
+        (error: unknown): NavigationOutcome => {
+          if ((error as { name?: unknown } | null)?.name === 'AbortError') {
+            return 'cancelled';
+          }
+
+          throw error;
+        }
+      );
+    });
   }
 
   /**
