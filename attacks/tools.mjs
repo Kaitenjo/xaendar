@@ -68,6 +68,55 @@ const REPEATED = {
 };
 
 /**
+ * Templates whose last character, once typed, makes the editor look for the tag it closes, with what it writes after it.
+ */
+const TYPED = {
+  'an end tag after many that close nothing': [count => `${'<a>'.repeat(count)}${'</b>'.repeat(count)}</`, 'a>'],
+  'a tag after many type arguments left open': [count => `<a ${'x<b<c>'.repeat(count)}`, ''],
+  'a tag after many left open': [count => `${'<a'.repeat(count * 2)}>`, '']
+};
+
+/**
+ * The ones any user types.
+ */
+const TYPED_RIGHT = { 'the end of a tag': ['<b>', '</b>'], 'an end tag': ['<b>x</', 'b>'] };
+
+/**
+ * How many times they repeat what they hold.
+ */
+const TYPED_COUNT = 40_000;
+
+/**
+ * An image an editor asks another site for as soon as it shows it.
+ */
+const IMAGE = '![x](https://evil.test/a.png)';
+
+/**
+ * The image as it is, then after a backtick, which ends the code span an editor would write around it.
+ */
+const IMAGES = `${IMAGE}\`${IMAGE}\``;
+
+/**
+ * What the editor shows of a hostile project on hover, by the place the image is written in: the files of the project, the
+ * template, with a `^` before the place pointed at.
+ */
+const HOVERS = {
+  'the meaning and the description of a message': [{}, `<p ^i18n="${IMAGE}|${IMAGE}@@hello">Hello</p>`],
+  'the name of a part': [createChild('', `<p part="${IMAGES}">x</p>`), '@import { XB } from \'./x-b.xd.component\';\n<^x-b></x-b>'],
+  'the parameters of a content template': [
+    createChild(`  @Query.contentTemplate<[value: string]>('row')\n  public accessor row!: QuerySignal<ContentTemplate<[value: '${IMAGES}']> | undefined>;\n`, '<p>x</p>'),
+    '@import { XB } from \'./x-b.xd.component\';\n<^x-b></x-b>'
+  ],
+  'the path of a route': [
+    { 'src/routes.ts': `import { defineRoutes } from '@xaendar/router';\n\nclass Home extends HTMLElement {}\nexport const routes = defineRoutes([{ path: '/a/:x${IMAGES.replaceAll('/', '')}', component: Home }]);\ndeclare module '@xaendar/router' {\n  interface Register {\n    routes: typeof routes;\n  }\n}\n` },
+    '@import { RouterLinkDirective } from \'@xaendar/router-directives\';\n<a @@routerLink(to="/^a/b")>x</a>'
+  ],
+  'the value of a token': [{ 't.css': `:root { --c: a\n\`\`\`\n${IMAGE}\n\`\`\`; }` }, '<p style="color: var(-^-c)">x</p>'],
+  'the comment of a token': [{ 't.css': `:root {\n  /* ${IMAGE} */\n  --c: red;\n}\n` }, '<p style="color: var(-^-c)">x</p>'],
+  'the name of the file of a token': [{ [`a\n\`\`\`\n${IMAGE.replaceAll('/', ':')}\n.css`]: ':root { --c: red; }' }, '<p style="color: var(-^-c)">x</p>']
+};
+
+/**
  * Templates giving a value of the application a place no check reaches, by the name of their component, and the closest
  * ones that are safe, whose name starts with `right-`.
  */
@@ -219,13 +268,27 @@ function holdsInjectedCode(code) {
 }
 
 /**
+ * Writes the component `x-b`, for the template of another one.
+ *
+ * @param members - The members of its class.
+ * @param template - Its template.
+ * @returns Its files.
+ */
+function createChild(members, template) {
+  return {
+    'src/x-b.xd.component.ts': `import { type ContentTemplate, CustomElement, Query, type QuerySignal, WebComponent } from '@xaendar/core';\n\n@WebComponent({ selector: 'x-b', templateUrl: './x-b.xd.component.html' })\nexport class XB extends CustomElement {\n${members}}\n`,
+    'src/x-b.xd.component.html': template
+  };
+}
+
+/**
  * Reads a markdown text as an editor shows it, but for its code: what is left may hold an image or a link.
  *
  * @param text - The text.
- * @returns The text out of the code spans, each cell of a table read on its own, as markdown does.
+ * @returns The text out of the code, without the characters escaped, each cell of a table read on its own, as markdown does.
  */
 function readMarkdown(text) {
-  return text.split(/(?<!\\)\||\n\n/).map(part => part.replace(/(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g, '')).join('\n');
+  return text.split(/(?<!\\)\||\n\n/).map(part => part.replace(/\\[^\w\s]|(?<!`)(`+)(?!`)[^]*?(?<!`)\1(?!`)/g, '')).join('\n');
 }
 
 /**
@@ -1097,7 +1160,7 @@ export async function toolsAttacks({ seed, rounds }) {
         const folder = join(root, name);
         await mkdir(join(folder, 'src'), { recursive: true });
         const written = {
-          'package.json': JSON.stringify({ name, type: 'module', dependencies: { '@xaendar/i18n': '*' } }),
+          'package.json': JSON.stringify({ name, type: 'module', dependencies: { '@xaendar/i18n': '*', '@xaendar/router': '*', '@xaendar/router-directives': '*' } }),
           'tsconfig.json': TSCONFIG,
           'src/x-a.xd.component.html': '<p>hi</p>',
           'src/x-a.xd.component.ts': "import { CustomElement, WebComponent } from '@xaendar/core';\n\n@WebComponent({ selector: 'x-a', templateUrl: './x-a.xd.component.html' })\nexport class XA extends CustomElement {\n  public name = 'Ada';\n}\n",
@@ -1109,12 +1172,13 @@ export async function toolsAttacks({ seed, rounds }) {
 
       const own = await create('own');
       const patterns = await create('patterns', { 'xaendar.json': JSON.stringify({ customElements: [`${'*-'.repeat(12)}!`, ...Array.from({ length: 60_000 }, (_, index) => `*-${index}-*`)] }) });
+      const unfinished = await create('unfinished');
       const links = await create('links');
       for (const name of ['a', 'b', 'c']) {
         await symlink('..', join(root, 'links/src', name));
       }
 
-      const image = '![x](https://evil.test/a.png) [open](https://evil.test)';
+      const image = `${IMAGE} [open](https://evil.test)`;
       const translations = [`\`${image}`, `\`\` ${image} \`\``, `${image}\\|${image}`, `a\n\n${image}`, `x | ${image}`];
       const translated = await Promise.all(translations.map((hello, index) => create(`translated${index}`, {
         'it.json': JSON.stringify({ hello }),
@@ -1125,17 +1189,31 @@ export async function toolsAttacks({ seed, rounds }) {
         'links to the folder above': [links, '<p>hi</p>'],
         'a pattern of many wildcards': [patterns, `<a${'-'.repeat(60)}></a${'-'.repeat(60)}>`],
         'thousands of patterns': [patterns, Array.from({ length: 1000 }, (_, index) => `<b-${index}>x</b-${index}>`).join('')],
-        'a tag name of many hyphens': [patterns, `<a${'-'.repeat(240_000)}!>`]
+        'a tag name of many hyphens': [patterns, `<a${'-'.repeat(240_000)}!>`],
+        'an expression after many end tags that close nothing': [unfinished, `${'<a>'.repeat(TYPED_COUNT)}${'</b>'.repeat(TYPED_COUNT)}{ name.`]
       };
+      // The extension closes the tags in the process of all the ones of VS Code
+      const typed = { ...TYPED_RIGHT, ...Object.fromEntries(Object.entries(TYPED).map(([name, [write, added]]) => [name, [write(TYPED_COUNT), added]])) };
+      const file = join(root, 'typed.json');
+      await writeFile(file, JSON.stringify(Object.fromEntries(Object.entries(typed).map(([name, [text]]) => [name, text]))));
+      const { output, stopped } = await runBounded([join(ROOT, 'lib/type-in-extension.mjs'), join(PACKAGES, 'vscode-client/dist/vscode-client.cjs'), file], { megabytes: 1000, ms: 60_000 });
+      const lines = output.trim().split('\n').map(line => line.startsWith('{') ? JSON.parse(line) : { error: line });
+      for (const [index, [name, [, added]]] of Object.entries(typed).entries()) {
+        const { ms, added: written, error = stopped } = lines[index] ?? {};
+        expect(ms < TIME_LIMIT, `The extension kept VS Code at ${name}: ${ms === undefined ? error : `${ms} ms`}`);
+        expect(written === added, `The extension wrote ${JSON.stringify(written)} after ${name}: the attack checks nothing`);
+      }
+
       // The repository is opened by who wants to read it; another project of theirs asks the server meanwhile
       const editor = await openEditor(root);
       try {
         for (const [name, [path, text]] of Object.entries(templates)) {
           const before = await editor.time();
           const shown = await editor.hover(path, text, 1);
+          const completed = await editor.complete(path, text);
           const errors = await editor.errors(own, '<p>{ nope }</p>');
           const seconds = await editor.time() - before;
-          expect(shown !== undefined && errors !== undefined && seconds < 7, `The editor stalled on ${name}: ${seconds.toFixed(1)} s of the processor`);
+          expect(shown !== undefined && completed && errors !== undefined && seconds < 7, `The editor stalled on ${name}: ${seconds.toFixed(1)} s of the processor`);
           expect(errors.includes('nope'), `The server does not check the templates: the attack checks nothing\n${errors}`);
           expect(await editor.rest(), `The editor never ends its work on ${name}`);
         }
@@ -1150,12 +1228,21 @@ export async function toolsAttacks({ seed, rounds }) {
           }
         }
 
-        expectNone('A translation was read as markdown', broken);
+        for (const [index, [name, [files, marked]]] of Object.entries(HOVERS).entries()) {
+          const path = await create(`shown${index}`, { 'xaendar.json': '{"tokens":["./*.css"],"i18n":{"sourceLocale":"en","locales":{}}}', ...files });
+          const hover = await editor.hover(path, marked.replace('^', ''), marked.indexOf('^'));
+          expect(hover?.includes('evil.test'), `${name} is not shown: the attack checks nothing\n${hover}`);
+          if (readMarkdown(hover).includes('](')) {
+            broken.push([name, hover]);
+          }
+        }
+
+        expectNone('A text of the project was read as markdown', broken);
       } finally {
         editor.stop();
       }
 
-      return `${Object.keys(templates).length} hostile templates, ${translations.length} translations`;
+      return `${Object.keys(templates).length} hostile templates, ${Object.keys(TYPED).length} tags closed by the extension, ${translations.length} translations, ${Object.keys(HOVERS).length} other texts of a project`;
     },
 
     'Secrets in the packages': async () => {

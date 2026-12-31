@@ -28,6 +28,18 @@ async function readProcessorTime(pid) {
 }
 
 /**
+ * Finds a place of a text as an editor tells it.
+ *
+ * @param text - The text.
+ * @param at - The place.
+ * @returns Its line and its character in the line.
+ */
+function findPosition(text, at) {
+  const before = text.slice(0, at).split('\n');
+  return { line: before.length - 1, character: before.at(-1).length };
+}
+
+/**
  * Starts the language server as an editor does, and talks to it.
  *
  * @param folder - The folder opened.
@@ -85,14 +97,27 @@ export async function openEditor(folder) {
      * Opens a template and shows the hover of a place of it.
      *
      * @param path - The path of the template.
-     * @param text - Its text, with no line break.
-     * @param character - The place.
+     * @param text - Its text.
+     * @param at - The place, in the text.
      * @returns The hover, `undefined` when the server does not answer.
      */
-    hover(path, text, character) {
+    hover(path, text, at) {
       open(path, text);
-      const answer = ask('textDocument/hover', { textDocument: { uri: pathToFileURL(path).href }, position: { line: 0, character } });
+      const answer = ask('textDocument/hover', { textDocument: { uri: pathToFileURL(path).href }, position: findPosition(text, at) });
       return within(answer.then(result => result?.contents.value ?? ''), LIMIT);
+    },
+
+    /**
+     * Opens a template and asks what can be written at its end.
+     *
+     * @param path - The path of the template.
+     * @param text - Its text.
+     * @returns Whether the server answers.
+     */
+    complete(path, text) {
+      open(path, text);
+      const answer = ask('textDocument/completion', { textDocument: { uri: pathToFileURL(path).href }, position: findPosition(text, text.length) });
+      return within(answer.then(() => true), LIMIT);
     },
 
     /**

@@ -8,7 +8,7 @@ pull request.
 - `server.mjs`, `browser.mjs` (Chromium), `tools.mjs` (compiler, CLI, development server, editor, packages): one function
   for each attack, by its name in `SECURITY.md`.
 - `app`: the pages attacked, copied over the application.
-- `lib`: the programs, the network, the API the pages ask, an application usable offline, the editor, what a program takes
+- `lib`: the programs, the network, the API the pages ask, an application usable offline, the editor and its extension, what a program takes
   of the machine, the random numbers.
 
 ```bash
