@@ -1643,20 +1643,19 @@ export class Router {
     const data = this._dataOf(event);
     const ticket = info instanceof Ticket ? info : undefined;
     const force = !!ticket?.force || navigationType === 'reload';
-    if (!force && navigationType !== 'traverse' && this._shows(url.href)) {
-      // `url.hash` is empty for `#`
-      if (ticket?.keepScroll || !url.href.includes('#')) {
-        event.preventDefault();
-        this._stay();
-        return;
-      }
+    // `url.hash` is empty for `#`
+    if (!force && navigationType !== 'traverse' && this._shows(url.href) && (ticket?.keepScroll || !url.href.includes('#'))) {
+      event.preventDefault();
+      this._stay();
+      return;
+    }
 
-      if (navigationType === 'push' && !this._isAstray()) {
-        // a link to the fragment the address bar shows replaces its entry: WebKit, once it is intercepted, would add one
-        event.preventDefault();
-        finishedOf(this._navigation!.navigate(url.href, { info: new Ticket(false, undefined, false), history: 'replace' })).catch(ignore);
-        return;
-      }
+    if (navigationType === 'push' && url.href === this._address()) {
+      // a link to the URL the address bar shows (a fragment, a page refused, one still loading) replaces its entry:
+      // WebKit, once it is intercepted, would add one. With an `info`, which tells it from the History API
+      event.preventDefault();
+      finishedOf(this._navigation!.navigate(url.href, { info: null, history: 'replace' })).catch(ignore);
+      return;
     }
 
     const pending = this._begin(url, navigationType);
@@ -1789,6 +1788,16 @@ export class Router {
   }
 
   /**
+   * Gives the URL the address bar shows, which the Navigation API may not follow (see {@link Untracked}).
+   *
+   * @returns The URL, `undefined` once the router is disposed.
+   * @internal
+   */
+  protected _address(): string | null | undefined {
+    return this._untracked ? location.href : this._navigation?.currentEntry?.url;
+  }
+
+  /**
    * Tells whether the address bar shows another URL than the one of the page shown.
    *
    * @returns Whether it does: never before the first page, nor once the router is disposed.
@@ -1797,7 +1806,7 @@ export class Router {
   protected _isAstray(): boolean {
     const entry = this._navigation?.currentEntry;
     const state = this._state.get();
-    return !!entry && state !== INITIAL_STATE && (entry.key !== this._entry || (this._untracked ? location.href : entry.url) !== state.href);
+    return !!entry && state !== INITIAL_STATE && (entry.key !== this._entry || this._address() !== state.href);
   }
 
   /**

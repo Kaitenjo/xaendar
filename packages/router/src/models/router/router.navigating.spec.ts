@@ -154,6 +154,20 @@ describe('Router navigating', () => {
     expect(router.navigating()).toBeNull();
   });
 
+  it('replaces the entry of a page still loading when its link is followed again, where WebKit would add one', async () => {
+    const load = deferred<CustomElementConstructor>();
+    const { router, started } = begin([{ path: '', component: HomePage }, { path: 'users/:id', load: () => load.promise }], '/');
+    await started;
+    for (let click = 0; click < 2; click++) {
+      navigation.dispatch(`${ORIGIN}/users/1`, { navigationType: 'push', sourceElement: document.createElement('a') });
+    }
+
+    load.resolve(UserPage);
+    await flush();
+    expect(router.path()).toBe('/users/1');
+    expect(navigation.history.map(({ url }) => url)).toEqual([`${ORIGIN}/`, `${ORIGIN}/users/1`]);
+  });
+
   it('never shows the first URL once the router is disposed while its class loaded', async () => {
     const load = deferred<CustomElementConstructor>();
     const { router, started } = begin([{ path: 'users/:id', load: () => load.promise }], '/users/1');

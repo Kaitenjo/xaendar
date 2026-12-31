@@ -1063,6 +1063,30 @@ describe('Router guards', () => {
       expect(reported.mock.calls).toEqual([[error]]);
     });
 
+    it('replaces its entry when a link asks for it again, refused or let in, where WebKit would add one', async () => {
+      const reported = vi.fn();
+      vi.stubGlobal('reportError', reported);
+      const error = new Error('boom');
+      let answer: () => GuardResult = () => false;
+      const router = await start([{ path: 'admin', component: AdminPage, canMatch: [() => answer()] }], '/admin');
+      const link = (): void => void navigation.dispatch(`${ORIGIN}/admin`, { navigationType: 'push', sourceElement: document.createElement('a') });
+      link();
+      await flush();
+      expect(router.matches()).toEqual([]);
+      answer = () => {
+        throw error;
+      };
+      link();
+      await flush();
+      // told as the error of any link
+      expect(reported.mock.calls).toEqual([[error]]);
+      answer = () => true;
+      link();
+      await flush();
+      expect(router.matches()).toHaveLength(1);
+      expect(navigation.history).toHaveLength(1);
+    });
+
     it('starts showing nothing at once when it is disposed', async () => {
       navigation = new FakeNavigation(`${ORIGIN}/slow`);
       (globalThis as { navigation?: unknown }).navigation = navigation;
