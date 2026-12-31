@@ -92,9 +92,10 @@ export default defineConfig({
     ]
   },
   // The first spec asking for a page, or for the texts of a language, waits for their compilation: up to ten seconds on a cold cache, with
-  // every spec running, while Vitest gives a test five
+  // every spec running, while Vitest gives a test five and a hook ten
   test: {
-    testTimeout: 30_000
+    testTimeout: 30_000,
+    hookTimeout: 30_000
   },
   server: {
     open: true,
