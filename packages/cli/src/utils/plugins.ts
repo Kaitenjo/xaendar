@@ -38,15 +38,18 @@ export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOption
 /**
  * Creates the plugins another tool built on Vite needs to show the components of the project in the working directory
  * (`@xaendar/storybook`): its decorators, its compiler and its design tokens, as `xaendar.json` configures them, in its
- * source language, and the `paths` of its `tsconfig.json`. What belongs to the pages of the application is left out: the
- * rendering on the server, the service worker, the devtools and the cache of Vite, which the tool keeps where it wants.
+ * source language (in the mode `runtime` in every language, all at the same address), and the `paths` of its
+ * `tsconfig.json`. What belongs to the pages of the application is left out: the rendering on the server, the service
+ * worker, the devtools and the cache of Vite, which the tool keeps where it wants.
  *
  * @returns The plugins, in the order they must run.
  */
 export function createProjectPlugins(): PluginOption[] {
+  const i18n = readLocaleOptions();
   return [
     createBabelPlugin(),
-    xaendarPlugin({ ...readPluginOptions(), ssr: undefined, i18n: readLocaleOptions() }),
+    // the pages of the tool are served at one address, whatever their language, and Storybook builds them with a relative `base`
+    xaendarPlugin({ ...readPluginOptions(), ssr: undefined, i18n: i18n?.mode === 'runtime' ? { ...i18n, url: 'none' } : i18n }),
     ...createTokenPlugins(readXaendarConfig()),
     createTsconfigPathsPlugin()
   ];

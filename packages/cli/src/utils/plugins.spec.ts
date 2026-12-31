@@ -174,6 +174,13 @@ describe('createProjectPlugins()', () => {
     expect(createProjectPlugins().flat(2).map(plugin => (plugin as { name: string }).name)).toEqual(['babel', 'xaendar:decorator-helper', 'xaendar:source', 'xaendar', 'xaendar:library-tokens', 'xaendar-design-tokens', 'xaendar:tsconfig-paths']);
     expect(xaendarPlugin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ customElements: ['sl-*'], ssr: undefined, devtools: undefined, i18n: expect.objectContaining({ locale: 'en' }) }));
   });
+
+  it('gives every language of the mode `runtime` at the same address, the pages of the tool having none of their own', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', i18n: { mode: 'runtime', sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } } }));
+
+    createProjectPlugins();
+    expect(xaendarPlugin).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ i18n: expect.objectContaining({ mode: 'runtime', sourceLocale: 'en', url: 'none' }) }));
+  });
 });
 
 describe('createProjectDescriber()', () => {
