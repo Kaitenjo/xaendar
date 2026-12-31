@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { preview } from 'vite';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,7 +54,17 @@ mkdirSync(prerendered);
 mkdirSync(built);
 writeFileSync(join(prerendered, 'prerendered.json'), '{}');
 
-afterAll(() => rmSync(servers, { recursive: true, force: true }));
+/**
+ * A project whose build of the browser, in `dist`, holds a page.
+ */
+const project = mkdtempSync(join(tmpdir(), 'xaendar-preview-project-'));
+mkdirSync(join(project, 'dist', 'en'), { recursive: true });
+writeFileSync(join(project, 'dist', 'en', 'index.html'), '');
+
+afterAll(() => {
+  rmSync(servers, { recursive: true, force: true });
+  rmSync(project, { recursive: true, force: true });
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -104,15 +114,15 @@ describe('previewCommand()', () => {
   it('gives the pages of such a project as a static host does, and adds nothing to any other', async () => {
     readXaendarConfig.mockReturnValue(undefined);
     await previewCommand().parseAsync([], { from: 'user' });
-    expect(configureServer({ root: '/project', base: '/', build: { outDir: 'dist/client' } })).toEqual([]);
+    expect(configureServer({ root: project, base: '/', build: { outDir: 'dist' } })).toEqual([]);
 
     readXaendarConfig.mockReturnValue({ ssr: { entry: 'src/entry-server' } });
     await previewCommand().parseAsync([], { from: 'user' });
-    expect(configureServer({ root: '/project', base: '/', build: { outDir: 'dist/client' } })).toEqual([expect.any(Function)]);
+    expect(configureServer({ root: project, base: '/', build: { outDir: 'dist' } })).toEqual([expect.any(Function)]);
   });
 
   describe('of a project rendered on the server that xd prerender wrote no page of', () => {
-    const MESSAGE = '✖  The build holds no prerendered page: run xd prerender before xd preview, or npm run serve to render each page on request.';
+    const MESSAGE = '✖  The build holds no page to serve: run xd build before xd preview, or xd prerender in a project with ssr, whose npm run serve renders each page on request.';
 
     beforeEach(() => {
       readXaendarConfig.mockReturnValue({ ssr: { entry: 'src/entry-server' } });
@@ -172,6 +182,28 @@ describe('previewCommand()', () => {
     });
   });
 
+  it.each([
+    ['never built', 'missing', []],
+    ['whose folder holds its libraries alone', 'libraries', ['ui/public-api.js', 'ui/README.md']]
+  ])('exits asking for xd build in a project %s', async (_name, folder, files) => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit called');
+    });
+    for (const file of files) {
+      mkdirSync(dirname(join(project, folder, file)), { recursive: true });
+      writeFileSync(join(project, folder, file), '');
+    }
+
+    await previewCommand().parseAsync([], { from: 'user' });
+
+    expect(() => configureServer({ root: project, base: '/', build: { outDir: folder } })).toThrow('process.exit called');
+    expect(error).toHaveBeenCalledExactlyOnceWith('✖  The build holds no page to serve: run xd build before xd preview, or xd prerender in a project with ssr, whose npm run serve renders each page on request.');
+    expect(exit).toHaveBeenCalledExactlyOnceWith(1);
+    error.mockRestore();
+    exit.mockRestore();
+  });
+
   it('listens on the port given, and on no other', async () => {
     await previewCommand().parseAsync(['--port', '8080'], { from: 'user' });
 
@@ -189,7 +221,7 @@ describe('previewCommand()', () => {
 
   describe('of a project with i18n', () => {
     const plan = {
-      root: '/project/dist',
+      root: join(project, 'dist'),
       base: 'https://cdn.example.com/app/',
       sourceLocale: 'en',
       locales: ['en', 'it'],
@@ -200,7 +232,7 @@ describe('previewCommand()', () => {
      * The middlewares the plugin adds to the server of the preview, and the folder it serves.
      */
     function configure(): { middlewares: unknown[], config: unknown } {
-      const middlewares = configureServer({ root: '/project/src', base: '/app/', build: { outDir: '/project/dist' } });
+      const middlewares = configureServer({ root: join(project, 'src'), base: '/app/', build: { outDir: join(project, 'dist') } });
       return { middlewares, config: lastPlugin().config() };
     }
 
@@ -210,7 +242,7 @@ describe('previewCommand()', () => {
 
       await previewCommand().parseAsync([], { from: 'user' });
 
-      expect(configure()).toEqual({ middlewares: [expect.any(Function), expect.any(Function)], config: { appType: 'mpa', build: { outDir: '/project/dist' } } });
+      expect(configure()).toEqual({ middlewares: [expect.any(Function), expect.any(Function)], config: { appType: 'mpa', build: { outDir: join(project, 'dist') } } });
       expect(printUrls).toHaveBeenCalledOnce();
     });
 
@@ -219,7 +251,7 @@ describe('previewCommand()', () => {
 
       await previewCommand().parseAsync([], { from: 'user' });
 
-      expect(configure()).toEqual({ middlewares: [expect.any(Function), expect.any(Function)], config: { appType: 'mpa', build: { outDir: '/project/dist' } } });
+      expect(configure()).toEqual({ middlewares: [expect.any(Function), expect.any(Function)], config: { appType: 'mpa', build: { outDir: join(project, 'dist') } } });
     });
 
     describe('in the mode runtime', () => {

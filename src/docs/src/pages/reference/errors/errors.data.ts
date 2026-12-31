@@ -2215,7 +2215,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'CLI',
-    message: '✖  The build holds no prerendered page: run xd prerender before xd preview, or npm run serve to render each page on request.',
+    message: '✖  The build holds no page to serve: run xd build before xd preview, or xd prerender in a project with ssr, whose npm run serve renders each page on request.',
     page: 'tools/cli'
   },
   {
