@@ -1,6 +1,7 @@
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { DIToken, disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
+import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { withForwardedCookies } from '../../features/with-forwarded-cookies/with-forwarded-cookies.feature';
 import { withInterceptors } from '../../features/with-interceptors/with-interceptors.feature';
@@ -259,6 +260,28 @@ describe('HttpClient in the browser', () => {
     expect(calls).toEqual(['auth', 'log Bearer secret', 'log 200']);
     await client.fetch('live');
     expect(fetched[0].headers.get('authorization')).toBe('Bearer secret');
+  });
+
+  it('makes an effect sending a request depend on what it reads, not on what the interceptors read', async () => {
+    loadSignals();
+    const token = new Signal.State('one');
+    const order = new Signal.State(1);
+    const client = await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([(request, next) => {
+      request.headers.set('authorization', token.get());
+      return next(request);
+    }]));
+    const sent = new Array<Promise<Response>>();
+    const saving = new Signal.Computed(() => void sent.push(client.fetch({ url: 'orders', method: 'POST', body: { id: order.get() } })));
+    saving.get();
+    await sent[0];
+    token.set('two');
+    saving.get();
+    expect(sent).toHaveLength(1);
+
+    order.set(2);
+    saving.get();
+    await sent[1];
+    expect(fetched.map(request => request.headers.get('authorization'))).toEqual(['one', 'two']);
   });
 
   it('tells the interceptors whether the request goes with credentials, as each receives it', async () => {

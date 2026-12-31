@@ -1,4 +1,5 @@
 import { inject, ProvideIn } from '@xaendar/di';
+import { untracked } from '@xaendar/reactivity';
 import { HTTP_SCOPE } from '../../tokens/http-scope.token';
 import type { HttpRequest } from '../../types/http-request.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
@@ -57,14 +58,18 @@ class HttpClient implements RootHttpClient {
 
   /**
    * Prepares a request and sends it: in the promise, so that what cannot be written rejects it as any failure does,
-   * instead of throwing past the `catch` and the `finally` of the caller.
+   * instead of throwing past the `catch` and the `finally` of the caller. The interceptors run untracked: an effect
+   * sending the request would send it again when a signal they read, as a token, changes.
    *
    * @param request - The request, or the URL of a `GET`.
    * @param signal - Aborts the request.
    * @returns What {@link send} gives.
    */
   private async _prepared(request: string | HttpRequest, signal: AbortSignal | undefined): Promise<Sent> {
-    return send(this._scope, prepareRequest(request), signal);
+    const prepared = prepareRequest(request);
+    const sent = (): Promise<Sent> => send(this._scope, prepared, signal);
+    // The client needs no signals: without them loaded, nothing is tracked
+    return 'Signal' in globalThis ? untracked(sent) : sent();
   }
 
   /**
