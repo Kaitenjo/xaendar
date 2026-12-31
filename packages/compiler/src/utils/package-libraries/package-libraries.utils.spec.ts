@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, parse } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { LibraryManifest } from '../../types/library-manifest/library-manifest.type';
-import { findCompilerExtensionEntries, findCompilerExtensionEntry, findLibrary, findPackageExtensionEntries, findPackageLibraries, readLibrary, readLibraryClass, readLibraryMetadata } from './package-libraries.utils';
+import { findCompilerExtensionEntries, findCompilerExtensionEntry, findLibrary, findPackageExtensionEntries, findPackageLibraries, readLibrary, readLibraryClass, readLibraryMetadata, readPackageJson } from './package-libraries.utils';
 
 /**
  * Temporary directory holding the fixture projects.
@@ -182,6 +182,15 @@ describe('readLibrary()', () => {
     expect(readLibrary(`${app}/node_modules/@ok/patch`)?.manifest.xaendar).toBe('1.3.9');
     expect(readLibrary(`${app}/node_modules/@ok/rc`)?.manifest.xaendar).toBe('1.4.0-rc.1');
     expect(readLibrary(`${root}/standalone`)?.manifest.xaendar).toBe('9.0.0');
+  });
+});
+
+describe('readPackageJson()', () => {
+  it('opens no package.json that is not a file, as a link to a device, which never ends', () => {
+    const root = mkdtempSync(join(tmpdir(), 'xaendar-no-file-'));
+    mkdirSync(join(root, 'package.json'));
+    expect(() => readPackageJson(root)).toThrow('package.json is not a file');
+    rmSync(root, { recursive: true, force: true });
   });
 });
 

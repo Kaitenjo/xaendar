@@ -420,7 +420,7 @@ function loadLibrary(root: string, packageJson: PackageJson): PackageLibrary | u
   const path = toPackageFile(root, manifestPath);
   let manifest: unknown;
   try {
-    manifest = JSON.parse(readFileSync(path, 'utf-8'));
+    manifest = readJsonFile(path);
   } catch (error) {
     throw new Error(`Cannot read the manifest of ${packageJson.name}, ${path}: ${error}`, { cause: error });
   }
@@ -870,7 +870,23 @@ export function findDependencyRoot(dir: string, name: string): string | undefine
  * @returns Its content.
  */
 export function readPackageJson(root: string): PackageJson {
-  return JSON.parse(readFileSync(`${root}/package.json`, 'utf-8'));
+  return readJsonFile(`${root}/package.json`) as PackageJson;
+}
+
+/**
+ * Reads a JSON file of a project or of a package. A link to a device is no file: the project opened in an editor may be of
+ * others, and `/dev/zero` never ends.
+ *
+ * @param path - The path of the file.
+ * @returns Its content.
+ * @throws When it is no file, cannot be read or is not JSON.
+ */
+function readJsonFile(path: string): unknown {
+  if (!statSync(path).isFile()) {
+    throw new Error(`${path} is not a file`);
+  }
+
+  return JSON.parse(readFileSync(path, 'utf-8'));
 }
 
 /**
