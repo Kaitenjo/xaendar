@@ -203,6 +203,23 @@ describe('leaveElement', () => {
     expect(settled).toHaveBeenCalledOnce();
   });
 
+  it('animates a form whatever the names of its fields', async () => {
+    reduceMotion(false);
+    runFor('0.3s', 'transition');
+    const form = document.createElement('form');
+    for (const name of ['classList', 'addEventListener', 'removeEventListener', 'getRootNode']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+    const settled = vi.fn();
+
+    leaveElement(form, 'fade-out', motion(false))!.then(settled);
+    expect(form.hasAttribute('inert')).toBe(true);
+    expect(form.getAttribute('class')).toBe('fade-out');
+    end(form, 'transitionend', 0.3);
+    await flush();
+    expect(settled).toHaveBeenCalledOnce();
+  });
+
   it('applies each of the classes of a text, none for a blank one', () => {
     reduceMotion(false);
     runFor('0.3s', 'transition');

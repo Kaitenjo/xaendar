@@ -1,4 +1,4 @@
-import { inlineStyleOf } from '@xaendar/internals/dom';
+import { inlineStyleOf, membersOf } from '@xaendar/internals/dom';
 
 /**
  * The part of the elements `@@sharedElement` names, which the stylesheet of the document selects through the shadow
@@ -51,8 +51,9 @@ export function hasSharedName(name: string | number | null | undefined): name is
  * @param element - The element, in the document.
  */
 export function exposeSharedElement(element: Element): void {
-  adoptSheet(element.ownerDocument);
-  let root = element.getRootNode();
+  const members = membersOf(element);
+  adoptSheet(members.ownerDocument);
+  let root = members.getRootNode();
   while (root instanceof ShadowRoot) {
     // For Firefox alone, which does not take for a transition the name the document gives through more than one shadow
     // root, though the computed style has it. The others read the one of the document

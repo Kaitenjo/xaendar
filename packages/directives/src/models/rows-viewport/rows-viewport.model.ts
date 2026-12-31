@@ -1,4 +1,4 @@
-import { readActiveElement } from '@xaendar/internals/dom';
+import { membersOf, readActiveElement } from '@xaendar/internals/dom';
 import type { RowScrollOptions } from '../../types/row-scroll-options.type';
 import type { RowScroller } from '../../types/row-scroller.type';
 import { adoptSpacerSheet } from '../../utils/rows-spacer/rows-spacer.utils';
@@ -139,7 +139,7 @@ export class RowsViewport implements RowScroller {
       this._queued = true;
       queueMicrotask(() => {
         this._queued = false;
-        if (this._window && this._element.isConnected) {
+        if (this._window && membersOf(this._element).isConnected) {
           this._listen(this._window);
           this._update();
         }
@@ -153,7 +153,7 @@ export class RowsViewport implements RowScroller {
   public release(): void {
     if (this._scroller) {
       this._window!.attach(undefined);
-      (this._page ? document : this._scroller).removeEventListener('scroll', this);
+      membersOf(this._page ? document : this._scroller).removeEventListener('scroll', this);
       removeEventListener('resize', this);
       this._observer!.disconnect();
       this._observed.clear();
@@ -170,7 +170,7 @@ export class RowsViewport implements RowScroller {
    */
   public handleEvent({ type }: Event): void {
     // Not a scroll of its own: the user goes elsewhere
-    if (type === 'scroll' && this._target && this._target.top !== this._scroller!.scrollTop) {
+    if (type === 'scroll' && this._target && this._target.top !== membersOf(this._scroller!).scrollTop) {
       this._target = undefined;
     }
 
@@ -210,7 +210,7 @@ export class RowsViewport implements RowScroller {
     this.release();
     this._page = !found;
     this._scroller = scroller;
-    (this._page ? document : this._scroller).addEventListener('scroll', this, { passive: true });
+    membersOf(this._page ? document : this._scroller).addEventListener('scroll', this, { passive: true });
     addEventListener('resize', this);
     this._observer ??= new ResizeObserver(() => this._resize());
     this._observer.observe(this._element);
@@ -289,8 +289,9 @@ export class RowsViewport implements RowScroller {
    * @returns The element, `null` when none does.
    */
   private _focused(): Element | null {
-    const active = readActiveElement(this._element.getRootNode());
-    return active !== this._element && this._element.contains(active) ? active : null;
+    const members = membersOf(this._element);
+    const active = readActiveElement(members.getRootNode());
+    return active !== this._element && members.contains(active) ? active : null;
   }
 
   /**
@@ -299,12 +300,13 @@ export class RowsViewport implements RowScroller {
    * @param focused - The element that held the focus, `null` for none.
    */
   private _rendered(focused: Element | null): void {
-    if (focused && !this._element.contains(focused)) {
-      if (!this._element.hasAttribute('tabindex')) {
-        this._element.tabIndex = -1;
+    const members = membersOf(this._element);
+    if (focused && !members.contains(focused)) {
+      if (!members.hasAttribute('tabindex')) {
+        members.setAttribute('tabindex', '-1');
       }
 
-      this._element.focus({ preventScroll: true });
+      members.focus({ preventScroll: true });
     }
 
     if (this._scroller && this._measure()) {
@@ -319,14 +321,14 @@ export class RowsViewport implements RowScroller {
    */
   private _measure(): boolean {
     const window = this._window!;
-    const rows = this._element.children;
+    const rows = membersOf(this._element).children;
     const start = window.start();
     if (!window.measure || rows.length !== Math.min(window.end(), window.items().length) - start) {
       return false;
     }
 
     this._requestFrame();
-    const boxes = Array.from(rows, row => row.getBoundingClientRect());
+    const boxes = Array.from(rows, row => membersOf(row).getBoundingClientRect());
     const scrolled = this._scrolled();
     // The rows shown for the first time above the ones in view until now push them by the heights they turn out to have
     const kept = window.firstMeasured(window.indexAt(scrolled), start + rows.length);
@@ -379,13 +381,13 @@ export class RowsViewport implements RowScroller {
    */
   private _observeRows(): void {
     for (const row of this._observed) {
-      if (row.parentNode !== this._element) {
+      if (membersOf(row).parentNode !== this._element) {
         this._observer!.unobserve(row);
         this._observed.delete(row);
       }
     }
 
-    for (const row of this._element.children) {
+    for (const row of membersOf(this._element).children) {
       if (!this._observed.has(row)) {
         this._observer!.observe(row);
         this._observed.add(row);
@@ -409,7 +411,7 @@ export class RowsViewport implements RowScroller {
     const scrolled = this._scrolled();
     if (scrolled > 0) {
       // A list now shorter than its scroll was brought to its end by the browser: the distance counts from where it was
-      const { scrollHeight, scrollTop } = this._scroller!;
+      const { scrollHeight, scrollTop } = membersOf(this._scroller!);
       const lost = scrollTop + this._height >= scrollHeight - 1 ? Math.max(0, anchor.scrolled - scrolled) : 0;
       this._scrollBy(window.shiftOf(anchor.places, anchor.index, items.length - anchor.items.length) + lost);
     }
@@ -433,7 +435,7 @@ export class RowsViewport implements RowScroller {
     if (aimed) {
       this._scrollToRow(window, index, target.options);
       target.key = key;
-      target.top = this._scroller!.scrollTop;
+      target.top = membersOf(this._scroller!).scrollTop;
     }
 
     // Exact heights leave nothing to bring it back from
@@ -468,7 +470,7 @@ export class RowsViewport implements RowScroller {
    */
   private _scrollBy(top: number, behavior: ScrollBehavior = 'instant'): void {
     if (top) {
-      this._scroller!.scrollBy({ top, behavior });
+      membersOf(this._scroller!).scrollBy({ top, behavior });
     }
   }
 
@@ -478,7 +480,7 @@ export class RowsViewport implements RowScroller {
    * @returns The distance, negative when the list starts inside the view or after it.
    */
   private _scrolled(): number {
-    const scroller = this._scroller!;
+    const scroller = membersOf(this._scroller!);
     const top = this._page ? 0 : scroller.getBoundingClientRect().top + scroller.clientTop;
     return top - this._edge() - this._inset;
   }
@@ -489,8 +491,9 @@ export class RowsViewport implements RowScroller {
    * @returns The distance from the top of the window.
    */
   private _edge(): number {
-    const { top } = this._element.getBoundingClientRect();
-    return this._scroller === this._element ? top - this._element.scrollTop : top;
+    const members = membersOf(this._element);
+    const { top } = members.getBoundingClientRect();
+    return this._scroller === this._element ? top - members.scrollTop : top;
   }
 
   /**
@@ -498,9 +501,9 @@ export class RowsViewport implements RowScroller {
    * the place of the first one rendered tells it.
    */
   private _readInset(): void {
-    const row = this._element.firstElementChild;
+    const row = membersOf(this._element).firstElementChild;
     if (row) {
-      this._inset = row.getBoundingClientRect().top - this._edge() - this._window!.offsetOf(this._window!.start());
+      this._inset = membersOf(row).getBoundingClientRect().top - this._edge() - this._window!.offsetOf(this._window!.start());
     }
   }
 
@@ -510,10 +513,10 @@ export class RowsViewport implements RowScroller {
    * @returns The height, `0` when the list is not laid out.
    */
   private _readHeight(): number {
-    if (!this._element.getClientRects().length) {
+    if (!membersOf(this._element).getClientRects().length) {
       return 0;
     }
 
-    return this._page ? innerHeight : this._scroller!.clientHeight;
+    return this._page ? innerHeight : membersOf(this._scroller!).clientHeight;
   }
 }

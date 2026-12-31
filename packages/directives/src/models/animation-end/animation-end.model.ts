@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { AnimationTimes } from '../../types/animation-times.type';
 
 /**
@@ -67,7 +68,7 @@ export class AnimationEnd {
     this._animations = times.animations;
     this._resolve = resolve;
     for (let i = 0; i < END_EVENTS.length; i++) {
-      element.addEventListener(END_EVENTS[i], this);
+      membersOf(element).addEventListener(END_EVENTS[i], this);
     }
 
     this._timer = setTimeout(() => this.finish(), end + END_MARGIN);
@@ -130,7 +131,7 @@ export class AnimationEnd {
   public finish(): void {
     clearTimeout(this._timer);
     for (let i = 0; i < END_EVENTS.length; i++) {
-      this._element.removeEventListener(END_EVENTS[i], this);
+      membersOf(this._element).removeEventListener(END_EVENTS[i], this);
     }
 
     this._resolve();

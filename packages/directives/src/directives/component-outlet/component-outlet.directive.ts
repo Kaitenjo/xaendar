@@ -1,4 +1,5 @@
 import { ComponentRef, createComponent, CreateComponentOptionsWithOptionalTarget, CustomDirective, CustomElement, Directive, Property, type InputSignal } from '@xaendar/core';
+import { membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import { Constructor, NoArgsVoidFunction } from '@xaendar/types';
 import { rememberScroll } from '../../utils/remember-scroll/remember-scroll.utils';
@@ -129,7 +130,7 @@ export class ComponentOutlet<T extends CustomElement> extends CustomDirective {
     const kept = this._kept.get(component);
     if (kept) {
       this._kept.delete(component);
-      (this._options?.target ?? this.element).append(kept.ref.element);
+      membersOf(this._options?.target ?? this.element).append(kept.ref.element);
       kept.restoreScroll();
     }
 

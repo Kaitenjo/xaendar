@@ -1,4 +1,4 @@
-import { isDisabled, isHiddenOrInert, isShown, readActiveElement } from '@xaendar/internals/dom';
+import { isDisabled, isHiddenOrInert, isShown, membersOf, readActiveElement } from '@xaendar/internals/dom';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 
 /**
@@ -85,7 +85,7 @@ export class RovingFocus implements EventListenerObject {
   constructor(container: HTMLElement, options: RovingFocusOptions) {
     // An invalid selector throws here, before anything is started: an observer already following the container would
     // throw again at each of its mutations, with nobody holding the group to stop it
-    container.matches(options.items);
+    membersOf(container).matches(options.items);
     this._container = container;
     this._options = options;
     this._observer = new MutationObserver(() => this.sync());
@@ -106,7 +106,7 @@ export class RovingFocus implements EventListenerObject {
    * @throws When the selector of the items is not a valid one: the group keeps its options.
    */
   public setOptions(options: RovingFocusOptions): void {
-    this._container.matches(options.items);
+    membersOf(this._container).matches(options.items);
     this._options = options;
     this.sync();
   }
@@ -130,7 +130,7 @@ export class RovingFocus implements EventListenerObject {
    * as the group is shown.
    */
   public sync(): void {
-    this._sync(readActiveElement(this._container.getRootNode()));
+    this._sync(readActiveElement(membersOf(this._container).getRootNode()));
   }
 
   /**
@@ -145,7 +145,7 @@ export class RovingFocus implements EventListenerObject {
     if (event.type === 'focusout') {
       // What takes the focus is read from the event: the element losing it may still be the active one of the document
       const focused = (event as FocusEvent).relatedTarget as Element | null;
-      if (!this._container.contains(focused)) {
+      if (!membersOf(this._container).contains(focused)) {
         this._sync(focused);
       }
 
@@ -193,7 +193,7 @@ export class RovingFocus implements EventListenerObject {
    */
   private _sync(focused: Element | null): void {
     const found = this._found();
-    const hasFocus = this._container.contains(focused);
+    const hasFocus = membersOf(this._container).contains(focused);
     const active = hasFocus && found.find(item => item === focused && isAvailable(item, this._container)) || this._active;
     const isChosen = found.some(isSelected) ? isSelected : isCurrent;
     this._active = active;
@@ -214,7 +214,7 @@ export class RovingFocus implements EventListenerObject {
    * @returns The elements, in the order of the document.
    */
   private _found(): HTMLElement[] {
-    const found = this._container.querySelectorAll<HTMLElement>(this._options.items);
+    const found = membersOf(this._container).querySelectorAll<HTMLElement>(this._options.items);
     const owned = new Array<HTMLElement>();
     for (let i = 0; i < found.length; i++) {
       if (this._owns(found[i])) {
@@ -232,7 +232,7 @@ export class RovingFocus implements EventListenerObject {
    * @returns `true` when no group the container holds holds it.
    */
   private _owns(element: HTMLElement): boolean {
-    for (let parent = element.parentElement!; parent !== this._container; parent = parent.parentElement!) {
+    for (let parent = element.parentElement!; parent !== this._container; parent = membersOf(parent).parentElement!) {
       if (GROUPS.has(parent)) {
         return false;
       }
@@ -386,8 +386,8 @@ export class RovingFocus implements EventListenerObject {
     }
 
     let cell: Element = item;
-    while (cell.parentElement !== row) {
-      cell = cell.parentElement!;
+    for (let parent = item.parentElement!; parent !== row; parent = membersOf(parent).parentElement!) {
+      cell = parent;
     }
 
     let column = 0;
@@ -406,8 +406,8 @@ export class RovingFocus implements EventListenerObject {
    * @returns The row, `null` when the item is in none.
    */
   private _rowOf(item: HTMLElement): Element | null {
-    const row = item.parentElement!.closest('[role="row"], tr');
-    return this._container.contains(row) ? row : null;
+    const row = membersOf(item.parentElement!).closest('[role="row"], tr');
+    return membersOf(this._container).contains(row) ? row : null;
   }
 }
 
@@ -418,7 +418,7 @@ export class RovingFocus implements EventListenerObject {
  * @param container - The container of a group starting or stopping.
  */
 function syncOuterGroups(container: Element): void {
-  for (let parent = container.parentElement; parent !== null; parent = parent.parentElement) {
+  for (let parent = membersOf(container).parentElement; parent !== null; parent = membersOf(parent).parentElement) {
     GROUPS.get(parent)?.sync();
   }
 }
@@ -538,7 +538,7 @@ export function isAvailable(item: HTMLElement, container: HTMLElement): boolean 
   return isEnabled(item)
     && isShown(item)
     && !isHiddenOrInert(item, container)
-    && container.closest('[hidden], [inert]') === null;
+    && membersOf(container).closest('[hidden], [inert]') === null;
 }
 
 /**

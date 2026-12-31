@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, type FocusableElement } from '@xaendar/internals/dom';
+import { collectTabbables, deepActiveElement, type FocusableElement, membersOf } from '@xaendar/internals/dom';
 
 /**
  * Focuses the element of a container which gets the focus first: the first one with `autofocus` the browser can focus,
@@ -11,7 +11,7 @@ import { collectTabbables, deepActiveElement, type FocusableElement } from '@xae
  */
 export function focusInitial(container: Element, autofocus: boolean): boolean {
   const tabbables = collectTabbables(container, { autofocus });
-  const initial = autofocus ? tabbables.find(element => element.hasAttribute('autofocus')) : undefined;
+  const initial = autofocus ? tabbables.find(element => membersOf(element).hasAttribute('autofocus')) : undefined;
   return (initial !== undefined && takesFocus(initial)) || tabbables.some(takesFocus);
 }
 
@@ -24,7 +24,7 @@ export function focusInitial(container: Element, autofocus: boolean): boolean {
  */
 export function takesFocus(element: FocusableElement): boolean {
   const held = deepActiveElement();
-  element.focus();
+  membersOf(element).focus();
   const active = deepActiveElement();
   return active === element || active !== held;
 }

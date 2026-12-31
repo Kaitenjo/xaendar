@@ -1,3 +1,5 @@
+import { membersOf } from '@xaendar/internals/dom';
+
 /**
  * The values of `overflow-y` that let the user scroll an element.
  */
@@ -35,12 +37,13 @@ export function findScroller(element: Element): Element | null {
  * @returns `true` when it does.
  */
 function growsWith(scroller: Element, element: Element): boolean {
-  const { clientHeight, clientTop, scrollHeight, scrollTop } = scroller;
+  const members = membersOf(scroller);
+  const { clientHeight, clientTop, scrollHeight, scrollTop } = members;
   if (clientHeight <= innerHeight) {
     return false;
   }
 
-  const end = scroller === element ? scrollHeight : element.getBoundingClientRect().bottom - scroller.getBoundingClientRect().top - clientTop + scrollTop;
+  const end = scroller === element ? scrollHeight : membersOf(element).getBoundingClientRect().bottom - members.getBoundingClientRect().top - clientTop + scrollTop;
   // `clientHeight` is rounded, the place of the end is not
   return end < clientHeight + 1;
 }
@@ -52,6 +55,7 @@ function growsWith(scroller: Element, element: Element): boolean {
  * @returns The slot it is assigned to, its parent, or the host of its shadow root, `null` at the top.
  */
 function parentOf(element: Element): Element | null {
-  const parent = element.assignedSlot ?? element.parentNode;
+  const { assignedSlot, parentNode } = membersOf(element);
+  const parent = assignedSlot ?? parentNode;
   return parent instanceof ShadowRoot ? parent.host : parent as Element | null;
 }

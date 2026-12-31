@@ -1,4 +1,5 @@
 import { _DEV_MODE } from '@xaendar/core';
+import { membersOf } from '@xaendar/internals/dom';
 import { AnimationEnd } from '../../models/animation-end/animation-end.model';
 import type { AnimationTimes } from '../../types/animation-times.type';
 import type { Entry } from '../../types/entry.type';
@@ -92,7 +93,7 @@ export function playClasses(element: Element, classes: readonly string[]): Promi
   const entry = ENTERING.get(element);
   removeClasses(element, entry?.classes ?? []);
   LEAVING.add(element);
-  element.classList.add(...classes);
+  membersOf(element).classList.add(...classes);
   const atOnce = readsAtOnce();
   if (entry?.animates) {
     waitingLeaves.push({ element, classes });
@@ -122,12 +123,12 @@ function restartLeaves(): void {
 
   waitingLeaves = [];
   for (const { element, classes } of leaves) {
-    element.classList.remove(...classes);
+    membersOf(element).classList.remove(...classes);
   }
 
   void getComputedStyle(leaves[0].element).opacity;
   for (const { element, classes } of leaves) {
-    element.classList.add(...classes);
+    membersOf(element).classList.add(...classes);
   }
 }
 
@@ -140,7 +141,7 @@ function restartLeaves(): void {
  * @param classes - The classes.
  */
 export function enterClasses(element: Element, classes: readonly string[]): void {
-  element.classList.add(...classes);
+  membersOf(element).classList.add(...classes);
   const entry: Entry = { classes, animates: false };
   ENTERING.set(element, entry);
   if (readsAtOnce()) {
@@ -159,7 +160,7 @@ export function enterClasses(element: Element, classes: readonly string[]): void
  */
 export function removeClasses(element: Element, classes: readonly string[]): void {
   if (!LEAVING.has(element)) {
-    element.classList.remove(...classes);
+    membersOf(element).classList.remove(...classes);
   }
 }
 
@@ -244,7 +245,7 @@ function endEntering(element: Element, entry: Entry, times: AnimationTimes): voi
  * @returns The longest run, the time the last one ends at, both `0` when it runs none, and the names of the ones that run.
  */
 export function readAnimationTimes(element: Element): AnimationTimes {
-  return _DEV_MODE && !listsAnimations(element) ? readDeclaredTimes(element) : readRunningTimes(element.getAnimations());
+  return _DEV_MODE && !listsAnimations(element) ? readDeclaredTimes(element) : readRunningTimes(membersOf(element).getAnimations());
 }
 
 /**
@@ -254,7 +255,7 @@ export function readAnimationTimes(element: Element): AnimationTimes {
  * @returns `false` when only its computed style tells them.
  */
 function listsAnimations(element: Element): boolean {
-  return typeof CSSTransition === 'function' && typeof element.getAnimations === 'function';
+  return typeof CSSTransition === 'function' && typeof membersOf(element).getAnimations === 'function';
 }
 
 /**
@@ -274,7 +275,7 @@ function readAllTimes(elements: readonly Element[]): AnimationTimes[] {
   const roots = new Set<Node>();
   const running = new Map<Element, Animation[]>();
   return elements.map(element => {
-    const root = element.getRootNode();
+    const root = membersOf(element).getRootNode();
     if (!roots.has(root)) {
       roots.add(root);
       collectAnimations(root as Node & Partial<DocumentOrShadowRoot>, running);

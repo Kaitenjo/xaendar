@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@focusTrap`, `@@rovingFocus`, `@@animation`, `@@portal` and `@@componentOutlet` work on a `<form>`, inside it and around it, whatever the names of its fields: with one whose `name` or `id` is the one of a member of the DOM, as `parentElement` or `hasAttribute`, they threw, or the page stopped answering.",
+  "it": "`@@focusTrap`, `@@rovingFocus`, `@@animation`, `@@portal` e `@@componentOutlet` funzionano su un `<form>`, al suo interno e attorno a esso, qualunque sia il nome dei suoi campi: con un campo il cui `name` o `id` è quello di un membro del DOM, come `parentElement` o `hasAttribute`, lanciavano un errore, o la pagina non rispondeva più."
+}

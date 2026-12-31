@@ -251,6 +251,18 @@ describe('ComponentOutlet', () => {
       return applied;
     }
 
+    it('shows the component again in a form with a field named append', async () => {
+      const target = document.createElement('form');
+      const { directive, refs } = mount({ options: { target } });
+      setInput(directive, 'component', SecondComponent);
+      await flush();
+      Object.defineProperty(target, 'append', { configurable: true, value: document.createElement('input') });
+
+      setInput(directive, 'component', FirstComponent);
+      await flush();
+      expect([...target.children]).toEqual([refs[0].element]);
+    });
+
     it('keeps the component left, and shows it again with its scroll when its class comes back', async () => {
       const { directive, element, createComponent, refs } = mount({});
       const first = refs[0].element;

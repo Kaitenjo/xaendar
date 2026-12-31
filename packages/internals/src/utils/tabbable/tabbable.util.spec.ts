@@ -229,6 +229,29 @@ describe('collectTabbables', () => {
     expect(names(collectTabbables(element))).toEqual(['adults', 'children', 'search']);
   });
 
+  it('goes through a form with fields named like the members leading to its content, and read of an element', () => {
+    const element = container('<form><input id="adults" /><fieldset><input id="guests" /></fieldset></form><button id="search">s</button>');
+    const form = element.firstElementChild!;
+    for (const name of ['firstElementChild', 'nextElementSibling', 'shadowRoot', 'matches', 'closest', 'tabIndex', 'checkVisibility', 'scrollWidth']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+
+    expect(names(collectTabbables(element))).toEqual(['adults', 'guests', 'search']);
+    expect(isDisabledByFieldset(element.querySelector('#guests')!)).toBe(false);
+  });
+
+  it('tells whether an element is hidden through a form with fields named like the members leading out of it', () => {
+    const element = container('<section hidden><form><input id="guests" /></form></section>');
+    const field = element.querySelector('#guests')!;
+    const form = element.querySelector('form')!;
+    for (const name of ['parentElement', 'shadowRoot', 'hasAttribute']) {
+      Object.defineProperty(form, name, { configurable: true, value: field });
+    }
+
+    expect(isHiddenOrInert(field)).toBe(true);
+    expect(isHiddenOrInert(field, form)).toBe(false);
+  });
+
   it('leaves out a host delegating its focus, whose shadow root holds the elements reached', () => {
     const element = container('<x-button id="host" tabindex="0"></x-button>');
     const root = element.firstElementChild!.attachShadow({ mode: 'open', delegatesFocus: true });

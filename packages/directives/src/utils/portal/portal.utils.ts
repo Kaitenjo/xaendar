@@ -1,5 +1,5 @@
 import { _DEV_MODE, _moveNode, _placeNode, _releasePlacedNode, _removeNode } from '@xaendar/core';
-import { lookUpFrom } from '@xaendar/internals/dom';
+import { lookUpFrom, membersOf } from '@xaendar/internals/dom';
 import type { OpenPortal } from '../../types/open-portal.type';
 
 /**
@@ -34,13 +34,14 @@ let holderSheet: CSSStyleSheet | undefined;
 export function openPortal(element: Element, target: Element): OpenPortal {
   const holder = document.createElement(PORTAL_TAG);
   const root = holder.attachShadow({ mode: 'open' });
-  const source = element.getRootNode();
+  const members = membersOf(element);
+  const source = members.getRootNode();
   holderSheet ??= createHolderSheet();
   root.adoptedStyleSheets = source instanceof ShadowRoot ? [holderSheet].concat(source.adoptedStyleSheets) : [holderSheet];
   const placeholder = document.createComment('portal');
-  element.parentNode?.insertBefore(placeholder, element);
+  membersOf(members.parentNode)?.insertBefore(placeholder, element);
   lookUpFrom(holder, placeholder);
-  target.append(holder);
+  membersOf(target).append(holder);
   _moveNode(root, element, null);
   _placeNode(element, holder);
   return { holder, placeholder };
@@ -91,7 +92,7 @@ export function suspendPortal(holder: HTMLElement): void {
  */
 export function resumePortal(holder: HTMLElement, target: Element): void {
   if (!holder.isConnected) {
-    target.append(holder);
+    membersOf(target).append(holder);
   }
 }
 

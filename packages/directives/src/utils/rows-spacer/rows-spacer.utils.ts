@@ -1,3 +1,5 @@
+import { membersOf } from '@xaendar/internals/dom';
+
 import type { VirtualWindow } from '../../models/virtual-window/virtual-window.model';
 
 /**
@@ -31,7 +33,7 @@ export function adoptSpacerSheet(element: Element): void {
     spacerSheet.replaceSync('[style*="--xd-rows-"]::before{content:"";display:block;height:var(--xd-rows-before)}[style*="--xd-rows-"]::after{content:"";display:block;height:var(--xd-rows-after)}');
   }
 
-  const root = element.getRootNode() as Document | ShadowRoot;
+  const root = membersOf(element).getRootNode() as Document | ShadowRoot;
   if (!root.adoptedStyleSheets.includes(spacerSheet)) {
     root.adoptedStyleSheets.push(spacerSheet);
   }

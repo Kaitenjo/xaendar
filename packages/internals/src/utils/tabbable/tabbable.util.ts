@@ -1,5 +1,6 @@
 import type { FocusableElement } from '../../types/focusable-element.type';
 import type { TabbableOptions } from '../../types/tabbable-options.type';
+import { membersOf } from '../form-members/form-members.util';
 
 /**
  * The part of the global `Signal` of `@xaendar/signals` read here (`Signal.subtle.untrack`), typed locally since this
@@ -123,23 +124,23 @@ export function deepActiveElement(root: DocumentOrShadowRoot = document): Focusa
 function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], including: Element | null | undefined, autofocus: boolean): boolean {
   const assigned = parent instanceof HTMLSlotElement ? parent.assignedElements() : undefined;
   const listed = assigned?.length ? assigned : undefined;
-  if ((listed || parent.shadowRoot) && !isRendered(parent)) {
+  const members = membersOf(parent);
+  if ((listed || members.shadowRoot) && !isRendered(parent)) {
     return false;
   }
 
   let reached = false;
   let index = 0;
-  // Never `children`: a `<form>` gives in its place its field of that name
-  for (let child = listed ? listed[0] : (parent.shadowRoot ?? parent).firstElementChild; child; child = listed ? listed[++index] : child.nextElementSibling) {
+  for (let child = listed ? listed[0] : (members.shadowRoot ?? members).firstElementChild; child; child = listed ? listed[++index] : membersOf(child).nextElementSibling) {
     // `hidden` and `inert` are attributes of HTML: the browser shows, and focuses, an SVG or MathML element having one
-    if (child instanceof HTMLElement && (child.hasAttribute('hidden') || child.hasAttribute('inert'))) {
+    if (child instanceof HTMLElement && hidesContent(child)) {
       continue;
     }
 
     const start = tabbables.length;
     const focusable = hasFocusMethods(child) ? child : null;
     let tabbable = focusable !== null && isTabbable(focusable, false);
-    if (focusable && (child === including || tabbable || (autofocus && child.hasAttribute('autofocus') && isFocusable(focusable, false)))) {
+    if (focusable && (child === including || tabbable || (autofocus && membersOf(child).hasAttribute('autofocus') && isFocusable(focusable, false)))) {
       tabbables.push(focusable);
     }
 
@@ -148,7 +149,7 @@ function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], incl
       holdsTabbable = false;
       if (!tabbables.includes(including as FocusableElement, start)) {
         // `focus()` still reaches the elements with `autofocus`
-        tabbables.push(...tabbables.splice(start).filter(element => autofocus && element.hasAttribute('autofocus')));
+        tabbables.push(...tabbables.splice(start).filter(element => autofocus && membersOf(element).hasAttribute('autofocus')));
       }
     }
 
@@ -170,6 +171,17 @@ function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], incl
 }
 
 /**
+ * Tells whether an attribute of an element hides it with its content, or makes them inert.
+ *
+ * @param element - The element.
+ * @returns `true` when it has `hidden` or `inert`.
+ */
+function hidesContent(element: HTMLElement): boolean {
+  const members = membersOf(element);
+  return members.hasAttribute('hidden') || members.hasAttribute('inert');
+}
+
+/**
  * Tells whether the Tab key goes over an element with all it shows: a host or a slot with a negative `tabindex`, as the
  * items of `@@rovingFocus` it does not reach.
  *
@@ -177,7 +189,7 @@ function collectTabbablesOf(parent: Element, tabbables: FocusableElement[], incl
  * @returns `true` when nothing it shows is reached from outside it.
  */
 function isSkippedScope(element: Element): boolean {
-  return (element.shadowRoot !== null || element instanceof HTMLSlotElement) && parseInt(element.getAttribute('tabindex') ?? '', 10) < 0;
+  return (membersOf(element).shadowRoot !== null || element instanceof HTMLSlotElement) && parseInt(membersOf(element).getAttribute('tabindex') ?? '', 10) < 0;
 }
 
 /**
@@ -232,7 +244,8 @@ function isGroupedRadio(element: Element): element is HTMLInputElement {
  */
 function isTabbable(element: FocusableElement, scroller: boolean): boolean {
   // Without an attribute a focusable element is tabbable: `tabIndex` differs between engines for `contenteditable`
-  return (!element.hasAttribute('tabindex') || element.tabIndex >= 0) && !element.shadowRoot?.delegatesFocus && isFocusable(element, scroller);
+  const members = membersOf(element);
+  return (!members.hasAttribute('tabindex') || members.tabIndex >= 0) && !members.shadowRoot?.delegatesFocus && isFocusable(element, scroller);
 }
 
 /**
@@ -264,7 +277,7 @@ export function isFocusable(element: FocusableElement, scroller?: boolean): bool
  * @returns `true` when the element is one of them.
  */
 function isNaturallyFocusable(element: HTMLElement): boolean {
-  return element.matches(FOCUSABLE) && (!(element instanceof HTMLObjectElement) || !!element.contentWindow || element.hasAttribute('tabindex'));
+  return membersOf(element).matches(FOCUSABLE) && (!(element instanceof HTMLObjectElement) || !!element.contentWindow || element.hasAttribute('tabindex'));
 }
 
 /**
@@ -286,8 +299,9 @@ export function isKeyboardScroller(element: Element): boolean {
  * @returns `true` when the user can scroll it.
  */
 function isScrollable(element: Element): boolean {
-  const overflowsX = element.scrollWidth > element.clientWidth;
-  const overflowsY = element.scrollHeight > element.clientHeight;
+  const { scrollWidth, clientWidth, scrollHeight, clientHeight } = membersOf(element);
+  const overflowsX = scrollWidth > clientWidth;
+  const overflowsY = scrollHeight > clientHeight;
   if (!overflowsX && !overflowsY) {
     return false;
   }
@@ -305,9 +319,10 @@ function isScrollable(element: Element): boolean {
  * @returns `true` when the element is edited with the text around it.
  */
 function isEdited(element: Element): boolean {
-  const own = element.getAttribute('contenteditable');
-  const candidate = own !== 'false' && (element.localName === 'a' || (own !== null && !element.matches(CONTROLS)));
-  const editable = candidate && !element.hasAttribute('tabindex') ? element.parentElement?.closest('[contenteditable]') : null;
+  const members = membersOf(element);
+  const own = members.getAttribute('contenteditable');
+  const candidate = own !== 'false' && (members.localName === 'a' || (own !== null && !members.matches(CONTROLS)));
+  const editable = candidate && !members.hasAttribute('tabindex') ? membersOf(members.parentElement)?.closest('[contenteditable]') : null;
   return !!editable && editable.getAttribute('contenteditable') !== 'false';
 }
 
@@ -357,7 +372,7 @@ function hasFocusMethods(element: Element): element is FocusableElement {
  * @returns `true` when the element is disabled.
  */
 export function isDisabled(element: Element): boolean {
-  const disabled = (element as { disabled?: unknown }).disabled;
+  const { disabled } = membersOf(element) as { disabled?: unknown };
   return Boolean(typeof disabled === 'function' ? (globalThis as unknown as SignalGlobal).Signal.subtle.untrack(disabled as () => unknown) : disabled);
 }
 
@@ -369,7 +384,8 @@ export function isDisabled(element: Element): boolean {
  * @returns `true` when the element is shown.
  */
 export function isShown(element: Element): boolean {
-  return element.checkVisibility === undefined || element.checkVisibility(VISIBILITY_CHECK);
+  const members = membersOf(element);
+  return members.checkVisibility === undefined || members.checkVisibility(VISIBILITY_CHECK);
 }
 
 /**
@@ -385,11 +401,12 @@ export function isShown(element: Element): boolean {
  * @returns `true` when the element is rendered.
  */
 export function isRendered(element: Element): boolean {
-  if (element.checkVisibility === undefined || element.checkVisibility()) {
+  const members = membersOf(element);
+  if (members.checkVisibility === undefined || members.checkVisibility()) {
     return true;
   }
 
-  const parent = element.assignedSlot ?? element.parentElement ?? (element.getRootNode() as Partial<ShadowRoot>).host ?? null;
+  const parent = members.assignedSlot ?? members.parentElement ?? (members.getRootNode() as Partial<ShadowRoot>).host ?? null;
   return parent !== null && getComputedStyle(element).display === 'contents' && isRendered(parent);
 }
 
@@ -407,13 +424,14 @@ export function isRendered(element: Element): boolean {
  */
 export function isHiddenOrInert(element: Element, container: Element | null = null): boolean {
   for (let node: Element | null = element; node !== null && node !== container;) {
-    if (node instanceof HTMLElement && (node.hasAttribute('hidden') || node.hasAttribute('inert'))) {
+    if (node instanceof HTMLElement && hidesContent(node)) {
       return true;
     }
 
-    const parent: Element | null = node.parentElement;
-    if (parent?.shadowRoot) {
-      node = assignedSlotOf(node, parent.shadowRoot);
+    const parent: Element | null = membersOf(node).parentElement;
+    const root: ShadowRoot | null | undefined = membersOf(parent)?.shadowRoot;
+    if (root) {
+      node = assignedSlotOf(node, root);
       if (!node || !isRendered(node)) {
         return true;
       }
@@ -440,7 +458,7 @@ export function isHiddenOrInert(element: Element, container: Element | null = nu
  */
 function assignedSlotOf(child: Element, root: ShadowRoot): HTMLSlotElement | null {
   if ('assignedSlot' in child) {
-    return child.assignedSlot;
+    return membersOf(child).assignedSlot;
   }
 
   const slots = root.querySelectorAll('slot');
@@ -462,11 +480,11 @@ function assignedSlotOf(child: Element, root: ShadowRoot): HTMLSlotElement | nul
  * @returns `true` when a fieldset disables it.
  */
 export function isDisabledByFieldset(element: Element): boolean {
-  if (!element.matches(FORM_CONTROLS)) {
+  if (!membersOf(element).matches(FORM_CONTROLS)) {
     return false;
   }
 
-  for (let fieldset = element.closest('fieldset[disabled]'); fieldset; fieldset = fieldset.parentElement?.closest('fieldset[disabled]') ?? null) {
+  for (let fieldset = element.closest('fieldset[disabled]'); fieldset; fieldset = membersOf(fieldset.parentElement)?.closest('fieldset[disabled]') ?? null) {
     if (!fieldset.querySelector(':scope > legend')?.contains(element)) {
       return true;
     }

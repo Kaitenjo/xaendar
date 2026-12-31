@@ -52,6 +52,17 @@ describe('findScroller', () => {
     expect(findScroller(slotted)).toBe(view);
   });
 
+  it('goes through a form with a field named like the parent of a node', () => {
+    const outer = create(document.body, 'auto');
+    const form = outer.appendChild(document.createElement('form'));
+    const inner = create(form);
+    for (const name of ['parentNode', 'assignedSlot']) {
+      Object.defineProperty(form, name, { configurable: true, value: form.appendChild(document.createElement('input')) });
+    }
+
+    expect(findScroller(inner)).toBe(outer);
+  });
+
   it('leaves out an element grown with its content past the window, whose overflow is the one of its overflow-x', () => {
     const outer = create(document.body, 'auto');
     const wrapper = create(outer, 'auto');

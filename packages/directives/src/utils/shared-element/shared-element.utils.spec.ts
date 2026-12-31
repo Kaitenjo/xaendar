@@ -44,6 +44,17 @@ describe('exposeSharedElement', () => {
     document.body.replaceChildren();
   });
 
+  it('exposes a form whatever the names of its fields', () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    for (const name of ['ownerDocument', 'getRootNode']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+
+    exposeSharedElement(form);
+
+    expect(document.adoptedStyleSheets).toHaveLength(1);
+  });
+
   it('adopts in the document one stylesheet naming the elements, kept among the ones of the application', () => {
     const own = new CSSStyleSheet();
     document.adoptedStyleSheets = [own];

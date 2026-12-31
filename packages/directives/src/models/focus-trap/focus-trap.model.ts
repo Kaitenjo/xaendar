@@ -1,4 +1,4 @@
-import { collectTabbables, deepActiveElement, isKeyboardScroller, type FocusableElement } from '@xaendar/internals/dom';
+import { collectTabbables, deepActiveElement, type FocusableElement, isKeyboardScroller, membersOf } from '@xaendar/internals/dom';
 import { focusInitial, takesFocus } from '../../utils/initial-focus/initial-focus.utils';
 
 /**
@@ -98,7 +98,7 @@ export class FocusTrap implements EventListenerObject {
   
       if (active) {
         ACTIVE_TRAPS.push(this);
-        const root = this._container.getRootNode();
+        const root = membersOf(this._container).getRootNode();
         if (root instanceof ShadowRoot) {
           this._root = root;
           root.addEventListener('focusin', this, { capture: true });
@@ -140,7 +140,7 @@ export class FocusTrap implements EventListenerObject {
           // after it is focused: a trap still active would bring the focus back from one outside its container to its
           // first element in between
           for (const target of targets) {
-            if (target.isConnected && takesFocus(target) && target !== document.body) {
+            if (membersOf(target).isConnected && takesFocus(target) && target !== document.body) {
               break;
             }
           }
@@ -201,7 +201,7 @@ export class FocusTrap implements EventListenerObject {
 
       const goOn = () => ahead.concat(tabbables).some(takesFocus);
       // A key of a script goes through no part: the helpers of a test take the element for one stop
-      if (key.isTrusted && active?.matches(OWN_STOPS)) {
+      if (key.isTrusted && active && membersOf(active).matches(OWN_STOPS)) {
         const stop = addStop(active, key.shiftKey, goOn);
         // The browser moves the focus before any timer runs
         setTimeout(() => stop.remove());
@@ -220,14 +220,14 @@ export class FocusTrap implements EventListenerObject {
   private _guardFrames(): void {
     this._removeStops();
     const active = deepActiveElement();
-    if (!this._active || ACTIVE_TRAPS[ACTIVE_TRAPS.length - 1] !== this || !active?.matches(FRAMES)) {
+    if (!this._active || ACTIVE_TRAPS[ACTIVE_TRAPS.length - 1] !== this || !active || !membersOf(active).matches(FRAMES)) {
       return;
     }
 
     const tabbables = collectTabbables(this._container, { including: active });
     if (tabbables.includes(active)) {
       const ends = [tabbables[0], tabbables[tabbables.length - 1]];
-      this._stops = ends.flatMap((end, i) => end.matches(FRAMES) ? addStop(end, i === 0, () => this._goOn(i === 0)) : []);
+      this._stops = ends.flatMap((end, i) => membersOf(end).matches(FRAMES) ? addStop(end, i === 0, () => this._goOn(i === 0)) : []);
     }
   }
 
@@ -281,11 +281,11 @@ export class FocusTrap implements EventListenerObject {
       return;
     }
 
-    if (!this._container.hasAttribute('tabindex')) {
+    if (!membersOf(this._container).hasAttribute('tabindex')) {
       this._container.tabIndex = -1;
     }
 
-    this._container.focus();
+    membersOf(this._container).focus();
   }
 }
 

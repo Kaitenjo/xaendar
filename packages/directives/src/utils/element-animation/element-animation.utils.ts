@@ -1,4 +1,5 @@
 import { splitClasses } from '@xaendar/internals';
+import { membersOf } from '@xaendar/internals/dom';
 import type { ElementAnimation } from '../../types/element-animation.type';
 import type { MotionSource } from '../../types/motion-source.type';
 import { enterClasses, playClasses, prefersReducedMotion } from '../css-animation/css-animation.utils';
@@ -48,10 +49,10 @@ export function enterElement(element: HTMLElement, animation: ElementAnimation, 
 
   const classes = splitClasses(animation) ?? [];
   if (onServer) {
-    element.classList.add(...classes);
+    membersOf(element).classList.add(...classes);
   } else if (reducesMotion(motion)) {
     // The classes the server wrote, if any, go: the animation they run since the page loaded is cut short
-    element.classList.remove(...classes);
+    membersOf(element).classList.remove(...classes);
   } else {
     // Applying again the classes the server wrote restarts nothing: the animation running since the page loaded is waited for
     enterClasses(element, classes);
@@ -70,7 +71,7 @@ export function enterElement(element: HTMLElement, animation: ElementAnimation, 
  * @returns A promise settling once the element can be removed, nothing to remove it at once.
  */
 export function leaveElement(element: HTMLElement, animation: ElementAnimation, motion: MotionSource): Promise<void> | undefined {
-  element.setAttribute('inert', '');
+  membersOf(element).setAttribute('inert', '');
   if (reducesMotion(motion)) {
     return undefined;
   }

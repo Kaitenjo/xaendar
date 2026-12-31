@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
 
 await vi.hoisted(async () => {
@@ -128,6 +128,22 @@ describe('RovingFocus', () => {
     expect(written(second.container)).toEqual([null, '0', '-1']);
     nested.destroy();
     expect(written(second.container)).toEqual([null, null, '5']);
+  });
+
+  it('finds its items in a form with a field named like the parent of an element', () => {
+    const { container, roving } = create('<form><i role="menuitem">a</i></form>');
+    const form = container.querySelector('form')!;
+    // The one of happy-dom walks up through the property of the form
+    const shown = vi.spyOn(Element.prototype, 'checkVisibility').mockReturnValue(true);
+    onTestFinished(() => shown.mockRestore());
+    Object.defineProperty(form, 'parentElement', { configurable: true, value: form.appendChild(document.createElement('input')) });
+    const item = form.appendChild(document.createElement('i'));
+    item.setAttribute('role', 'menuitem');
+
+    roving.sync();
+
+    expect(item.getAttribute('tabindex')).toBe('-1');
+    roving.destroy();
   });
 
   it('starts nothing with a selector that is not valid, and keeps its items when given one later', async () => {

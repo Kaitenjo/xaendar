@@ -1,6 +1,6 @@
 import { _observeRows, _rowsObserver, type _RowsObserver } from '@xaendar/core';
 import { splitClasses } from '@xaendar/internals';
-import { inlineStyleOf } from '@xaendar/internals/dom';
+import { inlineStyleOf, membersOf } from '@xaendar/internals/dom';
 import type { MoveSource } from '../../types/move-source.type';
 import type { MovingRow } from '../../types/moving-row.type';
 import { readAnimationTimes, removeClasses } from '../../utils/css-animation/css-animation.utils';
@@ -73,7 +73,7 @@ export class RowMotion implements _RowsObserver {
    * @returns What animates it, given the element once it is removed ({@link remove}).
    */
   public static add(element: HTMLElement, source: MoveSource): RowMotion {
-    const parentNode = element.parentNode!;
+    const parentNode = membersOf(element).parentNode!;
     const motion = _rowsObserver(parentNode) as RowMotion | undefined ?? new RowMotion(parentNode);
     motion._rows.set(element, { source, left: NaN, top: NaN, running: undefined, run: 0 });
     return motion;
@@ -118,7 +118,7 @@ export class RowMotion implements _RowsObserver {
       this._measured = true;
       const origin = this._box.getBoundingClientRect();
       for (const [element, row] of this._rows) {
-        const rect = element.getBoundingClientRect();
+        const rect = membersOf(element).getBoundingClientRect();
         const rendered = rect.width > 0 || rect.height > 0;
         row.left = rendered ? rect.left - origin.left : NaN;
         row.top = rect.top - origin.top;
@@ -164,7 +164,7 @@ export class RowMotion implements _RowsObserver {
     for (const [element, row] of this._rows) {
       const { running } = row;
       if (isClasses(running)) {
-        element.classList.remove(...running);
+        membersOf(element).classList.remove(...running);
         const style = inlineStyleOf(element);
         interrupted.push([element, style.transition]);
         style.transition = 'none';
@@ -192,7 +192,7 @@ export class RowMotion implements _RowsObserver {
         continue;
       }
 
-      const rect = element.getBoundingClientRect();
+      const rect = membersOf(element).getBoundingClientRect();
       const x = row.left + origin.left - rect.left;
       const y = row.top + origin.top - rect.top;
       row.left = NaN;
@@ -249,7 +249,7 @@ export class RowMotion implements _RowsObserver {
     this._box.getBoundingClientRect();
     for (let i = 0; i < transitions.length; i++) {
       const { element, row } = transitions[i];
-      element.classList.add(...row.running as readonly string[]);
+      membersOf(element).classList.add(...row.running as readonly string[]);
       const style = inlineStyleOf(element);
       [style.transition, style.translate] = own[i];
     }

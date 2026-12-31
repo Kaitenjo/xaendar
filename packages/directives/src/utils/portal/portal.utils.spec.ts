@@ -114,6 +114,31 @@ describe('openPortal', () => {
     expect(moveBefore).toHaveBeenLastCalledWith(element, expect.any(Comment));
   });
 
+  it('takes the element out of a form whatever the names of its fields', () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    const element = form.appendChild(document.createElement('aside'));
+    Object.defineProperty(form, 'insertBefore', { configurable: true, value: document.createElement('input') });
+
+    const { holder, placeholder } = openPortal(element, document.body);
+
+    expect(holder.shadowRoot!.firstChild).toBe(element);
+    expect(placeholder.parentNode).toBe(form);
+  });
+
+  it('moves a form into another one whatever the names of their fields', () => {
+    const element = document.body.appendChild(document.createElement('form'));
+    const target = document.body.appendChild(document.createElement('form'));
+    for (const [form, name] of [[element, 'getRootNode'], [element, 'parentNode'], [target, 'append']] as const) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+
+    const { holder, placeholder } = openPortal(element, target);
+
+    expect(holder.shadowRoot!.firstChild).toBe(element);
+    expect(holder.parentNode).toBe(target);
+    expect(placeholder.parentNode).toBe(document.body);
+  });
+
   it('appends an element that is not in the document', () => {
     const element = document.createElement('aside');
 

@@ -63,6 +63,18 @@ describe('FocusTrap', () => {
     expect(container.contains(document.activeElement)).toBe(false);
   });
 
+  it('keeps the focus in a form whatever the names of its fields', async () => {
+    const form = document.body.appendChild(document.createElement('form'));
+    for (const name of ['hasAttribute', 'focus', 'firstElementChild', 'matches', 'isConnected']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+    const trap = new FocusTrap(form);
+
+    await activate(trap);
+    expect(document.activeElement).toBe(form);
+    trap.update(false, false);
+  });
+
   it('focuses nothing when deactivated before its content rendered', async () => {
     const { opener, trap } = create(BUTTONS);
     opener.focus();

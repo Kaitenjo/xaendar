@@ -84,12 +84,12 @@ const resize = async () => {
  * Lays out a list of numbers, 10 px each but the ones of `heights`, 100 px below the top of the window and 5 px inside its
  * element, which a view of 100 px scrolls: an element around it, the element itself or the page.
  */
-async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'page', measure = false, overscan = 0, gap = 0, options = {} } = {}) {
+async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'page', measure = false, overscan = 0, gap = 0, options = {}, tag = 'ul' } = {}) {
   const heights = new Map<number, number>();
   const items = signal(Array.from({ length: count }, (_, index) => index));
   const window = new VirtualWindow(() => items(), Object.assign({ size: 10, measure, overscan, initial: 3 }, options));
   const view = document.createElement('div');
-  const list = document.createElement('ul');
+  const list = document.createElement(tag);
   const state = { shown: true, scrollTop: 0, height: 100 };
   const scroller = by === 'page' ? document.documentElement : by === 'itself' ? list : view;
   if (by !== 'page') {
@@ -234,6 +234,19 @@ describe('RowsViewport', () => {
     expect(observers[0].targets).toEqual(new Set([list, document.documentElement]));
     await scroll(505);
     expect(shown()).toEqual(range(50, 60));
+  });
+
+  it('follows a list that is a form whatever the names of its fields, and gives it the focus of a row gone', async () => {
+    const { list, scroll, shown } = await setup({ tag: 'form' });
+    for (const name of ['hasAttribute', 'contains', 'firstElementChild', 'focus']) {
+      Object.defineProperty(list, name, { configurable: true, value: document.createElement('input') });
+    }
+
+    (list.children[0] as HTMLElement).focus();
+    await scroll(505);
+
+    expect(shown()).toEqual(range(50, 60));
+    expect(document.activeElement).toBe(list);
   });
 
   it('keeps the rows it has while the list is not laid out', async () => {
