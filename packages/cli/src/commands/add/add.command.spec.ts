@@ -81,6 +81,18 @@ describe('addCommand()', () => {
     expect(log.mock.calls.flat().filter(line => line.includes('xd build'))).toEqual(['●  xd build now builds the application, then its libraries: xd build --app builds the application alone, xd build ui the library.']);
   });
 
+  it('tells what to add to the configuration of Storybook, in a project with it', () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const storybookLines = () => log.mock.calls.flat().filter(line => line.includes('.storybook'));
+
+    addCommand().parse(['library', '@acme/ui'], { from: 'user' });
+    expect(storybookLines()).toEqual([]);
+
+    mkdirSync(join(workspace, '.storybook'));
+    addCommand().parse(['library', '@acme/forms'], { from: 'user' });
+    expect(storybookLines()).toEqual(["●  Add '../libraries/forms/src/**/*.stories.ts' to the stories of .storybook/main.ts: Storybook shows the stories of the library only then."]);
+  });
+
   it('adds a library named like a member every object inherits, which the workspace does not have', () => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
     writeFileSync(join(workspace, 'xaendar.json'), JSON.stringify({ name: 'ws', libs: {} }));

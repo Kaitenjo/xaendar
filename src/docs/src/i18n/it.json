@@ -6631,7 +6631,7 @@
         "publishing": {
           "title": "Pubblicare il catalogo",
           "p1": "<code>npm run build-storybook</code> scrive un sito statico in <code>storybook-static</code>, che qualsiasi server può servire.",
-          "p2": "In un workspace, <code>.storybook/main.ts</code> elenca le storie delle librerie presenti quando il comando è stato eseguito: aggiungi la cartella di quelle che arrivano dopo."
+          "p2": "In un workspace, <code>.storybook/main.ts</code> elenca le storie delle librerie presenti quando il comando è stato eseguito: per ogni nuova libreria <code>xd add library</code> stampa poi la riga da aggiungervi."
         }
       },
       "eslint": {
