@@ -1589,6 +1589,11 @@ export const ERRORS: readonly ErrorEntry[] = [
     page: 'tools/ssr/overview'
   },
   {
+    phase: 'Build',
+    message: 'The server answers the pages below /, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none: write <base href="/shop/" /> first in the <head> of index.html, and give renderPage() and renderToStream() the same base',
+    page: 'tools/ssr/deployment'
+  },
+  {
     phase: 'CLI',
     message: '✖  Every route answers 404, rendered below /shop/: give the options of renderPage() in src/entry-server that base, or list routes of the application.',
     page: 'tools/ssr/overview'

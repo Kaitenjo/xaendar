@@ -1,9 +1,10 @@
 {
   "type": "breaking",
   "packages": [
+    "build-tools",
     "cli",
     "common"
   ],
-  "en": "An application rendered on the server works below a folder (`/shop/`): `xd prerender` renders its routes below the `<base href>` of `index.html`, and the server answers the pages and the files below it, so a proxy in front of it must pass the path whole. The `render(url)` of `src/entry-server.ts` gets that path from `xd prerender` too (`/shop/about`), as from `xd start`: with a `<base href>` other than `/`, give it to `renderPage()` and `renderToStream()` (`base: '/shop/'`).",
-  "it": "Un'applicazione renderizzata sul server funziona sotto una cartella (`/shop/`): `xd prerender` renderizza le sue route sotto il `<base href>` di `index.html`, e il server risponde alle pagine e ai file al suo interno, quindi un proxy che gli sta davanti deve passargli il path intero. Anche da `xd prerender` la `render(url)` di `src/entry-server.ts` riceve quel path (`/shop/about`), come da `xd start`: con un `<base href>` diverso da `/`, passalo a `renderPage()` e `renderToStream()` (`base: '/shop/'`)."
+  "en": "An application rendered on the server works below a folder (`/shop/`): `xd prerender` renders its routes below the `<base href>` of `index.html`, and the server answers the pages and the files below it, so a proxy in front of it must pass the path whole. The `render(url)` of `src/entry-server.ts` gets that path from `xd prerender` too (`/shop/about`), as from `xd start`: with a `<base href>` other than `/`, give it to `renderPage()` and `renderToStream()` (`base: '/shop/'`). `xd build` and `xd start` warn when the `<base href>` and the `base` of Vite differ, with the line to write.",
+  "it": "Un'applicazione renderizzata sul server funziona sotto una cartella (`/shop/`): `xd prerender` renderizza le sue route sotto il `<base href>` di `index.html`, e il server risponde alle pagine e ai file al suo interno, quindi un proxy che gli sta davanti deve passargli il path intero. Anche da `xd prerender` la `render(url)` di `src/entry-server.ts` riceve quel path (`/shop/about`), come da `xd start`: con un `<base href>` diverso da `/`, passalo a `renderPage()` e `renderToStream()` (`base: '/shop/'`). `xd build` e `xd start` avvisano quando il `<base href>` e il `base` di Vite sono diversi, con la riga da scrivere."
 }

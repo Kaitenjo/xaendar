@@ -3,6 +3,7 @@ import type { IndexHtmlTransformContext, IndexHtmlTransformHook } from 'vite';
 import { DEVTOOLS_MODULE_PATH } from '../../costants/devtools-module';
 import type { XaendarPluginState } from '../../types/xaendar-plugin-state.type';
 import { findPathLocale } from '../../utils/i18n-runtime/i18n-runtime.utils';
+import { describeBaseMismatch } from '../../utils/page-base/page-base.utils';
 import { createStartPreloads } from '../../utils/start-modules/start-modules.utils';
 import { writeLocaleHtml } from '../../utils/locale-html/locale-html.utils';
 
@@ -21,13 +22,26 @@ import { writeLocaleHtml } from '../../utils/locale-html/locale-html.utils';
  * do, the dev server writes the locale of the path asked for, with its base, and the build leaves the page to the
  * `generateBundle` hook, which writes one per locale.
  *
+ * With the rendering on the server, it warns once of a page whose `<base href>` is not the `base` of Vite (see
+ * `describeBaseMismatch`), in the build and in the dev server, which serves both and would tell nothing; never when the URLs
+ * tell the locale, whose bases the build writes.
+ *
  * @param state - The shared plugin state, whose `localeHtml` or `i18nRuntime` the `config` hook set from the option, and
  *   whose `startModules` the `buildEnd` hook set.
  * @returns The `transformIndexHtml` hook handler.
  */
-export function createTransformIndexHtmlHook(state: Pick<XaendarPluginState, 'localeHtml' | 'i18nRuntime' | 'devtools' | 'startModules'>): IndexHtmlTransformHook {
-  return function transformIndexHtml(html, context) {
+export function createTransformIndexHtmlHook(state: Pick<XaendarPluginState, 'localeHtml' | 'i18nRuntime' | 'devtools' | 'startModules' | 'ssr' | 'base'>): IndexHtmlTransformHook {
+  let checked = false;
+  return function transformIndexHtml(this, html, context) {
     const page = writePageLocale(state, html, context);
+    if (state.ssr && !checked && !state.i18nRuntime?.bases && context.path === '/index.html') {
+      checked = true;
+      const mismatch = describeBaseMismatch(page, state.base!);
+      if (mismatch) {
+        this.warn(mismatch);
+      }
+    }
+
     if (!context.server) {
       const { bundle, chunk } = context;
       const modules = chunk?.facadeModuleId ? state.startModules?.get(chunk.facadeModuleId) : undefined;

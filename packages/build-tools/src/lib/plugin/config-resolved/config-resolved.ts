@@ -10,7 +10,7 @@ import { refreshResolvers } from '../../utils/path-resolvers/path-resolvers.util
 const toldUnlisted = new Set<string>();
 
 /**
- * Vite plugin `configResolved` hook: records whether the plugin runs in a build, the root of Vite, whether the compiled
+ * Vite plugin `configResolved` hook: records whether the plugin runs in a build, the root and the base of Vite, whether the compiled
  * styles must be minified, which is the case in a production build whose CSS minification is not disabled, whether the
  * pages of a build preload their modules, and whether the components of the specs register the render of the server too:
  * under Vitest, which serves the modules of the specs (a library built by a spec is a build, compiled as any other).
@@ -35,6 +35,7 @@ export function createConfigResolvedHook(state: XaendarPluginState): NonNullable
     refreshResolvers(config);
     state.isBuild = config.command === 'build';
     state.root = config.root;
+    state.base = config.base;
     state.minifyStyles = state.isBuild && config.build.cssMinify !== false;
     state.modulePreload = state.isBuild && !state.library && config.build.modulePreload !== false;
     state.specServerRender = !state.isBuild && !!process.env.VITEST;

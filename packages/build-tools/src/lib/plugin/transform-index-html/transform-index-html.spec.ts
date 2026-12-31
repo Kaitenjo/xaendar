@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createTransformIndexHtmlHook } from './transform-index-html';
 
 /**
@@ -39,6 +39,24 @@ describe('createTransformIndexHtmlHook()', () => {
     expect(run({ startModules }, html, { bundle, chunk })).toEqual({ html, tags: [{ tag: 'link', attrs: { rel: 'modulepreload', crossorigin: true, href: '/app/assets/bootstrap-x.js' }, injectTo: 'head' }] });
     expect(run({ startModules }, html, { bundle, chunk: { ...chunk, facadeModuleId: '/src/other.html' } })).toBe(html);
     expect(run({ startModules }, html)).toBe(html);
+  });
+
+  it('warns once of a page rendered on the server whose <base href> is not the base of Vite, unless the URLs tell the locale', () => {
+    const warn = vi.fn();
+    const transform = (state: Parameters<typeof createTransformIndexHtmlHook>[0], ...paths: string[]): void => {
+      const hook = createTransformIndexHtmlHook({ ssr: { entry: 'src/entry-server' }, base: '/shop/', ...state });
+      paths.forEach(path => hook.call({ warn } as never, '<html><head></head></html>', { path, filename: path } as never));
+    };
+
+    transform({ localeHtml: { lang: 'it', dir: 'ltr', base: '/shop/' } }, '/index.html');
+    transform({ i18nRuntime: { sourceLocale: 'en', bases: { en: '/shop/en/' } } as unknown as Parameters<typeof createTransformIndexHtmlHook>[0]['i18nRuntime'] }, '/index.html');
+    transform({ ssr: undefined }, '/index.html');
+    transform({}, '/other.html');
+    expect(warn).not.toHaveBeenCalled();
+
+    transform({}, '/index.html', '/index.html');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('write <base href="/shop/" /> first in the <head> of index.html'));
   });
 
   it('starts the devtools in the pages of the dev server, before the application, with their option', () => {

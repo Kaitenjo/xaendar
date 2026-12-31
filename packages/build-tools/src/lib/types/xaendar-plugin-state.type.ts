@@ -58,6 +58,10 @@ export type XaendarPluginState = {
    */
   root: string;
   /**
+   * The `base` of Vite, set once the Vite config is resolved.
+   */
+  base?: string;
+  /**
    * Whether the compiled styles must be minified, set once the Vite config is resolved.
    */
   minifyStyles: boolean;

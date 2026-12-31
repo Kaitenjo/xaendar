@@ -901,6 +901,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** Another program, often another xd start or xd preview, listens on the port of xd preview --port, or on the one of a vite.config.ts with strictPort.
 - **Fix:** Stop that program, or give another port. Without strictPort xd start takes the next free one.
 
+### `The server answers the pages below /, the <base href> of index.html, while they load their files below /shop/, the base of Vite, where it finds none: write <base href="/shop/" /> first in the <head> of index.html, and give renderPage() and renderToStream() the same base`
+
+- **Cause:** A warning, not an error, of a project with `ssr`: the `base` of `vite.config.ts` and the `<base href>` of `index.html` are two paths. The build works, but the server answers a 404 to the scripts and the stylesheets of its pages, and no page of `xd prerender` below the folder.
+- **Fix:** Write the same path in both, and in the `base` of `renderPage()` and `renderToStream()`. Files served by another server below a path of their own can keep it: the warning then has nothing to correct.
+
 ### `The TypeScript configuration of the project cannot be read:`
 
 - **Cause:** The `tsconfig.json` of the project or of a library, a file it extends or one of its `references` is missing or not valid: the lines after the message give the file, its line and what TypeScript says (`TS6053: File '<path>/tsconfig.app.json' not found`). The files of the project and its options would be the default ones, and `xd extract-i18n` would write an empty catalog: `xd build`, `xd prerender` and `xd extract-i18n` stop before writing anything. `xd start`, `xd test` and the editor tell it once and go on with what TypeScript understood.
