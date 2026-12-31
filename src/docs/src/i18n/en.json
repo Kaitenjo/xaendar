@@ -5857,7 +5857,7 @@
         },
         "xdAddPwa": {
           "title": "xd add pwa",
-          "p1": "The command makes the project installable and usable offline: it writes the web app manifest, <code>src/pwa.ts</code>, which registers the service worker and tells when a new version is ready, and <code>\"pwa\": true</code> in <code>xaendar.json</code>, then installs <code>@xaendar/pwa</code>. The files that exist are left as they are. See <a href=\"/en/tools/pwa\">Offline and installable</a>."
+          "p1": "The command makes the project installable and usable offline: it writes the web app manifest, <code>src/pwa.ts</code>, which registers the service worker and tells when a new version is ready, and <code>\"pwa\": true</code> in <code>xaendar.json</code>, then installs <code>@xaendar/pwa</code>, and <code>@xaendar/reactivity</code> if the project lacks it. The files that exist are left as they are. See <a href=\"/en/tools/pwa\">Offline and installable</a>."
         },
         "xdAddStorybook": {
           "title": "xd add storybook",

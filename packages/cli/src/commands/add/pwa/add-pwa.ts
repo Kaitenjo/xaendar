@@ -16,7 +16,7 @@ const OFFLINE_PAGE = 'offline.html';
 /**
  * Makes the project holding the working directory installable and usable offline: the `pwa` of its `xaendar.json`, its web app
  * manifest, the page shown offline when it renders on the server, `src/pwa.ts`, which registers the service worker, imported by
- * `src/bootstrap.ts`, and the package `@xaendar/pwa`, installed. A file which exists is left as it is.
+ * `src/bootstrap.ts`, and the packages that module imports, `@xaendar/pwa` and `@xaendar/reactivity`, installed. A file which exists is left as it is.
  *
  * Exits the process with code `1`, writing nothing, when no `xaendar.json` holds the working directory or it has a `pwa` already.
  *
@@ -53,7 +53,7 @@ export async function addPwa(): Promise<void> {
 
   create(resolve(root, 'pwa.ts'), pwaTs());
   const imported = await importPwa(resolve(root, 'bootstrap.ts'), write);
-  const installed = await addPackages(project.dir, writer, { dependencies: pinPackages(['@xaendar/pwa']) });
+  const installed = await addPackages(project.dir, writer, { dependencies: pinPackages(['@xaendar/pwa', '@xaendar/reactivity']) });
   console.log(`${installed ? '✔  Service worker and web app manifest added' : '●  Files written'}:\n${written.map(path => `   ${path}`).join('\n')}`);
   if (!imported) {
     console.log("●  Import './pwa' from the module starting the application, once loadSignals() ran: it registers the service worker.");

@@ -54,13 +54,13 @@ afterEach(() => {
 });
 
 describe('xd add pwa', () => {
-  it('writes the manifest, the module registering the worker and its import, and installs the package', async () => {
+  it('writes the manifest, the module registering the worker and its import, and installs the packages it imports', async () => {
     await add();
     expect(JSON.parse(read('xaendar.json'))).toEqual({ name: 'shop', pwa: true });
     expect(JSON.parse(read('public/manifest.webmanifest'))).toMatchObject({ name: 'shop', start_url: '.', display: 'standalone' });
     expect(read('src/pwa.ts')).toContain('export const updates = registerServiceWorker();');
     expect(read('src/bootstrap.ts')).toBe("import './shop/shop.xd.component';\nimport './pwa';");
-    expect(Object.entries(JSON.parse(read('package.json')).dependencies)).toEqual([['@xaendar/core', '1.2.3'], ['@xaendar/pwa', '1.2.3'], ['zod', '^4.0.0']]);
+    expect(Object.entries(JSON.parse(read('package.json')).dependencies)).toEqual([['@xaendar/core', '1.2.3'], ['@xaendar/pwa', '1.2.3'], ['@xaendar/reactivity', '1.2.3'], ['zod', '^4.0.0']]);
     expect(installPackages).toHaveBeenCalledWith('npm', dir);
     expect(existsSync(join(dir, 'public/offline.html'))).toBe(false);
     // The packages the project has, asked for with a range, would change without the one added
@@ -108,12 +108,12 @@ describe('xd add pwa', () => {
   it('leaves what the project has', async () => {
     write({
       'public/manifest.webmanifest': '{}', 'src/pwa.ts': 'export {};', 'src/bootstrap.ts': "import './pwa';\nimport './shop/shop.xd.component';",
-      'package.json': '{ "devDependencies": { "@xaendar/pwa": "^1.0.0" } }'
+      'package.json': '{ "dependencies": { "@xaendar/reactivity": "^1.0.0" }, "devDependencies": { "@xaendar/pwa": "^1.0.0" } }'
     });
     await add();
     expect([read('public/manifest.webmanifest'), read('src/pwa.ts')]).toEqual(['{}', 'export {};']);
     expect(read('src/bootstrap.ts').match(/pwa/g)).toHaveLength(1);
-    expect(read('package.json')).toBe('{ "devDependencies": { "@xaendar/pwa": "^1.0.0" } }');
+    expect(read('package.json')).toBe('{ "dependencies": { "@xaendar/reactivity": "^1.0.0" }, "devDependencies": { "@xaendar/pwa": "^1.0.0" } }');
     expect(installPackages).not.toHaveBeenCalled();
     expect(log[0]).toBe('✔  Service worker and web app manifest added:\n   xaendar.json');
   });
@@ -124,11 +124,11 @@ describe('xd add pwa', () => {
     vi.mocked(installPackages).mockResolvedValue(false);
     await add();
     expect(JSON.parse(read('src/public/manifest.webmanifest')).name).toBe('app');
-    expect(log).toContain('✖  npm install failed: run it again to install @xaendar/pwa.');
+    expect(log).toContain('✖  npm install failed: run it again to install @xaendar/pwa, @xaendar/reactivity.');
     expect(log.some(line => line.startsWith('●  Files written:\n   xaendar.json'))).toBe(true);
     expect(process.exitCode).toBe(1);
     expect(log.some(line => line.includes("Import './pwa' from the module starting the application"))).toBe(true);
-    expect(JSON.parse(read('package.json')).dependencies).toEqual({ '@xaendar/pwa': '1.2.3' });
+    expect(JSON.parse(read('package.json')).dependencies).toEqual({ '@xaendar/pwa': '1.2.3', '@xaendar/reactivity': '1.2.3' });
   });
 
   it('writes nothing out of a project, nor in one having it already', async () => {
