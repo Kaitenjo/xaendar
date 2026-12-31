@@ -383,6 +383,46 @@ describe('FormFieldDirective', () => {
     expect(internals.setValidity).toHaveBeenLastCalledWith({ tooLong: true }, 'Too long.', undefined);
   });
 
+  it('runs the validators once for each event of the user, on a native field and on a component', async () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const validator = vi.fn(() => undefined);
+    const control = apply(input, [validator]);
+    await flush();
+    validator.mockClear();
+    input.value = 'a';
+    dispatch(control, 'input');
+    expect(validator.mock.calls).toEqual([['a']]);
+    await flush();
+    dispatch(control, 'change');
+    await flush();
+    expect(validator.mock.calls).toEqual([['a'], ['a']]);
+
+    const own = vi.fn(() => undefined);
+    const selector = `x-validated-once-${counter++}`;
+
+    @WebComponent({ selector, hostDirectives: [FormAssociatedDirective], templateUrl: './x.html' })
+    class Component extends CustomElement {
+      public readonly value = signal('');
+
+      public onInit(): void {
+        const form = this.hostDirectives.get(FormAssociatedDirective)!;
+        form.setValue(this.value);
+        form.setValidators([own]);
+      }
+    }
+    _defineRender(Component, () => _scope(null, { size: 5, nodes: 5 } as never));
+    const element = document.body.appendChild(document.createElement(selector) as Component);
+    const component = apply(element, [validator]);
+    await flush();
+    validator.mockClear();
+    own.mockClear();
+    element.value.set('b');
+    element.dispatchEvent(new Event('input'));
+    dispatch(component, 'input');
+    await flush();
+    expect([own.mock.calls, validator.mock.calls]).toEqual([[['b']], [['b']]]);
+  });
+
   it('validates every radio of a group before the listeners of the form, also when the code chooses one', async () => {
     const form = document.body.appendChild(document.createElement('form'));
     form.innerHTML = '<input type="radio" name="size" value="s"><input type="radio" name="size" value="m">';

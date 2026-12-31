@@ -1,6 +1,6 @@
 import { CustomDirective, CustomElement, Directive, HostListener, Property, type InputSignal } from '@xaendar/core';
 import type { ReadonlySignal } from '@xaendar/reactivity';
-import { signal, untracked } from '@xaendar/reactivity';
+import { computed, signal, untracked } from '@xaendar/reactivity';
 import { NativeFieldTarget } from '../../models/native-field-target/native-field-target.model';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
@@ -110,6 +110,22 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
    */
   private readonly _errors = signal<readonly FormError[]>(NO_FORM_ERRORS);
   /**
+   * The errors of the field for its value now: its own ones, none while the browser does not validate it, then the ones
+   * of the validators.
+   *
+   * N.B. Deliberate: a computed signal, so that a change runs the validators once: they run at once in the listener of
+   * the event (see `_edit`), and the effect, which comes later in a microtask, finds their errors here. Do not call them
+   * from `_validate`.
+   */
+  private readonly _found = computed(() => {
+    const target = this._target;
+    const validated = target.willValidate();
+    const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
+    const validators = this.validators();
+    const custom = validated && validators.length ? findFormErrors(validators, target.value()) : NO_FORM_ERRORS;
+    return { custom, errors: joinFormErrors(own, custom) };
+  });
+  /**
    * The field the directive works on, a native one or a component (see `FormFieldTarget`), set by `onInit`, before the
    * listeners are bound and the reset can come.
    *
@@ -212,8 +228,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
   }
 
   /**
-   * Marks the field dirty once the user changed its value, then validates it: its own errors, then the ones of the
-   * validators for its value, which it shows the browser with its own ones. A field the browser does not validate,
+   * Marks the field dirty once the user changed its value, then validates it: gives its errors (see `_found`), and shows
+   * the browser the ones of the validators with its own ones. A field the browser does not validate,
    * disabled by its own attribute or by a `<fieldset>`, or read-only, has none, as its `validationMessage` and the errors
    * of Angular's disabled control: it blocks no submission.
    */
@@ -223,12 +239,8 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
       this._setDirty(true);
     }
 
-    const validated = target.willValidate();
-    const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
-    const validators = this.validators();
-    const found = validated && validators.length ? findFormErrors(validators, target.value()) : NO_FORM_ERRORS;
-    target.setCustomErrors(found);
-    const errors = joinFormErrors(own, found);
+    const { custom, errors } = this._found();
+    target.setCustomErrors(custom);
     this._errors.set(errors);
     this._valid.set(errors.length === 0);
   }

@@ -1,6 +1,6 @@
 import { CustomDirective, Directive } from '@xaendar/core';
 import type { ReadonlySignal } from '@xaendar/reactivity';
-import { signal, untracked } from '@xaendar/reactivity';
+import { computed, signal, untracked } from '@xaendar/reactivity';
 import { ComponentFieldTarget } from '../../models/component-field-target/component-field-target.model';
 import type { FormError } from '../../types/form-error.type';
 import type { FormFieldTarget } from '../../types/form-field-target.type';
@@ -74,6 +74,13 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * The validators of the component.
    */
   private readonly _validators = signal<readonly FormValidator[]>(NO_FORM_VALIDATORS);
+  /**
+   * The errors the validators of the component find in its value now.
+   *
+   * N.B. Deliberate: a computed signal, so that a change runs the validators once: `update` asks for their errors at the
+   * event, `FormFieldDirective` calling it too, and the effect later, in a microtask. Do not call them from `_update`.
+   */
+  private readonly _found = computed(() => findFormErrors(this._validators(), this._source()?.()));
   /**
    * The errors the code using the component gives it, after its own ones (see `setCustomErrors`).
    *
@@ -168,9 +175,8 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
    * the form, the own errors and the custom ones together. The value is written first, so that the form never holds the
    * previous value with the validity of the new one. Disposed with the element.
    *
-   * N.B. Deliberate: one effect for the value and the validity, instead of one for each, saving its computed signal and
-   * its watcher; it reads no signal after writing it (`errors` is passed on, not read back), which a computed signal
-   * cannot do. Do not split it, nor read `_errors` in it.
+   * N.B. Deliberate: one effect for the value and the validity, instead of one for each, saving its watcher; it
+   * reads no signal after writing it (`errors` is passed on, not read back), which a computed signal cannot do. Do not split it, nor read `_errors` in it.
    */
   public afterRender(): void {
     this._followReadonly();
@@ -343,7 +349,7 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
     const source = this._source();
     const value = source?.();
     this._writeValue(source, value);
-    const errors = this.willValidate() ? findFormErrors(this._validators(), value) : NO_FORM_ERRORS;
+    const errors = this.willValidate() ? this._found() : NO_FORM_ERRORS;
     this._errors.set(errors);
     this._writeValidity(errors, this._findAnchor());
   }
