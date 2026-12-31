@@ -736,7 +736,7 @@ function findTakenPath(folder: string, file: string): string | undefined {
     return file;
   }
 
-  for (let dir = dirname(file); dir !== folder; dir = dirname(dir)) {
+  for (let dir = dirname(file); dir.length > folder.length; dir = dirname(dir)) {
     if (statSync(dir, { throwIfNoEntry: false })?.isFile()) {
       return dir;
     }
