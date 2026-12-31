@@ -21,4 +21,4 @@ Arguments: `$ARGUMENTS` (the project folder, the one containing `vite.config.ts`
 
 3. **Report**: give the number of template errors, stylesheet errors and type errors, grouped by file, with `file:line`, plus what you fixed. If the build is clean, say so in one line. To run the specs too, use `/xaendar:test`.
 
-The build writes `dist/`; it changes nothing else. In a workspace (`libs` in `xaendar.json`), `xd build` builds and checks the application, then every library into `dist/<folder>`: run `npx --no xd build --app` to check the application only (its build empties `dist`, the libraries in it included), `npx --no xd build <library>` to check one library.
+The build writes `dist/`; it changes nothing else. In a workspace (`libs` in `xaendar.json`), `xd build` builds and checks the application, then every library into `dist/<folder>`: run `npx --no xd build --app` to check the application only (its build empties `dist` but for the libraries in it), `npx --no xd build <library>` to check one library.

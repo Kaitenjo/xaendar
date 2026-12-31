@@ -247,3 +247,15 @@ export function addLibraryExport(entry: string, componentFile: string): void {
 export function toJson(value: unknown, text: string): string {
   return `${JSON.stringify(value, null, 2)}${text.endsWith('\n') ? '\n' : ''}`;
 }
+
+/**
+ * Resolves the folder of the package of a library: the `outDir` of its entry, `dist/<folder>` by default.
+ *
+ * @param dir - The folder of the workspace.
+ * @param root - The folder of the library.
+ * @param outDir - The `outDir` of its entry in `libs`, if any.
+ * @returns The folder, absolute.
+ */
+export function resolveLibraryFolder(dir: string, root: string, outDir: string | undefined): string {
+  return resolve(dir, outDir ?? `dist/${basename(resolve(dir, root))}`);
+}

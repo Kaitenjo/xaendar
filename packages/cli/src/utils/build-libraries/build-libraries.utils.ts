@@ -2,7 +2,7 @@ import { buildLibrary } from '@xaendar/build-tools';
 import { designTokens } from '@xaendar/design-tokens';
 import { listTokenFiles } from '@xaendar/language-core';
 import { readFileSync } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { readCliVersion } from '../../commands/new/structure/structure';
 import type { LibraryOrder } from '../../types/library-order.type';
 import type { ResolvedLibrary } from '../../types/resolved-library.type';
@@ -12,7 +12,7 @@ import { resolveBuildConfig } from '../build-config/build-config.utils';
 import { createCachePlugin } from '../cache-plugin/cache-plugin.utils';
 import { assertLibraryTokens } from '../design-tokens/design-tokens.utils';
 import { isInside } from '../directory/directory.utils';
-import { findProjectLibrary } from '../library/library.utils';
+import { findProjectLibrary, resolveLibraryFolder } from '../library/library.utils';
 import { assertNoLibraryStyles, resolveSsrPaths } from '../xaendar-config/xaendar-config.utils';
 
 /**
@@ -49,7 +49,7 @@ export async function buildLibraries(project: XaendarProject, name?: string): Pr
     const { root } = order.libraries.get(libraryName)!;
     assertNoLibraryStyles(libraryName, libs[libraryName]);
     const { outDir, ssr, customElements, strictEvents = project.config.strictEvents, entry, entries, wrappers, tokens } = libs[libraryName];
-    const libraryOutDir = resolveOutDir(project, root, outDir);
+    const libraryOutDir = resolveLibraryFolder(project.dir, root, outDir);
     const options = { name: libraryName, root, entry, entries, outDir: libraryOutDir, ssr: ssr === true, customElements, compilerExtensions: project.config.compilerExtensions, strictEvents, wrappers, tokens, plugins: [createBabelPlugin(), createCachePlugin(project.dir), ...(known.length ? [designTokens({ tokens: known, dir: project.dir })] : [])], xaendarVersion: version };
     await buildLibrary(dependencies.length ? Object.assign(options, { dependencies: toBuildDependencies(dependencies, outDirs) }) : options);
     outDirs.set(libraryName, libraryOutDir);
@@ -60,7 +60,8 @@ export async function buildLibraries(project: XaendarProject, name?: string): Pr
 /**
  * Checks that no library is built into the folder of another one or of the application, nor into one holding it: the build of a
  * library empties its folder first, which would remove the other build. Every library is checked, whichever is built. A
- * library built inside the folder of the application (`dist/ui`) is fine: the application is built first.
+ * library built inside the folder of the application (`dist/ui`) is fine: the build of the application leaves it there
+ * (see `createLibraryFoldersPlugin`).
  *
  * Exits the process with code `1` on the first two that are not apart.
  *
@@ -74,7 +75,7 @@ export async function assertOutDirsApart(project: XaendarProject, app: boolean):
   const builds = new Array<[owner: string, folder: string]>();
   for (let i = 0; i < names.length; i++) {
     const { root, outDir } = libs![names[i]];
-    builds.push([names[i], resolveOutDir(project, root, outDir)]);
+    builds.push([names[i], resolveLibraryFolder(project.dir, root, outDir)]);
   }
 
   if (app) {
@@ -94,18 +95,6 @@ export async function assertOutDirsApart(project: XaendarProject, app: boolean):
       process.exit(1);
     }
   }
-}
-
-/**
- * Resolves the folder of the package of a library: the `outDir` of its entry, `dist/<folder>` by default.
- *
- * @param project - The workspace.
- * @param root - The folder of the library.
- * @param outDir - The `outDir` of its entry in `libs`, if any.
- * @returns The folder, absolute.
- */
-function resolveOutDir(project: XaendarProject, root: string, outDir: string | undefined): string {
-  return resolve(project.dir, outDir ?? `dist/${basename(resolve(project.dir, root))}`);
 }
 
 /**

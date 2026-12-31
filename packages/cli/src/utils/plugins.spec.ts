@@ -38,6 +38,12 @@ describe('createPlugins()', () => {
     expect(xaendarPlugin).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the packages of the libraries of a workspace when the application is built', () => {
+    writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'ws', libs: { '@acme/ui': { root: 'libraries/ui' } } }));
+
+    expect(createPlugins().flat(2).map(plugin => (plugin as { name: string }).name)).toContain('xaendar:library-folders');
+  });
+
   it('adds the plugin of the service worker to a project having one', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ pwa: true }));
 

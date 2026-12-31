@@ -49,8 +49,8 @@ export function buildCommand(): Command {
  * `i18n` section in its `xaendar.json`, once for each language (see {@link buildLocales}), then the libraries of a
  * workspace. The first that fails ends the command.
  *
- * N.B. Deliberate: the application comes first, since its build empties its folder, `dist`, which holds the ones of the
- * libraries by default (`dist/<folder>`).
+ * The build of the application leaves the packages of the libraries its folder holds, `dist/<folder>` by default (see
+ * `createLibraryFoldersPlugin`): the two are built in any order, alone or together.
  *
  * Exits the process with code `1`, building nothing, outside of a project, when a library is named with `--app`, the
  * libraries are asked for outside of a workspace, a language without the application, or two builds would write into the

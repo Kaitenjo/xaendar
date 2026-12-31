@@ -6,6 +6,8 @@ import { createBabelPlugin } from './babel-plugin/babel-plugin.utils';
 import { createCachePlugin } from './cache-plugin/cache-plugin.utils';
 import { createTokenPlugins } from './design-tokens/design-tokens.utils';
 import { readLocaleOptions } from './i18n-build/i18n-build.utils';
+import { createLibraryFoldersPlugin } from './library-folders-plugin/library-folders-plugin.utils';
+import { resolveLibraryFolder } from './library/library.utils';
 import { createPwaPlugins } from './pwa/pwa.utils';
 import { createTsconfigPathsPlugin } from './tsconfig-paths-plugin/tsconfig-paths-plugin.utils';
 import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xaendar-config/xaendar-config.utils';
@@ -14,8 +16,8 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  * Creates the bundler plugins used by the CLI: Babel (to transpile decorators) followed by the Xaendar compiler
  * plugin, configured from the `xaendar.json` of the project in the working directory, the ones of the
  * design tokens (see `createTokenPlugins`) and of the service worker (see `createPwaPlugins`), the plugin following the `paths` of
- * `tsconfig.json` (see `createTsconfigPathsPlugin`), and the one putting the cache of Vite into the `node_modules` of the project (see
- * `createCachePlugin`).
+ * `tsconfig.json` (see `createTsconfigPathsPlugin`), the one putting the cache of Vite into the `node_modules` of the project (see
+ * `createCachePlugin`) and, in a workspace, the one keeping the packages of its libraries (see `createLibraryFoldersPlugin`).
  *
  * @param staticReport - Whether the build tells what keeps each interactive component in the bundle of the browser.
  * @param i18n - The locale to compile in, with its catalog (the `i18n` option of the plugin), for a project with `i18n` in its
@@ -25,13 +27,15 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  */
 export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean): PluginOption[] {
   const config = readXaendarConfig();
+  const libraries = Object.values(config?.libs ?? {}).map(({ root, outDir }) => resolveLibraryFolder(process.cwd(), root, outDir));
   return [
     createBabelPlugin(),
     xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
     ...createTokenPlugins(config),
-    ...createPwaPlugins(config),
+    ...createPwaPlugins(config, libraries),
     createTsconfigPathsPlugin(),
-    createCachePlugin()
+    createCachePlugin(),
+    ...(libraries.length ? [createLibraryFoldersPlugin(libraries)] : [])
   ];
 }
 
