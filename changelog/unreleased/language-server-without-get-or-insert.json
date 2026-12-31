@@ -1,9 +1,0 @@
-{
-  "type": "fix",
-  "packages": [
-    "vscode-client",
-    "claude-plugin"
-  ],
-  "en": "The language server runs on the versions of Node before 26 too, the one inside VS Code included: opening a template failed there with `getOrInsertComputed is not a function`.",
-  "it": "Il language server funziona anche sulle versioni di Node precedenti alla 26, compresa quella dentro VS Code: aprire un template lì falliva con `getOrInsertComputed is not a function`."
-}

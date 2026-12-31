@@ -4,6 +4,6 @@
     "vscode-client",
     "claude-plugin"
   ],
-  "en": "The VS Code extension shows the problems of the templates, completes and formats them in a project opened in WSL, through SSH, in a container or in Codespaces too, and in every VS Code from 1.91, instead of only on the computer itself from VS Code 1.123. The Claude plugin checks the templates on Node 22 and 24 too.",
-  "it": "L'estensione di VS Code mostra i problemi dei template, li completa e li formatta anche in un progetto aperto in WSL, via SSH, in un container o in Codespaces, e in ogni VS Code dalla 1.91, invece che solo sul computer stesso da VS Code 1.123. Il plugin di Claude controlla i template anche su Node 22 e 24."
+  "en": "The VS Code extension shows the problems of the templates, completes and formats them in a project opened in WSL, through SSH, in a container or in Codespaces too, and in every VS Code from 1.91, instead of only on the computer itself from VS Code 1.123. The Claude plugin checks the templates on Node 22 and 24 too. Opening a template failed there with `getOrInsertComputed is not a function`.",
+  "it": "L'estensione di VS Code mostra i problemi dei template, li completa e li formatta anche in un progetto aperto in WSL, via SSH, in un container o in Codespaces, e in ogni VS Code dalla 1.91, invece che solo sul computer stesso da VS Code 1.123. Il plugin di Claude controlla i template anche su Node 22 e 24. Aprire un template lì falliva con `getOrInsertComputed is not a function`."
 }
