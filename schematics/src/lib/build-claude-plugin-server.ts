@@ -16,14 +16,20 @@ const TYPESCRIPT_NAMESPACE = 'xaendar-project-typescript';
  * TypeScript 7, whose package exports no API (no `createSourceFile`), cannot check a template: in a project having it, or
  * no TypeScript, the module loads the one of `@xaendar/compiler`, which the packages of Xaendar in the project depend on:
  * found through them, a package manager linking only what the project declares.
+ *
+ * One out of the project runs only when it belongs to the user or to the administrator, as the compiler extensions the
+ * server loads: in a folder others write in (`/tmp`) anyone can leave a `node_modules`. Windows tells the owner of no file.
  */
-export const TYPESCRIPT_MODULE = `const { createRequire } = require('node:module');
-const { join } = require('node:path');
+export const TYPESCRIPT_MODULE = `const { realpathSync, statSync } = require('node:fs');
+const { createRequire } = require('node:module');
+const { join, sep } = require('node:path');
 const dir = process.env.XAENDAR_PROJECT_DIR || process.cwd();
 const projectRequire = createRequire(join(dir, 'package.json'));
+const isTrusted = file => !process.getuid || file.startsWith(realpathSync(dir) + sep) || [0, process.getuid()].includes(statSync(file).uid);
 const loadFrom = findRequire => {
   try {
-    const typescript = findRequire()('typescript');
+    const require = findRequire();
+    const typescript = isTrusted(require.resolve('typescript')) && require('typescript');
     return typescript.createSourceFile && typescript;
   } catch {}
 };

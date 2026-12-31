@@ -43,11 +43,12 @@ function installTypeScript(folder: string, version: string): void {
  * Loads the module standing for TypeScript in the server, for the project `workspace/app`, without the packages the machine shares through
  * `NODE_PATH`, one of which may be TypeScript.
  *
+ * @param before - The code run before it.
  * @returns The version of the TypeScript loaded, or the message of the error.
  */
-function loadTypeScript(): string {
+function loadTypeScript(before = ''): string {
   const file = join(root, 'server.cjs');
-  writeFileSync(file, `try {\n${TYPESCRIPT_MODULE}\n  console.log(module.exports.version);\n} catch (error) {\n  console.log(error.message);\n}\n`);
+  writeFileSync(file, `${before}try {\n${TYPESCRIPT_MODULE}\n  console.log(module.exports.version);\n} catch (error) {\n  console.log(error.message);\n}\n`);
   return spawnSync(process.execPath, [file], { cwd: root, encoding: 'utf-8', env: { ...process.env, NODE_PATH: '', XAENDAR_PROJECT_DIR: join(root, 'workspace/app') } }).stdout.trim();
 }
 
@@ -81,6 +82,17 @@ describe('the TypeScript of the server of the Claude plugin', () => {
     link(`${store}/${name}/node_modules/@xaendar/compiler`, `${store}/compiler/node_modules/@xaendar/compiler`);
 
     expect(loadTypeScript()).toBe('6.0.3');
+  });
+
+  it.skipIf(process.platform === 'win32')('is never one another user left above the project, whatever the project itself holds', () => {
+    const ownAs = (uid: number) => `const fs = require('node:fs');\nconst { statSync } = fs;\nfs.statSync = file => Object.assign(statSync(file), { uid: ${uid} });\nprocess.getuid = () => 1000;\n`;
+    installTypeScript('workspace', '6.0.1');
+
+    expect(loadTypeScript(ownAs(1001))).toContain('no TypeScript 6 can be found');
+    expect(loadTypeScript(ownAs(1000))).toBe('6.0.1');
+    expect(loadTypeScript(ownAs(0))).toBe('6.0.1');
+    installTypeScript('workspace/app', '6.0.2');
+    expect(loadTypeScript(ownAs(1001))).toBe('6.0.2');
   });
 
   it('asks for TypeScript 6 when there is none, or the 7 alone', () => {
