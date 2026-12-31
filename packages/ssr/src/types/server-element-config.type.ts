@@ -37,7 +37,8 @@ export type ServerElementConfig = ServerBindings & {
   readonly templates?: readonly _RenderElementTemplate[];
   /**
    * Whether the template gives children to a foreign custom element (see `_ssrForeignElement`), which then writes them
-   * instead of the content its class renders. Left out for any other element.
+   * instead of the content its class renders, or to an element applying custom directives, which then must not write its
+   * content. Left out for any other element.
    */
   readonly children?: true;
 };

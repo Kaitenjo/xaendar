@@ -1,4 +1,4 @@
-import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, _SUBMIT_ATTRIBUTE, CustomDirective, CustomElement, type _Context, type ElementScope, type WebComponentOptions } from '@xaendar/core';
+import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DEV_MODE, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, _SUBMIT_ATTRIBUTE, CustomDirective, CustomElement, type _Context, type ElementScope, type WebComponentOptions } from '@xaendar/core';
 import { escapeAttribute, isVoidElement } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
@@ -89,7 +89,7 @@ function writeElement(out: ServerOutput, context: _Context, config: ServerElemen
   }
 
   if (withDirectives) {
-    applyTemplateDirectives(element as unknown as Element, context, config.directives, branchDirectives);
+    applyTemplateDirectives(element as unknown as Element, context, config, branchDirectives);
   }
 
   out.push(writeStartTag(tagName, element as unknown as Element));
@@ -379,7 +379,7 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
   }
 
   const branchDirectives = new Array<readonly ServerDirective[]>();
-  return _renderComponent(out, tagName, is, Component, definition, element => bind(element, branchDirectives), scope, element => applyTemplateDirectives(element, context, config.directives, branchDirectives));
+  return _renderComponent(out, tagName, is, Component, definition, element => bind(element, branchDirectives), scope, element => applyTemplateDirectives(element, context, config, branchDirectives));
 }
 
 /**
@@ -782,21 +782,29 @@ function valueOf({ value }: ServerAttribute, context: _Context): unknown {
 
 /**
  * Applies the custom directives a template gives an element, the ones of the element first, then the ones of the
- * selected branches (see {@link applyDirectives}).
+ * selected branches (see {@link applyDirectives}). In development it warns when the element holds both the content a
+ * directive assigned and the children of its template: the server writes the two, and the hydration, which renders the
+ * second alone, removes the first.
  *
  * @param element - The element.
  * @param context - The runtime context of the element.
- * @param directives - The directives of the element, if any.
+ * @param config - The element, with its directives, if any.
  * @param branches - The directives of the selected branches.
  * @throws When no custom directive is registered for the selector of a directive.
  */
-function applyTemplateDirectives(element: Element, context: _Context, directives: readonly ServerDirective[] | undefined, branches: ReadonlyArray<readonly ServerDirective[]>): void {
+function applyTemplateDirectives(element: Element, context: _Context, { tagName, directives, children }: ServerElementConfig, branches: ReadonlyArray<readonly ServerDirective[]>): void {
+  // What the code of a component assigned to its own content is not of its directives
+  const own = element.innerHTML;
   if (directives?.length) {
     applyDirectives(element, context, directives);
   }
 
   for (let i = 0; i < branches.length; i++) {
     applyDirectives(element, context, branches[i]);
+  }
+
+  if (_DEV_MODE && children && element.innerHTML && element.innerHTML !== own) {
+    console.warn(`Xaendar: a directive of <${tagName}> writes its content, and the template gives it children too: the page of the server holds both, and the hydration keeps the children alone. Leave the element empty in the template, or write the content in another one`);
   }
 }
 

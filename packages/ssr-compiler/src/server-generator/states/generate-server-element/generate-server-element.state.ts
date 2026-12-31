@@ -167,8 +167,9 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
       appendList(members, 'templates', mapContentTemplates(node, generatorContext, true));
     }
 
-    // Given children, a foreign element writes them instead of the content of its class
-    if (isForeign && children.length) {
+    // Given children, a foreign element writes them instead of the content of its class, and a directive writing the
+    // content of its element is reported
+    if (children.length && (isForeign || (withDirectives && appliesDirectives(node)))) {
       members.push('children: true');
     }
 
@@ -631,6 +632,17 @@ function toDirectiveDescriptor(selector: string, attributes: AttributeNode[], ow
 function isEmptyBranch(branch: ConditionalBindingBranchNode, withDirectives: boolean): boolean {
   const { attributes, classBindings, styleBindings, partBindings, directives, conditionalBindings } = branch;
   return !attributes.length && !classBindings.length && !styleBindings.length && !partBindings.length && !listensToSubmit(branch) && !(withDirectives && directives.length) && conditionalBindings.every(({ branches }) => branches.every(nested => isEmptyBranch(nested, withDirectives)));
+}
+
+/**
+ * Tells whether an element or a branch of a conditional binding applies a custom directive, directly or through its
+ * conditional bindings.
+ *
+ * @param node - The element, or the branch.
+ * @returns `true` when it applies a custom directive.
+ */
+function appliesDirectives({ directives, conditionalBindings }: Pick<ConditionalBindingBranchNode, 'directives' | 'conditionalBindings'>): boolean {
+  return !!directives.length || conditionalBindings.some(({ branches }) => branches.some(appliesDirectives));
 }
 
 /**

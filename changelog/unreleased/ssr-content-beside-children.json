@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr",
+    "ssr-compiler"
+  ],
+  "en": "In development the server warns, naming the element, when a directive writes the content of an element (`innerHTML`, `textContent`) the template gives children too: the page of the server showed both, and the hydration removed the content of the directive.",
+  "it": "In sviluppo il server avvisa, nominando l'elemento, quando una direttiva scrive il contenuto (`innerHTML`, `textContent`) di un elemento a cui anche il template dà dei figli: la pagina del server mostrava entrambi, e l'idratazione toglieva il contenuto della direttiva."
+}

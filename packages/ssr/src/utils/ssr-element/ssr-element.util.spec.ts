@@ -306,6 +306,50 @@ describe('the parent of an element', () => {
   });
 });
 
+describe('the content a directive assigns', () => {
+  /**
+   * A directive filling its element.
+   */
+  class FillProbeDirective extends CustomDirective {
+    public onInit(): void {
+      this.element.innerHTML = '<b>filled</b>';
+    }
+  }
+  _defineDirective('fillProbe', FillProbeDirective);
+
+  it('is reported in development beside the children of the template, which the hydration keeps alone', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const config = { tagName: 'p', directives: [{ selector: 'fillProbe' }] } as unknown as ServerElementConfig;
+
+    _ssrStartTag([], context, config);
+    _ssrStartTag([], context, { ...config, directives: [{ selector: 'parentProbe' }], children: true });
+    expect(warn).not.toHaveBeenCalled();
+
+    _ssrStartTag([], context, { ...config, children: true });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('a directive of <p> writes its content, and the template gives it children too'));
+    warn.mockRestore();
+  });
+
+  it('is told apart from the content a component assigns to itself', () => {
+    class OwnContentElement extends CustomElement {
+      public onInit(): void {
+        this.textContent = 'own';
+      }
+    }
+    customElements.define('ssr-own-content', OwnContentElement);
+    _defineServerRender(OwnContentElement, () => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const config = (selector: string) => ({ tagName: 'ssr-own-content', directives: [{ selector }], children: true }) as unknown as ServerElementConfig;
+
+    _ssrComponent([], context, config('parentProbe'));
+    expect(warn).not.toHaveBeenCalled();
+
+    _ssrComponent([], context, config('fillProbe'));
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('a directive of <ssr-own-content> writes its content'));
+    warn.mockRestore();
+  });
+});
+
 describe('the parent of a component', () => {
   const parents = new Map<string, ParentNode | null>();
 

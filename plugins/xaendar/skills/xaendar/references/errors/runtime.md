@@ -356,6 +356,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** The state option of renderToString()/renderPage(), or the state a component or an initializer set on the page, uses the key under which the server writes the values of the resources holding a key, which the browser reads.
 - **Fix:** Give the value another key.
 
+### `Xaendar: a directive of <p> writes its content, and the template gives it children too: the page of the server holds both, and the hydration keeps the children alone. Leave the element empty in the template, or write the content in another one` (warning)
+
+- **Cause:** While the server renders in development, a custom directive assigns `innerHTML`, `textContent` or `innerText` to an element or a component the template gives children.
+- **Fix:** Leave the element empty in the template, or apply the directive to another element, next to the children.
+
 ### `Xaendar: the value of the resource user:1 is not transferred, the browser loads it again: …` (warning)
 
 - **Cause:** A resource with a key settled on a value the transfer state cannot carry (an instance of a class, a function, a cycle), or its key function, or the text of its error, threw. The page is written all the same, without the value: every resource giving the key loads again in the browser.

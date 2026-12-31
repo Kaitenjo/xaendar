@@ -56,7 +56,7 @@ describe('generateServerElement', () => {
     const { code, constants } = generate('<pre @@fill>x</pre>');
 
     expect(code).toEqual(['_ssrStartTag(out, context, pre0$element);', 'out.push(\'{children of pre0}</pre>\');']);
-    expect(constants).toEqual(['const pre0$element = { tagName: \'pre\', leadingNewline: true, directives: [{ selector: \'fill\' }] };']);
+    expect(constants).toEqual(['const pre0$element = { tagName: \'pre\', leadingNewline: true, children: true, directives: [{ selector: \'fill\' }] };']);
   });
 
   it('writes the children of an element opening a namespace in its namespace, with an end tag whatever its name', () => {
@@ -351,6 +351,7 @@ describe('generateServerElement', () => {
       'const p0$element = {',
       '  tagName: \'p\',',
       '  attributes: [{ name: \'title\', value: \'t\', setter: _setProperty }],',
+      '  children: true,',
       '  directives: [',
       '    {',
       '      selector: \'tip\',',
@@ -399,6 +400,16 @@ describe('generateServerElement', () => {
       '  directives: [{ selector: \'tip\' }]',
       '};'
     ].join('\n')]);
+  });
+
+  it('tells the runtime the children of an element applying custom directives, directly or in a conditional binding', () => {
+    const { constants } = generate('<p @@tip>text</p>');
+    const { constants: conditional } = generate('<user-card @if (on()) { @@mark }>text</user-card>');
+
+    expect(constants.at(-1)).toContain('children: true');
+    expect(conditional.at(-1)).toContain('children: true');
+    expect(generate('<p @@tip></p>').constants.at(-1)).not.toContain('children');
+    expect(generate('<user-card>text</user-card>').constants.at(-1)).not.toContain('children');
   });
 
   it('leaves out the custom directives of a component rendering only in the browser, its own and the ones of its conditional bindings', () => {
