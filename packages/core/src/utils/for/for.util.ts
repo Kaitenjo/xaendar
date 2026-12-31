@@ -15,6 +15,7 @@ import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
 import { _moveNode, _removeNode } from '../node-removal/node-removal.util';
 import { _creatingRow } from '../portable/portable.util';
+import { reportError } from '../report-error/report-error.util';
 import { _rowsObserver } from '../rows-observer/rows-observer.util';
 
 /**
@@ -84,6 +85,10 @@ export function _for(parentNode: HTMLElement, parentContext: _Context, reference
  * every `@for`, which the compiler names in the binding. Only the items and the track expression are tracked. The rows
  * and their keys live in the container of the `@for` (see `CONTAINER_SLOTS`), empty until the first run.
  *
+ * A row throwing as it renders in a later run leaves the `@for` empty (see {@link updateItems}), its error the one of the
+ * effect; when what it did before throwing changed the items, the error is reported and the items there are now rendered,
+ * since no change to come would.
+ *
  * @param context - The context holding the `@for`.
  * @param _target - Unused: the `@for` keeps its state in its container.
  * @param config - The `@for`.
@@ -91,12 +96,30 @@ export function _for(parentNode: HTMLElement, parentContext: _Context, reference
 export function _runFor(context: _Context, _target: unknown, config: ForConfig): void {
   const component = context[COMPONENT];
   const container = containerSlot(context, config.container);
+  const first = !context[container + CONTENT];
   let value = config.items.call(component, context);
   let items = _forItems(value);
   for (let renders = 1; ; renders++) {
     const newKeys = readKeys(config, context, items);
     const rendered = items;
-    untracked(() => context[container + CONTENT] ? updateItems(context, config, container, rendered, newKeys) : renderItems(context, config, container, rendered, newKeys));
+    try {
+      untracked(() => context[container + CONTENT] ? updateItems(context, config, container, rendered, newKeys) : renderItems(context, config, container, rendered, newKeys));
+    } catch (error) {
+      // The error of a first render is the one of what renders the @for; so is one of a later run with nothing else to render
+      if (first || renders === MAX_BLOCK_RENDERS || clearedMeanwhile(context, container)) {
+        throw error;
+      }
+
+      value = config.items.call(component, context);
+      items = _forItems(value);
+      if (sameItems(newKeys, readKeys(config, context, items))) {
+        throw error;
+      }
+
+      reportError(error);
+      continue;
+    }
+
     if (clearedMeanwhile(context, container)) {
       return;
     }

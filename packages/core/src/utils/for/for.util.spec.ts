@@ -291,6 +291,39 @@ describe('_for with rows writing its items', () => {
     expect(texts()).toEqual(['c', 'd']);
   });
 
+  it('renders the items a row left before throwing in a later run, reporting the error, and no row when the items are the same', async () => {
+    const errors = new Array<unknown>();
+    const native = globalThis.queueMicrotask.bind(globalThis);
+    const queue = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => native(() => {
+      try {
+        callback();
+      } catch (error) {
+        errors.push(error);
+      }
+    }));
+    onTestFinished(() => queue.mockRestore());
+    const list = signal(['a']);
+    const { texts } = writingFor(() => list(), item => {
+      if (item === 'b') {
+        list.set(['a', 'c']);
+      }
+
+      if (item !== 'a' && item !== 'c') {
+        throw new Error(`${String(item)} failed`);
+      }
+    });
+
+    list.set(['a', 'b']);
+    await flush();
+    expect(texts()).toEqual(['a', 'c']);
+    expect(errors).toEqual([new Error('b failed')]);
+
+    list.set(['a', 'd']);
+    await flush();
+    expect(texts()).toEqual([]);
+    expect(errors).toEqual([new Error('b failed'), new Error('d failed')]);
+  });
+
   it('suggests a key once its rows keep writing their items as other objects without track', () => {
     const list = signal([{ clicks: 0 }]);
     expect(() => writingFor(() => list(), () => list.set([{ clicks: 0 }]))).toThrow('its rows keep changing its items. Without `track`, an item written again as another object is a new row: track a key it keeps');

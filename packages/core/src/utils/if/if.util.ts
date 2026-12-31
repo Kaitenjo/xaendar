@@ -1,9 +1,11 @@
 import { untracked } from '@xaendar/reactivity';
-import { _SSR_MARKERS, MAX_BLOCK_RENDERS } from '../../costants';
+import { _SSR_MARKERS, BRANCH, MAX_BLOCK_RENDERS } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { BlockConfig } from '../../types/if/block-config.type';
 import { openBlock, showBranch } from '../branch/branch.util';
+import { clearedMeanwhile, containerSlot } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { reportError } from '../report-error/report-error.util';
 import { _selectBranchIndex } from '../select-branch/select-branch.util';
 
 /**
@@ -41,11 +43,18 @@ export function _if(parentNode: HTMLElement, parentContext: _Context, referenceN
  * Selects the branch of an `@if` and renders it: the callback of the binding of {@link _if}, shared by every `@if`. Only
  * the conditions are tracked. The compiler names it in the binding.
  *
+ * A branch throwing as it renders in a later run leaves the block empty (see `showBranch`), its error the one of the
+ * effect; when what it did before throwing (the `onInit` of a component of it) made the conditions select another
+ * branch, the error is reported and that branch rendered, since no change to come would select it.
+ *
  * @param context - The context holding the block.
  * @param _target - Unused: the block keeps its state in its container.
  * @param config - The block.
+ * @throws The error of the branch, unless another one takes its place.
  */
 export function _runIf(context: _Context, _target: unknown, config: BlockConfig): void {
+  const container = containerSlot(context, config.container);
+  const first = context[container + BRANCH] === -1;
   let selected = selectBranch(context, config);
   /*
     The branch rendered may write what the conditions read (an input of its component, an `onInit`): the effect running
@@ -53,7 +62,20 @@ export function _runIf(context: _Context, _target: unknown, config: BlockConfig)
     one included (reading the effect again once watched, `_runBinding` does not run it again for a write of its own
     run): only after a render, so that a run keeping its branch evaluates them once
   */
-  for (let renders = 1; untracked(() => showBranch(context, config, selected)); renders++) {
+  for (let renders = 1; ; renders++) {
+    try {
+      if (!untracked(() => showBranch(context, config, selected))) {
+        return;
+      }
+    } catch (error) {
+      // The error of a first render is the one of what renders the block
+      if (first || clearedMeanwhile(context, container) || selectBranch(context, config) === selected) {
+        throw error;
+      }
+
+      reportError(error);
+    }
+
     const again = selectBranch(context, config);
     if (again === selected) {
       return;

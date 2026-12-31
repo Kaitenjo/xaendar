@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "An `@if` or a `@switch` whose content, in an update, changes the condition selecting it and then throws now shows the branch the condition selects (the `@else`), and a `@for` the items left, still reporting the error, instead of staying empty until the next change.",
+  "it": "Un `@if` o uno `@switch` il cui contenuto, in un aggiornamento, cambia la condizione che lo seleziona e poi lancia un errore ora mostra il ramo che la condizione seleziona (l'`@else`), e un `@for` gli elementi rimasti, segnalando comunque l'errore, invece di restare vuoto fino al cambiamento successivo."
+}

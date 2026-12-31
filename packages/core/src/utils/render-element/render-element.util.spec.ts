@@ -1542,6 +1542,43 @@ describe('_renderElement', () => {
         expect(button.getAttributeNames()).toEqual([]);
       });
 
+      it('applies in a later run the branch the conditions select once the one throwing changed them, reporting the error', async () => {
+        const step = signal(0);
+        const throwing = (next: number) => ({ name: 'title', value: '', setter: () => {
+          step.set(next);
+          throw failure;
+        } });
+        const branch = (value: number, attribute: RenderElementAttribute) => ({ condition: () => step() === value, attributes: [attribute] });
+        const element = render(document.createElement('div'), createRoot(), { conditionalBindings: [ifBinding(
+          branch(1, throwing(2)),
+          branch(2, { name: 'lang', value: 'it', setter: _setProperty, unbind: _removeAttribute }),
+          branch(3, throwing(3))
+        )] });
+
+        expect(await collectErrors(() => step.set(1))).toEqual([failure]);
+        expect(element.getAttributeNames()).toEqual(['lang']);
+
+        expect(await collectErrors(() => step.set(3))).toEqual([failure]);
+        expect(element.getAttributeNames()).toEqual([]);
+      });
+
+      it('applies no other branch once the one throwing cleared the scope of the element', async () => {
+        const step = signal(0);
+        const context = createRoot();
+        const applied = vi.fn();
+        render(document.createElement('div'), context, { conditionalBindings: [ifBinding(
+          { condition: () => step() === 1, attributes: [{ name: 'title', value: '', setter: () => {
+            step.set(2);
+            clear(context, false);
+            throw failure;
+          } }] },
+          { condition: () => step() === 2, attributes: [{ name: 'lang', value: '', setter: applied }] }
+        )] });
+
+        expect(await collectErrors(() => step.set(1))).toEqual([failure]);
+        expect(applied).not.toHaveBeenCalled();
+      });
+
       it('tells the directives applied before the one throwing that their element stays', async () => {
         const seen = new Array<boolean>();
         _defineDirective('branchThrown', class extends CustomDirective {
@@ -2401,43 +2438,6 @@ describe('_renderElement', () => {
       expect(target(parent)).toBeNull();
     });
 
-    it('stops the bindings of the element rendered after the one that destroys the component', async () => {
-      const shown = signal(false);
-      const label = signal('a');
-      const read = vi.fn(() => label());
-      const context = createRoot();
-      renderStructural(document.createElement('section'), context, { structuralDirectives: [structural('visible', [visible(() => shown())])], children: (element, elementContext) => {
-        clear(context, false);
-        _renderText(element as HTMLElement, elementContext, { value: read }, null);
-        return undefined;
-      } });
-      await settle();
-
-      shown.set(true);
-      await settle();
-      expect(read).toHaveBeenCalledOnce();
-
-      label.set('b');
-      await settle();
-      expect(read).toHaveBeenCalledOnce();
-    });
-
-    it('suspends the element an asynchronous outcome renders while the component holding it is suspended, until it resumes', async () => {
-      const label = signal('a');
-      const read = vi.fn(() => label());
-      const parent = document.createElement('section');
-      const context = createRoot();
-      renderStructural(parent, context, { structuralDirectives: [structural('asyncVisible')], children: (element, elementContext) => {
-        _renderText(element as HTMLElement, elementContext, { value: read }, null);
-        return undefined;
-      } });
-
-      suspendScope(context);
-      (lastInstance() as AsyncVisibleDirective).deferred.resolve(true);
-      await settle();
-      expect(target(parent)!.textContent).toBe('a');
-      read.mockClear();
-      label.set('b');
     it.each([['in the context of the element', false], ['in a context of its own', true]])('removes the element whose children, %s, throw in an update, their bindings stopped, and renders it again at the next outcome', async (_case, own) => {
       const shown = signal(false);
       const label = signal('a');
@@ -2480,6 +2480,43 @@ describe('_renderElement', () => {
       expect(target(parent)!.textContent).toBe('b');
     });
 
+    it('stops the bindings of the element rendered after the one that destroys the component', async () => {
+      const shown = signal(false);
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      const context = createRoot();
+      renderStructural(document.createElement('section'), context, { structuralDirectives: [structural('visible', [visible(() => shown())])], children: (element, elementContext) => {
+        clear(context, false);
+        _renderText(element as HTMLElement, elementContext, { value: read }, null);
+        return undefined;
+      } });
+      await settle();
+
+      shown.set(true);
+      await settle();
+      expect(read).toHaveBeenCalledOnce();
+
+      label.set('b');
+      await settle();
+      expect(read).toHaveBeenCalledOnce();
+    });
+
+    it('suspends the element an asynchronous outcome renders while the component holding it is suspended, until it resumes', async () => {
+      const label = signal('a');
+      const read = vi.fn(() => label());
+      const parent = document.createElement('section');
+      const context = createRoot();
+      renderStructural(parent, context, { structuralDirectives: [structural('asyncVisible')], children: (element, elementContext) => {
+        _renderText(element as HTMLElement, elementContext, { value: read }, null);
+        return undefined;
+      } });
+
+      suspendScope(context);
+      (lastInstance() as AsyncVisibleDirective).deferred.resolve(true);
+      await settle();
+      expect(target(parent)!.textContent).toBe('a');
+      read.mockClear();
+      label.set('b');
       await settle();
       expect(read).not.toHaveBeenCalled();
 

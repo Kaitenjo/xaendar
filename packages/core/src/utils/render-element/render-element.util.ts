@@ -48,6 +48,7 @@ import { _dropPendingInput, _exposedInputOf, _keepPendingInput } from '../host-d
 import { prepareHostMerge } from '../host-merge/host-merge.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { _renderLiteralText, _renderText, _updateText } from '../render-text/render-text.util';
+import { reportError } from '../report-error/report-error.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
 import { _prepareBranchStyling, _prepareStyling, enableStylingMerge, removeServerStyling } from '../styling-binding/styling-binding.util';
@@ -448,7 +449,6 @@ function renderChildren(element: Element, context: _Context, children: RenderChi
 }
 
 /**
-/**
  * Renders the children of an element structural directives are applied to with the function its description names: the
  * block given to `renderBlock`, which holds the context the function creates for them, if any.
  *
@@ -463,6 +463,7 @@ function renderHeldChildren(element: Element, context: _Context, _anchor: undefi
   return children(element, context);
 }
 
+/**
  * Renders the text an element holds alone (see `RenderElement.text`), as `_renderLiteralText` or `_renderText` would in
  * a function rendering its children: adopted from the HTML of the server, a static value written only when it differs,
  * an interpolation bound to its node.
@@ -584,7 +585,8 @@ function bindConditionalBindings<Target, Bindings extends { readonly conditional
  * The branch applied may write what the conditions read (the `onInit` of one of its directives): the effect running is
  * not notified of a write made during its own run, so they are read again, tracked, after each branch applied, and
  * another branch applied while they select it, as an `@if` renders again, at most `MAX_BLOCK_RENDERS` times: only after
- * a branch applied, so that a run keeping its branch evaluates them once.
+ * a branch applied, so that a run keeping its branch evaluates them once. A branch throwing in a later run is reported
+ * and another one applied when the conditions select it now, as an `@if` does (see `_runIf`).
  *
  * @template Target - What the branches bind.
  * @template Bindings - The bindings held by each branch.
@@ -593,8 +595,22 @@ function bindConditionalBindings<Target, Bindings extends { readonly conditional
  * @throws When the branches applied keep changing the conditions selecting another one.
  */
 export function _runConditionalBinding<Target, Bindings extends { readonly conditionalBindings?: ReadonlyArray<RenderConditionalBinding<Bindings>> }>(_context: _Context, run: ConditionalBindingRun<Target, Bindings>): void {
+  const first = run.current === undefined;
   let selected = _selectBranch(run.conditionalBinding, run.scope);
-  for (let applied = 1; untracked(() => applyBranch(run, selected)); applied++) {
+  for (let applied = 1; ; applied++) {
+    try {
+      if (!untracked(() => applyBranch(run, selected))) {
+        return;
+      }
+    } catch (error) {
+      // Of a later run, not cleared meanwhile, whose conditions select another branch now: it is applied all the same
+      if (first || run.current === undefined || _selectBranch(run.conditionalBinding, run.scope) === selected) {
+        throw error;
+      }
+
+      reportError(error);
+    }
+
     const again = _selectBranch(run.conditionalBinding, run.scope);
     if (again === selected) {
       return;
@@ -625,12 +641,14 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
     In rare cases when the signals registered in the expression changes but the final value
     of the expression is equal to the previous one we do not perform anything
   */
-  if (selected === run.current) {
+  if (selected ? selected === run.current : !run.current) {
+    // None applied, instead of not selected yet
+    run.current ??= null;
     return false;
   }
 
   const { scope, target, bind, current } = run;
-  run.current = selected;
+  run.current = selected ?? null;
   if (current) {
     unbindBranch(scope);
   }
@@ -647,7 +665,11 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
         bindConditionalBindings(scope, selected.conditionalBindings, target, bind);
       }
     } catch (error) {
-      run.current = null;
+      // Cleared meanwhile, it stays unbound
+      if (run.current) {
+        run.current = null;
+      }
+
       // Adopting the element of the server, its hydration is over: the element stays as the server wrote it
       getNodeStrategy(scope) === CREATE_NODES ? unbindBranch(scope) : clear(scope);
       throw error;
@@ -944,6 +966,7 @@ function queueStructuralUpdate(element: StructuralElement): void {
  * around it, so what it renders is tracked by nothing.
  *
  * @param element - The element.
+ * @throws The error of the render of the element, which is cleared.
  */
 function updateStructuralElement(element: StructuralElement): void {
   // The scope holding the element was cleared while the update was queued
@@ -976,7 +999,6 @@ function updateStructuralElement(element: StructuralElement): void {
     }
   }
 
- * @throws The error of the render of the element, which is cleared.
   if (context[slot + POSITION] === undefined) {
     // The scope holding the element was cleared by what it rendered: what it rendered since goes too
     clear(elementContext, false);

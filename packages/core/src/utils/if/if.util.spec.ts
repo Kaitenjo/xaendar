@@ -519,26 +519,26 @@ describe('_if with a branch writing its conditions', () => {
   });
 });
 
+/**
+ * Captures the errors the effects throw, which escape their microtask.
+ */
+function captureErrors(): unknown[] {
+  const errors = new Array<unknown>();
+  const queue = queueMicrotask;
+  vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+    try {
+      task();
+    } catch (error) {
+      errors.push(error);
+    }
+  }));
+  return errors;
+}
+
 describe('_if with a branch throwing', () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
-
-  /**
-   * Captures the errors the effects throw, which escape their microtask.
-   */
-  function captureErrors(): unknown[] {
-    const errors = new Array<unknown>();
-    const queue = queueMicrotask;
-    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
-      try {
-        task();
-      } catch (error) {
-        errors.push(error);
-      }
-    }));
-    return errors;
-  }
 
   /**
    * The layout of a scope holding a branch rendered inline, of one node and its cleanups, and the block of the branch.
@@ -644,6 +644,64 @@ describe('_if with a branch throwing', () => {
       expect(state.runs).toBe(1);
     });
   }
+});
+
+describe('_if with a branch throwing after changing its conditions', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * A branch selecting another one as it renders, then throwing.
+   */
+  const leaving = (context: () => Context | undefined, selected: { (): string, set(value: string): void }, next: string) => ({
+    condition: () => selected() === 'a',
+    block: (parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {
+      const scope = _scope(parentContext, ELEMENT_LAYOUT);
+      mountNode(document.createElement('span'), parentNode, scope, reference as Comment | null, HEADER);
+      selected.set(next);
+      const holder = context();
+      if (holder) {
+        clear(holder, false);
+      }
+
+      throw new Error('a failed');
+    }
+  });
+
+  it('renders in a later run the branch the conditions select now, reporting the error, and follows them', async () => {
+    const errors = captureErrors();
+    const selected = signal('b');
+    const parent = document.createElement('div');
+    _if(parent, createRoot(), null, { branches: [leaving(() => undefined, selected, 'c'), branch('b', () => selected() === 'b'), branch('c')] });
+
+    selected.set('a');
+    await flush();
+    expect(text(parent)).toEqual(['c']);
+    expect(errors).toEqual([new Error('a failed')]);
+
+    selected.set('b');
+    await flush();
+    expect(text(parent)).toEqual(['b']);
+  });
+
+  it('throws in the first run, whose error is the one of what renders the block', () => {
+    const selected = signal('a');
+    expect(() => _if(document.createElement('div'), createRoot(), null, { branches: [leaving(() => undefined, selected, 'b'), branch('b')] })).toThrow('a failed');
+  });
+
+  it('renders nothing once the scope holding it was cleared meanwhile', async () => {
+    const errors = captureErrors();
+    const selected = signal('b');
+    const parent = document.createElement('div');
+    const context = createRoot();
+    _if(parent, context, null, { branches: [leaving(() => context, selected, 'c'), branch('b', () => selected() === 'b'), branch('c')] });
+
+    selected.set('a');
+    await flush();
+    expect(text(parent)).not.toContain('c');
+    expect(errors).toEqual([new Error('a failed')]);
+  });
 });
 
 describe('_if with branches leaving', () => {
