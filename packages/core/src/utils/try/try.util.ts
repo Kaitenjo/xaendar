@@ -1,4 +1,4 @@
-import { _SSR_MARKERS } from '../../costants';
+import { _SSR_MARKERS, CONTENT as CONTENT_SLOT, POSITION } from '../../costants';
 import { TryScope } from '../../models/try-scope/try-scope';
 import type { _Context } from '../../types/context.type';
 import type { TryBlock } from '../../types/try-block.type';
@@ -63,7 +63,9 @@ export function _try(parentNode: HTMLElement, parentContext: _Context, reference
     rendered = block.catch(parentNode, parentContext, nodeBlock.anchor, fallback, failure.error);
   }
 
-  parentContext[containerSlot(parentContext, block.container)] = rendered!;
+  const container = containerSlot(parentContext, block.container);
+  parentContext[container + CONTENT_SLOT] = rendered!;
+  parentContext[container + POSITION] = nodeBlock.anchor;
   if (!replaced) {
     nodeStrategy.close(parentNode, nodeBlock);
   }

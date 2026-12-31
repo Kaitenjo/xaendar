@@ -1,6 +1,6 @@
 import { membersOf, readActiveElement } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
-import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
 import type { _Context } from '../../types/context.type';
 import type { ForConfig } from '../../types/for-config.type';
@@ -9,7 +9,8 @@ import type { IterationVariable } from '../../types/iteration-variable.type';
 import type { IterationVariables } from '../../types/iteration-variables.type';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
-import { blockAnchor, blockParent, clear, clearAbandoned, clearedMeanwhile, containerSlot, endBlockRender, forEachChild, forEachInline, getNodeStrategy, isLeaving, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
+import type { RowPlace } from '../../types/row-place.type';
+import { blockAnchor, blockParent, clear, clearAbandoned, clearedMeanwhile, containerSlot, endBlockRender, getNodeStrategy, nextStaying, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _forItems } from '../for-items/for-items.util';
 import { _moveNode, _removeNode } from '../node-removal/node-removal.util';
@@ -38,25 +39,6 @@ const NO_KEYS: ReadonlyArray<string | number> = /* @__PURE__ */ Object.freeze([]
  * What {@link matchRows} writes in place of the next row of the key of a row an item reuses.
  */
 const MATCHED = -2;
-
-/**
- * The first node, in DOM order, of the item whose bounds {@link findItemBounds} found last, `null` when it renders none.
- *
- * N.B. Deliberate, to save memory: rendering is synchronous, so the bounds of an item travel through two variables of
- * the module, read right after they are found, instead of an array of the nodes of the item, allocated for every item
- * at every run, or an object holding the two nodes. Do not collect the nodes into an array again.
- *
- * N.B. Deliberate: {@link updateItems} sets both back to `null` once its loop has read them. A node left there would
- * keep alive, until another `@for` runs again, the whole DOM tree of its component, even once destroyed. Exported only
- * so that the specs can check it: it is not part of the API of the package.
- */
-export let firstNode: Node | null = null;
-
-/**
- * The last node, in DOM order, of the item whose bounds {@link findItemBounds} found last, `null` when it renders none
- * (see {@link firstNode}).
- */
-export let lastNode: Node | null = null;
 
 /**
  * Reactively iterates over a list of items. Items are matched across re-runs
@@ -263,16 +245,16 @@ function renderContent(context: _Context, config: ForConfig, container: number, 
 
 /**
  * Renders the items of a later run, reusing the rows of the keys that survive: their variables are updated, which
- * refreshes the bindings reading them, and their nodes moved, read once refreshed, since a block at the top of the body
- * may render other nodes. The rows of the keys gone are destroyed first, the ones of the new keys created.
+ * refreshes the bindings reading them, and their nodes placed (see {@link placeNode}), read once refreshed, since a block at
+ * the top of the body may render other nodes. The rows of the keys gone are destroyed first, the ones of the new keys created.
  *
  * The nodes of a row destroyed registered with `onLeave` stay in the DOM while they leave, but no longer count: the rows
  * kept are placed, and the new ones inserted, as if they were gone. A key coming back meanwhile gets a new row.
  *
  * The rows kept are moved as few times as possible: when their order changed, the longest run of them still in their
  * previous order stays where it is (see {@link stayingRows}), and only the others move, so that swapping two rows moves
- * two of them, not every row between them. One of that run code brought elsewhere among the others, as a library sorting
- * the list does, moves too (see {@link precedes}). Where the browser has no `moveBefore`, the row holding the focus is one of
+ * two of them, not every row between them. The nodes code brought elsewhere among the others, as a library sorting the
+ * list does, move too (see {@link placeNode}). Where the browser has no `moveBefore`, the row holding the focus is one of
  * those staying (see {@link focusedRow}).
  *
  * When no row is kept, the ones of the new items are rendered in order, as in the first run (see
@@ -326,58 +308,39 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
 
   const staying = ordered ? null : stayingRows(sources, focusedRow(parentNode, sources, oldRows));
   const rows = new Array<_Context>(items.length);
-  let nextReference: Node | null = blockAnchor(position);
+  const place: RowPlace = { parentNode, reference: blockAnchor(position), staying: false };
 
   for (let i = items.length - 1; i >= 0; i--) {
     const source = sources[i];
-    let row: _Context;
-    // Read before the row moves: the code the browser runs meanwhile may update another `@for`, which sets `firstNode`
-    let first: Node | null;
-
     if (source !== -1) {
-      const existing = oldRows[source];
+      const row = rows[i] = oldRows[source];
       if (variables) {
-        updateIterationVariables(existing, variables, items, i);
+        updateIterationVariables(row, variables, items, i);
       }
 
-      findItemBounds(parentNode, existing);
-      if (putBack(parentNode, existing, firstNode ?? nextReference)) {
-        findItemBounds(parentNode, existing);
-      }
-
-      first = firstNode;
-      // The rows leaving (see `onLeave`) are no longer part of the @for: a row followed by them is in place
-      if (lastNode && nextStaying(membersOf(lastNode).nextSibling) !== nextReference && !(staying?.[i] && precedes(lastNode, nextReference))) {
-        moveItem(parentNode, first!, lastNode, nextReference);
-      }
-
-      row = existing;
-    } else {
-      // The nodes the row inserts go between the ones before the reference and the reference
-      const before = nextReference ? membersOf(nextReference).previousSibling : membersOf(parentNode).lastChild;
-      const outer = DEV_MODE ? _creatingRow(parentNode) : null;
-      try {
-        row = renderRow(config, parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
-      } catch (error) {
-        abandonUpdate(parentContext, container, parentNode, before, nextReference, rows, i, sources, oldRows);
-        throw error;
-      } finally {
-        if (DEV_MODE) {
-          _creatingRow(outer);
-        }
-      }
-
-      findItemBounds(parentNode, row);
-      first = firstNode;
+      place.staying = !!staying?.[i];
+      visitRowNodes(row, parentNode, placeNode, place, true);
+      continue;
     }
 
-    rows[i] = row;
-    nextReference = first ?? nextReference;
+    const { reference } = place;
+    // The nodes the row inserts go between the ones before the reference and the reference
+    const before = reference ? membersOf(reference).previousSibling : membersOf(parentNode).lastChild;
+    const outer = DEV_MODE ? _creatingRow(parentNode) : null;
+    try {
+      rows[i] = renderRow(config, parentNode, parentContext, items, i, reference, getNodeStrategy(parentContext));
+    } catch (error) {
+      abandonUpdate(parentContext, container, parentNode, before, reference, rows, i, sources, oldRows);
+      throw error;
+    } finally {
+      if (DEV_MODE) {
+        _creatingRow(outer);
+      }
+    }
+
+    visitRowNodes(rows[i], parentNode, passNode, place, true);
   }
 
-  // The bounds are read: they must not keep the nodes of the last item alive (see firstNode)
-  firstNode = null;
-  lastNode = null;
   parentContext[container + CONTENT] = rows;
   parentContext[container + KEYS] = newKeys;
 }
@@ -515,8 +478,6 @@ function renderEmpty(empty: NonNullable<ForConfig['empty']>, parentNode: HTMLEle
  * @param oldRows - The rows of the previous run.
  */
 function abandonUpdate(parentContext: _Context, container: number, parentNode: HTMLElement, before: ChildNode | null, reference: Node | null, rows: readonly _Context[], index: number, sources: Int32Array, oldRows: readonly _Context[]): void {
-  firstNode = null;
-  lastNode = null;
   removeBetween(parentNode, before, reference);
   for (let i = 0; i < sources.length; i++) {
     const row = i > index ? rows[i] : sources[i] !== -1 ? oldRows[sources[i]] : undefined;
@@ -559,27 +520,24 @@ function replaceContent(parentContext: _Context, config: ForConfig, container: n
 
 /**
  * Removes the nodes a render throwing left between the node it started after and the one it renders before, the ones no
- * scope tracks yet included.
+ * scope tracks yet included. They are listed first: the code run by a removal, as the `onDestroy` of a component, may
+ * insert them again.
  *
  * @param parentNode - The node they are children of.
  * @param before - The node before them, `null` when they come first in their parent.
  * @param reference - The node after them, `null` for the end of their parent.
  */
 function removeBetween(parentNode: HTMLElement, before: ChildNode | null, reference: Node | null): void {
-  for (let node = nodeAfter(parentNode, before); node && node !== reference; node = nodeAfter(parentNode, before)) {
-    _removeNode(parentNode, node);
+  const nodes = new Array<Node>();
+  for (let node = before ? membersOf(before).nextSibling : membersOf(parentNode).firstChild; node && node !== reference; node = membersOf(node).nextSibling) {
+    nodes.push(node);
   }
-}
 
-/**
- * Gives the node following another one among the children of a node.
- *
- * @param parentNode - The node.
- * @param before - The other one, `null` for the first child.
- * @returns The node, `null` when there is none.
- */
-function nodeAfter(parentNode: HTMLElement, before: ChildNode | null): ChildNode | null {
-  return before ? membersOf(before).nextSibling : membersOf(parentNode).firstChild;
+  for (let i = 0; i < nodes.length; i++) {
+    if (membersOf(nodes[i]).parentNode === parentNode) {
+      _removeNode(parentNode, nodes[i]);
+    }
+  }
 }
 
 /**
@@ -595,13 +553,12 @@ function focusedRow(parentNode: HTMLElement, sources: Int32Array, oldRows: reado
   const parent = membersOf(parentNode);
   const focused = typeof parent.moveBefore === 'function' ? null : readActiveElement(parent.getRootNode());
   if (focused && parent.contains(focused)) {
+    const search = { focused, found: false };
     for (let i = 0; i < sources.length; i++) {
       if (sources[i] !== -1) {
-        findItemBounds(parentNode, oldRows[sources[i]]);
-        for (let node = firstNode; node; node = node === lastNode ? null : membersOf(node).nextSibling) {
-          if (membersOf(node).contains(focused)) {
-            return i;
-          }
+        visitRowNodes(oldRows[sources[i]], parentNode, findFocused, search, true);
+        if (search.found) {
+          return i;
         }
       }
     }
@@ -662,6 +619,135 @@ function stayingRows(sources: Int32Array, held: number): Uint8Array {
 }
 
 /**
+ * Tells whether the focus is in a node of a row: the visit of {@link focusedRow}.
+ *
+ * @param node - The node.
+ * @param _top - Unused.
+ * @param search - The element holding the focus, and whether a node visited holds it.
+ */
+function findFocused(node: Node, _top: boolean, search: { readonly focused: Element, found: boolean }): void {
+  search.found ||= membersOf(node).contains(search.focused);
+}
+
+/**
+ * Visits the nodes a row renders directly into the node of its `@for`, from the last one back, in the order of the
+ * template, wherever code brought them: the ones at the top of the row and the ones of the blocks among them, before the
+ * comment of their block, or, for a `@render`, which has none, where the instance was rendered (see `POSITION`). The
+ * nodes rendered inside an element are left out along with the scopes holding them: they move with the element.
+ *
+ * N.B. Deliberate, to save memory: the nodes are visited, by functions of the module, instead of collected into an array
+ * for every row at every run. Do not collect them.
+ *
+ * @template Argument - What the visit receives besides the node.
+ * @param context - The scope of the row, or of a block inside it.
+ * @param parentNode - The node the row is rendered into.
+ * @param visit - Receives each node, and whether it is at the top of the row, instead of in a block of it.
+ * @param argument - What the visit receives besides them.
+ * @param top - Whether the scope is the one of the row.
+ */
+function visitRowNodes<Argument>(context: _Context, parentNode: Node, visit: (node: Node, top: boolean, argument: Argument) => void, argument: Argument, top: boolean): void {
+  // The nodes of a scope are all inserted into the same node
+  if (context[PARENT_NODE] !== null && context[PARENT_NODE] !== parentNode) {
+    return;
+  }
+
+  const { nodes, containers = context.length } = context[LAYOUT];
+  const end = nodesEnd(context);
+  for (let i = end; i >= nodes; i--) {
+    const node = i === end ? undefined : context[i] as Node | null | undefined;
+    if (node) {
+      visit(node, top, argument);
+    }
+
+    for (let container = context.length - CONTAINER_SLOTS; container >= containers; container -= CONTAINER_SLOTS) {
+      const position = context[container + POSITION];
+      if (position === i || node && position === node) {
+        visitBlockNodes(context, container, parentNode, visit, argument);
+      }
+    }
+  }
+}
+
+/**
+ * Visits the nodes a block inside a row renders beside it, from the last one back (see {@link visitRowNodes}): the ones
+ * of its rows, of its scope or of the branch rendered inline into the scope holding it.
+ *
+ * @template Argument - What the visit receives besides the node.
+ * @param context - The scope holding the block.
+ * @param container - The first slot of the container of the block.
+ * @param parentNode - The node the row is rendered into.
+ * @param visit - Receives each node.
+ * @param argument - What the visit receives besides it.
+ */
+function visitBlockNodes<Argument>(context: _Context, container: number, parentNode: Node, visit: (node: Node, top: boolean, argument: Argument) => void, argument: Argument): void {
+  const content = context[container + CONTENT] as readonly _Context[] | _Context | InlineBranch | null | undefined;
+  if (Array.isArray(context[container + KEYS])) {
+    const rows = content as readonly _Context[];
+    for (let i = rows.length - 1; i >= 0; i--) {
+      visitRowNodes(rows[i], parentNode, visit, argument, false);
+    }
+  } else if (Array.isArray(content)) {
+    visitRowNodes(content as _Context, parentNode, visit, argument, false);
+  } else if (content) {
+    const { base, nodes } = content as InlineBranch;
+    for (let i = nodes.length - 1; i >= 0; i--) {
+      visit(context[base + nodes[i]] as Node, false, argument);
+    }
+  }
+}
+
+/**
+ * Places a node of a row kept before the node following it in the order of the list: the visit of a row by
+ * {@link updateItems}, from its last node back. A node leaving the DOM between them (see `onLeave`) counts as gone.
+ *
+ * A node not next to the one following it stays all the same, when it comes before it, in a row staying where it is: the
+ * nodes between them are the ones of rows still to be placed, or of other code. Any other one moves, alone: once code
+ * brought the nodes of a row elsewhere among the others, the ones between its first and its last are not all its own.
+ *
+ * A node at the top of the row that code took out of it with the DOM APIs is put back, since the list still has its item:
+ * the row shows again what it renders, in every browser, its components resumed. A node of a block inside the row stays
+ * out, as it does without the `@for`.
+ *
+ * The components of the row keep their render, their state and their effects in every browser (see `_moveNode`). What
+ * the browser itself keeps with `moveBefore` (the focus, the scroll position of the elements inside, an open popover, a
+ * running CSS animation or transition, the page of an `<iframe>`), `insertBefore` loses, in the browsers without
+ * `moveBefore`.
+ *
+ * @param node - The node.
+ * @param top - Whether it is at the top of the row, instead of in a block of it.
+ * @param place - Where the row goes.
+ */
+function placeNode(node: Node, top: boolean, place: RowPlace): void {
+  const { parentNode, reference } = place;
+  const members = membersOf(node);
+  const inside = members.parentNode === parentNode;
+  if (!inside && !top) {
+    return;
+  }
+
+  place.staying = inside && (nextStaying(members.nextSibling) === reference || place.staying && precedes(node, reference));
+  if (!place.staying) {
+    _moveNode(parentNode, node, reference);
+  }
+
+  place.reference = node;
+}
+
+/**
+ * Passes over a node of a row just rendered, in its place already: the visit of a new row by {@link updateItems}.
+ *
+ * @param node - The node.
+ * @param _top - Unused.
+ * @param place - Where the row before it goes.
+ */
+function passNode(node: Node, _top: boolean, place: RowPlace): void {
+  // A node the row took out meanwhile is not where the row before it goes
+  if (membersOf(node).parentNode === place.parentNode) {
+    place.reference = node;
+  }
+}
+
+/**
  * Tells whether a node comes before another one of the same parent, in DOM order.
  *
  * @param node - The node.
@@ -670,142 +756,6 @@ function stayingRows(sources: Int32Array, held: number): Uint8Array {
  */
 function precedes(node: Node, reference: Node | null): boolean {
   return !reference || (membersOf(node).compareDocumentPosition(reference) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-}
-
-/**
- * Finds the first and the last node, in DOM order, an item renders directly into `parentNode` (see {@link firstNode}
- * and {@link lastNode}), among the ones still there: not only the ones owned by its context, but also the ones owned by
- * its descendant contexts (e.g. the content of a nested `@if`/`@for`, which lives before its anchor). An item always
- * occupies a contiguous range of `parentNode`, so its nodes are the ones going from the first to the last of them.
- *
- * @param parentNode - The element the item is rendered into.
- * @param context - The context of the item.
- */
-function findItemBounds(parentNode: Node, context: _Context): void {
-  firstNode = null;
-  lastNode = null;
-  collectBounds(context, parentNode);
-}
-
-/**
- * Widens the bounds of an item (see {@link findItemBounds}) to the nodes owned by `context` and by its descendants that
- * are rendered into `parentNode`. Since all the nodes of a context are rendered into the same element, a context whose
- * nodes are rendered elsewhere (e.g. the children of an element) is skipped along with its descendants: their nodes are
- * moved together with the element containing them.
- *
- * @param context - The context to read the nodes of.
- * @param parentNode - The element the nodes have to be rendered into.
- */
-function collectBounds(context: _Context, parentNode: Node): void {
-  // The nodes of a context are all inserted into the same node
-  if (context[PARENT_NODE] !== null && context[PARENT_NODE] !== parentNode) {
-    return;
-  }
-
-  for (let i = context[LAYOUT].nodes; i < nodesEnd(context); i++) {
-    const node = context[i] as Node | null | undefined;
-    // A node code took out of a block of the item stays out, as it does without the @for
-    if (node && membersOf(node).parentNode === parentNode) {
-      widenBounds(node);
-    }
-  }
-
-  forEachInline(context, collectInlineBounds, parentNode);
-  forEachChild(context, collectBounds, parentNode);
-}
-
-/**
- * Widens the bounds of an item (see {@link findItemBounds}) to the nodes of a branch rendered inline into one of its
- * scopes (see `InlineBranch`) that are rendered into `parentNode`: the ones of a block at the top of the scope.
- *
- * @param context - The scope the branch is rendered into.
- * @param branch - The branch.
- * @param parentNode - The element the nodes have to be rendered into.
- */
-function collectInlineBounds(context: _Context, branch: InlineBranch, parentNode: Node): void {
-  const { base, nodes } = branch;
-  for (let i = 0; i < nodes.length; i++) {
-    const node = context[base + nodes[i]] as Node | null | undefined;
-    if (node && membersOf(node).parentNode === parentNode) {
-      widenBounds(node);
-    }
-  }
-}
-
-/**
- * Widens the bounds of an item (see {@link findItemBounds}) to a node.
- *
- * @param node - The node.
- */
-function widenBounds(node: Node): void {
-  if (!firstNode) {
-    firstNode = lastNode = node;
-  } else if (membersOf(node).compareDocumentPosition(firstNode) & Node.DOCUMENT_POSITION_FOLLOWING) {
-    firstNode = node;
-  } else if (membersOf(node).compareDocumentPosition(lastNode!) & Node.DOCUMENT_POSITION_PRECEDING) {
-    lastNode = node;
-  }
-}
-
-/**
- * Puts back the nodes at the top of a row that code took out of it with the DOM APIs, since the list still has its item:
- * the row shows again what it renders, in every browser, its components resumed. The nodes of the blocks inside the row
- * are left to them.
- *
- * Each node goes right after the one before it in the scope of the row, whose nodes are in the order of the template:
- * what a block between them renders is before the comment of the block, one of them.
- *
- * @param parentNode - The element the row is rendered into.
- * @param row - The scope of the row.
- * @param reference - The node to insert the first one before: the first node of the row still there, or the one after
- *   the row, `null` for the end.
- * @returns `true` when a node was put back.
- */
-function putBack(parentNode: Element, row: _Context, reference: Node | null): boolean {
-  let found = false;
-  for (let i = row[LAYOUT].nodes; i < nodesEnd(row); i++) {
-    const node = row[i] as Node | null | undefined;
-    if (node) {
-      const members = membersOf(node);
-      if (members.parentNode !== parentNode) {
-        _moveNode(parentNode, node, reference);
-        found = true;
-      }
-
-      reference = members.nextSibling;
-    }
-  }
-
-  return found;
-}
-
-/**
- * Moves the nodes of an item, from its first to its last one, before a node, keeping their order: from the last one
- * back, each one before the one moved after it. A node leaving the DOM between them (see `onLeave`), which belonged to a
- * block of the item, is no longer part of it: it stays where it is.
- *
- * The components of the row keep their render, their state and their effects in every browser (see `_moveNode`). What
- * the browser itself keeps with `moveBefore` (the focus, the scroll position of the elements inside, an open popover, a
- * running CSS animation or transition, the page of an `<iframe>`), `insertBefore` loses, in the browsers without
- * `moveBefore`.
- *
- * @param parentNode - The element the item is rendered into.
- * @param first - The first node of the item.
- * @param last - The last node of the item.
- * @param reference - The node to move the item before, `null` to move it to the end.
- */
-function moveItem(parentNode: Element, first: Node, last: Node, reference: Node | null): void {
-  let node = last;
-  let previous = membersOf(node).previousSibling;
-  _moveNode(parentNode, node, reference);
-  while (node !== first) {
-    const moved: Node = previous!;
-    previous = membersOf(moved).previousSibling;
-    if (!isLeaving(moved)) {
-      _moveNode(parentNode, moved, node);
-      node = moved;
-    }
-  }
 }
 
 /**

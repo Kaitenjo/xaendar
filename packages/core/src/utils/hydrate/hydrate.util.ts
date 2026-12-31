@@ -1,7 +1,7 @@
 import { membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import { _SSR_MARKERS, COMPONENT, HEADER } from '../../costants';
+import { _SSR_MARKERS, COMPONENT, HEADER, POSITION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { HydrateBlock } from '../../types/hydrate-block.type';
 import type { HydrateRun } from '../../types/hydrate-run.type';
@@ -63,6 +63,7 @@ export function _hydrate(parentNode: HTMLElement, parentContext: _Context, refer
   const nodeStrategy = getNodeStrategy(parentContext);
   const nodeBlock = nodeStrategy.block(parentContext, parentNode, referenceNode, 'hydrate', _SSR_MARKERS.hydrate, block.last, block.slot);
   const slot = containerSlot(parentContext, block.container);
+  parentContext[slot + POSITION] = nodeBlock.anchor;
   if (nodeBlock.marker === undefined) {
     // Rendered in the browser with nothing to load: as if the block were not there
     if (!block.load) {

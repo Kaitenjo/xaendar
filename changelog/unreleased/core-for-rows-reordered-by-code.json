@@ -3,6 +3,6 @@
   "packages": [
     "core"
   ],
-  "en": "A `@for` whose rows code reordered inside their parent, as a library sorting a list with drag and drop does, puts them all in the order of its list the next time the list changes, instead of leaving some where the code had brought them.",
-  "it": "Un `@for` le cui righe sono state riordinate da del codice dentro il loro genitore, come fa una libreria che ordina una lista con il drag and drop, le rimette tutte nell'ordine della sua lista quando questa cambia, invece di lasciarne alcune dove il codice le aveva portate."
+  "en": "A `@for` whose rows code reordered inside their parent, as a library sorting a list with drag and drop does, puts them all in the order of its list the next time the list changes, instead of leaving some where the code had brought them, or freezing the page when a row renders more than one node (an element followed by an `@if`).",
+  "it": "Un `@for` le cui righe sono state riordinate da del codice dentro il loro genitore, come fa una libreria che ordina una lista con il drag and drop, le rimette tutte nell'ordine della sua lista quando questa cambia, invece di lasciarne alcune dove il codice le aveva portate, o di bloccare la pagina quando una riga renderizza più di un nodo (un elemento seguito da un `@if`)."
 }

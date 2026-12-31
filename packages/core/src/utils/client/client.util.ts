@@ -1,4 +1,4 @@
-import { _SSR_MARKERS } from '../../costants';
+import { _SSR_MARKERS, CONTENT, POSITION } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { Block } from '../../types/if/block.type';
 import { containerSlot, getNodeStrategy } from '../context/context.util';
@@ -24,5 +24,7 @@ import { containerSlot, getNodeStrategy } from '../context/context.util';
 export function _client(parentNode: HTMLElement, parentContext: _Context, referenceNode: Comment | null, content: Block['block'], last = false, slot?: number, container = 0): void {
   const nodeStrategy = getNodeStrategy(parentContext);
   const nodeBlock = nodeStrategy.block(parentContext, parentNode, referenceNode, 'client', _SSR_MARKERS.client, last, slot);
-  parentContext[containerSlot(parentContext, container)] = content(parentNode, parentContext, nodeBlock.anchor, nodeStrategy.replace(parentNode, nodeBlock));
+  const position = containerSlot(parentContext, container);
+  parentContext[position + POSITION] = nodeBlock.anchor;
+  parentContext[position + CONTENT] = content(parentNode, parentContext, nodeBlock.anchor, nodeStrategy.replace(parentNode, nodeBlock));
 }

@@ -11,7 +11,7 @@ import type { RenderTemplateRefConfig } from '../../types/render-template-ref-co
 import type { _Template } from '../../types/template.type';
 import { applyUntilSettled } from '../apply-until-settled/apply-until-settled.util';
 import { openBlock, takeOpenedBlock } from '../branch/branch.util';
-import { _declare, blockParent, clear, clearedMeanwhile, containerSlot, disposeReporting, endBlockRender, getNodeStrategy, holdInstance, refresh, startBlockRender, update } from '../context/context.util';
+import { _declare, blockParent, clear, clearedMeanwhile, containerSlot, disposeReporting, endBlockRender, getNodeStrategy, holdInstance, nodesEnd, refresh, startBlockRender, update } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 import { _let } from '../let/let.util';
 
@@ -220,8 +220,14 @@ function showTemplate(context: _Context, container: number, parentNode: Element 
   // The first run passes over the `<!---->` the server wrote before the instance, if any
   nodeStrategy.separator(parentNode!, !!separated);
   renderInstance(context, container, parentNode!, template, findDeclaringScope(context, depth), values, nodeStrategy);
-  // Rendered once: the container does not hold the node after it, which may be of another row of a @for
-  context[container + POSITION] = null;
+  // Rendered once: the container does not hold the node after it, which may be of another row of a @for, but the slot of
+  // the first node the scope renders after the instance, which a @for places before it
+  let slot = nodesEnd(context);
+  while (slot > context[LAYOUT].nodes && !context[slot - 1]) {
+    slot--;
+  }
+
+  context[container + POSITION] = slot;
   return true;
 }
 

@@ -21,10 +21,12 @@ vi.mock('../dev-mode/dev-mode.util', async importOriginal => ({ ...await importO
 
 const { _read, _scope, clear, containerSlot, ELEMENT_LAYOUT, EMPTY_LAYOUT, mountNode, nodesEnd, refresh, update } = await import('../context/context.util');
 const { markLeavingScope } = await import('../leaving/leaving.util');
-// The namespace of the module, whose members are live bindings, read by the spec of the bounds
-const forModule = await import('./for.util');
-const { _for, _iterationVariables } = forModule;
+const { _for, _iterationVariables } = await import('./for.util');
 const { _if } = await import('../if/if.util');
+const { _client } = await import('../client/client.util');
+const { _hydrate } = await import('../hydrate/hydrate.util');
+const { _renderTemplate } = await import('../template/template.util');
+const { _try } = await import('../try/try.util');
 const { _bindEffect } = await import('../../signals/binding/binding');
 const { signal } = await import('@xaendar/reactivity');
 const { _assertPortable, _creatingRow } = await import('../portable/portable.util');
@@ -390,16 +392,6 @@ describe('_for', () => {
     }
   });
 
-  it('keeps no node of the items once a run has moved and created them', async () => {
-    const { texts, change } = setup(['a', 'b', 'c']);
-
-    // Moves two items and creates one: the bounds of each item are found, then dropped
-    await change(['c', 'a', 'd', 'b']);
-    expect(texts()).toEqual(['c', 'a', 'd', 'b']);
-    expect(forModule.firstNode).toBeNull();
-    expect(forModule.lastNode).toBeNull();
-  });
-
   it('passes the item, the index and the implicit variables to the track expression, as values', () => {
     const keys = new Array<unknown[]>();
     const context = createRoot();
@@ -756,6 +748,92 @@ describe('_for', () => {
     }
 
     expect(wrong).toEqual([]);
+  });
+
+  /**
+   * Brings each node of the rows of a list before each other one, and to the end, as code does, then sets the list to
+   * each order of its items, and returns the cases whose nodes are not the ones of the rows in that order.
+   */
+  async function misplaced(body: Body, nodesOf: (text: string) => string[]): Promise<string[]> {
+    const wrong = new Array<string>();
+    const count = 2 * nodesOf('').length;
+    for (let from = 0; from < count; from++) {
+      for (let to = 0; to <= count; to++) {
+        for (const next of [['a', 'b'], ['b', 'a']]) {
+          const { parent, change } = setup(['a', 'b'], { body, variables: null });
+          const nodes = Array.from(parent.childNodes);
+          parent.insertBefore(nodes[from], nodes[to]);
+
+          await change(next);
+          await change([...next]);
+          const shown = nodeTexts(parent).join();
+          if (shown !== [...next.flatMap(nodesOf), 'for'].join()) {
+            wrong.push(`${from} before ${to}, then ${next.join('')}: ${shown}`);
+          }
+
+          parent.remove();
+        }
+      }
+    }
+
+    return wrong;
+  }
+
+  it('puts together, in the order of the list, the rows of an element and an @if whose nodes code brought among the others', async () => {
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      nestedIf(1)(parentNode, itemContext, `${text}!`, reference);
+    };
+
+    expect(await misplaced(body, text => [text, `${text}!`, 'if'])).toEqual([]);
+  });
+
+  it('puts what every kind of block of a row renders where the template has it, whatever node code brought elsewhere', async () => {
+    const layout = layoutOf(0, 5, 5);
+    const content = (text: string) => (parentNode: HTMLElement, parentContext: Context, reference: Node | null) => {
+      const context = _scope(parentContext, layoutOf(0, 1));
+      renderItem(parentNode, context, text, reference);
+      return context;
+    };
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      Object.assign(itemContext, { [LAYOUT]: layout }).length = layout.size;
+      const anchor = reference as Comment | null;
+      const instance = (container: number, name: string) => _renderTemplate(parentNode, itemContext, reference, {
+        template: { render: (element, parent, next) => content(text + name)(element as HTMLElement, parent, next), parameters: [] },
+        container
+      });
+      instance(0, 'r');
+      renderItem(parentNode, itemContext, text, reference);
+      instance(1, 's');
+      _for(parentNode, itemContext, anchor, {
+        items: () => [1, 2],
+        track: (_context, item) => item as number,
+        block: (element, parent, items, index, next) => content(text + String(items[index]))(element, parent, next),
+        slot: freeSlot(itemContext),
+        container: 2
+      });
+      _client(parentNode, itemContext, anchor, content(`${text}c`), false, freeSlot(itemContext), 3);
+      _try(parentNode, itemContext, anchor, { content: content(`${text}t`), catch: content('caught'), slot: freeSlot(itemContext), container: 4 });
+    };
+
+    expect(await misplaced(body, text => ['r', '', 's', '1', '2'].map(name => text + name).concat('for', `${text}c`, 'client', `${text}t`, 'try'))).toEqual([]);
+  });
+
+  it('puts the content of a @hydrate of a row before its comment, whatever node code brought elsewhere', async () => {
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      _hydrate(parentNode, itemContext, reference as Comment | null, {
+        triggers: ['visible'],
+        content: (element, parent, next) => {
+          const context = _scope(parent, layoutOf(0, 1));
+          renderItem(element, context, `${text}h`, next);
+          return context;
+        },
+        slot: freeSlot(itemContext)
+      });
+    };
+
+    expect(await misplaced(body, text => [text, `${text}h`, 'hydrate'])).toEqual([]);
   });
 
   it('places the rows in order when moving one of them updates another @for, as a component resuming does', async () => {
@@ -1783,6 +1861,40 @@ describe('_for with a row throwing in its first run', () => {
 
     expect(errors).toEqual([new Error('x failed'), new Error('x failed')]);
     expect(list.querySelector('em')).toBeNull();
+  });
+
+  it('removes once each node a new row throwing in an update left, also when the code a removal runs inserts one again and removes another', async () => {
+    const { parent, change } = setup(['a'], { body: (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      if (text === 'b') {
+        parentNode.insertBefore(document.createElement('i'), reference);
+        parentNode.insertBefore(document.createElement('u'), reference);
+        throw new Error('row');
+      }
+    } });
+    const removeChild = parent.removeChild.bind(parent);
+    let removals = 0;
+    parent.removeChild = node => {
+      if (++removals > 9) {
+        throw new Error('endless removals');
+      }
+
+      removeChild(node);
+      if (node.nodeName === 'I') {
+        parent.insertBefore(node, parent.lastChild);
+        removeChild(parent.querySelector('u')!);
+      }
+
+      return node;
+    };
+    const errors = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(callback => Promise.resolve().then(callback).catch(() => {}));
+    onTestFinished(() => errors.mockRestore());
+
+    await change(['a', 'b']);
+    await flush();
+
+    // The element of the row and the other node, then the row kept
+    expect(removals).toBe(3);
   });
 
   it('leaves the rows to the @try whose content renders, which clears them with their nodes', async () => {
