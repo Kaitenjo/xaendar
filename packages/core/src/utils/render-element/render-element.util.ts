@@ -34,6 +34,7 @@ import type { RenderElement } from '../../types/render-element.type';
 import type { StructuralDirectiveRun } from '../../types/structural-directive-run.type';
 import type { StructuralElement } from '../../types/structural-element.type';
 import type { StructuralEvaluation } from '../../types/structural-evaluation.type';
+import type { _RenderStyling } from '../../types/styling/render-styling.type';
 import type { TextBinding } from '../../types/text-binding.type';
 import { _addAppliedDirective } from '../applied-directives/applied-directives.util';
 import { _prepareAttributes, removeTemplateAttribute, writeTemplateAttribute } from '../attribute-binding/attribute-binding.util';
@@ -49,7 +50,7 @@ import { HYDRATION } from '../hydration-flag/hydration-flag.util';
 import { _renderLiteralText, _renderText, _updateText } from '../render-text/render-text.util';
 import { _resolveDirective, CUSTOM_DIRECTIVE_KIND } from '../resolve-directive/resolve-directive.util';
 import { _selectBranch } from '../select-branch/select-branch.util';
-import { _prepareBranchStyling, _prepareStyling, enableStylingMerge } from '../styling-binding/styling-binding.util';
+import { _prepareBranchStyling, _prepareStyling, enableStylingMerge, removeServerStyling } from '../styling-binding/styling-binding.util';
 import { TEMPLATE_CONTENT_POLICY, toTrustedAttribute, toTrustedHtml } from '../trusted-html/trusted-html.util';
 import { connectChild } from '../try-scope/try-scope.util';
 
@@ -204,6 +205,10 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
   trackNode(element, parentNode, context, slot);
   if (prepare) {
     prepare(element, context, config);
+  }
+
+  if (HYDRATION && config.conditionalBindings && nodeStrategy !== CREATE_NODES) {
+    removeServerBranches(element, context, config.conditionalBindings);
   }
 
   if (statics && !copy) {
@@ -640,6 +645,56 @@ function applyBranch<Target, Bindings extends { readonly conditionalBindings?: R
   }
 
   return true;
+}
+
+/**
+ * Removes from an element adopted from the server what it holds of the branches of its conditional bindings the browser
+ * does not select, since the conditions may have changed after the server rendered it (a `@hydrate` waiting for its
+ * trigger): the attributes, unless the branch selected writes them too, left alone then so that a resource is not loaded
+ * again, and the classes, the declarations and the parts a branch names, before the other bindings of the element write
+ * theirs. The ones only an expression gives (`class="{ kind() }"`) stay, since nothing tells which ones the server wrote.
+ *
+ * @param element - The element.
+ * @param context - The context the element is rendered in, or the one of the branch holding the conditional bindings.
+ * @param conditionalBindings - The conditional bindings, not bound yet.
+ * @throws The error of a condition.
+ */
+function removeServerBranches(element: Element, context: _Context, conditionalBindings: readonly RenderElementConditionalBinding[]): void {
+  for (const conditionalBinding of conditionalBindings) {
+    // The conditions read the variables through the scope of a branch (see `bindConditionalBindings`)
+    const scope = _scope(context, EMPTY_LAYOUT);
+    const selected = untracked(() => _selectBranch(conditionalBinding, scope));
+    const kept = new Set<string>();
+    if (selected) {
+      forEachBranchAttribute(selected, ({ name }) => kept.add(name));
+      removeServerBranches(element, scope, selected.conditionalBindings ?? []);
+    }
+
+    for (const branch of conditionalBinding.branches) {
+      if (branch !== selected) {
+        forEachBranchAttribute(branch, attribute => {
+          const { name } = attribute;
+          if (name === 'class' || name === 'style' || name === 'part') {
+            removeServerStyling(element, attribute as _RenderStyling);
+          } else if (!kept.has(name) && membersOf(element).hasAttribute(name)) {
+            (attribute as RenderElementAttribute).unbind!(scope, element, attribute as RenderElementAttribute);
+          }
+        });
+      }
+    }
+  }
+}
+
+/**
+ * Calls a function with every attribute a branch of a conditional binding of an element may write, the ones of the
+ * conditional bindings nested in it included.
+ *
+ * @param branch - The branch.
+ * @param visit - The function.
+ */
+function forEachBranchAttribute(branch: RenderElementConditionalBinding['branches'][number], visit: (attribute: _RenderElementBinding) => void): void {
+  branch.attributes?.forEach(visit);
+  branch.conditionalBindings?.forEach(({ branches }) => branches.forEach(nested => forEachBranchAttribute(nested, visit)));
 }
 
 /**

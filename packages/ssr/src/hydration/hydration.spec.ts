@@ -1118,6 +1118,48 @@ describe('hydration', () => {
       expect(console.warn).not.toHaveBeenCalled();
     });
 
+    it('gives an element, once hydrated, only what the branches its conditions select now write, not what the server wrote for the others', async () => {
+      class Offer extends CustomElement {
+        public locked = signal(true);
+        public step = signal(1);
+      }
+      const offer = await register('offer', Offer, () => [
+        '@hydrate (interaction) {',
+        '<button @if (locked()) { disabled title="Locked" class="locked off" style="color: red; top: 1px" part="lock" } @else { data-free class="off" }>Buy</button>',
+        '<b class="base on" style="color: blue" @if (locked()) { class.on="{ step() > 0 }" style.color="{ `red` }" }>b</b>',
+        '<img src="/a.png" alt="" @if (locked()) { width="1" height="2" } @else { width="1" } />',
+        '<i @switch (step()) { @case (1) { title="one" } @case (2) { lang="{ `it` }" @if (locked()) { hidden } @else { dir="ltr" } } }>i</i>',
+        '<u @if (!locked()) { title="free" }>u</u>',
+        '<s @if (locked()) { class="lost" }>s</s>',
+        '}'
+      ].join(''), ['locked', 'step']);
+      const host = load(await renderToString(offer.Server)) as Offer;
+      const root = host.shadowRoot!;
+      offer.define();
+      expect(root.querySelector('button')!.disabled).toBe(true);
+      const image = root.querySelector('img')!;
+      const written = vi.spyOn(image, 'setAttribute');
+
+      root.querySelector('s')!.removeAttribute('class');
+      host.locked.set(false);
+      host.step.set(2);
+      await flush();
+      root.querySelector('i')!.click();
+
+      expect(root.querySelector('button')!.outerHTML).toBe('<button class="off" data-free="">Buy</button>');
+      expect(root.querySelector('b')!.outerHTML).toBe('<b class="base on" style="color: blue;">b</b>');
+      expect(image.outerHTML).toBe('<img src="/a.png" alt="" width="1">');
+      expect(written).not.toHaveBeenCalled();
+      expect(root.querySelector('i')!.outerHTML).toBe('<i lang="it" dir="ltr">i</i>');
+      expect(root.querySelector('u')!.outerHTML).toBe('<u title="free">u</u>');
+      expect(root.querySelector('s')!.outerHTML).toBe('<s>s</s>');
+
+      host.locked.set(true);
+      await flush();
+      expect(root.querySelector('button')!.disabled).toBe(true);
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
     it('renders the content at once in a page rendered in the browser, whatever its triggers', async () => {
       const badge = await registerBadge();
       const shop = await register('shop', Shop, shopTemplate, ['open']);

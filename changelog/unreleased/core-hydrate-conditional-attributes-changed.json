@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A tag hydrated after the condition of its `@if` or of its `@switch` changed, as in a `@hydrate` waiting for its trigger, no longer keeps the attributes, the classes and the styles the server wrote for the branch no longer selected: a button does not stay disabled.",
+  "it": "Un tag idratato dopo che la condizione del suo `@if` o del suo `@switch` è cambiata, come in un `@hydrate` in attesa del suo trigger, non mantiene più gli attributi, le classi e gli stili che il server aveva scritto per il ramo non più selezionato: un pulsante non resta disabilitato."
+}

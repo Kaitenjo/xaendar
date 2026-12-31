@@ -176,6 +176,29 @@ export function _removeStyling(_context: _Context, target: Element | BindingHost
 }
 
 /**
+ * Removes from an element adopted from the server the classes, the declarations or the parts a branch of a conditional
+ * binding names, which the server wrote for a branch the browser no longer selects: no source of the element holds them.
+ *
+ * @param element - The element.
+ * @param styling - The binding of the branch.
+ */
+export function removeServerStyling(element: Element, { name, statics = [], keys = [] }: _RenderStyling): void {
+  const members = membersOf(element) as HTMLElement;
+  const text = members.getAttribute(name);
+  // The string of the branch alternates the keys and their values
+  const written = statics.filter((_key, index) => index % 2 === 0).concat(keys) as string[];
+  if (name === 'style') {
+    written.forEach(key => members.style.removeProperty(key));
+  } else if (text) {
+    members.setAttribute(name, text.split(/\s+/).filter(token => !written.includes(token)).join(' '));
+  }
+
+  if (!members.getAttribute(name)) {
+    members.removeAttribute(name);
+  }
+}
+
+/**
  * Marks, before the bindings of an element are applied, its `class`, its `style` and its `part` that another source
  * than its own bindings may write (see `RenderElement.styling`), so that the binding of the template writing them keeps
  * itself in the sources of the element (see `StylingSlot`), where a host attribute writing one of its keys finds it:
