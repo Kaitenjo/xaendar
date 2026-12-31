@@ -1,8 +1,0 @@
-{
-  "type": "fix",
-  "packages": [
-    "cli"
-  ],
-  "en": "`xd prerender` exits with code 1 when every route it renders answers 404, as in an application served below a folder whose entry gives `renderPage()` no `base`: it wrote pages of errors and ended with success.",
-  "it": "`xd prerender` esce con codice 1 quando tutte le route che renderizza rispondono 404, come in un’applicazione servita sotto una cartella il cui entry non dà la `base` a `renderPage()`: scriveva pagine di errore e terminava con successo."
-}
