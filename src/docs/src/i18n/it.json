@@ -2601,8 +2601,20 @@
         "td7": "Supporto ai template negli editor.",
         "td8": "Utility e tipi condivisi dagli altri pacchetti.",
         "td9": "I signal: <code>signal</code>, <code>computed</code>, <code>effect</code>, <code>untracked</code>, <code>resource</code>.",
+        "td10": "Le route come dati, l’URL come signal, l’outlet che mostra la pagina di ogni route, e i link.",
+        "td11": "La dependency injection: valori che un elemento dà alla parte della pagina sotto di lui.",
+        "td12": "Le richieste come risorse, e un client con gli interceptor.",
+        "td13": "Gli stati, i validatori e gli errori dei campi di un form, nativi o componenti.",
+        "td14": "Animazioni, liste virtuali, classi e stili, HTML dai dati, portali e focus.",
+        "td15": "Le traduzioni, e numeri, date ed elenchi nella lingua della pagina.",
+        "td16": "L’HTML delle pagine scritto dal server.",
+        "td17": "Un’applicazione che si apre senza rete e si può installare.",
+        "td18": "I fogli di stile dei design token, caricati da ogni pagina, e il controllo dei loro nomi.",
+        "td19": "Il pannello che <code>xd start</code> aggiunge alla pagina: componenti, signal, aggiornamenti.",
+        "td20": "I componenti in Storybook, ognuno negli stati che contano.",
+        "td21": "Le regole di ESLint per gli errori con i signal che TypeScript accetta.",
         "callout1": {
-          "body": "Ogni applicazione importa <code>@xaendar/core</code>, <code>@xaendar/reactivity</code> e <code>@xaendar/signals</code>. I pacchetti che aggiungono una funzionalità, come <code>@xaendar/router</code>, <code>@xaendar/di</code>, <code>@xaendar/http</code> e <code>@xaendar/forms</code>, si installano con <a href=\"/it/tools/cli\"><code>xd add</code></a> nelle applicazioni che li usano. Gli altri nella tabella sono strumenti di build e per l’editor."
+          "body": "Ogni applicazione importa <code>@xaendar/core</code>, <code>@xaendar/reactivity</code> e <code>@xaendar/signals</code>. I pacchetti che aggiungono una funzionalità, da <code>@xaendar/router</code> a <code>@xaendar/pwa</code>, si installano con <a href=\"/it/tools/cli\"><code>xd add</code></a> nelle applicazioni che li usano. Gli altri sono strumenti di build e per l’editor."
         }
       },
       "whatXaendarDoesNot": {
@@ -3104,7 +3116,7 @@
       "api": {
         "eyebrow": "Riferimenti",
         "title": "Riferimenti API",
-        "lead": "Ogni simbolo esportato dai pacchetti di Xaendar, raggruppato per pacchetto. Ognuno porta alla sua pagina: cosa fa, la sua firma, le sue opzioni e i suoi membri uno per uno, ed esempi. Filtra per nome o per tipo.",
+        "lead": "Ogni simbolo esportato dai pacchetti qui sotto, ognuno con la sua pagina: cosa fa, la sua firma, le sue opzioni e i suoi membri uno per uno, ed esempi. Le direttive, i form e gli strumenti sono documentati in pagine proprie, che trovi da <a href=\"/it/overview\">Cos’è Xaendar?</a>. Filtra per nome o per tipo.",
         "packages": {
           "@xaendar/core": "Componenti, direttive, i loro decoratori, le loro classi base e i tipi di input, model e query.",
           "@xaendar/reactivity": "I signal: signal, computed, effect, untracked e resource, le funzioni per osservarli, attendere e convertirli, e i loro tipi. Con i componenti di Xaendar e senza.",
