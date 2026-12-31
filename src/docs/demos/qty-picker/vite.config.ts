@@ -1,4 +1,5 @@
-import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 
 /*
@@ -8,7 +9,11 @@ import { defineConfig } from 'vite';
   The framework comes from the sources of the packages of this repository, as in the documentation site, so that
   the demo is always the one of the version being released.
 */
-const packages = path.resolve(import.meta.dirname, '../../../../packages');
+const repository = resolve(import.meta.dirname, '../../../..');
+
+// The paths of the root tsconfig, the only place declaring the aliases: `resolve.tsconfigPaths` does not reach the
+// modules of the templates, which are no files
+const { compilerOptions: { paths } }: { compilerOptions: { paths: Record<string, [string]> } } = JSON.parse(readFileSync(resolve(repository, 'tsconfig.json'), 'utf-8'));
 
 export default defineConfig({
   build: {
@@ -25,7 +30,6 @@ export default defineConfig({
     }
   },
   resolve: {
-    alias: ['common', 'core', 'internals', 'reactivity', 'signals', 'types']
-      .map(name => ({ find: new RegExp(`^@xaendar/${name}$`), replacement: path.join(packages, name, 'src/public-api.ts') }))
+    alias: Object.entries(paths).map(([specifier, [path]]) => ({ find: new RegExp(`^${specifier}$`), replacement: resolve(repository, `${path}.ts`) }))
   }
 });
