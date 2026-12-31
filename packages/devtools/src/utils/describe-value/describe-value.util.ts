@@ -160,10 +160,14 @@ export function readPath(core: CoreRuntime, value: unknown, path: readonly strin
  *
  * @param core - The runtime of the application.
  * @param value - The value.
- * @returns What the signal holds, or the value.
+ * @returns What the signal holds, the error of a computed one that throws, or the value.
  */
 function unwrap(core: CoreRuntime, value: unknown): unknown {
-  return core.getSignalKind(value) ? core.readSignal(value) : value;
+  try {
+    return core.getSignalKind(value) ? core.readSignal(value) : value;
+  } catch (error) {
+    return error;
+  }
 }
 
 /**
@@ -358,12 +362,13 @@ function cut(text: string): string {
 /**
  * Writes a value as the JSON the panel edits.
  *
- * @param value - The value.
+ * @param read - Gives the value: a writable computed signal whose callback throws has none.
  * @param names - The names listed in the same reading.
  * @returns The JSON, `undefined` for a value JSON does not hold as it is, too long to be edited or refusing to be read.
  */
-export function toJson(value: unknown, names: ListedNames = new Map()): string | undefined {
+export function toJson(read: () => unknown, names: ListedNames = new Map()): string | undefined {
   try {
+    const value = read();
     const json = isJson(value, 0, { left: MAX_JSON }, names) ? JSON.stringify(value) : undefined;
     return json && json.length <= MAX_JSON ? json : undefined;
   } catch {

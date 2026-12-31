@@ -328,7 +328,7 @@ export class Agent {
         return {
           ...member,
           value: describeValue(this._core, value, [String(index), member.name], this._expanded, names),
-          json: this._core.isWritableSignal(value) ? toJson(this._core.readSignal(value), names) : undefined,
+          json: this._core.isWritableSignal(value) ? toJson(() => this._core.readSignal(value), names) : undefined,
           readers: describeReaders(this._core, value, node => this._nameSignal(node), effect => this._nameOwnerOf(effect as unknown as Effect))
         };
       })

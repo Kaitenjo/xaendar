@@ -86,7 +86,7 @@ describe('describeValue()', () => {
     revoke();
     for (const value of [refusing, revoked, signal(revoked)]) {
       expect(describeAt(value)).toEqual({ type: 'object', text: '(unreadable)', expandable: false });
-      expect(toJson(value)).toBeUndefined();
+      expect(toJson(() => value)).toBeUndefined();
     }
 
     expect(toText({ revoked }, core)).toBe('{ revoked: (unreadable) }');
@@ -113,13 +113,13 @@ describe('toJson()', () => {
   it('gives the JSON of what goes through it unchanged alone', () => {
     const cycle: Record<string, unknown> = {};
     cycle['self'] = cycle;
-    expect([1, 'a', true, null, [1, { a: [] }], Object.create(null)].map(value => toJson(value))).toEqual(['1', '"a"', 'true', 'null', '[1,{"a":[]}]', '{}']);
-    expect([undefined, NaN, 1n, () => 1, new Cart(), new Date(), cycle, { get a() { return 1; } }, { a: undefined }, Array(200).fill(1)].map(value => toJson(value))).toEqual(Array(10).fill(undefined));
+    expect([1, 'a', true, null, [1, { a: [] }], Object.create(null)].map(value => toJson(() => value))).toEqual(['1', '"a"', 'true', 'null', '[1,{"a":[]}]', '{}']);
+    expect([undefined, NaN, 1n, () => 1, new Cart(), new Date(), cycle, { get a() { return 1; } }, { a: undefined }, Array(200).fill(1)].map(value => toJson(() => value))).toEqual(Array(10).fill(undefined));
   });
 
   it('gives none for a value too long to be edited', () => {
-    expect(toJson('a'.repeat(9_998))).toHaveLength(10_000);
+    expect(toJson(() => 'a'.repeat(9_998))).toHaveLength(10_000);
     const row = Array(100).fill(1000);
-    expect(['a'.repeat(9_999), 'a'.repeat(20_000), Array(30).fill(row), Array(100).fill(Array(100).fill(row)), new Uint8Array(2)].map(value => toJson(value))).toEqual(Array(5).fill(undefined));
+    expect(['a'.repeat(9_999), 'a'.repeat(20_000), Array(30).fill(row), Array(100).fill(Array(100).fill(row)), new Uint8Array(2)].map(value => toJson(() => value))).toEqual(Array(5).fill(undefined));
   });
 });

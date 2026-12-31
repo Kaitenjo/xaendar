@@ -22,7 +22,7 @@ const { hook } = await vi.hoisted(async () => {
 
 const core = await import('@xaendar/core');
 const runtime = await import('@xaendar/core/devtools');
-const { computed, effect, resource, signal } = await import('@xaendar/reactivity');
+const { computed, effect, resource, signal, writableComputed } = await import('@xaendar/reactivity');
 const { CustomDirective, CustomElement, Event: EventDecorator, Property, Query, WebComponent, _enableHostDirectives } = core;
 // The components of this spec are not compiled by the plugin, which installs what applies their host directives
 _enableHostDirectives();
@@ -308,6 +308,21 @@ describe('Agent', () => {
     expect([counter.count(), counter.double(), counter.step()]).toEqual([9, 18, 7]);
     await wait(150);
     expect(member('clicks', 1)!.value!.type).toBe('undefined');
+  });
+
+  it('shows and logs the error of a writable computed signal whose callback throws, and still writes it', async () => {
+    const log = vi.spyOn(console, 'log').mockReturnValue();
+    const error = new Error('no choice');
+    Object.assign(counter, { choice: writableComputed(() => { throw error; }) });
+    select('x-agent-counter');
+    expect(member('choice')).toMatchObject({ kind: 'writable', value: { type: 'error', text: 'Error: no choice' } });
+    expect(member('choice')!.json).toBeUndefined();
+    agent.receive({ type: 'log', path: ['0', 'choice'] });
+    expect(log).toHaveBeenLastCalledWith('$xd =', error);
+
+    agent.receive({ type: 'write', path: ['0', 'choice'], json: '2' });
+    await wait(150);
+    expect(member('choice')).toMatchObject({ value: { text: '2' }, json: '2' });
   });
 
   it('logs the element and its values, keeping them as $xd', () => {
