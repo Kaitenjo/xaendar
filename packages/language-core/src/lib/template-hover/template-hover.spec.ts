@@ -71,6 +71,10 @@ describe('getTemplateHover', () => {
     project.write('src/child.html', '<b part="{kind}"></b><i part="label"></i>');
     expect(getTemplateHover(analysis, at('my-child'))?.contents).toMatch(/\*\*Parts\*\*: `label`, and parts expressions write$/);
 
+    // A name never ends its code span: what follows would be markdown, whose images load
+    project.write('src/child.html', '<b part="a`![x](y)`"></b>');
+    expect(getTemplateHover(analysis, at('my-child'))?.contents).toMatch(/\*\*Parts\*\*: `` a`!\[x\]\(y\)` ``$/);
+
     project.write('src/child.html', '<b></b>');
     expect(getTemplateHover(analysis, at('my-child'))?.contents).not.toContain('Parts');
     expect(getTemplateHover(analysis, at('label'))?.contents).not.toContain('Parts');

@@ -23,6 +23,12 @@ describe('describeVariable()', () => {
     expect(describeVariable('--b', variables)).toBeUndefined();
   });
 
+  it('leaves as text what a value and a comment hold of markdown', () => {
+    const dir = createTemporaryProject({ 'tokens.css': ':root {\n  /* `a` ![x](http://e.com/x) */\n  --a: a\n````\n![x](http://e.com/x);\n}' });
+
+    expect(describeVariable('--a', new DesignTokenProject({ dir, tokens: ['tokens.css'] }).variables)).toBe('`````css\n/* tokens.css · :root */\n--a: a\n````\n![x](http://e.com/x);\n`````\n\n\\`a\\` !\\[x\\](http://e.com/x)');
+  });
+
   it('gives a value without a comment, and the beginning of a very long selector', () => {
     const dir = createTemporaryProject({ 'tokens.css': `${'a,'.repeat(200)} b { --a: red }` });
 

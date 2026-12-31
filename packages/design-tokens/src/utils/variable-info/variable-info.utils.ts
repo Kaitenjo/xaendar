@@ -46,7 +46,8 @@ export function findVariableAt({ declarations, named, uses }: FileVariables, off
 
 /**
  * Describes a custom property for the editor, in Markdown: its values, each with the rules giving it and its stylesheet, and
- * what its comments say.
+ * what its comments say. All of it is of the project, which others may have written, and stays text: an image of a comment, or
+ * of a value ending the block of code, would load from its site as soon as the editor shows it.
  *
  * @param name - The name.
  * @param variables - The custom properties of the project.
@@ -59,8 +60,24 @@ export function describeVariable(name: string, { declarations }: ProjectVariable
   }
 
   const values = located.map(({ rules, value, path }) => `/* ${[basename(path), ...rules.map(shortenRule)].join(' · ').replaceAll('*/', '* /')} */\n${name}: ${value};`);
-  const descriptions = new Set(located.flatMap(({ description }) => description ?? []));
-  return [`\`\`\`css\n${values.join('\n')}\n\`\`\``, ...descriptions].join('\n\n');
+  const descriptions = new Set(located.flatMap(({ description }) => description?.replace(/[\\`*_[\]<>&~|]/g, '\\$&') ?? []));
+  return [toCssBlock(values.join('\n')), ...descriptions].join('\n\n');
+}
+
+/**
+ * Writes some CSS in a code block, with a fence longer than any run of backticks it holds, which could end the block.
+ *
+ * @param css - The CSS.
+ * @returns The markdown.
+ */
+function toCssBlock(css: string): string {
+  let length = 3;
+  for (const [ticks] of css.matchAll(/`+/g)) {
+    length = Math.max(length, ticks.length + 1);
+  }
+
+  const fence = '`'.repeat(length);
+  return `${fence}css\n${css}\n${fence}`;
 }
 
 /**

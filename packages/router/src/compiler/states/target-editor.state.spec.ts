@@ -22,6 +22,7 @@ export const routes = defineRoutes([
   { path: ':lang/guide', component: Home },
   { path: 'tools', children: [{ path: target, component: Home, children: [{ path: 'x', component: Home }] }, { path: 'fixed', component: Home }] },
   { path: 'it\\'s "odd"', component: Home },
+  { path: 'ticks/\`![x](y)\`', component: Home },
   { path: '**', component: Home }
 ]);
 ${REGISTER}
@@ -79,10 +80,14 @@ describe('hoverTarget()', () => {
       ['/users/42/edit', '**Route** `/users/:id/edit`\n\n- `id`: `42`\n\nShows `Home`'],
       ['/', '**Route** `/`\n\nShows `Home`'],
       ['/docs/a/b', '**Route** `/docs/**`\n\n- `**`: `a/b`\n\nShows `Home`'],
-      ['/docs', '**Route** `/docs/**`\n\n- `**`: ``\n\nShows `Home`'],
+      ['/docs', '**Route** `/docs/**`\n\n- `**`: ` `\n\nShows `Home`'],
       ['/terms', '**Route** `/terms`'],
       ['/admin', '**Route** `/admin`']
     ]);
+  }, TIMEOUT);
+
+  it('keeps in its code span a path holding backticks', async () => {
+    expect(await hover('/ticks/|`![x](y)`')).toEqual([['/ticks/`![x](y)`', '**Route** `` /ticks/`![x](y)` ``\n\nShows `Home`']]);
   }, TIMEOUT);
 
   it('shows where a redirect leads', async () => {

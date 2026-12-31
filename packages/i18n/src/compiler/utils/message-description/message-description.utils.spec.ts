@@ -67,6 +67,15 @@ describe('describeMessage', () => {
     expect(description).toContain('| `it` | `a\\|b` |');
   });
 
+  it('writes the id, the meaning, the description and the languages as text, which a repository of others may hold', () => {
+    const image = '![x](http://e.com/x)';
+    const description = describeMessage({ ...message, id: `a\`${image}\``, meaning: image, description: `a ${image}` }, { ...project, locales: { [`it\`${image}\``]: project.locales['it'] } });
+
+    expect(description).toContain(`**Message** \`\` a\`${image}\` \`\`, the content`);
+    expect(description).toContain('**Meaning**: !\\[x\\](http://e.com/x)\n\n**Description**: a !\\[x\\](http://e.com/x)');
+    expect(description).toContain(`| \`\` it\`${image}\` \`\` |`);
+  });
+
   it('writes a translation as text whatever it holds, so that no markdown of a translator is rendered', () => {
     const describe = (id: string): string | undefined => describeMessage({ ...message, id }, project).split('\n').find(line => line.startsWith('| `it`'));
 

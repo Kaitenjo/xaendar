@@ -1,4 +1,5 @@
 import { type ComponentContentTemplateMetadata, type ComponentMetadata, type ExtensionRegistry, resolveShimPosition, type Span, walkTemplate } from '@xaendar/compiler';
+import { toCodeBlock, toCodeSpan } from '@xaendar/internals';
 import { displayPartsToString, forEachChild, isIdentifier, isPropertyDeclaration, isTupleTypeNode, isTypeReferenceNode, type LanguageService, type Node, type QuickInfo, type TypeNode } from 'typescript';
 import { findDefinitionTarget } from '../template-definition/template-definition';
 import type { ExtensionErrorReporter } from '../types/extension-error-reporter.type';
@@ -89,7 +90,7 @@ function describeParts(component: ComponentMetadata, registry: ExtensionRegistry
     return undefined;
   }
 
-  const names = parts.names.map(part => `\`${part}\``).join(', ');
+  const names = parts.names.map(toCodeSpan).join(', ');
   return `**Parts**: ${names || 'none'}${parts.open ? `${names ? ', and' : ', but'} parts expressions write` : ''}`;
 }
 
@@ -113,7 +114,7 @@ function describeContentTemplates({ contentTemplates }: ComponentMetadata, langu
   const descriptions = new Array<string>();
   for (const [name, template] of contentTemplates) {
     const kind = template.kind === 'required' ? ' (required)' : template.kind === 'all' ? ' (any number)' : '';
-    descriptions.push(`\`${name}(${readDeclaredParameters(template, languageService) ?? '…'})\`${kind}`);
+    descriptions.push(`${toCodeSpan(`${name}(${readDeclaredParameters(template, languageService) ?? '…'})`)}${kind}`);
   }
 
   return `**Content templates**: ${descriptions.join(', ')}`;
@@ -237,7 +238,7 @@ function toMarkdown(quickInfo: QuickInfo | undefined): string | undefined {
     return undefined;
   }
 
-  const sections = [`\`\`\`ts\n${displayPartsToString(quickInfo.displayParts)}\n\`\`\``];
+  const sections = [toCodeBlock(displayPartsToString(quickInfo.displayParts), 'ts')];
   const documentation = displayPartsToString(quickInfo.documentation);
   if (documentation) {
     sections.push(documentation);

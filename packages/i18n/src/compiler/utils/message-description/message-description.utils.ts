@@ -1,3 +1,4 @@
+import { escapeMarkdown, toCodeBlock, toCodeSpan } from '@xaendar/internals';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { ProjectI18n } from '../../types/project-i18n.type';
 import { readCatalogFile } from '../catalog-file/catalog-file.utils';
@@ -32,19 +33,19 @@ const KINDS: Readonly<Record<I18nMessage['kind'], string>> = {
  * @returns The markdown.
  */
 export function describeMessage(message: I18nMessage, project: ProjectI18n | undefined): string {
-  const sections = [`**Message** \`${message.id}\`, ${KINDS[message.kind]}${message.attribute === undefined ? '' : ` \`${message.attribute}\``}${message.explicitId ? '' : ' (the id is the digest of its text)'}`, fence(message.text)];
+  const sections = [`**Message** ${toCodeSpan(message.id)}, ${KINDS[message.kind]}${message.attribute === undefined ? '' : ` ${toCodeSpan(message.attribute)}`}${message.explicitId ? '' : ' (the id is the digest of its text)'}`, toCodeBlock(message.text, 'text')];
   if (message.meaning !== undefined) {
-    sections.push(`**Meaning**: ${message.meaning}`);
+    sections.push(`**Meaning**: ${escapeMarkdown(message.meaning)}`);
   }
 
   if (message.description !== undefined) {
-    sections.push(`**Description**: ${message.description}`);
+    sections.push(`**Description**: ${escapeMarkdown(message.description)}`);
   }
 
   if (message.placeholders.length) {
     const rows = message.placeholders.map(placeholder => placeholder.kind === 'interpolation'
-      ? `| \`{${placeholder.name}}\` | ${cell(placeholder.expression)} |`
-      : `| \`${placeholder.empty ? `<${placeholder.name}/>` : `<${placeholder.name}>…</${placeholder.name}>`}\` | the element ${cell(`<${placeholder.tag}>`)} |`);
+      ? `| ${cell(`{${placeholder.name}}`)} | ${cell(placeholder.expression)} |`
+      : `| ${cell(placeholder.empty ? `<${placeholder.name}/>` : `<${placeholder.name}>…</${placeholder.name}>`)} | the element ${cell(`<${placeholder.tag}>`)} |`);
     sections.push(['**Placeholders**', '', '| Placeholder | Stands for |', '| --- | --- |', ...rows].join('\n'));
   }
 
@@ -69,7 +70,7 @@ function describeTranslations({ id }: I18nMessage, { locales }: ProjectI18n): st
     const catalog = readCatalogFile(path);
     if (catalog) {
       const translation = catalog.entries.get(id);
-      rows.push(`| \`${locale}\` | ${translation ? cell(translation) : '*no translation*'} |`);
+      rows.push(`| ${cell(locale)} | ${translation ? cell(translation) : '*no translation*'} |`);
     }
   }
 
@@ -77,19 +78,8 @@ function describeTranslations({ id }: I18nMessage, { locales }: ProjectI18n): st
 }
 
 /**
- * Writes a text in a code block, long enough fence for the backticks the text holds.
- *
- * @param text - The text.
- * @returns The block.
- */
-function fence(text: string): string {
-  const ticks = writeTicks(text, 3);
-  return `${ticks}text\n${text}\n${ticks}`;
-}
-
-/**
- * Writes a text as the content of a cell of a table: in a code span no backtick, no bar and no line break of the text ends,
- * so that a translation, which others write, is never read as markdown (an image loads from the editor, a link opens).
+ * Writes a text as the content of a cell of a table: in a code span (see `toCodeSpan`) no bar of the text ends, so that a
+ * translation, which others write, is never read as markdown.
  *
  * A bar is one of the text after an odd number of backslashes: after a lone one of the text, which no valid translation
  * writes before a bar, two are added, and one more is shown.
@@ -98,25 +88,5 @@ function fence(text: string): string {
  * @returns The cell.
  */
 function cell(text: string): string {
-  const ticks = writeTicks(text, 1);
-  // The spaces are of the span, not of its text: they part its backticks from the ones of the text
-  const space = ticks.length > 1 ? ' ' : '';
-  const line = text.replace(/[\r\n]+/g, ' ').replace(/(?<!\\)\\*\|/g, bar => `${bar.length % 2 ? '\\' : '\\\\'}${bar}`);
-  return `${ticks}${space}${line}${space}${ticks}`;
-}
-
-/**
- * Writes the backticks around a text: more than the ones of its longest run, which would close them otherwise.
- *
- * @param text - The text.
- * @param fewest - The fewest backticks.
- * @returns The backticks.
- */
-function writeTicks(text: string, fewest: number): string {
-  let count = fewest;
-  for (const [run] of text.matchAll(/`+/g)) {
-    count = Math.max(count, run.length + 1);
-  }
-
-  return '`'.repeat(count);
+  return toCodeSpan(text).replace(/(?<!\\)\\*\|/g, bar => `${bar.length % 2 ? '\\' : '\\\\'}${bar}`);
 }

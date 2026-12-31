@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "language-core",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "Hovering the tag of a component shows the names of its parts and of its content templates as text whatever they hold: a backtick in one made what follows markdown, and an image there was requested from its site.",
+  "it": "Il passaggio del mouse sul tag di un componente mostra come testo i nomi delle sue parti e dei suoi content template, qualunque cosa contengano: un backtick in uno di essi rendeva markdown ciò che segue, e un'immagine scritta lì veniva richiesta al suo sito."
+}
