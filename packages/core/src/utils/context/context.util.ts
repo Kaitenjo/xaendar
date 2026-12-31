@@ -939,7 +939,8 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
   scope[PARENT_NODE] = null;
   scope[CLEANUP] = null;
   // Its variables stay: a component leaving may still render a template the scope, or one inside it, declares
-  scope.fill(null, scope[LAYOUT].nodes);
+  // Emptied as created: the refresh running, whose binding cleared the scope, passes over the bindings after it
+  scope.fill(undefined, scope[LAYOUT].nodes);
   // A scope adopting nodes, cleared while the hydration runs, is not kept by the map of the strategies
   setStrategy(scope, CREATE_NODES);
   // Its nodes gone, it is marked again by the next handler registered in it: a mark left takes room in the set for good
@@ -1253,7 +1254,8 @@ export function disposeReporting(effect: Effect | null | undefined): void {
  * Visits the cleanups of a slot holding them (see {@link addCleanup}), in the order they were registered, the ones
  * registered meanwhile included when the slot held several already: the array holding them is read as it is at each
  * step, and so is the longer one replacing it when a cleanup is added (see {@link pushCleanup}). A cleanup removed
- * meanwhile is not visited, and leaves a hole until no slot is visited anymore (see {@link visitedSlots}).
+ * meanwhile is not visited, and leaves a hole until no slot is visited anymore (see {@link visitedSlots}). None is
+ * visited once the scope is cleared meanwhile, which ran them all.
  *
  * @template Argument - What the visit receives besides the cleanup.
  * @param scope - The scope.
@@ -1273,9 +1275,9 @@ function forEachCleanup<Argument>(scope: _Context, slot: number, visit: (cleanup
 
   visitedSlots.push(scope, slot);
   try {
-    for (let i = 0; ; i++) {
+    for (let i = 0; scope[slot]; i++) {
       if (i >= cleanups.length) {
-        const current = scope[slot] as Cleanup | (Cleanup | null)[] | null | undefined;
+        const current = scope[slot] as Cleanup | (Cleanup | null)[];
         if (current === cleanups || !Array.isArray(current) || current.length <= i) {
           return;
         }
@@ -1316,7 +1318,7 @@ function runCleanupReporting(cleanup: Cleanup): void {
 /**
  * Runs again the bindings a scope keeps in its slots reading a variable changed in the refresh running, reading the
  * identifiers at each binding: the ones a `@let` adds while the scope runs reach the bindings after it, and the ones
- * before it reading them run again (see {@link refreshBefore}).
+ * before it reading them run again (see {@link refreshSitesReading}).
  *
  * @param scope - The scope.
  * @param sites - The bindings, in the order the compiler generated them.
@@ -1414,7 +1416,10 @@ function runCleanup(cleanup: Cleanup): void {
   if (typeof cleanup === 'function') {
     cleanup();
   } else if ('reads' in cleanup) {
-    cleanup.effect?.dispose();
+    const { effect } = cleanup;
+    // The run clearing its own scope finds the binding stopped (see `rerunBinding`)
+    cleanup.effect = undefined;
+    effect?.dispose();
   } else if ('scope' in cleanup) {
     // A scope held outside of the containers renders nothing beside the nodes of the scope holding it: it removes its own
     clear(cleanup.scope);
@@ -1594,11 +1599,13 @@ function refreshCleanup(cleanup: Cleanup): void {
 /**
  * Runs a binding again, with the current values of the variables: the run decides again whether it is an effect (see
  * `_runBinding`), so its previous effect, if any, is disposed. When the run throws, the binding stays as it was and the
- * error is reported in a microtask, as the one of an effect run by the queue: the refresh goes on.
+ * error is reported in a microtask, as the one of an effect run by the queue: the refresh goes on. When the run clears
+ * the scope of the binding, as one destroying its component, the binding is over, and so is the effect of the run.
  *
  * @param binding - The binding.
  */
 function rerunBinding(binding: Binding): void {
+  const previous = binding.effect;
   let effect: Effect | null;
   try {
     effect = _runBinding(binding.callback, binding.first, binding.second, binding.third);
@@ -1609,14 +1616,20 @@ function rerunBinding(binding: Binding): void {
     return;
   }
 
-  disposeReporting(binding.effect);
+  if (binding.effect !== previous) {
+    disposeReporting(effect);
+    return;
+  }
+
+  disposeReporting(previous);
   binding.effect = effect;
 }
 
 /**
  * Runs again a binding a scope keeps in its slots (see `BindingSite`), with its target and the current values of the
  * variables, as {@link rerunBinding} does: its previous effect, if any, is disposed. A binding not bound yet, whose
- * effect slot is still empty, is passed over: its first run reads the current values.
+ * effect slot is still empty, is passed over: its first run reads the current values. So is one whose scope, or branch,
+ * was cleared by a binding before it.
  *
  * @param scope - The scope.
  * @param site - The binding.
@@ -1636,6 +1649,12 @@ function rerunSite(scope: _Context, site: BindingSite, base: number): void {
     queueMicrotask(() => {
       throw error;
     });
+    return;
+  }
+
+  // Cleared by its own run
+  if (scope[slot] !== previous) {
+    disposeReporting(effect);
     return;
   }
 

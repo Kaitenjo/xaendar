@@ -636,7 +636,7 @@ describe('clear', () => {
 
     expect(removed).toEqual([b, a]);
     expect(seen).toEqual(['cleanup 0', 'child 0']);
-    expect(scope.slice(HEADER)).toEqual(['a', null, null, null, null, null]);
+    expect(scope.slice(HEADER)).toEqual(['a', undefined, undefined, undefined, undefined, undefined]);
     expect(scope[PARENT_NODE]).toBeNull();
   });
 
@@ -1026,6 +1026,38 @@ describe('bindings in the slots of the scope', () => {
 
     expect(() => tasks[0]()).toThrow('boom');
     expect(scope[HEADER + 2]).toBe(effect);
+  });
+
+  it.each([['slots', true], ['cleanups', false]])('stops at a binding clearing the scope as it runs again, no effect left, the bindings kept in the %s', async (_case, slots) => {
+    const signal = new Signal.State(1);
+    const sites = [0, 1, 2].map((effect): BindingSite => slots ? { reads: [0], effect } : { reads: [0] });
+    const scope = _scope(null, siteLayout(slots ? sites : [], 3));
+    const clearing = vi.fn(() => {
+      signal.get();
+      if (scope[HEADER] === 'b') {
+        clear(scope);
+      }
+    });
+    const after = vi.fn(() => signal.get());
+    scope[HEADER] = 'a';
+    [after, clearing, after].forEach((update, i) => {
+      sites[i].update = update;
+      _bindSite(scope, sites[i]);
+    });
+    expect(Signal.subtle.introspectSinks(signal)).toHaveLength(3);
+    const reported = vi.spyOn(globalThis, 'queueMicrotask');
+
+    update(scope, HEADER, 'b');
+    refresh(scope, [0]);
+
+    // The first one ran again before
+    expect([clearing.mock.calls.length, after.mock.calls.length]).toEqual([2, 3]);
+    expect(reported).not.toHaveBeenCalled();
+    expect(Signal.subtle.hasSinks(signal)).toBe(false);
+    signal.set(2);
+    await flush();
+    expect([clearing.mock.calls.length, after.mock.calls.length]).toEqual([2, 3]);
+    reported.mockRestore();
   });
 
   it('disposes the effects of its bindings when it is cleared', async () => {

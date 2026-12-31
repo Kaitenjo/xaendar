@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A binding that destroys its own component while it runs again for a variable of the template (the item of a `@for`, a `@let`), as an input whose component calls `destroy()`, no longer makes the bindings after it throw `Cannot read properties of null`, nor leaves one of them listening to its signals.",
+  "it": "Un binding che distrugge il proprio componente mentre viene rieseguito per una variabile del template (l'elemento di un `@for`, un `@let`), come un input il cui componente chiama `destroy()`, non fa più lanciare `Cannot read properties of null` ai binding dopo di lui, né ne lascia uno in ascolto dei suoi signal."
+}

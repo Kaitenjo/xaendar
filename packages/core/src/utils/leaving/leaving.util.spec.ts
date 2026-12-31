@@ -135,7 +135,7 @@ describe('markLeavingScope', () => {
     expect(element.parentNode).toBe(parent);
     expect(isLeaving(element)).toBe(true);
     expect(cleanup).toHaveBeenCalledOnce();
-    expect(scope[HEADER]).toBeNull();
+    expect(scope[HEADER]).toBeUndefined();
     expect(holder[CLEANUP]).toEqual([other, expect.objectContaining({ node: element, parentNode: parent, holder })]);
 
     resolve();
@@ -345,7 +345,7 @@ describe('markLeavingScope', () => {
 
     expect(handler).not.toHaveBeenCalled();
     expect(element.parentNode).toBeNull();
-    expect(scope[HEADER]).toBeNull();
+    expect(scope[HEADER]).toBeUndefined();
     expect(kept.element.parentNode).toBe(kept.parent);
     expect(parent.childNodes).toHaveLength(0);
   });
