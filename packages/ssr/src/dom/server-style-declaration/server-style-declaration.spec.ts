@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { AttributeOwner } from '../types/attribute-owner.type';
+import { ServerTokenList } from '../server-token-list/server-token-list';
 import { ServerStyleDeclaration } from './server-style-declaration';
 
 /**
@@ -44,6 +45,32 @@ describe('ServerStyleDeclaration', () => {
     expect(style.cssText).toBe('-moz-appearance: none; -ms-transform: none; float: left;');
     expect((style as unknown as Record<symbol, number>)[own]).toBe(1);
     expect(style.length).toBe(3);
+  });
+
+  it('keeps the members of every object, and gives no property of CSS to the other models of an attribute', () => {
+    const style = new ServerStyleDeclaration(ownerWith('color: red;'));
+    const tokens = new ServerTokenList(ownerWith(), 'class') as ServerTokenList & Record<string, unknown>;
+    tokens.color = 'blue';
+
+    expect(style.valueOf()).toBe(style);
+    expect(String(style)).toBe('[object Object]');
+    expect(tokens.color).toBe('blue');
+    expect(tokens.display).toBeUndefined();
+    expect(tokens.length).toBe(0);
+  });
+
+  it('runs no proxy for its own members, reached for a name nothing declares alone', () => {
+    const get = vi.spyOn(Reflect, 'get');
+    const set = vi.spyOn(Reflect, 'set');
+    const style = new ServerStyleDeclaration(ownerWith('color: red;'));
+    style.setProperty('width', '1px');
+    style.removeProperty('color');
+    const text = style.cssText;
+    const calls = get.mock.calls.length + set.mock.calls.length;
+    vi.restoreAllMocks();
+
+    expect(text).toBe('width: 1px;');
+    expect(calls).toBe(0);
   });
 
   it('declares a property in its place, or at the end, writing the attribute as a browser serializes it', () => {

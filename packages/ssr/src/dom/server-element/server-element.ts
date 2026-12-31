@@ -47,13 +47,13 @@ export class ServerElement {
    */
   private readonly _attributes = new Map<string, string>();
   /**
-   * The classes of the element (see {@link classList}).
+   * The classes of the element (see {@link classList}), created when they are first read.
    */
-  private readonly _classList = new ServerTokenList(this, 'class');
+  private _classList?: ServerTokenList;
   /**
-   * The inline style of the element (see {@link style}).
+   * The inline style of the element (see {@link style}), created when it is first read.
    */
-  private readonly _style = new ServerStyleDeclaration(this);
+  private _style?: ServerStyleDeclaration;
   /**
    * The parts of the element (see {@link part}), created when they are first read.
    */
@@ -77,7 +77,7 @@ export class ServerElement {
    * @returns The classes.
    */
   public get classList(): ServerTokenList {
-    return this._classList;
+    return this._classList ??= new ServerTokenList(this, 'class');
   }
 
   /**
@@ -95,7 +95,7 @@ export class ServerElement {
    * @returns The inline style.
    */
   public get style(): ServerStyleDeclaration {
-    return this._style;
+    return this._style ??= new ServerStyleDeclaration(this);
   }
 
   /**
@@ -423,7 +423,7 @@ export class ServerElement {
    * `ServerAttributeModel`): the `classList` for `class`, the `style` for `style`, the `part` for `part`.
    *
    * @param name - The name of the attribute.
-   * @returns The model, `undefined` for another attribute.
+   * @returns The model, `undefined` for another attribute, or while nothing read it.
    */
   private _modelOf(name: string): ServerAttributeModel<unknown> | undefined {
     switch (name) {
