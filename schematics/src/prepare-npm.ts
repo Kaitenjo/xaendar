@@ -42,8 +42,9 @@ type Preparation = {
   missing: PackageJson | undefined;
 
   /**
-   * The id of the trusted publisher to take away, when it has one: the one of the workflow takes its place, since npm lets
-   * the packages of some accounts have one alone, and the ones of others up to 10.
+   * The id of the trusted publisher to take away, whose place the one of the workflow takes: the one of the workflow itself,
+   * no longer honoured, or the only one, since npm lets the packages of some accounts have no more. The ones of others may
+   * have up to 10, and keep them.
    */
   revoked: string | undefined;
 };
@@ -105,14 +106,14 @@ function readVersionUsers(name: string): string[] | undefined {
 }
 
 /**
- * Reads the trusted publisher of a package. npm asks the second factor even to read it, which it does only when its
+ * Reads the trusted publishers of a package. npm asks the second factor even to read them, which it does only when its
  * output goes to the terminal: the command then runs there once, and is read after, npm asking nothing more for the five
  * minutes it offers.
  *
  * @param name - The name of the package.
- * @returns Its publisher, or `undefined` when it has none.
+ * @returns Its publishers.
  */
-function readPublisher(name: string): Publisher | undefined {
+function readPublishers(name: string): Publisher[] {
   const command = `trust list ${name} --json`;
   let answer = askNpm(command);
   if (answer.stderr.includes('code EOTP')) {
@@ -121,10 +122,11 @@ function readPublisher(name: string): Publisher | undefined {
   }
 
   if (answer.status !== 0) {
-    stop(`npm does not tell the trusted publisher of ${name}: ${answer.stderr}\n   (when it asks the second factor, choose not to be asked again for 5 minutes)`);
+    stop(`npm does not tell the trusted publishers of ${name}: ${answer.stderr}\n   (when it asks the second factor, choose not to be asked again for 5 minutes)`);
   }
 
-  return answer.stdout.trim() ? JSON.parse(answer.stdout) as Publisher : undefined;
+  // npm prints one object after the other, without an array
+  return JSON.parse(`[${answer.stdout.trim().replace(/^\}\s+\{$/gm, '}, {')}]`) as Publisher[];
 }
 
 /**
@@ -146,11 +148,10 @@ async function findPreparations(packageJsons: readonly PackageJson[], renewed: r
       continue;
     }
 
-    const publisher = readPublisher(name);
-    const ready = publisher && publisher.repository === WORKFLOW.repository && publisher.file === WORKFLOW.file && publisher.environment === WORKFLOW.environment
-      && publisher.permissions?.includes('createPackage') && users.includes(WORKFLOW_USER) && !renewed.includes(name);
-    if (!ready) {
-      preparations.push({ name, missing: undefined, revoked: publisher?.id });
+    const publishers = readPublishers(name);
+    const own = publishers.find(({ repository, file, environment }) => repository === WORKFLOW.repository && file === WORKFLOW.file && environment === WORKFLOW.environment);
+    if (!own?.permissions?.includes('createPackage') || !users.includes(WORKFLOW_USER) || renewed.includes(name)) {
+      preparations.push({ name, missing: undefined, revoked: (own ?? (publishers.length === 1 ? publishers[0] : undefined))?.id });
     }
 
     await sleep(PAUSE);

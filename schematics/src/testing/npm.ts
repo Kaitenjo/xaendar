@@ -13,7 +13,7 @@ export type Registry = {
   /**
    * The trusted publishers, by the name of their package.
    */
-  publishers: Record<string, { id: string, repository: string, file: string, environment: string, permissions: string[] }>;
+  publishers: Record<string, Array<{ id: string, repository: string, file: string, environment: string, permissions: string[] }>>;
 
   /**
    * The versions staged.
@@ -83,7 +83,7 @@ function prepare(registry: Registry, registryPath: string, command: string, args
     const name = local?.name ?? args[1];
     switch (command === 'publish' || command === 'view' ? command : `${command} ${args[0]}`) {
       case 'publish':
-        output = publishers[name] ? '' : 'warn';
+        output = publishers[name]?.length ? '' : 'warn';
         break;
 
       case 'view': {
@@ -95,16 +95,17 @@ function prepare(registry: Registry, registryPath: string, command: string, args
       }
 
       case 'trust list':
-        output = publishers[name] ? JSON.stringify(publishers[name]) : '';
+        // As npm does: one object after the other
+        output = (publishers[name] ?? []).map(publisher => `\n${JSON.stringify(publisher, null, 2)}\n`).join('');
         break;
 
       case 'trust revoke':
-        delete publishers[name];
+        publishers[name] = publishers[name].filter(({ id }) => id !== args[args.indexOf('--id') + 1]);
         break;
 
       case 'trust github':
         missing = !packages[name];
-        publishers[name] = { id: `new-${name}`, repository: args[args.indexOf('--repo') + 1], file: args[args.indexOf('--file') + 1], environment: args[args.indexOf('--env') + 1], permissions: args.includes('--allow-publish') ? ['createPackage'] : [] };
+        (publishers[name] ??= []).push({ id: `new-${name}`, repository: args[args.indexOf('--repo') + 1], file: args[args.indexOf('--file') + 1], environment: args[args.indexOf('--env') + 1], permissions: args.includes('--allow-publish') ? ['createPackage'] : [] });
         break;
 
       case 'stage publish':

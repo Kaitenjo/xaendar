@@ -19,7 +19,7 @@ const PUBLISHER = { id: 'old', repository: 'Kaitenjo/xaendar', file: 'release.ym
  */
 const REGISTRY: Partial<Registry> = {
   packages: { '@xaendar/core': ['owner', WORKFLOW_USER], '@xaendar/forms': ['owner'] },
-  publishers: { '@xaendar/core': PUBLISHER, '@xaendar/forms': PUBLISHER }
+  publishers: { '@xaendar/core': [PUBLISHER], '@xaendar/forms': [PUBLISHER] }
 };
 
 /**
@@ -62,9 +62,9 @@ describe('prepare-npm', () => {
       'stage reject staged-@xaendar/router'
     ]);
     expect(registry.publishers).toEqual({
-      '@xaendar/core': PUBLISHER,
-      '@xaendar/forms': { ...PUBLISHER, id: 'new-@xaendar/forms' },
-      '@xaendar/router': { ...PUBLISHER, id: 'new-@xaendar/router' }
+      '@xaendar/core': [PUBLISHER],
+      '@xaendar/forms': [{ ...PUBLISHER, id: 'new-@xaendar/forms' }],
+      '@xaendar/router': [{ ...PUBLISHER, id: 'new-@xaendar/router' }]
     });
     expect(registry.staged).toHaveLength(1);
   });
@@ -75,9 +75,19 @@ describe('prepare-npm', () => {
     ['no environment', { environment: undefined }],
     ['staging alone', { permissions: ['createStagedPackage'] }]
   ])('makes again a publisher for %s', (_, wrong) => {
-    const { output } = prepare([], { ...REGISTRY, publishers: { ...REGISTRY.publishers, '@xaendar/core': { ...PUBLISHER, ...wrong } as typeof PUBLISHER } });
+    const { output } = prepare([], { ...REGISTRY, publishers: { ...REGISTRY.publishers, '@xaendar/core': [{ ...PUBLISHER, ...wrong } as typeof PUBLISHER] } });
 
     expect(output).toContain('@xaendar/core: its trusted publisher taken away');
+  });
+
+  it('takes away the publisher of the workflow alone from a package with others', () => {
+    const others = [{ ...PUBLISHER, id: 'one', file: 'publish.yml' }, { ...PUBLISHER, id: 'two', repository: 'someone/xaendar' }];
+    const { output, writes, registry } = prepare(['--go'], { ...REGISTRY, publishers: { '@xaendar/core': others, '@xaendar/forms': [...others, PUBLISHER] } });
+
+    expect(output).toContain('@xaendar/core: given the trusted publisher');
+    expect(writes.filter(command => command.startsWith('trust revoke'))).toEqual(['trust revoke @xaendar/forms old']);
+    expect(registry.publishers['@xaendar/core'].map(({ id }) => id)).toEqual(['one', 'two', 'new-@xaendar/core']);
+    expect(prepare([], { ...REGISTRY, publishers: { ...REGISTRY.publishers, '@xaendar/core': [...others, PUBLISHER] } }).output).not.toContain('@xaendar/core');
   });
 
   it('makes again the publisher of the packages named', () => {
@@ -95,7 +105,7 @@ describe('prepare-npm', () => {
   it.each([
     ['whoami undefined', 'You are not logged in to npm', 'ENEEDAUTH'],
     ['view @xaendar/core@>=0.0.0-0 _npmUser', 'npm does not tell the versions of @xaendar/core', 'E503'],
-    ['trust list @xaendar/core', 'npm does not tell the trusted publisher of @xaendar/core', 'E503'],
+    ['trust list @xaendar/core', 'npm does not tell the trusted publishers of @xaendar/core', 'E503'],
     ['stage publish @xaendar/router', 'npm stage publish --access public failed', 'E500'],
     ['stage list', 'npm does not list the staged versions', 'E500']
   ])('stops when "%s" fails', (command, message, error) => {

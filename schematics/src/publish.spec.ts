@@ -144,14 +144,14 @@ describe('publish', () => {
   });
 
   it('checks, publishing nothing, that npm lets the workflow publish each package', () => {
-    const publishers = { '@xaendar/common': PUBLISHER, '@xaendar/core': PUBLISHER, '@xaendar/forms': PUBLISHER };
+    const publishers = { '@xaendar/common': [PUBLISHER], '@xaendar/core': [PUBLISHER], '@xaendar/forms': [PUBLISHER] };
     const refused = check({ publishers });
 
     expect(refused.status).toBe(1);
     expect(refused.output).toContain('does not let this workflow publish 1 package(s): @xaendar/types\n');
     expect(refused.commands).toEqual(['common', 'core', 'forms', 'types', 'types', 'types'].map(name => `publish @xaendar/${name}`));
 
-    const allowed = check({ publishers: { ...publishers, '@xaendar/types': PUBLISHER }, errors: { 'publish @xaendar/core': ['E502'] } });
+    const allowed = check({ publishers: { ...publishers, '@xaendar/types': [PUBLISHER] }, errors: { 'publish @xaendar/core': ['E502'] } });
     expect(allowed.status).toBe(0);
     expect(allowed.commands).toHaveLength(5);
   });
