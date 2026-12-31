@@ -1615,6 +1615,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: '⚠  The types of @acme/ui import clsx, which its package.json does not declare: TypeScript may not find it in an application installing the library. Add it to the dependencies or to the peerDependencies of @acme/ui',
+    page: 'tools/cli'
+  },
+  {
+    phase: 'Build',
     message: '⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace',
     page: 'tools/cli'
   },

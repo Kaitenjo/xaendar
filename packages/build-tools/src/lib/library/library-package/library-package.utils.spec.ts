@@ -7,7 +7,7 @@ import { createProgram, ModuleKind, ModuleResolutionKind, type Program } from 't
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import { toPosixPath } from '../../utils/path/path.utils';
-import { createLibraryManifest, createLibraryPackageJson } from './library-package.utils';
+import { createLibraryManifest, createLibraryPackageJson, findUndeclaredTypePackages } from './library-package.utils';
 
 /**
  * Temporary directory holding the sources of the fixture library.
@@ -343,5 +343,20 @@ describe('createLibraryPackageJson()', () => {
     expect(packageJson.sideEffects).toEqual(['./card.js', './tile.js', './chunks/*.js']);
     expect(packageJson.peerDependencies).toEqual({ '@xaendar/core': '^1.2.0' });
     expect(packageJson).not.toHaveProperty('peerDependenciesMeta');
+  });
+});
+
+describe('findUndeclaredTypePackages()', () => {
+  it('leaves out the library itself, the packages it requires in any way, and the ones whose types it requires', () => {
+    const packageJson = {
+      name: '@acme/ui',
+      dependencies: { clsx: '^2.0.0', '@types/react': '^19.0.0' },
+      peerDependencies: { '@acme/kit': '^1.0.0', '@types/acme__legacy': '^1.0.0' },
+      optionalDependencies: { sharp: '^1.0.0' },
+      devDependencies: { zod: '^4.0.0' }
+    };
+
+    expect(findUndeclaredTypePackages(new Set(['zod', 'clsx', 'react', '@acme/ui', '@acme/kit', '@acme/legacy', 'sharp', '@types/node']), packageJson)).toEqual(['@types/node', 'zod']);
+    expect(findUndeclaredTypePackages(new Set(['@types/node']), { name: '@acme/ui', peerDependencies: { '@types/node': '>=22' } })).toEqual([]);
   });
 });

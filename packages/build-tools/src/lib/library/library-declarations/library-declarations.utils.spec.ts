@@ -31,9 +31,11 @@ const DIAGNOSTIC = { category: 1, code: 6059, file: undefined, start: undefined,
  *
  * @param name - The name of the folder of the library.
  * @param files - The files of the library, by path relative to its folder.
+ * @param xaendarPackages - The packages of Xaendar the declarations import, filled.
+ * @param typePackages - The other packages they import, filled.
  * @returns The folder of the declarations.
  */
-function emitLibrary(name: string, files: Record<string, string>, xaendarPackages = new Set<string>()): string {
+function emitLibrary(name: string, files: Record<string, string>, xaendarPackages = new Set<string>(), typePackages = new Set<string>()): string {
   const libraryRoot = `${root}/${name}`;
   const all: Record<string, string> = Object.assign({
     'tsconfig.json': JSON.stringify({ compilerOptions: { module: 'esnext', moduleResolution: 'bundler', target: 'esnext', noEmit: true, strict: true, paths: { '@ui/*': ['./src/*'] } }, include: ['src/**/*.ts'] })
@@ -44,7 +46,8 @@ function emitLibrary(name: string, files: Record<string, string>, xaendarPackage
   }
 
   const library = { name: '@acme/ui', root: libraryRoot, entry: `${libraryRoot}/src/public-api.ts`, ssr: false, customElements: [] };
-  emitLibraryDeclarations(createLibraryProgram(library, `${libraryRoot}/dist`), `${libraryRoot}/src`, xaendarPackages);
+  const analysis = { base: `${libraryRoot}/src`, entries: { 'public-api': library.entry } };
+  emitLibraryDeclarations(createLibraryProgram(library, `${libraryRoot}/dist`), analysis, xaendarPackages).forEach(typePackage => typePackages.add(typePackage));
   return `${libraryRoot}/dist`;
 }
 
@@ -127,6 +130,62 @@ describe('emitLibraryDeclarations()', () => {
     expect(xaendarPackages).toEqual(new Set(['@xaendar/theme', '@xaendar/types', '@xaendar/focus']));
   });
 
+  it('tells the packages the declarations the entries lead to import, whatever the import is written like', () => {
+    const typePackages = new Set<string>();
+    const xaendarPackages = new Set<string>();
+    const typed = (name: string) => ({
+      [`node_modules/${name}/package.json`]: JSON.stringify({ name, types: 'index.d.ts' }),
+      [`node_modules/${name}/index.d.ts`]: 'export type Value = string;\n'
+    });
+    emitLibrary('type-packages', {
+      'src/public-api.ts': 'export * from \'./card/card\';\nexport type { Value } from \'@acme/reexported/deep/path\';\nexport type { Local } from \'#local\';\n',
+      'src/card/card.ts': [
+        'import type { Value } from \'type-only\';',
+        'import type { Value as Inner } from \'inner-only\';',
+        'import type { IncomingMessage } from \'node:http\';',
+        'import type { EventEmitter } from \'events\';',
+        'import type { Legacy } from \'legacy\';',
+        'import type { Theme } from \'../types/theme\';',
+        'export class Card {',
+        '  public value: Value = \'\';',
+        '  public request?: IncomingMessage;',
+        '  public emitter?: EventEmitter;',
+        '  public legacy?: Legacy;',
+        '  public theme?: Theme;',
+        '  public other(): import(\'import-type\').Value { const inner: Inner = this.value; return inner; }',
+        '}',
+        ''
+      ].join('\n'),
+      // Back to the card, which is read once
+      'src/types/theme.d.ts': '/// <reference types="node" />\n/// <reference types="referred/client" />\nimport type { Value } from \'by-hand\';\nimport type { Card } from \'../card/card\';\nexport type Theme = Value | Card;\n',
+      'src/types/legacy.d.ts': 'declare module \'legacy\' {\n  export type Legacy = number;\n}\ndeclare module \'events\' {\n  export type EventEmitter = number;\n}\n',
+      // One of npm for the browsers, which TypeScript reads after the module of Node
+      'node_modules/events/package.json': JSON.stringify({ name: 'events', main: 'events.js' }),
+      'node_modules/events/events.js': 'module.exports = {};\n',
+      // No entry leads to it
+      'src/testing/fixture.ts': 'import type { Value } from \'fixture-only\';\nimport type { Router } from \'@xaendar/router\';\nexport const fixture: Value = \'\';\nexport type Fake = Router;\n',
+      ...typed('type-only'),
+      ...typed('inner-only'),
+      ...typed('import-type'),
+      ...typed('by-hand'),
+      ...typed('fixture-only')
+    }, xaendarPackages, typePackages);
+
+    expect(typePackages).toEqual(new Set(['@acme/reexported', 'type-only', '@types/node', 'import-type', 'referred', 'by-hand']));
+    expect(xaendarPackages).toEqual(new Set());
+  });
+
+  it('tells a package with the name of a module of Node, when no types of Node describe that module', () => {
+    const typePackages = new Set<string>();
+    emitLibrary('node-name', {
+      'src/public-api.ts': 'export type { Bytes } from \'buffer\';\n',
+      'node_modules/buffer/package.json': JSON.stringify({ name: 'buffer', types: 'index.d.ts' }),
+      'node_modules/buffer/index.d.ts': 'export type Bytes = string;\n'
+    }, undefined, typePackages);
+
+    expect(typePackages).toEqual(new Set(['buffer']));
+  });
+
   it('leaves as it is a bundle of declarations', () => {
     const bundle = factory.createBundle([]);
     let transformed: unknown;
@@ -141,7 +200,7 @@ describe('emitLibraryDeclarations()', () => {
       }
     } as unknown as Program;
 
-    emitLibraryDeclarations(program, '/lib/src', new Set());
+    emitLibraryDeclarations(program, { base: '/lib/src', entries: {} }, new Set());
 
     expect(transformed).toBe(bundle);
   });
@@ -149,7 +208,7 @@ describe('emitLibraryDeclarations()', () => {
   it('throws on what TypeScript reports emitting them', () => {
     const emitted = { getSourceFiles: () => [], emit: () => ({ diagnostics: [DIAGNOSTIC] }) } as unknown as Program;
 
-    expect(() => emitLibraryDeclarations(emitted, '/lib/src', new Set())).toThrow('File is not under rootDir.');
+    expect(() => emitLibraryDeclarations(emitted, { base: '/lib/src', entries: {} }, new Set())).toThrow('File is not under rootDir.');
   });
 });
 

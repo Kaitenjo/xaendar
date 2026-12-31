@@ -1,4 +1,5 @@
 import type { Program } from 'typescript';
+import type { DeclarationImports } from './declaration-imports.type';
 
 /**
  * What the rewriting of the paths of the declarations of a library reads and collects (see `emitLibraryDeclarations`).
@@ -18,7 +19,7 @@ export type DeclarationsRewrite = {
    */
   readonly declarationFiles: Set<string>;
   /**
-   * The packages of Xaendar the declarations import (see `addXaendarPackage`), filled.
+   * What the declarations of each module of the library import, by the absolute path of its source, filled.
    */
-  readonly xaendarPackages: Set<string>;
+  readonly imports: Map<string, DeclarationImports>;
 };

@@ -19,5 +19,13 @@
   "type": "module",
   "xaendar": {
     "target": "browser"
+  },
+  "peerDependencies": {
+    "@types/node": ">=22"
+  },
+  "peerDependenciesMeta": {
+    "@types/node": {
+      "optional": true
+    }
   }
 }

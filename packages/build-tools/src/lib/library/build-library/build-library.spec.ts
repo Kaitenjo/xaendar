@@ -68,7 +68,8 @@ vi.mock('../library-form-fields/library-form-fields.utils', () => ({
 
 vi.mock('../library-package/library-package.utils', () => ({
   createLibraryManifest: vi.fn(() => ({ schemaVersion: 1 })),
-  createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' }))
+  createLibraryPackageJson: vi.fn(() => ({ name: '@acme/ui' })),
+  findUndeclaredTypePackages: vi.fn(() => [])
 }));
 
 vi.mock('../library-ranges/library-ranges.utils', () => ({
@@ -100,7 +101,7 @@ import { createCustomElementsManifest } from '../library-custom-elements/library
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectInputTypes } from '../library-form-fields/library-form-fields.utils';
-import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { createLibraryManifest, createLibraryPackageJson, findUndeclaredTypePackages } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
 import { copyLibraryTexts } from '../library-texts/library-texts.utils';
 import { addTokensToElements, addTokensToPackageJson, readLibraryTokens } from '../library-tokens/library-tokens.utils';
@@ -169,7 +170,7 @@ describe('buildLibrary()', () => {
     expect(build).toHaveBeenCalledExactlyOnceWith({ server: false });
     const xaendarPackages = vi.mocked(createExternalMatcher).mock.calls[0][1];
     expect(createExternalMatcher).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, new Set());
-    expect(emitLibraryDeclarations).toHaveBeenCalledWith(PROGRAM, `${ROOT}/src`, xaendarPackages);
+    expect(emitLibraryDeclarations).toHaveBeenCalledWith(PROGRAM, ANALYSIS, xaendarPackages);
     expect(vi.mocked(emitLibraryDeclarations).mock.calls[0][2]).toBe(xaendarPackages);
     expect(createLibraryPackageJson).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, false, '1.2.0', xaendarPackages);
     expect(vi.mocked(createLibraryPackageJson).mock.calls[0][4]).toBe(xaendarPackages);
@@ -361,6 +362,19 @@ describe('buildLibrary()', () => {
     await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
 
     expect(warn).toHaveBeenCalledOnce();
+    warn.mockRestore();
+  });
+
+  it('warns of the packages its types import and its package.json does not declare', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const imported = new Set(['clsx', '@types/node']);
+    vi.mocked(emitLibraryDeclarations).mockReturnValueOnce(imported);
+    vi.mocked(findUndeclaredTypePackages).mockReturnValueOnce(['@types/node', 'clsx']);
+
+    await buildLibrary({ name: '@acme/ui', root: '/ws/libraries/ui', outDir: '/ws/dist/ui', xaendarVersion: '1.2.0' });
+
+    expect(findUndeclaredTypePackages).toHaveBeenCalledExactlyOnceWith(imported, { name: '@acme/ui', version: '1.4.0' });
+    expect(warn).toHaveBeenCalledExactlyOnceWith('⚠  The types of @acme/ui import @types/node, clsx, which its package.json does not declare: TypeScript may not find it in an application installing the library. Add it to the dependencies or to the peerDependencies of @acme/ui');
     warn.mockRestore();
   });
 

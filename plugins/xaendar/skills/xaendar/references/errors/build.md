@@ -169,6 +169,11 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A warning of `xd build`, or `buildLibrary`, on a library whose modules import a package its `package.json` does not declare in `dependencies`, `peerDependencies` or `optionalDependencies`: one listed in `devDependencies`, or in the `package.json` of the workspace alone. The build puts its code into the package of the library.
 - **Fix:** Add the package to the `dependencies` of the library, or to its `peerDependencies` when the application chooses its version. Leave it as it is to publish the copy on purpose.
 
+### `⚠  The types of @acme/ui import clsx, which its package.json does not declare: TypeScript may not find it in an application installing the library. Add it to the dependencies or to the peerDependencies of @acme/ui`
+
+- **Cause:** A warning of `xd build`, or `buildLibrary`, on a library whose declarations (`.d.ts`) import a package, or name it in a `/// <reference types>`, that its `package.json` does not declare in `dependencies`, `peerDependencies` or `optionalDependencies`. An `import type` leaves no code, so nothing else shows it: an application that has not installed the package reads `any`, or an error of TypeScript. The modules of Node need `@types/node`. The package is built all the same.
+- **Fix:** Add the package to the `dependencies` of the library, or to its `peerDependencies` when the application chooses its version. When its types are published apart, their package is enough: `@types/react` for `react`.
+
 ### `⚠  The package of @acme/ui depends on tslib@catalog:, which npm publish leaves as written: nobody could install the package. Write a version in the package.json of the library, or publish a catalog: one with pnpm from the root of the workspace`
 
 - **Cause:** A warning of `xd build`, or `buildLibrary`, on a library whose `dependencies`, `peerDependencies` or `optionalDependencies` hold a range only its workspace reads: a `catalog:` one, whose version is in a file of the package manager, a folder (`file:../kit`), or a `workspace:` one leading to a package that is not installed or has no version. The other `workspace:` ranges are written as versions. The package is built all the same.

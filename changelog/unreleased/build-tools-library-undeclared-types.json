@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools",
+    "cli"
+  ],
+  "en": "`xd build` warns when the declarations of a library import a package its `package.json` does not declare, which an `import type` hid: whoever installed the library read `any` in place of its types, or an error of TypeScript.",
+  "it": "`xd build` avvisa quando le dichiarazioni di una libreria importano un pacchetto che il suo `package.json` non dichiara, cosa che un `import type` nascondeva: chi installava la libreria trovava `any` al posto dei suoi tipi, o un errore di TypeScript."
+}

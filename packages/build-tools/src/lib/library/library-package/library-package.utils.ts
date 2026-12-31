@@ -362,3 +362,27 @@ function createSideEffects(analysis: LibraryAnalysis, ssr: boolean, declared: bo
 
   return files;
 }
+
+/**
+ * Finds the packages the declarations of a library import that its package does not require: a type-only import leaves
+ * no code, so nothing else of the build meets them, and TypeScript reads `any` or fails in an application that has not
+ * installed them. The types a package is published with apart count for it (`@types/react` for `react`).
+ *
+ * @param packages - The packages the declarations import (see `emitLibraryDeclarations`).
+ * @param packageJson - The `package.json` of the library.
+ * @returns Their names, sorted.
+ */
+export function findUndeclaredTypePackages(packages: ReadonlySet<string>, packageJson: LibraryPackageJson): string[] {
+  const declared = Object.assign({ [packageJson.name!]: '' }, packageJson.dependencies, packageJson.optionalDependencies, packageJson.peerDependencies);
+  return Array.from(packages).filter(name => !Object.hasOwn(declared, name) && !Object.hasOwn(declared, toTypesPackage(name))).sort();
+}
+
+/**
+ * Writes the name of the package DefinitelyTyped publishes the types of another one with.
+ *
+ * @param name - The name of the package (`@acme/icons`).
+ * @returns The name of the one of its types (`@types/acme__icons`).
+ */
+function toTypesPackage(name: string): string {
+  return `@types/${name.replace(/^@/, '').replace('/', '__')}`;
+}

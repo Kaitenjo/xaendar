@@ -15,7 +15,7 @@ import { createCustomElementsManifest, CUSTOM_ELEMENTS_MANIFEST } from '../libra
 import { checkLibraryDeclarations, emitLibraryDeclarations } from '../library-declarations/library-declarations.utils';
 import { collectLibraryElements, writeElementsModule, writeLibraryElementTypes } from '../library-element-types/library-element-types.utils';
 import { collectFormFields, collectInputTypes } from '../library-form-fields/library-form-fields.utils';
-import { createLibraryManifest, createLibraryPackageJson } from '../library-package/library-package.utils';
+import { createLibraryManifest, createLibraryPackageJson, findUndeclaredTypePackages } from '../library-package/library-package.utils';
 import { resolveWorkspaceRanges } from '../library-ranges/library-ranges.utils';
 import { copyLibraryTexts } from '../library-texts/library-texts.utils';
 import { addTokensToElements, addTokensToPackageJson, LIBRARY_TOKENS, readLibraryTokens } from '../library-tokens/library-tokens.utils';
@@ -105,7 +105,11 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
     await buildModules(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true));
   }
 
-  emitLibraryDeclarations(program, analysis.base, xaendarPackages);
+  const undeclared = findUndeclaredTypePackages(emitLibraryDeclarations(program, analysis, xaendarPackages), packageJson);
+  if (undeclared.length) {
+    console.warn(`⚠  The types of ${library.name} import ${undeclared.join(', ')}, which its package.json does not declare: TypeScript may not find it in an application installing the library. Add it to the dependencies or to the peerDependencies of ${library.name}`);
+  }
+
   const elements = collectLibraryElements(analysis);
   const formFields = collectFormFields(analysis, elements ?? [], program);
   if (elements?.length) {
