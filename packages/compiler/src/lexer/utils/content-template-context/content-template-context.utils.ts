@@ -6,6 +6,7 @@ import type { OpenElement } from '../../types/open-element.type';
 import { TokenType } from '../../types/token-type.enum';
 import type { AttributeValueToken } from '../../types/tokens/attribute-value-token.type';
 import { IDENTIFIER } from '../chars/chars.utils';
+import { closesTag, OpenTagNames } from '../open-tag-names/open-tag-names.model';
 
 /**
  * Matches a `<template>` whose name is being written at the end of a text: the tag, its whitespace, then the part of
@@ -53,11 +54,13 @@ export function getContentTemplateContext(source: string, offset: number, regist
  */
 function findOpenElement(tokens: ReturnType<Lexer['tokenize']>): OpenElement | undefined {
   const open = new Array<OpenElement>();
+  const names = new OpenTagNames();
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     switch (token.type) {
       case TokenType.TAG_OPEN_NAME:
         open.push([token.parts[0], undefined]);
+        names.open(token.parts[0]);
         break;
 
       case TokenType.ATTRIBUTE:
@@ -68,18 +71,18 @@ function findOpenElement(tokens: ReturnType<Lexer['tokenize']>): OpenElement | u
         break;
 
       case TokenType.TAG_SELF_CLOSE:
-        open.pop();
+        closeFrom(open, names, open.length - 1);
         break;
 
       case TokenType.TAG_OPEN_END:
         if (open.length && isVoidElement(open[open.length - 1][0])) {
-          open.pop();
+          closeFrom(open, names, open.length - 1);
         }
 
         break;
 
       case TokenType.TAG_CLOSE_NAME:
-        closeElement(open, token.parts[0]);
+        closeElement(open, names, token.parts[0]);
         break;
     }
   }
@@ -88,14 +91,29 @@ function findOpenElement(tokens: ReturnType<Lexer['tokenize']>): OpenElement | u
 }
 
 /**
- * Closes the innermost open element of a tag name, and the ones opened inside it, left unclosed.
+ * Closes the innermost open element an end tag closes, if any, and the ones opened inside it, left unclosed.
  *
  * @param open - The open elements, the innermost last, emptied in place.
- * @param tagName - The tag name of the closing tag.
+ * @param names - Their names.
+ * @param name - The name of the end tag.
  */
-function closeElement(open: OpenElement[], tagName: string): void {
-  const index = open.findLastIndex(([name]) => name === tagName);
-  if (index !== -1) {
-    open.length = index;
+function closeElement(open: OpenElement[], names: OpenTagNames, name: string): void {
+  if (names.has(name)) {
+    closeFrom(open, names, open.findLastIndex(([tagName]) => closesTag(name, tagName)));
   }
+}
+
+/**
+ * Closes an open element and the ones opened inside it.
+ *
+ * @param open - The open elements, the innermost last, emptied in place.
+ * @param names - Their names.
+ * @param index - The index of the element.
+ */
+function closeFrom(open: OpenElement[], names: OpenTagNames, index: number): void {
+  for (let i = index; i < open.length; i++) {
+    names.close(open[i][0]);
+  }
+
+  open.length = index;
 }

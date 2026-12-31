@@ -19,6 +19,14 @@ describe('getContentTemplateContext', () => {
   it('skips the elements closed before, the unclosed ones inside them included, and the templates declared before', () => {
     expect(contextAt('<my-list><template row()><b></template><template ')).toEqual({ tagName: 'my-list', is: undefined, written: '' });
     expect(contextAt('<my-list></my-list></x-unknown><template ')).toBeUndefined();
+    expect(contextAt('<my-list><legacy:acme-a></acme-a><legacy:acme-b></legacy:acme-b><template ')).toEqual({ tagName: 'my-list', is: undefined, written: '' });
+  });
+
+  it('reads thousands of elements left open before end tags closing nothing in linear time', () => {
+    const template = `${'<i>'.repeat(20_000)}${'</b>'.repeat(20_000)}<template `;
+    const start = process.cpuUsage();
+    expect(contextAt(template)).toEqual({ tagName: 'i', is: undefined, written: '' });
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
   });
 
   it('finds nothing outside the name of a <template>, nor when the template cannot be lexed up to it', () => {

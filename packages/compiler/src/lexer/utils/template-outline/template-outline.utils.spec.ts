@@ -83,6 +83,16 @@ describe('outlineTemplate', () => {
     // The parser takes the block closed so
     expect(() => parseTemplate(`${template}a }${expected.split('|')[1]}`, REGISTRY)).not.toThrow();
   });
+
+  it.each([
+    ['elements left open before end tags closing nothing', `<b>@if (a) { ${'<i>'.repeat(20_000)}${'</b>'.repeat(20_000)}{ `],
+    ['conditional bindings around structural directives', `<b ${'@if (a) { '.repeat(20_000)}${'*role() '.repeat(20_000)}title="{ `]
+  ])('reads thousands of %s in linear time', (_name, template) => {
+    const { tokens } = new Lexer(template).tokenizeTolerant();
+    const start = process.cpuUsage();
+    expect(outlineTemplate(template, tokens).text).toHaveLength(template.length);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1000);
+  });
 });
 
 describe('writeEmptyBlock', () => {

@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler", "vscode-client", "claude-plugin"],
+  "en": "Completing the name of a `<template>` in a file with thousands of tags left open and of end tags closing nothing no longer stalls the editor.",
+  "it": "Completare il nome di un `<template>` in un file con migliaia di tag lasciati aperti e di tag di chiusura che non chiudono nulla non blocca più l'editor."
+}
