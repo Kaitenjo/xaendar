@@ -1,3 +1,4 @@
+import { inlineStyleOf } from '@xaendar/internals';
 import { _SERVER_STYLE_ATTRIBUTE } from '../../costants';
 
 /**
@@ -57,8 +58,7 @@ function adoptServerStyle(element: Element, sheet: CSSStyleSheet | null): void {
   const rule = sheet?.cssRules[Number(index.slice(index.indexOf('.') + 1))] as CSSStyleRule | undefined;
   element.removeAttribute(_SERVER_STYLE_ATTRIBUTE);
   if (rule?.style.length) {
-    // Every element a template renders, HTML, SVG or MathML, has the inline style of an HTMLElement
-    (element as HTMLElement).style.cssText = rule.style.cssText;
+    inlineStyleOf(element).cssText = rule.style.cssText;
   }
 }
 

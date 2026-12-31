@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["core", "directives"],
+  "en": "The `style` bindings of a `<form>` holding a field with `name=\"style\"` or `id=\"style\"` follow their expressions, hydrated from the server too, instead of throwing and keeping the old value.",
+  "it": "I binding di `style` di un `<form>` con un campo che ha `name=\"style\"` o `id=\"style\"` seguono le loro espressioni, anche dopo l'idratazione dal server, invece di lanciare un errore e restare al valore vecchio."
+}

@@ -103,4 +103,14 @@ describe('forgetSharedName', () => {
     expect(element.style.getPropertyValue('--xd-shared-element')).toBe('');
     expect(element.style.getPropertyValue('color')).toBe('red');
   });
+
+  it('forgets the name of a form with a field named style, which the browser gives in place of its style', () => {
+    const form = document.createElement('form');
+    form.setAttribute('style', `${toSharedStyle('order')}`);
+    const { style } = form;
+    vi.spyOn(form, 'style', 'get').mockReturnValue(document.createElement('select') as unknown as CSSStyleDeclaration);
+
+    forgetSharedName(form);
+    expect(style.getPropertyValue('--xd-shared-element')).toBe('');
+  });
 });

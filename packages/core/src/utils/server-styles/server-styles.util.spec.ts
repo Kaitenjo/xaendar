@@ -35,6 +35,16 @@ describe('server styles', () => {
       expect(root.querySelectorAll('[data-xd-style]')).toHaveLength(1);
     });
 
+    it('moves the declarations of the rule of a form with a field named style, which the browser gives in place of its style', () => {
+      const root = shadowRoot(`${serverStyle('gap: 4px;')}<form data-xd-style="0"><select name="style"></select></form>`);
+      const form = root.querySelector('form')!;
+      // happy-dom keeps the style of the form
+      Object.defineProperty(form, 'style', { value: form.firstElementChild });
+
+      adoptServerStyles(root, root.firstChild as HTMLStyleElement);
+      expect(form.getAttribute('style')).toBe('gap: 4px;');
+    });
+
     it('only removes the attribute of an element whose rule is missing or declares nothing', () => {
       const root = shadowRoot(`${serverStyle('')}<p data-xd-style="0"></p><i data-xd-style="7"></i><b data-xd-style="x"></b>`);
 

@@ -80,6 +80,18 @@ export function splitClasses(text: string): string[] | undefined {
 }
 
 /**
+ * Gives the inline style of an element, HTML, SVG or MathML, which all have the one of an `HTMLElement`: a `<form>` gives
+ * in place of its `style` its field of that name or `id`, and the style is then read from the class of the elements.
+ *
+ * @param element - The element.
+ * @returns Its inline style.
+ */
+export function inlineStyleOf(element: Element): CSSStyleDeclaration {
+  const { style } = element as HTMLElement;
+  return 'setProperty' in style ? style : Reflect.get(HTMLElement.prototype, 'style', element) as CSSStyleDeclaration;
+}
+
+/**
  * The number of items up to which a list is searched one item after the other for a duplicate (see
  * {@link splitClasses}, {@link parseStyleDeclarations}), past which a set or a map holds them: a text bound from the
  * values of a user may hold thousands, and searching the list for each one would take a time quadratic in their number.

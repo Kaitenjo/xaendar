@@ -471,6 +471,17 @@ describe('a shorthand and its longhands on the same element', () => {
 });
 
 describe('writeStylingAttribute', () => {
+  it('writes and changes the style of a form with a field named style, which the browser gives in place of it', () => {
+    const form = document.createElement('form');
+    // happy-dom keeps the style of the form
+    Object.defineProperty(form, 'style', { value: document.createElement('select') });
+
+    writeStylingAttribute(form, 'style', ['gap', '4px'], ['color', 'red']);
+    expect(form.getAttribute('style')).toBe('color: red; gap: 4px;');
+    applyDirectStyling(form, 'style', ['gap', '4px'], ['color', 'red'], ['gap', '12px'], null);
+    expect(form.getAttribute('style')).toBe('gap: 12px;');
+  });
+
   it('writes the whole attribute of the resolved opinions', () => {
     const element = document.createElement('div');
     writeStylingAttribute(element, 'class', ['b', true, 'a', false], ['a', true, 'c', true]);

@@ -1,5 +1,6 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { CSS_UNITS, parseStyleDeclarations, readStyleDeclarations, readStyleValue, splitClasses, stylePriority, styleValue, toCssPropertyName } from './css.util';
+import { CSS_UNITS, inlineStyleOf, parseStyleDeclarations, readStyleDeclarations, readStyleValue, splitClasses, stylePriority, styleValue, toCssPropertyName } from './css.util';
 
 describe('CSS_UNITS', () => {
   it('holds the units of CSS in lowercase, and %', () => {
@@ -284,5 +285,18 @@ describe('stylePriority() and styleValue()', () => {
     expect(styleValue(value)).toBe(value);
     expect(parseStyleDeclarations(`color: ${value}`)).toEqual(['color', value]);
     expect(process.cpuUsage(start).user / 1000).toBeLessThan(500);
+  });
+});
+
+describe('inlineStyleOf', () => {
+  it('gives the inline style of an element, the one of a form with a field named style included', () => {
+    const paragraph = document.createElement('p');
+    const form = document.createElement('form');
+    form.setAttribute('style', 'gap: 4px;');
+    // As a browser gives it: happy-dom keeps the style of the form
+    Object.defineProperty(form, 'style', { value: document.createElement('select') });
+
+    expect(inlineStyleOf(paragraph)).toBe(paragraph.style);
+    expect(inlineStyleOf(form).getPropertyValue('gap')).toBe('4px');
   });
 });

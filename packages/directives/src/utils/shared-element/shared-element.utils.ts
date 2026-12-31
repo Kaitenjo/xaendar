@@ -1,3 +1,5 @@
+import { inlineStyleOf } from '@xaendar/internals';
+
 /**
  * The part of the elements `@@sharedElement` names, which the stylesheet of the document selects through the shadow
  * roots, and their class in a view transition (`::view-transition-group(*.xd-shared-element)`).
@@ -71,7 +73,7 @@ export function exposeSharedElement(element: Element): void {
  * @param element - The element.
  */
 export function forgetSharedName(element: HTMLElement): void {
-  element.style.removeProperty(NAME_PROPERTY);
+  inlineStyleOf(element).removeProperty(NAME_PROPERTY);
 }
 
 /**

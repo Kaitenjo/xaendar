@@ -1,4 +1,4 @@
-import { stylePriority, styleValue } from '@xaendar/internals';
+import { inlineStyleOf, stylePriority, styleValue } from '@xaendar/internals';
 import type { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { ElementSources } from '../../types/element-sources.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
@@ -355,8 +355,7 @@ export function writeStylingAttribute(element: Element, attribute: StylingAttrib
  * @param text - The text.
  */
 export function writeStylingText(element: Element, attribute: StylingAttribute, text: string): void {
-  // Every element a template renders, HTML, SVG or MathML, has the inline style of an HTMLElement
-  attribute === 'style' ? (element as HTMLElement).style.cssText = text : element.setAttribute(attribute, text);
+  attribute === 'style' ? inlineStyleOf(element).cssText = text : element.setAttribute(attribute, text);
 }
 
 /**
@@ -526,7 +525,7 @@ function settleShorthands(element: Element, changed: readonly string[], lists: R
       const key = list[j] as string;
       if (overlapsAny(key, written, 1)) {
         if (!knowsLonghands()) {
-          (element as HTMLElement).style.removeProperty(key);
+          inlineStyleOf(element).removeProperty(key);
         }
 
         writeKey(element, 'style', key, resolve(key), false);
@@ -706,8 +705,7 @@ function writeKey(element: Element, attribute: StylingAttribute, key: string, va
     return;
   }
 
-  // Every element a template renders, HTML, SVG or MathML, has the inline style of an HTMLElement
-  const { style } = element as HTMLElement;
+  const style = inlineStyleOf(element);
   if (typeof value === 'string') {
     const text = styleValue(value);
     const priority = stylePriority(value);

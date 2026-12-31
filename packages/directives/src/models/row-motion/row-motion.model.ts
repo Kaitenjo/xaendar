@@ -1,5 +1,5 @@
 import { _observeRows, _rowsObserver, type _RowsObserver } from '@xaendar/core';
-import { splitClasses } from '@xaendar/internals';
+import { inlineStyleOf, splitClasses } from '@xaendar/internals';
 import type { MoveSource } from '../../types/move-source.type';
 import type { MovingRow } from '../../types/moving-row.type';
 import { readAnimationTimes, removeClasses } from '../../utils/css-animation/css-animation.utils';
@@ -131,7 +131,7 @@ export class RowMotion implements _RowsObserver {
     const moves = this._findMoves();
     for (let i = 0; i < interrupted.length; i++) {
       const [element, transition] = interrupted[i];
-      element.style.transition = transition;
+      inlineStyleOf(element).transition = transition;
     }
 
     this._start(moves);
@@ -149,8 +149,9 @@ export class RowMotion implements _RowsObserver {
       const { running } = row;
       if (isClasses(running)) {
         element.classList.remove(...running);
-        interrupted.push([element, element.style.transition]);
-        element.style.transition = 'none';
+        const style = inlineStyleOf(element);
+        interrupted.push([element, style.transition]);
+        style.transition = 'none';
       } else {
         running?.cancel();
       }
@@ -217,9 +218,13 @@ export class RowMotion implements _RowsObserver {
       return;
     }
 
-    const own = transitions.map(({ element: { style } }) => [style.transition, style.translate]);
+    const own = transitions.map(({ element }) => {
+      const { transition, translate } = inlineStyleOf(element);
+      return [transition, translate];
+    });
     for (let i = 0; i < transitions.length; i++) {
-      const { element: { style }, x, y } = transitions[i];
+      const { element, x, y } = transitions[i];
+      const style = inlineStyleOf(element);
       style.transition = 'none';
       style.translate = `${x}px ${y}px`;
     }
@@ -229,7 +234,8 @@ export class RowMotion implements _RowsObserver {
     for (let i = 0; i < transitions.length; i++) {
       const { element, row } = transitions[i];
       element.classList.add(...row.running as readonly string[]);
-      [element.style.transition, element.style.translate] = own[i];
+      const style = inlineStyleOf(element);
+      [style.transition, style.translate] = own[i];
     }
 
     let end = 0;
