@@ -99,6 +99,12 @@ describe('readStylesheetVariables()', () => {
     expect(readStylesheetVariables('@import url(a.css); @import url( b.css ) screen, print; @import "c", url(\'d\' ),\n url(e.css), "l"; @use "f" with ($font: "g", $other: "h"); @import "i" layer(j), "k"', 'a.scss').imports).toEqual(['a.css', 'b.css', 'c', 'd', 'e.css', 'l', 'f', 'i']);
   });
 
+  it.each(['a.scss', 'a.less', 'a.pcss', 'a.styl'])('takes for no comment the slashes of an unquoted URL in %s', path => {
+    const { declarations } = readStylesheetVariables(':root {\n  --a: http://a.it/b;\n  --b: c, https://a.it; // --c: 1;\n  --d: 1px;\n}', path);
+
+    expect(declarations.map(({ name, value }) => [name, value])).toEqual([['--a', 'http://a.it/b'], ['--b', 'c, https://a.it'], ['--d', '1px']]);
+  });
+
   it('reads Sass and Less as they are written, a name made by an interpolation by its beginning', () => {
     const { prefixes, uses } = readStylesheetVariables('// var(--no)\n:root { --app-#{$name}: 1; --#{$any}: 2; a: var(--app-#{$name}) var(--b) }', 'a.scss');
 

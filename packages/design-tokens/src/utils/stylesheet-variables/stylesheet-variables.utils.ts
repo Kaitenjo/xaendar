@@ -115,9 +115,10 @@ const BARE_IMPORT = /^[ \t]*@import[ \t]+([^\s"'(\0][^"'(\n\0]*)$/gm;
 const MASKED = /\/\*|["']|url\((?=\s*[^\s"'])/gi;
 
 /**
- * The same in the other languages, which have comments of a line and interpolations too.
+ * The same in the other languages, which have comments of a line and interpolations too. The slashes of an unquoted URL
+ * (`--api: http://a.it`) begin no comment, as Sass and Less read them.
  */
-const PREPROCESSED_MASKED = new RegExp(`${MASKED.source}|//|[#@]\\{|\\$\\(`, 'gi');
+const PREPROCESSED_MASKED = new RegExp(`${MASKED.source}|(?<!:)//|[#@]\\{|\\$\\(`, 'gi');
 
 /**
  * The name of a custom property whose value is written in the lines after it, which SugarSS accepts.
