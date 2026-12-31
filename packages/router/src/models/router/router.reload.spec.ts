@@ -126,21 +126,61 @@ describe('Router and the reload of the document', () => {
     expect([router.navigating(), router.preloaded().user]).toEqual([null, 'ada']);
   });
 
-  it('keeps the data of the entry in Firefox, whose event gives none, and the ones asked with the reload', async () => {
-    const router = await start([{ path: 'users/:id', component: UserPage }]);
+  it('finds the data of every entry again in Firefox, which keeps only what `updateCurrentEntry` wrote', async () => {
+    const { promise } = Promise.withResolvers<CustomElementConstructor>();
+    const router = await start([
+      { path: 'users/:id', component: UserPage },
+      { path: 'broken', load: () => Promise.reject(new Error('offline')) },
+      { path: 'lazy', load: () => promise }
+    ]);
+    const kept = new Map<string, unknown>();
+    const write = navigation.updateCurrentEntry.bind(navigation);
+    vi.spyOn(navigation, 'updateCurrentEntry').mockImplementation(options => {
+      kept.set(navigation.currentEntry.id, options.state);
+      write(options);
+    });
+    const entries = (): unknown[] => navigation.entries().map(({ url, id }) => [url!.slice(ORIGIN.length), kept.get(id)]);
+
     await router.navigate('/users/1', { data: { from: 'list' } });
-    const { url } = navigation.currentEntry!;
+    await router.navigate('/users/2', { data: { from: 'search' } });
+    await router.navigate('/users/3', { data: { from: 'mail' }, replace: true });
+    await router.navigate('/users/4');
+    expect(entries()).toEqual([['/', undefined], ['/users/1', { from: 'list' }], ['/users/3', { from: 'mail' }], ['/users/4', undefined]]);
+
+    // the entry of a page that cannot load takes the URL and the data of the one shown
+    await navigation.traverse(2).finished;
+    await expect(router.navigate('/broken', { replace: true })).rejects.toThrow('offline');
+    await flush();
+    expect(entries()[2]).toEqual(['/users/3', { from: 'mail' }]);
+
+    // the one a script makes for the page shown has its data, unless the script gives others
+    navigation.dispatch(`${ORIGIN}/users/3`, { navigationType: 'push', sameDocument: true });
+    await flush();
+    expect(entries()[3]).toEqual(['/users/3', { from: 'mail' }]);
+    navigation.dispatch(`${ORIGIN}/users/3`, { navigationType: 'push', sameDocument: true, state: 'menu' });
+    await flush();
+    expect(entries()[4]).toEqual(['/users/3', 'menu']);
+    expect(router.data()).toBe('menu');
+
+    // reloaded while the class of the page loads
+    void router.navigate('/lazy', { data: 'lazy' });
+    expect(entries()[5]).toEqual(['/lazy', 'lazy']);
+  });
+
+  it('writes nothing once disposed, while the URL goes back to the one of the page shown', async () => {
+    const router = await start([{ path: 'users/:id', component: UserPage }, { path: 'broken', load: () => Promise.reject(new Error('offline')) }]);
+    await router.navigate('/users/1', { data: { from: 'list' } });
+    await expect(router.navigate('/broken', { replace: true })).rejects.toThrow('offline');
+    const navigate = navigation.navigate.bind(navigation);
+    const taken = vi.spyOn(navigation, 'navigate').mockImplementation((url, options) => {
+      const result = navigate(url, options);
+      disposeProviders(document);
+      return result;
+    });
     const written = vi.spyOn(navigation, 'updateCurrentEntry');
-
-    navigation.dispatch(url!, { navigationType: 'reload' });
-    expect(written).toHaveBeenLastCalledWith({ state: { from: 'list' } });
-
-    navigation.reload({ state: { from: 'search' } });
-    expect(written).toHaveBeenLastCalledWith({ state: { from: 'search' } });
-
-    written.mockClear();
-    await router.navigate('/users/2');
-    navigation.reload();
+    await flush();
+    await flush();
+    expect(taken).toHaveBeenCalledOnce();
     expect(written).not.toHaveBeenCalled();
   });
 });

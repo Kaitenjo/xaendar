@@ -1677,14 +1677,6 @@ export class Router {
     const { info, navigationType } = event;
     const url = new URL(event.destination.url);
     const isReload = navigationType === 'reload';
-    if (isReload) {
-      // Firefox forgets the data of the entry when a script asks for the reload, unless they are written during its event
-      const data = this._dataOf(event);
-      if (data !== undefined) {
-        this._navigation!.updateCurrentEntry({ state: data });
-      }
-    }
-
     const path = loading || isReload || !event.canIntercept || event.formData ? undefined : this._pathOf(url);
     const leaving = this._leaving = path === undefined || this._leftToServer(path);
     if (!leaving || this._navigating.get()?.navigationType !== 'initial') {
@@ -1755,14 +1747,25 @@ export class Router {
    * Gives the data of the entry a navigation goes to.
    *
    * @param event - The event of the navigation.
-   * @returns The data: for a move in the history, the ones of its entry, which WebKit leaves out of `event.destination`, as
-   *   Firefox does the ones of the entry `location.reload()` loads again.
+   * @returns The data: for a move in the history, the ones of its entry, which WebKit leaves out of `event.destination`.
    * @internal
    */
   protected _dataOf({ destination, navigationType }: NavigateEvent): unknown {
-    const navigation = this._navigation!;
-    const entry = navigationType === 'reload' ? navigation.currentEntry : navigationType === 'traverse' ? navigation.entries().find(({ key }) => key === destination.key) : undefined;
+    const entry = navigationType === 'traverse' ? this._navigation!.entries().find(({ key }) => key === destination.key) : undefined;
     return destination.getState() ?? entry?.getState();
+  }
+
+  /**
+   * Writes the data of the page shown in the current entry, even when it was made with them: Firefox forgets the ones
+   * given to `navigate` once the document is loaded again, for every entry of the history.
+   *
+   * @param state - The data, `undefined` for none: nothing is written, for which WebKit would throw.
+   * @internal
+   */
+  protected _keepData(state: unknown): void {
+    if (state !== undefined && !this._untracked) {
+      this._navigation?.updateCurrentEntry({ state });
+    }
   }
 
   /**
@@ -1792,16 +1795,15 @@ export class Router {
    */
   protected _adopt(event: NavigateEvent): void {
     this._track(event, event.destination.url);
-    const navigation = this._navigation!;
-    const entry = navigation.currentEntry!;
+    const entry = this._navigation!.currentEntry!;
     this._entry.set(entry.key);
     const shown = this._state.get();
     // the one of the entry: WebKit's `event.destination` gives the state of the History API
-    const data = entry.getState();
-    if (data !== undefined) {
+    const given = entry.getState();
+    const data = given === undefined ? shown.data : given;
+    this._keepData(data);
+    if (data !== shown.data) {
       this._state.set({ ...shown, data });
-    } else if (shown.data !== undefined && !this._untracked) {
-      navigation.updateCurrentEntry({ state: shown.data });
     }
   }
 
@@ -1874,10 +1876,7 @@ export class Router {
     history.replaceState(null, '', href);
     this._loading = loading;
     this._untracked?.moves.push(['replace', href]);
-    if (state !== undefined && !this._untracked) {
-      // WebKit throws for `undefined`
-      this._navigation!.updateCurrentEntry({ state });
-    }
+    this._keepData(state);
   }
 
   /**
@@ -1931,7 +1930,7 @@ export class Router {
     if (!shown) {
       const { href, data } = this._state.get();
       this._entry.set(key);
-      await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT }), navigation).catch(ignore);
+      await finishedOf(navigation.navigate(href, { state: data, history: 'replace', info: REVERT }), navigation).then(() => this._keepData(data), ignore);
     } else if (entry === this._lost) {
       await this._goBack(shown.index - index);
     } else {
@@ -2078,6 +2077,8 @@ export class Router {
     const isMove = event.navigationType === 'traverse';
     if (isMove) {
       await nextTask();
+    } else {
+      this._keepData(event.destination.getState());
     }
 
     const announce = this._announcement(this._state.get());
