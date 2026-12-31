@@ -3879,7 +3879,7 @@
           "title": "Casi limite",
           "callout1": {
             "heading": "Un signal che nessuno legge non segue nulla",
-            "body": "I signal di questa pagina lavorano finché li legge un binding di un componente nella pagina, o un effetto. Leggerne uno in un gestore di eventi non avvia nulla: <code>fromEvent</code> con una funzione e <code>fromExternal</code> leggono il valore attuale, <code>debounced</code> e <code>throttled</code> danno quello della loro sorgente, gli altri l’ultimo ricevuto."
+            "body": "I signal di questa pagina lavorano finché li legge un binding di un componente nella pagina, o un effetto. Leggerne uno in un gestore di eventi non avvia nulla: <code>fromEvent</code> con una funzione e <code>fromExternal</code> leggono il valore attuale, <code>debounced</code> e <code>throttled</code> danno quello della loro sorgente, gli altri l’ultimo ricevuto. Un <code>computed</code> che ne legge uno viene a sapere di un cambiamento solo quando il signal stesso viene letto, o seguito di nuovo: in un gestore leggi prima il signal."
           },
           "callout2": {
             "heading": "Partono un istante dopo",

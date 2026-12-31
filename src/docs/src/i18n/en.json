@@ -3879,7 +3879,7 @@
           "title": "Edge cases",
           "callout1": {
             "heading": "A signal nothing reads follows nothing",
-            "body": "The signals of this page work while a binding of a component in the page, or an effect, reads them. Reading one in an event handler starts nothing: <code>fromEvent</code> with a function and <code>fromExternal</code> read the current value, <code>debounced</code> and <code>throttled</code> give the one of their source, the others the last one they received."
+            "body": "The signals of this page work while a binding of a component in the page, or an effect, reads them. Reading one in an event handler starts nothing: <code>fromEvent</code> with a function and <code>fromExternal</code> read the current value, <code>debounced</code> and <code>throttled</code> give the one of their source, the others the last one they received. A <code>computed</code> reading one of them learns of a change only when the signal itself is read, or followed again: in a handler, read the signal first."
           },
           "callout2": {
             "heading": "They start a moment later",

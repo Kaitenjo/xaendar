@@ -215,8 +215,12 @@ export function connect(initial: unknown, open: (node: LiveNode, abortSignal: Ab
   let effect: Effect | null = null;
   let changed = false;
   return node => {
-    // Disposed, the last effect runs only when a signal it read changed since, and only tells it
-    effect?.get();
+    if (effect) {
+      refreshIdleSources(effect);
+      // Disposed, the last effect runs only when a signal it read changed since, and only tells it
+      effect.get();
+    }
+
     controller = undefined;
     const current = effect = _runBinding(() => {
       if (controller?.signal.aborted) {
@@ -256,16 +260,74 @@ export function connect(initial: unknown, open: (node: LiveNode, abortSignal: Ab
  * @throws The error it holds, or the one of its `idle`.
  */
 function read(node: LiveNode): unknown {
-  node.get();
   if (!node.started && node.idle) {
-    node.value = untracked(node.idle);
+    if (node.wanted) {
+      // Not kept: the readers there are have the one kept, which the first value followed is compared with
+      node.get();
+      return untracked(node.idle);
+    }
+
+    try {
+      refreshIdle(node, node.idle);
+    } finally {
+      // Tracked when it throws too: what caught the error is told of the next value
+      node.get();
+    }
+
+    return node.value;
   }
+
+  node.get();
 
   if (node.failed) {
     throw node.error;
   }
 
   return node.value;
+}
+
+/**
+ * Gives a signal nothing reads the value of its `idle`, told as any change to what read the last one and is no longer
+ * live (a computed signal, the effect of a component out of the page), which would keep it otherwise: the first value
+ * followed, being the one kept here, would be no change.
+ *
+ * @param node - The node.
+ * @param idle - Its `idle`.
+ * @throws The error of `idle`.
+ */
+function refreshIdle(node: LiveNode, idle: NoArgsFunction<unknown>): void {
+  const value = untracked(idle);
+  if (!Object.is(value, node.value)) {
+    node.value = value;
+    node.set(undefined);
+  }
+}
+
+/**
+ * Brings up to date the signals a disposed effect read, directly or through computed ones, that nothing follows: no
+ * change of what they follow has told them.
+ *
+ * @param effect - The effect.
+ */
+function refreshIdleSources(effect: Effect): void {
+  const sources = new Set(Signal.subtle.introspectSources(effect));
+  // The ones added meanwhile are visited too
+  for (const source of sources) {
+    if (source instanceof LiveClass!) {
+      if (!source.started && !source.wanted && source.idle) {
+        try {
+          refreshIdle(source, source.idle);
+        } catch {
+          // Thrown to what reads it next
+          source.set(undefined);
+        }
+      }
+    } else if (source instanceof Signal.Computed) {
+      for (const inner of Signal.subtle.introspectSources(source)) {
+        sources.add(inner);
+      }
+    }
+  }
 }
 
 /**
