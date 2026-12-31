@@ -1,4 +1,5 @@
 import type { AttributeNode } from '../../parser/types/nodes/attribute-node.type';
+import { readAttributeName } from '../../parser/utils/unique-attributes/unique-attributes.utils';
 import type { ElementNamespace } from '../../types/element-namespace.type';
 
 /**
@@ -8,6 +9,14 @@ import type { ElementNamespace } from '../../types/element-namespace.type';
  * @see https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inforeign
  */
 const SVG_TAG_NAMES: ReadonlyMap<string, string> = new Map(['altGlyph', 'altGlyphDef', 'altGlyphItem', 'animateColor', 'animateMotion', 'animateTransform', 'clipPath', 'feBlend', 'feColorMatrix', 'feComponentTransfer', 'feComposite', 'feConvolveMatrix', 'feDiffuseLighting', 'feDisplacementMap', 'feDistantLight', 'feDropShadow', 'feFlood', 'feFuncA', 'feFuncB', 'feFuncG', 'feFuncR', 'feGaussianBlur', 'feImage', 'feMerge', 'feMergeNode', 'feMorphology', 'feOffset', 'fePointLight', 'feSpecularLighting', 'feSpotLight', 'feTile', 'feTurbulence', 'foreignObject', 'glyphRef', 'linearGradient', 'radialGradient', 'textPath'].map(name => [name.toLowerCase(), name]));
+
+/**
+ * The names of the SVG attributes holding upper-case letters, which the parser of the browser gives to an attribute of an
+ * SVG element named alike in any case (`viewbox` is `viewBox`): it lower-cases every other name.
+ *
+ * @see https://html.spec.whatwg.org/multipage/parsing.html#adjust-svg-attributes
+ */
+const SVG_ATTRIBUTE_NAMES: ReadonlyMap<string, string> = new Map(['attributeName', 'attributeType', 'baseFrequency', 'baseProfile', 'calcMode', 'clipPathUnits', 'diffuseConstant', 'edgeMode', 'filterUnits', 'glyphRef', 'gradientTransform', 'gradientUnits', 'kernelMatrix', 'kernelUnitLength', 'keyPoints', 'keySplines', 'keyTimes', 'lengthAdjust', 'limitingConeAngle', 'markerHeight', 'markerUnits', 'markerWidth', 'maskContentUnits', 'maskUnits', 'numOctaves', 'pathLength', 'patternContentUnits', 'patternTransform', 'patternUnits', 'pointsAtX', 'pointsAtY', 'pointsAtZ', 'preserveAlpha', 'preserveAspectRatio', 'primitiveUnits', 'refX', 'refY', 'repeatCount', 'repeatDur', 'requiredExtensions', 'requiredFeatures', 'specularConstant', 'specularExponent', 'spreadMethod', 'startOffset', 'stdDeviation', 'stitchTiles', 'surfaceScale', 'systemLanguage', 'tableValues', 'targetX', 'targetY', 'textLength', 'viewBox', 'viewTarget', 'xChannelSelector', 'yChannelSelector', 'zoomAndPan'].map(name => [name.toLowerCase(), name]));
 
 /**
  * The SVG elements whose children the parser of the browser creates as HTML elements: the HTML integration points of SVG.
@@ -86,6 +95,27 @@ export function getChildrenNamespace(tagName: string, namespace: ElementNamespac
 export function readTagName(tagName: string, namespace: ElementNamespace): string {
   const name = tagName.toLowerCase();
   return getElementNamespace(name, namespace) === 'svg' ? SVG_TAG_NAMES.get(name) ?? name : name;
+}
+
+/**
+ * Returns the name the parser of the browser gives to an attribute written with a name on an element: the name with its
+ * ASCII letters in lower case, but for the SVG attributes holding upper-case letters (`viewBox`, `gradientTransform`…)
+ * and `definitionURL` of MathML. `setAttribute` gives it on an HTML element only: on any other it keeps the name as written.
+ *
+ * @param name - The name of the attribute, as written.
+ * @param namespace - The namespace of the element (see {@link getElementNamespace}).
+ * @returns The name of the attribute.
+ */
+export function readAttributeNameIn(name: string, namespace: ElementNamespace): string {
+  const lowerCase = readAttributeName(name);
+  switch (namespace) {
+    case 'svg':
+      return SVG_ATTRIBUTE_NAMES.get(lowerCase) ?? lowerCase;
+    case 'mathml':
+      return lowerCase === 'definitionurl' ? 'definitionURL' : lowerCase;
+    default:
+      return lowerCase;
+  }
 }
 
 /**

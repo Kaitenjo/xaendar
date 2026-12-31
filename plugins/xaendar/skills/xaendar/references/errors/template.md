@@ -471,6 +471,11 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** An attribute of an element naming class, style, part or the prefix attr. with upper-case letters (Style="…", CLASS="…", Class.active, ATTR.title). The parser of the browser reads the name of an attribute in any case, so the HTML of the server would hold a style attribute the template did not merge, or two class attributes of which the browser keeps the first, while a template reads these names in lower case only.
 - **Fix:** Write the name as the message says: class, style, part and attr. in lower case. The inputs of a directive keep their case, in its conditional bindings too, and so do the static attributes of a <template> declaring a template (`<template column() Header="…">`), keys of `ContentTemplate.attributes` that no browser parses.
 
+### `[Parser] "viewbox" is read by the parser of the browser as viewBox on an SVG element: write viewBox`
+
+- **Cause:** An attribute of an SVG or MathML element, static or bound, written otherwise than the parser of the browser names it (viewbox, preserveaspectratio, gradienttransform; Fill, which it reads as fill). The browser gives its own name to the attribute the server writes, while the code rendering the template would write the name as it is, which SVG does not read: the picture would show on the page of the server alone.
+- **Fix:** Write the attribute as the message says: in lower case, but for the SVG attributes holding upper-case letters (viewBox, preserveAspectRatio, gradientTransform, stdDeviation…) and definitionURL of MathML. Inside a <foreignObject> the attributes of the HTML elements are named in any case.
+
 ### `[Parser] <DIV> is read by the parser of the browser as <div>: write <div>`
 
 - **Cause:** A tag written otherwise than the parser of the browser names the element: an HTML or MathML element not in lower case (<DIV>, <SVG>, <My-Card>), an SVG element not named as the parser names it (<clippath> for <clipPath>, <foreignobject>). The browser gives its own name to the element the server writes, while the code rendering the template would create the element as written, which no style, query or hydration finds, or an HTML element drawing nothing for an <SVG>.

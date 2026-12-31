@@ -331,10 +331,30 @@ describe('parseElement', () => {
     it.each([
       ['two attributes', '<p id="a" ID="b"></p>', 'ID'],
       ['an attribute and the one attr. writes', '<p Title="a" attr.title="b"></p>', 'title'],
-      ['an attribute of a branch', '<p lang="a" @if (c()) { LANG="b" }></p>', 'LANG'],
-      ['two attributes of an SVG element', '<svg viewBox="0 0 1 1" viewbox="0 0 2 2"></svg>', 'viewbox']
+      ['an attribute of a branch', '<p lang="a" @if (c()) { LANG="b" }></p>', 'LANG']
     ])('rejects %s of a native element differing by their case, of which the browser keeps the first', (_description, template, name) => {
       expect(() => parse(template)).toThrow(`Attribute "${name}" is bound more than once on <${template.slice(1, template.indexOf(' '))}>`);
+    });
+
+    it.each([
+      ['an SVG attribute holding upper-case letters', '<svg viewbox="0 0 1 1"></svg>', '"viewbox" is read by the parser of the browser as viewBox on an SVG element: write viewBox', 'viewbox'],
+      ['a bound one', '<svg><linearGradient gradienttransform="{ t() }" /></svg>', 'as gradientTransform on an SVG element: write gradientTransform', 'gradienttransform'],
+      ['one written with attr.', '<svg><marker attr.refx="1" /></svg>', '"refx" is read by the parser of the browser as refX on an SVG element: write attr.refX', 'attr.refx'],
+      ['one of a branch', '<svg @if (c()) { @switch (m()) { @case (1) { PreserveAspectRatio="none" } } }></svg>', 'write preserveAspectRatio', 'PreserveAspectRatio'],
+      ['one the parser reads in lower case', '<svg><path Fill="red" /></svg>', '"Fill" is read by the parser of the browser as fill on an SVG element: write fill', 'Fill'],
+      ['the one of a <foreignObject>', '<svg><foreignObject requiredextensions="x"></foreignObject></svg>', 'write requiredExtensions', 'requiredextensions'],
+      ['the one of MathML', '<math><mi definitionurl="x"></mi></math>', '"definitionurl" is read by the parser of the browser as definitionURL on a MathML element: write definitionURL', 'definitionurl']
+    ])('rejects %s not named as the parser of the browser names it, since setAttribute keeps it as written', (_description, template, message, written) => {
+      const start = template.indexOf(written);
+      expect(() => parse(template)).toThrow(expect.objectContaining({ message: expect.stringContaining(message), span: { start, end: start + written.length } }));
+    });
+
+    it('accepts the names the parser of the browser gives, and in any case what it reads in HTML or no attribute is named after', () => {
+      const template = `<svg viewBox="0 0 1 1" xlink:href="#a" class.isOn="{ on() }" @@tip(ViewBox="a")>
+        <foreignObject requiredExtensions="x"><input maxLength="3" viewbox="a" /></foreignObject>
+      </svg><p viewbox="a"></p><math><mi definitionURL="x">a</mi></math>`;
+
+      expect(() => parse(template)).not.toThrow();
     });
 
     it.each([

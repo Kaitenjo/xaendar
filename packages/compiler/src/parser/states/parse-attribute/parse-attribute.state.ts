@@ -19,6 +19,8 @@ import { SwitchToken } from '../../../lexer/types/tokens/switch-token.type';
 import { TagCloseNameToken } from '../../../lexer/types/tokens/tag-close-name-token.type';
 import { TagCloseToken } from '../../../lexer/types/tokens/tag-close-token.type';
 import { TagSelfCloseToken } from '../../../lexer/types/tokens/tag-self-close-token.type';
+import type { ElementNamespace } from '../../../types/element-namespace.type';
+import { readAttributeNameIn } from '../../../utils/element-namespace/element-namespace.utils';
 import { ParserCursor } from '../../models/parser-cursor/parser-cursor.model';
 import { ASTNode } from '../../types/ast.type';
 import { ASTNodeType } from '../../types/node.enum';
@@ -39,7 +41,7 @@ const LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
 
 /**
  * Rejects an attribute of an element naming `class`, `style`, `part`, the prefix `attr.` or a name an extension reserves
- * with upper-case letters.
+ * with upper-case letters, and one of an SVG or MathML element not named as the parser of the browser names it.
  *
  * N.B. The parser of the browser reads the name of an attribute in any case, so the HTML of the server holding `Style`
  * holds a `style` attribute, and `CLASS="a"` beside `class.b` two `class` attributes, of which the browser keeps the
@@ -48,17 +50,33 @@ const LOWER_CASE_NAME = /^(?:(?:class|style|part)(?=\.|$)|attr(?=\.))/i;
  * and the static attributes of a `<template>` declaring a template the keys of a record of JavaScript (see
  * `ContentTemplate`), which no browser parses: this is not called for them.
  *
+ * On an SVG or MathML element the name written is the one `setAttribute` keeps, while the parser gives its own to the
+ * attribute the server writes: with `viewbox` the picture would show on the page of the server alone.
+ *
  * @param cursor - Parser cursor, on the ATTRIBUTE token.
  * @param token - The ATTRIBUTE token.
+ * @param namespace - The namespace of the element.
  * @throws If the name starts with `class`, `style`, `part`, `attr.` or a name an extension reserves holding upper-case
- *   letters.
+ *   letters, or the parser of the browser gives another one to the attribute of an SVG or MathML element.
  */
-export function assertAttributeCase(cursor: ParserCursor, token: AttributeToken): void {
+export function assertAttributeCase(cursor: ParserCursor, token: AttributeToken, namespace: ElementNamespace): void {
   const [name] = token.parts;
   const written = LOWER_CASE_NAME.exec(name)?.[0] ?? cursor.registry.findReservedAttributeName(name);
   const expected = written?.toLowerCase();
   if (written !== expected) {
     throw new Error(`"${name}" is read by the parser of the browser in lower case, and a template names ${expected} so: write ${expected}${name.slice(written!.length)}`, { cause: cursor.findSpan(name, token.span.start) });
+  }
+
+  // A two-way binding, and what a template or an extension reads (class.active), name no attribute
+  const prefix = written === ATTRIBUTE_PREFIX.slice(0, -1) ? ATTRIBUTE_PREFIX : '';
+  if (namespace === 'html' || name.startsWith('[') || (written !== undefined && !prefix)) {
+    return;
+  }
+
+  const attribute = name.slice(prefix.length);
+  const read = readAttributeNameIn(attribute, namespace);
+  if (read !== attribute) {
+    throw new Error(`"${attribute}" is read by the parser of the browser as ${read} on ${namespace === 'svg' ? 'an SVG' : 'a MathML'} element: write ${prefix}${read}`, { cause: cursor.findSpan(name, token.span.start) });
   }
 }
 

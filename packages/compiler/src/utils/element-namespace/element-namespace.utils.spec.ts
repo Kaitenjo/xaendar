@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AttributeNode } from '../../parser/types/nodes/attribute-node.type';
-import { getChildrenNamespace, getElementNamespace, readTagName } from './element-namespace.utils';
+import { getChildrenNamespace, getElementNamespace, readAttributeNameIn, readTagName } from './element-namespace.utils';
 
 describe('getElementNamespace', () => {
   it.each([
@@ -52,5 +52,17 @@ describe('readTagName', () => {
     ['an element named like an SVG element in HTML in lower case', 'clipPath', 'html', 'clippath']
   ] as const)('names %s', (_description, tagName, namespace, expected) => {
     expect(readTagName(tagName, namespace)).toBe(expected);
+  });
+});
+
+describe('readAttributeNameIn', () => {
+  it.each([
+    ['an SVG attribute holding upper-case letters by its name', 'viewbox', 'svg', 'viewBox'],
+    ['any other SVG attribute in lower case', 'Fill', 'svg', 'fill'],
+    ['the attribute of MathML holding them by its name', 'definitionurl', 'mathml', 'definitionURL'],
+    ['any other MathML attribute in lower case', 'viewBox', 'mathml', 'viewbox'],
+    ['an attribute of HTML in lower case', 'viewBox', 'html', 'viewbox']
+  ] as const)('names %s', (_description, name, namespace, expected) => {
+    expect(readAttributeNameIn(name, namespace)).toBe(expected);
   });
 });

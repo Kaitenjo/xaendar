@@ -66,7 +66,7 @@ export function parseDirective(cursor: ParserCursor, parseNode: NoArgsFunction<A
       case TokenType.IF:
       case TokenType.SWITCH:
         // Its branches bind inputs too, properties named in any case
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, false));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, undefined));
         break;
 
       case TokenType.DIRECTIVE_CLOSE:

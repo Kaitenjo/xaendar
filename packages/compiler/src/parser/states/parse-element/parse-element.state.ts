@@ -74,7 +74,7 @@ const MARKED_NODES: ReadonlySet<ASTNodeType> = new Set([ASTNodeType.If, ASTNodeT
  *
  * @throws If the element is a `<script>` or a `<style>` (see {@link assertAllowedTag}), an attribute names `class`,
  *   `style`, `part` or `attr.` with upper-case letters (but on a `<template>` declaring a template, see
- *   `assertAttributeCase`), an attribute, a class or a directive is bound more than once, the element declares more
+ *   `assertAttributeCase`) or, on an SVG or MathML element, is not named as the parser of the browser names it, an attribute, a class or a directive is bound more than once, the element declares more
  *   than one element ref
  *   or one it may not render, a `<template>` declaring a template declares anything but its name and its parameters, a
  *   standard `<template>` declares a shadow root or its content binds anything, the `is` attribute is not a static
@@ -97,6 +97,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
     assertScopedTag(scope, tagName, scopeSpan!, nameSpan);
   }
 
+  const namespace = getElementNamespace(tagName, cursor.namespace);
   const attributes = new Array<AttributeNode>();
   const classBindings = new Array<ClassBindingNode>();
   const styleBindings = new Array<StyleBindingNode>();
@@ -135,7 +136,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
         if (tagName === 'template') {
           templateAttributes.push(token);
         } else {
-          assertAttributeCase(cursor, token);
+          assertAttributeCase(cursor, token, namespace);
         }
 
         if (isTwoWayBinding(token)) {
@@ -155,7 +156,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
       
       case TokenType.IF:
       case TokenType.SWITCH:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, true));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, namespace));
         break;
 
       case TokenType.DIRECTIVE:
@@ -177,7 +178,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   */
   if (!declaration) {
     for (let i = 0; i < templateAttributes.length; i++) {
-      assertAttributeCase(cursor, templateAttributes[i]);
+      assertAttributeCase(cursor, templateAttributes[i], namespace);
     }
   }
 
@@ -191,7 +192,7 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   assertUniquePartBindings(partBindings, conditionalBindings, tagName);
   assertUniqueDirectives(tagName, directives, conditionalBindings, branch => branch.directives);
   assertUniqueDirectives(tagName, structuralDirectives, conditionalBindings, branch => branch.structuralDirectives);
-  if (tagName === 'annotation-xml' && getElementNamespace(tagName, cursor.namespace) === 'mathml') {
+  if (tagName === 'annotation-xml' && namespace === 'mathml') {
     assertStaticEncoding(attributes, conditionalBindings);
   }
 
@@ -287,7 +288,6 @@ export function parseElement(cursor: ParserCursor, parseNode: NoArgsFunction<AST
   // Parse children recursively until closing tag, in the namespace the element creates them in
   const { children } = node;
   const parentNamespace = cursor.namespace;
-  const namespace = getElementNamespace(tagName, parentNamespace);
   const { parentTag, markupAncestor, inDeclaredTemplate } = cursor;
   cursor.namespace = getChildrenNamespace(tagName, namespace, attributes);
   cursor.parentTag = tagName;

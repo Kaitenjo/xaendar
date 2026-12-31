@@ -325,6 +325,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
+    message: '[Parser] "viewbox" is read by the parser of the browser as viewBox on an SVG element: write viewBox',
+    page: 'templates/svg-mathml'
+  },
+  {
+    phase: 'Parser',
     message: '[Parser] <UserCard> is no element of HTML: a component is written with the tag its selector gives it, e.g. <user-card>',
     page: 'templates/imports'
   },

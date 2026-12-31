@@ -22,6 +22,7 @@ import type { StructuralDirectiveNode } from '../../types/nodes/structural-direc
 import type { StyleBindingNode } from '../../types/nodes/style-binding-node.type';
 import type { SwitchBindingNode } from '../../types/nodes/switch-binding-node.type';
 import { parseDefaultNever } from '../../utils/default-never/default-never.utils';
+import type { ElementNamespace } from '../../../types/element-namespace.type';
 import { readCaseValues } from '../../utils/case-values/case-values.utils';
 import { validateExpression } from '../../utils/expression-validator/expression-validator';
 import { assertAttributeCase, parseAttribute } from '../parse-attribute/parse-attribute.state';
@@ -40,19 +41,19 @@ import { isTwoWayBinding, parseTwoWayBinding } from '../parse-two-way-binding/pa
  * @param cursor - Parser cursor positioned at the IF or SWITCH token.
  * @param parseNode - Parser function for recursive child parsing.
  * @param token - The IF or SWITCH token opening the conditional binding.
- * @param ofElement - Whether the binding is one of an element, whose attributes name `class`, `style`, `part` and the
- *   prefix `attr.` in lower case (see `assertAttributeCase`), rather than of a directive, whose inputs are properties
+ * @param namespace - The namespace of the element the binding is one of, whose attributes are named as the parser of the
+ *   browser names them (see `assertAttributeCase`), `undefined` for a binding of a directive, whose inputs are properties
  *   named in any case.
  * @returns The parsed `ConditionalBindingNode`.
  * @throws If a condition is missing or is not a valid expression, a block is not opened, a `@switch` declares anything
  *   but `@case` and `@default` branches or a branch after the `@default` one, an unexpected token is found in a branch,
- *   an attribute of an element names `class`, `style`, `part` or `attr.` with upper-case letters, or `MAX_DEPTH` nodes
+ *   an attribute of an element is not named as `assertAttributeCase` asks, or `MAX_DEPTH` nodes
  *   and conditional bindings already enclose it.
  */
-export function parseConditionalBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: IfToken | SwitchToken, ofElement: boolean): ConditionalBindingNode {
+export function parseConditionalBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: IfToken | SwitchToken, namespace: ElementNamespace | undefined): ConditionalBindingNode {
   // Counted with the nodes: every stage walks the conditional bindings nested into one another recursively too
   cursor.enter(token.span);
-  const node = token.type === TokenType.IF ? parseIfBinding(cursor, parseNode, token, ofElement) : parseSwitchBinding(cursor, parseNode, token, ofElement);
+  const node = token.type === TokenType.IF ? parseIfBinding(cursor, parseNode, token, namespace) : parseSwitchBinding(cursor, parseNode, token, namespace);
   cursor.leave();
   return node;
 }
@@ -64,11 +65,11 @@ export function parseConditionalBinding(cursor: ParserCursor, parseNode: NoArgsF
  * @param cursor - Parser cursor positioned at the IF token.
  * @param parseNode - Parser function for recursive child parsing.
  * @param token - The IF token opening the chain.
- * @param ofElement - Whether the binding is one of an element (see {@link parseConditionalBinding}).
+ * @param namespace - The namespace of the element the binding is one of (see {@link parseConditionalBinding}).
  * @returns The parsed `IfBindingNode`.
  * @throws If the condition of an `@if` or `@else if` branch is missing or is not a valid expression.
  */
-function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: IfToken, ofElement: boolean): IfBindingNode {
+function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: IfToken, namespace: ElementNamespace | undefined): IfBindingNode {
   const branches = new Array<ConditionalBindingBranchNode<Expression>>();
   let branchToken: IfToken | ElseIfToken | ElseToken = token;
 
@@ -78,7 +79,7 @@ function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode 
     cursor.advance();
     const conditionToken = parseCondition(cursor, branchToken.type);
     const condition = validateExpression(conditionToken.parts[0], cursor.findConditionSpan(conditionToken).start).node;
-    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, condition, [], ofElement));
+    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, condition, [], namespace));
     branchToken = cursor.peek<ElseIfToken | ElseToken>();
     // A branch is nested in the one before it in the type-check, an `else if` chain its parser walks recursively
     if (branchToken.type === TokenType.ELSE_IF || branchToken.type === TokenType.ELSE) {
@@ -89,7 +90,7 @@ function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode 
   if (branchToken.type === TokenType.ELSE) {
     // consume ELSE
     cursor.advance();
-    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, null, [], ofElement));
+    branches.push(parseBranch(cursor, parseNode, branchToken.span.start, null, [], namespace));
   }
 
   cursor.leave(branches.length - 1);
@@ -111,7 +112,7 @@ function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode 
  * @param cursor - Parser cursor positioned at the SWITCH token.
  * @param parseNode - Parser function for recursive child parsing.
  * @param token - The SWITCH token.
- * @param ofElement - Whether the binding is one of an element (see {@link parseConditionalBinding}).
+ * @param namespace - The namespace of the element the binding is one of (see {@link parseConditionalBinding}).
  * @returns The parsed `SwitchBindingNode`.
  * A `@default never;` declares no branch: it is kept as the `exhaustive` span of the node (see `parseDefaultNever`).
  *
@@ -119,7 +120,7 @@ function parseIfBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode 
  *   is declared in the block, a branch is declared after the `@default` one, or a `@default never;` is not the last
  *   item or is declared with a `@default` branch.
  */
-function parseSwitchBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: SwitchToken, ofElement: boolean): SwitchBindingNode {
+function parseSwitchBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, token: SwitchToken, namespace: ElementNamespace | undefined): SwitchBindingNode {
   // consume SWITCH
   cursor.advance();
   const conditionToken = parseCondition(cursor, token.type);
@@ -149,7 +150,7 @@ function parseSwitchBinding(cursor: ParserCursor, parseNode: NoArgsFunction<ASTN
         }
 
         const { conditions, conditionSpans } = parseCases(cursor);
-        branches.push(parseBranch(cursor, parseNode, branchToken.span.start, conditions, conditionSpans, ofElement));
+        branches.push(parseBranch(cursor, parseNode, branchToken.span.start, conditions, conditionSpans, namespace));
         break;
 
       case TokenType.BLOCK_CLOSE:
@@ -223,12 +224,12 @@ function parseCases(cursor: ParserCursor): { conditions: string[] | null, condit
  * @param start - Offset of the keyword opening the branch, where its span starts.
  * @param condition - What selects the branch, or `null` for an `@else` or a `@default` branch.
  * @param conditionSpans - The spans of the values matched by a `@switch` branch, empty for any other branch.
- * @param ofElement - Whether the branch is one of an element (see {@link parseConditionalBinding}).
+ * @param namespace - The namespace of the element the branch is one of (see {@link parseConditionalBinding}).
  * @returns The parsed `ConditionalBindingBranchNode`.
- * @throws If the block is not opened, an unexpected token is found in it, or an attribute of an element names `class`,
- *   `style`, `part` or `attr.` with upper-case letters.
+ * @throws If the block is not opened, an unexpected token is found in it, or an attribute of an element is not
+ *   named as `assertAttributeCase` asks.
  */
-function parseBranch<Condition>(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, start: number, condition: Condition | null, conditionSpans: Span[], ofElement: boolean): ConditionalBindingBranchNode<Condition> {
+function parseBranch<Condition>(cursor: ParserCursor, parseNode: NoArgsFunction<ASTNode | undefined>, start: number, condition: Condition | null, conditionSpans: Span[], namespace: ElementNamespace | undefined): ConditionalBindingBranchNode<Condition> {
   consumeBlockOpen(cursor);
 
   const attributes = new Array<AttributeNode>();
@@ -246,8 +247,8 @@ function parseBranch<Condition>(cursor: ParserCursor, parseNode: NoArgsFunction<
     switch (token.type) {
       case TokenType.ATTRIBUTE:
         // The inputs of a directive are properties, named in any case
-        if (ofElement) {
-          assertAttributeCase(cursor, token);
+        if (namespace) {
+          assertAttributeCase(cursor, token, namespace);
         }
 
         if (isTwoWayBinding(token)) {
@@ -267,7 +268,7 @@ function parseBranch<Condition>(cursor: ParserCursor, parseNode: NoArgsFunction<
 
       case TokenType.IF:
       case TokenType.SWITCH:
-        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, ofElement));
+        conditionalBindings.push(parseConditionalBinding(cursor, parseNode, token, namespace));
         break;
 
       case TokenType.DIRECTIVE:
