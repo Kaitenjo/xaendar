@@ -45,8 +45,8 @@ describe('reportFailure()', () => {
   });
 
   it('writes one line with the error whatever the URL holds, a placeholder of the console or a line break', () => {
-    reportFailure({ ...PAGE, request: new Request('https://shop.example/citt%c3%a0') }, prepareRequest('api/%c3%a8?q=a\n[error] forged\u001b[2J'), answered(503));
-    expect(format(...vi.mocked(console.error).mock.calls[0])).toBe('@xaendar/http: GET api/%c3%a8?q=a%0A[error] forged%1B[2J failed while the server rendered /citt%c3%a0: HTTP 503 Failed');
+    reportFailure({ ...PAGE, request: new Request('https://shop.example/citt%c3%a0') }, prepareRequest('api/%c3%a8?q=a\n[error] forged\u001b[2J\u2028[error] again'), answered(503));
+    expect(format(...vi.mocked(console.error).mock.calls[0])).toBe('@xaendar/http: GET api/%c3%a8?q=a%0A[error] forged%1B[2J%E2%80%A8[error] again failed while the server rendered /citt%c3%a0: HTTP 503 Failed');
   });
 
   it('writes the statuses out of 4xx, the answers of an API that works', () => {

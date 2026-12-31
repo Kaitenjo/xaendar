@@ -27,7 +27,7 @@ export function reportFailure(page: ServerPage, request: PreparedRequest, error:
   const address = page.request?.url ?? page.url;
   const path = address === undefined ? 'a page' : new URL(address, 'http://localhost').pathname;
   // A URL made of what the visitor wrote holds no line of its own
-  const url = request.url.replace(/\p{Cc}/gu, encodeURIComponent);
+  const url = request.url.replace(/[\p{Cc}\u2028\u2029]/gu, encodeURIComponent);
   // Not as the format, whose `%c`, in a URL written with `%c3%a8`, would take the error away
   console.error('%s', `@xaendar/http: ${request.method} ${url} failed while the server rendered ${path}:`, failed ? describeStatus(error.response, error.url) : error);
 }
