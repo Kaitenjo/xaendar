@@ -112,7 +112,7 @@ describe('createHotUpdateHook() of an application holding every locale', () => {
    */
   function createState() {
     const createGraph = () => ({
-      idToModuleMap: new Map(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&lang.js', '/src/texts.ts', '/src/other.ts'].map(id => [id, { id }])),
+      idToModuleMap: new Map(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&chunk=/a.js', '/src/texts.ts', '/src/other.ts'].map(id => [id, { id }])),
       invalidateModule: vi.fn()
     });
     const client = { moduleGraph: createGraph(), hot: { send: vi.fn() } };
@@ -130,7 +130,7 @@ describe('createHotUpdateHook() of an application holding every locale', () => {
 
     expect(reloadCatalogs).toHaveBeenCalledExactlyOnceWith(state, state.i18nRuntime);
     for (const { moduleGraph } of [client, ssr]) {
-      expect(moduleGraph.invalidateModule.mock.calls.map(([{ id }]) => id)).toEqual(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&lang.js', '/src/texts.ts']);
+      expect(moduleGraph.invalidateModule.mock.calls.map(([{ id }]) => id)).toEqual(['\0virtual:xaendar-i18n', '\0virtual:xaendar-i18n/messages-it', '\0virtual:xaendar-template:/a.html?signals=&chunk=/a.js', '/src/texts.ts']);
       expect(moduleGraph.invalidateModule).toHaveBeenCalledWith({ id: '/src/texts.ts' }, new Set(), 42, true);
     }
     expect(client.hot.send).toHaveBeenCalledExactlyOnceWith({ type: 'full-reload' });
@@ -290,7 +290,7 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
     /**
      * The id of the module of a template whose load failed.
      */
-    const TEMPLATE_ID = '\0virtual:xaendar-template:/src/bar.html?signals=&lang.js';
+    const TEMPLATE_ID = '\0virtual:xaendar-template:/src/bar.html?signals=&chunk=/bar.js';
 
     /**
      * The module of the template whose load failed, in the graph of the environment.
@@ -301,7 +301,7 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
       vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
       vi.mocked(findComponentPathsForTemplate).mockImplementation(path => path === '/src/bar.html' ? new Set(['/src/bar.xd.component.ts']) : undefined);
       // The second one of a template no component holds any more, nor the graph
-      vi.mocked(findFailedTemplateModules).mockReturnValue(new Map([[TEMPLATE_ID, '/src/bar.html'], ['\0virtual:xaendar-template:/src/old.html?signals=&lang.js', '/src/old.html']]));
+      vi.mocked(findFailedTemplateModules).mockReturnValue(new Map([[TEMPLATE_ID, '/src/bar.html'], ['\0virtual:xaendar-template:/src/old.html?signals=&chunk=/old.js', '/src/old.html']]));
       // By the server, whose page the browser never evaluates: its own modules are invalidated too
       setFailedComponent('ssr', '/src/foo.xd.component.ts', true);
     });
@@ -393,7 +393,7 @@ describe('createHotUpdateHook(CLIENT_STATE)', () => {
   it('hard-invalidates the templates importing the changed file, which a soft invalidation would leave compiled from its old metadata', async () => {
     vi.mocked(findComponentPathsForDependency).mockReturnValue(undefined);
     const childPath = '/src/child.xd.component.ts';
-    const templateModule = { id: '\0virtual:xaendar-template:/src/parent.xd.component.html?signals=&lang.js' } as EnvironmentModuleNode;
+    const templateModule = { id: '\0virtual:xaendar-template:/src/parent.xd.component.html?signals=&chunk=/parent.xd.component.js' } as EnvironmentModuleNode;
     const otherImporter = { id: '/src/main.ts' } as EnvironmentModuleNode;
     const idlessImporter = {} as EnvironmentModuleNode;
     const childModule = { id: childPath, importers: new Set([templateModule, otherImporter, idlessImporter]) } as unknown as EnvironmentModuleNode;

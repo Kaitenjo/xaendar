@@ -27,10 +27,10 @@ import { parseTemplateModuleId } from '../plugin-utils/plugin.utils';
  *
  * @example
  * // foo.xd.component.ts, after the `transform` hook
- * import { render as __Foo_render } from 'virtual:xaendar-template:/src/foo/foo.xd.component.html?signals=count&lang.js';
+ * import { render as __Foo_render } from 'virtual:xaendar-template:/src/foo/foo.xd.component.html?signals=count&chunk=/foo.xd.component.js';
  *
  * // The hook is invoked with that specifier and returns
- * '\0virtual:xaendar-template:/src/foo/foo.xd.component.html?signals=count&lang.js'
+ * '\0virtual:xaendar-template:/src/foo/foo.xd.component.html?signals=count&chunk=/foo.xd.component.js'
  *
  * // which is then passed to the `load` hook, compiling the template into
  * // `export { render }`. A `bar.xd.component.ts` using the same template and

@@ -121,38 +121,45 @@ describe('extractImportedComponentPaths()', () => {
 
 describe('createTemplateModuleSpecifier()', () => {
   it('encodes the template path and the sorted signals', () => {
-    expect(createTemplateModuleSpecifier('/src/foo/foo.xd.component.html', ['b', 'a'])).toBe('virtual:xaendar-template:/src/foo/foo.xd.component.html?signals=a,b&lang.js');
+    expect(createTemplateModuleSpecifier('/src/foo/foo.xd.component.html', ['b', 'a'])).toBe('virtual:xaendar-template:/src/foo/foo.xd.component.html?signals=a,b&chunk=/foo.xd.component.js');
   });
 
   it('normalizes windows path separators', () => {
-    expect(createTemplateModuleSpecifier('C:\\src\\foo.xd.component.html', [])).toBe('virtual:xaendar-template:C:/src/foo.xd.component.html?signals=&lang.js');
+    expect(createTemplateModuleSpecifier('C:\\src\\foo.xd.component.html', [])).toBe('virtual:xaendar-template:C:/src/foo.xd.component.html?signals=&chunk=/foo.xd.component.js');
   });
 
   it('encodes the sorted shadowing members only when there are any', () => {
-    expect(createTemplateModuleSpecifier('/foo.html', ['count'], ['name', 'Math'])).toBe('virtual:xaendar-template:/foo.html?signals=count&shadowing=Math,name&lang.js');
-    expect(createTemplateModuleSpecifier('/foo.html', ['count'], [])).toBe('virtual:xaendar-template:/foo.html?signals=count&lang.js');
+    expect(createTemplateModuleSpecifier('/foo.html', ['count'], ['name', 'Math'])).toBe('virtual:xaendar-template:/foo.html?signals=count&shadowing=Math,name&chunk=/foo.js');
+    expect(createTemplateModuleSpecifier('/foo.html', ['count'], [])).toBe('virtual:xaendar-template:/foo.html?signals=count&chunk=/foo.js');
   });
 
   it('escapes the % of the template path, which the URL decoding of the dev server would change, and ~ escaping it', () => {
     const specifier = createTemplateModuleSpecifier('/a%zz/b%41~/foo.html', []);
 
-    expect(specifier).toBe('virtual:xaendar-template:/a~25zz/b~2541~7E/foo.html?signals=&lang.js');
+    expect(specifier).toBe('virtual:xaendar-template:/a~25zz/b~2541~7E/foo.html?signals=&chunk=/foo.js');
     expect(decodeURI(specifier)).toBe(specifier);
   });
 
   it('writes the names as they are, which the URL decoding of the dev server keeps, the ones the browser encodes included', () => {
     const specifier = createTemplateModuleSpecifier('/foo.html', ['größe', '$count'], ['ñame']);
 
-    expect(specifier).toBe('virtual:xaendar-template:/foo.html?signals=$count,größe&shadowing=ñame&lang.js');
+    expect(specifier).toBe('virtual:xaendar-template:/foo.html?signals=$count,größe&shadowing=ñame&chunk=/foo.js');
     // The URL the browser requests, which the dev server decodes
     const requested = new URL(`/@id/__x00__${specifier}`, 'http://localhost');
     expect(decodeURI(requested.pathname + requested.search)).toBe(`/@id/__x00__${specifier}`);
     expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/foo.html', signals: ['$count', 'größe'], shadowingMembers: ['ñame'] });
   });
 
+  it('ends with the name of the template, which names its chunk, without what a query, a server or a file system reserves', () => {
+    const specifier = createTemplateModuleSpecifier('/src/a?b/größe & co?server&x%.v2.html', ['count'], ['name']);
+
+    expect(specifier).toMatch(/&chunk=\/größe___co_server_x_25\.v2\.js$/);
+    expect(parseTemplateModuleId(`\0${specifier}`)).toEqual({ templatePath: '/src/a?b/größe & co?server&x%.v2.html', signals: ['count'], shadowingMembers: ['name'] });
+  });
+
   it('flags the module rendering on the server whatever the environment loading it, after the members', () => {
-    expect(createTemplateModuleSpecifier('/foo.html', ['count'], ['name'], true)).toBe('virtual:xaendar-template:/foo.html?signals=count&shadowing=name&server&lang.js');
-    expect(createTemplateModuleSpecifier('/foo.html', [], [], true)).toBe('virtual:xaendar-template:/foo.html?signals=&server&lang.js');
+    expect(createTemplateModuleSpecifier('/foo.html', ['count'], ['name'], true)).toBe('virtual:xaendar-template:/foo.html?signals=count&shadowing=name&server&chunk=/foo.js');
+    expect(createTemplateModuleSpecifier('/foo.html', [], [], true)).toBe('virtual:xaendar-template:/foo.html?signals=&server&chunk=/foo.js');
     expect(createTemplateModuleSpecifier('/foo.html', [], [], false)).toBe(createTemplateModuleSpecifier('/foo.html', []));
   });
 
@@ -382,13 +389,13 @@ describe('injectTemplate()', () => {
     '  }',
     '}'
   ].join('\n');
-  const specifier = 'virtual:xaendar-template:/foo.html?signals=&lang.js';
+  const specifier = 'virtual:xaendar-template:/foo.html?signals=&chunk=/foo.js';
   const styleSpecifier = 'virtual:xaendar-style?path=%2Ffoo.css&lang.js';
 
   function inject(source: string, first: boolean, className: string, ...styleModuleSpecifiers: string[]): string {
     const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
     const s = new MagicString(source);
-    const moduleImports = new Map<string, string>(first ? [] : [['virtual:xaendar-template:/other.html?signals=&lang.js', '__Other_render'], ['@xaendar/core', '_defineRender']]);
+    const moduleImports = new Map<string, string>(first ? [] : [['virtual:xaendar-template:/other.html?signals=&chunk=/other.js', '__Other_render'], ['@xaendar/core', '_defineRender']]);
     injectTemplate(s, sourceFile, moduleImports, className, specifier, CLIENT_STRATEGY.registration, styleModuleSpecifiers.length ? styleModuleSpecifiers : undefined);
     return s.toString();
   }
@@ -483,7 +490,7 @@ describe('injectTemplate()', () => {
       '  static { [_Bar, _initClass2] = _applyDecs(this, [], []).c; }',
       '}'
     ].join('\n');
-    const serverSpecifier = 'virtual:xaendar-template:/foo.html?signals=&server&lang.js';
+    const serverSpecifier = 'virtual:xaendar-template:/foo.html?signals=&server&chunk=/foo.js';
     const serverStyleSpecifier = 'virtual:xaendar-style?server&path=/foo.css&lang.js';
     const serverRegistration = { ...SERVER_STRATEGY.registration, renderName: 'serverRender' };
     const sourceFile = createSourceFile('component.js', source, ScriptTarget.Latest, true, ScriptKind.JS);
@@ -668,7 +675,7 @@ describe('injectTemplate()', () => {
     });
 
     it('imports each distinct template module of the file', () => {
-      const barSpecifier = 'virtual:xaendar-template:/foo.html?signals=count&lang.js';
+      const barSpecifier = 'virtual:xaendar-template:/foo.html?signals=count&chunk=/foo.js';
       const result = injectBoth(specifier, barSpecifier);
 
       expect(result).toContain(`import { render as __Foo_render } from ${JSON.stringify(specifier)};`);

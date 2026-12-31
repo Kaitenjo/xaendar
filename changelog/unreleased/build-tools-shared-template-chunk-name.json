@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "The file a build writes for a template that several components loaded on demand share has the name of the template (`card.xd.component-D9ijUdtJ.js`), without the signals of their classes: with many of them the name was too long for the file system and the build failed.",
+  "it": "Il file che una build scrive per un template condiviso da più componenti caricati su richiesta porta il nome del template (`card.xd.component-D9ijUdtJ.js`), senza i signal delle loro classi: quando erano molti, il nome era troppo lungo per il file system e la build falliva."
+}

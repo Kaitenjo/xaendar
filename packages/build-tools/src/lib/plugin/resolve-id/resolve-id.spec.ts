@@ -7,7 +7,7 @@ describe('createResolveIdHook()', () => {
   const resolveId = (source: string, importer?: string, i18nRuntime?: object) => createResolveIdHook({ i18nRuntime, root: '/src' } as Parameters<typeof createResolveIdHook>[0]).call({ resolve, error: (message: string) => { throw new Error(message); } } as unknown as PluginContext, source, importer, {} as never);
 
   it('resolves a template module specifier to a virtual module id', () => {
-    expect(resolveId('virtual:xaendar-template:/foo.html?signals=&lang.js')).toBe('\0virtual:xaendar-template:/foo.html?signals=&lang.js');
+    expect(resolveId('virtual:xaendar-template:/foo.html?signals=&chunk=/foo.js')).toBe('\0virtual:xaendar-template:/foo.html?signals=&chunk=/foo.js');
   });
 
   it('resolves a style module specifier to a virtual module id', () => {
@@ -28,9 +28,9 @@ describe('createResolveIdHook()', () => {
   });
 
   it('resolves what a template module imports as imported by the template', async () => {
-    expect(await resolveId('@acme/format', '\0virtual:xaendar-template:/src/foo.html?signals=&lang.js')).toEqual({ id: '/src/foo.html:@acme/format' });
+    expect(await resolveId('@acme/format', '\0virtual:xaendar-template:/src/foo.html?signals=&chunk=/foo.js')).toEqual({ id: '/src/foo.html:@acme/format' });
     // The ids of a build hold the path from the root
-    expect(await resolveId('@acme/format', '\0virtual:xaendar-template:../lib/foo.html?signals=&lang.js')).toEqual({ id: '/lib/foo.html:@acme/format' });
+    expect(await resolveId('@acme/format', '\0virtual:xaendar-template:../lib/foo.html?signals=&chunk=/foo.js')).toEqual({ id: '/lib/foo.html:@acme/format' });
     expect(resolve).toHaveBeenCalledWith('@acme/format', '/src/foo.html', { skipSelf: true });
   });
 

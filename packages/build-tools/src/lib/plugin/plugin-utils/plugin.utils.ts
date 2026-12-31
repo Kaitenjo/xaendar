@@ -3,6 +3,7 @@ import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cur
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
+import { posix } from 'node:path';
 import { ClassDeclaration, ClassLikeDeclaration, ClassStaticBlockDeclaration, CompilerOptions, createSourceFile, Diagnostic, Expression, forEachChild, isBinaryExpression, isCallExpression, isClassDeclaration, isClassExpression, isClassStaticBlockDeclaration, isExpressionStatement, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, Node, ScriptTarget, SourceFile, SyntaxKind, type TypeChecker } from 'typescript';
 import { LANG_JS_FLAG, RESOLVED_STYLE_MODULE_PREFIX, STYLE_MODULE_PREFIX, STYLE_PATH_PARAM } from '../../costants/style-module-prefix';
 import { SERVER_MODULE_FLAG } from '../../costants/server-module-flag';
@@ -71,8 +72,10 @@ export function extractImportedComponentPaths(templateSource: string, templateDi
  * character a query reserves, and the browser percent-encodes the others (`größe`), which the dev server decodes back
  * into the same id, where it would decode a name written encoded into another one, a second module of the template.
  *
- * The trailing `lang.js` query flag makes the id look like a JavaScript request to the
- * extension-based checks of the dev server (same convention used by Vue SFC sub-modules).
+ * The trailing `chunk` parameter, whose value ends with `.js`, makes the id look like a JavaScript request to the
+ * extension-based checks of the dev server (same convention used by Vue SFC sub-modules). The bundler names the chunk of a
+ * template several chunks share after what follows the last `/` of the id: the name of the template, never the members,
+ * which are all the ones of the elements (`onabort`…), more than the name of a file can hold.
  *
  * The `server` flag, before it, names the module rendering the template on the server whatever the environment loading
  * it, which the specs of the browser import besides the module of the browser (see the `transform` hook).
@@ -87,7 +90,21 @@ export function createTemplateModuleSpecifier(templatePath: string, signals: rea
   const path = escapeModulePath(toPosixPath(templatePath));
   const encode = (names: readonly string[]) => [...names].sort().join(',');
   const shadowing = shadowingMembers.length ? `&shadowing=${encode(shadowingMembers)}` : '';
-  return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}${server ? `&${SERVER_MODULE_FLAG}` : ''}&lang.js`;
+  return `${TEMPLATE_MODULE_PREFIX}${path}?signals=${encode(signals)}${shadowing}${server ? `&${SERVER_MODULE_FLAG}` : ''}&chunk=/${toChunkName(path)}.js`;
+}
+
+/**
+ * Names the chunk of a template: the name of its file without the extension, the characters a query, a server or a file
+ * system may reserve replaced by `_`.
+ *
+ * @example
+ * toChunkName('/src/card/card.xd.component.html'); // 'card.xd.component'
+ *
+ * @param path - The path of the template, in posix format.
+ * @returns The name.
+ */
+function toChunkName(path: string): string {
+  return posix.basename(path, posix.extname(path)).replace(/[^\p{L}\p{M}\p{N}._-]/gu, '_');
 }
 
 /**
