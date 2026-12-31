@@ -111,8 +111,8 @@ export const SERVER_DIRECTIVE: SourceFile = {
   code: `import { CustomDirective, Directive, HostAttribute, Property, type InputSignal } from '@xaendar/core';
 
 /**
- * Gives an element the label screen readers announce. Applied to a native element, it runs on the server too:
- * aria-label is already in the HTML of the page.
+ * Gives an element the label screen readers announce. It runs on the server too: aria-label is already in the HTML of
+ * the page.
  */
 @Directive({
   selector: 'srLabel'
