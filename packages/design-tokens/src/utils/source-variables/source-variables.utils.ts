@@ -7,13 +7,13 @@ import { STYLESHEET_EXTENSIONS } from '../project-files/project-files.utils';
  * (`--accent: `). A string asking for a value (`getPropertyValue('--accent')`) gives none, and one another is added to is
  * the beginning of a name.
  */
-const NAMED = /\bstyle[.:](--[\w\-\u0080-\uffff]+)|(?=["'`]--)(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2(?!\s*\+)|(?<![\w-])(--[\w\-\u0080-\uffff]+)\s*:/g;
+const NAMED = /\bstyle[.:](--[\w\-\u0080-\uffff]+)|(?=["'`]--)(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2(?!\s*\+)|(?<![\w\-\u0080-\uffff])(--[\w\-\u0080-\uffff]+)[ \t\r\n\f]*:/g;
 
 /**
  * The beginning of a name made by a template literal (`--space-${step}`) or by an addition (`'--space-' + step`), but the ones
  * read with `var()` or `getPropertyValue()`.
  */
-const PREFIX = /(?=--)(?<!var\(\s*)(?<![\w\-}])(--[\w\-\u0080-\uffff]+)\$\{|(?=["'`]--)(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2\s*\+/g;
+const PREFIX = /(?=--)(?<!var\(\s*)(?<![\w\-}\u0080-\uffff])(--[\w\-\u0080-\uffff]+)\$\{|(?=["'`]--)(?<!getPropertyValue\(\s*)(['"`])(--[\w\-\u0080-\uffff]+)\2\s*\+/g;
 
 /**
  * A name wholly made (`--${name}`, `'--' + name`), which is a custom property in a script calling `setProperty()`, and can be

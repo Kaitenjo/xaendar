@@ -59,11 +59,21 @@ describe('readFileVariables()', () => {
     ['a.ts', '@cssprop {', '--a'],
     ['a.ts', '.css?', '--a'],
     ['a.ts', '.css?', '\r"--a'],
-    ['a.svelte', ' ', '{--a']
+    ['a.svelte', ' ', '{--a'],
+    ['a.ts', '--é', ''],
+    ['a.ts', 'é--a', ''],
+    ['a.html', '--é', ''],
+    ['a.svelte', '--\u2028', '']
   ])('reads %s made of many %j in a time growing with their number', (path, repeated, after) => {
     const start = process.cpuUsage();
     readFileVariables(`styleUrls: "${repeated.repeat(150_000 / repeated.length)}${after}`, path);
     readFileVariables(`styleUrls: ${repeated.repeat(150_000 / repeated.length)}${after}`, path);
+    expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
+  });
+
+  it.each(['a.ts', 'a.svelte'])('reads in %s a name going on with thousands of spaces in a time growing with their number', path => {
+    const start = process.cpuUsage();
+    readFileVariables(` --a${'\u2028'.repeat(150_000)}`, path);
     expect(process.cpuUsage(start).user / 1000).toBeLessThan(1500);
   });
 

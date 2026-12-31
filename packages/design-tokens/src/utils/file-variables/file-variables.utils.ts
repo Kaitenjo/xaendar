@@ -27,13 +27,13 @@ const STYLE_ATTRIBUTE = /(?<=\s)(?::|v-bind:)?style(?:[.:][\w\-.]+)?=("[^"]*"|'[
 /**
  * A custom property given to a component of Svelte as an attribute (`--rail-color="black"`), its name.
  */
-const SVELTE_ATTRIBUTE = /(?<=\s)--[\w\-\u0080-\uffff]+(?=\s*=)/g;
+const SVELTE_ATTRIBUTE = /(?<=[ \t\r\n\f])--[\w\-\u0080-\uffff]+(?=[ \t\r\n\f]*=)/g;
 
 /**
  * The beginning of a name made in a style attribute by an interpolation in braces, as the ones of Svelte are
  * (`style="--space-{step}: 1px"`), but the ones it reads with `var()`.
  */
-const STYLE_PREFIX = /(?=--)(?<!var\(\s*)(?<![\w\-}])(--[\w\-\u0080-\uffff]*)\{/g;
+const STYLE_PREFIX = /(?=--)(?<!var\(\s*)(?<![\w\-}\u0080-\uffff])(--[\w\-\u0080-\uffff]*)\{/g;
 
 /**
  * The variables Astro gives to a style, without the dashes (`<style define:vars={{ accent }}>`): the text of an object written

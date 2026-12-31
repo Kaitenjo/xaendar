@@ -212,7 +212,13 @@ describe('readStylesheetVariables()', () => {
     ['a.scss', '$a: (', '\'--a\', ', ')'],
     ['a.scss', '$a: ', 'a,\n', ''],
     ['a.scss', '', '\r', ''],
-    ['a.sass', '', '\r', '']
+    ['a.sass', '', '\r', ''],
+    ['a.css', ':root { --a', '\u2028', '}'],
+    ['a.css', ':root { a: var(--a', '\u2028', '}'],
+    ['a.scss', ':root { #{$a}', '\u2028', '}'],
+    ['a.scss', '$a: (--a', '\u2028', ')'],
+    ['a.scss', '$a: ', '--é', ':'],
+    ['a.styl', ':root\n  --a', '\u2028', '']
   ])('reads %s made of %j and many %j in a time growing with their number', (path, before, repeated, after) => {
     const start = process.cpuUsage();
     readStylesheetVariables(before + repeated.repeat(150_000 / repeated.length) + after, path);

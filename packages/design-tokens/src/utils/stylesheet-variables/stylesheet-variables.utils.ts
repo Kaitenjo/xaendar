@@ -12,17 +12,17 @@ const INTERPOLATION = '\0';
 /**
  * A custom property read by `var()`, its name and what follows it.
  */
-const USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)\s*([,)])/gi;
+const USE = /\bvar\(\s*(--[\w\-\u0080-\uffff\\]+)[ \t\r\n\f]*([,)])/gi;
 
 /**
  * The start of a declaration of a custom property.
  */
-const DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|\s*:)/;
+const DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\0|[ \t\r\n\f]*:)/;
 
 /**
  * The same in Stylus, where the colon can be left out and an interpolation is a name in braces (`--space-{name}`).
  */
-const STYLUS_DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\{|\s*:|\s)/;
+const STYLUS_DECLARATION = /^\s*(--[\w\-\u0080-\uffff\\]*)(\{|[ \t\r\n\f]*:|\s)/;
 
 /**
  * The end of a line of an indented syntax going on in the next one: a comma, and no custom property declared after it.
@@ -52,7 +52,7 @@ const FUNCTION_BODY = /^@function\s+--/i;
 /**
  * A declaration whose name begins with an interpolation (`#{$name}: red`).
  */
-const MADE_DECLARATION = /^\s*\0[\0\w\-\u0080-\uffff]*\s*:/;
+const MADE_DECLARATION = /^\s*\0[\0\w\-\u0080-\uffff]*[ \t\r\n\f]*:/;
 
 /**
  * A string of a preprocessor beginning as a custom property. A key of a map (`('--ink': red)`) is a whole name, which a mixin
@@ -70,12 +70,12 @@ const NAME_SOURCE = /(?:[$@][\w-]+\s*:|=|@(?:each|include|mixin|return)\b|(?:^[ 
 /**
  * A name written there, whole or its beginning, but the ones read with `var()`, the keys of a map and the modifiers of a class.
  */
-const NAME_WORD = /(?=--)(?<!\bvar\(\s*)(?<![\w\-&\0])--(?:[\w\-\u0080-\uffff]+(?![\w\-\u0080-\uffff]|\s*:)|(?=\0))/g;
+const NAME_WORD = /(?=--)(?<!\bvar\(\s*)(?<![\w\-&\0\u0080-\uffff])--(?:[\w\-\u0080-\uffff]+(?![\w\-\u0080-\uffff]|[ \t\r\n\f]*:)|(?=\0))/g;
 
 /**
  * A key of a map out of a string (`(--ink: red)`), which is a whole name.
  */
-const NAME_KEY = /[(,]\s*(--[\w\-\u0080-\uffff]+)\s*:/g;
+const NAME_KEY = /[(,]\s*(--[\w\-\u0080-\uffff]+)[ \t\r\n\f]*:/g;
 
 /**
  * Any custom property, made by a string: `'--' + $name` or `'--#{$name}'`. After a plus, or in an interpolation going on from
@@ -122,7 +122,7 @@ const PREPROCESSED_MASKED = new RegExp(`${MASKED.source}|//|[#@]\\{|\\$\\(`, 'gi
 /**
  * The name of a custom property whose value is written in the lines after it, which SugarSS accepts.
  */
-const VALUE_BELOW = /^--[\w\-\u0080-\uffff\\]+\s*:$/;
+const VALUE_BELOW = /^--[\w\-\u0080-\uffff\\]+[ \t\r\n\f]*:$/;
 
 /**
  * How many rules a statement keeps of the ones holding it, the outer ones: far beyond what a stylesheet nests, so that a
