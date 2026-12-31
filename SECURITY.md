@@ -93,9 +93,10 @@ Run against the `server.ts` that `xd new --ssr` generates.
 | Attacking the dev server from another site | DNS rebinding, cross-origin reads, hijacking the reload WebSocket, on `xd start` and Storybook | Refused |
 | Reaching a program of the machine through the dev server | 5 forged `Host` headers on a page asking its own site, and requests to the local port the pages are rendered through over HTTPS | No other program was asked, and that port answered 403 |
 | Reading private files of a build | 14 paths aimed at the server bundle, `package.json` and `.env`, the files sent to the browser, and what the first commit of a new project would publish | Nothing exposed |
-| A folder opened in the editor | Templates of a folder that was not opened, and a configuration, a compiler extension and a TypeScript another user left above the project | None of their code ran |
+| A folder opened in the editor | Templates of a folder that was not opened, and a configuration, a compiler extension and a TypeScript another user left above the project; by hand, a folder nobody trusted in VS Code (VSCodium 1.143, used in a browser), whose own settings try to turn that protection off | None of their code ran |
 | A hostile repository in the editor | Links to the folders above, tens of thousands of patterns of custom elements, a tag name of 240,000 characters, `</`, `>` and an expression typed after at least 40,000 tags or type arguments left open; translations, names, values and comments written as markdown | The editor answers, and shows them as text. Only JSDoc comments are read as markdown, as in the hovers of TypeScript |
 | Opening the devtools on a hostile page | Forms with fields named as the members the page is read with, two of them making the way through it a circle, and names of 5,000,000 characters | The panel shows the page, which goes on answering, and receives the names cut |
+| What only Windows has | By hand, with Node for Windows under Wine: 74 paths given to the server, 51 to `xd start` and 13 to `xd preview`, many of them written as Windows allows, 25 output folders, a project on a network share, an `npm.cmd` in the project | Two weaknesses, fixed (below). No `.env` was read, and no sources were deleted |
 | Secrets in the packages | The contents of the 25 npm packages, the whole Git history, a production bundle | None found, and no package runs a script when it is installed |
 | Tampered dependencies | Every lockfile | All from npmjs, with integrity hashes |
 
@@ -142,6 +143,8 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Low | A hostile template could keep the compiler or the editor busy for minutes, or stop the editor for seconds each time a tag was typed | In linear time |
 | Low | An image of another site, named by a hostile project, could load in the hovers of the editor | The names and the values of a project, and the comments of its messages and tokens, are shown as text |
 | Low, development only | A page could freeze the devtools looking at it, or send them names of millions of characters | Its forms are read as any other, and the names are cut |
+| Low | On Windows, a path written another way reached what the server and `xd preview` keep back: the bundle of the server, and a prerendered page without the headers of its route | Answered with a 404 |
+| Low | On Windows, code on the local disk could run in place of a compiler extension of a project on a network share, and an `npm.cmd` in the project in place of npm | The extension is read from the share, and `xd update` tells Windows not to look for npm in the project (Wine ignores that setting: not seen on Windows itself) |
 | Low | The editor skills could have run a stranger's npm package | They never download one |
 
 ## What we did not test
@@ -181,7 +184,7 @@ npm run test:attacks
 
 - Each attack first checks that its way in is open, so that it cannot pass by attacking nothing. To check the suite itself we took 31 protections out of a copy of the packages and of the generated server: 29 made an attack get through, and without the other two a second protection still stopped it. Not every attack was checked this way.
 - It uses fewer random inputs than the rounds in the tables, to end in a few minutes. `--rounds` and `--seed` give it more, and others.
-- A few attacks of the tables were run by hand only: Storybook's development server, the search for secrets in the Git history and the components of a library in Angular, Vue and React.
+- A few attacks of the tables were run by hand only: Storybook's development server, the search for secrets in the Git history, the components of a library in Angular, Vue and React, what only Windows has and a folder nobody trusted in VS Code.
 
 It paid for itself at once: while we wrote it, it found a case the two rounds had missed. A visitor leaving within a few milliseconds, while the server still looked for the page among its files, had the page rendered for nobody. It is fixed, and the attack now leaves that way too.
 
