@@ -70,6 +70,47 @@ export function getSignalNode(value: unknown): Signal.State<unknown> | Signal.Co
 }
 
 /**
+ * What a writable computed signal keeps in its node: the signals it runs with, which the application does not know.
+ */
+type WritableNode = Signal.Computed<unknown> & {
+  /**
+   * The signal set at every write.
+   */
+  readonly written: Signal.State<undefined>;
+  /**
+   * The signal running the callback, once a value was set.
+   */
+  readonly source: Signal.Computed<unknown> | undefined;
+};
+
+/**
+ * Gives the signals a node read in its last run: the ones its callback read for a writable computed signal, without the ones
+ * it runs with.
+ *
+ * @param node - The node of an effect or of a computed signal.
+ * @returns The nodes of the signals.
+ */
+export function getSources(node: Signal.Computed<unknown>): (Signal.State<unknown> | Signal.Computed<unknown>)[] {
+  const sources = Signal.subtle.introspectSources(node);
+  if (!('written' in node)) {
+    return sources;
+  }
+
+  const { written, source } = node as WritableNode;
+  return sources.flatMap(read => read === written ? [] : read === source ? Signal.subtle.introspectSources(source) : read);
+}
+
+/**
+ * Gives the node the application knows for one reading a signal: a writable computed signal for the one running its callback.
+ *
+ * @param reader - The node, one `Signal.subtle.introspectSinks` gives.
+ * @returns The node of the writable computed signal, or the one given.
+ */
+export function getReader(reader: Signal.Computed<unknown>): Signal.Computed<unknown> {
+  return (Signal.subtle.introspectSinks(reader) as WritableNode[]).find(({ source }) => source === reader) ?? reader;
+}
+
+/**
  * Finds the node of a query, which its getter keeps for itself to save memory: it is the only signal the getter reads.
  *
  * @param query - The query.

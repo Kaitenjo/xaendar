@@ -12,4 +12,4 @@ export type { SignalKind } from '../types/devtools/signal-kind.type';
 export { getAppliedDirectives, getLifecycleState, isComponent } from '../utils/inspect-component/inspect-component.util';
 export { describeEffect, getEffects, isEffect } from '../utils/inspect-effects/inspect-effects.util';
 export { inspectMembers } from '../utils/inspect-members/inspect-members.util';
-export { getSignalKind, getSignalNode, isWritableSignal, readSignal, readWritten, writeSignal } from '../utils/inspect-signal/inspect-signal.util';
+export { getReader, getSignalKind, getSignalNode, getSources, isWritableSignal, readSignal, readWritten, writeSignal } from '../utils/inspect-signal/inspect-signal.util';

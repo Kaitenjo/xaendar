@@ -30,7 +30,7 @@ const { createComponent } = await import('../utils/component-creation/component-
 const { createFixture, destroyFixtures } = await import('../utils/component-fixture/component-fixture.util');
 const { _createEffect: createEffect } = await import('@xaendar/reactivity');
 const { claimShadowRoot } = await import('../utils/claim-nodes/claim-nodes.util');
-const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getSignalKind, getSignalNode, inspectMembers, isComponent, isEffect, isWritableSignal, readSignal, readWritten, writeSignal } = await import('./index');
+const { describeEffect, getAppliedDirectives, getEffects, getLifecycleState, getReader, getSignalKind, getSignalNode, getSources, inspectMembers, isComponent, isEffect, isWritableSignal, readSignal, readWritten, writeSignal } = await import('./index');
 
 type Class = abstract new (...args: never[]) => object;
 
@@ -223,6 +223,25 @@ describe('@xaendar/core/devtools', () => {
 
     expect(readSignal(loaded)).toEqual({ status: 'resolved', value: 'ok' });
     expect(readSignal(failed)).toEqual({ status: 'error', value: undefined, error: new Error('no') });
+  });
+
+  it('gives the signals a writable computed one reads and is read by, without the ones it runs with', () => {
+    const choices = new Signal.State(1);
+    const writable = writableComputed(() => choices.get());
+    const node = getSignalNode(writable) as Signal.Computed<unknown>;
+    const reader = new Signal.Computed(() => writable());
+    const watcher = new Signal.subtle.Watcher(() => undefined);
+    watcher.watch(reader);
+    const read = () => {
+      reader.get();
+      return [getSources(reader), getSources(node), (Signal.subtle.introspectSinks(choices) as Signal.Computed<unknown>[]).map(getReader), [getReader(reader)]];
+    };
+    const expected = [[node], [choices], [node], [reader]];
+    expect(read()).toEqual(expected);
+
+    writable.set(2);
+    expect(read()).toEqual(expected);
+    watcher.unwatch(reader);
   });
 
   it('takes the value a writable computed signal held before the error of its callback for a new one', () => {

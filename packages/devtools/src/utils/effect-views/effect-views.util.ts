@@ -68,7 +68,7 @@ export function nameOwner(owner: object): string {
  * @returns The signals, the last one telling how many are left out.
  */
 export function describeSources(core: CoreRuntime, node: Signal.Computed<unknown>, nameSignal: (node: object) => string, shared: SharedSources, depth = 0): SourceView[] {
-  const sources = Signal.subtle.introspectSources(node);
+  const sources = core.getSources(node);
   const count = Math.min(sources.length, MAX_SOURCES, shared.left);
   shared.left -= count;
   const views = sources.slice(0, count).map((source): SourceView => {
@@ -106,7 +106,7 @@ export function describeReaders(core: CoreRuntime, value: unknown, nameSignal: (
   }
 
   const readers = Signal.subtle.introspectSinks(node).filter(sink => sink instanceof Signal.Computed);
-  const names = readers.slice(0, MAX_READERS).map(sink => core.isEffect(sink) ? `${ownerOf(sink)} ${core.describeEffect(sink).label}`.trimStart() : nameSignal(sink));
+  const names = readers.slice(0, MAX_READERS).map(sink => core.isEffect(sink) ? `${ownerOf(sink)} ${core.describeEffect(sink).label}`.trimStart() : nameSignal(core.getReader(sink)));
   if (readers.length > names.length) {
     names.push(`… ${readers.length - names.length} more`);
   }

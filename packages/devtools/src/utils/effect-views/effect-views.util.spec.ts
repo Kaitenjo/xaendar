@@ -9,6 +9,7 @@ await vi.hoisted(async () => {
 });
 
 const core = await import('@xaendar/core/devtools');
+const { writableComputed } = await import('@xaendar/reactivity');
 const nameSignal = () => 'signal';
 const share = (left = MAX_ELEMENT_SOURCES): SharedSources => ({ followed: new Set(), left, names: new Map() });
 
@@ -71,6 +72,27 @@ describe('describeReaders()', () => {
     expect(describeReaders(core, count, nameSignal, () => '')).toEqual([]);
     expect(describeReaders(core, 1, nameSignal, () => '')).toEqual([]);
     watcher.unwatch(count);
+  });
+
+  it('names a writable computed signal and what it reads, whether it was written or not', () => {
+    const count = new Signal.State(1);
+    const choice = writableComputed(() => count.get());
+    const known = new Map<object, string>([[count, 'count'], [core.getSignalNode(choice)!, 'choice']]);
+    const nameKnown = (node: object): string => known.get(node) ?? '(signal)';
+    const reader = new Signal.Computed(() => choice());
+    const watcher = new Signal.subtle.Watcher(() => undefined);
+    watcher.watch(reader);
+    for (const written of [undefined, 5]) {
+      if (written) {
+        choice.set(written);
+      }
+
+      reader.get();
+      expect(describeSources(core, reader, nameKnown, share())).toMatchObject([{ name: 'choice', value: { text: String(written ?? 1) }, sources: [{ name: 'count', sources: [] }] }]);
+      expect(describeReaders(core, count, nameKnown, () => '')).toEqual(['choice']);
+    }
+
+    watcher.unwatch(reader);
   });
 
   it('names a part of the readers of a signal a long list reads', () => {
