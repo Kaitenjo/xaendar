@@ -17,6 +17,9 @@ const TYPESCRIPT_NAMESPACE = 'xaendar-project-typescript';
  * no TypeScript, the module loads the one of `@xaendar/compiler`, which the packages of Xaendar in the project depend on:
  * found through them, a package manager linking only what the project declares.
  *
+ * Node reads whole each `package.json` above the folder it looks from, even a link to a device, which never ends
+ * (`/dev/zero`): the module looks at them first, since the project may be of others, and stops at one that is no file.
+ *
  * One out of the project runs only when it belongs to the user or to the administrator, as the compiler extensions the
  * server loads: in a folder others write in (`/tmp`) anyone can leave a `node_modules`. Windows tells the owner of no file.
  */
@@ -25,6 +28,19 @@ const { createRequire } = require('node:module');
 const { join, sep } = require('node:path');
 const dir = process.env.XAENDAR_PROJECT_DIR || process.cwd();
 const projectRequire = createRequire(join(dir, 'package.json'));
+const isReadable = path => {
+  try {
+    const stats = statSync(path);
+    return stats.isFile() && stats.size > 0 && stats.size <= 10 * 1024 * 1024;
+  } catch {
+    return true;
+  }
+};
+const manifests = projectRequire.resolve.paths('typescript').map(folder => join(folder, '..', 'package.json'));
+const unreadable = manifests.find(path => !isReadable(path));
+if (unreadable) {
+  throw new Error('Xaendar: ' + unreadable + ' is no file, is empty or is larger than 10 MB: the TypeScript of the project cannot be looked for.');
+}
 const isTrusted = file => !process.getuid || file.startsWith(realpathSync(dir) + sep) || [0, process.getuid()].includes(statSync(file).uid);
 const loadFrom = findRequire => {
   try {

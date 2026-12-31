@@ -95,6 +95,15 @@ describe('the TypeScript of the server of the Claude plugin', () => {
     expect(loadTypeScript(ownAs(1001))).toBe('6.0.2');
   });
 
+  it('is looked for past no package.json larger than anyone writes, which Node would read whole', () => {
+    installTypeScript('workspace', '6.0.3');
+    const manifest = join(root, 'workspace/package.json');
+    writeFileSync(manifest, '{}');
+    expect(loadTypeScript()).toBe('6.0.3');
+    writeFileSync(manifest, `{}${' '.repeat(10 * 1024 * 1024)}`);
+    expect(loadTypeScript()).toBe(`Xaendar: ${manifest} is no file, is empty or is larger than 10 MB: the TypeScript of the project cannot be looked for.`);
+  });
+
   it('asks for TypeScript 6 when there is none, or the 7 alone', () => {
     const message = `Xaendar: no TypeScript 6 can be found from ${join(root, 'workspace/app')}: install typescript@6 in the project, whose template checks TypeScript 7 cannot run. In a project of yarn without node_modules (PnP), set nodeLinker: node-modules in .yarnrc.yml.`;
 
