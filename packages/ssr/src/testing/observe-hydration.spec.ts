@@ -449,4 +449,20 @@ describe('observeHydration', () => {
       expect(summary(report().mismatches)).toEqual(['created B in P', 'text one > two', 'attribute p title a > b']);
     }
   });
+
+  it('reports the attributes written in a form, which happy-dom gives to the records as another object than to the page', () => {
+    const { root } = host('<form class="a" novalidate><input></form><p></p>');
+    const report = observeHydration(root);
+    const form = root.querySelector('form')!;
+    const paragraph = root.querySelector('p')!;
+
+    form.setAttribute('class', 'b');
+    form.setAttribute('novalidate', '');
+    paragraph.append(document.createElement('form'));
+    paragraph.firstElementChild!.setAttribute('class', 'c');
+
+    const { mismatches } = report();
+    expect(summary(mismatches)).toEqual(['created FORM in P', 'attribute form class a > b']);
+    expect((mismatches[1] as { element: Element }).element).toBe(form);
+  });
 });

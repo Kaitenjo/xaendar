@@ -421,6 +421,8 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
   // The value of the server of each text written, the first old value recorded, and the names of the attributes written
   const texts = new Map<CharacterData, string>();
   const attributes = new Map<Element, Set<string>>();
+  // happy-dom records what is written in a `<form>` on another object than the one it gives to the page: they share their attributes
+  const elements = new Map(Array.from(server.keys(), element => [membersOf(element).attributes, element]));
   for (let i = 0; i < records.length; i++) {
     const record = records[i];
     const { type, target, oldValue } = record;
@@ -434,13 +436,15 @@ function findMismatches(records: readonly MutationRecord[], server: ReadonlyMap<
       }
     } else if (type === 'attributes') {
       const name = record.attributeName!;
-      if (SERVER_ATTRIBUTES.has(name)) {
+      const element = elements.get(membersOf(target as Element).attributes);
+      // Not one of the server: a `<form>` the browser created, its insertion recorded with the other object
+      if (!element || SERVER_ATTRIBUTES.has(name)) {
         continue;
       }
 
-      let written = attributes.get(target as Element);
+      let written = attributes.get(element);
       if (!written) {
-        attributes.set(target as Element, written = new Set());
+        attributes.set(element, written = new Set());
       }
 
       written.add(name);
