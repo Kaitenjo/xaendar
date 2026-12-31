@@ -1686,6 +1686,11 @@ export class Router {
       this._pending = undefined;
     }
 
+    if (isReload) {
+      // the ones `navigation.reload({ state })` gives, which the browsers forget with the document
+      this._keepData(event.destination.getState());
+    }
+
     if (leaving) {
       if (!loading && this._overtaken()) {
         const ended = this._navigating.get()!;

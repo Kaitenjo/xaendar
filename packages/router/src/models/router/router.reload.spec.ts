@@ -167,6 +167,19 @@ describe('Router and the reload of the document', () => {
     expect(entries()[5]).toEqual(['/lazy', 'lazy']);
   });
 
+  it('writes the data given with the reload, which every browser forgets with the document', async () => {
+    const router = await start([{ path: 'users/:id', component: UserPage }]);
+    const written = vi.spyOn(navigation, 'updateCurrentEntry');
+    navigation.reload();
+    expect(written).not.toHaveBeenCalled();
+    navigation.reload({ state: 'first' });
+    expect(written).toHaveBeenLastCalledWith({ state: 'first' });
+
+    await router.navigate('/users/1', { data: { from: 'list' } });
+    navigation.reload({ state: { from: 'search' } });
+    expect(written).toHaveBeenLastCalledWith({ state: { from: 'search' } });
+  });
+
   it('leaves the entry of a navigation begun as another one makes its own, by a listener of `currententrychange`, with its data', async () => {
     const router = await start([{ path: 'users/:id', component: UserPage }]);
     /**
