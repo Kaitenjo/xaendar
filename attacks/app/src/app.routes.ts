@@ -1,4 +1,5 @@
 import { defineRoutes } from '@xaendar/router';
+import { serverRoutes } from './server.routes';
 
 /**
  * Reads the user of a page, from its request on the server and from its cookies in the browser.
@@ -44,5 +45,6 @@ export const routes = defineRoutes([
   { path: 'step/:name', load: async () => (await import('./pages/login-page.xd.component')).LoginPage, canActivate: [({ query }) => query['step'] ? true : '?step=1'] },
   { path: 'old/:to', redirectTo: '/:to' },
   { path: 'go/:to', redirectTo: ':to' },
+  ...serverRoutes,
   { path: '**', load: async () => (await import('./pages/home-page.xd.component')).HomePage }
 ]);

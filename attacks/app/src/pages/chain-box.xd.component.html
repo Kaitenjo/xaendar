@@ -1,0 +1,6 @@
+@import { ChainBox } from "./chain-box.xd.component"
+
+@await (left) {
+  <i>{ left() }</i>
+  @if (depth() > 0) { <chain-box depth="{ depth() - 1 }" /> }
+}

@@ -46,6 +46,10 @@ export class FailingPage extends CustomElement {
       watch(this.count, () => { this.fail(); });
     }
 
+    if (at === 'timer') {
+      setTimeout(() => this.fail(), 5);
+    }
+
     setTimeout(() => this.count.set(1), 5);
   }
 

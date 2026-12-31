@@ -1,0 +1,14 @@
+@import { InnerHtmlDirective } from "@xaendar/directives"
+
+<section><table><tbody><tr><td data-host="td" @@innerHtml(html="{ html() }")></td></tr></tbody></table></section>
+<section><table><tbody><tr><td><div data-host="div in td" @@innerHtml(html="{ html() }")></div></td></tr></tbody></table></section>
+<section><table><tbody><tr data-host="tr" @@innerHtml(html="{ html() }")></tr></tbody></table></section>
+<section><table><tbody data-host="tbody" @@innerHtml(html="{ html() }")></tbody></table></section>
+<section><ul><li data-host="li" @@innerHtml(html="{ html() }")></li></ul></section>
+<section><ul><li><div data-host="div in li" @@innerHtml(html="{ html() }")></div></li></ul></section>
+<section><dl><dd data-host="dd" @@innerHtml(html="{ html() }")></dd></dl></section>
+<section><p data-host="p" @@innerHtml(html="{ html() }")></p></section>
+<section><h2 data-host="h2" @@innerHtml(html="{ html() }")></h2></section>
+<section><a href="/login" data-host="a" @@innerHtml(html="{ html() }")></a></section>
+<section><svg><text data-host="svg text" @@innerHtml(html="{ html() }")></text></svg></section>
+<section><svg><g data-host="svg g" @@innerHtml(html="{ html() }")></g></svg></section>

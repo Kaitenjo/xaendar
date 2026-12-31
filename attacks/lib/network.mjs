@@ -92,8 +92,9 @@ export function sendRaw(port, data, ms = 300) {
 /**
  * Starts the API of the application and, on another origin, a site that is not its own.
  *
- * `/api/slow` answers after a minute, `/api/leave` sends the request to the other site, any other path gives back what it
- * received, with markup. `/opener` of the other site tells whether it can reach the page that opened it.
+ * `/api/slow` answers after a minute, `/api/half` never ends its answer, `/api/leave` sends the request to the other site,
+ * any other path gives back what it received, with markup, with the `status` and each `header` (`Name:value`) of its URL.
+ * `/opener` of the other site tells whether it can reach the page that opened it.
  *
  * @returns The ports, the requests each received and how many are still open.
  */
@@ -120,9 +121,17 @@ export async function startApi() {
       return;
     }
 
-    const answer = JSON.stringify({ url: incoming.url, cookie: incoming.headers.cookie ?? '', markup: '</script><script>pwn()</script><!--' });
+    if (url.pathname === '/api/half') {
+      response.writeHead(200, { 'Content-Type': 'application/json' }).write('{"count":');
+      return;
+    }
+
+    url.searchParams.getAll('header').forEach(header => response.appendHeader(header.split(':', 1)[0], header.slice(header.indexOf(':') + 1)));
+    const status = Number(url.searchParams.get('status') ?? 200);
+    const { cookie = '', authorization = '', 'accept-language': tongue = '' } = incoming.headers;
+    const answer = JSON.stringify({ url: incoming.url, cookie, authorization, tongue, markup: '</script><script>pwn()</script><!--' });
     const delay = url.pathname === '/api/slow' ? 60_000 : Number(url.searchParams.get('ms') ?? 5);
-    setTimeout(() => response.writeHead(200, { 'Content-Type': 'application/json' }).end(answer), delay).unref();
+    setTimeout(() => response.writeHead(status, { 'Content-Type': 'application/json' }).end(answer), delay).unref();
   });
   // The other site answers on 127.0.0.1 too, another origin than localhost
   other.server.close();
@@ -135,12 +144,13 @@ export async function startApi() {
  *
  * @param api - The API it asks.
  * @param file - The file of the server.
+ * @param options - More arguments of Node and more of its environment.
  * @returns Its port and its process.
  */
-export async function startServer(api, file = 'server.ts') {
+export async function startServer(api, file = 'server.ts', { args = [], env = {} } = {}) {
   const port = await findPort();
-  const program = await start(['--expose-gc', '--import', import.meta.resolve('./memory.mjs'), file], {
-    env: { PORT: String(port), API_ORIGIN: `http://localhost:${api.port}` },
+  const program = await start([...args, '--expose-gc', '--import', import.meta.resolve('./memory.mjs'), file], {
+    env: { PORT: String(port), API_ORIGIN: `http://localhost:${api.port}`, ...env },
     ready: /Listening on/,
     stdio: ['pipe', 'pipe', 'pipe', 'ipc']
   });

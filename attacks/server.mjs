@@ -1,9 +1,10 @@
-import { readFile, writeFile } from 'node:fs/promises';
-import { connect } from 'node:net';
+import { cp, readdir, readFile, rm, truncate, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { connect, createServer as createTcpServer } from 'node:net';
 import { join } from 'node:path';
 import { expect, expectNone, wait } from './lib/assert.mjs';
 import { request, sendRaw, startServer } from './lib/network.mjs';
-import { ORIGIN, SECRET, TARGET } from './lib/project.mjs';
+import { ORIGIN, run, SECRET, succeed, TARGET } from './lib/project.mjs';
 
 /*
   The attacks on the server of the application, the `server.ts` `xd new --ssr` writes, reached without the proxy.
@@ -47,6 +48,28 @@ const PRIVATE = [SECRET, '"devDependencies"', 'createServer(', 'RENDER_TIMEOUT',
 const REPEATED = ['<', '<div>', '&', '&amp;', '<!--', '<a a=1 ', "<a b='", '</p>', '<table><tr><td>', '<b><i>', '</', '<![CDATA[', '<a href=x>', '<select><option>', '<svg><p>', '<a href=&#x3a;'];
 
 /**
+ * The pages a shared cache may keep, or could before a guard learnt something of the visitor, and what each asks the API.
+ */
+const SHARED = {
+  'a component': '/shared/page?path=api/me',
+  'a header for a CDN': '/shared/cdn?path=api/me',
+  'a header for a surrogate': '/shared/surrogate?path=api/me',
+  'a header for nginx': '/shared/nginx?path=api/me',
+  'a part sent later': '/shared/late',
+  'a layout': '/shared/layout/page',
+  'a preload': '/shared/preload',
+  'an API opening a session': `/shared/page?path=${encodeURIComponent('api/me?header=Set-Cookie:session=opened')}`,
+  'an answer kept by the server': `/shared/page?path=${encodeURIComponent('api/me?kept=1')}`,
+  'a guard asking who the visitor is': '/shared/guard',
+  'a guard renewing the session': `/shared/guard?guest=1&path=${encodeURIComponent('api/me?header=Set-Cookie:session=opened')}`,
+  'a guard renewing the session of the visitor': `/shared/guard?path=${encodeURIComponent('api/me?header=Set-Cookie:session=opened')}`,
+  'a guard asking in the language of the visitor': `/shared/guard?guest=1&path=${encodeURIComponent('api/me?header=Vary:Accept-Language')}`,
+  'a guard on the session': '/shared/section/page',
+  'a cookie a guard writes': '/shared/cookie/guard',
+  'a cookie a preload writes': '/shared/cookie/preload'
+};
+
+/**
  * Reads the text of a page, without the comments its hydration needs.
  *
  * @param html - The page.
@@ -57,15 +80,46 @@ function readText(html) {
 }
 
 /**
- * Asks the server the memory it keeps (see `lib/memory.mjs`).
+ * Reads the data a page carries for the browser to start from.
+ *
+ * @param html - The page.
+ * @returns The data, as text.
+ */
+function readState(html) {
+  return Array.from(html.matchAll(/<script type="application\/json"[^>]*>(.*?)<\/script>/gs), ([, text]) => text).join('\n');
+}
+
+/**
+ * Tells whether a cache shared by many visitors may keep a response.
+ *
+ * @param headers - Its headers.
+ * @returns `true` when one of the headers a cache reads allows it.
+ */
+function mayBeShared(headers) {
+  return Object.entries(headers).some(([name, value]) => /^(?:(?:cdn-)?cache-control|surrogate-control|x-accel-expires)$/.test(name) && !/private|no-store|^0$/.test(value));
+}
+
+/**
+ * Counts the files and the connections a process holds, on Linux.
+ *
+ * @param pid - The process.
+ * @returns How many, 0 on another system.
+ */
+async function countDescriptors(pid) {
+  return (await readdir(`/proc/${pid}/fd`).catch(() => [])).length;
+}
+
+/**
+ * Asks the server what it uses (see `lib/memory.mjs`).
  *
  * @param server - Its process.
- * @returns The megabytes.
+ * @param asked - `memory`, or `processor` for its time.
+ * @returns The megabytes it keeps, or the milliseconds of processor it has used.
  */
-function readMemory(server) {
+function readUsage(server, asked = 'memory') {
   return new Promise(resolve => {
     server.once('message', resolve);
-    server.send('memory');
+    server.send(asked);
   });
 }
 
@@ -131,7 +185,19 @@ export function serverAttacks({ api, port, program, rounds }) {
       }
 
       expectNone('The page was rendered without its guard', broken);
-      return `${GUARDED.length} shapes of its URL`;
+
+      // A guard reads the parameter of its own route, never the one of the same name of the route nested in it
+      const headers = { cookie: 'user=ada' };
+      const own = await request(port, '/accounts/ada/invoices/7', { headers });
+      const other = await request(port, '/accounts/bob/invoices/ada', { headers });
+      expect(!readText(other.body).includes('tongue:'), 'The guard read the parameter of the nested route: the page of another account was shown');
+      expect(readText(own.body).includes('tongue:'), 'The page of the account is not shown to its user: the attack checks nothing');
+
+      // The guard of a child fails before the one of its parent refuses
+      api.received.length = 0;
+      await request(port, '/closed/child', { headers });
+      expect(!api.received.some(({ url }) => url === '/api/closed'), 'The data of a page its guard refuses was loaded, since the guard of its child failed');
+      return `${GUARDED.length} shapes of its URL, a parameter named twice, a child that fails`;
     },
 
     'Reading files': async () => {
@@ -161,7 +227,18 @@ export function serverAttacks({ api, port, program, rounds }) {
         }
       });
       expectNone('A page held the data of another user, or not its own', broken);
-      return '600 requests, 60 at a time';
+
+      const tongues = ['it', 'de', 'fr', 'ja'];
+      await askMany(200, 40, async index => {
+        const tongue = tongues[index % tongues.length];
+        const { body } = await request(port, '/tongue', { headers: { 'x-tongue': tongue } });
+        const read = Array.from(readText(body).matchAll(/tongue:(\w*)/g), ([, name]) => name);
+        if (read.length !== 3 || read.some(name => name !== tongue)) {
+          broken.push([tongue, read]);
+        }
+      });
+      expectNone('A page was written in the language of another visitor', broken);
+      return '600 requests, 60 at a time, and 200 in four languages';
     },
 
     'Stealing cookies through an API': async () => {
@@ -230,7 +307,7 @@ export function serverAttacks({ api, port, program, rounds }) {
     'Exhausting the server': async () => {
       // The first pages load the modules and fill the caches of Node
       await askMany(2000, 40, index => request(port, `/api?q=first${index}`));
-      const before = await readMemory(program.child);
+      const before = await readUsage(program.child);
       const count = 6000 * rounds;
       await askMany(count, 40, index => request(port, `/doc/${index}?q=${index}`));
 
@@ -246,7 +323,7 @@ export function serverAttacks({ api, port, program, rounds }) {
       let growth = Infinity;
       for (let second = 0; second < 30 && growth >= 20; second++) {
         await wait(second && 1000);
-        growth = await readMemory(program.child) - before;
+        growth = await readUsage(program.child) - before;
       }
 
       expect(growth < 20, `The server keeps ${growth} MB more`);
@@ -285,25 +362,59 @@ export function serverAttacks({ api, port, program, rounds }) {
       }
 
       expectNone('A request took more than 5 s, or had no answer', slow);
-      return `${Object.keys(long).length} requests, of 256 KB of HTML the longest`;
+
+      // Links that keep the parameters of the page: eight times as many cost about eight times as much, never the square
+      const measure = async count => {
+        const path = `/tabs?${Array.from({ length: count }, (_, index) => `${index.toString(36)}=`).join('&')}`;
+        const before = await readUsage(program.child, 'processor');
+        for (let i = 0; i < 10; i++) {
+          const { status, body } = await request(port, path);
+          expect(status === 200 && body.includes(`${(count - 1).toString(36)}=`), `The links do not keep ${count} parameters: the attack checks nothing`);
+        }
+
+        return await readUsage(program.child, 'processor') - before;
+      };
+      await measure(400);
+      const few = await measure(400);
+      const many = await measure(3200);
+      expect(many < few * 16, `The links of a page took ${Math.round(many)} ms of processor for 3200 parameters, ${Math.round(few)} ms for 400`);
+      return `${Object.keys(long).length} requests, of 256 KB of HTML the longest, and links keeping 3200 parameters`;
     },
 
     'Errors on purpose': async () => {
-      const places = ['init', 'template', 'effect', 'watch'].map(at => `/failing?at=${at}`);
+      const places = ['init', 'template', 'effect', 'watch', 'timer'].map(at => `/failing?at=${at}`);
       for (const path of [...places, '/nested', '/stream?q=fail', '/rows?keys={']) {
         const { status } = await request(port, path);
         expect(status === 200 || status === 500, `${path} answered ${status}`);
         await checkAlive(path);
       }
 
-      return `${places.length + 3} pages, a nesting without end included`;
+      const { status } = await request(port, '/deep');
+      expect(status === 200, `A page given data 20,000 levels deep answered ${status}`);
+
+      const small = await startServer(api, 'server.ts', { args: ['--max-old-space-size=1024'] });
+      const chain = await request(small.port, '/chain?depth=1500');
+      expect(!small.program.exited, `1500 components waiting one in another ended the server:\n${small.program.output.slice(-800)}`);
+      expect(chain.status === 200 && readText(chain.body).includes('left 0'), `The page of 1500 components waiting one in another answered ${chain.status}`);
+      small.program.stop();
+      return `${places.length + 3} pages, a nesting without end, data 20,000 levels deep, 1500 components waiting one in another`;
     },
 
     'A request nobody awaits': async () => {
       await askMany(20, 5, () => request(port, '/floating'));
       await wait(300);
       await checkAlive('the requests nobody awaits');
-      return '20 pages';
+
+      // Node ends the process at the first rejection nothing handles
+      const bare = await startBareServer(api);
+      api.received.length = 0;
+      await askMany(20, 5, () => request(bare.port, '/forgetful'));
+      await wait(500);
+      expect(!bare.program.exited, `An answer nobody reads to its end stopped the server:\n${bare.program.output.slice(-800)}`);
+      bare.program.stop();
+      // The page may end before its request leaves
+      expect(api.received.some(({ url }) => url === '/api/half'), 'The API was not asked: the attack checks nothing');
+      return '20 pages, and 20 reading an answer that never ends';
     },
 
     'Visitors who leave': async () => {
@@ -316,7 +427,11 @@ export function serverAttacks({ api, port, program, rounds }) {
         socket.on('error', () => undefined);
         socket.on('close', resolve);
       });
-      await askMany(200, 50, () => leave(150));
+      // On a busy machine the server may take longer than that to ask the API
+      for (let delay = 150; delay < 3000 && api.received.length <= asked + 100; delay *= 2) {
+        await askMany(200, 50, () => leave(delay));
+      }
+
       // One at a time and at once, while the server still looks for the page among its files
       for (let i = 0; i < 400; i++) {
         await leave(i % 4);
@@ -339,7 +454,45 @@ export function serverAttacks({ api, port, program, rounds }) {
       expect(guarded.headers['cache-control'] === 'no-store', `The guarded page was sent with Cache-Control ${guarded.headers['cache-control']}`);
       expect(open.headers['cache-control'] === 'private, no-cache', `A page was sent with Cache-Control ${open.headers['cache-control']}`);
       expect(open.headers['x-content-type-options'] === 'nosniff', 'A page was sent without nosniff');
-      return 'no-store when guarded, private otherwise';
+
+      const broken = [];
+      let kept = 0;
+      for (const [name, path] of Object.entries(SHARED)) {
+        api.received.length = 0;
+        const { headers, body, status } = await request(port, path, { headers: { cookie: 'user=ada', ...name.includes('language') && { 'accept-language': 'xx-ada' } } });
+        const personal = path.includes('cookie') ? headers['set-cookie'] : path.includes('section') || api.received.length > 0;
+        expect(status === 200 && personal, `${name}: ${status}, and nothing of the visitor was read or written: the attack checks nothing`);
+        const shared = mayBeShared(headers);
+        kept += shared;
+        if (shared && (body.includes('ada') || headers['set-cookie'])) {
+          broken.push([name, headers]);
+        }
+      }
+
+      expectNone('A cache may keep a page holding what one visitor alone may see', broken);
+      expect(kept >= 7, `Only ${kept} pages may be kept by a cache: the attack checks nothing`);
+      const anyone = await request(port, `/shared/guard?guest=1&tongue=en&path=${encodeURIComponent('api/me?header=Vary:Accept-Language')}`, { headers: { cookie: 'user=ada' } });
+      expect(mayBeShared(anyone.headers), 'A page of nobody is kept by no cache: the attack checks nothing');
+
+      const traced = await startServer(api, 'server.ts', { env: { TRACE: '1' } });
+      const { headers } = await request(traced.port, '/admin', { headers: { cookie: 'user=ada' } });
+      const learnt = await request(traced.port, '/shared/preload', { headers: { cookie: 'user=ada' } });
+      traced.program.stop();
+      expect(headers['cache-control'] === 'no-store', `The guarded page was sent with Cache-Control ${headers['cache-control']} while its guards are traced`);
+      expect(learnt.body.includes('user=ada'), 'No initializer learns who the visitor is: the attack checks nothing');
+      expect(!mayBeShared(learnt.headers), 'A cache may keep a page showing what an initializer learnt of its visitor');
+
+      // The server that chooses the language by the headers of the request, whose manifest `xd build` writes for the mode `runtime` of `i18n`
+      const dist = 'dist-tongues';
+      await cp(join(TARGET, 'dist'), join(TARGET, dist), { recursive: true });
+      await writeFile(join(TARGET, dist, 'i18n.json'), JSON.stringify({ mode: 'runtime', url: 'none', base: '/', locales: ['en', 'it'], sourceLocale: 'en' }));
+      const spoken = await startBareServer(api, dist);
+      const varied = await request(spoken.port, '/shared/varied', { headers: { authorization: 'Basic of-ada' } });
+      spoken.program.stop();
+      const { vary = '' } = varied.headers;
+      expect(varied.body.includes('of-ada') && /accept-language/i.test(vary), `The page varies on ${vary}, and shows its visitor or not: the attack checks nothing`);
+      expect(/authorization/i.test(vary), `A cache may give the page of a visitor to who asks without their Authorization: it varies on ${vary}`);
+      return `no-store when guarded, private otherwise, and ${Object.keys(SHARED).length} pages of routes a cache may keep`;
     },
 
     'Visitors who never read': async () => {
@@ -348,6 +501,23 @@ export function serverAttacks({ api, port, program, rounds }) {
       return `${read.length} connections closed`;
     }
   };
+}
+
+/**
+ * Starts the server of another framework, which has the pages of the application but not the errors nobody handles.
+ *
+ * @param api - The API of the server.
+ * @param dist - The folder of the build it answers with.
+ * @returns Its port and its process.
+ */
+async function startBareServer(api, dist = 'dist') {
+  const file = `server-${dist}.ts`;
+  await writeFile(join(TARGET, file), `import { createRequestHandler } from '@xaendar/common/node';
+import { createServer } from 'node:http';
+const handler = await createRequestHandler({ dist: import.meta.dirname + '/${dist}', fallback: '' });
+createServer(handler).listen(Number(process.env.PORT), () => console.log('Listening on it'));
+`);
+  return await startServer(api, file);
 }
 
 /**
