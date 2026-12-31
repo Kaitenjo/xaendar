@@ -78,6 +78,10 @@ function preloading(Base: typeof Router): typeof Router {
      * instead of calling the preloads again (see {@link Prefetched}).
      */
     private readonly _prefetched = new Map<string, Prefetched>();
+    /**
+     * What aborts the last `refresh()`, which guards no navigation.
+     */
+    private _refreshing: AbortController | undefined;
 
     public override [PREFETCH](target: string | URL, preloads: boolean): Promise<unknown> | undefined {
       const loading = super[PREFETCH](target, preloads);
@@ -171,7 +175,8 @@ function preloading(Base: typeof Router): typeof Router {
     /**
      * Runs the preloads of the routes shown again, as a reload does, keeping their elements: no guard is called, and the
      * values replace the ones of `preloaded()` once they are all loaded. What `prefetch()` preloaded is dropped, older than
-     * what it loads, even when it shows no page (an error page, before the first navigation).
+     * what it loads, even when it shows no page (an error page, before the first navigation). A page whose lazy routes are
+     * loading stays the navigation in progress.
      *
      * @returns A promise of `done`, or of `cancelled` when a navigation began meanwhile, rejected with what a preload
      *   throws, the page and its values kept.
@@ -186,11 +191,13 @@ function preloading(Base: typeof Router): typeof Router {
         }
 
         const guarding = this._pending;
+        // past its guards, a navigation whose lazy routes are loading goes on in the browser: it stays the one in progress
+        const isLoading = (!guarding || guarding === this._refreshing) && this._goesElsewhere();
         guarding?.abort();
-        const controller = this._pending = new AbortController();
+        const controller = this._refreshing = this._pending = new AbortController();
         const url = new URL(from.href);
-        const pending = this._begin(url, 'reload');
-        if (guarding) {
+        const pending = isLoading ? undefined : this._begin(url, 'reload');
+        if (guarding && pending) {
           // a move in the history the browser made already
           this._realign(pending);
         }
@@ -215,7 +222,10 @@ function preloading(Base: typeof Router): typeof Router {
             (error: unknown) => reject(error instanceof Blamed ? error.error : error)
           );
         }).finally(() => {
-          this._end(pending);
+          if (pending) {
+            this._end(pending);
+          }
+
           if (this._pending === controller) {
             this._pending = undefined;
           }

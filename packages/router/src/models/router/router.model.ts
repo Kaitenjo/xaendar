@@ -1296,6 +1296,16 @@ export class Router {
   }
 
   /**
+   * Tells whether a navigation to another URL than the one shown is in progress, its page still to show.
+   *
+   * @returns Whether one is: never the first URL.
+   * @internal
+   */
+  protected _goesElsewhere(): boolean {
+    return this._overtaken() && this._navigating.get()!.url !== this._state.get().href;
+  }
+
+  /**
    * Waits for the navigations superseding the first URL to be over: it is never shown under their URL, and the
    * application starts on the page they show. The first URL is still shown when they show nothing (refused by a guard,
    * a lazy route that cannot load, left to the browser).
@@ -1421,10 +1431,9 @@ export class Router {
    * @internal
    */
   protected _return(): void {
-    const { href } = this._state.get();
-    if (this._overtaken() && this._navigating.get()!.url !== href) {
+    if (this._goesElsewhere()) {
       // keeping the scroll, refused with a fragment too
-      finishedOf(this._navigation!.navigate(href, { info: new Ticket(false, undefined, true) })).catch(ignore);
+      finishedOf(this._navigation!.navigate(this._state.get().href, { info: new Ticket(false, undefined, true) })).catch(ignore);
     }
   }
 

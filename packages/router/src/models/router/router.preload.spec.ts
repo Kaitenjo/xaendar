@@ -516,6 +516,35 @@ describe('Router preload', () => {
       expect(router.preloaded()).toEqual({});
     });
 
+    it('leaves a page loading the navigation in progress, which the page shown and a file still stop', async () => {
+      const page = deferred<typeof UserPage>();
+      const router = await start([{ path: '', component: HomePage, preload: { value: () => Promise.resolve(1) } }, { path: 'lazy', load: () => page.promise }]);
+      const stopped = router.navigate('/lazy');
+      // the second one ends the first, not the loading
+      const outcomes = [router.refresh(), router.refresh()];
+      expect(router.navigating()).toMatchObject({ path: '/lazy', navigationType: 'push' });
+      expect(await Promise.all(outcomes)).toEqual(['cancelled', 'done']);
+      expect(router.navigating()?.path).toBe('/lazy');
+      expect(await router.navigate('/')).toBe('same-url');
+      expect(await stopped).toBe('cancelled');
+      await flush();
+      expect(navigation.index).toBe(0);
+
+      const left = router.navigate('/lazy');
+      expect(await router.refresh()).toBe('done');
+      // a download leaves the document on the entry of the page never shown, which takes the URL of the one shown
+      const replaced = vi.spyOn(history, 'replaceState').mockReturnValue();
+      navigation.addEventListener('navigate', event => event.preventDefault(), { once: true });
+      navigation.dispatch('https://example.com/file', { navigationType: 'push', canIntercept: false }).finished?.catch(() => undefined);
+      expect(await left).toBe('cancelled');
+      expect(router.navigating()).toBeNull();
+      page.resolve(UserPage);
+      await flush();
+      await flush();
+      expect(replaced).toHaveBeenCalledWith(null, '', `${ORIGIN}/`);
+      expect(router.path()).toBe('/');
+    });
+
     it.each([['ended', 0], ['in progress', 50]])('leaves the URL to a page loading, taken back when it cannot be loaded, the refresh %s', async (_when, time) => {
       const values: unknown[] = [1, time ? new Promise(resolve => setTimeout(resolve, time, 2)) : 2];
       const page = deferred<typeof UserPage>();
