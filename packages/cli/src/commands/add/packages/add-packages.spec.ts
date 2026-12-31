@@ -99,7 +99,7 @@ describe('xd add <packages...>', () => {
       const { xaendar, peerDependencies = {}, peerDependenciesMeta = {} } = JSON.parse(readFileSync(path, 'utf-8'));
       // Without a command of its own on its page of npm, or with the one installing the packages its code is used with too
       const plain = xaendar?.install === undefined || `${xaendar.install}`.startsWith('npm install @xaendar/');
-      if (xaendar?.target !== 'browser' || !plain || [...inEveryProject, ...ownCommand].includes(folder)) {
+      if (xaendar?.target !== 'browser' || !plain || ['core', 'signals', ...ownCommand].includes(folder)) {
         return [];
       }
 

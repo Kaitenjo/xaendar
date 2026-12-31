@@ -101,23 +101,30 @@ export async function installPackages(manager: PackageManager, dir: string): Pro
 }
 
 /**
- * Asks the registry which version of the CLI a tag or a version stands for: every package of Xaendar has the same one.
+ * A version as `npm view` writes it, asked for its peers too: the version alone when it has none.
+ */
+type PublishedVersion = string | { readonly version: string, readonly peerDependencies?: Readonly<Record<string, string>> };
+
+/**
+ * Asks the registry which version of the packages a tag or a version stands for, every package of Xaendar having the same
+ * one, and which other ones `@xaendar/core` of that version leaves the project to install (its peers).
  *
  * It is asked through npm, which comes with Node.js, so that the registry and the credentials the user configured apply.
  *
  * @param wanted - The tag (`latest`), the version or a part of it (`1.5`, `1`: the highest version beginning with it), holding
  *   letters, digits, dots, dashes and underscores alone, since it is written in a command.
  * @param dir - The folder of the project, whose `.npmrc` applies.
- * @returns The version, or the message of the failure.
+ * @returns The version and the packages of Xaendar core is installed with, or the message of the failure.
  */
-export function findPublishedVersion(wanted: string, dir: string): { readonly version: string } | { readonly error: string } {
-  const { status, stdout, stderr } = spawnSync(`npm view @xaendar/cli@${wanted} version --json`, { cwd: dir, shell: true, encoding: 'utf-8' });
+export function findPublishedVersion(wanted: string, dir: string): { readonly version: string, readonly peers: readonly string[] } | { readonly error: string } {
+  const { status, stdout, stderr } = spawnSync(`npm view @xaendar/core@${wanted} version peerDependencies --json`, { cwd: dir, shell: true, encoding: 'utf-8' });
   if (status === 0 && stdout.trim()) {
     // One version, or the list of the ones matching, the highest last: a part of a version matches no pre-release
-    const found: string | readonly string[] = JSON.parse(stdout);
-    const version = [found].flat().at(-1);
-    if (version) {
-      return { version };
+    const found: PublishedVersion | readonly PublishedVersion[] = JSON.parse(stdout);
+    const last = [found].flat().at(-1);
+    if (last) {
+      const { version, peerDependencies = {} } = typeof last === 'string' ? { version: last } : last;
+      return { version, peers: Object.keys(peerDependencies).filter(name => name.startsWith('@xaendar/')) };
     }
   }
 

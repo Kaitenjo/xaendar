@@ -5834,14 +5834,14 @@
         },
         "xdUpdate": {
           "title": "xd update",
-          "p1": "The packages of Xaendar work only with each other's same version. This command updates them all together, in the <code>package.json</code> of the project and of the libraries of a workspace, then installs them with the package manager of the project, the one whose lockfile it finds: npm, pnpm, yarn or bun. The operator before each version, such as <code>^</code>, stays. A package updated alone stops <code>xd build</code>, <code>xd start</code> and <code>xd test</code> with an error naming it.",
+          "p1": "The packages of Xaendar work only with each other's same version. This command updates them all together, in the <code>package.json</code> of the project and of the libraries of a workspace, then installs them with the package manager of the project, the one whose lockfile it finds: npm, pnpm, yarn or bun. The operator before each version, such as <code>^</code>, stays. A package the new version of <code>@xaendar/core</code> needs beside it, such as <code>@xaendar/reactivity</code>, is added. A package updated alone stops <code>xd build</code>, <code>xd start</code> and <code>xd test</code> with an error naming it.",
           "p2": "Run it through <code>npx</code>, which takes the CLI of the last release: it works in a project whose own CLI does not have the command yet too. Without a version it updates to the last one published; a part of one, such as <code>1.6</code>, is the highest version beginning with it. A version written another way (<code>workspace:*</code>, a path, a tag) is left as it is and listed. When the installation fails, or is interrupted with Ctrl+C, the files go back to what they were.",
           "p3": "The command changes no code: the breaking changes of each release are in the <a href=\"/en/reference/changelog\">Changelog</a>, and <code>xd build</code> reports what a template or a component has to change. It also stops at a library of components whose templates an earlier version compiled to code this one does not run, naming it: install a version of the library built with this one. Only the last release receives fixes, security ones included: a fix comes out in the next version, never for an older one.",
           "p4": "Dependabot and Renovate update the packages one at a time by default, which would leave the <code>@xaendar/*</code> ones at different versions: group them, so that one pull request updates them all. Dependabot may still open one for a single package to fix a vulnerability: close it and run <code>npx @xaendar/cli@latest update</code>."
         },
         "xdAdd": {
           "title": "xd add",
-          "p1": "The command installs packages of Xaendar in the project, by their names with or without <code>@xaendar/</code>, and with them the ones their use imports: <code>router</code> brings <code>@xaendar/di</code> too. The names are <code>common</code>, <code>di</code>, <code>directives</code>, <code>forms</code>, <code>http</code>, <code>i18n</code>, <code>router</code>, <code>router-directives</code> and <code>ssr</code>.",
+          "p1": "The command installs packages of Xaendar in the project, by their names with or without <code>@xaendar/</code>, and with them the ones their use imports: <code>router</code> brings <code>@xaendar/di</code> too. The names are <code>common</code>, <code>di</code>, <code>directives</code>, <code>forms</code>, <code>http</code>, <code>i18n</code>, <code>reactivity</code>, <code>router</code>, <code>router-directives</code> and <code>ssr</code>.",
           "p2": "It writes exactly the version of the other packages of the project, since they work only with each other's same version, and pins those packages to it too: with a range such as <code>^1.6.0</code>, <code>npm update</code> would move them without the ones added. <code>xd update</code> then updates them all together. <code>npm install @xaendar/router</code> takes the last one published instead, and fails with <code>ERESOLVE</code> as soon as the project is a release behind: without the CLI, name the version (<code>npm install @xaendar/router@1.6.0 @xaendar/di@1.6.0</code>), or run <code>xd update</code> first."
         },
         "xdAddLibrary": {
@@ -7974,7 +7974,7 @@
       "cause": "One package of Xaendar was updated alone, by hand or by Dependabot or Renovate: the code of the compiler calls functions of the others, which exist only at its version, and the page would stay blank.",
       "fix": "Update them all together: npx @xaendar/cli@latest update. In Dependabot and Renovate, put @xaendar/* in one group."
     },
-    "@xaendar/core/signals, which <path> imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (npm install @xaendar/reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core": {
+    "@xaendar/core/signals, which <path> imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (xd add reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core": {
       "cause": "The file was written for a version of Xaendar whose signals were in @xaendar/core: they have a package of their own.",
       "fix": "Add @xaendar/reactivity to the dependencies and change the import, leaving the types of the inputs, models and queries to @xaendar/core."
     },
@@ -8386,7 +8386,7 @@
       "cause": "xd add run by a CLI that is not the one of the project, such as the global one, in a project with another version of the packages: it would add its own.",
       "fix": "Install @xaendar/cli in the project, with the version of its other packages, or do what the message says."
     },
-    "✖  xd add does not know \"zod\": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.": {
+    "✖  xd add does not know \"zod\": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, reactivity, router, router-directives, ssr.": {
       "cause": "xd add with a name it does not know: a package the project has from the start, a package of someone else, or a mistyped one.",
       "fix": "Write one of the names of the message. The other packages are installed with npm."
     },

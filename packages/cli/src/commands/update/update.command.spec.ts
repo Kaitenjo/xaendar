@@ -42,7 +42,7 @@ beforeEach(() => {
     vi.spyOn(console, method).mockImplementation(line => printed.push(line));
   }
 
-  vi.mocked(findPublishedVersion).mockReturnValue({ version: '1.6.0' });
+  vi.mocked(findPublishedVersion).mockReturnValue({ version: '1.6.0', peers: [] });
   vi.mocked(installPackages).mockResolvedValue(true);
   vi.mocked(findPackageManager).mockReturnValue({ manager: 'npm' });
 });
@@ -73,6 +73,18 @@ describe('xd update', () => {
       '⚠  @xaendar/di  workspace:*, left as it is: update it by hand',
       '✔  Xaendar updated to 1.6.0. What changed: https://xaendar.eu/en/reference/changelog'
     ]);
+  });
+
+  it('adds what the new version of core is installed with, to the libraries too', async () => {
+    vi.mocked(findPublishedVersion).mockReturnValue({ version: '1.6.0', peers: ['@xaendar/reactivity'] });
+    write('xaendar.json', { libs: { '@acme/ui': { root: 'libraries/ui' } } });
+    write('package.json', { dependencies: { '@xaendar/core': '1.5.2' } });
+    write('libraries/ui/package.json', { peerDependencies: { '@xaendar/core': '^1.5.2' } });
+    await run();
+
+    expect(versionsOf('package.json')).toEqual({ '@xaendar/core': '1.6.0', '@xaendar/reactivity': '1.6.0' });
+    expect(JSON.parse(readFileSync(join(root, 'libraries/ui/package.json'), 'utf-8'))).toEqual({ peerDependencies: { '@xaendar/core': '^1.6.0', '@xaendar/reactivity': '^1.6.0' } });
+    expect(printed).toEqual(expect.arrayContaining(['   @xaendar/core  1.5.2 → 1.6.0', '   @xaendar/reactivity  1.6.0, added', '   @xaendar/reactivity  ^1.6.0, added']));
   });
 
   it('updates a project without xaendar.json to the version given, leaving the lockfile of another package manager alone', async () => {

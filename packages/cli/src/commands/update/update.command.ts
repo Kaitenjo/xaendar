@@ -23,8 +23,8 @@ function toVersion(value: string): string {
 
 /**
  * The `xd update` command: updates the packages of Xaendar a project depends on, all to the same version, in the
- * `package.json` of the project and of the libraries of a workspace, then installs them with the package manager of the
- * project. When the installation fails, or is interrupted, the files are put back as they were.
+ * `package.json` of the project and of the libraries of a workspace, adding the ones the new version of `@xaendar/core` is
+ * installed with, then installs them with the package manager of the project. When the installation fails, or is interrupted, the files are put back as they were.
  *
  * It runs with `npx @xaendar/cli@latest update`, so that a project whose CLI does not have it is updated too: the CLI of
  * the project never takes this command (see `index.ts`).
@@ -55,18 +55,18 @@ export function updateCommand(): Command {
         return;
       }
 
-      const { version } = published;
+      const { version, peers } = published;
       const originals = new Map<string, string | Buffer>();
       const updates = new Map<string, string>();
       for (const path of files) {
         const original = readFileSync(path, 'utf-8');
-        const { text, changes } = updateVersions(original, version);
+        const { text, changes } = updateVersions(original, version, peers);
         if (changes.length) {
           console.log(`●  ${relative(dir, path)}`);
         }
 
         for (const { name, from, to } of changes) {
-          to ? console.log(`   ${name}  ${from} → ${to}`) : console.warn(`⚠  ${name}  ${from}, left as it is: update it by hand`);
+          to ? console.log(`   ${name}  ${from ? `${from} → ${to}` : `${to}, added`}`) : console.warn(`⚠  ${name}  ${from}, left as it is: update it by hand`);
         }
 
         if (text !== original) {

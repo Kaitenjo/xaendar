@@ -12,7 +12,7 @@ describe('updateVersions()', () => {
 	"overrides": { "@xaendar/internals": "1.4.0" }
 }
 `;
-    const updated = updateVersions(text, '1.6.0');
+    const updated = updateVersions(text, '1.6.0', []);
 
     expect(updated.text).toBe(`{
 	"name": "app",
@@ -29,12 +29,29 @@ describe('updateVersions()', () => {
 
   it.each(['workspace:*', 'catalog:', 'file:../core', 'latest', '*', '1.x', '^1.5.0 || ^2.0.0', 'npm:@acme/core@1.5.0'])('leaves %s as it is, telling it', from => {
     const text = JSON.stringify({ dependencies: { '@xaendar/core': from } });
-    expect(updateVersions(text, '1.6.0')).toEqual({ text, changes: [{ name: '@xaendar/core', from }] });
+    expect(updateVersions(text, '1.6.0', [])).toEqual({ text, changes: [{ name: '@xaendar/core', from }] });
   });
 
   it('changes nothing in a file with the version already', () => {
     const text = '{ "dependencies": { "@xaendar/core": "^1.6.0" } }';
-    expect(updateVersions(text, '1.6.0')).toEqual({ text, changes: [] });
+    expect(updateVersions(text, '1.6.0', [])).toEqual({ text, changes: [] });
+  });
+
+  it('adds the packages core is installed with after it, with its range and the format of the file, wherever it is declared', () => {
+    const text = '{\n  "dependencies": {\n    "@xaendar/core": "1.5.0",\n    "zod": "^4.0.0"\n  },\n  "peerDependencies": {"@xaendar/core":"^1.6.0"}\n}\n';
+
+    expect(updateVersions(text, '1.6.0', ['@xaendar/reactivity'])).toEqual({
+      text: '{\n  "dependencies": {\n    "@xaendar/core": "1.6.0",\n    "@xaendar/reactivity": "1.6.0",\n    "zod": "^4.0.0"\n  },\n  "peerDependencies": {"@xaendar/core":"^1.6.0","@xaendar/reactivity":"^1.6.0"}\n}\n',
+      changes: [{ name: '@xaendar/core', from: '1.5.0', to: '1.6.0' }, { name: '@xaendar/reactivity', to: '1.6.0' }, { name: '@xaendar/reactivity', to: '^1.6.0' }]
+    });
+  });
+
+  it.each([
+    ['declared in any field', { dependencies: { '@xaendar/core': '1.6.0' }, devDependencies: { '@xaendar/reactivity': '1.6.0' } }],
+    ['of a file without core', { dependencies: { '@xaendar/types': '1.6.0' } }]
+  ])('adds none %s', (_title, content) => {
+    const text = JSON.stringify(content);
+    expect(updateVersions(text, '1.6.0', ['@xaendar/reactivity'])).toEqual({ text, changes: [] });
   });
 });
 

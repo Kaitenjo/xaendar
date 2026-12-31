@@ -133,17 +133,21 @@ describe('installPackages()', () => {
 });
 
 describe('findPublishedVersion()', () => {
-  it('gives the version a tag stands for', () => {
-    ends({ status: 0, stdout: '"1.6.0"\n', stderr: '' });
-    expect(findPublishedVersion('latest', root)).toEqual({ version: '1.6.0' });
-    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('npm view @xaendar/cli@latest version --json', { cwd: root, shell: true, encoding: 'utf-8' });
+  it('gives the version a tag stands for, and the packages of Xaendar core is installed with', () => {
+    ends({ status: 0, stdout: '{ "version": "1.6.0", "peerDependencies": { "@xaendar/reactivity": "1.6.0", "typescript": "^6.0.0" } }\n', stderr: '' });
+    expect(findPublishedVersion('latest', root)).toEqual({ version: '1.6.0', peers: ['@xaendar/reactivity'] });
+    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('npm view @xaendar/core@latest version peerDependencies --json', { cwd: root, shell: true, encoding: 'utf-8' });
   });
 
-  it('gives the highest version a part of one stands for', () => {
-    ends({ status: 0, stdout: '["1.6.0", "1.9.1", "1.10.0", "1.10.2"]', stderr: '' });
-    expect(findPublishedVersion('1', root)).toEqual({ version: '1.10.2' });
-    ends({ status: 0, stdout: '["1.6.0"]', stderr: '' });
-    expect(findPublishedVersion('1.6', root)).toEqual({ version: '1.6.0' });
+  it('gives the highest version a part of one stands for, written alone by npm when it has no peers', () => {
+    ends({ status: 0, stdout: '["1.6.0", { "version": "1.9.1", "peerDependencies": { "@xaendar/reactivity": "1.9.1" } }]', stderr: '' });
+    expect(findPublishedVersion('1', root)).toEqual({ version: '1.9.1', peers: ['@xaendar/reactivity'] });
+    ends({ status: 0, stdout: '["1.6.0", "1.10.0", "1.10.2"]', stderr: '' });
+    expect(findPublishedVersion('1', root)).toEqual({ version: '1.10.2', peers: [] });
+    ends({ status: 0, stdout: '"1.6.0"', stderr: '' });
+    expect(findPublishedVersion('1.6', root)).toEqual({ version: '1.6.0', peers: [] });
+    ends({ status: 0, stdout: '[{ "version": "1.6.0" }]', stderr: '' });
+    expect(findPublishedVersion('1.6', root)).toEqual({ version: '1.6.0', peers: [] });
   });
 
   it('tells why it is not found', () => {

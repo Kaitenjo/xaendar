@@ -9,6 +9,6 @@ import type { HookHandler, Plugin } from 'vite';
  */
 export function createRemovedSignalsHook(): NonNullable<HookHandler<Plugin['resolveId']>> {
   return function resolveId(source, importer) {
-    return this.error(`${source}, which ${importer ?? 'the application'} imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (npm install @xaendar/reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core`);
+    return this.error(`${source}, which ${importer ?? 'the application'} imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (xd add reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core`);
   };
 }

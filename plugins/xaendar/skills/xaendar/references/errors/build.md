@@ -249,7 +249,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** One package of Xaendar was updated alone, by hand or by Dependabot or Renovate.
 - **Fix:** npx @xaendar/cli@latest update sets them all to the same version; group @xaendar/* in Dependabot and Renovate.
 
-### `@xaendar/core/signals, which <path> imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (npm install @xaendar/reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core`
+### `@xaendar/core/signals, which <path> imports, does not exist: import signal, computed, effect and the other functions and types of the signals from @xaendar/reactivity (xd add reactivity), and the types of the inputs, models and queries (InputSignal, ModelSignal, QuerySignal) from @xaendar/core`
 
 - **Cause:** The file was written for a version of Xaendar whose signals were in @xaendar/core.
 - **Fix:** Add @xaendar/reactivity and import the signals from it; InputSignal, ModelSignal and QuerySignal from @xaendar/core.
@@ -826,7 +826,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** xd add run by a CLI that is not the one of the project, such as the global one, in a project with another version of the packages: it would add its own.
 - **Fix:** Install @xaendar/cli in the project, with the version of its other packages, or do what the message says.
 
-### `✖  xd add does not know "zod": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, router, router-directives, ssr.`
+### `✖  xd add does not know "zod": it adds library, pwa and storybook, each with its own command, and the packages common, di, directives, forms, http, i18n, reactivity, router, router-directives, ssr.`
 
 - **Cause:** xd add with a name it does not know: a package the project has from the start, a package of someone else, or a mistyped one.
 - **Fix:** Write one of the names of the message. The other packages are installed with npm.

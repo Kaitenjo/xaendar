@@ -4,6 +4,6 @@
     "cli",
     "claude-plugin"
   ],
-  "en": "`xd add router http` installs packages of Xaendar in a project with the version of the ones it has, whichever is the last one published, and asks for exactly that version of each: `npm install @xaendar/<name>` takes the last version, which npm refuses (`ERESOLVE`) next to older ones. The names are `common`, `di`, `directives`, `forms`, `http`, `i18n`, `router`, `router-directives` and `ssr`.",
-  "it": "`xd add router http` installa in un progetto i pacchetti di Xaendar con la versione di quelli che ha già, qualunque sia l'ultima pubblicata, e chiede esattamente quella versione di ognuno: `npm install @xaendar/<nome>` prende l'ultima versione, che npm rifiuta (`ERESOLVE`) accanto a pacchetti più vecchi. I nomi sono `common`, `di`, `directives`, `forms`, `http`, `i18n`, `router`, `router-directives` e `ssr`."
+  "en": "`xd add router http` installs packages of Xaendar in a project with the version of the ones it has, whichever is the last one published, and asks for exactly that version of each: `npm install @xaendar/<name>` takes the last version, which npm refuses (`ERESOLVE`) next to older ones. The names are `common`, `di`, `directives`, `forms`, `http`, `i18n`, `reactivity`, `router`, `router-directives` and `ssr`.",
+  "it": "`xd add router http` installa in un progetto i pacchetti di Xaendar con la versione di quelli che ha già, qualunque sia l'ultima pubblicata, e chiede esattamente quella versione di ognuno: `npm install @xaendar/<nome>` prende l'ultima versione, che npm rifiuta (`ERESOLVE`) accanto a pacchetti più vecchi. I nomi sono `common`, `di`, `directives`, `forms`, `http`, `i18n`, `reactivity`, `router`, `router-directives` e `ssr`."
 }

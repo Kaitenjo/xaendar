@@ -4,7 +4,7 @@ import { readProject } from '../../../utils/xaendar-config/xaendar-config.utils'
 /**
  * The packages of Xaendar an application imports which `xd new` does not always give it, by their name without the scope, each
  * with the others the code using it imports as well: a project has them in its own `package.json`, since pnpm and yarn give it no
- * other. The ones that need more than an installation have a command of their own (`xd add pwa`).
+ * other. `reactivity` is there for a project updated by hand, whose code took the signals from `@xaendar/core`. The ones that need more than an installation have a command of their own (`xd add pwa`).
  */
 export const PROJECT_PACKAGES: ReadonlyMap<string, readonly string[]> = new Map([
   ['common', []],
@@ -13,6 +13,7 @@ export const PROJECT_PACKAGES: ReadonlyMap<string, readonly string[]> = new Map(
   ['forms', []],
   ['http', ['di']],
   ['i18n', []],
+  ['reactivity', []],
   ['router', ['di']],
   ['router-directives', ['di', 'router']],
   ['ssr', ['common']]
