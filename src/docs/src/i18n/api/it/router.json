@@ -74,7 +74,7 @@
     "summary": "Dà il router alla root dell’applicazione: le route, il Router e il suo avvio.",
     "description": "<p>Restituisce quattro provider da espandere in quelli di <code>provideRoot</code>, chiamato una volta: la tabella delle route sotto <a href=\"/it/reference/api/router/ROUTES\"><code>ROUTES</code></a>, ciò che danno le funzionalità, la classe <a href=\"/it/reference/api/router/Router\"><code>Router</code></a>, e un initializer che chiama <code>start()</code>, la cui promise è attesa da <code>provideRoot</code>: una volta risolta, le classi delle route dell’URL corrente sono caricate, quelle lazy incluse, e il primo render mostra la pagina giusta.</p><p>Il router fa solo ciò che le sue funzionalità chiedono, e un’applicazione include nel bundle solo quelle che dà: <a href=\"/it/reference/api/router/withGuards\"><code>withGuards()</code></a> per le guard e i redirect delle route, <a href=\"/it/reference/api/router/withPreloads\"><code>withPreloads()</code></a> per i loro preload, guard incluse (ognuna obbligatoria appena una route ne dichiara uno: altrimenti il router rifiuta di partire), <a href=\"/it/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a>, <a href=\"/it/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>, <a href=\"/it/reference/api/router/withTitle\"><code>withTitle()</code></a>, <a href=\"/it/reference/api/router/withHead\"><code>withHead()</code></a> e <a href=\"/it/reference/api/router/withViewTransitions\"><code>withViewTransitions()</code></a>. Dai <a href=\"/it/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a> a meno che l’applicazione annunci da sé le sue pagine: una navigazione senza caricamento di pagina non dice nulla agli screen reader.</p>",
     "members": {
-      "routes": "<p>Le route, come le tipizza <a href=\"/it/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>, nell’ordine in cui sono provate.</p>",
+      "routes": "<p>Le route, come le tipizza <a href=\"/it/reference/api/router/defineRoutes\"><code>defineRoutes</code></a>, nell’ordine in cui sono provate. Una costante: il server legge la tabella una volta sola, per tutte le richieste.</p>",
       "features": "<p>Le funzionalità del router (<a href=\"/it/reference/api/router/RouterFeature\"><code>RouterFeature</code></a>), in qualsiasi ordine; data due volte, vince l’ultima. Nessuna per default: il router abbina le route, segue le navigazioni e gestisce lo scroll.</p>"
     },
     "usage": {
@@ -84,7 +84,7 @@
       },
       "navigationApi": {
         "title": "La Navigation API, e il server",
-        "body": "<p>Il router usa solo la Navigation API, disponibile in tutti i browser attuali: in un browser che non la ha, l’initializer lancia un <code>TypeError</code> e <code>provideRoot</code> viene rifiutata. Sul server, senza documento, per ora non fa nulla: gli outlet lì non renderizzano niente.</p>"
+        "body": "<p>Il router usa solo la Navigation API, disponibile in tutti i browser attuali: in un browser che non la ha, l’initializer lancia un <code>TypeError</code> e <code>provideRoot</code> viene rifiutata. Sul server la root da sola non avvia nessun router: ogni pagina scritta da <a href=\"/it/reference/api/ssr/renderPage\"><code>renderPage()</code></a> ha il suo, che renderizza la route dell’URL della richiesta e non segue nessuna navigazione.</p>"
       },
       "features": {
         "title": "Funzionalità",

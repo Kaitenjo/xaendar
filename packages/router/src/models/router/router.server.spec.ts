@@ -121,6 +121,22 @@ describe('Router on the server', () => {
     expect(router.navigating()).toBeNull();
   });
 
+  it('reads the table once for all the requests, loading a lazy route once, each page keeping its own parameters', async () => {
+    const load = vi.fn(() => Promise.resolve(Lazy));
+    const path = vi.fn(() => 'items/:id');
+    const routes: Route[] = [{ get path() {
+      return path();
+    }, load }];
+    const first = await render('/items/1', { routes });
+    const reads = path.mock.calls.length;
+    const second = await render('/items/2', { routes });
+
+    expect(path).toHaveBeenCalledTimes(reads);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect([first, second].map(({ router }) => router.params())).toEqual([{ id: '1' }, { id: '2' }]);
+    expect(second.router[VIEWS]().map(view => view.component)).toEqual([Lazy]);
+  });
+
   it('makes the relative links of a guard and a preload from the URL of the request', async () => {
     const links = new Array<string>();
     const link = ({ inject: read }: Pick<GuardContext, 'inject'>): true => {

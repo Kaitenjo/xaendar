@@ -74,7 +74,7 @@
     "summary": "Gives the router to the root of the application: the routes, the Router and its start.",
     "description": "<p>Returns four providers to spread into the ones of <code>provideRoot</code>, called once: the table of the routes under <a href=\"/en/reference/api/router/ROUTES\"><code>ROUTES</code></a>, what the features give, the class <a href=\"/en/reference/api/router/Router\"><code>Router</code></a>, and an initializer calling <code>start()</code>, whose promise <code>provideRoot</code> waits for: once it is fulfilled, the classes of the routes of the current URL are loaded, lazy ones included, and the first render shows the right page.</p><p>The router does only what its features ask for, and an application bundles only the ones it gives: <a href=\"/en/reference/api/router/withGuards\"><code>withGuards()</code></a> for the guards and the redirects of the routes, <a href=\"/en/reference/api/router/withPreloads\"><code>withPreloads()</code></a> for their preloads, the guards included (each required as soon as a route declares one: the router refuses to start otherwise), <a href=\"/en/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a>, <a href=\"/en/reference/api/router/withErrorComponent\"><code>withErrorComponent()</code></a>, <a href=\"/en/reference/api/router/withTitle\"><code>withTitle()</code></a>, <a href=\"/en/reference/api/router/withHead\"><code>withHead()</code></a> and <a href=\"/en/reference/api/router/withViewTransitions\"><code>withViewTransitions()</code></a>. Give <a href=\"/en/reference/api/router/withAnnouncer\"><code>withAnnouncer()</code></a> unless the application announces its pages itself: a navigation without a page load tells the screen readers nothing.</p>",
     "members": {
-      "routes": "<p>The routes, as <a href=\"/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a> types them, in the order they are tried.</p>",
+      "routes": "<p>The routes, as <a href=\"/en/reference/api/router/defineRoutes\"><code>defineRoutes</code></a> types them, in the order they are tried. A constant: the server reads the table once, for all the requests.</p>",
       "features": "<p>The features of the router (<a href=\"/en/reference/api/router/RouterFeature\"><code>RouterFeature</code></a>), in any order; given twice, the last one wins. None by default: the router matches the routes, follows the navigations and scrolls.</p>"
     },
     "usage": {
@@ -84,7 +84,7 @@
       },
       "navigationApi": {
         "title": "The Navigation API, and the server",
-        "body": "<p>The router uses the Navigation API only, available in every current browser: in a browser without it, the initializer throws a <code>TypeError</code> and <code>provideRoot</code> rejects. On the server, without a document, it does nothing for now: the outlets render nothing there.</p>"
+        "body": "<p>The router uses the Navigation API only, available in every current browser: in a browser without it, the initializer throws a <code>TypeError</code> and <code>provideRoot</code> rejects. On the server the root starts no router by itself: each page <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage()</code></a> writes has its own, which renders the route of the URL of the request and follows no navigation.</p>"
       },
       "features": {
         "title": "Features",

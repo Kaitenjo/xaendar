@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { compileRoutes, RouteRecord } from './route-record.model';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { compileRoutes, recordsOf, RouteRecord } from './route-record.model';
 
 const component = class extends EventTarget {} as unknown as CustomElementConstructor;
 
@@ -57,5 +57,19 @@ describe('RouteRecord', () => {
 
   it('compiles a list in order', () => {
     expect(compileRoutes([{ path: 'a' }, { path: 'b' }]).map(record => record.route.path)).toEqual(['a', 'b']);
+  });
+});
+
+describe('recordsOf()', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('gives the routers of the server the same records of a table, and each router its own where there is a document', () => {
+    const routes = [{ path: 'a' }];
+    expect(recordsOf(routes)).toBe(recordsOf(routes));
+    expect(recordsOf([...routes])).not.toBe(recordsOf(routes));
+    vi.stubGlobal('document', {});
+    expect(recordsOf(routes)).not.toBe(recordsOf(routes));
   });
 });

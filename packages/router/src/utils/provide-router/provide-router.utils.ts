@@ -21,7 +21,7 @@ const EXTENDED = /* @__PURE__ */ new Map<string, typeof Router>();
  * `withHead()`, `withTitle()`, `withErrorComponent()`, `withViewTransitions()`, `withAnnouncer()`; an application
  * bundles the ones it gives only.
  *
- * @param routes - The routes of the application.
+ * @param routes - The routes of the application, a constant: the server reads them once, for all the requests.
  * @param features - The features of the router, in any order; given twice, the last one wins.
  * @returns The providers.
  * @example

@@ -1,6 +1,7 @@
 import type { CanActivate, CanDeactivate, CanMatch } from '../../types/guard.type';
 import type { Preload } from '../../types/preload.type';
 import type { Route } from '../../types/route.type';
+import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { encodePath } from '../../utils/match/match.utils';
 
 /**
@@ -9,8 +10,14 @@ import { encodePath } from '../../utils/match/match.utils';
 const NONE: readonly never[] = /* @__PURE__ */ Object.freeze([]);
 
 /**
+ * The records of the tables the server renders, by table.
+ */
+const RECORDS = /* @__PURE__ */ new WeakMap<readonly Route[], readonly RouteRecord[]>();
+
+/**
  * A route of the table as the router matches it: its segments split once, its nested routes, and the class of its
- * element once known. One per route, created by `compileRoutes` once per router, never per navigation.
+ * element once known. One per route, created by `compileRoutes` once per router, never per navigation, and on the server
+ * once for all the requests (see {@link recordsOf}): it holds nothing of a page.
  */
 export class RouteRecord {
   /**
@@ -127,4 +134,26 @@ export class RouteRecord {
  */
 export function compileRoutes(routes: readonly Route[], parent?: RouteRecord): readonly RouteRecord[] {
   return routes.map(route => new RouteRecord(route, parent));
+}
+
+/**
+ * Gives a router the records of its table. On the server, which makes a router for each request, they are created once
+ * for all of them: the cost of a page does not grow with the routes of the site. Where there is a document each router
+ * has its own, so that a spec starts from a table with no lazy route loaded.
+ *
+ * @param routes - The table.
+ * @returns The records of its routes.
+ */
+export function recordsOf(routes: readonly Route[]): readonly RouteRecord[] {
+  if (!SERVER || typeof document !== 'undefined') {
+    return compileRoutes(routes);
+  }
+
+  let records = RECORDS.get(routes);
+  if (!records) {
+    records = compileRoutes(routes);
+    RECORDS.set(routes, records);
+  }
+
+  return records;
 }

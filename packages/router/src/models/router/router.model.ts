@@ -23,7 +23,7 @@ import { rescue } from '../../utils/maybe-async/maybe-async.utils';
 import { isNotFound } from '../../utils/not-found/not-found.utils';
 import { allValues, firstValues, resolveQuery } from '../../utils/query/query.utils';
 import { relativeHref } from '../../utils/relative-href/relative-href.utils';
-import { compileRoutes, type RouteRecord } from '../route-record/route-record.model';
+import { recordsOf, type RouteRecord } from '../route-record/route-record.model';
 
 /**
  * The state of the router after a navigation: one object per navigation, the values the getters read derived from it.
@@ -893,11 +893,11 @@ export class Router {
   public readonly [ELEMENTS] = new Map<RouteRecord, HTMLElement>();
 
   /**
-   * The records of the routes, created once.
+   * The records of the routes, created once (see {@link recordsOf}).
    *
    * @internal
    */
-  protected readonly _records: readonly RouteRecord[] = compileRoutes(inject(ROUTES));
+  protected readonly _records: readonly RouteRecord[] = recordsOf(inject(ROUTES));
   /**
    * Whether a route has a guard, redirects or preloads: the navigations of a table without any are never guarded.
    *
