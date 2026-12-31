@@ -404,7 +404,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         'type ComponentInputDescription = CustomElementsManifestDocumented & {',
         '  type?: string;',
         '  kind: \'array\' | \'boolean\' | \'date\' | \'enum\' | \'function\' | \'number\' | \'object\' | \'string\';',
-        '  elementKind?: \'string\';',
+        '  texts?: TextPlaces;',
         '  options?: Array<boolean | number | string>;',
         '  default?: string;',
         '  required?: true;',
@@ -423,9 +423,9 @@ export const BUILD_TOOLS_API: ApiPackage = {
           signature: 'kind: \'array\' | \'boolean\' | \'date\' | \'enum\' | \'function\' | \'number\' | \'object\' | \'string\''
         },
         {
-          name: 'elementKind',
+          name: 'texts',
           group: 'properties',
-          signature: 'elementKind?: \'string\''
+          signature: 'texts?: TextPlaces'
         },
         {
           name: 'options',
@@ -448,6 +448,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           signature: 'model?: string'
         }
       ]
+    },
+    {
+      name: 'TextPlaces',
+      kind: 'type',
+      signature: 'type TextPlaces = \'string\' | [TextPlaces] | { [member: string]: TextPlaces };'
     }
   ]
 };

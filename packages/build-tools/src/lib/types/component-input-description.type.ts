@@ -1,4 +1,5 @@
 import type { CustomElementsManifestDocumented } from './custom-elements-manifest/custom-elements-manifest-documented.type';
+import type { TextPlaces } from './text-places.type';
 
 /**
  * An input of a component, as a tool showing the component reads it (see `createComponentDescriber`).
@@ -14,10 +15,10 @@ export type ComponentInputDescription = CustomElementsManifestDocumented & {
    */
   kind: 'array' | 'boolean' | 'date' | 'enum' | 'function' | 'number' | 'object' | 'string';
   /**
-   * `string` for an array whose elements are all text: a tool keeping the values as text, as in an address, would take the ones
-   * made of digits for numbers.
+   * Where an array or an object always holds text: a tool keeping the values as text, as in an address, would take the ones made
+   * of digits for numbers.
    */
-  elementKind?: 'string';
+  texts?: TextPlaces;
   /**
    * Its values, for a union of literals.
    */

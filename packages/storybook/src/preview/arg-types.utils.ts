@@ -1,11 +1,25 @@
-import type { ComponentDescription, ComponentInputDescription } from '@xaendar/cli/project';
+import type { ComponentDescription, ComponentInputDescription, TextPlaces } from '@xaendar/cli/project';
 import type { CustomElement } from '@xaendar/core';
 import type { Constructor } from '@xaendar/types';
 import type { InputType, StrictArgTypes } from 'storybook/internal/types';
 import descriptions from 'virtual:xaendar-component-descriptions';
 
 /**
- * The types Storybook gives a control by itself, by the kind of an input: any other one is edited as an object.
+ * A type as Storybook reads it.
+ */
+type StorybookType = {
+  /**
+   * Its name.
+   */
+  readonly name: string;
+  /**
+   * The type of its elements or of its members, or the values of an `enum`.
+   */
+  readonly value?: unknown;
+};
+
+/**
+ * The kinds of the inputs that are types of Storybook too, which picks their control: any other one is edited as an object.
  */
 const SIMPLE_KINDS = new Set(['boolean', 'number', 'string', 'function']);
 
@@ -13,7 +27,7 @@ const SIMPLE_KINDS = new Set(['boolean', 'number', 'string', 'function']);
  * The type whose values Storybook takes from the address of the page as they are, while it would leave out the ones another type
  * does not allow, or turn them into an object. Without values, since it refuses the ones an empty list does not hold.
  */
-const ANY_TYPE = { name: 'enum' };
+const ANY_TYPE: StorybookType = { name: 'enum' };
 
 /**
  * How many values Storybook shows side by side: more are a list to open.
@@ -50,8 +64,9 @@ export function extractArgTypes(component: Constructor<CustomElement>): StrictAr
       name,
       description: writeDescription(description, deprecated),
       type: { ...toStorybookType(input), required: required === true } as InputType['type'],
-      ...(kind === 'date' && { control: { type: 'date' } }),
-      ...(options && { options, control: { type: options.length <= MAX_RADIOS ? 'radio' : 'select' } }),
+      ...(options
+        ? { options, control: { type: options.length <= MAX_RADIOS ? 'radio' : 'select' } }
+        : !SIMPLE_KINDS.has(kind) && { control: { type: kind === 'date' ? 'date' : 'object' } }),
       table: toTable('inputs', type, value)
     };
   }
@@ -102,26 +117,34 @@ function describe(component: Constructor<CustomElement>): ComponentDescription |
 }
 
 /**
- * Tells Storybook the type of an input, which it reads its value in the address with, and picks its control from when nothing
- * else says it. What is always text is told so: the address gives back as numbers the texts made of digits.
+ * Tells Storybook the type of an input, which it reads its value in the address with. What is always text is told so: the address
+ * gives back as numbers the texts made of digits. A union Storybook cannot read, such as `string | string[]`, is of any type.
  *
  * @param input - The input.
  * @returns The type.
  */
-function toStorybookType({ kind, elementKind, options }: ComponentInputDescription): { name: string, value?: unknown } {
+function toStorybookType({ kind, texts, options }: ComponentInputDescription): StorybookType {
   if (options) {
     return options.every(option => typeof option === 'string') ? { name: 'string' } : { name: 'enum', value: options };
   }
 
-  if (kind === 'array') {
-    return { name: 'array', value: elementKind ? { name: elementKind } : ANY_TYPE };
+  return texts ? toTextType(texts) : SIMPLE_KINDS.has(kind) ? { name: kind } : ANY_TYPE;
+}
+
+/**
+ * Tells Storybook where a value holds text: it takes the members of an object left without a type as they are.
+ *
+ * @param texts - The places.
+ * @returns The type.
+ */
+function toTextType(texts: TextPlaces): StorybookType {
+  if (texts === 'string') {
+    return { name: texts };
   }
 
-  if (kind === 'date') {
-    return ANY_TYPE;
-  }
-
-  return SIMPLE_KINDS.has(kind) ? { name: kind } : { name: 'object', value: {} };
+  return Array.isArray(texts)
+    ? { name: 'array', value: toTextType(texts[0]) }
+    : { name: 'object', value: Object.fromEntries(Object.entries(texts).map(([name, places]) => [name, toTextType(places)])) };
 }
 
 /**

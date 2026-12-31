@@ -136,11 +136,15 @@
     "members": {
       "type": "<p>Il tipo dei valori che accetta, come lo scrive il sorgente. Assente per un input dichiarato da una direttiva di una libreria compilata.</p>",
       "kind": "<p>Il genere dei suoi valori, a parte <code>null</code> e <code>undefined</code>: <code>enum</code> per quelli elencati da <code>options</code>, <code>array</code> per gli array e le tuple, <code>object</code> per ogni altro tipo.</p>",
-      "elementKind": "<p><code>string</code> per un array i cui elementi sono tutti testi, a parte <code>null</code> e <code>undefined</code>. Uno strumento che conserva i valori come testo, per esempio in un indirizzo, prenderebbe per numeri quelli fatti di sole cifre.</p>",
+      "texts": "<p>Dove un array o un oggetto contiene sempre testo, a parte <code>null</code> e <code>undefined</code>. Uno strumento che conserva i valori come testo, per esempio in un indirizzo, prenderebbe per numeri quelli fatti di sole cifre.</p>",
       "options": "<p>I suoi valori, per un’unione di letterali.</p>",
       "default": "<p>Il suo valore finché non viene assegnato, come lo scrive il sorgente.</p>",
       "required": "<p><code>true</code> quando il componente ne ha bisogno.</p>",
       "model": "<p>L’evento che comunica il suo nuovo valore, per un model, che cambia anche il componente (<code>valueChange</code>).</p>"
     }
+  },
+  "TextPlaces": {
+    "summary": "Dove i valori di un input contengono sempre testo.",
+    "description": "<p>Ha la forma dei valori: <code>'string'</code> per un testo, una lista di uno per gli elementi di un array, i membri di un oggetto per nome. Ciò che contiene altro è lasciato fuori: un input di tipo <code>{ id: string, size: number }[]</code> dà <code>[{ id: 'string' }]</code>.</p>"
   }
 }

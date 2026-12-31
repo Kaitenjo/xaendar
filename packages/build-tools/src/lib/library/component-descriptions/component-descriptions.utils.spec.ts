@@ -125,6 +125,7 @@ describe('createComponentDescriber()', () => {
           @Property(1)
           public accessor mark!: InputSignal<number>;
         }
+        type Person = { id: string, age: number, role?: 'admin' | 'user', address: { zip: string }, tags: string[], parent?: Person, seen: Date } & { note: string | null };
         @WebComponent({ selector: 'ui-card', templateUrl: './card.html', hostDirectives: [{ directive: Marked, properties: [{ name: 'mark', alias: 'marked' }] }] })
         export class Card extends CustomElement {
           /** The label. */
@@ -166,12 +167,25 @@ describe('createComponentDescriber()', () => {
           @Property()
           public accessor anything!: InputSignal<any>;
           @Property()
+          public accessor person!: InputSignal<Person | null>;
+          @Property([])
+          public accessor people!: InputSignal<readonly Person[]>;
+          @Property()
+          public accessor place!: InputSignal<{ city: string, zip: string } | { city: string, zip: number }>;
+          @Property()
+          public accessor couple!: InputSignal<[Person, Person]>;
+          @Property()
+          public accessor host!: InputSignal<Element>;
+          @Property()
+          public accessor either!: InputSignal<string | { id: string }>;
+          @Property()
           public accessor other;
         }`,
       'src/card.html': ''
     });
 
     const { 'ui-card': { inputs } } = await createComponentDescriber({ dir })();
+    const person = { id: 'string', role: 'string', address: { zip: 'string' }, tags: ['string'], note: 'string' };
 
     expect(inputs).toEqual([
       { name: 'label', description: 'The label.', type: 'string', kind: 'string', required: true },
@@ -183,15 +197,21 @@ describe('createComponentDescriber()', () => {
       { name: 'wrap', type: 'boolean | \'auto\'', kind: 'enum', options: expect.arrayContaining(['auto', true, false]), default: '\'auto\'' },
       { name: 'day', type: 'Date | null', kind: 'date', default: 'null' },
       { name: 'format', type: '(value: number) => string', kind: 'function', default: 'null' },
-      { name: 'items', deprecated: true, type: 'string[]', kind: 'array', elementKind: 'string', default: '[]' },
-      { name: 'codes', type: 'readonly (\'1\' | \'2\' | null)[] | [string, Uppercase<string>]', kind: 'array', elementKind: 'string', default: '[]' },
+      { name: 'items', deprecated: true, type: 'string[]', kind: 'array', texts: ['string'], default: '[]' },
+      { name: 'codes', type: 'readonly (\'1\' | \'2\' | null)[] | [string, Uppercase<string>]', kind: 'array', texts: ['string'], default: '[]' },
       { name: 'mixed', type: '(string | number)[]', kind: 'array', default: '[]' },
-      { name: 'ids', type: '(string & { readonly brand: \'id\'; })[]', kind: 'array', elementKind: 'string', default: '[]' },
+      { name: 'ids', type: '(string & { readonly brand: \'id\'; })[]', kind: 'array', texts: ['string'], default: '[]' },
       { name: 'all', type: 'any[]', kind: 'array', default: '[]' },
       { name: 'width', type: '\'small\' | \'large\' | (string & {})', kind: 'string', default: '\'small\'' },
       { name: 'pair', type: 'readonly string[] | [number, number] | undefined', kind: 'array' },
       { name: 'row', type: 'string[] | { id: number; }', kind: 'object' },
       { name: 'anything', type: 'any', kind: 'object' },
+      { name: 'person', type: 'Person | null', kind: 'object', texts: person },
+      { name: 'people', type: 'readonly Person[]', kind: 'array', texts: [person], default: '[]' },
+      { name: 'place', type: '{ city: string; zip: string; } | { city: string; zip: number; }', kind: 'object', texts: { city: 'string' } },
+      { name: 'couple', type: '[Person, Person]', kind: 'array' },
+      { name: 'host', type: 'Element', kind: 'object' },
+      { name: 'either', type: 'string | { id: string; }', kind: 'object' },
       { name: 'other', kind: 'object' },
       { name: 'marked', type: 'number', kind: 'number', default: '1' }
     ]);

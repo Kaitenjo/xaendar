@@ -8,3 +8,4 @@ export type * from './lib/types/i18n-runtime-options.type';
 export type * from './lib/types/component-describer-options.type';
 export type * from './lib/types/component-description.type';
 export type * from './lib/types/component-input-description.type';
+export type * from './lib/types/text-places.type';

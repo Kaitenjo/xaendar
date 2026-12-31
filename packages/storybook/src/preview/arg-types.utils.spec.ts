@@ -17,7 +17,8 @@ vi.mock('virtual:xaendar-component-descriptions', () => ({
         { name: 'day', type: 'Date', kind: 'date' },
         { name: 'row', kind: 'object' },
         { name: 'items', kind: 'array' },
-        { name: 'codes', kind: 'array', elementKind: 'string' },
+        { name: 'codes', kind: 'array', texts: ['string'] },
+        { name: 'people', kind: 'array', texts: [{ id: 'string', address: { zip: 'string' } }] },
         { name: 'wrap', kind: 'enum', options: ['auto', true, false] },
         { name: 'column', kind: 'enum', options: ['1', '2', '3', '4', '5', '6'] }
       ],
@@ -56,22 +57,31 @@ describe('extractArgTypes()', () => {
       label: { name: 'label', description: 'The label.', type: { name: 'string', required: true }, table: { category: 'inputs', type: { summary: 'string' } } },
       size: { type: { name: 'string', required: false }, options: ['s', 'l'], control: { type: 'radio' }, description: '**Deprecated.**', table: { defaultValue: { summary: '\'s\'' } } },
       day: { type: { name: 'enum', required: false }, control: { type: 'date' } },
-      row: { type: { name: 'object', value: {} }, table: { category: 'inputs' } },
-      items: { type: { name: 'array', value: { name: 'enum' }, required: false } },
+      row: { type: { name: 'enum', required: false }, control: { type: 'object' }, table: { category: 'inputs' } },
+      items: { type: { name: 'enum', required: false }, control: { type: 'object' } },
       wrap: { type: { name: 'enum', value: ['auto', true, false], required: false }, options: ['auto', true, false], control: { type: 'radio' } },
       column: { options: ['1', '2', '3', '4', '5', '6'], control: { type: 'select' } }
     });
   });
 
   it('tells what is always text, whose digits Storybook would read in the address as numbers', () => {
-    const { codes, column } = extractArgTypes(Card)!;
+    const { codes, column, people } = extractArgTypes(Card)!;
 
     expect(codes!.type).toEqual({ name: 'array', value: { name: 'string' }, required: false });
     expect(column!.type).toEqual({ name: 'string', required: false });
+    expect(people!.type).toEqual({
+      name: 'array',
+      value: { name: 'object', value: { id: { name: 'string' }, address: { name: 'object', value: { zip: { name: 'string' } } } } },
+      required: false
+    });
+    expect([codes!.control, people!.control]).toEqual(Array(2).fill({ type: 'object' }));
   });
 
-  it('leaves a date its value, as Storybook refuses the ones an enum does not list', () => {
-    expect(extractArgTypes(Card)!['day']!.type).not.toHaveProperty('value');
+  it('leaves any other input its value, as Storybook refuses the ones an enum does not list', () => {
+    const { day, row, items } = extractArgTypes(Card)!;
+    for (const { type } of [day!, row!, items!]) {
+      expect(type).not.toHaveProperty('value');
+    }
   });
 
   it('shows the rest of the component, a slot apart from the input of the same name', () => {

@@ -1,15 +1,21 @@
 import { type ComponentMetadata, loadCompilerExtensions } from '@xaendar/compiler';
 import { toModelName } from '@xaendar/internals';
 import { loadTsConfig } from '@xaendar/language-core';
-import { createCompilerHost, createProgram, type LiteralType, type Program, SignatureKind, type SourceFile, sys, type Type, type TypeChecker, TypeFlags, type TypeReference } from 'typescript';
+import { createCompilerHost, createProgram, type LiteralType, type Program, SignatureKind, type SourceFile, SymbolFlags, sys, type Type, type TypeChecker, TypeFlags, type TypeReference } from 'typescript';
 import type { ComponentDescriberOptions } from '../../types/component-describer-options.type';
 import type { ComponentDescription } from '../../types/component-description.type';
 import type { ComponentInputDescription } from '../../types/component-input-description.type';
 import type { ElementSource } from '../../types/element-source.type';
+import type { TextPlaces } from '../../types/text-places.type';
 import { resolvePosixPath } from '../../utils/path/path.utils';
 import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { extractDeclarations } from '../library-analysis/library-analysis.utils';
 import { describeElement, findAccessor, findValueType, toElementSource } from '../library-custom-elements/library-custom-elements.utils';
+
+/**
+ * How deep in the values of an input the places holding text are looked for: the types of an application may lead anywhere.
+ */
+const MAX_TEXTS_DEPTH = 5;
 
 /**
  * Creates what describes the components of a project, and of the libraries of its workspace, from their sources: their inputs, events, slots,
@@ -104,13 +110,13 @@ function describeInputs({ properties, events }: ComponentMetadata, source: Eleme
 }
 
 /**
- * Tells the kind of the values of a type, the one of the elements of an array, and the values themselves for a union of literals.
+ * Tells the kind of the values of a type, where an array or an object holds text, and the values themselves for a union of literals.
  *
  * @param type - The type.
  * @param checker - The type checker of the project.
- * @returns The kinds and the values.
+ * @returns The kind, the places and the values.
  */
-function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDescription, 'kind' | 'elementKind' | 'options'> {
+function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDescription, 'kind' | 'texts' | 'options'> {
   const present = checker.getNonNullableType(type);
   const { flags } = present;
   if (flags & TypeFlags.BooleanLike) {
@@ -134,13 +140,69 @@ function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDe
     return { kind: 'date' };
   }
 
-  // Not `isArrayLikeType`, which `any` satisfies too
-  if (members.every(member => checker.isArrayType(member) || checker.isTupleType(member))) {
-    const elements = members.flatMap(member => checker.getTypeArguments(member as TypeReference));
-    return { kind: 'array', ...(elements.every(element => isText(element, checker)) && { elementKind: 'string' }) };
+  const kind = members.every(member => isList(member, checker)) ? 'array' : checker.getSignaturesOfType(present, SignatureKind.Call).length ? 'function' : 'object';
+  return { kind, texts: findTexts(present, checker) };
+}
+
+/**
+ * Finds where the values of a type hold text only.
+ *
+ * @param type - The type.
+ * @param checker - The type checker of the project.
+ * @param around - The types holding this one, where it stops: a type may hold itself.
+ * @returns The places, `undefined` when there is none. For a union of objects, among the members they all have.
+ */
+function findTexts(type: Type, checker: TypeChecker, around: readonly Type[] = []): TextPlaces | undefined {
+  if (isText(type, checker)) {
+    return 'string';
   }
 
-  return { kind: checker.getSignaturesOfType(present, SignatureKind.Call).length ? 'function' : 'object' };
+  const present = checker.getNonNullableType(type);
+  if (around.length === MAX_TEXTS_DEPTH || around.includes(present)) {
+    return undefined;
+  }
+
+  const within = [...around, present];
+  const members = present.isUnion() ? present.types : [present];
+  if (members.every(member => isList(member, checker))) {
+    const elements = members.flatMap(member => checker.getTypeArguments(member as TypeReference));
+    const [texts, ...others] = elements.map(element => findTexts(element, checker, within));
+    // The elements of a tuple differ: what they have in common is told for text only
+    return texts && (!others.length || [texts, ...others].every(other => other === 'string')) ? [texts] : undefined;
+  }
+
+  if (!members.every(member => isData(member, checker))) {
+    return undefined;
+  }
+
+  const places = checker.getPropertiesOfType(present).flatMap(property => {
+    const texts = findTexts(checker.getTypeOfSymbol(property), checker, within);
+    return texts ? [[property.name, texts] as const] : [];
+  });
+  return places.length ? Object.fromEntries(places) : undefined;
+}
+
+/**
+ * Tells whether a type is an array or a tuple. Not `isArrayLikeType`, which `any` satisfies too.
+ *
+ * @param type - The type.
+ * @param checker - The type checker of the project.
+ * @returns Whether it is.
+ */
+function isList(type: Type, checker: TypeChecker): boolean {
+  return checker.isArrayType(type) || checker.isTupleType(type);
+}
+
+/**
+ * Tells whether a type is an object of data, without methods: the elements of the DOM and the classes of the platform hold
+ * hundreds of members no tool writes.
+ *
+ * @param type - The type.
+ * @param checker - The type checker of the project.
+ * @returns Whether it is.
+ */
+function isData(type: Type, checker: TypeChecker): boolean {
+  return (type.flags & (TypeFlags.Object | TypeFlags.Intersection)) !== 0 && !checker.getPropertiesOfType(type).some(({ flags }) => flags & SymbolFlags.Method);
 }
 
 /**

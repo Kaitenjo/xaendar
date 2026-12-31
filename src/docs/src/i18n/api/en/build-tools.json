@@ -136,11 +136,15 @@
     "members": {
       "type": "<p>The type of the values it accepts, as the source writes it. Absent for an input a directive of a compiled library declares.</p>",
       "kind": "<p>The kind of its values, <code>null</code> and <code>undefined</code> aside: <code>enum</code> for the ones <code>options</code> lists, <code>array</code> for the arrays and the tuples, <code>object</code> for any other type.</p>",
-      "elementKind": "<p><code>string</code> for an array whose elements are all text, <code>null</code> and <code>undefined</code> aside. A tool keeping the values as text, as in an address, would take the ones made of digits for numbers.</p>",
+      "texts": "<p>Where an array or an object always holds text, <code>null</code> and <code>undefined</code> aside. A tool keeping the values as text, as in an address, would take the ones made of digits for numbers.</p>",
       "options": "<p>Its values, for a union of literals.</p>",
       "default": "<p>Its value until it is assigned, as the source writes it.</p>",
       "required": "<p><code>true</code> when the component needs it.</p>",
       "model": "<p>The event telling its new value, for a model, which the component changes too (<code>valueChange</code>).</p>"
     }
+  },
+  "TextPlaces": {
+    "summary": "Where the values of an input always hold text.",
+    "description": "<p>It has the shape of the values: <code>'string'</code> for a text, a list of one for the elements of an array, the members of an object by name. What holds anything else is left out: an input typed <code>{ id: string, size: number }[]</code> gives <code>[{ id: 'string' }]</code>.</p>"
   }
 }
