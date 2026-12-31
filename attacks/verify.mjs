@@ -36,11 +36,10 @@ if (unknown) {
 
 const rounds = Number(values.rounds);
 const seed = Number(values.seed);
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
-    stopAll();
-    process.exit(1);
-  });
+// However the run ends, an error nobody catches included, no program is left behind
+process.on('exit', stopAll);
+for (const signal of ['SIGHUP', 'SIGINT', 'SIGTERM']) {
+  process.on(signal, () => process.exit(1));
 }
 
 const watch = startWatchdog();
