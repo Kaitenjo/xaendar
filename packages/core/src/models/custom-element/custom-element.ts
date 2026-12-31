@@ -25,7 +25,7 @@ import { checkExposedFields, createHostDirectives, NO_HOST_DIRECTIVE_MAP } from 
 import { endHydration, runRetries, startHydration } from '../../utils/hydrating-components/hydrating-components.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { cancelElementHydration, deferElementHydration, replayContractEvents, replayElementEvents } from '../../utils/hydration-triggers/hydration-triggers.util';
-import { keepInstanceComponent, keepInstanceEffect, releaseInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
+import { keepInstanceComponent, keepInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { _removeChildren, isFrameworkMove, isFrameworkRemoval, outsideRemoval } from '../../utils/node-removal/node-removal.util';
 import { _getRender, _hasTemplate } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
@@ -315,8 +315,7 @@ export class CustomElement extends HTMLElement {
       runs again to create it
     */
     if (this._xdState === 'idle' || this._xdState === 'hydrating') {
-      const kept = keepInstanceEffect(this, fn, options);
-      return () => releaseInstanceEffect(this._xdContext, kept);
+      return keepInstanceEffect(this, fn, options);
     }
 
     // The effect itself is the cleanup: no function is created only to dispose it

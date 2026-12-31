@@ -3,7 +3,7 @@ import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { _Context } from '../../types/context.type';
 import type { Unlistener } from '../../types/unlistener.type';
 import { _getComponentRuntime } from '../component-runtime/component-runtime.util';
-import { addOwnCleanup, releaseCleanup } from '../context/context.util';
+import { addOwnCleanup, appendExact, releaseCleanup } from '../context/context.util';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
@@ -26,6 +26,10 @@ type InstanceEffect = {
    */
   effect: Unlistener | null;
   /**
+   * The context holding the effect created last, `null` as `effect` is.
+   */
+  context: _Context | null;
+  /**
    * Whether the application disposed the effect: it is not created again.
    */
   released: boolean;
@@ -36,9 +40,9 @@ type InstanceEffect = {
  */
 type InstanceCreations = {
   /**
-   * Its effects.
+   * Its effects, in an array of their exact number, which lives as long as the owner (see `appendExact`).
    */
-  readonly effects: InstanceEffect[];
+  effects: InstanceEffect[];
   /**
    * Whether it created a component too, which a removal destroys for good.
    */
@@ -86,26 +90,27 @@ function creationsOf(owner: object): InstanceCreations {
  * @param owner - The component or the directive.
  * @param fn - The function of the effect.
  * @param options - The options of the effect.
- * @returns The effect kept, which {@link releaseInstanceEffect} disposes.
+ * @returns A function disposing the effect for good.
  */
-export function keepInstanceEffect(owner: object, fn: NoArgsVoidFunction, options: EffectOptions | undefined): InstanceEffect {
-  const kept: InstanceEffect = { fn, options, effect: null, released: false };
-  creationsOf(owner).effects.push(kept);
-  return kept;
+export function keepInstanceEffect(owner: object, fn: NoArgsVoidFunction, options: EffectOptions | undefined): NoArgsVoidFunction {
+  const kept: InstanceEffect = { fn, options, effect: null, context: null, released: false };
+  const record = creationsOf(owner);
+  record.effects = appendExact(record.effects, kept);
+  // Created here, it closes over the effect alone
+  return () => releaseInstanceEffect(kept);
 }
 
 /**
  * Disposes an effect kept by {@link keepInstanceEffect} for good: the one created last, if any, and the next ones a
  * connection would create.
  *
- * @param context - The context of the component or of the directive holding it.
  * @param kept - The effect.
  */
-export function releaseInstanceEffect(context: _Context, kept: InstanceEffect): void {
+function releaseInstanceEffect(kept: InstanceEffect): void {
   kept.released = true;
   if (kept.effect) {
-    releaseCleanup(context, kept.effect);
-    kept.effect = null;
+    releaseCleanup(kept.context!, kept.effect);
+    kept.effect = kept.context = null;
   }
 }
 
@@ -130,7 +135,7 @@ export function stopInstanceCreations(owner: object): void {
     record.state = 'stopped';
     const { effects } = record;
     for (let i = 0; i < effects.length; i++) {
-      effects[i].effect = null;
+      effects[i].effect = effects[i].context = null;
     }
   }
 }
@@ -185,9 +190,10 @@ export function startInstanceCreations(owner: object, name: string, context: _Co
 
     addOwnCleanup(context, created);
     effect.effect = created;
+    effect.context = context;
     // Disposed by its own first run, through the disposer `effect()` returned before it existed
     if (effect.released) {
-      releaseInstanceEffect(context, effect);
+      releaseInstanceEffect(effect);
     }
   }
 

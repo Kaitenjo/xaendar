@@ -123,11 +123,11 @@ let inlineBranch: InlineBranch | null = null;
 let inlineStrategy: NodeStrategy = CREATE_NODES;
 
 /**
- * The number of cleanups up to which a slot holds them in an array of their exact number (see {@link pushCleanup}):
- * past it the array grows by itself, since copying it for each cleanup added would take a time growing with the square
- * of their number, as for a scope the code of the application gives thousands of components to.
+ * The number of items up to which a list lives in an array of their exact number (see {@link appendExact}): past it the
+ * array grows by itself, since copying it for each item added would take a time growing with the square of their number,
+ * as for a scope the code of the application gives thousands of components to.
  */
-const EXACT_CLEANUPS = 16;
+const EXACT_ITEMS = 16;
 
 /**
  * The slots whose cleanups are being visited (see {@link forEachCleanup}), as pairs of a scope and a slot, the innermost
@@ -1145,7 +1145,7 @@ function isInline(content: Container): content is InlineBranch {
  * Adds a cleanup to a slot holding cleanups (see {@link addCleanup}).
  *
  * N.B. Deliberate, to save memory: a lone cleanup is kept as it is, and the ones after it in an array of their exact
- * number, replaced by a longer one each time a cleanup is added, up to {@link EXACT_CLEANUPS}. A `push` into an array of
+ * number, replaced by a longer one each time a cleanup is added, up to {@link EXACT_ITEMS}. A `push` into an array of
  * the exact length makes room for sixteen more items: the third cleanup of a scope cost it 64 bytes of room it never
  * used, as the listeners, the directives and the effects of every element or component holding a few of them. What
  * runs the cleanups follows the array replacing the one it runs (see {@link forEachCleanup}). Do not `push` into the
@@ -1159,11 +1159,27 @@ export function pushCleanup(scope: _Context, slot: number, cleanup: Cleanup): vo
   const current = scope[slot] as Cleanup | Cleanup[] | null | undefined;
   if (!Array.isArray(current)) {
     scope[slot] = current ? [current, cleanup] : cleanup;
-  } else if (current.length < EXACT_CLEANUPS) {
-    scope[slot] = current.concat(cleanup);
   } else {
-    current.push(cleanup);
+    scope[slot] = appendExact(current, cleanup);
   }
+}
+
+/**
+ * Adds an item to a list living as long as what it belongs to, in an array of their exact number: a `push` would
+ * reserve sixteen more slots for one item (see {@link EXACT_ITEMS}).
+ *
+ * @template Item - The type of the items.
+ * @param list - The list.
+ * @param item - The item, never an array.
+ * @returns The list holding the item, to keep in place of the one given: another array while it is short.
+ */
+export function appendExact<Item>(list: Item[], item: Item): Item[] {
+  if (list.length < EXACT_ITEMS) {
+    return list.concat(item);
+  }
+
+  list.push(item);
+  return list;
 }
 
 /**

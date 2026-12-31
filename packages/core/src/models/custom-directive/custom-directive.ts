@@ -9,7 +9,7 @@ import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { _applyHostCallbacks } from '../../utils/host-callbacks/host-callbacks.util';
 import { _installHostDirectives, type HostDirectiveHooks } from '../../utils/host-directive-hooks/host-directive-hooks.util';
 import { _checkExposedFields, _createHostDirectives, _resolveHostDirectives } from '../../utils/host-directives/host-directives.util';
-import { keepInstanceEffect, releaseInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
+import { keepInstanceEffect, startInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { endDirective, startDirective } from '../../utils/leave/leave.util';
 import type { CustomElement } from '../custom-element/custom-element';
 
@@ -254,8 +254,7 @@ export abstract class CustomDirective<T extends Element = Element> {
       before its component starts, by the constructor of the component: started by the connection
     */
     if (this._xdElement === undefined || (this._xdExposedEvents !== undefined && (this._xdElement as unknown as CustomElement)[STARTS_LATER]())) {
-      const kept = keepInstanceEffect(this, fn, options);
-      return () => releaseInstanceEffect(this._xdContext, kept);
+      return keepInstanceEffect(this, fn, options);
     }
 
     // The effect itself is the cleanup: no function is created only to dispose it
