@@ -463,6 +463,19 @@ describe('createRequestHandler()', () => {
       expect(await ask('/video', { range: 'bytes=1-4' }, 'HEAD')).toMatchObject({ status: 200, body: '', headers: { 'content-length': `${text.length}` } });
     });
 
+    it('sends a file again only once it changed, whatever part of it is asked for', async () => {
+      const ask = await start(SINGLE_BUILD);
+      const etag = (await ask('/app.js')).headers.etag!;
+
+      for (const held of [etag, `W/${etag}`, `"older", ${etag}`, '*']) {
+        expect(await ask('/app.js', { 'if-none-match': held, range: 'bytes=0-1' }), held).toMatchObject({ status: 304, body: '', headers: { etag } });
+      }
+
+      expect(await ask('/app.js', { 'if-none-match': etag }, 'HEAD')).toMatchObject({ status: 304, body: '' });
+      expect(await ask('/app.js', { 'if-none-match': '"older"' })).toMatchObject({ status: 200, body: 'app' });
+      expect(await ask('/app.js', { 'if-none-match': etag }, 'POST')).toMatchObject({ status: 200, body: 'app' });
+    });
+
     it('goes on when a visitor leaves a file halfway', async () => {
       const port = await listen(await createRequestHandler({ dist: await writeFiles({ ...SINGLE_BUILD, 'client/video': 'video '.repeat(1_000_000) }), fallback: '' }));
       await new Promise<void>((resolve, reject) => sendRequest({ port, path: '/video' }, response => response.once('data', () => {

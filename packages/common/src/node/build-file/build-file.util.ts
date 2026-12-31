@@ -111,7 +111,8 @@ export async function openBuildFile(site: Site, pathname: string): Promise<Build
 
 /**
  * Sends a file of a build and closes it: in pieces, as fast as the visitor reads them, so that a slow one holds none of it in
- * memory, or the part a `Range` header asks for, as a browser seeking in a video or resuming a download does.
+ * memory, or the part a `Range` header asks for, as a browser seeking in a video or resuming a download does. A browser asking
+ * whether the file it holds is still the one of the build is told so alone (304).
  *
  * @param request - The request.
  * @param response - The response.
@@ -125,6 +126,12 @@ export async function sendBuildFile(request: IncomingMessage, response: ServerRe
   const part = request.method === 'GET' && unchanged === etag ? parseByteRange(range, size) : undefined;
   response.setHeader('Accept-Ranges', 'bytes');
   response.setHeader('ETag', etag);
+  if ((request.method === 'GET' || request.method === 'HEAD') && isHeld(request.headers['if-none-match'], etag)) {
+    await handle.close();
+    response.writeHead(304).end();
+    return;
+  }
+
   if (part === null) {
     await handle.close();
     response.writeHead(416, { 'Content-Range': `bytes */${size}` }).end();
@@ -165,6 +172,18 @@ export async function readPrerendered(site: Site, file: string): Promise<string 
  */
 export function toFileKey(path: string): string {
   return path.normalize('NFC').toLowerCase();
+}
+
+/**
+ * Tells whether a visitor holds a file already, by the `If-None-Match` of the request.
+ *
+ * @param held - The header: the tags of the files held, or `*` for any.
+ * @param etag - The tag of the file.
+ * @returns `true` when the visitor holds it.
+ */
+function isHeld(held: string | undefined, etag: string): boolean {
+  // A proxy compressing the file marks its tag as weak
+  return held !== undefined && held.split(',').some(tag => ['*', etag, `W/${etag}`].includes(tag.trim()));
 }
 
 /**

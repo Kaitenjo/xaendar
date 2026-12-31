@@ -24,7 +24,8 @@ const PAGE_REQUEST = 'x-xaendar-page';
  * they are, but the template of the pages and the files `xd prerender` wrote, whatever the path reading them (`/Index.html` on a
  * file system ignoring the case of a name). Any other path is a page, a dot in it included (`/users/john.doe`), but for the
  * extensions of the files of a build (`.js`, `.css`…), which get a 404, or a 500 when the server cannot read them (no file
- * descriptor left). A file is sent as fast as the visitor reads it, or the part of it a `Range` header asks for.
+ * descriptor left). A file is sent as fast as the visitor reads it, or the part of it a `Range` header asks for, and not sent
+ * again to a browser holding it unchanged (304).
  *
  * A page is rendered by the `render(url, request)` the entry built for the server exports, which gives its HTML or a
  * {@link RenderedPage}, in place of `<!--xd-ssr-->` in the template, the copy of `index.html` `xd build` writes into the build of the
