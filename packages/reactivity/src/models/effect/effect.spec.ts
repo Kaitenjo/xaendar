@@ -7,6 +7,7 @@ await vi.hoisted(async () => {
 });
 
 const { _runBinding, createEffect } = await import('./effect');
+const { DEVTOOLS } = await import('../../utils/devtools-hook/devtools-hook.util');
 
 /**
  * Waits for the microtask running the queued effects, and for the ones it schedules.
@@ -481,6 +482,33 @@ describe('createEffect', () => {
       effect.dispose();
     });
 
+    it('goes on when its own run suspends and resumes it, moving its component, also inside the run of another effect', async () => {
+      const before = new Signal.State(0);
+      const after = new Signal.State(0);
+      const runs: string[] = [];
+      const move = (): void => Signal.subtle.untrack(() => {
+        moved.suspend();
+        moved.resume();
+      });
+      const moved: Effect = createEffect(() => {
+        const read = before.get();
+        if (read) {
+          read === 1 ? move() : createEffect(move);
+        }
+
+        runs.push(`${read} ${after.get()}`);
+      });
+
+      for (const state of [before, after, before, after]) {
+        state.set(state.get() + 1);
+        await flush();
+      }
+
+      expect(runs).toEqual(['0 0', '1 0', '1 1', '2 1', '2 2']);
+      moved.dispose();
+      expect([before, after].map(state => Signal.subtle.hasSinks(state))).toEqual([false, false]);
+    });
+
     it('rethrows the error of the run resuming it, staying watched', async () => {
       const state = new Signal.State(0);
       const error = new Error('run');
@@ -594,6 +622,15 @@ describe('createEffect', () => {
 
       expect(seen).toEqual([0, 1]);
     });
+  });
+
+  it('runs through the hook of the devtools when there is one', () => {
+    const callback = vi.fn();
+    DEVTOOLS.effect = vi.fn((_effect, run) => run());
+    const effect = createEffect(callback);
+    expect(DEVTOOLS.effect).toHaveBeenCalledWith(effect, expect.any(Function));
+    expect(callback).toHaveBeenCalledOnce();
+    DEVTOOLS.effect = undefined;
   });
 
   it('defines its class once, shared by every effect', () => {

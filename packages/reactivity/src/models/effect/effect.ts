@@ -12,6 +12,20 @@ import { rethrowLater } from '../../utils/rethrow-later/rethrow-later.util';
 let EffectClass: ReturnType<typeof defineEffectClass> | undefined;
 
 /**
+ * The effects whose run is not over, each one created or run in the run of the previous one: `resume` reads none of them,
+ * which would be a cycle. Only the first {@link running} ones count.
+ *
+ * N.B. Deliberate, for speed: the list never shrinks, as emptying an array makes the next effect to run allocate its memory
+ * again. Do not set its `length`.
+ */
+const RUNNING: (Effect | undefined)[] = [];
+
+/**
+ * How many effects are in {@link RUNNING}.
+ */
+let running = 0;
+
+/**
  * Creates an effect, running its callback a first time, synchronously. An effect is a side effect re-run whenever a
  * signal it read changes, built only on the public API of the signals: it is the `Signal.Computed` its callback runs in,
  * watched by a `Signal.subtle.Watcher` of its own, and allocates no closure.
@@ -280,7 +294,8 @@ function defineEffectClass() {
     /**
      * Resumes a suspended effect, as the component holding it is inserted again: it watches it again, then reads it, so
      * that the callback runs at once, untracked by a computation running around it, when a signal it read changed while
-     * it was suspended, and only then. An effect disposed or watched already is left as it is.
+     * it was suspended, and only then. An effect disposed or watched already is left as it is. One moving its own component
+     * in its run, which suspends and resumes it, is only watched again: its run, not over, is the one up to date.
      *
      * @throws The exception thrown by the run, or by the `watched` callback of a signal it reads: the effect stays
      *   watched, as one whose run throws in the queue does.
@@ -295,7 +310,9 @@ function defineEffectClass() {
         watcher.watch(this);
       } finally {
         // Watched all the same when a `watched` callback throws: it shows the changes made while it was suspended
-        Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
+        if (!RUNNING.includes(this)) {
+          Signal.subtle.currentComputed() ? Signal.subtle.untrack(() => this.get()) : this.get();
+        }
       }
     }
   };
@@ -309,5 +326,13 @@ function defineEffectClass() {
  * @throws The exception thrown by the callback or by the `onAfterRun` of the effect.
  */
 function computeEffect(this: InstanceType<ReturnType<typeof defineEffectClass>>): void {
-  DEV_MODE && DEVTOOLS.effect ? DEVTOOLS.effect(this, () => this.run()) : this.run();
+  const depth = running++;
+  RUNNING[depth] = this;
+  try {
+    DEV_MODE && DEVTOOLS.effect ? DEVTOOLS.effect(this, () => this.run()) : this.run();
+  } finally {
+    // N.B. Deliberate: assignments, never a call, which would overflow too after a stack overflow
+    RUNNING[depth] = undefined;
+    running = depth;
+  }
 }
