@@ -1282,6 +1282,10 @@ export async function toolsAttacks({ seed, rounds }) {
         'xaendar.json': '{"i18n":{"sourceLocale":"en","locales":{"it":"it.json"}}}'
       })));
 
+      // Out of `src`: TypeScript reads what a link in the `include` of tsconfig.json leads to
+      const disk = await create('disk');
+      await symlink('/', join(root, 'disk/all'));
+
       const templates = {
         'links to the folder above': [links, '<p>hi</p>'],
         'a pattern of many wildcards': [patterns, `<a${'-'.repeat(60)}></a${'-'.repeat(60)}>`],
@@ -1291,6 +1295,7 @@ export async function toolsAttacks({ seed, rounds }) {
       };
       // Each file the server reads for itself, as a link to a device that never ends
       const files = {
+        'a link to the whole disk': [disk, '<p>hi</p>'],
         'it.json': '{"hello":"Ciao"}',
         't.css': ':root { --c: rebeccapurple; }',
         'xaendar.json': '{"tokens":["./*.css"],"i18n":{"sourceLocale":"en","locales":{"it":"it.json"}}}'
