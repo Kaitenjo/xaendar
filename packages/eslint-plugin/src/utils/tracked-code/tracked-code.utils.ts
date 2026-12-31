@@ -28,10 +28,6 @@ type Frame = {
    */
   readonly late: TrackedCode['awaited'];
   /**
-   * Whether the function whose reads are tracked is a generator, whose body runs once it has returned.
-   */
-  readonly generator: boolean;
-  /**
    * The segments being visited.
    */
   readonly current: Set<Segment>;
@@ -52,7 +48,8 @@ type Frame = {
 /**
  * Visits the calls and the assignments a function whose reads are tracked runs at once (an effect, a `computed`, the source
  * of a `watch`), each after what it holds, as it runs. The paths of the code tell what comes after an `await`, where the
- * reads are not tracked any more.
+ * reads are not tracked any more. A `yield` counts as one: the generator given to a `fromAsyncIterable` runs up to its
+ * first value with its reads tracked.
  *
  * @param services - The source and the types.
  * @param visitor - Called with each node, and where it is in the run.
@@ -86,7 +83,7 @@ export function visitTrackedCode(services: RuleServices, visitor: (node: TSESTre
    */
   const getAwaited = (): TrackedCode['awaited'] => {
     const segments = Array.from(frame!.current);
-    if (frame!.generator || frame!.late === 'always' || segments.every(segment => frame!.alwaysAwaited.has(segment))) {
+    if (frame!.late === 'always' || segments.every(segment => frame!.alwaysAwaited.has(segment))) {
       return 'always';
     }
 
@@ -99,14 +96,14 @@ export function visitTrackedCode(services: RuleServices, visitor: (node: TSESTre
    * @param node - The node.
    */
   const visit = (node: TSESTree.CallExpression | TSESTree.AssignmentExpression): void => {
-    const { kind, generator, read, current } = frame!;
+    const { kind, read, current } = frame!;
     // The code nothing reaches has no segment
     if (!kind || !current.size) {
       return;
     }
 
     const awaited = getAwaited();
-    visitor(node, { kind, awaited, generator, read });
+    visitor(node, { kind, awaited, read });
     const signal = awaited === 'never' ? getRead(node, services) : undefined;
     if (signal) {
       const key = getSignalKey(signal, services);
@@ -125,7 +122,6 @@ export function visitTrackedCode(services: RuleServices, visitor: (node: TSESTre
         // A function called on the spot has the reads tracked of the code calling it
         kind: run === 'tracked' ? frame!.kind : reactive?.kind,
         late: run ? getAwaited() : 'never',
-        generator: run ? frame!.generator : reactive?.fn.generator === true,
         current: new Set(),
         maybeAwaited: new Set(),
         alwaysAwaited: new Set(),
@@ -149,6 +145,7 @@ export function visitTrackedCode(services: RuleServices, visitor: (node: TSESTre
       frame!.current.delete(segment);
     },
     'AwaitExpression:exit': markAwaited,
+    'YieldExpression:exit': markAwaited,
     'ForOfStatement[await=true] > .body': markAwaited,
     'ForOfStatement[await=true]:exit': markAwaited,
     CatchClause: markFailed,
