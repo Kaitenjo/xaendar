@@ -657,7 +657,7 @@
   },
   "switchBase": {
     "summary": "Shows the page of the router under another of the bases of <code>withBases()</code>, in place.",
-    "description": "<p>The path, the query and the fragment stay. It writes a new entry of the history, so back returns to the base before. The promise gives the outcome of the navigation, as <code>navigate()</code> does: <code>done</code>, <code>same-url</code> for the base already shown, which also cancels a switch still in progress.</p><p>It throws a <code>TypeError</code> for a key <code>withBases()</code> was not given, and before the router has started.</p>",
+    "description": "<p>The path, the query and the fragment stay, a change of the query still loading included. It writes a new entry of the history, so back returns to the base before. The promise gives the outcome of the navigation, as <code>navigate()</code> does: <code>done</code>, <code>same-url</code> for the base already shown, which also cancels a switch still in progress.</p><p>It throws a <code>TypeError</code> for a key <code>withBases()</code> was not given, and before the router has started.</p>",
     "members": {
       "router": "<p>The router, injected as in any component: <code>@Inject(Router)</code>.</p>",
       "key": "<p>The key of the base, a language for example.</p>",

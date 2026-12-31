@@ -4,6 +4,7 @@ import { loadSignals } from '@xaendar/signals';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { withBases } from '../../features/bases/bases.feature';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
+import { withPreloads } from '../../features/preloads/preloads.feature';
 import { Router } from '../../models/router/router.model';
 import { installFakeNavigation, startRouter, type RouterHarness } from '../../testing';
 import type { GuardResult } from '../../types/guard.type';
@@ -115,6 +116,21 @@ describe('switchBase()', () => {
     answer.resolve(true);
     expect(await navigated).toBe('done');
     expect(entries(app)).toEqual(['/en/', '/en/later']);
+  });
+
+  it('keeps the query a navigation in progress on the same path changes, not the path of another one', async () => {
+    const values = [1, new Promise(() => undefined), 2];
+    using app = await startRouter([...routes, { path: 'later', load: () => new Promise<never>(() => undefined) }, { path: 'list', component: Page, preload: { list: () => values.shift() }, preloadOn: ['q'] }], { base: '/en/', url: '/en/list?size=42', features: [withPreloads(), withBases({ en: '/en/', it: '/it/', fr: '/fr/' })] });
+    const filtered = app.router.navigate('?', { query: { q: 'shoes' }, queryHandling: 'merge' });
+    expect(await switchBase(app.router, 'it')).toBe('done');
+    expect(await filtered).toBe('cancelled');
+    expect(entries(app)).toEqual(['/en/list?size=42', '/it/list?size=42&q=shoes']);
+    expect(app.router.preloaded()).toEqual({ list: 2 });
+
+    const left = app.router.navigate('/later');
+    expect(await switchBase(app.router, 'fr')).toBe('done');
+    expect(await left).toBe('cancelled');
+    expect(app.router.url()).toBe('/list?size=42&q=shoes');
   });
 
   it('switches the page still loading, the first one', async () => {

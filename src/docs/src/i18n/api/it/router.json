@@ -657,7 +657,7 @@
   },
   "switchBase": {
     "summary": "Mostra la pagina del router sotto un’altra delle basi di <code>withBases()</code>, sul posto.",
-    "description": "<p>Percorso, query e frammento restano. Scrive una nuova voce nella cronologia, quindi indietro torna alla base precedente. La promise dà l’esito della navigazione, come <code>navigate()</code>: <code>done</code>, <code>same-url</code> per la base già mostrata, che annulla anche un cambio ancora in corso.</p><p>Lancia un <code>TypeError</code> per una chiave che <code>withBases()</code> non ha ricevuto, e prima che il router sia partito.</p>",
+    "description": "<p>Percorso, query e frammento restano, compreso un cambio della query ancora in caricamento. Scrive una nuova voce nella cronologia, quindi indietro torna alla base precedente. La promise dà l’esito della navigazione, come <code>navigate()</code>: <code>done</code>, <code>same-url</code> per la base già mostrata, che annulla anche un cambio ancora in corso.</p><p>Lancia un <code>TypeError</code> per una chiave che <code>withBases()</code> non ha ricevuto, e prima che il router sia partito.</p>",
     "members": {
       "router": "<p>Il router, iniettato come in ogni componente: <code>@Inject(Router)</code>.</p>",
       "key": "<p>La chiave della base, una lingua per esempio.</p>",
