@@ -38,7 +38,7 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `ReferenceError: Signal is not defined`
 
-- **Cause:** loadSignals() did not run before @xaendar/core was loaded.
+- **Cause:** A signal was created before loadSignals() ran: by a module as it is imported, as a store or @xaendar/i18n, or by a component already in the page, created as soon as its class is defined.
 - **Fix:** Call it in a module loaded before the application.
 
 ### `Error: No directive registered for selector "exTint"`

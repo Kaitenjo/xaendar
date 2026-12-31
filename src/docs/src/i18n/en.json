@@ -2499,7 +2499,7 @@
         "subtitle1": "index.html",
         "p3": "The page loads a single module script: <code>main.ts</code>, the entry point.",
         "subtitle2": "main.ts",
-        "p4": "The entry point installs the global <code>Signal</code> object that <code>@xaendar/core</code> needs as soon as it is evaluated, then loads <code>bootstrap.ts</code> with <code>await import()</code>. A static import would not work: the imports of a module are evaluated before its body, so <code>@xaendar/core</code> would be evaluated before <code>loadSignals()</code> runs.",
+        "p4": "The entry point installs the global <code>Signal</code> object every signal is made of, then loads <code>bootstrap.ts</code> with <code>await import()</code>. A static import would not work: the imports of a module are evaluated before its body, so the root component of <code>index.html</code>, created as soon as its class is defined, and the signals at the top of a module would be created before <code>loadSignals()</code> runs.",
         "subtitle3": "bootstrap.ts",
         "p5": "A component exists in the browser only after its class has been evaluated: <code>@WebComponent</code> then registers it with <code>customElements.define()</code>. Every component and directive your pages use must be imported, directly or indirectly, by <code>bootstrap.ts</code>."
       },
@@ -2515,7 +2515,7 @@
         "li1": "Install the runtime packages and the build tooling.",
         "li2": "Register the decorators transform and the Xaendar plugin in the Vite configuration, in this order.",
         "li3": "Configure TypeScript. Xaendar uses standard decorators and the <code>accessor</code> keyword, so do <strong>not</strong> enable <code>experimentalDecorators</code>. <code>lib</code> needs <code>DOM</code> and <code>ES2022</code> or later. <code>types</code> loads the types of Vite, without which <code>import.meta.env</code> and the imports of stylesheets and images are errors; add <code>node</code> to it when the project has a server. The plugin type-checks the templates with the <code>tsconfig.json</code> found in the directory Vite is started from.",
-        "li4": "Call <code>loadSignals()</code> in your entry point, then load the rest of the application with <code>await import()</code>, as the <code>main.ts</code> above does: <code>@xaendar/core</code> is then evaluated after the polyfill is installed."
+        "li4": "Call <code>loadSignals()</code> in your entry point, then load the rest of the application with <code>await import()</code>, as the <code>main.ts</code> above does: the first component and the first signal are then created after the polyfill is installed."
       },
       "yourFirstComponent": {
         "title": "Your first component",
@@ -2526,8 +2526,8 @@
         "title": "Edge cases",
         "callout1": {
           "heading": "The polyfill is not loaded",
-          "p1": "<code>@xaendar/core</code> reads <code>Signal.subtle</code> while its modules are evaluated. If <code>loadSignals()</code> has not run yet, the application stops before rendering anything:",
-          "p2": "Import the modules that use <code>@xaendar/core</code> with <code>await import()</code>, after the call to <code>loadSignals()</code>: the static imports of a module are evaluated before its body, even when they are written after the call."
+          "p1": "Importing <code>@xaendar/core</code> needs no <code>Signal</code>, creating a signal does. A store creates its own as it is imported, <code>@xaendar/i18n</code> too, and a component already in the page creates its own as soon as its class is defined. If <code>loadSignals()</code> has not run yet, that code stops:",
+          "p2": "Import the modules of the application with <code>await import()</code>, after the call to <code>loadSignals()</code>: the static imports of a module are evaluated before its body, even when they are written after the call."
         },
         "callout2": {
           "heading": "A component that is never loaded renders nothing",
@@ -5889,7 +5889,7 @@
         },
         "starting": {
           "title": "Starting Xaendar in a host app",
-          "p1": "<code>loadSignals()</code> installs the global <code>Signal</code>, and it has to run before any module creating a signal is evaluated: every component class, and every store. Keep it in one module, which loads the components with a dynamic import.",
+          "p1": "<code>loadSignals()</code> installs the global <code>Signal</code>, and it has to run before the first signal is created: a store creates its own as it is imported, and a component already in the page creates its own as soon as its class is defined. Keep it in one module, which loads the components with a dynamic import.",
           "p2": "Importing a class defines its tag, because the <code>@WebComponent</code> decorator calls <code>customElements.define</code>. A type-only import is erased by TypeScript and defines nothing, so the module has to be imported for its side effect. Until the class is loaded, the tag stays an unknown element, and it upgrades when the definition arrives: see <a href=\"/en/components/registration\">Selectors and registration</a>. A property assigned in the meantime reaches the input at the upgrade, but many frameworks assign a property only when the element already has one, and write an attribute otherwise, which the input ignores: define the components before the host renders their tags, as every application of this page does.",
           "callout1": {
             "heading": "The server of the host does not render the components",
@@ -7136,7 +7136,7 @@
       "fix": "Look for the compiler message in the terminal, or in the Vite overlay with xd start."
     },
     "ReferenceError: Signal is not defined": {
-      "cause": "loadSignals() did not run before @xaendar/core was loaded.",
+      "cause": "A signal was created before loadSignals() ran: by a module as it is imported, as a store or @xaendar/i18n, or by a component already in the page, created as soon as its class is defined.",
       "fix": "Call it in a module loaded before the application."
     },
     "Error: No directive registered for selector \"exTint\"": {

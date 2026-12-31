@@ -1,5 +1,5 @@
 import { loadSignals } from '@xaendar/signals';
 
-// The modules of @xaendar/core need the global Signal as soon as they are evaluated
+// The component of the panel, in the page already, creates its signals as soon as its class is defined
 loadSignals();
 await import('./bootstrap');

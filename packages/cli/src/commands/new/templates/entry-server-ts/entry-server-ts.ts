@@ -5,11 +5,12 @@ import { toComponentClassName } from '../../../../utils/component-class-name/com
  * `xaendar.json` of the project declares.
  *
  * It installs the Signal polyfill and the server DOM, then loads `@xaendar/ssr` and the root component on demand: the
- * modules of `@xaendar/core` need both as soon as they are evaluated, so they must not be imported statically. A page
- * gives up after `RENDER_TIMEOUT`, so that a request never answered (made without a timeout) neither holds the response
- * nor keeps the page in memory: `server.ts` then sends the root component, which the browser renders. `render(url)`
- * gives the page with its response (`renderPage`: status, redirect, title, which `@xaendar/router` sets for the route of
- * the URL), to which `server.ts`, the dev server and `xd prerender` answer.
+ * modules of `@xaendar/core` and of the components need the DOM as soon as they are evaluated, and the ones creating a
+ * signal then, as a store, the polyfill, so they must not be imported statically. A page gives up after
+ * `RENDER_TIMEOUT`, so that a request never answered (made without a timeout) neither holds the response nor keeps the
+ * page in memory: `server.ts` then sends the root component, which the browser renders. `render(url)` gives the page with
+ * its response (`renderPage`: status, redirect, title, which `@xaendar/router` sets for the route of the URL), to which
+ * `server.ts`, the dev server and `xd prerender` answer.
  *
  * @param componentName - The root component name derived from the project name (e.g. `my-app-root`).
  * @returns The formatted TypeScript source string.

@@ -41,10 +41,10 @@ const SIGNALS_DELAY = 20;
  * Starts the devtools in the page: `xd start` calls it before the application, so that nothing of its hydration is
  * missed.
  *
- * N.B. Deliberate: the runtime of the application is loaded once a panel connects, not here. `@xaendar/core` cannot be
- * evaluated before the application calls `loadSignals()`, which the devtools never do for it, or one forgetting the call
- * would work in development and fail once built; and until then a page pays the button, the names of its signals and
- * the differences of its hydration.
+ * N.B. Deliberate: the runtime of the application is loaded once a panel connects, not here: until then a page pays the
+ * button, the names of its signals and the differences of its hydration. The agent, which reads the signals, waits for
+ * the application to call `loadSignals()`: the devtools never do it, or an application forgetting the call would work in
+ * development and fail once built.
  *
  * @param load - Loads the runtime: `@xaendar/core/devtools` and `@xaendar/di/devtools`, the copies of the application.
  * @param options - The options:

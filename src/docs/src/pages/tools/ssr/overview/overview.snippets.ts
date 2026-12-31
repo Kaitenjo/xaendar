@@ -11,7 +11,7 @@ import type { RenderedPage } from '@xaendar/common';
 import { loadSignals } from '@xaendar/signals';
 import { loadServerDom } from '@xaendar/ssr/dom';
 
-// First the globals the modules of @xaendar/core need as soon as they are evaluated
+// First the globals the modules need as soon as they are evaluated: the DOM a component extends, the Signal of a store
 loadSignals();
 loadServerDom();
 

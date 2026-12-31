@@ -1,2 +1,3 @@
 Uncaught ReferenceError: Signal is not defined
-    at untracked.ts:6
+    at signal (signal.ts:83)
+    at cart.store.ts:3
