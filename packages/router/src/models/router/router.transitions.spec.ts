@@ -81,6 +81,8 @@ describe('Router view transitions', () => {
   it('animates the navigations with the option, the first URL excepted, typed by their kind', async () => {
     transitions = [];
     stubTransitions();
+    const scrollTo = vi.fn();
+    vi.stubGlobal('scrollTo', scrollTo);
     const router = await start([withViewTransitions()]);
     expect(transitions).toEqual([]);
     expect(await router.navigate('/users/1')).toBe('done');
@@ -97,7 +99,7 @@ describe('Router view transitions', () => {
       { types: ['xd-traverse', 'xd-back'], path: '/' },
       { types: ['xd-traverse', 'xd-forward'], path: '/users/2' }
     ]);
-    expect(navigation.scrolls.length).toBe(6);
+    expect([navigation.scrolls.length, scrollTo.mock.calls.length]).toEqual([3, 3]);
   });
 
   it('lets navigate decide per call', async () => {

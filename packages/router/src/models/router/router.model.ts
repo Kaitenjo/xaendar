@@ -936,6 +936,12 @@ export class Router {
    */
   protected readonly _entry = new Signal.State<string | undefined>(undefined);
   /**
+   * Where the page of each history entry was scrolled to as the reader left it, by the key of the entry (see `_show`).
+   *
+   * @internal
+   */
+  protected readonly _scrolled = new Map<string | undefined, ScrollToOptions>();
+  /**
    * The key of the last entry `traverseTo` did not go back to (see `_revert`).
    *
    * @internal
@@ -1645,6 +1651,11 @@ export class Router {
       }
 
       // only once the browser made the entry
+    // WebKit tells a document it shows again of the move back to its entry
+    if (!this._isAstray() && event.destination.key !== this._entry.get()) {
+      this._scrolled.set(this._entry.get(), { left: scrollX, top: scrollY, behavior: 'instant' });
+    }
+
       event.intercept({ focusReset: 'manual', scroll: 'manual', handler: () => Signal.subtle.untrack(async () => this._adopt(event)) });
       return;
     }
@@ -2050,6 +2061,11 @@ export class Router {
       await nextTask();
     }
 
+   * N.B. Deliberate: a move in the history and a reload go where the router saw the reader leave the entry, instead of
+   * calling `event.scroll()`, which restores something else: Chromium the scroll of the page left, once the layout of the
+   * new one was read, Firefox no more than the page left could scroll, and Firefox and WebKit the top after a move back
+   * refused once. It stays for an entry left by another document, which the router did not see.
+   *
     const announce = this._announcement(this._state.get());
     const isShown = (): boolean => !event.signal.aborted && !this._isAstray();
     try {
@@ -2079,9 +2095,13 @@ export class Router {
     if (!keepScroll) {
       target = url.hash.length > 1 && !restoresScroll(event) ? findById(document, decodeFragment(url.hash.slice(1))) : null;
       const left = deepActiveElement();
-      event.scroll();
-      if (target) {
-        goTo(target, left);
+      if (scrolled && restoresScroll(event)) {
+        scrollTo(scrolled);
+      } else {
+        event.scroll();
+        if (target) {
+          goTo(target, left);
+        }
       }
     }
 
@@ -2090,6 +2110,9 @@ export class Router {
   }
 
 
+    const entry = this._entry.get();
+    const scrolled = this._scrolled.get(entry);
+    this._scrolled.delete(entry);
   /**
    * Prepares the announcement of the page a navigation shows: none without `withAnnouncer()`.
    *

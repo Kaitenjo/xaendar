@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { loadSignals } from '@xaendar/signals';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { withGuards } from '../../features/guards/guards.feature';
@@ -321,18 +321,74 @@ describe('Router scroll and announcements', () => {
     flaky = false;
   });
 
-  it('restores the scroll of the browser on a move in the history and a reload, whatever the fragment', async () => {
+  it('restores the scroll on a move in the history and a reload, whatever the fragment', async () => {
+    const scrollTo = vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
     const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);
     deepTarget('bio');
     await start('/#bio');
     await navigation.navigate(`${ORIGIN}/users/1`).finished;
     await navigation.traverse(0).finished;
     await navigation.reload().finished;
-    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`, `${ORIGIN}/#bio`, `${ORIGIN}/#bio`]);
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
+    expect(scrollTo).toHaveBeenCalledTimes(2);
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
 
+  it('goes back to where the reader left each entry, whatever the browser restored, never read while its page is not shown', async () => {
+    const scrollTo = vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
+    const leave = (top: number): void => {
+      vi.stubGlobal('scrollY', top);
+    };
+    const wentTo = (): unknown[] => scrollTo.mock.calls.splice(0).map(([options]) => options);
+    const router = await start();
+    onTestFinished(() => void vi.unstubAllGlobals());
+    leave(60);
+    await router.navigate('/users/1');
+    leave(3000);
+    await router.navigate('/users/2');
+    expect(wentTo()).toEqual([]);
+
+    leave(500);
+    await navigation.traverse(1).finished;
+    expect(wentTo()).toEqual([{ left: 0, top: 3000, behavior: 'instant' }]);
+
+    leave(700);
+    await navigation.reload().finished;
+    expect(wentTo()).toEqual([{ left: 0, top: 700, behavior: 'instant' }]);
+
+    // the address bar shows the first entry, the page still the one of the second
+    navigation.traverse(0).finished!.catch(() => undefined);
+    leave(900);
+    await navigation.traverse(2).finished;
+    leave(500);
+    await navigation.traverse(0).finished;
+    expect(wentTo()).toEqual([{ left: 0, top: 500, behavior: 'instant' }, { left: 0, top: 60, behavior: 'instant' }]);
+  });
+
+  it('leaves to the browser the scroll of an entry shown again from its cache, which WebKit tells as a move to the entry shown', async () => {
+    const scrollTo = vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
+    const router = await start();
+    await router.navigate('/users/1');
+    await navigation.traverse(0).finished;
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+
+    navigation.scrolls.length = 0;
+    await navigation.traverse(0).finished;
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/`]);
+  });
+
+  it('leaves the scroll of an entry of another document to the browser', async () => {
+    const scrollTo = vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
+    await start();
+    navigation.history.push({ url: `${ORIGIN}/users/1`, key: 'other', state: undefined });
+    await navigation.traverse(1).finished;
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
   it('shows and scrolls a move in the history in the next task, once the browser made it, unless superseded meanwhile', async () => {
+    const scrollTo = vi.spyOn(globalThis, 'scrollTo').mockImplementation(() => undefined);
     const router = await start();
     await router.navigate('/users/1');
     await router.navigate('/users/2');
@@ -345,15 +401,16 @@ describe('Router scroll and announcements', () => {
     };
     await move(1);
     expect(router.path()).toBe('/users/2');
-    expect(navigation.scrolls).toEqual([]);
+    expect(scrollTo).not.toHaveBeenCalled();
     await flush();
     expect(router.path()).toBe('/users/1');
-    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`]);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
     await move(0);
     await router.navigate('/users/3');
     await flush();
     expect(router.path()).toBe('/users/3');
-    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/1`, `${ORIGIN}/users/3`]);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(navigation.scrolls).toEqual([`${ORIGIN}/users/3`]);
   });
 
   it('scrolls the navigation issued again once guarded, never one showing nothing new', async () => {
