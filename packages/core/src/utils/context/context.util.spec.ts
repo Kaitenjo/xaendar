@@ -615,7 +615,7 @@ describe('moveTo', () => {
 });
 
 describe('clear', () => {
-  it('removes each node from the node it is inserted into, from the last to the first, before running the cleanups and clearing the children, then empties its slots', () => {
+  it('removes each node from the node it is inserted into, from the last to the first, before running the cleanups and clearing the children, then empties its slots, its variables kept', () => {
     const scope = _scope(null, layoutOf(['row'], 2, 1));
     scope[HEADER] = 'a';
     const parent = document.createElement('div');
@@ -636,7 +636,7 @@ describe('clear', () => {
 
     expect(removed).toEqual([b, a]);
     expect(seen).toEqual(['cleanup 0', 'child 0']);
-    expect(scope.slice(HEADER)).toEqual([null, null, null, null, null, null]);
+    expect(scope.slice(HEADER)).toEqual(['a', null, null, null, null, null]);
     expect(scope[PARENT_NODE]).toBeNull();
   });
 

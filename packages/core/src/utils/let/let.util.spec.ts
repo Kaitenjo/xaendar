@@ -172,7 +172,7 @@ describe('_let', () => {
     clear(context);
   });
 
-  it('keeps its effect in the slot the layout of a compiled scope reserves, disposed when the scope is cleared', async () => {
+  it('keeps its effect in the slot the layout of a compiled scope reserves, disposed when the scope is cleared, which keeps the value', async () => {
     const price = signal(1);
     const binding: LetBinding = { variable: HEADER, id: 0, value: () => price(), update: _runLet, effect: 0 };
     const context = _scope(null, { size: HEADER + 2, nodes: HEADER + 1, bindings: HEADER + 1, sites: [binding], variables: ['total'] });
@@ -185,6 +185,6 @@ describe('_let', () => {
     await flush();
 
     // A live effect would have written the new value
-    expect(context[HEADER]).toBeNull();
+    expect(context[HEADER]).toBe(1);
   });
 });

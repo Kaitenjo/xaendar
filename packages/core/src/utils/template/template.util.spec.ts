@@ -994,6 +994,33 @@ describe('_renderTemplateRef', () => {
       expect(suspended.deref()).toBeUndefined();
       expect(owner[HEADER]).toBe('a');
     });
+
+    it('keeps what it shows when the scope declaring the template is cleared while the component rendering it leaves, which may render the template again', async () => {
+      const { owner, tick, runs, bound } = declare();
+      const { holder, parent } = renderIn(bound);
+      clear(owner);
+      runs.length = 0;
+      tick.set(1);
+      await flush();
+      expect(runs).toEqual([]);
+      expect(parent.textContent).toBe('a');
+
+      expect(renderIn(bound).parent.textContent).toBe('a');
+      clear(holder);
+      expect(parent.textContent).toBe('');
+    });
+
+    it('is not suspended when the scope declaring the template is cleared with the component rendering it, out of the document already', () => {
+      const { owner, bound } = declare();
+      const { holder, parent } = renderIn(bound);
+      const suspend = vi.fn();
+      const instance = childrenOf(holder)[0];
+      addCleanup(instance, { dispose: vi.fn(), suspend });
+      parent.remove();
+      clear(owner);
+      expect(suspend).not.toHaveBeenCalled();
+      clear(holder);
+    });
   });
 
   it('refreshes once an instance rendered inside the scope declaring the template, which holds it in its containers', () => {

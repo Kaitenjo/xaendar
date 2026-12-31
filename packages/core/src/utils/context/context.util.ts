@@ -853,8 +853,8 @@ export function moveTo(scope: _Context, target: _Context): void {
 
 /**
  * Clears a scope: removes its nodes from the DOM, runs its cleanups, then clears the scopes it holds, and empties its
- * slots, so that a scope the runtime reuses, as the one of an element structural directives are applied to, is ready for
- * the next render.
+ * slots, the ones of its variables apart, so that a scope the runtime reuses, as the one of an element structural
+ * directives are applied to, is ready for the next render.
  *
  * The nodes are removed first, from the last to the first, only from the node they were inserted into and only if they
  * are still there: a node moved elsewhere, or never inserted, is left where it is. A scope told not to remove them leaves
@@ -871,7 +871,8 @@ export function moveTo(scope: _Context, target: _Context): void {
  * A block replacing what it shows (a branch of an `@if` or of a `@switch`, the rows of a `@for` gone) passes the scope
  * holding it: the nodes at the top of the scope registered with `onLeave` stay in the DOM, leaving (see
  * {@link LeavingHooks}), while everything else is disposed at once. Only the nodes at the top wait: the scopes inside
- * this one, and the nodes inside the ones waiting, leave with them.
+ * this one, and the nodes inside the ones waiting, leave with them. A component among them stays alive until it leaves,
+ * and what it renders of the templates of the scope keeps what it shows (see {@link suspendHeld}).
  *
  * @param scope - The scope.
  * @param detach - Whether the nodes are removed from the DOM. Defaults to `true`.
@@ -919,9 +920,14 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
     }
   }
 
+  if (heldCount !== 0) {
+    suspendHeld(scope);
+  }
+
   scope[PARENT_NODE] = null;
   scope[CLEANUP] = null;
-  scope.fill(null, HEADER);
+  // Its variables stay: a component leaving may still render a template the scope, or one inside it, declares
+  scope.fill(null, scope[LAYOUT].nodes);
   // A scope adopting nodes, cleared while the hydration runs, is not kept by the map of the strategies
   setStrategy(scope, CREATE_NODES);
   // Its nodes gone, it is marked again by the next handler registered in it: a mark left takes room in the set for good
@@ -1480,6 +1486,29 @@ function refreshHeld(scope: _Context): void {
   const instances = held.instances.slice();
   for (let i = 0; i < instances.length; i++) {
     refreshChild(instances[i]);
+  }
+}
+
+/**
+ * Suspends the instances of the templates a scope being cleared declares that are still in the document, in a component
+ * leaving the DOM with `onLeave` (or in one other code moved out of the block): they keep what they show, as the rest of
+ * the content of the scope does, instead of following signals that may no longer hold what it was rendered for.
+ *
+ * @param scope - The scope being cleared.
+ */
+function suspendHeld(scope: _Context): void {
+  const held = heldInstances.get(scope);
+  if (!held) {
+    return;
+  }
+
+  // A copy: each instance suspended leaves the list
+  const instances = held.instances.slice();
+  for (let i = 0; i < instances.length; i++) {
+    // Out of the document, the component rendering it is being destroyed, and the instance with it
+    if (instances[i][PARENT_NODE]?.isConnected !== false) {
+      suspendScope(instances[i]);
+    }
   }
 }
 

@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "Removing a row of a `@for`, or the content of an `@if`, that leaves with an animation no longer throws a `TypeError` at each change meanwhile when it gives a `<template>` to a component: what the component renders of it keeps what it shows until it has left.",
+  "it": "Togliere una riga di un `@for`, o il contenuto di un `@if`, che esce con un'animazione non lancia più un `TypeError` a ogni cambiamento durante l'uscita quando passa un `<template>` a un componente: ciò che il componente ne renderizza continua a mostrare quello che mostrava finché non è uscito."
+}
