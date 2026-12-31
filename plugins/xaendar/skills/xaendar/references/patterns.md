@@ -113,7 +113,7 @@ The same with `@switch`, when each state needs its own markup:
 - To take part in a native `<form>` too (`FormData`, `required` blocking the submission, `reset()`, `<fieldset disabled>`), the component declares `FormAssociatedDirective` (`@xaendar/forms`) in its `hostDirectives`, keeps it in a field named `control` (not `form`, the native property holding the `<form>`) and calls `control.setValue(this.value)` (and `control.setValidators([...])` for its own constraints) in `onInit`; it dispatches `input` and `change` when the user changes its value. The code using any field, native or such a component, applies `@@formField(validators="{[...]}")` for Angular's states and errors, read with `@Query.ref('name', { read: FormFieldDirective })` (api/forms.md).
 - Read each field with `(input)` (text) or `(change)` (select, checkbox) calling a method: `this.name.set((event.target as HTMLInputElement).value)`, or pass a ref property: `(input)="setName(field.value)"`.
 - Validate with a `computed` over the field signals; show the errors after the first submit attempt.
-- `<form novalidate (submit)="submit($event)">`, and `event.preventDefault()` in the method.
+- `<form novalidate (submit)="submit($event)">`, and `event.preventDefault()` in the method: without `novalidate` no `submit` comes while a field is invalid. When the fields have constraints or `@@formField`, the method calls `checkValidity()` of the form before sending.
 - `value` and `checked` bindings are only the initial state. To write a field from the state (reset, formatting), use a directive writing the property:
 
 ```ts
