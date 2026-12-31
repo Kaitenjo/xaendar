@@ -19,7 +19,7 @@ export type { Effect as _Effect } from './types/effect.type';
 export type { _ReactivityHost } from './types/reactivity-host.type';
 export type { _ResourceEntry, _ServerResource } from './types/server-resource.type';
 export { DEVTOOLS as _DEVTOOLS } from './utils/devtools-hook/devtools-hook.util';
-export { queueUpdate as _queueUpdate } from './utils/effect-queue/effect-queue.util';
+export { nextEffectOrder as _nextEffectOrder, queueUpdate as _queueUpdate } from './utils/effect-queue/effect-queue.util';
 export { setReactivityHost as _setReactivityHost } from './utils/reactivity-host/reactivity-host.util';
 export { resourceRunsEnded as _resourceRunsEnded, testResources as _testResources } from './utils/resource-testing/resource-testing.util';
 export { stateOptions as _stateOptions } from './utils/state-options/state-options.util';

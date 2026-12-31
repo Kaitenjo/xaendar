@@ -1657,7 +1657,8 @@ function rerunBinding(binding: Binding): void {
  * Runs again a binding a scope keeps in its slots (see `BindingSite`), with its target and the current values of the
  * variables, as {@link rerunBinding} does: its previous effect, if any, is disposed. A binding not bound yet, whose
  * effect slot is still empty, is passed over: its first run reads the current values. So is one whose scope, or branch,
- * was cleared by a binding before it.
+ * was cleared by a binding before it, and the default value of a parameter given a value, whose number is negative (see
+ * `_parameter`).
  *
  * @param scope - The scope.
  * @param site - The binding.
@@ -1666,7 +1667,7 @@ function rerunBinding(binding: Binding): void {
 function rerunSite(scope: _Context, site: BindingSite, base: number): void {
   const slot = base + site.effect!;
   const previous = scope[slot] as Effect | number | undefined;
-  if (previous === undefined) {
+  if (previous === undefined || typeof previous === 'number' && previous < 0) {
     return;
   }
 

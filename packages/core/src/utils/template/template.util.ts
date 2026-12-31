@@ -1,5 +1,5 @@
 import type { _Effect as Effect } from '@xaendar/reactivity';
-import { untracked } from '@xaendar/reactivity';
+import { _nextEffectOrder as nextEffectOrder, _runBinding, untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, BRANCH, COMPONENT, CONTENT, HEADER, LAYOUT, MAX_BLOCK_RENDERS, PARENT, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
 import type { _BoundTemplate } from '../../types/bound-template.type';
@@ -33,6 +33,9 @@ const boundTemplates = new WeakMap<_Context, _BoundTemplate | _BoundTemplate[]>(
  * when a signal or another parameter it reads changes. A later argument giving a value stops it, one giving `undefined`
  * computes it again (see `updateInstance`).
  *
+ * The binding of a default value not computed takes its creation number all the same, kept negative in the slot of its
+ * effect: started later, it runs before the content, which was rendered after it, as if it had run from the start.
+ *
  * @param context - The context of the instance.
  * @param params - The values of the arguments the `@render` passes, in the order of the parameters.
  * @param binding - The binding of the default value: the expression computing it, reading the parameters before it in
@@ -44,6 +47,7 @@ export function _parameter(context: _Context, params: readonly unknown[], bindin
   const value = params[slot - HEADER];
   if (value !== undefined) {
     context[slot] = value;
+    context[context[LAYOUT].bindings! + binding.effect!] = -nextEffectOrder();
     return;
   }
 
@@ -394,8 +398,9 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
  * stops the binding of the default value, if it runs, so that a signal or a parameter it reads no longer writes the
  * parameter; `undefined` starts it, unless it runs already, keeping the parameter up to date.
  *
- * N.B. The slot of the effect of the binding tells whether it runs: `undefined` when it is not bound (see `_bindSite`),
- * which a refresh passes over, as the first render leaves it for an argument given. Do not keep it otherwise.
+ * N.B. The slot of the effect of the binding tells whether it runs: its creation number is negative while it does not
+ * (see {@link _parameter}), which a refresh passes over. Starting again it keeps the number: with a new one it would run
+ * after the content, which would run once with the parameter of before.
  *
  * @param instance - The context of the instance.
  * @param site - The binding of the default value.
@@ -406,16 +411,22 @@ function updateInstance(instance: _Context, parameters: readonly number[], value
  */
 function writeParameter(instance: _Context, site: LetBinding, slot: number, value: unknown): boolean {
   const effect = instance[slot] as Effect | number | undefined;
+  const order = typeof effect === 'object' ? effect.order : effect;
+  if (order === undefined) {
+    // Cleared by the default value of a parameter before it, as one destroying the component
+    return false;
+  }
+
   if (value !== undefined) {
-    if (effect !== undefined) {
+    if (order > 0) {
       disposeReporting(effect);
-      instance[slot] = undefined;
+      instance[slot] = -order;
     }
 
     return update(instance, site.variable, value);
   }
 
-  if (effect !== undefined) {
+  if (order > 0) {
     return false;
   }
 
@@ -423,7 +434,13 @@ function writeParameter(instance: _Context, site: LetBinding, slot: number, valu
   // The first run initializes the parameter, which tells no change: the refresh of the instance tells it
   _declare(instance, site.variable, 'let');
   try {
-    _let(instance, site);
+    const started = _runBinding(site.update!, instance, undefined, site, -order);
+    if (instance[slot] === undefined) {
+      disposeReporting(started);
+      return false;
+    }
+
+    instance[slot] = started;
   } catch (error) {
     instance[site.variable] = previous;
     throw error;

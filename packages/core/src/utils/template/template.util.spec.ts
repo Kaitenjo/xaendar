@@ -137,9 +137,9 @@ function createDefaultedTemplate(value: (scope: _Context) => string) {
 
 describe('_parameter', () => {
   it('writes the value of the argument when the @render passes it, null included, in the slot of the parameter', () => {
-    const context = _scope(null, layoutOf('first', 'second'));
-    _parameter(context, ['a', null], { variable: HEADER, id: 0, value: () => 'default' });
-    _parameter(context, ['a', null], { variable: HEADER + 1, id: 1, value: () => 'default' });
+    const context = _scope(null, { size: HEADER + 4, nodes: HEADER + 2, bindings: HEADER + 2, variables: ['first', 'second'] });
+    _parameter(context, ['a', null], { variable: HEADER, id: 0, value: () => 'default', effect: 0 });
+    _parameter(context, ['a', null], { variable: HEADER + 1, id: 1, value: () => 'default', effect: 1 });
 
     expect(context[HEADER]).toBe('a');
     expect(context[HEADER + 1]).toBeNull();
@@ -537,6 +537,32 @@ describe('_renderTemplate of a template with a default value', () => {
     label.set(undefined);
     await flush();
     expect(parent.textContent).toBe('default. 1');
+  });
+
+  it('stops at a default value destroying the component, following no signal it read and computing no other one', async () => {
+    const label = signal<string | undefined>('a');
+    const suffix = signal('!');
+    const rendering = _scope(null, HOLDER);
+    const destroying = vi.fn(() => {
+      clear(rendering, false);
+      return suffix();
+    });
+    const next = vi.fn(() => 'next');
+    const sites: LetBinding[] = [destroying, next].map((value, i) => ({ value, variable: HEADER + i, id: i, update: _runLet, effect: i }));
+    const template: _Template = { parameters: [0, 1], render: (_parentNode, parentContext, _referenceNode, params) => {
+      const context = _scope(parentContext, { size: HEADER + 4, nodes: HEADER + 2, bindings: HEADER + 2, sites, variables: ['label', 'count'] });
+      sites.forEach(site => _parameter(context, params, site));
+      return context;
+    } };
+    _renderTemplate(document.createElement('div'), rendering, null, { template, args: () => [label(), label()] });
+
+    label.set(undefined);
+    await flush();
+    suffix.set('?');
+    await flush();
+
+    expect(destroying).toHaveBeenCalledOnce();
+    expect(next).not.toHaveBeenCalled();
   });
 
   it('takes the value of the argument when the unwatched callback of a signal its default value read throws, reporting the error', async () => {

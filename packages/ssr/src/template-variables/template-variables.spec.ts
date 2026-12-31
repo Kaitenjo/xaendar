@@ -387,6 +387,35 @@ describe('the variables of a template', () => {
     expect(texts(root, 'b')).toEqual(['a*.']);
   });
 
+  it.each([[1], [undefined]])('computes a default value before the content reading the same signal, first rendered with %s', async first => {
+    class Sizes extends CustomElement {
+      public size = signal<number | undefined>(first);
+      public list = signal<number[] | null>([1]);
+      public runs = new Array<string>();
+      public initial(): number | undefined {
+        this.runs.push('default');
+        return this.list()?.length;
+      }
+      public describe(size: number | undefined): string {
+        this.runs.push(`content ${size} ${JSON.stringify(this.list())}`);
+        return size === undefined ? 'none' : `${this.list()![size - 1]}`;
+      }
+    }
+    const { element, root } = await mount('<template t(size: number | undefined = initial())><b>{ describe(size) }</b></template>@render t(size())', Sizes, ['size', 'list']);
+
+    for (const size of [undefined, 1, undefined]) {
+      element.size.set(size);
+      await flush();
+    }
+
+    element.runs.length = 0;
+    element.list.set(null);
+    await flush();
+
+    expect(texts(root, 'b')).toEqual(['none']);
+    expect(element.runs).toEqual(['default', 'content undefined null']);
+  });
+
   it('removes the instance of a template whose render throws halfway, which stops following the signals it read, and renders the next template given', async () => {
     const errors = new Array<unknown>();
     const queue = globalThis.queueMicrotask;
