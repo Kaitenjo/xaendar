@@ -32,12 +32,12 @@ import { SERVER_RESOLVE_OPTIONS, toStatements } from '../../utils/server-code/se
  * directive allows it (`div0$render`, named by the constant `div0$structural` with the structural directives), and its
  * content by a function of its own, named like the one of the client.
  *
- * The events are left out: the server writes HTML, the client listens to them. The custom directives of a native
- * element, its own and the ones of its conditional bindings, are applied by `_ssrStartTag` without their events: their
- * `onInit` runs, their effects do not. The ones of a component are left out, the client applies them. The names of the
- * events are registered for the event contract of the page, and an element listening to `submit` is marked
- * by an attribute, the one thing the contract has to know of an element: it must prevent the submission before the
- * runtime is there.
+ * The events are left out: the server writes HTML, the client listens to them. The custom directives of an
+ * element, its own and the ones of its conditional bindings, are applied by the runtime without their events: their
+ * `onInit` runs, their effects do not. The ones of a component rendering only in the browser are left out, the client
+ * applies them. The names of the events are registered for the event contract of the page, and an element listening to
+ * `submit` is marked by an attribute, the one thing the contract has to know of an element: it must prevent the
+ * submission before the runtime is there.
  * An element ref is `undefined` on the server, initialized when the render reaches the element, as on the client.
  * The content of a standard `<template>` element is written as the HTML the compiler serialized (`ElementNode.content`),
  * the one the client assigns to its `innerHTML`.
@@ -123,10 +123,11 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
   const isComponent = isCustomElement && !generatorContext.isForeignElement(selector);
   // An autonomous custom element of another library may render its content on the server (see `_ssrForeignElement`)
   const isForeign = isCustomElement && !isComponent && !node.is;
-  // Only a native element applies its custom directives on the server
-  const withDirectives = !isComponent;
+  const clientComponent = isComponent ? generatorContext.getClientComponent(selector) : undefined;
+  // The directives of a component rendering only in the browser find it there alone
+  const withDirectives = !clientComponent;
   orderDirectives(node);
-  const conditionalBindings = mapConditionalBindingDescriptors(node.conditionalBindings, owner, branch => isEmptyBranch(branch, withDirectives), (branch, condition) => mapBranch(branch, condition, isComponent ? selector : undefined, owner));
+  const conditionalBindings = mapConditionalBindingDescriptors(node.conditionalBindings, owner, branch => isEmptyBranch(branch, withDirectives), (branch, condition) => mapBranch(branch, condition, isComponent ? selector : undefined, withDirectives, owner));
   const directives = withDirectives ? mapDirectives(node.directives, owner) : undefined;
   const pieces = new Array<ServerCodePiece>();
   if (ref) {
@@ -170,8 +171,8 @@ function writeElement(node: ElementNode, id: string, generatorContext: Generator
     if (isForeign && children.length) {
       members.push('children: true');
     }
-    const clientComponent = isComponent ? generatorContext.getClientComponent(selector) : undefined;
-    if (!clientComponent && directives?.length) {
+
+    if (directives?.length) {
       appendList(members, 'directives', directives);
     }
 
@@ -535,12 +536,12 @@ function mapCondition(conditionalBinding: ConditionalBindingNode, index: number,
  * @param branch - The branch node.
  * @param condition - The member declaring the condition of the branch, if any.
  * @param component - The tag name of the element when it is a component, whose inputs the attributes may bind,
- *   `undefined` for a native element, which applies its custom directives on the server.
+ *   `undefined` for a native element.
+ * @param withDirectives - Whether the element applies its custom directives on the server.
  * @param owner - The element, which the functions of the expressions are named after.
  * @returns The code of the descriptor.
  */
-function mapBranch(branch: ConditionalBindingBranchNode, condition: string | undefined, component: string | undefined, owner: DescriptorOwner): string {
-  const withDirectives = !component;
+function mapBranch(branch: ConditionalBindingBranchNode, condition: string | undefined, component: string | undefined, withDirectives: boolean, owner: DescriptorOwner): string {
   const attributes = mapBindings(branch, owner, component);
   appendSubmitMark(attributes, branch);
   const members = condition ? [condition] : new Array<string>();
@@ -549,7 +550,7 @@ function mapBranch(branch: ConditionalBindingBranchNode, condition: string | und
     appendList(members, 'directives', mapDirectives(branch.directives, owner));
   }
 
-  appendList(members, 'conditionalBindings', mapConditionalBindingDescriptors(branch.conditionalBindings, owner, nested => isEmptyBranch(nested, withDirectives), (nested, nestedCondition) => mapBranch(nested, nestedCondition, component, owner)));
+  appendList(members, 'conditionalBindings', mapConditionalBindingDescriptors(branch.conditionalBindings, owner, nested => isEmptyBranch(nested, withDirectives), (nested, nestedCondition) => mapBranch(nested, nestedCondition, component, withDirectives, owner)));
   return toObjectLiteral(members);
 }
 

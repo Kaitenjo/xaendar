@@ -3099,3 +3099,187 @@ describe('customized built-in elements', () => {
     expect([cardElement.user(), panelElement.user(), loads]).toEqual(['Ada', 'Bob', ['server', 'client panel']]);
   });
 });
+
+describe('directives of a component', () => {
+  /**
+   * Declares the `@HostAttribute` of a class, by name, each one giving its value.
+   */
+  const hostAttributes = (attributes: Record<string, (owner: any) => unknown>): DecoratorMetadataObject => {
+    const metadata: DecoratorMetadataObject = {};
+    for (const [name, get] of Object.entries(attributes)) {
+      (core.HostAttribute(name) as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name, static: false, metadata, access: { get } });
+    }
+
+    return metadata;
+  };
+
+  it('writes on the server what the host directives of a component and the ones its template applies write on its tag, merged as in the browser, and adopts it without writing it again', async () => {
+    const started = new Array<string>();
+    // What `@WebComponent` does for a component declaring host directives, whose metadata are written by hand here
+    const install = Object.getOwnPropertySymbols(CustomDirective).find(key => key.description === 'InstallHostDirectives')!;
+    (CustomDirective as unknown as Record<symbol, () => void>)[install]();
+
+    /**
+     * A host directive naming the role its component gives it.
+     */
+    class Role extends CustomDirective {
+      public role = 'none';
+
+      public onInit(): void {
+        started.push('host directive');
+        this.role = 'note';
+      }
+    }
+    Object.defineProperty(Role, Symbol.for('Symbol.metadata'), { value: hostAttributes({ role: owner => owner.role, class: () => 'host', title: () => 'host directive', 'style.color': () => 'red' }) });
+
+    /**
+     * A tile with a host directive, writing attributes of its own.
+     */
+    class Tile extends CustomElement {
+      public onInit(): void {
+        started.push('component');
+      }
+    }
+    const metadata = hostAttributes({ id: () => 'tile', title: () => 'component', 'style.color': () => 'blue', 'style.gap': () => '1px' });
+    Object.defineProperty(Tile, Symbol.for('Symbol.metadata'), { value: Object.assign(metadata, { hostDirectives: [{ directive: Role }] }) });
+
+    /**
+     * A directive of the template, applied always.
+     */
+    class Tint extends CustomDirective {
+      public onInit(): void {
+        started.push('directive');
+        this.element.setAttribute('data-tint', '');
+      }
+    }
+    Object.defineProperty(Tint, Symbol.for('Symbol.metadata'), { value: hostAttributes({ class: () => 'tint', title: () => 'directive', 'style.color': () => 'green' }) });
+    _defineDirective('tileTint', Tint);
+
+    /**
+     * A directive of the template, applied by a conditional binding.
+     */
+    class Mark extends CustomDirective { }
+    Object.defineProperty(Mark, Symbol.for('Symbol.metadata'), { value: hostAttributes({ class: () => 'mark', 'style.color': () => 'black' }) });
+    _defineDirective('tileMark', Mark);
+
+    /**
+     * A page applying directives to a tile.
+     */
+    class Page extends CustomElement {
+      public on = signal(true);
+    }
+
+    const tile = await register('tile', Tile, () => '<p>tile</p>');
+    const page = await register('page', Page, child => `<${child('tile')} class="own" @@tileTint @if (on()) { @@tileMark }>text</${child('tile')}>`, ['on']);
+    const html = await renderToString(page.Server);
+
+    expect(started).toEqual(['host directive', 'component', 'directive']);
+    const written = /<server-tile-\d+ ([^>]*)>/.exec(html)![1];
+    expect(written).toContain('class="own host tint mark"');
+    expect(written).toContain('id="tile"');
+    expect(written).toContain('title="directive"');
+    expect(written).toContain('role="note"');
+    expect(written).toContain('data-tint=""');
+    expect(html).toContain('gap: 1px;');
+    expect(html).toContain('color: black;');
+
+    const host = load(html);
+    const element = host.shadowRoot!.querySelector<HTMLElement>(tag('client', 'tile'))!;
+    const report = observeHydration(element);
+    tile.define();
+    page.define();
+    await flush();
+
+    expect(report().mismatches).toEqual([]);
+    expect(console.warn).not.toHaveBeenCalled();
+    expect(element.className).toBe('own host tint mark');
+    expect(element.style.getPropertyValue('color')).toBe('black');
+    expect(element.style.getPropertyValue('gap')).toBe('1px');
+
+    (host as Page).on.set(false);
+    await flush();
+    expect(element.className).toBe('own host tint');
+    expect(element.style.getPropertyValue('color')).toBe('green');
+  });
+
+  it('writes the content a directive assigns to a component into its light DOM, after its shadow root, and adopts the component', async () => {
+    const assigned = new Array<string>();
+
+    /**
+     * A directive filling its element: in `onInit` on the server, in an effect in the browser.
+     */
+    class TileFill extends CustomDirective {
+      public onInit(): void {
+        if (onServer) {
+          this.element.innerHTML = '<b>bold</b>';
+        }
+
+        this.effect(() => {
+          assigned.push(this.element.innerHTML);
+          this.element.innerHTML = '<b>bold</b>';
+        });
+      }
+    }
+    _defineDirective('tileFill', TileFill);
+
+    /**
+     * A frame around its content.
+     */
+    class Frame extends CustomElement { }
+
+    /**
+     * A page filling a frame.
+     */
+    class Page extends CustomElement { }
+
+    const frame = await register('frame', Frame, () => '<slot></slot>');
+    const page = await register('page', Page, child => `<${child('frame')} @@tileFill></${child('frame')}><i>after</i>`);
+    const html = await renderToString(page.Server);
+    expect(html).toMatch(/<slot><\/slot><\/template><b>bold<\/b><\/server-frame-\d+><i>after<\/i>/);
+
+    const host = load(html);
+    const element = host.shadowRoot!.querySelector<HTMLElement>(tag('client', 'frame'))!;
+    onServer = false;
+    frame.define();
+    page.define();
+    await flush();
+
+    expect(console.warn).not.toHaveBeenCalled();
+    expect(host.shadowRoot!.querySelector(tag('client', 'frame'))).toBe(element);
+    expect(assigned).toEqual(['<b>bold</b>']);
+    expect(element.innerHTML).toBe('<b>bold</b>');
+  });
+
+  it('applies the directives of a component waiting for its resources once it is written, with what its onInit assigned to its content', async () => {
+    /**
+     * A directive titling its element.
+     */
+    class LaterTitle extends CustomDirective<HTMLElement> {
+      public onInit(): void {
+        this.element.title = 'later';
+      }
+    }
+    _defineDirective('laterTitle', LaterTitle);
+
+    /**
+     * A component loading its data, writing its own light DOM.
+     */
+    class Loading extends CustomElement {
+      public readonly user = resource(() => 1, () => Promise.resolve('Ada'), { owner: this, key: 'later-title' });
+
+      public onInit(): void {
+        this.textContent = '<own>';
+      }
+    }
+
+    /**
+     * A page titling the component.
+     */
+    class Page extends CustomElement { }
+
+    await register('loading', Loading, () => '<p>{ user() }</p>', ['user']);
+    const page = await register('page', Page, child => `<${child('loading')} @@laterTitle></${child('loading')}>`);
+
+    expect(await renderToString(page.Server)).toMatch(/<server-loading-\d+ title="later"><template shadowrootmode="open"><p><!---->Ada<\/p><\/template>&lt;own&gt;<\/server-loading-\d+>/);
+  });
+});

@@ -13,7 +13,7 @@ export type ServerBindings = {
    */
   readonly attributes?: readonly ServerAttribute[];
   /**
-   * The custom directives applied, if any: only the ones of an element other than a component run.
+   * The custom directives applied, if any.
    */
   readonly directives?: readonly ServerDirective[];
   /**

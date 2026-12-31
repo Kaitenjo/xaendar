@@ -291,6 +291,19 @@ describe('the parent of an element', () => {
 
     expect(parents).toEqual([runtime.parent, null]);
   });
+
+  it('is not given to the directives of a component the server does not render, without its class or its server render, which find it in the browser alone', () => {
+    customElements.define('ssr-browser-only', class extends CustomElement { });
+    const config = (tagName: string) => ({ tagName, directives: [{ selector: 'parentProbe' }] }) as unknown as ServerElementConfig;
+    parents.length = 0;
+    const out: ServerOutput = [];
+
+    _ssrComponent(out, context, config('ssr-browser-only'));
+    _ssrComponent(out, context, config('ssr-never-defined'));
+
+    expect(parents).toEqual([]);
+    expect(out).toEqual(['<ssr-browser-only>', '<ssr-never-defined>']);
+  });
 });
 
 describe('the parent of a component', () => {

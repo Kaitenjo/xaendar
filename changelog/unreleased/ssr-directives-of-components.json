@@ -1,0 +1,9 @@
+{
+  "type": "breaking",
+  "packages": [
+    "ssr",
+    "ssr-compiler"
+  ],
+  "en": "On a page rendered on the server, the attributes, the classes and the styles the directives of a component (its host directives and the ones a template applies to it) write on its tag, with `@HostAttribute` or in `onInit`, are in the HTML: they came only with the hydration, so the component showed without them until then. Their `onInit` now runs on the server too, as on a native element: keep what needs the browser in an effect or in `afterRender`. The content a component assigns to its own `innerHTML` or `textContent` is written too.",
+  "it": "In una pagina renderizzata sul server gli attributi, le classi e gli stili che le direttive di un componente (le sue host directive e quelle che un template gli applica) scrivono sul suo tag, con `@HostAttribute` o in `onInit`, sono nell'HTML: arrivavano solo con l'idratazione, e fino ad allora il componente si vedeva senza. Il loro `onInit` ora viene eseguito anche sul server, come su un elemento nativo: tieni ciò che ha bisogno del browser in un effect o in `afterRender`. Viene scritto anche il contenuto che un componente assegna al proprio `innerHTML` o `textContent`."
+}

@@ -388,11 +388,25 @@ describe('generateServerElement', () => {
     ].join('\n')]);
   });
 
-  it('leaves out the custom directives of a component, its own and the ones of its conditional bindings', () => {
-    const { code, constants, functions } = generate('<user-card @@tip @if (on()) { @@mark }></user-card>');
+  it('describes the custom directives of a component, its own and the ones of its conditional bindings', () => {
+    const { code, constants } = generate('<user-card @@tip @if (on()) { @@mark }></user-card>');
 
     expect(code).toEqual(['_ssrComponent(out, context, user_card0$element);', 'out.push(\'</user-card>\');']);
-    expect(constants).toEqual(['const user_card0$element = { tagName: \'user-card\' };']);
+    expect(constants).toEqual([[
+      'const user_card0$element = {',
+      '  tagName: \'user-card\',',
+      '  conditionalBindings: [{ branches: [{ condition: user_card0$if, directives: [{ selector: \'mark\', order: 1 }] }] }],',
+      '  directives: [{ selector: \'tip\' }]',
+      '};'
+    ].join('\n')]);
+  });
+
+  it('leaves out the custom directives of a component rendering only in the browser, its own and the ones of its conditional bindings', () => {
+    const context = new GeneratorContext(cache);
+    vi.spyOn(context, 'getClientComponent').mockReturnValue({ type: 'component', selector: 'user-card', clientOnly: {}, properties: new Map() } as unknown as ReturnType<GeneratorContext['getClientComponent']>);
+    const { constants, functions } = generate('<user-card @@tip @if (on()) { @@mark }></user-card>', context);
+
+    expect(constants[0]).toBe('const user_card0$element = { tagName: \'user-card\' };');
     expect(functions).toEqual([]);
   });
 

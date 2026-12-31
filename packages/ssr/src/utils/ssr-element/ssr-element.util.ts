@@ -1,4 +1,4 @@
-import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _SUBMIT_ATTRIBUTE, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, CustomDirective, type _Context, type CustomElement, type ElementScope, type WebComponentOptions } from '@xaendar/core';
+import { _applyHostAttributes, _CLIENT_ATTRIBUTE, _COMPONENT, _createStylingState, _DIRECTIVE_ORDER, _elementScope, _getComponentRuntime, _HYDRATE_ATTRIBUTE, _mergeAttributes, _resolveDirective, _resolveHostDirectives, _SCOPE_ATTRIBUTE, _selectBranch, _SERVER_INPUTS_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SET_DIRECTIVE_ELEMENT, _setContentTemplates, _setExposedInput, _setExpressionExposedInput, _setExpressionInput, _setInput, _stringifyState, _SUBMIT_ATTRIBUTE, CustomDirective, CustomElement, type _Context, type ElementScope, type WebComponentOptions } from '@xaendar/core';
 import { escapeAttribute, isVoidElement } from '@xaendar/internals';
 import type { Constructor, Dictionary, Function } from '@xaendar/types';
 import { ServerElement } from '../../dom/server-element/server-element';
@@ -14,13 +14,13 @@ import type { ServerOutput } from '../../types/server-output.type';
 import type { ServerRenderDefinition } from '../../types/server-render-definition.type';
 import type { ServerRuntime } from '../../types/server-runtime.type';
 import type { ServerStyles } from '../../types/server-styles.type';
+import { renderLater } from '../abandon-output/abandon-output.util';
 import { writeNonceAttribute } from '../escape/escape.util';
 import { startInjector } from '../injector-start/injector-start.util';
 import { _getServerRender } from '../server-render-registry/server-render-registry.util';
-import { renderLater } from '../abandon-output/abandon-output.util';
 import { _endResourceWaits, _renderInTree, _runOnServer, _startResources } from '../server-runtime/server-runtime.util';
-import { _renderInTry } from '../ssr-try/ssr-try.util';
 import { addStyleRule, toStyleAttribute, writeShadowStyles } from '../server-styles/server-styles.util';
+import { _renderInTry } from '../ssr-try/ssr-try.util';
 
 /**
  * The key of the method of a foreign custom element giving the class of the custom element it renders on the server (see
@@ -52,7 +52,7 @@ export const SERVER_CONTENT = Symbol.for('xaendar.serverContent');
  * @throws When no custom directive is registered for the selector of a directive.
  */
 export function _ssrStartTag(out: ServerOutput, context: _Context, config: ServerElementConfig): void {
-  writeElement(out, context, config, undefined, undefined);
+  writeElement(out, context, config, undefined, undefined, true);
 }
 
 /**
@@ -66,13 +66,14 @@ export function _ssrStartTag(out: ServerOutput, context: _Context, config: Serve
  * @param scope - The scope the custom element is created in by the browser, `undefined` for the global registry.
  * @param inputs - Collects the inputs bound to an island, written into `data-xd-inputs`; `undefined` for any other
  *   element.
+ * @param withDirectives - Whether its custom directives are applied.
  * @param element - The element, an element of the server DOM by default, the one of its class for a foreign element
  *   rendering its content (see {@link _ssrForeignElement}).
  * @throws When no custom directive is registered for the selector of a directive, or when a value of an input of an
  *   island cannot be written into the HTML.
  */
-function writeElement(out: ServerOutput, context: _Context, config: ServerElementConfig, scope: ElementScope | undefined, inputs: Dictionary<string, unknown> | undefined, element = createServerElement(config.tagName, config.is)): void {
-  const { tagName, directives } = config;
+function writeElement(out: ServerOutput, context: _Context, config: ServerElementConfig, scope: ElementScope | undefined, inputs: Dictionary<string, unknown> | undefined, withDirectives: boolean, element = createServerElement(config.tagName, config.is)): void {
+  const { tagName } = config;
   element.parentNode = (_getComponentRuntime() as Partial<ServerRuntime>).parent ?? null;
   // The browser creates it in the registry of its scope only when the element names it, as for a component rendered here
   if (scope) {
@@ -81,20 +82,14 @@ function writeElement(out: ServerOutput, context: _Context, config: ServerElemen
 
   prepareStyling(element as unknown as Element);
   // The directives of the selected branches, applied once every binding of the element is, as the client does
-  const branchDirectives = config.conditionalBindings?.length ? new Array<readonly ServerDirective[]>() : undefined;
-  applyBindings(element as unknown as Element, context, config, inputs, branchDirectives);
+  const branchDirectives = new Array<readonly ServerDirective[]>();
+  applyBindings(element as unknown as Element, context, config, branchDirectives, inputs);
   if (inputs) {
     element.setAttribute(_SERVER_INPUTS_ATTRIBUTE, _stringifyState(inputs, `<${tagName}>`));
   }
 
-  if (directives?.length) {
-    applyDirectives(element, context, directives);
-  }
-
-  if (branchDirectives?.length) {
-    for (let i = 0; i < branchDirectives.length; i++) {
-      applyDirectives(element, context, branchDirectives[i]);
-    }
+  if (withDirectives) {
+    applyTemplateDirectives(element as unknown as Element, context, config.directives, branchDirectives);
   }
 
   out.push(writeStartTag(tagName, element as unknown as Element));
@@ -133,14 +128,14 @@ export function _ssrForeignElement(out: ServerOutput, context: _Context, config:
   const Foreign = customElements.get(config.is ?? config.tagName) as (new () => ServerElement) | undefined;
   const content = (Foreign?.prototype as Partial<Record<typeof SERVER_CONTENT, unknown>> | undefined)?.[SERVER_CONTENT];
   if (typeof content !== 'function' || config.children) {
-    writeElement(out, context, config, undefined, undefined);
+    writeElement(out, context, config, undefined, undefined, true);
     return;
   }
 
   const element = new Foreign!();
   const runtime = _getComponentRuntime() as Partial<ServerRuntime>;
   element.parentNode = runtime.parent ?? null;
-  writeElement(out, context, config, undefined, undefined, element);
+  writeElement(out, context, config, undefined, undefined, true, element);
   const Child = (content as () => unknown).call(element) as Constructor<CustomElement> | null | undefined;
   const tagName = Child && customElements.getName(Child);
   if (tagName) {
@@ -205,9 +200,9 @@ function NO_INPUTS(): undefined {
  *   of the components of its light DOM (see `_ssrEnterLightDom`).
  */
 export function _ssrComponent(out: ServerOutput, context: _Context, config: ServerElementConfig): CustomElement | undefined {
-  return renderOrWriteComponent(out, context, config, false, element => {
+  return renderOrWriteComponent(out, context, config, false, (element, directives) => {
     prepareStyling(element);
-    applyBindings(element, context, config);
+    applyBindings(element, context, config, directives);
     // Passed like the inputs, before the component renders, as the client passes them before connecting it
     if (config.templates) {
       _setContentTemplates(element, context, config.templates);
@@ -236,10 +231,10 @@ export function _ssrIsland(out: ServerOutput, context: _Context, config: ServerE
     throw new Error(`<${config.tagName}> is an interactive component a static one renders, which hydrates by itself in the browser: it cannot receive templates as content`);
   }
 
-  return renderOrWriteComponent(out, context, config, true, element => {
+  return renderOrWriteComponent(out, context, config, true, (element, directives) => {
     const inputs: Dictionary<string, unknown> = {};
     prepareStyling(element);
-    applyBindings(element, context, config, inputs);
+    applyBindings(element, context, config, directives, inputs);
     return _stringifyState(inputs, `<${config.tagName}>`);
   });
 }
@@ -362,22 +357,29 @@ function getSsrMetadata(Component: Constructor<CustomElement>): WebComponentOpti
  * @param out - The output.
  * @param context - The runtime context of the element.
  * @param config - The element: its tag name, the selector of a customized built-in element and its bindings.
- * @param bind - Binds the component (see {@link _renderComponent}).
+ * @param island - Whether the component is an interactive one a static one renders (see {@link _ssrIsland}).
+ * @param bind - Binds the component (see {@link _renderComponent}), collecting the custom directives of the branches its
+ *   conditional bindings select.
  * @returns The element of the component, `undefined` when it is written as an element without shadow root.
  */
-function renderOrWriteComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, island: boolean, bind: Function<[element: CustomElement], string | undefined>): CustomElement | undefined {
+function renderOrWriteComponent(out: ServerOutput, context: _Context, config: ServerElementConfig, island: boolean, bind: Function<[element: CustomElement, directives: Array<readonly ServerDirective[]>], string | undefined>): CustomElement | undefined {
   const { tagName, is } = config;
   // A component of a scope is found in its registry, as the browser creates it (see `_elementScope`)
   const scope = is === undefined ? _elementScope(context, tagName, config.scope) : undefined;
   const Component = (scope?.registry ?? customElements).get(is ?? tagName) as Constructor<CustomElement> | undefined;
   const definition = Component && _getServerRender(Component);
   if (!Component || (!definition && is === undefined)) {
-    // Without its class still the element of its scope, and, for an island, the inputs no template sets in the browser
-    writeElement(out, context, config, scope, island ? {} : undefined);
+    /*
+      Without its class still the element of its scope, and, for an island, the inputs no template sets in the browser.
+      Its directives find the component in the browser alone: applied to an element which is not it, one working on the
+      component (`@@formField`) would throw
+    */
+    writeElement(out, context, config, scope, island ? {} : undefined, false);
     return undefined;
   }
 
-  return _renderComponent(out, tagName, is, Component, definition, bind, scope);
+  const branchDirectives = new Array<readonly ServerDirective[]>();
+  return _renderComponent(out, tagName, is, Component, definition, element => bind(element, branchDirectives), scope, element => applyTemplateDirectives(element, context, config.directives, branchDirectives));
 }
 
 /**
@@ -410,9 +412,11 @@ function renderOrWriteComponent(out: ServerOutput, context: _Context, config: Se
  *   template is rendered, the attribute is never read by the code of the component.
  * @param scope - The scope the component is created in, `undefined` for the global registry: its element holds the
  *   name of the scope (see `_SCOPE_ATTRIBUTE`), and its shadow root no registry.
+ * @param direct - Applies the custom directives the template gives the component, once it is rendered, as the client
+ *   does; none for the root of a page.
  * @returns The element of the component.
  */
-export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope): Component {
+export function _renderComponent<Component extends CustomElement>(out: ServerOutput, tagName: string, is: string | undefined, Component: Constructor<Component>, definition: ServerRenderDefinition | undefined, bind: Function<[element: Component], string | undefined>, scope?: ElementScope, direct?: Function<[element: CustomElement], void>): Component {
   const submits = collectEvents(Component, definition);
   definition?.modules && collectModules(definition.modules);
   const element = scope ? constructInRegistry(Component, scope.registry) : new Component();
@@ -440,14 +444,14 @@ export function _renderComponent<Component extends CustomElement>(out: ServerOut
   // Outside of a page, as by code calling the helpers by itself, nothing disposes of it
   (runtime as Partial<ServerRuntime>).started?.push(element);
   if (!waiting) {
-    connectComponent(out, tagName, Component, definition, element, serializedInputs, scope !== undefined);
+    connectComponent(out, tagName, Component, definition, element, serializedInputs, scope !== undefined, direct);
     return element;
   }
 
   // Waiting for its injectors, it is rendered once they are over, out of the synchronous segment running with the runtime of the page
   const { styles, parent } = runtime as Partial<ServerRuntime>;
   // A page over (failed, aborted) writes nothing: the component is not connected after its providers were disposed of
-  out.push(Promise.resolve(waiting).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined))))));
+  out.push(Promise.resolve(waiting).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => connectComponent(output, tagName, Component, definition, element, serializedInputs, scope !== undefined, direct))))));
   return element;
 }
 
@@ -489,7 +493,7 @@ function placeInTree(element: CustomElement, parent: ServerParentNode | null): v
 
 /**
  * Renders a component constructed and bound as a browser connecting it does (see {@link _renderComponent}): its
- * resources start, as a browser starts its effects, `onInit` runs, then its start tag and its declarative shadow root are
+ * resources start, as a browser starts its effects, `onInit` of its host directives runs, then its own, then its start tag and its declarative shadow root are
  * written, once the runs of its resources settle (see {@link writeComponent}): the HTML is the one the browser renders
  * first, whatever reads them. Waiting, it is written later, out of the synchronous segment running with the runtime of
  * the page, as a component waiting for its injectors, its light DOM written meanwhile; what its template throws then is
@@ -504,13 +508,16 @@ function placeInTree(element: CustomElement, parent: ServerParentNode | null): v
  * @param element - The element of the component, bound.
  * @param serializedInputs - The inputs written into its `data-xd-inputs` attribute, if any.
  * @param inScope - Whether the component is created in a scope.
+ * @param direct - Applies the custom directives the template gives the component, if any.
  */
-function connectComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean): void {
+function connectComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean, direct: Function<[element: CustomElement], void> | undefined): void {
   _startResources(element);
+  // Started before the component, so its onInit finds them ready
+  element.hostDirectives.forEach(runOnInit);
   runOnInit(element);
   const waits = _endResourceWaits(element);
   if (!waits) {
-    writeComponent(out, tagName, Component, definition, element, serializedInputs, inScope);
+    writeComponent(out, tagName, Component, definition, element, serializedInputs, inScope, direct);
     return;
   }
 
@@ -522,7 +529,7 @@ function connectComponent(out: ServerOutput, tagName: string, Component: Constru
   }
 
   // The runs never reject: a resource failing ends in `error`, which the component renders. A page over writes nothing
-  out.push(Promise.all(waits).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : _renderInTry(runtime as Partial<ServerRuntime>, tryBlock, () => renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => writeComponent(output, tagName, Component, definition, element, serializedInputs, inScope)))))));
+  out.push(Promise.all(waits).then(() => (runtime as Partial<ServerRuntime>).ended ? [] : _renderInTry(runtime as Partial<ServerRuntime>, tryBlock, () => renderLater([], output => _runOnServer(runtime, () => _renderInTree(styles, parent as ServerParentNode, () => writeComponent(output, tagName, Component, definition, element, serializedInputs, inScope, direct)))))));
 }
 
 /**
@@ -541,8 +548,10 @@ function runOnInit(owner: { onInit?(): unknown }): void {
 }
 
 /**
- * Writes a component connected (see {@link connectComponent}): its start tag and its declarative shadow root, the host
- * attributes and the trigger of its hydration.
+ * Writes a component connected (see {@link connectComponent}): its start tag, with the host attributes of the component
+ * and of its host directives, read once the template is rendered, what the directives of the template write and the
+ * trigger of its hydration, its declarative shadow root, then the content its code or a directive assigns to its
+ * `innerHTML`.
  *
  * @param out - The output.
  * @param tagName - The tag name of the component, the one it extends for a customized built-in element.
@@ -552,12 +561,15 @@ function runOnInit(owner: { onInit?(): unknown }): void {
  * @param element - The element of the component, bound.
  * @param serializedInputs - The inputs written into its `data-xd-inputs` attribute, if any.
  * @param inScope - Whether the component is created in a scope.
+ * @param direct - Applies the custom directives the template gives the component, if any.
  */
-function writeComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean): void {
+function writeComponent(out: ServerOutput, tagName: string, Component: Constructor<CustomElement>, definition: ServerRenderDefinition | undefined, element: CustomElement, serializedInputs: string | undefined, inScope: boolean, direct: Function<[element: CustomElement], void> | undefined): void {
   // The start tag is written in its place once the template is rendered, with the attributes of the host
   const startTag = out.push('') - 1;
   definition ? renderShadowRoot(out, element, definition, inScope) : element.setAttribute(_CLIENT_ATTRIBUTE, '');
   _applyHostAttributes(element, element);
+  element.hostDirectives.forEach(directive => _applyHostAttributes(directive, element));
+  direct?.(element);
   const hydrate = getSsrMetadata(Component)?.hydrate;
   if (hydrate && hydrate !== 'load') {
     element.setAttribute(_HYDRATE_ATTRIBUTE, hydrate);
@@ -568,6 +580,10 @@ function writeComponent(out: ServerOutput, tagName: string, Component: Construct
   }
 
   out[startTag] = writeStartTag(tagName, element);
+  // After its shadow root, the first of its light DOM
+  if (element.innerHTML !== undefined) {
+    out.push(element.innerHTML);
+  }
 }
 
 /**
@@ -717,11 +733,11 @@ function prepareStyling(element: Element): void {
  * @param element - The element.
  * @param context - The runtime context of the element, which the expressions read.
  * @param bindings - The bindings of the element, or of a branch.
+ * @param directives - Collects the custom directives of the selected branches.
  * @param inputs - Collects the values bound to the inputs of a component, by the name of their property, if they are
  *   needed.
- * @param directives - Collects the custom directives of the selected branches, if they are applied.
  */
-function applyBindings(element: Element, context: _Context, bindings: ServerBindings, inputs?: Dictionary<string, unknown>, directives?: Array<readonly ServerDirective[]>): void {
+function applyBindings(element: Element, context: _Context, bindings: ServerBindings, directives: Array<readonly ServerDirective[]>, inputs?: Dictionary<string, unknown>): void {
   const { attributes, conditionalBindings } = bindings;
   if (attributes?.length) {
     for (let i = 0; i < attributes.length; i++) {
@@ -743,8 +759,8 @@ function applyBindings(element: Element, context: _Context, bindings: ServerBind
     for (let i = 0; i < conditionalBindings.length; i++) {
       const branch = _selectBranch(conditionalBindings[i], context);
       if (branch) {
-        applyBindings(element, context, branch, inputs, directives);
-        if (directives && branch.directives?.length) {
+        applyBindings(element, context, branch, directives, inputs);
+        if (branch.directives?.length) {
           directives.push(branch.directives);
         }
       }
@@ -765,8 +781,28 @@ function valueOf({ value }: ServerAttribute, context: _Context): unknown {
 }
 
 /**
- * Applies custom directives to an element, as the client does once its bindings are applied (see {@link _ssrStartTag}):
- * each one is constructed and given the element, its properties are set, then `onInit` runs and the attributes and the
+ * Applies the custom directives a template gives an element, the ones of the element first, then the ones of the
+ * selected branches (see {@link applyDirectives}).
+ *
+ * @param element - The element.
+ * @param context - The runtime context of the element.
+ * @param directives - The directives of the element, if any.
+ * @param branches - The directives of the selected branches.
+ * @throws When no custom directive is registered for the selector of a directive.
+ */
+function applyTemplateDirectives(element: Element, context: _Context, directives: readonly ServerDirective[] | undefined, branches: ReadonlyArray<readonly ServerDirective[]>): void {
+  if (directives?.length) {
+    applyDirectives(element, context, directives);
+  }
+
+  for (let i = 0; i < branches.length; i++) {
+    applyDirectives(element, context, branches[i]);
+  }
+}
+
+/**
+ * Applies custom directives to an element, as the client does once its bindings are applied (see {@link _ssrStartTag}),
+ * after the host directives of a component: each one is constructed and given the element, its properties are set, then `onInit` runs and the attributes and the
  * classes of its `@HostAttribute` are written.
  *
  * @param element - The element.
@@ -774,14 +810,15 @@ function valueOf({ value }: ServerAttribute, context: _Context): unknown {
  * @param directives - The directives.
  * @throws When no custom directive is registered for the selector of a directive.
  */
-function applyDirectives(element: ServerElement, context: _Context, directives: readonly ServerDirective[]): void {
+function applyDirectives(element: Element, context: _Context, directives: readonly ServerDirective[]): void {
+  const hostDirectives = element instanceof CustomElement ? element.hostDirectives.size : 0;
   for (let i = 0; i < directives.length; i++) {
     const descriptor = directives[i];
     const { attributes, order } = descriptor;
     const Directive = _resolveDirective(descriptor, CustomDirective, context);
     const directive = new Directive();
-    directive[_SET_DIRECTIVE_ELEMENT] = element as unknown as Element;
-    directive[_DIRECTIVE_ORDER] = order ?? 0;
+    directive[_SET_DIRECTIVE_ELEMENT] = element;
+    directive[_DIRECTIVE_ORDER] = hostDirectives + (order ?? 0);
     if (attributes?.length) {
       for (let j = 0; j < attributes.length; j++) {
         const attribute = attributes[j];
@@ -790,7 +827,7 @@ function applyDirectives(element: ServerElement, context: _Context, directives: 
     }
 
     runOnInit(directive);
-    _applyHostAttributes(directive, element as unknown as Element);
+    _applyHostAttributes(directive, element);
     // Its listeners are added once the element hydrates: the contract records their events meanwhile
     if (collectHostListeners(Directive, (_getComponentRuntime() as Partial<ServerRuntime>).events)) {
       element.setAttribute(_SUBMIT_ATTRIBUTE, '');

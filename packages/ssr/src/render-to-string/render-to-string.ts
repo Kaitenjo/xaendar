@@ -15,11 +15,11 @@ import { renderInPageLocale } from '../utils/page-rendering/page-rendering.util'
  * The component runs as in the browser up to its render: it is constructed, its inputs are set by assigning their
  * properties, as code outside Xaendar sets them, then `onInit` runs and its template is rendered, reading each signal
  * once. Its effects, the ones of `this.effect()`, do not run, a component it creates with `createComponent` is not
- * rendered, its events are not listened to and the custom directives of its components are not applied: the browser
- * does it all. The custom directives of a native element are applied up to `onInit`: their properties are set,
- * `onInit` runs and their `@HostAttribute` are written, and the content one assigns to `innerHTML` is written as the
- * content of the element. The structural directives run, since they decide what is rendered, and the asynchronous ones
- * are awaited. An expression
+ * rendered and its events are not listened to: the browser does it all. The custom directives of an element, and the
+ * host directives of a component, are applied up to `onInit`: their properties are set, `onInit` runs and their
+ * `@HostAttribute` are written, and the content one assigns to `innerHTML` is written as the content of the element,
+ * after the shadow root of a component. The ones of a component the server does not render are left to the browser. The
+ * structural directives run, since they decide what is rendered, and the asynchronous ones are awaited. An expression
  * reading a global of the browser reads it through `globalThis`, `undefined` on the server.
  *
  * Comments mark the dynamic parts of the HTML for the browser: the interpolations, the blocks of `@if`, `@switch` and
