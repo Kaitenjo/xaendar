@@ -61,13 +61,11 @@ export let lastNode: Node | null = null;
 /**
  * Reactively iterates over a list of items. Items are matched across re-runs
  * by the key produced by the track expression of the `@for`:
- * - key sopravvive → il Context e l'intero sottoalbero (stato, subscription,
- *   richieste pendenti) vengono riusati SEMPRE, indipendentemente da un
- *   eventuale cambio di indice: si spostano solo i nodi DOM, e se il body usa
- *   l'item o $index/$first/$last/$even/$odd, questi vengono aggiornati in-place
- *   (see {@link updateIterationVariables}), senza ricreare nulla.
- * - key sparita → il Context viene distrutto.
- * - key nuova → il Context viene creato.
+ * - a key that stays keeps its context and its whole subtree (state, subscriptions, pending requests), whatever its
+ *   new index: only its DOM nodes move, and the item and `$index`/`$first`/`$last`/`$even`/`$odd`, where the body reads
+ *   them, are updated in place (see {@link updateIterationVariables});
+ * - a key that is gone has its context destroyed;
+ * - a new key has its context created.
  *
  * The items and their keys are read by a binding (see `_bindSite`): the `@for` runs again whenever a signal, or a
  * variable of the template, they read changes.
