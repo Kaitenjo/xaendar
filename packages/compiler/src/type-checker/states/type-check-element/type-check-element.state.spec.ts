@@ -1576,13 +1576,13 @@ describe('typeCheckElement generic directives', () => {
     const instantiated = text(run('<div @@myDirective(items="{names}")></div>', metadata)).find(entry => entry.includes('type __Instance'));
 
     // The default type is the one of the class instantiated without it, when nothing is inferred for it
-    expect(instantiated).toBe(`  type __Instance = [unknown] extends [__Probed[1]] ? ${owner}<unknown extends __Probed[0] ? any : __Probed[0]> : ${owner}<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? any : __Probed[1]>;`);
+    expect(instantiated).toBe(`  type __Instance = unknown extends __Probed[1] ? ${owner}<unknown extends __Probed[0] ? any : __Probed[0]> : ${owner}<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? never : __Probed[1]>;`);
   });
 
-  it('writes a single condition for the type parameters that all have a default type', () => {
+  it('ends the type arguments with the last type parameter with a default type a type is inferred for', () => {
     const instantiated = text(run('<div @@myDirective(items="{names}")></div>', genericDirective([['T', true], ['U', true]]))).find(entry => entry.includes('type __Instance'));
 
-    expect(instantiated).toBe(`  type __Instance = [unknown, unknown] extends [__Probed[0], __Probed[1]] ? ${owner} : ${owner}<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? any : __Probed[1]>;`);
+    expect(instantiated).toBe(`  type __Instance = unknown extends __Probed[1] ? unknown extends __Probed[0] ? ${owner} : ${owner}<unknown extends __Probed[0] ? never : __Probed[0]> : ${owner}<unknown extends __Probed[1] ? never : unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? never : __Probed[1]>;`);
   });
 
   it('instantiates a directive that binds nothing to infer from with the default types, or any, without declaring anything', () => {
@@ -1750,6 +1750,10 @@ export class Kinds<Shape extends { kind: string }, Kind extends Shape['kind'] = 
       ['none, the others taking their default types', '<my-select rows="{ users()! }" by="name" (resized)="onSmall($event.detail)"></my-select>']
     ])('accepts for a type parameter with a constraint %s', async (_case, template) => {
       expect(await check(template)).toEqual([]);
+    });
+
+    it('accepts no value for a type parameter whose constraint is never for the types inferred, giving it its default type', async () => {
+      expect(await check('<my-select rows="{ pair }"></my-select><my-kinds shapes="{ [] }"></my-kinds>')).toEqual([]);
     });
 
     it('reports a literal that does not satisfy the constraint', async () => {

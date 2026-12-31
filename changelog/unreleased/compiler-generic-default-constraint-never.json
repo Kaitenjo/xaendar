@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler"
+  ],
+  "en": "A generic component or directive with a type parameter constrained by another one, as `Tab<Row, Key extends keyof Row = keyof Row>`, is no longer refused when nothing is bound to it and no value satisfies its constraint, as for rows of types sharing no property: it takes its default type, and so does each parameter after the last one a type is inferred for.",
+  "it": "Un componente o una direttiva generici con un parametro di tipo vincolato da un altro, come `Tab<Row, Key extends keyof Row = keyof Row>`, non sono più rifiutati quando non gli viene passato nulla e nessun valore ne rispetta il vincolo, come per righe di tipi senza proprietà in comune: prende il suo tipo di default, come ogni parametro dopo l'ultimo per cui viene inferito un tipo."
+}

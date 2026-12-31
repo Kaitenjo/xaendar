@@ -686,11 +686,19 @@ function instantiateTypeParameters<Metadata extends ComponentOrDirectiveMetadata
       : { metadata: withOwnerType(metadata, generic, instanceName), declarations: [plain(`type ${instanceName} = ${instance};`)] };
   }
 
-  if (firstDefault !== -1) {
-    const defaults = typeParameters.slice(firstDefault).map((_, offset) => firstDefault + offset);
-    const inferred = instantiate(base, [...given, ...defaults.map(index => typeArgumentOf(probedName, true, index))]);
-    const none = `[${defaults.map(() => 'unknown').join(', ')}] extends [${defaults.map(index => `${probedName}[${index}]`).join(', ')}]`;
-    instance = `${none} ? ${instance} : ${inferred}`;
+  /*
+    The type arguments end with the last parameter a type is inferred for. TypeScript checks the ones of the branches not
+    taken too, against constraints that may be `never` (`Key extends keyof Row`), which `any` does not satisfy: they are `never`
+  */
+  for (let i = firstDefault; i !== -1 && i < typeParameters.length; i++) {
+    const last = `${probedName}[${i}]`;
+    const inferred = [...given];
+    for (let j = firstDefault; j < i; j++) {
+      inferred.push(`unknown extends ${last} ? never : ${typeArgumentOf(probedName, true, j)}`);
+    }
+
+    inferred.push(`unknown extends ${last} ? never : ${last}`);
+    instance = `unknown extends ${last} ? ${instance} : ${instantiate(base, inferred)}`;
   }
 
   return { metadata: withOwnerType(metadata, generic, instanceName), declarations: [...probe, line(`type ${instanceName} = `, mapped(instance, ownerSpan), ';')] };
