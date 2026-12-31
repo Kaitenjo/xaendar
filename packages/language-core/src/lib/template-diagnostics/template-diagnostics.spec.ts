@@ -609,6 +609,7 @@ describe('getTemplateDiagnostics', () => {
       '  count!: () => number;',
       '  text!: () => string;',
       '  rows!: () => string[];',
+      '  user!: { (): string; status(): string; error(): unknown; hasValue(): boolean };',
       '  double(value: number): number { return value * 2; }',
       '}'
     ].join('\n'));
@@ -616,6 +617,20 @@ describe('getTemplateDiagnostics', () => {
     const source = '@import { Child } from \'./child\';\n<my-child label="{ text }" size="{ count }"></my-child>\n<p style.width.px="{ count }" style.color="{ text }">{ double(count) }</p>\n@for (row of rows; track row) { { row } }';
 
     expect(await diagnose(source)).toEqual([uncalled('text'), uncalled('count'), uncalled('count'), uncalled('text'), uncalled('count'), uncalled('rows')]);
+    // Nor on the name of the component, for an input whose type is inferred
+    project.write('src/link.ts', [
+      'import { CustomElement, InputSignal, Property, WebComponent } from \'@xaendar/core\';',
+      '@WebComponent({ selector: \'my-link\', templateUrl: \'./link.html\' })',
+      'export class Link<To extends string = string> extends CustomElement {',
+      '  @Property.required() accessor to!: InputSignal<To>;',
+      '}'
+    ].join('\n'));
+    expect(await diagnose('@import { Link } from \'./link\';\n<my-link to="{ text }"></my-link>\n<my-link to="{ rows() }"></my-link>')).toEqual([
+      uncalled('text'),
+      ['rows()', 'Type \'string[]\' does not satisfy the constraint \'string\'.', DiagnosticCategory.Error]
+    ]);
+    // The other way round
+    expect(await diagnose('@await (user()) { }')).toEqual([['user()', '\'user()\' is a value, not the signal or the function expected here: give it without calling it, user.', DiagnosticCategory.Error]]);
     // The call would not give the value expected
     expect(await diagnose('@import { Child } from \'./child\';\n<my-child label="{ count }"></my-child>')).toEqual([
       ['label="{ count }"', 'Type \'() => number\' does not satisfy the expected type \'string\'.', DiagnosticCategory.Error]
@@ -898,7 +913,6 @@ describe('getTemplateDiagnostics generic directives', () => {
     const source = `${imports}<p @@list<{ id: number; name: string }>(items="{ items }")></p>\n<p @@list<{ id: number; name: string }>(items="{ [{ id: 1 }] }")></p>`;
 
     const diagnostics = await diagnose(source);
-    console.log(JSON.stringify(diagnostics, null, 1));
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0][1]).toContain('name');
   });
@@ -933,10 +947,10 @@ describe('getTemplateDiagnostics generic directives', () => {
     expect(events.map(([, message]) => message.match(/CustomEvent<[^>]*>/)?.[0])).toEqual(['CustomEvent<{ id: number; }>', 'CustomEvent<string>']);
   });
 
-  it('reports an inferred type that does not satisfy the constraint of the type parameter on the directive', async () => {
+  it('reports an inferred type that does not satisfy the constraint of the type parameter on the value giving it to the directive', async () => {
     const diagnostics = await diagnose(`${imports}<p @@list(items="{ [1, 2] }")></p>`);
 
-    expect(diagnostics).toContainEqual(['list', 'Type \'number\' does not satisfy the constraint \'{ id: number; }\'.', DiagnosticCategory.Error]);
+    expect(diagnostics).toContainEqual(['[1, 2]', 'Type \'number\' does not satisfy the constraint \'{ id: number; }\'.', DiagnosticCategory.Error]);
   });
 
   it('does not report the errors of the call inferring the type parameters, only those of the bindings', async () => {
@@ -1009,9 +1023,9 @@ describe('getTemplateDiagnostics generic components', () => {
     ]);
   });
 
-  it('reports an inferred type that does not satisfy the constraint of the type parameter on the tag name', async () => {
+  it('reports an inferred type that does not satisfy the constraint of the type parameter on the value giving it to the component', async () => {
     expect(await diagnose(`${imports}<my-grid rows="{ [1, 2] }"></my-grid>`)).toContainEqual(
-      ['my-grid', 'Type \'number\' does not satisfy the constraint \'{ id: number; }\'.', DiagnosticCategory.Error]
+      ['[1, 2]', 'Type \'number\' does not satisfy the constraint \'{ id: number; }\'.', DiagnosticCategory.Error]
     );
   });
 

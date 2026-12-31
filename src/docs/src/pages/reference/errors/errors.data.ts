@@ -720,6 +720,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
+    message: '\'user()\' is a value, not the signal or the function expected here: give it without calling it, user.',
+    page: 'templates/await'
+  },
+  {
+    phase: 'TypeChecker',
     message: 'An object is written as [object Object]: toggle each class with class.name="{ … }", or give it to @@class.',
     page: 'components/styling'
   },

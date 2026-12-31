@@ -1,5 +1,5 @@
 import { slice } from '@xaendar/common';
-import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeExhaustiveSwitch, describeSelectorConflict, describeUncalledSignal, describeVariableCall, extractComponentsMetadataFromSourceFile, type ExtensionRegistry, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
+import { type CompilerHost, ComponentOrDirectiveMetadata, type ContextCache, Cursor, describeCalledSignal, describeExhaustiveSwitch, describeSelectorConflict, describeUncalledSignal, describeVariableCall, extractComponentsMetadataFromSourceFile, type ExtensionRegistry, extractDirectivesMetadataFromSourceFile, findEventCheck, findInheritanceFiles, type ImportedSymbol, type ImportNode, isReactiveExport, type LibraryComponentMetadata, type LibraryDirectiveMetadata, locateConstraintError, readLibraryMetadata, readScopeExport, resolveExportedClass, resolveTemplateSpan, type Span, toTemplateMessage, TypeCheckResult } from '@xaendar/compiler';
 import { resolveModule, resolveModulePath, type TemplateWarning } from '@xaendar/language-core';
 import type MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -443,12 +443,12 @@ export function injectDevSource(code: MagicString, sourceFile: SourceFile, class
  */
 export function describeDiagnostic(templateSource: string, diagnostic: Diagnostic, bodyLineOffset: number, typeCheck: Pick<TypeCheckResult, 'mappingTable' | 'variableCalls' | 'exhaustiveSwitches'>, checker: TypeChecker): string {
   let message = typeof diagnostic.messageText === 'string' ? diagnostic.messageText : diagnostic.messageText.messageText;
-  const templateSpan = locateDiagnostic(diagnostic, bodyLineOffset, typeCheck.mappingTable);
+  const templateSpan = locateDiagnostic(locateConstraintError(diagnostic, checker), bodyLineOffset, typeCheck.mappingTable);
   if (!templateSpan) {
     return message;
   }
 
-  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeUncalledSignal(diagnostic, checker) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? toTemplateMessage(message);
+  message = describeVariableCall(typeCheck, templateSpan, diagnostic.code) ?? describeUncalledSignal(diagnostic, checker) ?? describeCalledSignal(diagnostic, checker) ?? describeExhaustiveSwitch(typeCheck, templateSpan, diagnostic.code, message) ?? toTemplateMessage(message);
   const templatePosition = new Cursor(templateSource).getPositionFromCharacterIndex(templateSpan.start);
   return `${templatePosition} - ${message}\n ---> ${slice(templateSource, templateSpan.start, templateSpan.end)}`;
 }

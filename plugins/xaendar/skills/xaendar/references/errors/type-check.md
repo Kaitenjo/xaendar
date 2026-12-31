@@ -114,6 +114,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A signal, or a method, without its parentheses where its value is expected: an input of a component or of a directive, a style property, the list of a @for, an argument of a call.
 - **Fix:** Call it: quantity="{ count() }".
 
+### `'user()' is a value, not the signal or the function expected here: give it without calling it, user.`
+
+- **Cause:** The value of a signal, or of a resource, where the signal itself is read: the resources an @await lists, the rows of @@virtualRows, an input taking a signal.
+- **Fix:** Give it without the parentheses: @await (user), @@virtualRows(rows="{ rows }").
+
 ### `An object is written as [object Object]: toggle each class with class.name="{ … }", or give it to @@class.`
 
 - **Cause:** An object literal in a text or in an attribute, or an object or a list, by its type, given to class, style or part, which take a string. The rest of the message follows the attribute; for a list it starts with “A list is written with commas between its items”.

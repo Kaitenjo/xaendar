@@ -1,4 +1,4 @@
-import { type ASTNode, describeExhaustiveSwitch, describeUncalledSignal, describeVariableCall, type ExtensionRegistry, findEventCheck, replacesTypeError, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
+import { type ASTNode, describeCalledSignal, describeExhaustiveSwitch, describeUncalledSignal, describeVariableCall, type ExtensionRegistry, findEventCheck, locateConstraintError, replacesTypeError, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
 import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } from 'typescript';
 import { findUnusedImports } from '../template-imports/template-imports';
 import { getTemplateLintWarnings } from '../template-lint-warnings/template-lint-warnings';
@@ -53,12 +53,13 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
     shimDiagnostics.push(...bindings);
   }
 
+  const checker = languageService.getProgram()!.getTypeChecker();
   // What the extensions say of the arguments of the directives they know, some instead of the type errors on them
   const checks = checkDirectives(analysis!, report);
   const diagnostics: TemplateDiagnostic[] = [
     ...errors.map(templateError => toTemplateDiagnostic(templateError, ast, registry)),
     ...shimDiagnostics
-      .map(diagnostic => ({ diagnostic, span: locateDiagnostic(analysis!, diagnostic) }))
+      .map(diagnostic => ({ diagnostic, span: locateDiagnostic(analysis!, locateConstraintError(diagnostic, checker)) }))
       .filter(({ span }) => !replacesTypeError(checks, span))
       .map(({ diagnostic, span }) => {
         const eventCheck = findEventCheck(analysis!.typeCheck, span, diagnostic.code);
@@ -69,7 +70,7 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
         const message = flattenDiagnosticMessageText(diagnostic.messageText, '\n');
         return {
           span,
-          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeUncalledSignal(diagnostic, languageService.getProgram()!.getTypeChecker()) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
+          message: describeVariableCall(analysis!.typeCheck, span, diagnostic.code) ?? describeUncalledSignal(diagnostic, checker) ?? describeCalledSignal(diagnostic, checker) ?? describeExhaustiveSwitch(analysis!.typeCheck, span, diagnostic.code, message) ?? toTemplateMessage(message),
           category: diagnostic.category,
           code: diagnostic.code
         };

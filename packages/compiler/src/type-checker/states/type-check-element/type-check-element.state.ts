@@ -618,7 +618,8 @@ type TypeParametersSource = Pick<ElementNode, 'typeArguments' | 'attributes' | '
  *
  * The type parameters are always read through the class instantiated with them, in a line mapped onto the type arguments
  * (or the selector of the directive, or the tag name of the element, when there are none), so that a type that doesn't
- * satisfy a constraint is reported there.
+ * satisfy a constraint is reported there, or on the value it is inferred from when a single one gives it (see
+ * `locateConstraintError`).
  *
  * The declarations of a generic component named by an element ref are written in the scope of the ref, which
  * is typed with the instantiation: their names end with a suffix telling them apart from the ones of the other elements
@@ -725,12 +726,12 @@ function inferTypeParameters(metadata: ComponentOrDirectiveMetadata, base: strin
   };
 
   for (let i = 0; i < attributes.length; i++) {
-    const { value } = attributes[i];
+    const { value, span } = attributes[i];
     const property = findInferringProperty(attributes[i], metadata);
     if (property && typeof value === 'object') {
       addValue(property, parenthesized(mappedInterpolation(value, context)));
     } else if (property) {
-      addValue(property, literals ? toStringLiteral(value as string) : '\'\' as string');
+      addValue(property, mapped(literals ? toStringLiteral(value as string) : '\'\' as string', span));
     }
   }
 

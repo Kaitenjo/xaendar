@@ -1,17 +1,54 @@
-import { createCompilerHost, createProgram, createSourceFile, ScriptTarget, type TypeChecker } from 'typescript';
+import { createCompilerHost, createProgram, createSourceFile, type Diagnostic, ScriptTarget, type SourceFile, type TypeChecker } from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { describeUncalledSignal } from './uncalled-values.utils';
+import { describeCalledSignal, describeUncalledSignal, locateConstraintError } from './uncalled-values.utils';
+
+/**
+ * The libraries of TypeScript, read once for all the programs.
+ */
+const libraries = new Map<string, SourceFile | undefined>();
 
 /**
  * What the errors TypeScript reports on a file as the type-check code of a template are described as.
  */
 function describeErrors(code: string): Array<string | undefined> {
-  const text = `declare const root: { num: () => number, store(): { num: () => number }, on: () => boolean, twice: (value: number) => number, each: <T>(list: number | Iterable<T>) => T, text: string };\ndeclare const __if12_num: () => number;\n${code}`;
+  return checkErrors(code, describeUncalledSignal);
+}
+
+/**
+ * What the errors on the type inferred for the input of a component, `Choice<Name extends string, Row extends { id: number }>`,
+ * underline, and are described as.
+ */
+function describeInferred(inputs: string, ...values: readonly string[]): Array<[string, string | undefined]> {
+  const code = `interface Choice<Name extends string, Row extends { id: number }> { name: Name | undefined; other: Name; row: Row }
+function __probe<P0, P1>(${inputs}): [P0, P1] { return null!; }
+// @ts-ignore
+const __probed = __probe(${values.join(', ')});
+type __Probed = typeof __probed;
+type __Instance = Choice<unknown extends __Probed[0] ? any : __Probed[0], unknown extends __Probed[1] ? any : __Probed[1]>;`;
+  return checkErrors(code, (diagnostic, checker) => {
+    const { file, start = 0, length = 0 } = locateConstraintError(diagnostic, checker);
+    return [file!.text.slice(start, start + length), describeUncalledSignal(diagnostic, checker)];
+  });
+}
+
+/**
+ * What the errors TypeScript reports on a file as the type-check code of a template give.
+ */
+function checkErrors<Result>(code: string, describeError: (diagnostic: Diagnostic, checker: TypeChecker) => Result): Result[] {
+  const text = `declare const root: { num: () => number, store(): { num: () => number }, on: () => boolean, label: () => string, user: { (): { name: string } | undefined, status(): string }, twice: (value: number) => number, each: <T>(list: number | Iterable<T>) => T, text: string };\ndeclare const __if12_num: () => number;\n${code}`;
   const host = createCompilerHost({});
   const { getSourceFile } = host;
-  host.getSourceFile = (path, ...args) => path === 'shim.ts' ? createSourceFile(path, text, ScriptTarget.ESNext) : getSourceFile(path, ...args);
+  host.getSourceFile = (path, ...args) => {
+    if (path === 'shim.ts') {
+      return createSourceFile(path, text, ScriptTarget.ESNext);
+    }
+
+    const library = libraries.get(path) ?? getSourceFile(path, ...args);
+    libraries.set(path, library);
+    return library;
+  };
   const program = createProgram(['shim.ts'], { strict: true, noEmit: true, types: [], target: ScriptTarget.ESNext }, host);
-  return program.getSemanticDiagnostics().map(diagnostic => describeUncalledSignal(diagnostic, program.getTypeChecker()));
+  return program.getSemanticDiagnostics().map(diagnostic => describeError(diagnostic, program.getTypeChecker()));
 }
 
 const uncalled = (name: string): string => `'${name}' is a signal or a function, not the value expected here: call it to read its value, ${name}().`;
@@ -72,5 +109,44 @@ describe('describeUncalledSignal', () => {
 
   it('describes nothing for a hint on no file', () => {
     expect(describeUncalledSignal({ relatedInformation: [{ code: 6212, category: 3, messageText: '', file: undefined, start: undefined, length: undefined }], code: 1360, file: undefined, start: undefined, length: undefined }, {} as TypeChecker)).toBeUndefined();
+  });
+});
+
+describe('describeCalledSignal', () => {
+  const describeCalled = (code: string): Array<string | undefined> => checkErrors(code, describeCalledSignal);
+
+  it('names the signal to give without its call where the signal is expected', () => {
+    const message = '\'user()\' is a value, not the signal or the function expected here: give it without calling it, user.';
+    expect(describeCalled('(root.user()) satisfies { (): unknown; status(): string };')).toEqual([message]);
+    expect(describeCalled('(root.on() ? root.user : root.user()) satisfies { (): unknown; status(): string };')).toEqual([message]);
+    expect(describeCalled('declare const track: (user: { (): unknown; status(): string }) => void;\ntrack(root.user());')).toEqual([message]);
+  });
+
+  it('describes no other error', () => {
+    expect(describeCalled('(root.num()) satisfies string;')).toEqual([undefined]);
+    expect(describeCalled('(root.twice(1)) satisfies (value: number) => number;')).toEqual([undefined]);
+    expect(describeCalled('(root.text) satisfies () => string;')).toEqual([undefined]);
+    expect(describeCalled('root.missing;')).toEqual([undefined]);
+  });
+});
+
+describe('locateConstraintError', () => {
+  it('names the signal to call and underlines it, for the input whose type is inferred from it', () => {
+    expect(describeInferred('name: P0 | undefined', '(root.store)')).toEqual([['(root.store)', undefined]]);
+    expect(describeInferred('name: P0 | undefined', '(root.label)')).toEqual([['(root.label)', uncalled('label')]]);
+    expect(describeInferred('name: P0 | undefined, row: P1', '(root.on() ? root.label : "/x")', '({ id: 1 })')).toEqual([['(root.on() ? root.label : "/x")', uncalled('label')]]);
+  });
+
+  it('underlines the value of another type, also the only one giving the type of a part of it', () => {
+    expect(describeInferred('name: P0', '(root.num())')).toEqual([['(root.num())', undefined]]);
+    expect(describeInferred('row: readonly P1[]', '([1, 2])')).toEqual([['([1, 2])', undefined]]);
+  });
+
+  it('leaves the error where it is when several values, or a branch, may give the type, and for a type written in the template', () => {
+    const inferred = 'unknown extends __Probed[0] ? any : __Probed[0]';
+    expect(describeInferred('name: P0, other: P0', '(root.num())', '(root.num())')).toEqual([[inferred, undefined]]);
+    expect(describeInferred('name: P0', '(() => { if (root.on()) { return (root.num()); } throw 0; })()')).toEqual([[inferred, undefined]]);
+    expect(checkErrors('interface Choice<Name extends string> { name: Name }\ntype __Instance = Choice<number>;', (diagnostic, checker) => locateConstraintError(diagnostic, checker) === diagnostic)).toEqual([true]);
+    expect(checkErrors('root.num satisfies number;', (diagnostic, checker) => locateConstraintError(diagnostic, checker) === diagnostic)).toEqual([true]);
   });
 });

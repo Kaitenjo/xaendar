@@ -6919,6 +6919,10 @@
       "cause": "Un signal, o un metodo, senza le parentesi dove è atteso il suo valore: un input di un componente o di una direttiva, una proprietà di stile, la lista di un @for, un argomento di una chiamata.",
       "fix": "Chiamalo: quantity=\"{ count() }\"."
     },
+    "'user()' is a value, not the signal or the function expected here: give it without calling it, user.": {
+      "cause": "Il valore di un signal, o di una risorsa, dove viene letto il signal stesso: le risorse elencate da un @await, le righe di @@virtualRows, un input che accetta un signal.",
+      "fix": "Dallo senza le parentesi: @await (user), @@virtualRows(rows=\"{ rows }\")."
+    },
     "An object is written as [object Object]: toggle each class with class.name=\"{ … }\", or give it to @@class.": {
       "cause": "Un oggetto letterale in un testo o in un attributo, o un oggetto o una lista, secondo il suo tipo, dati a class, style o part, che accettano una stringa. Il resto del messaggio segue l’attributo; per una lista comincia con “A list is written with commas between its items”.",
       "fix": "Attiva una alla volta le classi, le proprietà di stile e le part (class.active=\"{ on() }\"), o dai l’oggetto alle direttive @@class e @@style."
