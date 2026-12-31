@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import type { I18nConfig } from '../../types/i18n-config.type';
 import type { I18nProblem } from '../../types/i18n-problem.type';
 import type { I18nTools } from '../../types/i18n-tools.type';
+import type { XaendarConfig } from '../../types/xaendar-config.type';
 import type { XliffUnit } from '@xaendar/i18n/compiler';
 import { buildSourceCatalog, checkLocale, readCatalog, serializeCatalog, toProjectPath } from '../i18n-catalog/i18n-catalog.utils';
 import { extractProjectMessages } from '../i18n-extraction/i18n-extraction.utils';
@@ -22,7 +23,8 @@ export type ExtractI18nOptions = {
    */
   readonly check: boolean;
   /**
-   * Remove from the catalogs of the languages the translations of the messages the project no longer has.
+   * Remove from the catalogs of the languages the translations of the messages neither the project nor the libraries of its
+   * workspace have any more.
    */
   readonly clean: boolean;
 };
@@ -66,15 +68,15 @@ function syncFile(path: string, content: string, check: boolean): 'unchanged' | 
  * would miss messages and `clean` remove their translations.
  *
  * @param config - The `i18n` section of the project.
- * @param compilerExtensions - The `compilerExtensions` of its `xaendar.json`.
+ * @param project - The `compilerExtensions` and the `libs` of its `xaendar.json`.
  * @param options - The options of the command.
  * @param tools - The tools of the messages of the project.
  * @returns Whether it succeeded: no error, and with `check` every file as the extraction would write it.
  * @throws An `I18nCommandError` when a catalog cannot be read or the compiler extensions cannot be loaded.
  */
-export async function extractI18n(config: I18nConfig, compilerExtensions: readonly string[] | undefined, options: ExtractI18nOptions, tools: I18nTools): Promise<boolean> {
+export async function extractI18n(config: I18nConfig, project: Pick<XaendarConfig, 'compilerExtensions' | 'libs'>, options: ExtractI18nOptions, tools: I18nTools): Promise<boolean> {
   const { dir } = config;
-  const extraction = await extractProjectMessages(dir, compilerExtensions, tools);
+  const extraction = await extractProjectMessages(dir, project, tools);
   const problems: I18nProblem[] = [...extraction.problems];
   const summary = new Array<string>();
   if (!problems.some(({ severity }) => severity === 'error')) {
@@ -96,11 +98,11 @@ export async function extractI18n(config: I18nConfig, compilerExtensions: readon
     for (const [locale, path] of Object.entries(config.locales)) {
       const file = toProjectPath(dir, path);
       const { entries, text } = readCatalog(path, dir);
-      const checked = checkLocale(source, entries, file, text, config.missing, tools);
+      const checked = checkLocale(source, extraction.libraryIds, entries, file, text, config.missing, tools);
       problems.push(...checked.problems);
       summary.push(`${locale}: ${checked.translated} translated, ${checked.missing} missing, ${checked.invalid} invalid, ${checked.unused.length} unused`);
       if (options.clean && checked.unused.length) {
-        const kept = new Map([...entries].filter(([id]) => source.has(id)));
+        const kept = new Map([...entries].filter(([id]) => !checked.unused.includes(id)));
         report(path, serializeCatalog(kept), `it holds ${checked.unused.length} messages the project no longer has, which xd extract-i18n --clean removes`);
       }
 

@@ -21,4 +21,9 @@ export type ProjectMessages = {
    * How many modules write messages with `msg`.
    */
   readonly modules: number;
+  /**
+   * The ids of the messages of the libraries of its workspace, which are not messages of the project, but which its build
+   * translates from its catalogs.
+   */
+  readonly libraryIds: ReadonlySet<string>;
 };

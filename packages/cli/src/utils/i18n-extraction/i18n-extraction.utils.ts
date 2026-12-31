@@ -1,13 +1,14 @@
 import { extractComponentsMetadataFromSourceFile, loadCompilerExtensions, parseTemplate } from '@xaendar/compiler';
 import { loadTsConfig, resolvePosixPath, toPosixPath } from '@xaendar/language-core';
 import { existsSync, readFileSync } from 'node:fs';
-import { dirname, relative } from 'node:path';
+import { dirname, relative, resolve } from 'node:path';
 import * as typescript from 'typescript';
 import type { I18nMessage } from '@xaendar/i18n/compiler';
 import type { I18nProblem } from '../../types/i18n-problem.type';
 import type { I18nTools } from '../../types/i18n-tools.type';
 import type { LocatedMessage } from '../../types/located-message.type';
 import type { ProjectMessages } from '../../types/project-messages.type';
+import type { XaendarConfig } from '../../types/xaendar-config.type';
 import { describeFileError } from '../i18n-problem/i18n-problem.utils';
 import { I18nCommandError } from '../i18n-tools/i18n-tools.utils';
 import { getLine } from '../source-position/source-position.utils';
@@ -26,6 +27,11 @@ const DECLARATION_RE = /\.d\.[cm]?ts$/;
  * The folders the messages are never extracted from: the installed packages and the builds.
  */
 const IGNORED_FOLDERS = new Set(['node_modules', 'dist']);
+
+/**
+ * The messages of some files, with the problems the ones of the files after them are added to.
+ */
+type SourceMessages = Pick<ProjectMessages, 'messages' | 'templates' | 'modules'> & { readonly problems: I18nProblem[] };
 
 /**
  * Finds the files of a project that may write messages: the ones its `tsconfig.json` includes (its `include`, `exclude` and
@@ -61,27 +67,59 @@ export function findSourceFiles(dir: string): string[] {
  * many components share it; a file that cannot be read, a template that does not parse and an id shared by different messages
  * are problems, never an exception.
  *
+ * The libraries of its workspace are read for the ids of their messages alone: the build of the project translates them from
+ * its catalogs, whose translations of them are in use.
+ *
  * @param dir - The folder of the project.
- * @param compilerExtensions - The `compilerExtensions` of its `xaendar.json`, which the templates are parsed with, those of
- *   its dependencies too.
+ * @param config - The `compilerExtensions` of its `xaendar.json`, which the templates are parsed with, those of its
+ *   dependencies too, and its `libs`.
  * @param tools - The tools of the messages of the project (see `loadI18nTools`).
- * @returns The messages with where they are written, and the problems.
- * @throws An {@link I18nCommandError} when the compiler extensions of the project, or its `tsconfig.json`, cannot be read.
+ * @returns The messages with where they are written, the ids of the ones of the libraries, and the problems.
+ * @throws An {@link I18nCommandError} when the compiler extensions of the project, its `tsconfig.json` or the one of a
+ *   library cannot be read.
  */
-export async function extractProjectMessages(dir: string, compilerExtensions: readonly string[] | undefined, tools: I18nTools): Promise<ProjectMessages> {
+export async function extractProjectMessages(dir: string, { compilerExtensions, libs = {} }: Pick<XaendarConfig, 'compilerExtensions' | 'libs'>, tools: I18nTools): Promise<ProjectMessages> {
   let registry: Awaited<ReturnType<typeof loadCompilerExtensions>>['registry'];
   try {
-    ({ registry } = await loadCompilerExtensions(dir, { compilerExtensions: compilerExtensions as string[] | undefined, configDir: dir }));
+    ({ registry } = await loadCompilerExtensions(dir, { compilerExtensions, configDir: dir }));
   } catch (error) {
     throw new I18nCommandError((error as Error).message, { cause: error });
   }
 
-  const { options } = loadTsConfig(dir);
+  const files = findSourceFiles(dir);
+  const { messages, problems, templates, modules } = await readSources(files, dir, dir, registry, tools);
+  problems.push(...findConflicts(messages, tools));
+
+  const read = new Set(files);
+  const libraryIds = new Set<string>();
+  for (const { root } of Object.values(libs)) {
+    const folder = resolve(dir, root);
+    const library = await readSources(findSourceFiles(folder).filter(file => !read.has(file)), folder, dir, registry, tools);
+    problems.push(...library.problems);
+    for (const { message } of library.messages) {
+      libraryIds.add(message.id);
+    }
+  }
+
+  return { messages, problems, templates, modules, libraryIds };
+}
+
+/**
+ * Extracts the messages of some files, and of the templates of the components they declare.
+ *
+ * @param files - The absolute paths of the files.
+ * @param root - The folder whose `tsconfig.json` includes them: the project, or a library of its workspace.
+ * @param dir - The folder of the project, which the files are named from.
+ * @param registry - The compiler extensions of the project.
+ * @param tools - The tools of the messages.
+ * @returns The messages, what could not be read, and how many templates and modules were.
+ */
+async function readSources(files: readonly string[], root: string, dir: string, registry: Parameters<typeof parseTemplate>[1], tools: I18nTools): Promise<SourceMessages> {
+  const { options } = loadTsConfig(root);
   const messages = new Array<LocatedMessage>();
   const problems = new Array<I18nProblem>();
   const templates = new Set<string>();
   let modules = 0;
-  const files = findSourceFiles(dir);
   for (let i = 0; i < files.length; i++) {
     const file = files[i];
     const name = relative(dir, file).replaceAll('\\', '/');
@@ -106,7 +144,6 @@ export async function extractProjectMessages(dir: string, compilerExtensions: re
     }
   }
 
-  problems.push(...findConflicts(messages, tools));
   return { messages, problems, templates: templates.size, modules };
 }
 

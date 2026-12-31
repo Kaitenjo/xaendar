@@ -14,5 +14,5 @@ export function extractI18nCommand(): Command {
     .addOption(new Option('--format <format>', 'The format translations are exchanged in: the catalogs are JSON, "xliff" also writes an XLIFF 2.0 file for each language').choices(['json', 'xliff']).default('json'))
     .option('--check', 'Write nothing and fail when something is wrong or a file is out of date (for CI)', false)
     .option('--clean', 'Remove from the catalogs the translations of messages the project no longer has', false)
-    .action(async (options: { format: 'json' | 'xliff', check: boolean, clean: boolean }) => await runI18nCommand(({ config }, i18n, tools) => extractI18n(i18n, config.compilerExtensions, options, tools)));
+    .action(async (options: { format: 'json' | 'xliff', check: boolean, clean: boolean }) => await runI18nCommand(({ config }, i18n, tools) => extractI18n(i18n, config, options, tools)));
 }

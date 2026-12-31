@@ -59,7 +59,7 @@ function createProject(withoutTranslations: readonly string[] = [], replaced: Re
  */
 async function extract(dir: string, format: 'json' | 'xliff' = 'json'): Promise<string> {
   lines = [];
-  await extractI18n(resolveI18nConfig({ sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } }, dir), undefined, { format, check: false, clean: false }, tools);
+  await extractI18n(resolveI18nConfig({ sourceLocale: 'en', locales: { it: 'locale/messages.it.json' } }, dir), {}, { format, check: false, clean: false }, tools);
   return `$ xd extract-i18n${format === 'xliff' ? ' --format xliff' : ''}\n${lines.join('\n')}\n`;
 }
 

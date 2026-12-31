@@ -127,7 +127,7 @@ describe('checkLocale()', () => {
   const text = '{\n  "hello": "Ciao, {nome}!",\n  "old": "Vecchio"\n}';
 
   it('lists the translations that are missing, no longer used and not valid, with their lines, and counts them', () => {
-    const report = checkLocale(source, catalog, 'locale/it.json', text, 'warning', tools);
+    const report = checkLocale(source, new Set(), catalog, 'locale/it.json', text, 'warning', tools);
 
     expect(report).toEqual({
       translated: 1,
@@ -145,8 +145,8 @@ describe('checkLocale()', () => {
   });
 
   it('makes a missing translation an error, or no problem, as asked, always counting it', () => {
-    const asError = checkLocale(source, catalog, 'locale/it.json', text, 'error', tools);
-    const ignored = checkLocale(source, catalog, 'locale/it.json', text, 'ignore', tools);
+    const asError = checkLocale(source, new Set(), catalog, 'locale/it.json', text, 'error', tools);
+    const ignored = checkLocale(source, new Set(), catalog, 'locale/it.json', text, 'ignore', tools);
 
     expect(asError.problems.filter(({ message }) => message.startsWith('No translation')).map(({ severity }) => severity)).toEqual(['error', 'error']);
     expect(ignored.problems.some(({ message }) => message.startsWith('No translation'))).toBe(false);
@@ -154,7 +154,7 @@ describe('checkLocale()', () => {
   });
 
   it('tells the column of a problem of syntax', () => {
-    const report = checkLocale(new Map([['a', { text: 'A', locations: [] }]]), new Map([['a', 'B {']]), 'it.json', '', 'warning', tools);
+    const report = checkLocale(new Map([['a', { text: 'A', locations: [] }]]), new Set(), new Map([['a', 'B {']]), 'it.json', '', 'warning', tools);
 
     expect(report.problems[0].message).toMatch(/^The translation of "a" is not valid \(syntax, column \d+\): /);
   });

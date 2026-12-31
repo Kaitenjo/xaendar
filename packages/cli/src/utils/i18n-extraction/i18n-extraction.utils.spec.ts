@@ -118,7 +118,7 @@ describe('findSourceFiles()', () => {
     });
 
     expect(findSourceFiles(`${root}/shop`).map(file => file.slice(root.length + 1))).toEqual(['shared/texts.ts', 'shop/src/main.ts']);
-    const { messages } = await extractProjectMessages(`${root}/shop`, undefined, await loadI18nTools(`${root}/shop`));
+    const { messages } = await extractProjectMessages(`${root}/shop`, {}, await loadI18nTools(`${root}/shop`));
     expect(messages.map(({ message, file, line }) => [message.text, file, line])).toEqual([['Saved', '../shared/texts.ts', 2]]);
   });
 
@@ -137,7 +137,7 @@ describe('extractProjectMessages()', () => {
   it('extracts the messages of the templates and of the modules, with the file and the line of each', async () => {
     const tools = await loadI18nTools(`${root}/app`);
 
-    const { messages, problems, templates, modules } = await extractProjectMessages(`${root}/app`, undefined, tools);
+    const { messages, problems, templates, modules } = await extractProjectMessages(`${root}/app`, {}, tools);
 
     expect(problems).toEqual([]);
     expect({ templates, modules }).toEqual({ templates: 2, modules: 1 });
@@ -154,7 +154,7 @@ describe('extractProjectMessages()', () => {
   it('reports what cannot be read, naming the file and the line, and the id shared by different messages', async () => {
     const tools = await loadI18nTools(`${root}/broken`);
 
-    const { problems } = await extractProjectMessages(`${root}/broken`, undefined, tools);
+    const { problems } = await extractProjectMessages(`${root}/broken`, {}, tools);
 
     expect(problems.map(({ file, line, severity, message }) => `${file}:${line}: ${severity}: ${message.split('\n')[0].slice(0, 90)}`).sort()).toMatchInlineSnapshot(`
       [
@@ -169,9 +169,40 @@ describe('extractProjectMessages()', () => {
     `);
   });
 
+  it('gives the ids of the libraries of the workspace apart, and reports what cannot be read there', async () => {
+    const i18n = (id: string) => `<p i18n="@@${id}">Text</p>`;
+    write({
+      'workspace/package.json': { name: 'workspace', dependencies: { '@xaendar/i18n': '^1.0.0' } },
+      'workspace/tsconfig.json': { include: ['src/**/*.ts', 'libraries/shared/src/**/*.ts'] },
+      'workspace/node_modules/@xaendar/i18n/package.json': I18N_PACKAGE['node_modules/@xaendar/i18n/package.json'],
+      'workspace/node_modules/@xaendar/i18n/compiler.js': I18N_PACKAGE['node_modules/@xaendar/i18n/compiler.js'],
+      'workspace/src/a.xd.component.ts': component('app-a', './a.xd.component.html'),
+      'workspace/src/a.xd.component.html': i18n('app.title'),
+      'workspace/libraries/ui/tsconfig.json': { extends: '../../tsconfig.json', include: ['src/**/*.ts'] },
+      'workspace/libraries/ui/src/ui-tip.xd.component.ts': component('ui-tip', './ui-tip.xd.component.html'),
+      'workspace/libraries/ui/src/ui-tip.xd.component.html': i18n('ui.tip'),
+      'workspace/libraries/ui/src/messages.ts': 'import { msg } from \'@xaendar/i18n\';\nexport const close = msg({ id: \'ui.close\' })`Close`;\n',
+      // The tsconfig.json of the project includes it: its messages are the ones of the project
+      'workspace/libraries/shared/tsconfig.json': { include: ['src/**/*.ts'] },
+      'workspace/libraries/shared/src/messages.ts': 'import { msg } from \'@xaendar/i18n\';\nexport const ok = msg({ id: \'shared.ok\' })`OK`;\n'
+    });
+    const dir = `${root}/workspace`;
+    const tools = await loadI18nTools(dir);
+    const libs = { '@acme/ui': { root: 'libraries/ui' }, '@acme/shared': { root: 'libraries/shared' } };
+
+    const extraction = await extractProjectMessages(dir, { libs }, tools);
+
+    expect(extraction).toMatchObject({ problems: [], templates: 1, modules: 1 });
+    expect(extraction.messages.map(({ message }) => message.id)).toEqual(['shared.ok', 'app.title']);
+    expect(extraction.libraryIds).toEqual(new Set(['ui.close', 'ui.tip']));
+
+    write({ 'workspace/libraries/ui/src/ui-tip.xd.component.html': '<p>@if (</p>' });
+    expect((await extractProjectMessages(dir, { libs }, tools)).problems).toEqual([expect.objectContaining({ file: 'libraries/ui/src/ui-tip.xd.component.html', line: 1, severity: 'error' })]);
+  });
+
   it('fails when the compiler extensions of the project cannot be loaded', async () => {
     const tools = await loadI18nTools(`${root}/app`);
 
-    await expect(extractProjectMessages(`${root}/app`, ['./missing.js'], tools)).rejects.toThrow('Cannot find the compiler extension ./missing.js');
+    await expect(extractProjectMessages(`${root}/app`, { compilerExtensions: ['./missing.js'] }, tools)).rejects.toThrow('Cannot find the compiler extension ./missing.js');
   });
 });

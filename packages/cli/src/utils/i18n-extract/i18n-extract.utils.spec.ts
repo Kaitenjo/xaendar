@@ -61,8 +61,8 @@ function read(dir: string, path: string): string {
 /**
  * Runs the extraction on a project, whose configuration is the one given.
  */
-function run(dir: string, i18n: Partial<XaendarI18nConfig> = {}, options: Partial<Parameters<typeof extractI18n>[2]> = {}): Promise<boolean> {
-  return extractI18n(resolveI18nConfig({ sourceLocale: 'en', locales: { it: 'locale/messages.it.json' }, ...i18n }, dir), undefined, { format: 'json', check: false, clean: false, ...options }, tools);
+function run(dir: string, i18n: Partial<XaendarI18nConfig> = {}, options: Partial<Parameters<typeof extractI18n>[2]> = {}, project: Parameters<typeof extractI18n>[1] = {}): Promise<boolean> {
+  return extractI18n(resolveI18nConfig({ sourceLocale: 'en', locales: { it: 'locale/messages.it.json' }, ...i18n }, dir), project, { format: 'json', check: false, clean: false, ...options }, tools);
 }
 
 /**
@@ -164,6 +164,24 @@ describe('extractI18n()', () => {
 
     expect(read(dir, 'locale/messages.it.json')).toBe('{\n  "bye": "Ciao"\n}\n');
     expect(log).toHaveBeenCalledWith('Wrote locale/messages.it.json');
+  });
+
+  it('leaves the translations of the messages of the libraries of the workspace, which the build of the project uses', async () => {
+    const catalog = '{\n  "bye": "Ciao",\n  "ui.close": "Chiudi"\n}\n';
+    const dir = createProject({
+      'locale/messages.it.json': catalog,
+      'libraries/ui/tsconfig.json': JSON.stringify({ include: ['src/**/*.ts'] }),
+      'libraries/ui/src/messages.ts': 'import { msg } from \'@xaendar/i18n\';\nexport const close = msg({ id: \'ui.close\' })`Close`;\n'
+    });
+    const project = { libs: { '@acme/ui': { root: 'libraries/ui' } } };
+
+    expect(await run(dir, {}, {}, project)).toBe(true);
+    expect(await run(dir, {}, { check: true, clean: true }, project)).toBe(true);
+    expect(await run(dir, {}, { clean: true }, project)).toBe(true);
+
+    expect(read(dir, 'locale/messages.it.json')).toBe(catalog);
+    expect(read(dir, 'locale/messages.en.json')).not.toContain('ui.close');
+    expect(output().filter(line => line.includes('ui.close'))).toEqual([]);
   });
 
   it('writes an XLIFF file for each language with --format xliff, the translation of a message its target', async () => {

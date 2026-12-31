@@ -132,10 +132,11 @@ export function findKeyLine(text: string, id: string): number | undefined {
 
 /**
  * Checks the translations of a language against the messages of the project: what has none (a problem as `missing` says),
- * what is no longer in the project (a warning), and what is not a valid translation of its message (an error, whatever
- * `missing` says).
+ * what is no longer in the project nor in the libraries of its workspace (a warning), and what is not a valid translation of
+ * its message (an error, whatever `missing` says).
  *
  * @param source - The source catalog.
+ * @param libraryIds - The ids of the messages of the libraries, whose translations are in use but not checked.
  * @param catalog - The translations by id.
  * @param file - The catalog, relative to the project.
  * @param text - The text of the file, which the lines of the problems are read from.
@@ -143,7 +144,7 @@ export function findKeyLine(text: string, id: string): number | undefined {
  * @param tools - The tools of the messages.
  * @returns The problems, and the counts.
  */
-export function checkLocale(source: ReadonlyMap<string, CatalogEntry>, catalog: ReadonlyMap<string, string>, file: string, text: string, missing: I18nMissing, tools: I18nTools): LocaleReport {
+export function checkLocale(source: ReadonlyMap<string, CatalogEntry>, libraryIds: ReadonlySet<string>, catalog: ReadonlyMap<string, string>, file: string, text: string, missing: I18nMissing, tools: I18nTools): LocaleReport {
   const problems = new Array<I18nProblem>();
   const report = { problems, translated: 0, missing: 0, invalid: 0, unused: new Array<string>() };
   for (const [id, { text: message }] of source) {
@@ -170,7 +171,7 @@ export function checkLocale(source: ReadonlyMap<string, CatalogEntry>, catalog: 
   }
 
   for (const id of catalog.keys()) {
-    if (!source.has(id)) {
+    if (!source.has(id) && !libraryIds.has(id)) {
       report.unused.push(id);
       problems.push({ file, line: findKeyLine(text, id), severity: 'warning', message: `"${id}" is no longer a message of the project: remove it, or run xd extract-i18n --clean` });
     }
