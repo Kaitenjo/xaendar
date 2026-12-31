@@ -3027,7 +3027,7 @@
           "r8c1": "Redirect a path",
           "r8c2": "<code>{ path: 'people/:id', redirectTo: '/users/:id' }</code>",
           "r9c1": "Load the data first",
-          "r9c2": "<code>preload: { user: ({ params, inject }) =&gt; inject(Api).user(params.id) }</code>, read in <code>router.preloaded()</code>",
+          "r9c2": "<code>preload: { user }</code>, with <code>const user: Preload&lt;User, 'users/:id'&gt; = ({ params, inject }) =&gt; inject(Api).user(params.id)</code>, read in <code>router.preloaded()</code>",
           "r10c1": "Show the navigation in progress",
           "r10c2": "<code>router.navigating()</code>, <code>null</code> once the page shows",
           "r11c1": "Show an error page",

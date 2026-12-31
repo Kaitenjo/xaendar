@@ -11,13 +11,13 @@ import type { GuardContext, MaybeAsync } from './guard.type';
  *
  * @example
  * ```ts
- * const user: Preload<User> = ({ params, inject, signal }) => inject(Api).getUser(params.id, { signal });
+ * const user: Preload<User, 'users/:id'> = ({ params, inject, signal }) => inject(Api).getUser(params.id, { signal });
  * // on a nested route: the posts of the team the route above loaded with the user
  * const posts: Preload<Post[]> = async ({ inject, signal }, parent) => {
  *   const { user } = await parent() as { user: User };
  *   return inject(Api).getPosts(user.teamId, { signal });
  * };
- * // the parameters typed by the path of the route from the root
+ * // the path typing the parameters, from the root, written once for the table of routes too
  * const USER = 'users/:id';
  * const profile: Preload<User, typeof USER> = ({ params, inject }) => inject(Api).getUser(params.id);
  * ```

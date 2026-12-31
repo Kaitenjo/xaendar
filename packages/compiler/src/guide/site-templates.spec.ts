@@ -12,8 +12,9 @@ import { parseTemplate } from '../public-api';
  */
 const SITE = resolve(import.meta.dirname, '../../../../src/docs/src');
 /**
- * The files that are no template of the compiler alone: pages of a project, what the server writes, a block of the
- * compiler extension of `@xaendar/i18n`.
+ * The files that are no template of the compiler alone: pages of a project, what the server writes, and the blocks of
+ * the compiler extension of `@xaendar/i18n`, which the spec of the guide of the internationalization, in the CLI,
+ * compiles with it.
  */
 const NOT_TEMPLATES = /^(installation\/index|patterns\/no-flash|tools\/internationalization\/cart|tools\/[\w-]+-output)\.html$/;
 

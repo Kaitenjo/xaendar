@@ -140,7 +140,7 @@ type Preloads = Readonly<Record<string, Preload>>
 The `resolve` of other routers, blocking, with `provideRouter(routes, withPreloads())`: the navigation waits for the values of its routes, the previous page and the URL staying meanwhile, and the page reads them in `router.preloaded()` at its first render.
 
 ```ts
-const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserApi).get(params.id, { signal }).catch(() => null);
+const user: Preload<User | null, 'users/:id'> = ({ params, inject, signal }) => inject(UserApi).get(params.id, { signal }).catch(() => null);
 { path: 'users/:id', component: UserPage, preload: { user } }
 // in the page: this.router.preloaded().user, in the template or a computed
 ```
@@ -375,9 +375,9 @@ isNotFound(error: unknown): error is NotFoundError
 - `notFound()` is for a resource the route's parameters name and the API does not have; a path matching no route is the job of a `**` route: without one the outlets show nothing there, and the dev server warns in the console (`no route matches "/abuot"`).
 
 ```ts
-{ path: 'users/:id', component: UserPage, errorComponent: UserErrorPage,
-  preload: { user: async ({ params, inject, signal }) => (await inject(UserApi).get(params.id, { signal })) ?? throwNotFound() } }
 const throwNotFound = (): never => { throw notFound(); };
+const user: Preload<User, 'users/:id'> = async ({ params, inject, signal }) => (await inject(UserApi).get(params.id, { signal })) ?? throwNotFound();
+{ path: 'users/:id', component: UserPage, errorComponent: UserErrorPage, preload: { user } }
 ```
 
 ### Scroll, focus, announcements

@@ -178,7 +178,7 @@ export type GuardContext<Path extends string = string, FromPath extends string =
    *   response?.headers.set('cache-control', 'private, no-store');
    *   return session.user !== null || '/login';
    * };
-   * const product: Preload<Product> = async ({ params, response, inject }) => {
+   * const product: Preload<Product, 'products/:id'> = async ({ params, response, inject }) => {
    *   const found = await inject(Catalog).find(params.id);
    *   if (found.discontinued && response) {
    *     response.status = 410; // the error page of notFound(), answered as gone

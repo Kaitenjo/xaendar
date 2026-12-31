@@ -410,8 +410,8 @@ export const renewSession: CanActivate = async ({ inject, request, response, sig
 };
 
 /** A product withdrawn answers 410 with the error page of its route, instead of the 404 of notFound(). */
-export const product: Preload<Product> = async ({ inject, params, response, signal }) => {
-  const answer = await inject(HttpClient).fetch(\`/api/products/\${pathSegment(params['id'])}\`, signal);
+export const product: Preload<Product, 'products/:id'> = async ({ inject, params, response, signal }) => {
+  const answer = await inject(HttpClient).fetch(\`/api/products/\${pathSegment(params.id)}\`, signal);
   if (answer.status === 410) {
     if (response) {
       response.status = 410;
@@ -625,7 +625,7 @@ import { UserApi, type User } from './users/user.api';
  * Loads the user of the route before the page shows: the navigation waits, the previous page staying meanwhile.
  * Handled here, a failure shows the page with null instead of refusing the navigation.
  */
-const user: Preload<User | null> = ({ params, inject, signal }) => inject(UserApi).get(params.id, { signal }).catch(() => null);
+const user: Preload<User | null, 'users/:id'> = ({ params, inject, signal }) => inject(UserApi).get(params.id, { signal }).catch(() => null);
 
 export const routes = defineRoutes([
   {
@@ -786,9 +786,18 @@ export class AppComponent extends CustomElement {
 export const ERROR_PAGES: SourceFile = {
   name: 'user.routes.ts',
   lang: 'ts',
-  code: `import { defineRoutes, notFound } from '@xaendar/router';
+  code: `import { defineRoutes, notFound, type Preload } from '@xaendar/router';
 import { UserErrorPageComponent } from './users/user-error-page.xd.component';
-import { UserApi } from './users/user.api';
+import { UserApi, type User } from './users/user.api';
+
+const user: Preload<User, 'users/:id'> = async ({ params, inject, signal }) => {
+  const found = await inject(UserApi).get(params.id, { signal });
+  if (!found) {
+    throw notFound(\`No user \${params.id}\`);
+  }
+
+  return found;
+};
 
 export const routes = defineRoutes([
   {
@@ -796,16 +805,7 @@ export const routes = defineRoutes([
     load: () => import('./users/user-page.xd.component').then(module => module.UserPageComponent),
     // Shown in place of the page, at its URL, when a guard, a preload or the loading of the route throws
     errorComponent: UserErrorPageComponent,
-    preload: {
-      user: async ({ params, inject, signal }) => {
-        const user = await inject(UserApi).get(params.id, { signal });
-        if (!user) {
-          throw notFound(\`No user \${params.id}\`);
-        }
-
-        return user;
-      }
-    }
+    preload: { user }
   }
 ]);
 
@@ -852,7 +852,7 @@ export class UserErrorPageComponent extends CustomElement {
 export const TITLES: SourceFile = {
   name: 'app.routes.ts',
   lang: 'ts',
-  code: `import { defineRoutes } from '@xaendar/router';
+  code: `import { defineRoutes, type Preload } from '@xaendar/router';
 import { HomePageComponent } from './home-page.xd.component';
 import { UserApi, type User } from './users/user.api';
 
@@ -863,12 +863,14 @@ declare module '@xaendar/router' {
   }
 }
 
+const user: Preload<User, 'users/:id'> = ({ params, inject }) => inject(UserApi).get(params.id);
+
 export const routes = defineRoutes([
   { path: '', component: HomePageComponent, title: 'Home', meta: { breadcrumb: 'Home' } },
   {
     path: 'users/:id',
     load: () => import('./users/user-page.xd.component').then(module => module.UserPageComponent),
-    preload: { user: ({ params, inject }) => inject(UserApi).get(params.id) },
+    preload: { user },
     // Read once the user is preloaded
     title: ({ preloaded }) => (preloaded.user as User).name
   }
@@ -1051,11 +1053,12 @@ export const SERVER_CONFIG: SourceFile = {
 export const SERVER_STATUS: SourceFile = {
   name: 'app.routes.ts',
   lang: 'ts',
-  code: `export const routes = defineRoutes([
+  code: `const product: Preload<Product, 'products/:id'> = async ({ params, inject }) => (await inject(Api).product(params.id)) ?? throwNotFound();
+
+export const routes = defineRoutes([
   { path: '', component: HomePageComponent },
   { path: 'shop', redirectTo: '/products' },          // 302, Location: /products
-  { path: 'products/:id', component: ProductPageComponent, errorComponent: ProductErrorComponent,
-    preload: { product: async ({ params, inject }) => (await inject(Api).product(params.id)) ?? throwNotFound() } },
+  { path: 'products/:id', component: ProductPageComponent, errorComponent: ProductErrorComponent, preload: { product } },
   { path: 'old-catalog', component: GonePageComponent, status: 410 },
   { path: '**', component: NotFoundPageComponent, status: 404 } // and 404.html when prerendered
 ]);
