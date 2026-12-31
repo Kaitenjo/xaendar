@@ -213,7 +213,22 @@ export class Computed<T = any> {
 
     // ~clean~, and no State changed since: the cached value is the one to return
     if (this.#flags & STATE_BITS || this.#version !== GLOBAL_STATE.version) {
-      Computed.#refresh(this);
+      if (this.#flags & EVALUATED) {
+        Computed.#refresh(this);
+      } else {
+        /*
+          N.B. Deliberate: a first evaluation has no source to look at, and goes without `#refresh`, a frame of the stack
+          less for each Computed of a chain: the first read of one as long as the data of a user, as the running total of a
+          list read from its last row, goes down all of it. What an overflow leaves is assigned, as `#refresh` does
+        */
+        try {
+          Computed.#computeValue(this);
+        } finally {
+          if ((this.#flags & STATE_BITS) === COMPUTING) {
+            this.#flags = FAILED | DIRTY | ARMED | INCOMPLETE;
+          }
+        }
+      }
     }
 
     /*

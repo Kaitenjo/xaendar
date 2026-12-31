@@ -132,6 +132,27 @@ describe('Computed', () => {
       expect(state[HAS_SINKS]()).toBe(true);
     });
 
+    it('takes three frames of the stack for each Computed of a chain read for the first time, its callback included', () => {
+      const { stackTraceLimit } = Error;
+      Error.stackTraceLimit = Infinity;
+      const framesOf = (length: number) => {
+        let frames = 0;
+        let last = new Computed(() => { frames = new Error().stack!.split('\n').length; });
+        for (let i = 1; i < length; i++) {
+          const previous = last;
+          last = new Computed(() => previous.get());
+        }
+
+        last.get();
+        return frames;
+      };
+
+      const added = framesOf(20) - framesOf(10);
+      Error.stackTraceLimit = stackTraceLimit;
+
+      expect(added).toBe(30);
+    });
+
     it('tells along a chain of any length that nothing changed', () => {
       const state = new State(1);
       const { chain } = makeChain(() => Math.sign(state.get()));
@@ -174,6 +195,27 @@ describe('Computed', () => {
       state.set(3);
       expect(notify).toHaveBeenCalledTimes(2);
       expect(shown.get()).toBe(3);
+    });
+
+    it('evaluates again one stopped once the callback of its first evaluation was over', () => {
+      setDevMode(true);
+      let fails = true;
+      const total = new Computed(() => {
+        if (fails) {
+          throw new Error('total');
+        }
+
+        return 1;
+      });
+
+      // The log of the error finds no room left in the stack
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => { throw new RangeError('Maximum call stack size exceeded'); });
+      expect(() => total.get()).toThrow(RangeError);
+      errorSpy.mockRestore();
+      setDevMode(false);
+
+      fails = false;
+      expect(total.get()).toBe(1);
     });
   });
 
