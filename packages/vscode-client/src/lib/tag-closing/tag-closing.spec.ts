@@ -59,7 +59,11 @@ describe('registerTagClosing', () => {
     ['<!-- a --><b title=\'>\'>', 'b'],
     ['H<sub>', 'sub'],
     ['<p>it\'s<b>', 'b'],
-    ['{ size<string>() }<b>', 'b']
+    ['{ size<string>() }<b>', 'b'],
+    ['{ size(\n<b>', 'b'],
+    ['@if (a) { <i>a</i>b<b>', 'b'],
+    ['<p )>', 'p'],
+    ['<p class.[a[b c>', 'p']
   ])('closes the tag opened by %s, leaving the cursor inside', (text, name) => {
     expect(type(text)).toBe(`$0</${name}>`);
     expect(mocks.insertSnippet.mock.lastCall![1]).toEqual({ line: 0, character: text.length });
@@ -81,7 +85,10 @@ describe('registerTagClosing', () => {
     ['<p title="</p>">a</', 'p'],
     ['<p><my-icon class.[&>path]:fill="{ on() }" /></', 'p'],
     ['<p>a <!-- b --></', 'p'],
-    ['@if (a < b) { <b>a</', 'b']
+    ['@if (a < b) { <b>a</', 'b'],
+    ['<p title="a" <b>a</', 'b'],
+    ['<p><b><i></b></i></', 'p'],
+    ['<b><legacy:b></b></', 'b']
   ])('completes the closing tag of %s with the innermost element left open, leaving the cursor after it', (text, name) => {
     expect(type(text)).toBe(`${name}>$0`);
     expect(mocks.insertSnippet.mock.lastCall![1]).toEqual({ line: 0, character: text.length });
@@ -96,6 +103,19 @@ describe('registerTagClosing', () => {
 
   it.each(['/', 'a/', '<br/', '<p>a</p></', '<br></', '</', '<p title="</', '<p title="--></', '<p>a<b</', '<p @if (a </', '<p class.[&>a </', '<p><!-- <b></'])('completes nothing after %s', text => {
     expect(type(text)).toBeUndefined();
+  });
+
+  it.each([
+    ['type arguments left open', '<a ', 'x<b<c>', '>', undefined],
+    ['brackets holding a >', '<a ', 'x<b [>', ' <i>', '$0</i>'],
+    ['tags left open', '', '<a', '>', undefined],
+    ['parentheses left open', '<a ', '(b', '>', undefined],
+    ['end tags closing nothing', '<a>'.repeat(20_000), '</b>', '</', 'a>$0']
+  ])('reads thousands of %s in linear time', (_name, start, repeated, typed, snippet) => {
+    const text = `${start}${repeated.repeat(20_000)}${typed}`;
+    const before = process.cpuUsage();
+    expect(type(text)).toBe(snippet);
+    expect(process.cpuUsage(before).user / 1000).toBeLessThan(300);
   });
 
   it('answers only a > or a / typed in a template with one cursor, unless the setting of VS Code turns it off', () => {

@@ -1,24 +1,11 @@
 import { type Disposable, type Position, Range, SnippetString, type TextDocument, type TextDocumentContentChangeEvent, type TextDocumentChangeReason, window, workspace } from 'vscode';
 import { TEMPLATE_LANGUAGE } from '../constants/template-language.const';
-
-/**
- * A comment, a closing tag, with its name, or an opening tag, with its name and, when it is complete, the `>` ending it. A
- * `>` inside a string, the parentheses of a block or of a directive, the type arguments of a directive (`@@tip<string>`) or
- * the square brackets of a class binding (`class.[&>p]:mt-4`), which end at a whitespace when nothing closes them, does not
- * end it: a tag whose string, parentheses or brackets are still open takes the rest of the text. The type arguments of an
- * interpolation (`{ size<string>() }`) are not a tag.
- */
-const COMMENT_OR_TAG = /<!--[^]*?(?:-->|$)|<\/(?<closed>[a-z][\w:.-]*)|(?<!\{[^{}\n]*[\w$])<(?<opened>[a-z][\w:.-]*)(?:[^<>"'()[]|\[(?:[^\s"<[\]]|\[[^\s"<[\]]*\])*(?:\]|(?![^\s"<]))|"[^"]*"|'[^']*'|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)|(?<=[\w$])<(?:[^<>]|<[^<>]*>)*>)*(?:(?<end>>)|["'(][^]*$|$)/gi;
+import { findOpenElements } from './open-elements';
 
 /**
  * What follows the `</` of a closing tag that is complete.
  */
 const CLOSING_TAG_END = /^[a-z][\w:.-]*\s*>/i;
-
-/**
- * The HTML elements that have no closing tag.
- */
-const VOID_ELEMENT = /^(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)$/i;
 
 /**
  * Closes the tags of the templates as they are typed, as VS Code does in HTML: the `>` of `<div>` adds `</div>` after the
@@ -62,10 +49,8 @@ function isTypedCharacter(changes: readonly TextDocumentContentChangeEvent[], re
  *   or no tag.
  */
 function closeOpenedTag(document: TextDocument, position: Position): SnippetString | undefined {
-  const text = document.getText(new Range(0, 0, position.line, position.character));
-  const tag = [...text.matchAll(COMMENT_OR_TAG)].at(-1);
-  const name = tag && tag.index + tag[0].length === text.length && getOpenedElement(tag);
-  return name ? new SnippetString().appendTabstop(0).appendText(`</${name}>`) : undefined;
+  const elements = findOpenElements(document.getText(new Range(0, 0, position.line, position.character)));
+  return elements?.endsWithOpeningTag ? new SnippetString().appendTabstop(0).appendText(`</${elements.names.at(-1)}>`) : undefined;
 }
 
 /**
@@ -85,35 +70,6 @@ function completeClosingTag(document: TextDocument, position: Position): Snippet
     return undefined;
   }
 
-  const text = document.getText(new Range(0, 0, line, character - 2));
-  const elements = new Array<string>();
-  for (const tag of text.matchAll(COMMENT_OR_TAG)) {
-    const { closed, end } = tag.groups!;
-    if (closed) {
-      // An element of a scope (`<legacy:acme-card>`) can be closed by its name alone
-      const index = elements.findLastIndex(name => name === closed || name.endsWith(`:${closed}`));
-      elements.length = index < 0 ? elements.length : index;
-    } else if (!end && tag.index + tag[0].length === text.length && !/^<!--[^]*-->$/.test(tag[0])) {
-      return undefined;
-    } else {
-      const name = getOpenedElement(tag);
-      if (name) {
-        elements.push(name);
-      }
-    }
-  }
-
-  const name = elements.at(-1);
+  const name = findOpenElements(document.getText(new Range(0, 0, line, character - 2)))?.names.at(-1);
   return name ? new SnippetString().appendText(following.startsWith('>') ? name : `${name}>`).appendTabstop(0) : undefined;
-}
-
-/**
- * Tells which element a tag opens.
- *
- * @param tag - The tag, or the comment, found by {@link COMMENT_OR_TAG}.
- * @returns The name of the element, `undefined` for a comment, a tag without its `>`, one closing itself or a void element.
- */
-function getOpenedElement(tag: RegExpExecArray): string | undefined {
-  const { opened, end } = tag.groups!;
-  return end && !tag[0].endsWith('/>') && !VOID_ELEMENT.test(opened) ? opened : undefined;
 }
