@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createServer, type InlineConfig, resolveConfig, type ViteDevServer } from 'vite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tsconfigAppJson } from '../../commands/new/templates/tsconfig-app-json/tsconfig-app-json';
 import { tsconfigJson } from '../../commands/new/templates/tsconfig-json/tsconfig-json';
 import { tsconfigSpecJson } from '../../commands/new/templates/tsconfig-spec-json/tsconfig-spec-json';
@@ -57,6 +57,14 @@ describe('createTsconfigPathsPlugin()', () => {
     expect(await resolve('@/core/missing', 'main.spec.ts')).toBeUndefined();
     expect(await resolve('./missing', 'main.spec.ts')).toBeUndefined();
     expect(await resolve('@/core/missing', 'main.ts')).toBeUndefined();
+  });
+
+  it('resolves the imports of a spec on a network share from the share', () => {
+    const { resolveId } = createTsconfigPathsPlugin();
+    const resolve = vi.fn();
+
+    (resolveId as (this: object, source: string, importer: string) => unknown).call({ resolve }, '@/core/name', '//srv/pub/app/src/main.spec.ts');
+    expect(resolve).toHaveBeenCalledExactlyOnceWith('@/core/name', '//srv/pub/app/src/index.ts', { skipSelf: true });
   });
 
   it('keeps what the configuration of the project says', async () => {

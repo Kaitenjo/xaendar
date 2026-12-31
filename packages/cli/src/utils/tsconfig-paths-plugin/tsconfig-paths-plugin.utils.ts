@@ -23,7 +23,7 @@ export function createTsconfigPathsPlugin(): Plugin {
     // Without `enforce`, asked only for what Vite resolved nowhere
     resolveId(source, importer) {
       return importer && SPEC_RE.test(importer) && !source.startsWith('.') && !isAbsolute(source)
-        ? this.resolve(source, posix.join(posix.dirname(importer), 'index.ts'), { skipSelf: true })
+        ? this.resolve(source, `${posix.dirname(importer)}/index.ts`, { skipSelf: true })
         : null;
     }
   };

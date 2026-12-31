@@ -2,7 +2,7 @@ import { getOrInsertComputed } from '@xaendar/common';
 import { type ComponentMetadata, type ComponentEventMetadata, type ExtensionRegistry, listTypeReferences, parseTemplate, walkTemplate } from '@xaendar/compiler';
 import { getComponentParts } from '@xaendar/language-core';
 import { toModelName } from '@xaendar/internals';
-import { posix } from 'node:path';
+import { dirname } from 'node:path';
 import { type ClassDeclaration, displayPartsToString, type Expression, findAncestor, forEachChild, getCombinedModifierFlags, getDecorators, isArrayLiteralExpression, isCallExpression, isClassDeclaration, isIdentifier, isImportDeclaration, isMethodDeclaration, isNoSubstitutionTemplateLiteral, isNumericLiteral, isObjectLiteralExpression, isPrefixUnaryExpression, isPropertyDeclaration, isStringLiteral, type InterfaceType, type JSDocTagInfo, ModifierFlags, type Node, type Program, SignatureKind, type StringLiteral, type Symbol as TypeScriptSymbol, SymbolFlags, SyntaxKind, sys, type Type, type TypeChecker, TypeFormatFlags, type TypeReference } from 'typescript';
 import type { CustomElementsManifestAttribute } from '../../types/custom-elements-manifest/custom-elements-manifest-attribute.type';
 import type { CustomElementsManifestCssProperty } from '../../types/custom-elements-manifest/custom-elements-manifest-css-property.type';
@@ -17,7 +17,7 @@ import type { CustomElementsManifestTyped } from '../../types/custom-elements-ma
 import type { CustomElementsManifest } from '../../types/custom-elements-manifest/custom-elements-manifest.type';
 import type { ElementSource } from '../../types/element-source.type';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
-import { toPosixPath } from '../../utils/path/path.utils';
+import { resolvePosixPath, toPosixPath } from '../../utils/path/path.utils';
 
 /**
  * The file of the package holding the Custom Elements Manifest of the library.
@@ -343,7 +343,7 @@ function readSuperclass({ base, checker, klass }: ElementSource): CustomElements
  * @returns The names, in the order of the template.
  */
 function readSlots({ templateUrl, modulePath }: ComponentMetadata, registry: ExtensionRegistry | undefined): string[] {
-  const text = templateUrl && sys.readFile(posix.join(posix.dirname(toPosixPath(modulePath)), templateUrl));
+  const text = templateUrl && sys.readFile(resolvePosixPath(dirname(modulePath), templateUrl));
   if (!text) {
     return [];
   }

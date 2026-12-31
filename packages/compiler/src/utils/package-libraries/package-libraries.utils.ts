@@ -333,7 +333,7 @@ function toEntries({ name, version, module, signals, root, mtimeMs }: ExtensionP
       throw new Error(`The compiler extension of ${name}, ${String(module)}, is not a file of the package: write xaendar.compilerExtension of its package.json as a path inside it, e.g. ./compiler.js`);
     }
 
-    const file = posix.join(root, module);
+    const file = toPackageFile(root, module);
     try {
       entries.push({ name, version, file, mtimeMs: statSync(file).mtimeMs });
     } catch (error) {
@@ -417,7 +417,7 @@ function loadLibrary(root: string, packageJson: PackageJson): PackageLibrary | u
     throw new Error(`The manifest of ${packageJson.name}, ${manifestPath}, is not a file of the package: write xaendar.manifest of its package.json as a path inside it, e.g. ./xaendar-manifest.json`);
   }
 
-  const path = posix.join(root, manifestPath);
+  const path = toPackageFile(root, manifestPath);
   let manifest: unknown;
   try {
     manifest = JSON.parse(readFileSync(path, 'utf-8'));
@@ -697,6 +697,20 @@ function isPackagePath(path: unknown): path is string {
 }
 
 /**
+ * Gives the absolute path of a file of a package.
+ *
+ * N.B. Not `posix.join`, which leaves one of the two slashes a network share starts with (`//server/share`): Windows would
+ * read the file on the current drive, and run the compiler extension another user wrote there.
+ *
+ * @param root - The absolute path of the root of the package, with forward slashes.
+ * @param path - The path of the file, as the `package.json` writes it (`./compiler.js`).
+ * @returns The path, with forward slashes.
+ */
+function toPackageFile(root: string, path: string): string {
+  return `${root}/${posix.normalize(path)}`;
+}
+
+/**
  * Checks that a library has the format this version of Xaendar reads, when its manifest tells one: a manifest telling none
  * is not one Xaendar writes (see {@link findInvalidDeclaration}). The code of another format would fail in the browser,
  * where nothing names the library.
@@ -769,7 +783,7 @@ function readSubpaths({ exports }: PackageJson, root: string): Map<string, strin
     for (let i = 0; i < paths.length; i++) {
       const conditions = exports[paths[i]];
       if (typeof conditions === 'object' && conditions !== null && 'types' in conditions && typeof conditions.types === 'string') {
-        subpaths.set(normalizeFileName(posix.join(root, conditions.types)), paths[i]);
+        subpaths.set(normalizeFileName(toPackageFile(root, conditions.types)), paths[i]);
       }
     }
   }

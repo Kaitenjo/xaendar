@@ -120,7 +120,7 @@ export function addTokensToElements(manifest: CustomElementsManifest, { declarat
       const metadata = declarations.get(`${module}#${element.name}`)!;
       const { styleUrls = [], templateUrl } = metadata as { readonly styleUrls?: readonly string[], readonly templateUrl?: string };
       const files = templateUrl === undefined ? styleUrls : [...styleUrls, templateUrl];
-      const read = new Set(files.flatMap(file => readUsedNames(posix.join(base, posix.dirname(module), file))));
+      const read = new Set(files.flatMap(file => readUsedNames(`${base}/${posix.join(posix.dirname(module), file)}`)));
       const documented = element.cssProperties ?? [];
       const added = tokens
         .filter(({ name }) => read.has(name) && !documented.some(property => property.name === name))

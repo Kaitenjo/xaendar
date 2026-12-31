@@ -497,4 +497,21 @@ describe('the packages of a project installed by yarn with no node_modules', () 
     // A project out of the ones of yarn, whose node_modules are read
     expect(findPackageLibraries(app)).toHaveLength(3);
   });
+
+  it('are read on the network share holding them, never on the current drive', () => {
+    write({
+      'share/package.json': { name: 'share', dependencies: { '@acme/ui': '1' } },
+      'share/cache/ui/package.json': packageJsonOf('@acme/ui', { xaendar: { manifest: './xaendar-manifest.json', compilerExtension: './compiler.js' } }),
+      'share/cache/ui/xaendar-manifest.json': manifestOf('@acme/ui', { xaendar: '0.0.0' }),
+      'share/cache/ui/compiler.js': 'export default {};\n',
+      'share/cache/ui/card/card.xd.component.d.ts': 'export declare class Card {}\n'
+    });
+    // Two slashes first, as the path of a share: the other systems read them as one
+    const ui = `/${root}/share/cache/ui`;
+    pnpModule.findPnpApi = () => ({ resolveToUnqualified: () => ui });
+
+    expect(findCompilerExtensionEntries(`${root}/share`, ['@acme/ui']).entries.map(({ file }) => file)).toEqual([`${ui}/compiler.js`]);
+    rmSync(`${root}/share/cache/ui/xaendar-manifest.json`);
+    expect(() => findPackageLibraries(`${root}/share`)).toThrow(`Cannot read the manifest of @acme/ui, ${ui}/xaendar-manifest.json`);
+  });
 });

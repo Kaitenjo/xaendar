@@ -1,0 +1,6 @@
+{
+  "type": "fix",
+  "packages": ["compiler"],
+  "en": "On Windows a project on a network share (`\\\\server\\share`, `\\\\wsl.localhost\\…`) uses the compiled libraries it installs, in the build and in the editor: their manifests were looked for on the current drive (`C:\\server\\share\\…`), so the compilation failed.",
+  "it": "Su Windows un progetto su una cartella di rete (`\\\\server\\share`, `\\\\wsl.localhost\\…`) usa le librerie compilate che installa, nella build e nell'editor: i loro manifest venivano cercati nel disco corrente (`C:\\server\\share\\…`), quindi la compilazione falliva."
+}

@@ -147,10 +147,10 @@ describe('addTokensToElements()', () => {
     expect(manifest.modules[1].declarations).toEqual([element('Tile'), element('Plain')]);
   });
 
-  it('finds the stylesheets of a library on Windows, whose paths begin with the letter of a drive', () => {
-    vi.mocked(existsSync).mockImplementation(path => path === 'C:/ws/src/card/card.css');
+  it.each([['the letter of a drive', 'C:/ws/src'], ['the two slashes of a network share', '//srv/ws/src']])('finds the stylesheets of a library on Windows, whose paths begin with %s', (_case, base) => {
+    vi.mocked(existsSync).mockImplementation(path => path === `${base}/card/card.css`);
     vi.mocked(readFileSync).mockReturnValue(':host { color: var(--ui-accent) }');
-    const analysis = { base: 'C:/ws/src', declarations: new Map([['card/card#Card', { styleUrls: ['./card.css'] }]]) } as unknown as LibraryAnalysis;
+    const analysis = { base, declarations: new Map([['card/card#Card', { styleUrls: ['./card.css'] }]]) } as unknown as LibraryAnalysis;
     const manifest: CustomElementsManifest = {
       schemaVersion: '2.1.0',
       modules: [{ kind: 'javascript-module', path: 'card/card.js', declarations: [{ kind: 'class', customElement: true, name: 'Card', tagName: 'ui-card' }], exports: [] }]
