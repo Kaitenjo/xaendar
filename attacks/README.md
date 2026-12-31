@@ -12,6 +12,8 @@ pull request.
   of the machine, the random numbers.
 
 ```bash
+npm ci --ignore-scripts                    # the dependencies, once
+npm run build:schematics                   # what builds the packages, once
 npm run build:projects                     # the packages, first and after each change of theirs
 (cd attacks && npm ci --ignore-scripts && npx playwright install chromium)   # the browser, once
 npm run test:attacks                       # every attack, in a few minutes
