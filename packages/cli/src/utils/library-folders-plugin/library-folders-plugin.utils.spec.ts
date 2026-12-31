@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build, type InlineConfig } from 'vite';
@@ -77,11 +77,45 @@ describe('createLibraryFoldersPlugin()', () => {
     expect(existsSync(join(dir, 'dist/old.js'))).toBe(true);
   });
 
+  it('empties nothing by default when the folder of the build is the root of Vite, which holds the project', async () => {
+    write('src/dist/ui/index.js', 'src/notes.txt');
+    await buildApplication({ outDir: '.', emptyOutDir: undefined }, 'src/dist/ui');
+
+    expect(readdirSync(join(dir, 'src')).sort()).toEqual(['assets', 'dist', 'index.html', 'main.js', 'notes.txt']);
+  });
+
+  it('leaves a link leading to a library as it is, with what its folder holds', async () => {
+    write('shared/ui/index.js', 'shared/other/index.js');
+    symlinkSync(join(dir, 'shared'), join(dir, 'dist/libs'), 'junction');
+    await buildApplication({}, 'dist/libs/ui');
+
+    expect(readdirSync(join(dir, 'dist')).sort()).toEqual(['.git', 'assets', 'index.html', 'libs']);
+    expect(readdirSync(join(dir, 'shared')).sort()).toEqual(['other', 'ui']);
+  });
+
+  it('empties the folders the outputs of the bundler name, in place of the one of the build', async () => {
+    write('site/old.js', 'site/legacy/old.js', 'site/ui/index.js');
+    await buildApplication({ rolldownOptions: { output: { dir: join(dir, 'site') } } }, 'dist/ui');
+
+    // No library in the folder written: Vite empties it, and the other one is not of the build
+    expect(readdirSync(join(dir, 'site')).sort()).toEqual(['assets', 'index.html']);
+    expect(existsSync(join(dir, 'dist/old.js'))).toBe(true);
+
+    write('site/old.js', 'site/legacy/old.js', 'site/ui/index.js');
+    await buildApplication({ rolldownOptions: { output: [{ dir: join(dir, 'site') }, { dir: join(dir, 'site/legacy') }, {}] } }, 'site/ui');
+
+    expect(readdirSync(join(dir, 'site')).sort()).toEqual(['assets', 'index.html', 'legacy', 'ui']);
+    expect(readdirSync(join(dir, 'site/legacy')).sort()).toEqual(['assets', 'index.html']);
+    expect(readdirSync(join(dir, 'dist')).sort()).toEqual(['.git', 'assets', 'index.html']);
+  });
+
   it('empties the folder once for a build, and again when a watched one starts over', () => {
     const plugin = createLibraryFoldersPlugin([join(dir, 'dist/ui')]);
-    const context = { environment: { config: { root: dir, build: { outDir: 'dist', emptyOutDir: null, write: true } } } };
+    const context = { environment: { config: { root: dir, build: { outDir: 'dist', emptyOutDir: null, write: true, rolldownOptions: {} } } } };
     const start = (): void => (plugin.renderStart as { handler: () => void }).handler.call(context);
 
+    // A change before the plugin emptied the folder leaves the choice to the configuration
+    (plugin.watchChange as () => void).call(context);
     start();
     write('dist/first.js');
     start();
