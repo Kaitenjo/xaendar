@@ -82,4 +82,13 @@ describe('no-signal-mutation', () => {
   ])('tells how to write the new value of the signal: %s', (code, example) => {
     expect(lint('no-signal-mutation', code).messages[0][1]).toContain(`as in ${example}.`);
   });
+
+  it.each([
+    'const items = computed(() => [1]); items().push(1);',
+    'class Panel extends CustomElement { @Property() accessor items!: InputSignal<number[]>; public add() { this.items().push(1); } }'
+  ])('gives no example of a write for a signal that cannot be written: %s', code => {
+    const [[, message]] = lint('no-signal-mutation', code).messages;
+    expect(message).toContain('Have the code writing that value write a new one.');
+    expect(message).not.toContain('.set(');
+  });
 });

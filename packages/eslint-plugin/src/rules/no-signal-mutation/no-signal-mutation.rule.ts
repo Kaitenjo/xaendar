@@ -44,7 +44,8 @@ export const noSignalMutation = createRule({
     type: 'problem',
     docs: { description: 'Disallow changing the value of a signal in place, which updates nothing' },
     messages: {
-      mutation: 'This changes the value of {{signal}} in place: the signal holds the same object, so nothing reading it is updated. Write a new value, as in {{signal}}.set({{example}}).'
+      mutation: 'This changes the value of {{signal}} in place: the signal holds the same object, so nothing reading it is updated. Write a new value, as in {{signal}}.set({{example}}).',
+      readOnly: 'This changes the value of {{signal}} in place: the signal holds the same object, so nothing reading it is updated. Have the code writing that value write a new one.'
     },
     schema: []
   },
@@ -63,7 +64,9 @@ export const noSignalMutation = createRule({
     const check = (node: TSESTree.Node, target: TSESTree.Node, member?: TSESTree.MemberExpression): void => {
       const holder = findHolder(target, member, services, checker);
       if (holder) {
-        context.report({ node, messageId: 'mutation', data: { signal: context.sourceCode.getText(holder.signal), example: getExample(holder, services, checker) } });
+        // A computed, an input or a query: its value is written elsewhere
+        const writable = getConstituents(services.types.getTypeAtLocation(holder.signal)).some(type => type.getProperty('set'));
+        context.report({ node, messageId: writable ? 'mutation' : 'readOnly', data: { signal: context.sourceCode.getText(holder.signal), example: getExample(holder, services, checker) } });
       }
     };
 
