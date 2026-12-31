@@ -217,6 +217,24 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
       && (folder !== base || (destination !== '' && url.lastIndexOf('/') < base.length))));
 
   /**
+   * Finds a file this version does not store, for a page not known to be older: the one the server has now, since it may write again
+   * what `exclude` leaves out, else the one of the version before, whose page may not be known yet.
+   *
+   * @param request - The request for it.
+   * @param url - Its URL.
+   * @returns The file, or what the server answers when the version before has none either.
+   */
+  const findUnstored = async (request: Request, url: string): Promise<Response> => {
+    const answer = await scope.fetch(request).catch(() => undefined);
+    // Many servers answer with the page of the application for a file they do not have
+    if (answer?.ok && !answer.headers.get('content-type')?.startsWith('text/html')) {
+      return answer;
+    }
+
+    return await (await findPrevious())?.cache.match(url, MATCH) ?? answer ?? Response.error();
+  };
+
+  /**
    * Stores the files of this version: the ones the version before it has are copied, the others downloaded. The pages always are, since
    * the headers they come with may change when their content does not, and every file is when the ones of {@link POLICIES} did.
    */
@@ -359,8 +377,8 @@ export function runServiceWorker(scope: WorkerScope, { version, files: hashes, a
     if (isStored || isBuilt(url, request.destination)) {
       event.respondWith((async () => {
         // The files of the public folder keep their names from a version to the next
-        const previous = !isStored || (await getOlderPages()).has(clientId) ? await findPrevious() : undefined;
-        return await previous?.cache.match(url, MATCH) ?? (isStored ? await read(url) : undefined) ?? scope.fetch(request);
+        const previous = (await getOlderPages()).has(clientId) ? await findPrevious() : undefined;
+        return await previous?.cache.match(url, MATCH) ?? (isStored ? await read(url) ?? scope.fetch(request) : findUnstored(request, url));
       })());
     }
   });

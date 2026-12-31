@@ -280,7 +280,7 @@ describe('runServiceWorker', () => {
     caches.stores.clear();
     expect(await read(worker.ask('/', { mode: 'navigate' }))).toBe('page');
     expect(await read(worker.ask('/assets/main.js'))).toBe('main');
-    await expect(worker.ask('/assets/other.js')).rejects.toThrow('Failed to fetch');
+    expect((await worker.ask('/assets/other.js'))!.type).toBe('error');
   });
 
   it('downloads only what changed, and keeps the files of the previous version alone', async () => {
@@ -322,6 +322,30 @@ describe('runServiceWorker', () => {
     expect(await read(worker.ask('/orders/list-1.css', { destination: 'style' }))).toBe('old');
     expect(worker.ask('/orders/list-1.png', { destination: 'image' })).toBeUndefined();
     expect(worker.ask('/orders/3')).toBeUndefined();
+  });
+
+  it('asks the server for a file this version leaves out, which it may have written again', async () => {
+    publish('/config.js', 'one');
+    await release('1', { files: ['./', 'config.js'] });
+    const worker = await release('2', { files: ['./'], assets: ['', 'assets/'] });
+    const ask = () => read(worker.ask('/config.js', { destination: 'script' }));
+    publish('/config.js', 'two');
+    expect(await ask()).toBe('two');
+    publish('/config.js', 'three');
+    expect(await ask()).toBe('three');
+  });
+
+  it.each([
+    ['cannot be reached', undefined],
+    ['has it no more', text('Not found', 'text/plain', 404)],
+    ['answers with the page of the application', text('page', 'text/html; charset=utf-8')]
+  ])('gives a module of the previous version to a page not known to be of it when the server %s', async (_case, answer) => {
+    publish('/assets/lazy-1.js', 'lazy');
+    await release('1', { files: ['./', 'assets/lazy-1.js'] });
+    const worker = await release('2');
+    server = answer ? { '/assets/lazy-1.js': answer, '/assets/none.js': answer } : {};
+    expect(await read(worker.ask('/assets/lazy-1.js', { destination: 'script' }))).toBe('lazy');
+    expect((await worker.ask('/assets/none.js', { destination: 'script' }))!.status).toBe(answer?.().status ?? 0);
   });
 
   it('downloads each page again, whole, for the headers the server sends now', async () => {
@@ -530,6 +554,16 @@ describe('the pages of the version before', () => {
     // One the browser removed
     caches.stores.get('pwa|/|1')!.delete(`${ORIGIN}${path}`);
     expect(await read(worker.ask(path, { client: 'page' }))).toBe('2');
+  });
+
+  it('keep a script the new version leaves out, which the server wrote again', async () => {
+    publish('/config.js', 'one');
+    await release('1', { files: ['./', 'config.js'] });
+    open('page');
+    publish('/config.js', 'two');
+    const worker = await release('2', { files: ['./'] });
+    expect(await read(worker.ask('/config.js', { destination: 'script', client: 'page' }))).toBe('one');
+    expect(await read(worker.ask('/config.js', { destination: 'script' }))).toBe('two');
   });
 
   it('are told of the new version when their scripts did not change', async () => {
