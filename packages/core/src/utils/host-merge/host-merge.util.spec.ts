@@ -17,7 +17,7 @@ const flush = () => new Promise<void>(resolve => queueMicrotask(resolve));
  */
 let tags = 0;
 
-describe('the element of a component', () => {
+describe('an element whose template shares its attributes with a component or a directive', () => {
   /** The runtime, loaded again for each test: the first host attribute declared installs the merge for the whole page. */
   let core: typeof import('../../public-api');
   let root: _Context;
@@ -41,22 +41,38 @@ describe('the element of a component', () => {
    * Defines the class of a component whose members are the given ones, bound by `@HostAttribute` as `bindings` names them.
    */
   function define(bindings: Record<string, string>, members: Record<string, unknown>): void {
-    const metadata: DecoratorMetadataObject = {};
-    for (const [member, name] of Object.entries(bindings)) {
-      (core.HostAttribute(name) as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name: member, static: false, metadata, access: { get: () => members[member] } });
-    }
-
     const Component = class extends core.CustomElement { };
-    Object.defineProperty(Component, Symbol.for('Symbol.metadata'), { value: metadata });
+    declare(Component, bindings, members);
     core._defineRender(Component, () => core._scope(null, { size: 5, nodes: 5 }));
     customElements.define(tag, Component);
   }
 
   /**
-   * Renders the element as the template describes it.
+   * Registers a directive, applied as `@@tip`, whose members are the given ones, bound as the ones of {@link define}.
    */
-  function render(members: Omit<RenderElement, 'tagName'>): Element {
-    core._renderComponentElement(parent, root, null, { tagName: tag, ...members });
+  function defineDirective(bindings: Record<string, string>, members: Record<string, unknown>): void {
+    const Tip = class extends core.CustomDirective { };
+    declare(Tip, bindings, members);
+    core._defineDirective('tip', Tip);
+  }
+
+  /**
+   * Gives a class the metadata `@HostAttribute` writes for its members.
+   */
+  function declare(target: object, bindings: Record<string, string>, members: Record<string, unknown>): void {
+    const metadata: DecoratorMetadataObject = {};
+    for (const [member, name] of Object.entries(bindings)) {
+      (core.HostAttribute(name) as unknown as (value: undefined, context: unknown) => void)(undefined, { kind: 'field', name: member, static: false, metadata, access: { get: () => members[member] } });
+    }
+
+    Object.defineProperty(target, Symbol.for('Symbol.metadata'), { value: metadata });
+  }
+
+  /**
+   * Renders the element as the template describes it, with the function the compiler calls for it.
+   */
+  function render(members: Omit<RenderElement, 'tagName'>, tagName = tag): Element {
+    (members.directives ? core._renderDirectiveElement : core._renderComponentElement)(parent, root, null, { tagName, ...members });
     return parent.firstElementChild!;
   }
 
@@ -143,6 +159,70 @@ describe('the element of a component', () => {
     const titled = render({ attributes: [{ name: 'title', value: 'given', setter: core._setAttribute, shared: true }], shared: ['title'] });
     define({ title: 'title' }, { title: 'own' });
     expect(titled.getAttribute('title')).toBe('given');
+  });
+
+  it('is written by the template alone when its directive declares no host attributes', async () => {
+    defineDirective({}, {});
+    const title = signal<string | null>('a');
+    const element = render({
+      attributes: [
+        { name: 'title', value: () => title(), setter: core._setReactiveAttribute, update: core._setExpressionAttribute, shared: true },
+        { name: 'class', text: 'card', statics: ['card', true], setter: core._setStyling }
+      ],
+      directives: [{ selector: 'tip' }],
+      shared: ['title'],
+      styling: 8
+    }, 'input');
+
+    expect(element.outerHTML).toBe('<input title="a" class="card">');
+    title.set(null);
+    await flush();
+    expect(element.hasAttribute('title')).toBe(false);
+  });
+
+  it('merges what the template and the directive write, the directive last', async () => {
+    defineDirective({ title: 'title', tone: 'class.quiet', size: 'class.small' }, { title: 'own', tone: true, size: true });
+    const title = signal<string | null>('given');
+    const element = render({
+      attributes: [
+        { name: 'title', value: () => title(), setter: core._setReactiveAttribute, update: core._setExpressionAttribute, shared: true },
+        { name: 'class', keys: ['quiet'], values: [() => false], setter: core._setExpressionStyling }
+      ],
+      directives: [{ selector: 'tip' }],
+      shared: ['title'],
+      styling: 8
+    }, 'input');
+
+    expect(element.getAttribute('title')).toBe('given');
+    expect(element.className).toBe('small');
+    title.set(null);
+    await flush();
+    expect(element.getAttribute('title')).toBe('own');
+  });
+
+  it('merges the template, the directive and the class of the component defined later', async () => {
+    defineDirective({ size: 'class.small' }, { size: true });
+    const title = signal<string | null>('given');
+    const quiet = signal(false);
+    const element = render({
+      attributes: [
+        { name: 'title', value: () => title(), setter: core._setReactiveAttribute, update: core._setExpressionAttribute, shared: true },
+        { name: 'class', keys: ['quiet'], values: [() => quiet()], setter: core._setReactiveStyling, update: core._setExpressionStyling }
+      ],
+      directives: [{ selector: 'tip' }],
+      shared: ['title'],
+      styling: 8
+    });
+    expect(element.outerHTML).toBe(`<${tag} title="given" class="small"></${tag}>`);
+
+    define({ title: 'title', tone: 'class.quiet' }, { title: 'own', tone: true });
+    expect(element.getAttribute('title')).toBe('given');
+    expect(element.className).toBe('small');
+    title.set(null);
+    quiet.set(true);
+    await flush();
+    expect(element.getAttribute('title')).toBe('own');
+    expect(element.className.split(' ').sort()).toEqual(['quiet', 'small']);
   });
 
   it('keeps what the server wrote on such an element adopted, while its template gives no value, until it changes', async () => {

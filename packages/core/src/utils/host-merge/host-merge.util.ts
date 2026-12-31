@@ -9,11 +9,12 @@ import { isUndefinedCustomElement } from '../undefined-element/undefined-element
 
 /**
  * What merges the attributes of a template (`shared`) and its styling (`styling`) with the host attributes of the
- * components, by the member of `RenderElement` asking for it: installed by the first class declaring a host attribute of
+ * components and of the directives, by the member of `RenderElement` asking for it: installed by the first class declaring a host attribute of
  * that kind (see {@link installHostMerge}).
  *
- * N.B. Deliberate, for the size of the bundles: a component receiving a `class` or an attribute from a template needs
- * the merge only when its class writes them too, so the decorators link it, never the function rendering the component.
+ * N.B. Deliberate, for the size of the bundles: a component receiving a `class` or an attribute from a template, or an
+ * element applying a directive beside them, needs the merge only when a class writes them too, so the decorators link it,
+ * never the function rendering the element.
  */
 const merges: { shared?: HostMerge; styling?: HostMerge } = {};
 
@@ -23,8 +24,7 @@ const merges: { shared?: HostMerge; styling?: HostMerge } = {};
 const waitingElements = new WeakMap<Element, WaitingElement>();
 
 /**
- * Installs what merges the attributes, or the styling, of the templates with the host attributes of the components:
- * called by the decorators declaring one, before the class they decorate is defined.
+ * Installs what merges the attributes, or the styling, of the templates with the host attributes of the classes: called by the decorators declaring one, before the class they decorate is defined.
  *
  * @param member - The member of `RenderElement` asking for the merge.
  * @param merge - The merge.
@@ -34,8 +34,8 @@ export function installHostMerge(member: 'shared' | 'styling', merge: HostMerge)
 }
 
 /**
- * Prepares the element of a component, before its bindings are applied, to merge them with the host attributes of its
- * class: nothing while no class declares any. The element of a class not defined yet, which may declare the first ones
+ * Prepares an element, before its bindings are applied, to merge them with the host attributes of the component it is and
+ * of the directives it applies: nothing while no class declares any. The element of a class not defined yet, which may declare the first ones
  * of the application (two components importing each other, a component loaded later), is kept, and prepared once its
  * host attributes are bound (see {@link prepareWaitingElement}).
  *

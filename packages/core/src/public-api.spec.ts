@@ -46,8 +46,8 @@ const REFLECTED_ATTRIBUTE_CODE = ['applyHostAttribute', 'checkHostUrl', 'describ
 
 /**
  * What the runtime keeps only for the templates binding a URL, whose descriptor gives the check (`url: _checkUrl`), and
- * for the elements merging their attributes or their styling with other sources, which the compiler renders through
- * `_renderBoundElement`.
+ * for the elements merging their attributes or their styling with other sources, prepared by `_renderBoundElement` or
+ * once a class declares host attributes.
  */
 const URL_AND_SHARED_CODE = ['isUntrustedResourceUrl', 'holdsUnsafeUrl', 'getAttributeState', 'keepTemplateValue', 'hostStylingFlags'];
 
@@ -269,6 +269,13 @@ describe('the bundle of @xaendar/core', () => {
     const merge = BOUND_ELEMENT_CODE.concat('getAttributeState', 'keepTemplateValue', 'hostStylingFlags', 'sharesNewKey', 'insertEntry');
     expect(found(await bundle(exports), merge)).toEqual([]);
     expect(found(await bundle(exports.concat('HostAttribute')), ['_prepareAttributes', '_prepareStyling', 'sharesNewKey'])).toEqual(['_prepareAttributes', '_prepareStyling', 'sharesNewKey']);
+  });
+
+  it('leaves what prepares the sources of an element out of an application applying to elements with attributes and classes directives declaring no host attribute', async () => {
+    const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', '_renderPlainElement', '_renderDirectiveElement', '_setStyling', '_setReactiveStyling', '_setReactiveProperty'];
+    const merge = BOUND_ELEMENT_CODE.concat('getAttributeState', 'keepTemplateValue', 'hostStylingFlags');
+    expect(found(await bundle(exports), merge)).toEqual([]);
+    expect(found(await bundle(exports.concat('HostAttribute')), ['_prepareAttributes', '_prepareStyling'])).toEqual(['_prepareAttributes', '_prepareStyling']);
   });
 
   it('leaves the creation of components in code out of an application not calling createComponent', async () => {

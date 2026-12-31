@@ -137,10 +137,10 @@ export function _renderRefElement(parentNode: Element, context: _Context, anchor
 }
 
 /**
- * Renders the element of a component whose attributes or styling only the component may write beside the template,
- * applying no directive, conditional binding nor content template, see {@link _renderPlainElement}. What merges the two
- * comes with the host attributes of the components (see `prepareHostMerge`), so an application whose components declare
- * none leaves it out of its bundle.
+ * Renders a component, or a custom element of another library, whose attributes or styling only its class may write
+ * beside the template, applying no directive, conditional binding nor content template, see {@link _renderPlainElement}.
+ * What merges the two comes with the host attributes of the classes (see `prepareHostMerge`), so an application
+ * declaring none leaves it out of its bundle.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
@@ -149,29 +149,32 @@ export function _renderRefElement(parentNode: Element, context: _Context, anchor
  * @throws In the content of a `@try`, the error of the component the element is.
  */
 export function _renderComponentElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement): void {
-  renderElement(parentNode, context, anchor, element, element.slot, prepareComponent, null);
+  renderElement(parentNode, context, anchor, element, element.slot, prepareShared, null);
 }
 
 /**
- * Renders an element applying directives or conditional bindings, holding a ref or not, but no content template, shared
- * attribute or static content, see {@link _renderPlainElement}: the elements `createComponent` creates too.
+ * Renders an element applying directives, whose attributes and styling only they, and the component it is, may write
+ * beside the template, or conditional bindings, whose attributes and styling no other source writes, but no content
+ * template or static content, see {@link _renderPlainElement}: the elements `createComponent` creates too. What merges the
+ * sources comes with the host attributes, as in {@link _renderComponentElement}.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
  * @param anchor - The node to insert the element before, or `null` to append it.
  * @param element - The element to render, a constant of the module of the template.
- * @param prepare - Receives the element before it is bound and mounted, for `createComponent`. Defaults to what keeps the
- *   ref of an element of a template.
+ * @param prepare - Receives the element before it is bound and mounted, for `createComponent`. Defaults to what prepares
+ *   the element of a template (see {@link prepareShared}).
  * @throws When no custom directive is registered for the selector of a directive, and, in the content of a `@try`, the
  *   error of the component the element is.
  */
-export function _renderDirectiveElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement, prepare: typeof prepareElement = prepareRef): void {
+export function _renderDirectiveElement(parentNode: Element, context: _Context, anchor: Comment | null, element: RenderElement, prepare: typeof prepareElement = prepareShared): void {
   renderElement(parentNode, context, anchor, element, element.slot, prepare, ELEMENT_DIRECTIVES);
 }
 
 /**
- * Renders an element applying no structural directive, holding content templates, shared attributes, static content or
- * styling another source may write (see `RenderElement.styling`), see {@link _renderPlainElement}.
+ * Renders an element applying no structural directive, holding content templates or static content, or conditional
+ * bindings beside attributes or styling another source may write (see `RenderElement.shared` and
+ * `RenderElement.styling`), see {@link _renderPlainElement}.
  *
  * @param parentNode - The parent HTML element to append the new element to.
  * @param context - The current template execution scope.
@@ -268,14 +271,15 @@ function prepareRef(element: Element, context: _Context, config: RenderElement):
 }
 
 /**
- * Applies what the element of a component holds before its bindings (see {@link _renderComponentElement}): its ref, then
- * what merges its attributes and its styling with the host attributes of the component.
+ * Applies what an element whose template shares its attributes and its styling with the component it is, and with the
+ * directives it applies, holds before its bindings (see {@link _renderComponentElement} and
+ * {@link _renderDirectiveElement}): its ref, then what merges them with the host attributes of these.
  *
  * @param element - The element created.
  * @param context - The context the element is rendered in.
  * @param config - The element.
  */
-function prepareComponent(element: Element, context: _Context, config: RenderElement): void {
+function prepareShared(element: Element, context: _Context, config: RenderElement): void {
   prepareRef(element, context, config);
   prepareHostMerge(element, config, context);
 }

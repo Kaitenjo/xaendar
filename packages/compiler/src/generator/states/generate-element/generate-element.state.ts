@@ -211,8 +211,9 @@ async function describeElement(node: ElementNode, parentNode: string, index: str
 
   const merged = !!(shared?.length || styling);
   const directed = !!(directives.length || conditionalBindings.length);
-  const contents = node.content !== undefined || !!templates?.length;
-  const render = structural ? '_renderStructuralElement' : getRenderFunction(contents, merged, directed, isCustomElement, !!node.ref);
+  // The bindings of a branch may meet a directive not registered yet, or a component whose class is not defined yet
+  const prepared = node.content !== undefined || !!templates?.length || (merged && !!conditionalBindings.length);
+  const render = structural ? '_renderStructuralElement' : getRenderFunction(prepared, directed, merged, !!node.ref);
   if (hasChildren && text === undefined && !listed) {
     functionsToProcess.set(`${nodeName}Children`, {
       fn: {
@@ -360,25 +361,25 @@ function describeOnlyText(node: ElementNode, nodeName: string, structural: boole
  * the code rendering what no element of the application holds stays out of its bundle (see `_renderPlainElement` of the
  * runtime).
  *
- * @param contents - Whether it holds content templates, or the static content of a `<template>`.
- * @param merged - Whether it holds shared attributes, or styling another source may write (see `stylingFlags`).
+ * @param prepared - Whether it holds content templates, the static content of a `<template>`, or conditional bindings
+ *   beside what `merged` tells.
  * @param directed - Whether it applies directives or conditional bindings.
- * @param component - Whether it is a component.
+ * @param merged - Whether it holds shared attributes, or styling another source may write (see `stylingFlags`).
  * @param ref - Whether it holds a ref.
  * @returns The name of the function.
  */
-function getRenderFunction(contents: boolean, merged: boolean, directed: boolean, component: boolean, ref: boolean): string {
-  if (contents) {
+function getRenderFunction(prepared: boolean, directed: boolean, merged: boolean, ref: boolean): string {
+  if (prepared) {
     return '_renderBoundElement';
   }
 
-  // Only the component writes beside the template: what merges the two comes with the host attributes of the components
-  if (merged) {
-    return component && !directed ? '_renderComponentElement' : '_renderBoundElement';
-  }
-
+  // Only the component and the directives write beside the template: what merges them comes with their host attributes
   if (directed) {
     return '_renderDirectiveElement';
+  }
+
+  if (merged) {
+    return '_renderComponentElement';
   }
 
   return ref ? '_renderRefElement' : '_renderPlainElement';

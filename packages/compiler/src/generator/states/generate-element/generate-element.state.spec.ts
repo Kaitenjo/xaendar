@@ -856,8 +856,11 @@ describe('generateElement', () => {
     expect(await renderOf('<my-el attr.title="a"></my-el>')).toBe('_renderComponentElement');
     expect(await renderOf('<input @@tip() #field />')).toBe('_renderDirectiveElement');
     expect(await renderOf('<input @if (x) { title="a" } #field />')).toBe('_renderDirectiveElement');
-    expect(await renderOf('<input title="a" @@tip() />')).toBe('_renderBoundElement');
-    expect(await renderOf('<my-el title="a" @@tip()></my-el>')).toBe('_renderBoundElement');
+    expect(await renderOf('<input class="a" title="a" @@tip() />')).toBe('_renderDirectiveElement');
+    expect(await renderOf('<my-el class="a" title="a" @@tip()></my-el>')).toBe('_renderDirectiveElement');
+    expect(await renderOf('<input title="a" @if (x) { @@tip() } />')).toBe('_renderBoundElement');
+    expect(await renderOf('<input class="a" @if (x) { class.b="{true}" } />')).toBe('_renderBoundElement');
+    expect(await renderOf('<my-el @if (x) { title="a" }></my-el>')).toBe('_renderBoundElement');
     expect(await renderOf('<my-el class="a"><template row()></template></my-el>')).toBe('_renderBoundElement');
     expect(await renderOf('<div class="a" *visible></div>')).toBe('_renderStructuralElement');
   });
