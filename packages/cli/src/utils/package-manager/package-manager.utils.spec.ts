@@ -75,7 +75,7 @@ describe('installPackages()', () => {
     const installed = installPackages(manager, root);
     child.emit('close', 0);
     expect(await installed).toBe(true);
-    expect(spawn).toHaveBeenCalledExactlyOnceWith(`exec ${command}`, { cwd: root, shell: true, stdio: 'inherit' });
+    expect(spawn).toHaveBeenCalledExactlyOnceWith(`exec ${command}`, { cwd: root, env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' }, shell: true, stdio: 'inherit' });
   });
 
   it('tells an installation that failed or did not start', async () => {
@@ -120,7 +120,7 @@ describe('installPackages()', () => {
     Object.defineProperty(process, 'platform', platform);
     child.emit('close', 0);
     expect(await installed).toBe(true);
-    expect(spawn).toHaveBeenCalledExactlyOnceWith('npm install', { cwd: root, shell: true, stdio: 'inherit' });
+    expect(spawn).toHaveBeenCalledExactlyOnceWith('npm install', { cwd: root, env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' }, shell: true, stdio: 'inherit' });
   });
 
   it('leaves the exit code of an installation that succeeded all the same', async () => {
@@ -136,7 +136,7 @@ describe('findPublishedVersion()', () => {
   it('gives the version a tag stands for, and the packages of Xaendar core is installed with', () => {
     ends({ status: 0, stdout: '{ "version": "1.6.0", "peerDependencies": { "@xaendar/reactivity": "1.6.0", "typescript": "^6.0.0" } }\n', stderr: '' });
     expect(findPublishedVersion('latest', root)).toEqual({ version: '1.6.0', peers: ['@xaendar/reactivity'] });
-    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('npm view @xaendar/core@latest version peerDependencies --json', { cwd: root, shell: true, encoding: 'utf-8' });
+    expect(spawnSync).toHaveBeenCalledExactlyOnceWith('npm view @xaendar/core@latest version peerDependencies --json', { cwd: root, env: { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' }, shell: true, encoding: 'utf-8' });
   });
 
   it('gives the highest version a part of one stands for, written alone by npm when it has no peers', () => {

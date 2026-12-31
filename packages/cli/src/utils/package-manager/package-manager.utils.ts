@@ -87,7 +87,7 @@ export async function installPackages(manager: PackageManager, dir: string): Pro
   INTERRUPTIONS.forEach(signal => process.on(signal, interrupt));
   // Through the shell, as on Windows a package manager is a script the system does not run by itself. The other ones become the package
   // manager (`exec`): a signal sent to a shell waiting for it would leave it running alone
-  const child = spawn(process.platform === 'win32' ? command : `exec ${command}`, { cwd: dir, shell: true, stdio: 'inherit' });
+  const child = spawn(process.platform === 'win32' ? command : `exec ${command}`, { cwd: dir, env: toShellEnv(), shell: true, stdio: 'inherit' });
   // A program that cannot be started has no exit code
   const [status, endedBy] = await once(child, 'close').catch(() => [null, null]) as [status: number | null, endedBy: NodeJS.Signals | null];
   INTERRUPTIONS.forEach(signal => process.off(signal, interrupt));
@@ -98,6 +98,17 @@ export async function installPackages(manager: PackageManager, dir: string): Pro
   }
 
   return status === 0;
+}
+
+/**
+ * Gives the variables of a package manager run through the shell in the folder of a project: the ones of the command, and the
+ * one making `cmd.exe` look for a program in the `PATH` alone, as the other shells do, instead of in that folder first, where
+ * an `npm.cmd` of the project would run in place of npm.
+ *
+ * @returns The variables.
+ */
+function toShellEnv(): NodeJS.ProcessEnv {
+  return { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
 }
 
 /**
@@ -117,7 +128,7 @@ type PublishedVersion = string | { readonly version: string, readonly peerDepend
  * @returns The version and the packages of Xaendar core is installed with, or the message of the failure.
  */
 export function findPublishedVersion(wanted: string, dir: string): { readonly version: string, readonly peers: readonly string[] } | { readonly error: string } {
-  const { status, stdout, stderr } = spawnSync(`npm view @xaendar/core@${wanted} version peerDependencies --json`, { cwd: dir, shell: true, encoding: 'utf-8' });
+  const { status, stdout, stderr } = spawnSync(`npm view @xaendar/core@${wanted} version peerDependencies --json`, { cwd: dir, env: toShellEnv(), shell: true, encoding: 'utf-8' });
   if (status === 0 && stdout.trim()) {
     // One version, or the list of the ones matching, the highest last: a part of a version matches no pre-release
     const found: PublishedVersion | readonly PublishedVersion[] = JSON.parse(stdout);
