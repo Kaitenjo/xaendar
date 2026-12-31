@@ -19,7 +19,7 @@ npm ci --ignore-scripts   # install (also with --prefix src/docs for the site)
 npm test                  # typecheck:specs (pretest), then every vitest spec once
 npm run test:watch        # watch mode, without typecheck:specs
 npm run test:coverage     # 100% lines/functions/branches/statements enforced, without typecheck:specs
-npm run typecheck:specs   # each package's tsconfig.spec.json, plus src/docs (vitest strips types)
+npm run typecheck:specs   # each package's tsconfig.spec.json, src/docs and the configurations of Vite (vitest strips types)
 npx vitest packages/core/src/utils/context/context.util.spec.ts   # one spec file
 npx vitest -t "name of test"                                      # tests matching a name
 npx vitest --project directives                                   # one Vitest project: packages or directives

@@ -50,7 +50,8 @@
     "../../packages/core/src/globals.d.ts",
     "../../packages/core/src/window.d.ts",
     "../../packages/directives/src/globals.d.ts",
-    "./server.ts"
+    "./server.ts",
+    "./vite.config.ts"
   ],
   "exclude": [
     "demos",

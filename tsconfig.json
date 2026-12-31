@@ -62,7 +62,7 @@
     }
   },
   "exclude": [
-    "**/vite-config.ts",
+    "vite-config.ts",
     "**/vite.config.ts",
     "dist",
     "schematics",

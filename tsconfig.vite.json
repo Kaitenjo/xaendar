@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "vite-config.ts",
+    "vitest.config.ts",
+    "packages/*/vite.config.ts",
+    "packages/devtools/panel/vite.config.ts"
+  ],
+  "exclude": ["dist"]
+}

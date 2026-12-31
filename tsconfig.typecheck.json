@@ -1,10 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "exclude": [
-    "**/vite-config.ts",
     "**/vite.config.ts",
-    "**/vitest-config.ts",
-    "**/vitest.config.ts",
     "**/*.spec.ts",
     "**/*.testing.ts",
     "dist"

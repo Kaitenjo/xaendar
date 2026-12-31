@@ -52,8 +52,9 @@ function typecheck(name: string, tsconfigPath: string): Promise<TypecheckResult>
 
 /**
  * Type-checks the specs of every package under `packages`, with the `tsconfig.spec.json` of the package, the ones of
- * the schematics, with theirs, and the ones of the documentation site in `src/docs`, with its `tsconfig.json`. Vitest
- * strips the types of the specs without checking them: the tests run after this check, which exits with code `1` when
+ * the schematics, with theirs, and the ones of the documentation site in `src/docs`, with its `tsconfig.json`. With them
+ * the configurations of Vite and of Vitest, with `tsconfig.vite.json`, which the projects of the packages leave out. Vitest
+ * and Vite strip the types without checking them: the tests run after this check, which exits with code `1` when
  * a project has errors.
  */
 async function typecheckSpecs(): Promise<void> {
@@ -61,7 +62,8 @@ async function typecheckSpecs(): Promise<void> {
   const projects = readdirSync(packagesRoot).map(name => ({ name: `@xaendar/${name}`, tsconfigPath: resolve(packagesRoot, name, 'tsconfig.spec.json') }));
   projects.push(
     { name: 'schematics', tsconfigPath: resolve(repositoryRoot, 'schematics/tsconfig.spec.json') },
-    { name: 'docs', tsconfigPath: resolve(repositoryRoot, 'src/docs/tsconfig.json') }
+    { name: 'docs', tsconfigPath: resolve(repositoryRoot, 'src/docs/tsconfig.json') },
+    { name: 'configurations of Vite', tsconfigPath: resolve(repositoryRoot, 'tsconfig.vite.json') }
   );
 
   const missing = projects.filter(({ tsconfigPath }) => !existsSync(tsconfigPath));
