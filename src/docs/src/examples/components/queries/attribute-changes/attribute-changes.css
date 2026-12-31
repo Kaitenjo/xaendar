@@ -9,8 +9,14 @@ ul {
 }
 
 .task {
+  width: 100%;
   padding: 0.3rem 0.6rem;
   border-radius: 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
 

@@ -7,9 +7,8 @@
     <li
       @@class(value="{({ selected: task.id === selected(), done: task.done, urgent: task.urgent })}")
       class="task"
-      (click)="select(task.id)"
     >
-      <span>{ task.label }</span>
+      <button type="button" (click)="select(task.id)">{ task.label }</button>
       <ex-button (click)="toggle(task.id)">{ task.done ? 'Reopen' : 'Done' }</ex-button>
     </li>
   }

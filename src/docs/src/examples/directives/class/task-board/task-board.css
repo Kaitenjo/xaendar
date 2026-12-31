@@ -23,6 +23,16 @@
   border: 1px solid rgba(127, 127, 127, 0.35);
   border-left-width: 4px;
   border-radius: 6px;
+}
+
+.task button {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -38,7 +48,7 @@
   border-left-color: #d14343;
 }
 
-.task.done span {
+.task.done button {
   text-decoration: line-through;
   opacity: 0.6;
 }

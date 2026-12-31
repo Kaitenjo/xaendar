@@ -1,7 +1,9 @@
 <ul class="options">
   @for (item of options(); track item) {
-    <li (click)="select(item)">
-      @render option()(item, item === selected())
+    <li>
+      <button type="button" (click)="select(item)">
+        @render option()(item, item === selected())
+      </button>
     </li>
   }
 </ul>

@@ -10,6 +10,12 @@
   list-style: none;
 }
 
-li {
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }

@@ -2,9 +2,11 @@
 
 <ul class="scores">
   @for (entry of scores(); track entry[0]) {
-    <li (click)="score(entry[0])">{ entry[0] }: { entry[1] } ({ $index + 1 } of { $count })</li>
+    <li>
+      <button type="button" (click)="score(entry[0])">{ entry[0] }: { entry[1] } ({ $index + 1 } of { $count })</button>
+    </li>
   } @empty {
-    <p class="empty">No players yet.</p>
+    <li class="empty">No players yet.</li>
   }
 </ul>
 <ex-button (click)="next()">next()</ex-button>
