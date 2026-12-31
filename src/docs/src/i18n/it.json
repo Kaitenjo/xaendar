@@ -4366,7 +4366,7 @@
           },
           "callout2": {
             "heading": "Le righe spostate in Safari",
-            "p1": "Safari non ha <code>moveBefore</code>, quindi per spostare una riga la toglie dalla pagina e la rimette al suo nuovo posto. I componenti della riga mantengono comunque il loro stato, e la riga che contiene il focus resta dov’è mentre le altre le si spostano intorno: il campo in cui l’utente sta scrivendo conserva il focus e la selezione. Le altre righe spostate perdono ciò che conosce solo il browser: lo scorrimento di un elemento al loro interno, un popover aperto, un’animazione o una transizione CSS in corso e la pagina di un <code>&lt;iframe&gt;</code>, che si ricarica."
+            "p1": "Safari non ha <code>moveBefore</code>, quindi per spostare una riga la toglie dalla pagina e la rimette al suo nuovo posto. I componenti della riga mantengono comunque il loro stato, e la riga che contiene il focus resta dov’è, come in ogni browser, mentre le altre le si spostano intorno: il campo in cui l’utente sta scrivendo conserva il focus e la selezione. Le altre righe spostate perdono ciò che conosce solo il browser: lo scorrimento di un elemento al loro interno, un popover aperto, un’animazione o una transizione CSS in corso e la pagina di un <code>&lt;iframe&gt;</code>, che si ricarica."
           }
         },
         "summary": {

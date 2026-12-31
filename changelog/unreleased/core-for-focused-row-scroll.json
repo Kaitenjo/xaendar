@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "In Chromium the page no longer jumps back to the field holding the focus when a `@for` changes the order of its rows while the field is out of view: its row stays where it is, and the others move around it.",
+  "it": "In Chromium la pagina non torna più di scatto al campo che ha il focus quando un `@for` cambia l'ordine delle righe mentre il campo è fuori dalla vista: la sua riga resta dov'è, e le altre le si spostano intorno."
+}

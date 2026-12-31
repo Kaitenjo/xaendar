@@ -277,8 +277,8 @@ function renderContent(context: _Context, config: ForConfig, container: number, 
  * The rows kept are moved as few times as possible: when their order changed, the longest run of them still in their
  * previous order stays where it is (see {@link stayingRows}), and only the others move, so that swapping two rows moves
  * two of them, not every row between them. The nodes code brought elsewhere among the others, as a library sorting the
- * list does, move too (see {@link placeNode}). Where the browser has no `moveBefore`, the row holding the focus is one of
- * those staying (see {@link focusedRow}).
+ * list does, move too (see {@link placeNode}). The row holding the focus is one of those staying (see
+ * {@link focusedRow}).
  *
  * When no row is kept, the ones of the new items are rendered in order, as in the first run (see
  * {@link replaceContent}). The content of the `@empty`, while it is shown, is destroyed once there are items, and
@@ -538,17 +538,18 @@ function removeBetween(parentNode: HTMLElement, before: ChildNode | null, refere
 }
 
 /**
- * Finds the item whose row holds the focus, where the browser has no `moveBefore`: `insertBefore` would take the focus
- * away from the field the user is typing in, so the other rows move around the row holding it.
+ * Finds the item whose row holds the focus, which the other rows move around: moved with `moveBefore`, Chromium scrolls
+ * the page back to the field when it is out of view, and `insertBefore`, in the browsers without `moveBefore`, takes the
+ * focus away from it.
  *
  * @param parentNode - The node the rows are rendered into.
  * @param sources - The previous index of the row of each item, -1 for a new item.
  * @param oldRows - The rows of the previous run.
- * @returns The index of the item, -1 when no row holds the focus, or the browser has `moveBefore`, which keeps it.
+ * @returns The index of the item, -1 when no row holds the focus.
  */
 function focusedRow(parentNode: HTMLElement, sources: Int32Array, oldRows: readonly _Context[]): number {
   const parent = membersOf(parentNode);
-  const focused = typeof parent.moveBefore === 'function' ? null : readActiveElement(parent.getRootNode());
+  const focused = readActiveElement(parent.getRootNode());
   if (focused && parent.contains(focused)) {
     const search = { focused, found: false };
     for (let i = 0; i < sources.length; i++) {

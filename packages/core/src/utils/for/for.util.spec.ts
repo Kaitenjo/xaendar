@@ -206,7 +206,7 @@ describe('_for with rows writing its items', () => {
    * Renders a @for whose rows call `write` with their item as they render, as the input of a component or the onInit
    * of a directive would write a signal.
    */
-  function writingFor(read: () => Iterable<unknown>, write: (item: unknown) => void) {
+  function writingFor(read: () => Iterable<unknown>, write: (item: unknown) => void, context = createRoot()) {
     const parent = document.createElement('ul');
     const forFn = vi.fn((parentNode: HTMLElement, parentContext: Context, list: unknown[], index: number, reference: Node | null) => {
       const itemContext = itemScope(parentContext);
@@ -215,7 +215,7 @@ describe('_for with rows writing its items', () => {
       return itemContext;
     });
     const items = vi.fn(read);
-    _for(parent, createRoot(), null, { items, track: (_context, item) => item as string, block: forFn, slot: HEADER });
+    _for(parent, context, null, { items, track: (_context, item) => item as string, block: forFn, slot: HEADER });
     const texts = () => Array.from(parent.querySelectorAll('li')).map(li => li.textContent);
     return { forFn, items, texts };
   }
@@ -239,6 +239,17 @@ describe('_for with rows writing its items', () => {
     const list = signal(['a']);
     const { texts } = writingFor(() => list(), item => item === 'a' && list.set(['b']));
     expect(texts()).toEqual(['b']);
+  });
+
+  it('reads its items no more once a row it creates cleared the scope holding it', async () => {
+    const list = signal(['a']);
+    const context = createRoot();
+    const { items } = writingFor(() => list(), item => item === 'b' && clear(context, true), context);
+    items.mockClear();
+
+    list.set(['a', 'b']);
+    await flush();
+    expect(items).toHaveBeenCalledOnce();
   });
 
   it('renders nothing again when the items read again are the same ones in another array', async () => {
@@ -761,6 +772,30 @@ describe('_for', () => {
     });
   });
 
+  it('moves the rows whose blocks show nothing', async () => {
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      nestedIf(1, renderItem, () => false)(parentNode, itemContext, text, reference);
+    };
+    const { texts, change } = setup(['a', 'b', 'c'], { body });
+
+    await change(['c', 'b', 'a']);
+    expect(texts()).toEqual(['c', 'b', 'a']);
+  });
+
+  it('places the rows before a new one that took its nodes out of the page as it rendered', async () => {
+    const body: Body = (parentNode, itemContext, text, reference) => {
+      renderItem(parentNode, itemContext, text, reference);
+      if (text === 'x') {
+        parentNode.querySelector('li:last-of-type')!.remove();
+      }
+    };
+    const { texts, change } = setup(['a', 'b'], { body });
+
+    await change(['b', 'a', 'x']);
+    expect(texts()).toEqual(['b', 'a']);
+  });
+
   it('puts the rows in the order of the list whatever order code gave them in their parent', async () => {
     const orders = ['a', 'b', 'c', 'd'].reduce<string[][]>((all, letter) => all.flatMap(order => Array.from({ length: order.length + 1 }, (_, i) => order.toSpliced(i, 0, letter))), [[]]);
     const wrong = new Array<string>();
@@ -977,24 +1012,27 @@ describe('_for', () => {
     expect(Array.from(parent.children, li => li.textContent)).toEqual(['c', 'b', 'a']);
   });
 
-  describe('in a browser without moveBefore, while a row holds the focus', () => {
+  describe.each([['with', true], ['without', false]])('in a browser %s moveBefore, while a row holds the focus', (_name, hasMoveBefore) => {
     /**
-     * Renders a `@for` in the document whose rows hold a field each, in a browser without `moveBefore`, and focuses the
-     * field of a row. Returns the nodes moved too.
+     * Renders a `@for` in the document whose rows hold a field each and focuses the field of a row. Returns the nodes
+     * moved too.
      */
     function setupFocused(items: string[], focused: string, body: Body) {
-      delete (Element.prototype as Partial<Element>).moveBefore;
+      if (!hasMoveBefore) {
+        delete (Element.prototype as Partial<Element>).moveBefore;
+      }
+
       const result = setup(items, { body });
       document.body.appendChild(result.parent);
       const field = result.parent.querySelector<HTMLInputElement>(`[name=${focused}]`)!;
       field.focus();
-      const insertBefore = vi.spyOn(result.parent, 'insertBefore');
+      const move = hasMoveBefore ? moveBefore.mockClear() : vi.spyOn(result.parent, 'insertBefore');
       onTestFinished(() => {
         result.parent.remove();
         Object.assign(Element.prototype, { moveBefore });
       });
       const names = () => Array.from(result.parent.querySelectorAll('input'), ({ name }) => name).join('');
-      const moved = () => insertBefore.mock.calls.map(([node]) => node);
+      const moved = () => move.mock.calls.map(([node]) => node);
 
       return { ...result, field, names, moved };
     }

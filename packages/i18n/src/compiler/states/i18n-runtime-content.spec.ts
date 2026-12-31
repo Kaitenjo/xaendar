@@ -296,7 +296,7 @@ describe('the content of a message, when the locale changes', () => {
     expect(element.clicked).toEqual(['Bo']);
   });
 
-  it('moves the elements a language writes in another order with moveBefore, which keeps the focus and the state of the browser', async () => {
+  it('moves the elements a language writes in another order with moveBefore, which keeps the state of the browser', async () => {
     const { query } = await open('<p i18n="@@moved">Write <input type="text" /> then <button>send</button></p>');
     const input = query<HTMLInputElement>('input');
     const button = query('button');
@@ -317,7 +317,7 @@ describe('the content of a message, when the locale changes', () => {
     expect([query('input'), query('button')]).toEqual([input, button]);
   });
 
-  it('leaves the element holding the focus where it is, moving the others around it, where the browser has no moveBefore', async () => {
+  it('leaves the element holding the focus where it is, moving the others around it', async () => {
     const { query } = await open('<p i18n="@@moved">Write <input type="text" /> then <button>send</button></p>');
     const input = query<HTMLInputElement>('input');
     input.focus();

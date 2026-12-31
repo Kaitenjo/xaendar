@@ -4366,7 +4366,7 @@
           },
           "callout2": {
             "heading": "Rows moved in Safari",
-            "p1": "Safari has no <code>moveBefore</code>, so it takes a row out of the page to put it in its new place. The components of the row keep their state all the same, and the row holding the focus stays where it is, the others moving around it, so that the field the user is typing in keeps the focus and the selection. The other rows moved lose what only the browser knows: the scroll of an element inside them, an open popover, a running CSS animation or transition, and the page of an <code>&lt;iframe&gt;</code>, which loads again."
+            "p1": "Safari has no <code>moveBefore</code>, so it takes a row out of the page to put it in its new place. The components of the row keep their state all the same, and the row holding the focus stays where it is, as in every browser, the others moving around it, so that the field the user is typing in keeps the focus and the selection. The other rows moved lose what only the browser knows: the scroll of an element inside them, an open popover, a running CSS animation or transition, and the page of an <code>&lt;iframe&gt;</code>, which loads again."
           }
         },
         "summary": {
