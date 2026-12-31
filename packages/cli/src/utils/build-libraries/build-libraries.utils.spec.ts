@@ -143,7 +143,8 @@ describe('buildLibraries()', () => {
     expect(vi.mocked(buildLibrary).mock.calls[0][0]).not.toHaveProperty('styles');
 
     const styled = writeWorkspace({ '@acme/ui': [{ root: 'libraries/ui', styles: ['a.css'] } as XaendarLibraryConfig, {}] });
-    await expect(buildLibraries(styled)).rejects.toThrow('The library @acme/ui declares "styles" in xaendar.json');
+    // The name of the errors a command prints without a stack
+    await expect(buildLibraries(styled)).rejects.toMatchObject({ name: 'XaendarPluginError', message: expect.stringContaining('The library @acme/ui declares "styles" in xaendar.json') });
   });
 
   it('builds only the library named, by the name of its folder', async () => {

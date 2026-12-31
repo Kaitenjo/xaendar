@@ -85,7 +85,8 @@ export function isWorkspace(config: XaendarConfig | undefined): boolean {
  */
 export function assertNoLibraryStyles(name: string, library: XaendarLibraryConfig): void {
   if (Object.hasOwn(library, 'styles')) {
-    throw new Error(`The library ${name} declares "styles" in xaendar.json: only the project has styles every component adopts. Share the styles of a library with its stylesheets, listed in the styleUrl of its components, or with @use of Sass`);
+    // The name of the errors of the build tools, printed without a stack: their class would load them at the start of every command
+    throw Object.assign(new Error(`The library ${name} declares "styles" in xaendar.json: only the project has styles every component adopts. Share the styles of a library with its stylesheets, listed in the styleUrl of its components, or with @use of Sass`), { name: 'XaendarPluginError' });
   }
 }
 
