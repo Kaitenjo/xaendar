@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import type { SourceView } from '../../types/inspected-node.type';
+import { toText } from '../describe-value/describe-value.util';
 import { describeReaders, describeSources, MAX_ELEMENT_SOURCES, nameOwner, type SharedSources } from './effect-views.util';
 
 await vi.hoisted(async () => {
@@ -18,6 +19,9 @@ class Tooltip { }
 describe('nameOwner()', () => {
   it('gives the tag of an element and the class of anything else', () => {
     expect([nameOwner(document.body), nameOwner(new Tooltip())]).toEqual(['<body>', 'Tooltip']);
+    const form = document.createElement('form');
+    Object.defineProperty(form, 'localName', { configurable: true, value: document.createElement('input') });
+    expect([nameOwner(form), toText(form, core)]).toEqual(['<form>', '<form>']);
   });
 });
 

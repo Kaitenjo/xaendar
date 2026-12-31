@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { CoreRuntime } from '../../types/runtime.type';
 import type { SourceView } from '../../types/inspected-node.type';
 import { describeValue, type ListedNames } from '../describe-value/describe-value.util';
@@ -53,7 +54,7 @@ const NONE: ReadonlySet<string> = new Set();
  * @returns The name.
  */
 export function nameOwner(owner: object): string {
-  return owner instanceof Element ? `<${owner.localName}>` : owner.constructor.name;
+  return owner instanceof Element ? `<${membersOf(owner).localName}>` : owner.constructor.name;
 }
 
 /**

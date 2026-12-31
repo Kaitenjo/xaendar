@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { AgentHost } from '../../types/agent-host.type';
 import type { AgentMessage } from '../../types/agent-message.type';
 import type { Envelope } from '../../types/envelope.type';
@@ -175,7 +176,7 @@ export class Overlay implements AgentHost {
       const { left, top, width, height } = rect;
       Object.assign(this._box.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
       this._box.classList.toggle('low', top + height + 24 > innerHeight);
-      this._box.firstElementChild!.textContent = `<${element.localName}> ${Math.round(width)} × ${Math.round(height)}`;
+      this._box.firstElementChild!.textContent = `<${membersOf(element).localName}> ${Math.round(width)} × ${Math.round(height)}`;
     }
   }
 
@@ -207,7 +208,7 @@ export class Overlay implements AgentHost {
         stop(event);
         // A disabled control receives no click: the release of the main button chooses it, and only it, as the release of
         // a scrollbar is told on the element scrolled
-        const released = type === 'pointerup' && !(event as PointerEvent).button && event.composedPath().some(target => target instanceof Element && target.matches(':disabled'));
+        const released = type === 'pointerup' && !(event as PointerEvent).button && event.composedPath().some(target => target instanceof Element && membersOf(target).matches(':disabled'));
         if (released || type === 'click') {
           this._endPick();
           this._listener.select(element);
@@ -349,7 +350,7 @@ function stopNextClick(stop: (event: Event) => void): void {
 function rectOf(node: Node): DOMRect | undefined {
   if (node instanceof Element && getComputedStyle(node).display === 'contents') {
     let around: DOMRect | undefined;
-    for (const child of node instanceof HTMLSlotElement ? node.assignedNodes({ flatten: true }) : (node.shadowRoot ?? node).childNodes) {
+    for (const child of node instanceof HTMLSlotElement ? node.assignedNodes({ flatten: true }) : (membersOf(node).shadowRoot ?? membersOf(node)).childNodes) {
       const rect = rectOf(child);
       around = around && rect ? unite(around, rect) : around ?? rect;
     }
@@ -359,7 +360,7 @@ function rectOf(node: Node): DOMRect | undefined {
 
   let boxed: Element | Range;
   if (node instanceof Element) {
-    boxed = node;
+    boxed = membersOf(node);
   } else {
     boxed = document.createRange();
     boxed.selectNodeContents(node);

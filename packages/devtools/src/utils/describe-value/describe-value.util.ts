@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { CoreRuntime } from '../../types/runtime.type';
 import type { ValueEntry, ValueView } from '../../types/value-view.type';
 import { classNameOf } from '../class-name/class-name.util';
@@ -88,7 +89,7 @@ export function describeValue(core: CoreRuntime, value: unknown, path: readonly 
 
   try {
     const open = expanded.has(toKey(path));
-    const { count, members } = membersOf(value as object, open ? MAX_ENTRIES : 0, names);
+    const { count, members } = readMembers(value as object, open ? MAX_ENTRIES : 0, names);
     const view: ValueView = { type: value instanceof Error ? 'error' : 'object', text: toText(value, core, names), expandable: count > 0 };
     if (!count || !open) {
       return view;
@@ -149,7 +150,7 @@ export function readPath(core: CoreRuntime, value: unknown, path: readonly strin
   let current = value;
   for (const name of path) {
     current = unwrap(core, current);
-    current = typeof current === 'object' && current ? membersOf(current, MAX_ENTRIES, new Map()).members.find(member => member.name === name)?.value : undefined;
+    current = typeof current === 'object' && current ? readMembers(current, MAX_ENTRIES, new Map()).members.find(member => member.name === name)?.value : undefined;
   }
 
   return unwrap(core, current);
@@ -179,7 +180,7 @@ function unwrap(core: CoreRuntime, value: unknown): unknown {
  * @param listed - The names listed in the same reading, which the ones of this object join.
  * @returns The first members, and how many there are.
  */
-function membersOf(value: object, limit: number, listed: ListedNames): Members {
+function readMembers(value: object, limit: number, listed: ListedNames): Members {
   if (isList(value)) {
     return { count: value.length, members: Array.from({ length: Math.min(limit, value.length) }, (_member, index) => ({ name: String(index), value: value[index] })) };
   }
@@ -327,7 +328,7 @@ function objectToText(value: object, core: CoreRuntime, names: ListedNames, nest
   }
 
   if (value instanceof Element) {
-    return `<${value.localName}>`;
+    return `<${membersOf(value).localName}>`;
   }
 
   if (value instanceof Node) {
@@ -340,7 +341,7 @@ function objectToText(value: object, core: CoreRuntime, names: ListedNames, nest
     return prefix ? name! : '{…}';
   }
 
-  const { count, members } = membersOf(value, PREVIEW_MEMBERS, names);
+  const { count, members } = readMembers(value, PREVIEW_MEMBERS, names);
   const shown = members.map(({ name, value: held, getter }) => `${name}: ${getter ? '(getter)' : toText(held, core, names, true)}`);
   if (count > members.length) {
     shown.push('…');
@@ -409,6 +410,6 @@ function isJson(value: unknown, depth: number, budget: { left: number }, names: 
     return false;
   }
 
-  const { count, members } = membersOf(value, MAX_ENTRIES, names);
+  const { count, members } = readMembers(value, MAX_ENTRIES, names);
   return count === members.length && members.every(member => !member.getter && isJson(member.value, depth + 1, budget, names));
 }

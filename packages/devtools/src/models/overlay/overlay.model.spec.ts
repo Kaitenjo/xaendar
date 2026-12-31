@@ -215,6 +215,20 @@ describe('Overlay', () => {
 
     overlay.highlight(host.querySelector('p')!);
     expect(box.hidden).toBe(true);
+
+    // The fields of a form may have the names of the members read
+    const form = document.body.appendChild(document.createElement('form'));
+    form.append(place(document.createElement('p'), 1, 2, 3, 4));
+    const field = document.createElement('input');
+    for (const name of ['localName', 'shadowRoot', 'childNodes', 'getClientRects', 'getBoundingClientRect']) {
+      Object.defineProperty(form, name, { configurable: true, value: field });
+    }
+
+    overlay.highlight(place(form, 5, 6, 7, 8));
+    expect([...drawn(), box.textContent]).toEqual([false, '5px', '6px', '7px', '8px', '<form> 7 × 8']);
+    form.style.display = 'contents';
+    overlay.highlight(form);
+    expect(drawn()).toEqual([false, '1px', '2px', '3px', '4px']);
   });
 
   describe('choosing an element', () => {

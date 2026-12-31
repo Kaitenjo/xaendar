@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { CoreRuntime } from '../../types/runtime.type';
 import type { TreeNode } from '../../types/tree-node.type';
 
@@ -26,7 +27,8 @@ export type Tree = {
 
 /**
  * Finds the components of a page, the other custom elements and the elements with directives, through the shadow roots:
- * the elements of the shadow root of a component first, then the ones it receives as content.
+ * the elements of the shadow root of a component first, then the ones it receives as content. The forms of the page, whose
+ * fields may have the name of any member the walk reads, are read through `membersOf`.
  *
  * @param core - The runtime of the application.
  * @param root - The element to start from, not part of the tree.
@@ -44,9 +46,10 @@ export function walkTree(core: CoreRuntime, root: Element, ids: WeakMap<Element,
       return;
     }
 
+    const { localName } = membersOf(element);
     const component = core.isComponent(element);
     const directives = core.getAppliedDirectives(element).map(({ constructor }) => constructor.name);
-    const shown = component || directives.length > 0 || element.localName.includes('-');
+    const shown = component || directives.length > 0 || localName.includes('-');
     if (shown && nodes.length < MAX_NODES) {
       const id = ids.get(element) ?? nextId++;
       ids.set(element, id);
@@ -54,8 +57,8 @@ export function walkTree(core: CoreRuntime, root: Element, ids: WeakMap<Element,
       nodes.push({
         id,
         depth,
-        name: element.localName,
-        kind: component ? 'component' : element.localName.includes('-') ? 'custom' : 'element',
+        name: localName,
+        kind: component ? 'component' : localName.includes('-') ? 'custom' : 'element',
         ...(component && { state: core.getLifecycleState(element) }),
         directives
       });
@@ -67,8 +70,9 @@ export function walkTree(core: CoreRuntime, root: Element, ids: WeakMap<Element,
   };
 
   const visitChildren = (element: Element, depth: number): void => {
-    for (const parent of element.shadowRoot ? [element.shadowRoot, element] : [element]) {
-      for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
+    const members = membersOf(element);
+    for (const parent of members.shadowRoot ? [members.shadowRoot, members] : [members]) {
+      for (let child = parent.firstElementChild; child; child = membersOf(child).nextElementSibling) {
         visit(child, depth);
       }
     }

@@ -1,5 +1,6 @@
 import type { CustomElement, DevtoolsHook, Effect } from '@xaendar/core/devtools';
 import type { ProviderLevel } from '@xaendar/di/devtools';
+import { membersOf } from '@xaendar/internals/dom';
 import type { AgentHost } from '../../types/agent-host.type';
 import type { AgentMessage } from '../../types/agent-message.type';
 import type { InspectedNode, MemberView, OwnerView, ProviderLevelView } from '../../types/inspected-node.type';
@@ -177,7 +178,7 @@ export class Agent {
     this._refreshTree();
     let current: Node | null | undefined = element;
     while (current && !(current instanceof Element && this._tree?.elements.has(this._ids.get(current)!))) {
-      current = current instanceof ShadowRoot ? current.host : current.parentNode;
+      current = current instanceof ShadowRoot ? current.host : membersOf(current).parentNode;
     }
 
     this._selected = current as Element | undefined;
@@ -245,7 +246,7 @@ export class Agent {
     clearTimeout(this._refreshing);
     this._refreshing = undefined;
     this._refreshTree();
-    if (!this._selected?.isConnected) {
+    if (!membersOf(this._selected)?.isConnected) {
       this._selected = undefined;
     }
 
@@ -286,7 +287,7 @@ export class Agent {
     const effects = this._core.isComponent(element) ? this._core.getEffects(element) : [];
     return {
       id: this._ids.get(element)!,
-      name: element.localName,
+      name: membersOf(element).localName,
       owners: this._ownersOf(element).map((owner, index) => this._describeOwner(owner, index, shared.names)),
       effects: effects.slice(0, MAX_EFFECTS).map(effect => {
         const { kind, label } = this._core.describeEffect(effect);

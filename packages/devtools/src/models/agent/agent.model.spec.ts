@@ -365,6 +365,18 @@ describe('Agent', () => {
     expect(last('inspected')!.node).toBeUndefined();
   });
 
+  it('selects from a form whose fields have the names of what it reads', () => {
+    const form = counter.appendChild(document.createElement('form'));
+    const field = form.appendChild(document.createElement('input'));
+    for (const name of ['parentNode', 'isConnected', 'localName']) {
+      Object.defineProperty(form, name, { configurable: true, value: field });
+    }
+
+    agent.select(field);
+    expect(node().name).toBe('x-agent-counter');
+    form.remove();
+  });
+
   it('sends the differences the hydration found, and listens to the runtime only with a panel connected', async () => {
     mismatches.push({ host: 'x-a', detail: 'text' });
     await vi.waitFor(() => expect(last('mismatches')!.mismatches).toEqual([{ host: 'x-a', detail: 'text' }]), { timeout: 3000 });

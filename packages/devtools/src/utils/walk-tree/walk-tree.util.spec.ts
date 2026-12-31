@@ -10,10 +10,19 @@ class Mark { }
  * A runtime of whose components nothing is needed but what the elements are.
  */
 const core = {
-  isComponent: (element: Element) => element.localName.startsWith('x-'),
+  isComponent: (element: Element) => element.tagName.startsWith('X-'),
   getLifecycleState: () => 'hydrating',
   getAppliedDirectives: (element: Element) => element.hasAttribute('mark') ? [new Mark() as CustomDirective] : []
 } as unknown as CoreRuntime;
+
+/**
+ * Hides members of a form as the browser does when it holds fields of those names.
+ */
+function hide(form: HTMLFormElement, field: Element, ...names: string[]): void {
+  for (const name of names) {
+    Object.defineProperty(form, name, { configurable: true, value: field });
+  }
+}
 
 describe('walkTree()', () => {
   it('lists the components, the custom elements and the elements with directives, the shadow root before the content', () => {
@@ -31,6 +40,14 @@ describe('walkTree()', () => {
     ]);
     expect(tree.elements.get(tree.nodes[2].id)).toBe(root.querySelector('y-b'));
     expect(walkTree(core, root, ids, root.lastElementChild!).nodes).toEqual(tree.nodes);
+  });
+
+  it('goes past a form whose fields have the names of what it reads', () => {
+    const root = document.createElement('div');
+    root.innerHTML = '<fieldset></fieldset><form mark><x-a></x-a></form><x-b></x-b>';
+    hide(root.querySelector('form')!, root.querySelector('fieldset')!, 'localName', 'shadowRoot', 'firstElementChild', 'nextElementSibling');
+
+    expect(walkTree(core, root, new WeakMap()).nodes.map(({ depth, name }) => [depth, name])).toEqual([[0, 'form'], [1, 'x-a'], [0, 'x-b']]);
   });
 
   it('leaves out the elements of a page too large, telling how many', () => {
