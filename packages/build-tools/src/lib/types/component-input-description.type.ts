@@ -14,6 +14,11 @@ export type ComponentInputDescription = CustomElementsManifestDocumented & {
    */
   kind: 'array' | 'boolean' | 'date' | 'enum' | 'function' | 'number' | 'object' | 'string';
   /**
+   * `string` for an array whose elements are all text: a tool keeping the values as text, as in an address, would take the ones
+   * made of digits for numbers.
+   */
+  elementKind?: 'string';
+  /**
    * Its values, for a union of literals.
    */
   options?: Array<boolean | number | string>;

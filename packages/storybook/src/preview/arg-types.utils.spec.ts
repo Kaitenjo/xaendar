@@ -16,7 +16,10 @@ vi.mock('virtual:xaendar-component-descriptions', () => ({
         { name: 'size', type: '\'s\' | \'l\'', kind: 'enum', options: ['s', 'l'], default: '\'s\'', deprecated: true },
         { name: 'day', type: 'Date', kind: 'date' },
         { name: 'row', kind: 'object' },
-        { name: 'items', kind: 'array' }
+        { name: 'items', kind: 'array' },
+        { name: 'codes', kind: 'array', elementKind: 'string' },
+        { name: 'wrap', kind: 'enum', options: ['auto', true, false] },
+        { name: 'column', kind: 'enum', options: ['1', '2', '3', '4', '5', '6'] }
       ],
       events: [{ name: 'closed', type: { text: 'CustomEvent<void>' }, description: 'On close.' }, { name: 'exposed' }],
       slots: [{ name: '' }, { name: 'label' }],
@@ -51,11 +54,20 @@ describe('extractArgTypes()', () => {
   it('gives every input the type its control comes from', () => {
     expect(extractArgTypes(Card)).toMatchObject({
       label: { name: 'label', description: 'The label.', type: { name: 'string', required: true }, table: { category: 'inputs', type: { summary: 'string' } } },
-      size: { type: { name: 'enum', value: ['s', 'l'], required: false }, options: ['s', 'l'], description: '**Deprecated.**', table: { defaultValue: { summary: '\'s\'' } } },
+      size: { type: { name: 'string', required: false }, options: ['s', 'l'], control: { type: 'radio' }, description: '**Deprecated.**', table: { defaultValue: { summary: '\'s\'' } } },
       day: { type: { name: 'enum', required: false }, control: { type: 'date' } },
       row: { type: { name: 'object', value: {} }, table: { category: 'inputs' } },
-      items: { type: { name: 'array', value: { name: 'enum' }, required: false } }
+      items: { type: { name: 'array', value: { name: 'enum' }, required: false } },
+      wrap: { type: { name: 'enum', value: ['auto', true, false], required: false }, options: ['auto', true, false], control: { type: 'radio' } },
+      column: { options: ['1', '2', '3', '4', '5', '6'], control: { type: 'select' } }
     });
+  });
+
+  it('tells what is always text, whose digits Storybook would read in the address as numbers', () => {
+    const { codes, column } = extractArgTypes(Card)!;
+
+    expect(codes!.type).toEqual({ name: 'array', value: { name: 'string' }, required: false });
+    expect(column!.type).toEqual({ name: 'string', required: false });
   });
 
   it('leaves a date its value, as Storybook refuses the ones an enum does not list', () => {

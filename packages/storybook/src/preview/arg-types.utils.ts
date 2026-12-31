@@ -16,6 +16,11 @@ const SIMPLE_KINDS = new Set(['boolean', 'number', 'string', 'function']);
 const ANY_TYPE = { name: 'enum' };
 
 /**
+ * How many values Storybook shows side by side: more are a list to open.
+ */
+const MAX_RADIOS = 5;
+
+/**
  * Gives Storybook everything a component has, grouped as its reference shows it: the inputs, with a control, then the
  * events, the slots, the parts, the custom properties of CSS and the methods, only shown.
  *
@@ -46,7 +51,7 @@ export function extractArgTypes(component: Constructor<CustomElement>): StrictAr
       description: writeDescription(description, deprecated),
       type: { ...toStorybookType(input), required: required === true } as InputType['type'],
       ...(kind === 'date' && { control: { type: 'date' } }),
-      ...(options && { options }),
+      ...(options && { options, control: { type: options.length <= MAX_RADIOS ? 'radio' : 'select' } }),
       table: toTable('inputs', type, value)
     };
   }
@@ -97,18 +102,19 @@ function describe(component: Constructor<CustomElement>): ComponentDescription |
 }
 
 /**
- * Tells Storybook the type of an input, which it picks the control from.
+ * Tells Storybook the type of an input, which it reads its value in the address with, and picks its control from when nothing
+ * else says it. What is always text is told so: the address gives back as numbers the texts made of digits.
  *
  * @param input - The input.
  * @returns The type.
  */
-function toStorybookType({ kind, options }: ComponentInputDescription): { name: string, value?: unknown } {
+function toStorybookType({ kind, elementKind, options }: ComponentInputDescription): { name: string, value?: unknown } {
   if (options) {
-    return { name: 'enum', value: options };
+    return options.every(option => typeof option === 'string') ? { name: 'string' } : { name: 'enum', value: options };
   }
 
   if (kind === 'array') {
-    return { name: 'array', value: ANY_TYPE };
+    return { name: 'array', value: elementKind ? { name: elementKind } : ANY_TYPE };
   }
 
   if (kind === 'date') {

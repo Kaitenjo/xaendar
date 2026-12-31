@@ -149,6 +149,16 @@ describe('createComponentDescriber()', () => {
           /** @deprecated */
           @Property([])
           public accessor items!: InputSignal<string[]>;
+          @Property([])
+          public accessor codes!: InputSignal<readonly ('1' | '2' | null)[] | [string, Uppercase<string>]>;
+          @Property([])
+          public accessor mixed!: InputSignal<(string | number)[]>;
+          @Property([])
+          public accessor ids!: InputSignal<(string & { readonly brand: 'id' })[]>;
+          @Property([])
+          public accessor all!: InputSignal<any[]>;
+          @Property('small')
+          public accessor width!: InputSignal<'small' | 'large' | (string & {})>;
           @Property()
           public accessor pair!: InputSignal<readonly string[] | [number, number] | undefined>;
           @Property()
@@ -173,7 +183,12 @@ describe('createComponentDescriber()', () => {
       { name: 'wrap', type: 'boolean | \'auto\'', kind: 'enum', options: expect.arrayContaining(['auto', true, false]), default: '\'auto\'' },
       { name: 'day', type: 'Date | null', kind: 'date', default: 'null' },
       { name: 'format', type: '(value: number) => string', kind: 'function', default: 'null' },
-      { name: 'items', deprecated: true, type: 'string[]', kind: 'array', default: '[]' },
+      { name: 'items', deprecated: true, type: 'string[]', kind: 'array', elementKind: 'string', default: '[]' },
+      { name: 'codes', type: 'readonly (\'1\' | \'2\' | null)[] | [string, Uppercase<string>]', kind: 'array', elementKind: 'string', default: '[]' },
+      { name: 'mixed', type: '(string | number)[]', kind: 'array', default: '[]' },
+      { name: 'ids', type: '(string & { readonly brand: \'id\'; })[]', kind: 'array', elementKind: 'string', default: '[]' },
+      { name: 'all', type: 'any[]', kind: 'array', default: '[]' },
+      { name: 'width', type: '\'small\' | \'large\' | (string & {})', kind: 'string', default: '\'small\'' },
       { name: 'pair', type: 'readonly string[] | [number, number] | undefined', kind: 'array' },
       { name: 'row', type: 'string[] | { id: number; }', kind: 'object' },
       { name: 'anything', type: 'any', kind: 'object' },

@@ -136,6 +136,7 @@
     "members": {
       "type": "<p>Il tipo dei valori che accetta, come lo scrive il sorgente. Assente per un input dichiarato da una direttiva di una libreria compilata.</p>",
       "kind": "<p>Il genere dei suoi valori, a parte <code>null</code> e <code>undefined</code>: <code>enum</code> per quelli elencati da <code>options</code>, <code>array</code> per gli array e le tuple, <code>object</code> per ogni altro tipo.</p>",
+      "elementKind": "<p><code>string</code> per un array i cui elementi sono tutti testi, a parte <code>null</code> e <code>undefined</code>. Uno strumento che conserva i valori come testo, per esempio in un indirizzo, prenderebbe per numeri quelli fatti di sole cifre.</p>",
       "options": "<p>I suoi valori, per un’unione di letterali.</p>",
       "default": "<p>Il suo valore finché non viene assegnato, come lo scrive il sorgente.</p>",
       "required": "<p><code>true</code> quando il componente ne ha bisogno.</p>",

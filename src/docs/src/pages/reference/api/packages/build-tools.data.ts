@@ -404,6 +404,7 @@ export const BUILD_TOOLS_API: ApiPackage = {
         'type ComponentInputDescription = CustomElementsManifestDocumented & {',
         '  type?: string;',
         '  kind: \'array\' | \'boolean\' | \'date\' | \'enum\' | \'function\' | \'number\' | \'object\' | \'string\';',
+        '  elementKind?: \'string\';',
         '  options?: Array<boolean | number | string>;',
         '  default?: string;',
         '  required?: true;',
@@ -420,6 +421,11 @@ export const BUILD_TOOLS_API: ApiPackage = {
           name: 'kind',
           group: 'properties',
           signature: 'kind: \'array\' | \'boolean\' | \'date\' | \'enum\' | \'function\' | \'number\' | \'object\' | \'string\''
+        },
+        {
+          name: 'elementKind',
+          group: 'properties',
+          signature: 'elementKind?: \'string\''
         },
         {
           name: 'options',

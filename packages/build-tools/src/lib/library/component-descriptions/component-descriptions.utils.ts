@@ -1,7 +1,7 @@
 import { type ComponentMetadata, loadCompilerExtensions } from '@xaendar/compiler';
 import { toModelName } from '@xaendar/internals';
 import { loadTsConfig } from '@xaendar/language-core';
-import { createCompilerHost, createProgram, type LiteralType, type Program, SignatureKind, type SourceFile, sys, type Type, type TypeChecker, TypeFlags } from 'typescript';
+import { createCompilerHost, createProgram, type LiteralType, type Program, SignatureKind, type SourceFile, sys, type Type, type TypeChecker, TypeFlags, type TypeReference } from 'typescript';
 import type { ComponentDescriberOptions } from '../../types/component-describer-options.type';
 import type { ComponentDescription } from '../../types/component-description.type';
 import type { ComponentInputDescription } from '../../types/component-input-description.type';
@@ -104,13 +104,13 @@ function describeInputs({ properties, events }: ComponentMetadata, source: Eleme
 }
 
 /**
- * Tells the kind of the values of a type, and the values themselves for a union of literals.
+ * Tells the kind of the values of a type, the one of the elements of an array, and the values themselves for a union of literals.
  *
  * @param type - The type.
  * @param checker - The type checker of the project.
- * @returns The kind and the values.
+ * @returns The kinds and the values.
  */
-function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDescription, 'kind' | 'options'> {
+function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDescription, 'kind' | 'elementKind' | 'options'> {
   const present = checker.getNonNullableType(type);
   const { flags } = present;
   if (flags & TypeFlags.BooleanLike) {
@@ -122,7 +122,7 @@ function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDe
     return { kind: 'enum', options: members.map(member => member.flags & TypeFlags.BooleanLiteral ? checker.typeToString(member) === 'true' : (member as LiteralType).value as number | string) };
   }
 
-  if (flags & TypeFlags.StringLike) {
+  if (isText(present, checker)) {
     return { kind: 'string' };
   }
 
@@ -136,8 +136,22 @@ function describeValues(type: Type, checker: TypeChecker): Pick<ComponentInputDe
 
   // Not `isArrayLikeType`, which `any` satisfies too
   if (members.every(member => checker.isArrayType(member) || checker.isTupleType(member))) {
-    return { kind: 'array' };
+    const elements = members.flatMap(member => checker.getTypeArguments(member as TypeReference));
+    return { kind: 'array', ...(elements.every(element => isText(element, checker)) && { elementKind: 'string' }) };
   }
 
   return { kind: checker.getSignaturesOfType(present, SignatureKind.Call).length ? 'function' : 'object' };
+}
+
+/**
+ * Tells whether a type holds text only, `null` and `undefined` aside: also literals, and text told apart by its type
+ * (`string & { brand: 'id' }`, the `string & {}` of a union suggesting some values).
+ *
+ * @param type - The type.
+ * @param checker - The type checker of the project.
+ * @returns Whether all its values are strings.
+ */
+function isText(type: Type, checker: TypeChecker): boolean {
+  const present = checker.getNonNullableType(type);
+  return !(present.flags & (TypeFlags.Any | TypeFlags.Never)) && checker.isTypeAssignableTo(present, checker.getStringType());
 }
