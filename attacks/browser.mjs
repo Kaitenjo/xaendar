@@ -212,7 +212,8 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       await context.addCookies(Object.entries(cookies).map(([name, value]) => ({ name, value, url: site })));
       return await use(await context.newPage(), context);
     } finally {
-      await context.close();
+      // A page an attack froze never closes
+      await Promise.race([context.close(), wait(10_000)]);
     }
   };
 
@@ -273,6 +274,33 @@ export async function browserAttacks({ site, api, seed, rounds }) {
     }, cookies)));
     return broken;
   };
+
+  /**
+   * Measures the time a page computes for, whatever else the machine does meanwhile.
+   *
+   * @param page - The page.
+   * @param use - What makes the page work.
+   * @returns The seconds of processor of its main thread.
+   */
+  const measure = async (page, use) => {
+    const session = await page.context().newCDPSession(page);
+    await session.send('Performance.enable', { timeDomain: 'threadTicks' });
+    const read = async () => (await session.send('Performance.getMetrics')).metrics.find(({ name }) => name === 'TaskDuration').value;
+    const started = await read();
+    await use();
+    const seconds = await read() - started;
+    await session.detach();
+    return seconds;
+  };
+
+  /**
+   * Waits for a page that a loop may keep busy for good.
+   *
+   * @param work - What the page does.
+   * @param what - What it means when it never ends.
+   * @returns What the page gives.
+   */
+  const answered = (work, what) => Promise.race([work, wait(30_000).then(() => { throw new Error(what); })]);
 
   return {
     'XSS through data': async () => {
@@ -733,6 +761,45 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       return `${Object.keys(KEYS).length} lists`;
     },
 
+    'Lists as long as the data of a user': () => withPage(async page => {
+      const errors = [];
+      page.on('pageerror', error => errors.push(String(error)));
+      const work = async rows => {
+        await open(page, '/login');
+        await page.evaluate(async rows => { await window.target.router.navigate(`/long?n=${rows}`); }, rows);
+        const seconds = await measure(page, () => page.evaluate(async () => {
+          for (const selector of ['#next', '#again', '#next', '#again', '#next', '#again']) {
+            window.find(selector).click();
+            await new Promise(resolve => setTimeout(resolve));
+          }
+        }));
+        const shown = await page.evaluate(() => `${window.find('#chosen').textContent} ${window.find('.selected')?.textContent} ${window.find('#total').textContent}`);
+        expect(shown === `1 ${rows - 4} ${Math.min(rows, 1500) + 3}`, `The list is not right after the changes: ${shown}`);
+        return seconds;
+      };
+      await work(500);
+      const [few, many] = [await work(2500), await work(20_000)];
+      expectNone('A long list failed', errors);
+      // Eight times the rows: 8 times the work in proportion, 64 with their square
+      expect(many < Math.max(1, few * 24), `20000 rows take ${many.toFixed(2)} s of processor and 2500 ${few.toFixed(2)} s`);
+      return `20000 rows changed 6 times, with a running total of 1500, ${many.toFixed(2)} s of processor`;
+    }),
+
+    'A page in thousands of parts': () => withPage(async page => {
+      const parts = 2000;
+      const count = () => page.evaluate(() => Array.from(window.find('parts-page')?.shadowRoot.children ?? []).filter(({ shadowRoot }) => shadowRoot?.textContent.includes('part ')).length);
+      await open(page, '/login');
+      const seconds = await measure(page, async () => {
+        await page.goto(`${site}/parts?n=${parts}`, { waitUntil: 'commit' });
+        for (let tries = 0; tries < 60 && await count() < parts; tries++) {
+          await wait(1000);
+        }
+      });
+      expect(await count() === parts, `Only ${await count()} of ${parts} parts are shown after a minute`);
+      expect(seconds < 10, `${parts} parts took ${seconds.toFixed(1)} s of processor`);
+      return `${parts} parts sent one by one, all shown, ${seconds.toFixed(1)} s of processor`;
+    }, { slow: '400' }),
+
     'Freezing the page': () => withPage(async page => {
       await open(page, '/login');
       const slow = await page.evaluate(({ texts, inAttribute }) => {
@@ -753,7 +820,25 @@ export async function browserAttacks({ site, api, seed, rounds }) {
         return found;
       }, { texts: REPEATED, inAttribute: REPEATED_IN_ATTRIBUTE });
       expectNone('The sanitizer took more than 3 s', slow);
-      return `${REPEATED.length + REPEATED_IN_ATTRIBUTE.length * 6} texts of 80000 repetitions`;
+
+      // A long URL holding an image, sanitized and bound
+      const seconds = await measure(page, () => page.evaluate(() => {
+        for (const end of ['', '!']) {
+          const url = `data:image/png;base64,${'A'.repeat(20 * 1024 ** 2)}${end}`;
+          window.target.sanitizeHtml(`<img src="${url}"><img srcset="${url} 1x"><a href="${url}">x</a>`);
+        }
+      }));
+      await open(page, '/media');
+      const bound = await measure(page, () => page.evaluate(() => {
+        window.find('#grow').dispatchEvent(new UIEvent('click', { detail: 20 }));
+      }));
+      expect(seconds + bound < 4, `URLs of 20 MB took ${seconds.toFixed(1)} s of processor in the sanitizer and ${bound.toFixed(1)} s where they are bound`);
+
+      // The Tab key inside elements that scroll, nested by a user
+      await open(page, '/directives?deep=300');
+      await page.evaluate(() => window.find('#second').focus());
+      await answered(page.keyboard.press('Tab').then(() => page.evaluate(() => 1)), 'The Tab key froze the page of a user nesting elements');
+      return `${REPEATED.length + REPEATED_IN_ATTRIBUTE.length * 6} texts of 80000 repetitions, URLs of 20 MB in ${(seconds + bound).toFixed(1)} s of processor, the Tab key in 300 nested elements`;
     }),
 
     'Clicks before the hydration': async () => {

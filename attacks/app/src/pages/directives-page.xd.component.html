@@ -1,0 +1,18 @@
+@import { FocusTrapDirective, InnerHtmlDirective, PortalDirective, RovingFocusDirective, VirtualRowsDirective } from "@xaendar/directives"
+@import { RouterLinkDirective } from "@xaendar/router-directives"
+
+<div id="trap" @@focusTrap>
+  <form>
+    @for (name of names(); track name) { <input name="{ name }" tabindex="-1" /> }
+    <div id="bar" @@rovingFocus(orientation="horizontal" items="button")><button type="button" id="first">1</button><button type="button" id="second">2</button></div>
+    <div id="scroller" style="height: 100px; overflow: auto">
+      <ul id="rows" @@virtualRows(rows="{ rows }")>@for (row of rows(); track row) { <li style="height: 20px">{ row }</li> }</ul>
+    </div>
+    <ul id="lines" @@virtualRows(rows="{ lines }")>@for (line of lines(); track line) { <li style="height: 20px">{ line }</li> }</ul>
+    <aside id="moved" @@portal>moved</aside>
+  </form>
+  <div id="html" @@innerHtml(html="{ html() }")></div>
+</div>
+<div id="card" @@routerLink(to="/login")>
+  <form><span id="inside">read</span>@for (name of names(); track name) { <input name="{ name }" /> }</form>
+</div>

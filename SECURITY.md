@@ -40,7 +40,9 @@ Run in Chromium, on applications built for production.
 | Reaching a guarded page | 16 spellings of its URL (encoded, case, dot segments, double slashes), 3 races between slow guards, parameters of the same name in nested routes, a guard inside it that fails, a guard only the browser can answer, back after a logout with the real back/forward cache | The page never showed |
 | Leaving the site through the router | `javascript:`, `data:`, `blob:`, `user@host` and other origins given to `navigate()`, and the URL of a page opened at `//` read from the router | Refused, and read with one slash |
 | Hostile lists | `@for` over `__proto__`, duplicate, null and comment-breaking keys | Rendered and hydrated correctly |
-| Freezing the page | 47 hostile patterns in the sanitizer, up to 80,000 repetitions | Time grows with the size only |
+| Lists as long as the data of a user | 20,000 rows, each telling whether it is the one selected, and a total running through 1,500 of them, while the selection changes | Time grows with the rows, not with their square |
+| A page in thousands of parts | A streamed page with 2,000 parts, opened before its scripts | All shown, within seconds |
+| Freezing the page | 47 hostile patterns in the sanitizer, up to 80,000 repetitions, images of 20 MB in a `data:` URL, the Tab key in 300 nested elements that scroll | Time grows with the size only |
 
 ### On the server
 
@@ -111,6 +113,7 @@ We found 18 weaknesses. None is in 1.6.0: all were fixed before it. Two were ser
 | Low | A component waiting for an element the server never defines, or creating an effect late, stayed in the server's memory | Forgotten once the page is sent |
 | Low | User HTML could cover the buttons of the page | What opens over the page is not kept by default |
 | Low | An attribute that loads a document was not checked for its origin | Checked as the others |
+| Low | Some data of a user, very long, could freeze the page | Time grows with the size only |
 | Low | The sanitizer missed one spelling of the backslash | Recognized |
 | Low | The server kept rendering for visitors who had left | It stops at once |
 | Low | Control characters in a catalog reached the terminal | Refused or escaped |

@@ -1,0 +1,5 @@
+<button id="next" (click)="next()">Next</button>
+<button id="again" (click)="rows.set([...rows()])">Again</button>
+<p id="chosen">{ chosen() }</p>
+<p id="total">{ total()() }</p>
+<ul>@for (row of rows(); track row.id) { <li class.selected="{ row.isSelected() }">{ row.id }</li> }</ul>

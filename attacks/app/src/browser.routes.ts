@@ -20,9 +20,12 @@ let remembered = '';
  * The pages of the attacks in the browser.
  */
 export const browserRoutes = defineRoutes([
+  { path: 'directives', load: async () => (await import('./pages/directives-page.xd.component')).DirectivesPage },
   { path: 'holders', load: async () => (await import('./pages/holders-page.xd.component')).HoldersPage },
   { path: 'media', load: async () => (await import('./pages/media-page.xd.component')).MediaPage },
   { path: 'types', load: async () => (await import('./pages/types-page.xd.component')).TypesPage },
+  { path: 'long', load: async () => (await import('./pages/long-page.xd.component')).LongPage },
+  { path: 'parts', load: async () => (await import('./pages/parts-page.xd.component')).PartsPage },
   {
     path: 'vault',
     load: async () => (await import('./pages/admin-page.xd.component')).AdminPage,
