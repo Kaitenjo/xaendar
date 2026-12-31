@@ -6,6 +6,7 @@ import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { notFound } from '../../utils/not-found/not-found.utils';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
+import { withGuardTrace } from '../../features/guard-trace/guard-trace.feature';
 import { withHead } from '../../features/head/head.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
 import { withTitle } from '../../features/title/title.feature';
@@ -383,6 +384,8 @@ describe('Router on the server', () => {
     expect(await headers('/loaded')).toBeUndefined();
     // a page written ahead answers no visitor
     expect(await headers('/guarded', { request: undefined })).toBeUndefined();
+    // the trace tells what the guards answer, and changes nothing of it
+    expect(await headers('/guarded', { features: [withGuardTrace(() => {})] })).toEqual({ 'cache-control': 'no-store' });
   });
 
   it('keeps from the caches a page a guard let the visitor see, whatever a route above the guard gives, the headers of the guarded route kept', async () => {

@@ -32,7 +32,7 @@ function traced(Base: typeof Router): typeof Router {
 
       let answer: MaybeAsync<Value>;
       try {
-        answer = call();
+        answer = super._call(kind, record, url, call, name);
       } catch (error) {
         report(undefined, error);
         throw error;
