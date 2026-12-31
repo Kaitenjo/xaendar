@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "cli"
+  ],
+  "en": "The README `xd add library` writes tells the whole command publishing the library, `npm publish ./dist/ui`: `npm publish` alone, from the root of the workspace, is about the project.",
+  "it": "Il README scritto da `xd add library` dice il comando completo che pubblica la libreria, `npm publish ./dist/ui`: `npm publish` da solo, dalla cartella principale del workspace, riguarda il progetto."
+}

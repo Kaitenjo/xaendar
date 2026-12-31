@@ -28,7 +28,7 @@ import { addWrappersToPackageJson, collectElementWrappers, writeLibraryWrappers 
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
- * Builds a library of components and directives into a package ready to be published (`npm publish <outDir>`), already
+ * Builds a library of components and directives into a package ready to be published (`npm publish ./dist/ui`), already
  * compiled: the applications installing it import its components and directives in their templates, by the name of
  * the package, without compiling them.
  *

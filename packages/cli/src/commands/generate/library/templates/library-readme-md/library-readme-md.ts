@@ -14,7 +14,8 @@ by the name of its package: \`@import { … } from '${name}'\`.
 
 - \`xd generate component <name> --library ${name}\` adds a component to it, exported by \`src/public-api.ts\`.
 - \`xd test\` runs its specs, with the ones of the workspace.
-- \`xd build ${name}\` compiles it into \`dist/${folder}\`, the folder to publish with \`npm publish\`, or with
-  \`pnpm publish\` (from the root of the workspace) when a dependency is written \`catalog:\`.
+- \`xd build ${name}\` compiles it into \`dist/${folder}\`. From the root of the workspace, \`npm publish ./dist/${folder}\`
+  publishes it (without \`./\` npm looks for a repository of GitHub)${name.startsWith('@') ? ', with \`--access public\` the first time for\n  everybody to install it' : ''}.
+  When a dependency is written \`catalog:\`, publish it with \`pnpm publish dist/${folder}\` instead.
 `;
 }

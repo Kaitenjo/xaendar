@@ -8,7 +8,16 @@ describe('libraryReadmeMd()', () => {
     expect(readme.startsWith('# @acme/ui\n')).toBe(true);
     expect(readme).toContain('@import { … } from \'@acme/ui\'');
     expect(readme).toContain('xd generate component <name> --library @acme/ui');
-    expect(readme).toContain('xd build @acme/ui` compiles it into `dist/ui`, the folder to publish with `npm publish`');
-    expect(readme).toContain('when a dependency is written `catalog:`');
+    expect(readme).toContain('xd build @acme/ui` compiles it into `dist/ui`.');
+    expect(readme).toContain('`npm publish ./dist/ui`');
+    expect(readme).toContain('`--access public` the first time');
+    expect(readme).toContain('When a dependency is written `catalog:`, publish it with `pnpm publish dist/ui` instead.');
+  });
+
+  it('asks for no access for a name without a scope, public already', () => {
+    const readme = libraryReadmeMd({ name: 'acme-ui', folder: 'ui', ssr: false });
+
+    expect(readme).toContain('`npm publish ./dist/ui`');
+    expect(readme).not.toContain('--access');
   });
 });
