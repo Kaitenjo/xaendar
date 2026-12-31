@@ -1,6 +1,7 @@
 import { describeUnsafeAttribute, describeUnsafeElementAttribute, isFramePolicyAttribute, toModelChangeEvent } from '@xaendar/internals';
 import type { Expression, Identifier } from 'typescript';
 import { isIdentifier } from 'typescript';
+import { RECENT_HTML_ELEMENTS } from '../../../costants/html-elements.constant';
 import { collectDirectiveArguments, findDirectiveEntries } from '../../../extension/utils/directive-arguments/directive-arguments.utils';
 import { resolveExpression, ROOT_NODE, toStringLiteral } from '../../../generator/utils/generator/generator.utils';
 import { parseReservedHandler, readHandlerHead, validateExpression } from '../../../parser/utils/expression-validator/expression-validator';
@@ -86,7 +87,7 @@ export function typeCheckElement(node: ElementNode, processNode: ProcessNode, co
   const selector = getElementSelector(node);
   const namespace = getElementNamespace(tagName, context.namespace);
   const eventMap = getEventMap(namespace);
-  let nativeEvents: NativeEvents = { eventMap, tagName, foreign: false };
+  const nativeEvents: NativeEvents = { eventMap, tagName, foreign: context.isForeignElement(selector) || RECENT_HTML_ELEMENTS.has(tagName) };
   if (node.is !== undefined && namespace !== 'html') {
     throw new Error(`<${tagName}> is not an HTML element: is="${node.is}" names a customized built-in element, which extends an HTML element, e.g. <button is="copy-button">`, { cause: node.isSpan });
   }
@@ -94,15 +95,13 @@ export function typeCheckElement(node: ElementNode, processNode: ProcessNode, co
   // The same rule as the generators: a reserved name with a hyphen (`annotation-xml`, `font-face`) is a native element
   if (isCustomElementSelector(selector)) {
     const metadata = context.getImportBySelector(selector);
-    const isForeign = context.isForeignElement(selector);
-    if (metadata && isForeign) {
+    if (metadata && nativeEvents.foreign) {
       throw new Error(`${selector} is both imported as a WebComponent and declared in customElements`, { cause: node.span });
     } else if (metadata) {
       assertExtendedTag(node, metadata);
       lines.push(...typeCheckComponentBindings(node, metadata, nativeEvents, context));
-    } else if (isForeign) {
+    } else if (nativeEvents.foreign) {
       assertUniqueForeignAttributes(node);
-      nativeEvents = { eventMap, tagName, foreign: true };
       lines.push(...typeCheckNativeBindings(node, nativeEvents, context));
     } else {
       throw new Error(`${selector} selector is not associated to any WebComponent imported in the template, nor declared in customElements`, { cause: node.span });

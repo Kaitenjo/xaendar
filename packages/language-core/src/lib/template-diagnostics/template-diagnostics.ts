@@ -1,4 +1,5 @@
 import { type ASTNode, describeCalledSignal, describeExhaustiveSwitch, describeUncalledSignal, describeVariableCall, type ExtensionRegistry, findEventCheck, locateConstraintError, replacesTypeError, resolveTemplateSpan, type Span, TemplateError, toTemplateMessage } from '@xaendar/compiler';
+import { dirname } from 'node:path';
 import { type Diagnostic, DiagnosticCategory, flattenDiagnosticMessageText } from 'typescript';
 import { findUnusedImports } from '../template-imports/template-imports';
 import { getTemplateLintWarnings } from '../template-lint-warnings/template-lint-warnings';
@@ -13,6 +14,7 @@ import { getImportConflictDiagnostics } from '../utils/import-conflicts/import-c
 import { getBindingDiagnostics } from '../utils/binding-diagnostics/binding-diagnostics.utils';
 import { getShimDiagnostics } from '../utils/shim-diagnostics/shim-diagnostics.utils';
 import { getEnclosingElementName, getErrorSpan, toTemplateSpan } from '../utils/template-span/template-span.utils';
+import { readCustomElements } from '../utils/xaendar-config/xaendar-config.utils';
 
 /**
  * Collects the problems of a template: the error preventing it from being analyzed, reported on its span, or
@@ -96,7 +98,7 @@ export function getTemplateDiagnostics({ analysis, error, ast, registry }: Templ
     diagnostics.push({ ...parts[i], category: DiagnosticCategory.Warning });
   }
 
-  const mistakes = getTemplateLintWarnings(analysis!.ast, registry);
+  const mistakes = getTemplateLintWarnings(analysis!.ast, registry, readCustomElements(dirname(analysis!.templatePath)));
   for (let i = 0; i < mistakes.length; i++) {
     diagnostics.push({ ...mistakes[i], category: DiagnosticCategory.Warning });
   }

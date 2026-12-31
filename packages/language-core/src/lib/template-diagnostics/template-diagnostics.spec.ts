@@ -384,6 +384,16 @@ describe('getTemplateDiagnostics', () => {
       expect(await diagnoseIn('without-config', '@client { { document.title } }')).toEqual([]);
     });
 
+    it('warns about a tag of no element and its events, unless customElements lists it', async () => {
+      const source = '<gauge (change)="select(1)" (measured)="select(2)"></gauge>';
+
+      expect(await diagnoseIn('unknown-tag', source)).toEqual([
+        ['measured', expect.stringContaining('\'measured\' is not an event of <gauge>'), DiagnosticCategory.Warning],
+        ['gauge', expect.stringContaining('<gauge> is no element'), DiagnosticCategory.Warning]
+      ]);
+      expect(await diagnoseIn('listed-tag', source, { customElements: ['gauge'] })).toEqual([]);
+    });
+
     it('warns about an event the element does not declare on its name, typing its $event as Event, unless strictEvents is false', async () => {
       const source = '<div (bubbling)="select($event.timeStamp)" (click)="select(1)"></div>';
 

@@ -44,8 +44,12 @@ describe('getNativeClassOfTag', () => {
 });
 
 describe('isNativeTag', () => {
-  it('knows the elements of HTML, SVG and MathML, the obsolete ones included, in their case', () => {
+  it('knows the elements of HTML, SVG and MathML, the obsolete ones and the ones of a single browser included, in their case', () => {
     for (const tag of ['div', 'slot', 'template', 'selectedcontent', 'acronym', 'marquee', 'circle', 'clipPath', 'foreignObject', 'math', 'mfrac']) {
+      expect([tag, isNativeTag(tag)]).toEqual([tag, true]);
+    }
+
+    for (const tag of ['camera', 'fencedframe', 'geolocation', 'install', 'microphone', 'model', 'usermedia', 'menclose', 'mfenced']) {
       expect([tag, isNativeTag(tag)]).toEqual([tag, true]);
     }
 

@@ -144,10 +144,10 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A warning: a @for whose rows hold a field is tracked by $index, so that each field stays at its position while the items move.
 - **Fix:** Track a stable key of the item. When the items never move, write the index between parentheses, track ($index), and the warning goes.
 
-### `<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.`
+### `<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists. If browsers have it, list it in customElements of xaendar.json.`
 
 - **Cause:** A warning: a tag with no hyphen that is no element, a mistyped name or a component written without its selector. The browser creates an unknown element, which renders only what it holds.
-- **Fix:** Write the selector of the component (<user-card>), after importing it, or the right name of the element.
+- **Fix:** Write the selector of the component (<user-card>), after importing it, or the right name of the element. One some browser has and the compiler does not know yet goes in `customElements` of xaendar.json, which silences the warning, the one on its events too.
 
 ### `[TypeChecker] [(value)] binds the input "value" and its event "valueChange", which XCounter does not both declare: declare a model with @Model, or an input and an event with these names.`
 

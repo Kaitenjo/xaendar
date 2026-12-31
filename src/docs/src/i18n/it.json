@@ -1203,7 +1203,7 @@
         },
         "customElementsOfOther": {
           "title": "Custom element di altre librerie",
-          "p1": "Un template può usare anche i custom element di altre librerie, come Shoelace o un elemento scritto senza Xaendar. I loro tag si dichiarano in <code>customElements</code>, in <code>xaendar.json</code>, come una lista di pattern in cui <code>*</code> sta per qualsiasi sequenza di caratteri. Un progetto che usa Vite direttamente passa la stessa lista al plugin: <code>xaendarPlugin({ customElements: ['sl-*'] })</code>.",
+          "p1": "Un template può usare anche i custom element di altre librerie, come Shoelace o un elemento scritto senza Xaendar. I loro tag si dichiarano in <code>customElements</code>, in <code>xaendar.json</code>, come una lista di pattern in cui <code>*</code> sta per qualsiasi sequenza di caratteri. Un progetto che usa Vite direttamente passa la stessa lista al plugin: <code>xaendarPlugin({ customElements: ['sl-*'] })</code>. Nella lista va anche un elemento senza trattino che qualche browser ha e il compilatore non conosce ancora: la build non avvisa più che non è un elemento.",
           "example1": "Un elemento scritto senza Xaendar, usato in un template",
           "p2": "Il compilatore tratta questi tag come elementi nativi. Un binding scrive un attributo, quindi l’elemento riceve una stringa: qui le stelle leggono <code>count</code> dal loro attributo. Un valore che non è una stringa, come un oggetto, va passato a una proprietà nel codice, come mostrato in <a href=\"/it/components/dom-apis\">Usare le API del DOM</a>. <code>$event</code> prende il tipo che <code>HTMLElementEventMap</code> dichiara per l’evento, ed è <code>any</code> per un evento che non dichiara, come il <code>vanilla-change</code> delle stelle. La libreria deve comunque definire l’elemento a runtime: l’esempio ne importa il modulo."
         },
@@ -7031,9 +7031,9 @@
       "cause": "Un avviso: un @for le cui righe contengono un campo usa come chiave $index, quindi ogni campo resta alla sua posizione mentre gli elementi si spostano.",
       "fix": "Usa come chiave un identificatore stabile dell’elemento. Se gli elementi non si spostano mai, scrivi l’indice tra parentesi, track ($index), e l’avviso sparisce."
     },
-    "<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.": {
+    "<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists. If browsers have it, list it in customElements of xaendar.json.": {
       "cause": "Un avviso: un tag senza trattino che non è un elemento, un nome scritto male o un componente scritto senza il suo selector. Il browser crea un elemento sconosciuto, che renderizza solo ciò che contiene.",
-      "fix": "Scrivi il selector del componente (<user-card>), dopo averlo importato, o il nome giusto dell’elemento."
+      "fix": "Scrivi il selector del componente (<user-card>), dopo averlo importato, o il nome giusto dell’elemento. Elenca in customElements di xaendar.json un elemento che qualche browser ha e il compilatore non conosce ancora: né il suo tag né i suoi eventi vengono più segnalati."
     },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "Uno <style> o uno <script> in un template, ovunque, anche in un <svg> o in un <template> standard.",

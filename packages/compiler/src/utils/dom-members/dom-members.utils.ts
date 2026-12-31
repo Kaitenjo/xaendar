@@ -19,6 +19,11 @@ const TAG_NAME_MAP = 'HTMLElementTagNameMap';
 const TAG_NAME_MAPS: readonly string[] = [TAG_NAME_MAP, 'HTMLElementDeprecatedTagNameMap', 'SVGElementTagNameMap', 'MathMLElementTagNameMap'];
 
 /**
+ * The elements of MathML browsers have and the DOM library does not declare, since MathML Core leaves them out.
+ */
+const MATHML_EXTRA_ELEMENTS: ReadonlySet<string> = new Set(['menclose', 'mfenced']);
+
+/**
  * The DOM library of the TypeScript of the project, read once (see {@link getDomLibrary}).
  */
 let domLibrary: DomLibrary | undefined;
@@ -77,15 +82,15 @@ export function getNativeClassOfTag(tagName: string): string | undefined {
 }
 
 /**
- * Tells whether a tag is the one of a native element of HTML, SVG or MathML, an obsolete one included, as the DOM library
- * and the specification of HTML name them.
+ * Tells whether a tag is the one of a native element of HTML, SVG or MathML, an obsolete one and one a single browser has
+ * included, as the DOM library, the specification of HTML and the browsers name them.
  *
  * @param tagName - The tag, in the case of its element.
  * @returns `true` for a native element, and for any tag when the DOM library cannot be read.
  */
 export function isNativeTag(tagName: string): boolean {
   const { interfaces } = getDomLibrary();
-  return !interfaces.size || HTML_ELEMENTS.has(tagName) || TAG_NAME_MAPS.some(name => interfaces.get(name)?.members.includes(tagName));
+  return !interfaces.size || HTML_ELEMENTS.has(tagName) || MATHML_EXTRA_ELEMENTS.has(tagName) || TAG_NAME_MAPS.some(name => interfaces.get(name)?.members.includes(tagName));
 }
 
 /**

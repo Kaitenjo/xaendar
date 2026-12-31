@@ -69,10 +69,16 @@ describe('getTemplateLintWarnings of the @for tracking an index', () => {
 
 describe('getTemplateLintWarnings of the tags', () => {
   it('warns about a tag of no element, wherever it is written', () => {
-    const message = '<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.';
+    const message = '<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists. If browsers have it, list it in customElements of xaendar.json.';
 
     expect(warn('<usercard />@if (a) { <p><usercard>x</usercard></p> }')).toEqual([['usercard', message], ['usercard', message]]);
     expect(warn('<svg><cirle r="1" /></svg>')).toEqual([['cirle', expect.stringContaining('<cirle> is no element')]]);
+  });
+
+  it('says nothing of a tag the patterns of customElements list', () => {
+    const ast = parseTemplate('<gauge /><usercard />');
+
+    expect(getTemplateLintWarnings(ast, undefined, ['sl-*', 'gauge']).map(({ message }) => message)).toEqual([expect.stringContaining('<usercard> is no element')]);
   });
 
   it('says nothing of the native elements, nor of the ones with a hyphen', () => {

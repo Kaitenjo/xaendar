@@ -1203,7 +1203,7 @@
         },
         "customElementsOfOther": {
           "title": "Custom elements of other libraries",
-          "p1": "A template can also use the custom elements of other libraries, such as Shoelace or an element written without Xaendar. Their tags are declared in <code>customElements</code>, in <code>xaendar.json</code>, as a list of patterns where <code>*</code> stands for any sequence of characters. A project driving Vite directly passes the same list to the plugin: <code>xaendarPlugin({ customElements: ['sl-*'] })</code>.",
+          "p1": "A template can also use the custom elements of other libraries, such as Shoelace or an element written without Xaendar. Their tags are declared in <code>customElements</code>, in <code>xaendar.json</code>, as a list of patterns where <code>*</code> stands for any sequence of characters. A project driving Vite directly passes the same list to the plugin: <code>xaendarPlugin({ customElements: ['sl-*'] })</code>. An element without a hyphen that some browser has and the compiler does not know yet goes in the list too: the build stops warning that it is no element.",
           "example1": "An element written without Xaendar, used in a template",
           "p2": "The compiler treats these tags like native elements. A binding writes an attribute, so the element receives a string: here the stars read <code>count</code> from their attribute. A value that is not a string, such as an object, goes to a property in code, as shown in <a href=\"/en/components/dom-apis\">Using DOM APIs</a>. <code>$event</code> gets the type <code>HTMLElementEventMap</code> declares for the event, and is <code>any</code> for an event it does not declare, such as the <code>vanilla-change</code> of the stars. The library still has to define the element at run time: the example imports its module."
         },
@@ -7031,9 +7031,9 @@
       "cause": "A warning: a @for whose rows hold a field is tracked by $index, so that each field stays at its position while the items move.",
       "fix": "Track a stable key of the item. When the items never move, write the index between parentheses, track ($index), and the warning goes."
     },
-    "<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.": {
+    "<usercard> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists. If browsers have it, list it in customElements of xaendar.json.": {
       "cause": "A warning: a tag with no hyphen that is no element, a mistyped name or a component written without its selector. The browser creates an unknown element, which renders only what it holds.",
-      "fix": "Write the selector of the component (<user-card>), after importing it, or the right name of the element."
+      "fix": "Write the selector of the component (<user-card>), after importing it, or the right name of the element. List in customElements of xaendar.json an element some browser has and the compiler does not know yet: neither its tag nor its events are reported any more."
     },
     "[Parser] <style> cannot be written in a template: the styles of a component go in its stylesheet (styleUrl)": {
       "cause": "A <style> or a <script> in a template, anywhere, in an <svg> or in a standard <template> too.",

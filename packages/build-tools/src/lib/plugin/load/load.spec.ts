@@ -220,6 +220,14 @@ describe('createLoadHook()', () => {
     expect(vi.mocked(compile).mock.calls[0][1]).not.toHaveProperty('security');
   });
 
+  it('warns about a tag of no element the custom elements of the project do not list', async () => {
+    const context = createPluginContext();
+
+    await load({ ...createState({ [TEMPLATE_PATH]: '<usercard /><gauge />' }), customElements: ['gauge'] }, context, TEMPLATE_MODULE_ID);
+
+    expect(context.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('<usercard> is no element'));
+  });
+
   it('renders on the server the components of a library not rendering there as the ones rendering only in the browser', async () => {
     const library = { name: '@acme/ui', root: '/ws/libraries/ui', entry: '/ws/libraries/ui/src/public-api.ts', ssr: false, customElements: [] };
     const card = { type: 'component', modulePath: '/ws/libraries/ui/src/card.xd.component.ts' };

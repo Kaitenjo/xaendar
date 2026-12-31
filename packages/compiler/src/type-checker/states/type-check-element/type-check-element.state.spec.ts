@@ -986,6 +986,17 @@ describe('typeCheckElement', () => {
       ]);
     });
 
+    it('types the events of an element without a hyphen matching a pattern the same way', () => {
+      const context = new TypeCheckContext();
+      context.addCustomElementPatterns('gauge');
+
+      expect(text(typeCheckElement(parse('<gauge (measured)="f($event)"></gauge>'), processNode, context))).toContain('  let $event!: (globalThis.HTMLElementEventMap extends { \'measured\': infer Event } ? Event : any);');
+    });
+
+    it('types the events of an element the DOM library does not declare yet the same way', () => {
+      expect(text(typeCheckElement(parse('<geolocation (location)="f($event)"></geolocation>'), processNode, new TypeCheckContext()))).toContain('  let $event!: (globalThis.HTMLElementEventMap extends { \'location\': infer Event } ? Event : any);');
+    });
+
     it('types the native events of the directives applied to them the same way', () => {
       const lines = runForeign('<sl-button @@myDirective((sl-blur)="f($event)")></sl-button>', directiveMetadata({}));
 

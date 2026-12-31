@@ -1,4 +1,5 @@
 import { type ASTNode, type AttributeNode, type ElementNode, type ExtensionRegistry, type ForNode, getTemplateSpan, isNativeTag, validateExpression, walkTemplate } from '@xaendar/compiler';
+import { matchesCustomElementPattern } from '@xaendar/internals';
 import { isArrayLiteralExpression, isIdentifier, isNumericLiteral } from 'typescript';
 import type { TemplateWarning } from '../types/template-warning.type';
 
@@ -23,14 +24,16 @@ const FIELDS: ReadonlySet<string> = new Set(['input', 'select', 'textarea']);
  *
  * @param ast - The top-level nodes of the template.
  * @param registry - The compiler extensions, which tell what the nodes of an extension hold.
+ * @param customElements - The patterns of the tags the templates use without importing them (`customElements` of
+ *   `xaendar.json`): none is reported, an element browsers have and the compiler does not know yet included.
  * @returns The warnings, in the order of the template for each kind.
  */
-export function getTemplateLintWarnings(ast: readonly ASTNode[], registry?: ExtensionRegistry): TemplateWarning[] {
+export function getTemplateLintWarnings(ast: readonly ASTNode[], registry?: ExtensionRegistry, customElements: readonly string[] = []): TemplateWarning[] {
   const warnings = new Array<TemplateWarning>();
   walkTemplate(ast, [], {
     attribute: node => checkAttribute(node, warnings),
     forBlock: node => checkTrack(node, registry, warnings),
-    element: node => checkTag(node, warnings)
+    element: node => checkTag(node, customElements, warnings)
   }, false, registry);
   return warnings;
 }
@@ -39,11 +42,12 @@ export function getTemplateLintWarnings(ast: readonly ASTNode[], registry?: Exte
  * Warns about a tag of no element. One holding a hyphen is a component, or a custom element, which the compiler looks for.
  *
  * @param element - The element.
+ * @param customElements - The patterns of the tags the project declares.
  * @param warnings - The warnings, filled.
  */
-function checkTag({ tagName, nameSpan }: ElementNode, warnings: TemplateWarning[]): void {
-  if (!tagName.includes('-') && !isNativeTag(tagName)) {
-    warnings.push({ span: nameSpan, message: `<${tagName}> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists.` });
+function checkTag({ tagName, nameSpan }: ElementNode, customElements: readonly string[], warnings: TemplateWarning[]): void {
+  if (!tagName.includes('-') && !isNativeTag(tagName) && !matchesCustomElementPattern(tagName, customElements)) {
+    warnings.push({ span: nameSpan, message: `<${tagName}> is no element of HTML, SVG or MathML: the browser renders its content alone, with no style nor behavior. Write the selector of a component, which holds a hyphen, or an element that exists. If browsers have it, list it in customElements of xaendar.json.` });
   }
 }
 
