@@ -51,7 +51,7 @@ export const noSelfWrite = createRule({
       const { method } = write;
       const { callee, arguments: [argument] } = node as TSESTree.CallExpression;
       const before = awaited === 'never' ? undefined : read.get(key);
-      const endless = before !== undefined && !before.some(isCondition);
+      const endless = before !== undefined && !before.some(previous => isCondition(previous, node, services));
       if (!argument || !endless && (awaited === 'always' || method === 'update')) {
         return;
       }
@@ -172,16 +172,29 @@ function getParts(node: TSESTree.Node, isPrevious: PreviousTest): readonly TSEST
 }
 
 /**
- * Tells whether a read decides what the code does next: it is in the condition of an `if`, of a loop or of a `switch`.
+ * Tells whether a read decides what the code does next: it is in the condition of an `if`, of a loop or of a `switch`, or in
+ * the value of a variable that is (`const running = left() > 0; if (!running) return;`).
  *
- * @param read - The read of a signal.
+ * @param read - The read of a signal, or of a variable.
+ * @param write - The write of the signal. The variable whose value contains it, as `const stop = effect(…)`, is not followed.
+ * @param services - The source and the types.
+ * @param followed - The variables followed so far, each once for all the paths: they may name one another many times.
  * @returns `true` in a condition.
  */
-function isCondition(read: TSESTree.Node): boolean {
+function isCondition(read: TSESTree.Node, write: TSESTree.Node, services: RuleServices, followed: Set<TSESTree.Node> = new Set()): boolean {
   for (let node: TSESTree.Node | undefined = read; node?.parent; node = node.parent) {
     const parent: TSESTree.Node = node.parent;
     if ('test' in parent && parent.test === node || 'discriminant' in parent && parent.discriminant === node) {
       return true;
+    }
+
+    const holdsWrite = parent.range[0] <= write.range[0] && write.range[1] <= parent.range[1];
+    if (parent.type === AST_NODE_TYPES.VariableDeclarator && !holdsWrite && !followed.has(parent)) {
+      followed.add(parent);
+      const references = services.sourceCode.getDeclaredVariables!(parent).flatMap(variable => variable.references);
+      if (references.some(({ identifier }) => isCondition(identifier, write, services, followed))) {
+        return true;
+      }
     }
   }
 
