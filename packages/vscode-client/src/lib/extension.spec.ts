@@ -28,6 +28,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
   context.subscriptions.length = 0;
+  mocks.start.mockResolvedValue(undefined);
   mocks.stop.mockResolvedValue(undefined);
   mocks.onceXaendarIsUsed.mockImplementation((start: () => void) => {
     start();
@@ -64,6 +65,22 @@ describe('extension', () => {
 
     expect(mocks.LanguageClient).not.toHaveBeenCalled();
     expect(deactivate()).toBeUndefined();
+  });
+
+  it('leaves no promise rejected when the server cannot start, which the client tells', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    // Not through a mock, which would handle the rejection to record it
+    mocks.LanguageClient.mockImplementationOnce(function () {
+      return { start: () => Promise.reject(new Error('no server')) };
+    });
+    const { activate } = await import('./extension');
+
+    activate(context);
+    await new Promise(resolve => setImmediate(resolve));
+    process.off('unhandledRejection', unhandled);
+
+    expect(unhandled).not.toHaveBeenCalled();
   });
 
   it('gives the templates the features of HTML', async () => {

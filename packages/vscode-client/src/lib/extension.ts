@@ -58,7 +58,8 @@ function startServer(context: ExtensionContext): void {
   };
 
   client = new LanguageClient('xaendarLanguageServer', 'Xaendar Language Server', serverOptions, clientOptions);
-  client.start();
+  // The client itself tells a server that cannot start, in its log and in a notification
+  client.start().catch(() => undefined);
 }
 
 /**
