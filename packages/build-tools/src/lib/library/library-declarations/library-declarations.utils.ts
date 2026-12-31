@@ -1,3 +1,4 @@
+import { getOrInsertComputed } from '@xaendar/common';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
@@ -224,13 +225,7 @@ function toLibrarySpecifier(specifier: string, fileName: string, rewrite: Declar
  * @returns What they import, to fill.
  */
 function getOrCreateImports({ imports }: DeclarationsRewrite, fileName: string): DeclarationImports {
-  let imported = imports.get(fileName);
-  if (!imported) {
-    imported = { modules: new Set(), packages: new Set() };
-    imports.set(fileName, imported);
-  }
-
-  return imported;
+  return getOrInsertComputed(imports, fileName, () => ({ modules: new Set(), packages: new Set() }));
 }
 
 /**
