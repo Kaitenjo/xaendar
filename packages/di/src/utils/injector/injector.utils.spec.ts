@@ -189,6 +189,45 @@ describe('inject in a provider', () => {
   });
 });
 
+describe('the signals the code of the providers reads', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('are out of the effect injecting, starting or disposing of the providers', () => {
+    let tracked = true;
+    vi.stubGlobal('Signal', { subtle: { untrack: (run: () => unknown) => {
+      tracked = false;
+      try {
+        return run();
+      } finally {
+        tracked = true;
+      }
+    } } });
+    const read: string[] = [];
+    const reads = (name: string) => read.push(`${name} ${tracked}`);
+    class Session {
+      constructor() {
+        reads('constructor');
+      }
+
+      public [Symbol.dispose](): void {
+        reads('dispose');
+      }
+    }
+
+    const page = connect([Session, { token: API_URL, factory: () => {
+      reads('factory');
+      return '/api';
+    } }, provideInitializer(() => void reads('initializer'))]);
+    inject(page, Session);
+    inject(page, API_URL);
+    disposeProviders(page);
+
+    expect(read.toSorted()).toEqual(['constructor false', 'dispose false', 'factory false', 'initializer false']);
+  });
+});
+
 describe('providers', () => {
   it('creates a value with a factory receiving the node providing it', () => {
     const factory = vi.fn((owner: Node) => (owner as Element).localName);

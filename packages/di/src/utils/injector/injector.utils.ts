@@ -17,6 +17,7 @@ import type { ProvidersOf } from '../../types/providers-of.type';
 import type { Token } from '../../types/token.type';
 import { SERVER } from '../build-flags/build-flags.utils';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { untracked } from '../untracked/untracked.utils';
 
 /**
  * Whether an injector started (see {@link INITIALIZED}): `true` once its initializers are over, `false` once one failed
@@ -1885,7 +1886,7 @@ function callInitializer(owner: InjectionNode, provider: GivenInitializer): unkn
   creator = owner;
   try {
     // The callback receives the node as the public type says, which is a node of the server DOM on the server
-    return provider.initializer(owner as Node);
+    return untracked(() => provider.initializer(owner as Node));
   } finally {
     creator = previous;
   }
@@ -2137,7 +2138,7 @@ function isAlias(provider: GivenProvider | ProviderRecord): boolean {
 
 /**
  * Creates the value of a provider: a value received as it is; any other one with the node as the one {@link inject}
- * looks from.
+ * looks from, and untracked: the value is created once, for all, whichever effect asks for it first.
  *
  * @param owner - The node providing the value, or the document for the root.
  * @param provider - The provider.
@@ -2155,21 +2156,23 @@ function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, 
   creator = owner;
   creating.push(token);
   try {
-    if (typeof provider === 'function') {
-      return new provider();
-    }
+    return untracked(() => {
+      if (typeof provider === 'function') {
+        return new provider();
+      }
 
-    if (record.existing !== undefined) {
-      return lookup(owner, record.existing, 0);
-    }
+      if (record.existing !== undefined) {
+        return lookup(owner, record.existing, 0);
+      }
 
-    if (record.class !== undefined) {
-      return new record.class();
-    }
+      if (record.class !== undefined) {
+        return new record.class();
+      }
 
-    // The factory receives the node as the public type says, which is a node of the server DOM on the server; it may
-    // give again an object a disposal forgot, as a constant of a module
-    return remember(record.factory!(owner as Node));
+      // The factory receives the node as the public type says, which is a node of the server DOM on the server; it may
+      // give again an object a disposal forgot, as a constant of a module
+      return remember(record.factory!(owner as Node));
+    });
   } finally {
     creator = previous;
     creating.pop();
@@ -2755,7 +2758,7 @@ function disposeValue(value: unknown, errors: unknown[] | undefined): unknown[] 
   const dispose = (value as Partial<Disposable> | null | undefined)?.[Symbol.dispose];
   if (typeof dispose === 'function') {
     try {
-      dispose.call(value);
+      untracked(() => dispose.call(value));
     } catch (error) {
       return errors ? errors.concat([error]) : [error];
     }
