@@ -130,7 +130,7 @@
       },
       "cache": {
         "title": "Keeping the answers",
-        "body": "<p>An interceptor answers without calling <code>next</code>. The answers are kept in a class of the root, which the server creates for each page: in a variable of the module, the answer given to a visitor would reach the others, unless the interceptor left out the requests whose <code>credentialed</code> is true. It comes after the interceptors adding credentials, a token of the user among them.</p>"
+        "body": "<p>An interceptor answers without calling <code>next</code>. The answers are kept in a class of the root, which the server creates for each page: in a variable of the module, the answer given to a visitor would reach the others, unless the interceptor left out the requests whose <code>credentialed</code> is true and the answers that depend on the language (<code>Vary: Accept-Language</code>), the one of the visitor being added by the client. It comes after the interceptors adding credentials, a token of the user among them.</p>"
       }
     }
   },

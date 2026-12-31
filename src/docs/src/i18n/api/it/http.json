@@ -130,7 +130,7 @@
       },
       "cache": {
         "title": "Conservare le risposte",
-        "body": "<p>Un interceptor risponde senza chiamare <code>next</code>. Le risposte sono conservate in una classe della root, che il server crea per ogni pagina: in una variabile del modulo la risposta data a un visitatore arriverebbe agli altri, a meno che l'interceptor lasci fuori le richieste con <code>credentialed</code> a true. Va dopo gli interceptor che aggiungono credenziali, come il token dell'utente.</p>"
+        "body": "<p>Un interceptor risponde senza chiamare <code>next</code>. Le risposte sono conservate in una classe della root, che il server crea per ogni pagina: in una variabile del modulo la risposta data a un visitatore arriverebbe agli altri, a meno che l'interceptor lasci fuori le richieste con <code>credentialed</code> a true e le risposte che dipendono dalla lingua (<code>Vary: Accept-Language</code>), dato che il client aggiunge quella del visitatore. Va dopo gli interceptor che aggiungono credenziali, come il token dell'utente.</p>"
       }
     }
   },
