@@ -9,6 +9,7 @@ import { withErrorComponent } from '../../features/error-component/error-compone
 import { withGuardTrace } from '../../features/guard-trace/guard-trace.feature';
 import { withHead } from '../../features/head/head.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
+import { withServerPaths } from '../../features/server-paths/server-paths.feature';
 import { withTitle } from '../../features/title/title.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
@@ -309,6 +310,19 @@ describe('Router on the server', () => {
       expect(failed.page.location).toBeUndefined();
       expect(failed.router[VIEWS]().map(view => view.component)).toEqual([Failed]);
     }
+  });
+
+  it('answers a redirect to a path left to the server without its origin, matching no route for it', async () => {
+    const user = vi.fn(() => 'ada');
+    const routes: Route[] = [
+      { path: 'account', component: User, canActivate: [() => ({ path: '/auth/login', status: 303 })] },
+      { path: 'old', redirectTo: '/auth/login' },
+      { path: '**', component: Home, preload: { user } }
+    ];
+    const features = [withServerPaths('auth/**')];
+    expect((await render('/shop/account', { routes, features, base: '/shop/' })).page).toMatchObject({ status: 303, location: '/shop/auth/login' });
+    expect((await render('/old?tab=a', { routes, features })).page).toMatchObject({ status: 302, location: '/auth/login?tab=a' });
+    expect(user).not.toHaveBeenCalled();
   });
 
   it('gives the guards and the preloads the request of the page', async () => {

@@ -360,8 +360,8 @@ export type Allowed = Decided & {
    */
   readonly replace: boolean;
   /**
-   * Whether a guard redirects out of the application (`ExternalRedirect`): the document is loaded at the URL, which
-   * the router never routes, were it a path of its base.
+   * Whether the document is loaded at the URL, which the router never routes, were it a path of its base: a guard
+   * redirects out of the application (`ExternalRedirect`), or a redirect leads to a path left to the server.
    */
   readonly external?: boolean;
 };

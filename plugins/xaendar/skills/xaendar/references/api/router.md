@@ -209,7 +209,7 @@ withKeepAlive(options?: { readonly max?: number }): RouterFeature  // the pages 
 dropKeptPages(router: Router): void                                // destroys them: after the navigation of a login or a logout
 withRouteProviders(): RouterFeature                           // the providers of the routes: an injector per route declaring providers (see Route providers)
 withBases(bases: Readonly<Record<string, string>>, enter?: (key: string, base: string) => void | Promise<void>): RouterFeature // one application under several bases, changed in place (see Bases)
-withServerPaths(...paths: readonly string[]): RouterFeature   // paths the server answers ('logout', 'auth/**'): loaded as documents, never routed
+withServerPaths(...paths: readonly string[]): RouterFeature   // paths the server answers ('logout', 'auth/**'): loaded as documents, never routed, by a redirect too
 const ROUTES: DIToken<readonly Route[]>
 ```
 

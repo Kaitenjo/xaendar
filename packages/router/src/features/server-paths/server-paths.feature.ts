@@ -25,9 +25,9 @@ function leaving(Base: typeof Router): typeof Router {
 
 /**
  * Leaves to the server the paths of the application it answers itself: a logout, the callback of an identity
- * provider, a file it writes, an API. A link or `router.navigate` to one of them loads it as a document, as a link
- * out of the application does, instead of showing the page of the route `**`. Each path is written as the `path` of a
- * route, from the root of the application and matched whole: static segments, `:name` for any one segment, `**` for
+ * provider, a file it writes, an API. A link, `router.navigate` or a redirect to one of them loads it as a document, as
+ * a link out of the application does, instead of showing the page of the route `**`. Each path is written as the `path`
+ * of a route, from the root of the application and matched whole: static segments, `:name` for any one segment, `**` for
  * every segment left.
  *
  * @param paths - The paths the server answers.

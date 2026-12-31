@@ -791,7 +791,8 @@ export function guarded(Base: typeof Router): typeof Router {
      * @param target - The target: a `redirectTo` with its parameters, or what a guard answered.
      * @param isStatic - Whether it comes from a `redirectTo`, which keeps the query, the fragment and the data.
      * @param status - The status of the response redirecting, the one of a `redirectTo` route.
-     * @returns What the guards of the target answer, or the redirect out of the application a guard asked for.
+     * @returns What the guards of the target answer, or the redirect out of the application a guard asked for, or to a
+     *   path left to the server (see `withServerPaths`), which no route is matched for.
      * @throws {Error} After too many redirects.
      */
     protected _redirect(run: Run, url: URL, data: unknown, target: string | RedirectCommand, isStatic: boolean, status?: number): MaybeAsync<Allowed | typeof BLOCKED> {
@@ -829,16 +830,21 @@ export function guarded(Base: typeof Router): typeof Router {
         throw new Blamed(undefined, new Error(`The routes redirect in a loop: ${hops.join(' -> ')} -> ${this._pathOf(next)! + next.search}`), []);
       }
 
+      if (this._leftToServer(this._pathOf(next)!)) {
+        // the response of the server gives a path of the application without its origin, whoever answers it
+        return { ...this._leave(run, next.href), external: !this._server };
+      }
+
       return this._decide(run, next, nextData);
     }
 
 
     /**
-     * Makes the answer of a guard redirecting out of the application: a navigation redirected to that URL, showing no
+     * Makes the answer of a redirect out of the application: a navigation redirected to that URL, showing no
      * route, which the browser loads and the server answers.
      *
      * @param run - The guarding.
-     * @param target - The URL the guard gave.
+     * @param target - The URL.
      * @returns The answer.
      * @throws {TypeError} For an URL that is not an absolute `http:` or `https:` one, as the error of the routes.
      */
