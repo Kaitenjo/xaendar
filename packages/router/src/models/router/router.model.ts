@@ -957,6 +957,12 @@ export class Router {
    */
   protected _leaving = false;
   /**
+   * Tells the first URL, superseded, that a navigation is over (see `_waitForNext`).
+   *
+   * @internal
+   */
+  protected _over: (() => void) | undefined;
+  /**
    * The fragment of the first URL, decoded, until its element is found or another navigation starts.
    *
    * @internal
@@ -1259,11 +1265,7 @@ export class Router {
   }
 
   /**
-   * Tells whether a navigation other than the first URL is in progress: the first URL, still loading its classes, is
-   * then never shown under the URL of that navigation.
-   *
-   * N.B. A navigation over without showing anything (refused by a guard, left to the browser) is not in progress: the
-   * first URL is still shown.
+   * Tells whether a navigation other than the first URL is in progress.
    *
    * @returns Whether one is.
    * @internal
@@ -1274,7 +1276,23 @@ export class Router {
   }
 
   /**
-   * Tells a navigation is over, unless another one superseded it.
+   * Waits for the navigations superseding the first URL to be over: it is never shown under their URL, and the
+   * application starts on the page they show. The first URL is still shown when they show nothing (refused by a guard,
+   * a lazy route that cannot load, left to the browser).
+   *
+   * @returns A promise fulfilled once none is in progress, or the router disposed.
+   * @internal
+   */
+  protected async _waitForNext(): Promise<void> {
+    while (this._overtaken()) {
+      await new Promise<void>(resolve => {
+        this._over = resolve;
+      });
+    }
+  }
+
+  /**
+   * Tells a navigation is over, unless another one superseded it, to the first URL waiting for it too.
    *
    * @param pending - The navigation, as `_begin` gave it.
    * @internal
@@ -1282,6 +1300,7 @@ export class Router {
   protected _end(pending: PendingNavigation): void {
     if (this._navigating.get() === pending) {
       this._navigating.set(null);
+      this._over?.();
     }
   }
 
@@ -1492,6 +1511,8 @@ export class Router {
       removeEventListener('pageshow', this._shownListener);
       this._navigation = undefined;
     }
+
+    this._over?.();
   }
 
   /**
@@ -1589,27 +1610,31 @@ export class Router {
       return;
     }
 
-    // a navigation supersedes the guarding running
-    this._pending?.abort();
-    this._pending = undefined;
-    this._leaving = true;
     const loading = this._loading;
     if (event.navigationType === 'reload') {
       // not for another event: WebKit tells a document it shows again of the move back to it, before the reload `loadDocument` asked for
       this._loading = false;
     }
 
-    if (loading || !event.canIntercept || event.formData) {
-      return;
-    }
-
     const url = new URL(event.destination.url);
-    const path = this._pathOf(url);
-    if (path === undefined || this._leftToServer(path)) {
+    const path = loading || !event.canIntercept || event.formData ? undefined : this._pathOf(url);
+    const leaving = this._leaving = path === undefined || this._leftToServer(path);
+    if (!leaving || !event.sourceElement || this._navigating.get()?.navigationType !== 'initial') {
+      // a navigation supersedes the guarding running, but the one of the first URL when a link asks for another
+      // document: a file downloaded leaves the application where it is, which nothing tells
+      this._pending?.abort();
+      this._pending = undefined;
+    }
+
+    if (leaving) {
+      if (!loading && this._overtaken()) {
+        // aborted by the browser, whatever its lazy routes still wait for
+        this._end(this._navigating.get()!);
+      }
+
       return;
     }
 
-    this._leaving = false;
     const { info, navigationType } = event;
     if (this._resume(event, url)) {
       return;
@@ -2169,7 +2194,8 @@ export class Router {
    *   for a table without guards nor preloads.
    * @param transition - The types of the view transition animating it, `undefined` for none: none either for the first
    *   URL, nor in a browser without view transitions.
-   * @returns A promise fulfilled once shown (the error page of a route whose loading failed included), or cancelled.
+   * @returns A promise fulfilled once shown (the error page of a route whose loading failed included), or cancelled: the
+   *   first URL, once the navigations superseding it are over, shown when they show nothing.
    * @throws {Error} What a loading threw, when no route nor the options give an `errorComponent`.
    * @internal
    */
@@ -2186,9 +2212,12 @@ export class Router {
     const loaded = shownIn(decided).records;
     const previous = this._state.get();
     const loadings = await Promise.allSettled(loaded.map(record => record.load()));
-    // the first URL has no signal: it is superseded once another navigation set the state or is in progress (its own
-    // classes still loading), or the router is disposed
-    if (signal ? signal.aborted : this._state.get() !== previous || (!this._server && !this._navigation) || this._overtaken()) {
+    if (!signal) {
+      await this._waitForNext();
+    }
+
+    // the first URL has no signal: it is superseded once another navigation set the state, or the router is disposed
+    if (signal ? signal.aborted : this._state.get() !== previous || (!this._server && !this._navigation)) {
       return;
     }
 

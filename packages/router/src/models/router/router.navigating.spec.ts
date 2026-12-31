@@ -115,13 +115,43 @@ describe('Router navigating', () => {
     const { router, started } = begin([{ path: '', load: () => second.promise }, { path: 'users/:id', load: () => first.promise }], '/users/1');
     const done = router.navigate('/');
     first.resolve(UserPage);
-    await started;
     await flush();
     expect(router.matches()).toEqual([]);
     expect(router.navigating()).toEqual(pending('/', 'push'));
     second.resolve(HomePage);
     expect(await done).toBe('done');
+    await started;
     expect(router.path()).toBe('/');
+  });
+
+  it('shows the first URL, taking the address back to it, once the class of another navigation cannot load', async () => {
+    const first = deferred<CustomElementConstructor>();
+    const second = deferred<CustomElementConstructor>();
+    const { router, started } = begin([{ path: '', load: () => second.promise }, { path: 'users/:id', load: () => first.promise }], '/users/1');
+    const failed = expect(router.navigate('/')).rejects.toThrow('chunk');
+    first.resolve(UserPage);
+    await flush();
+    second.reject(new Error('chunk'));
+    await failed;
+    await started;
+    await flush();
+    expect(router.path()).toBe('/users/1');
+    expect(router.params()).toEqual({ id: '1' });
+    expect(router.navigating()).toBeNull();
+    expect(navigation.currentEntry.url).toBe(`${ORIGIN}/users/1`);
+  });
+
+  it('shows the first URL at once when a link asks for another document while the class of another navigation loads', async () => {
+    const { router, started } = begin([{ path: '', load: () => new Promise(() => {}) }, { path: 'users/:id', component: UserPage }], '/users/1');
+    const done = router.navigate('/');
+    await flush();
+    expect(router.navigating()).toEqual(pending('/', 'push'));
+    navigation.dispatch('https://example.com/file', { navigationType: 'push', canIntercept: false, sourceElement: document.createElement('a') });
+    await started;
+    expect(await done).toBe('cancelled');
+    expect(router.path()).toBe('/users/1');
+    expect(router.matches()).toHaveLength(1);
+    expect(router.navigating()).toBeNull();
   });
 
   it('never shows the first URL once the router is disposed while its class loaded', async () => {

@@ -18,6 +18,12 @@ import { relativeHref } from '../../utils/relative-href/relative-href.utils';
 import { distanceTo, trailOf } from '../../utils/trail/trail.utils';
 
 /**
+ * How long the first page waits, in milliseconds, before its redirect out of the application stops the loading of the
+ * document a visitor asked for meanwhile.
+ */
+const LEAVING_DELAY = 1000;
+
+/**
  * Lists the routes leading to a record, from the root of the table to its own.
  *
  * @param record - The record.
@@ -126,11 +132,6 @@ export function guarded(Base: typeof Router): typeof Router {
     private readonly _inject = ((token: Token<unknown>, options?: InjectOptions) => inject(this._document!, token, options as InjectOptions & { readonly merge?: false })) as GuardInject;
 
     /**
-     * Tells the first URL, superseded, that no navigation is in progress any more (see `_waitForNext`).
-     */
-    private _over: (() => void) | undefined;
-
-    /**
      * Starts the router, following the document left and shown again when the table has guards.
      *
      * @param owner - The document.
@@ -155,13 +156,12 @@ export function guarded(Base: typeof Router): typeof Router {
       }
 
       super[Symbol.dispose]();
-      this._over?.();
     }
 
     /**
      * Loads the document again when the browser shows it from its back/forward cache with a page its guards let in: no
      * `navigate` event tells the router, and a logout made by the server meanwhile would leave the page readable. With
-     * no page too, left while the first one was guarded: leaving aborted its guards, and nothing would be shown.
+     * no page too, left while the first one was guarded: the browser stopped what its guards waited for.
      *
      * N.B. Deliberate: the guards are not called again in place. The document comes back with its memory, the user its
      * services hold included, which a guard may read; loaded again, it is as the page of a guard the server sends with
@@ -199,7 +199,8 @@ export function guarded(Base: typeof Router): typeof Router {
      * @param data - The data of its history entry.
      * @returns A promise fulfilled once a page is shown, rejected with what a guard throws without error page; superseded,
      *   once the navigation superseding it is over, whatever its guards still wait for, when it shows a page: when it
-     *   shows none (refused, failed), the first URL is shown, as in a table without guards.
+     *   shows none (refused, failed), the first URL is shown, as in a table without guards. A link to another document
+     *   supersedes nothing: a file downloaded leaves the application where it is.
      */
     protected override async _first(navigation: Navigation, url: URL, data: unknown): Promise<void> {
       if (!this._guarded) {
@@ -213,13 +214,14 @@ export function guarded(Base: typeof Router): typeof Router {
       });
       const answer = await Promise.race([superseded, Promise.resolve(guarded).then(result => ({ result }), (error: unknown) => ({ error }))]);
       if (signal.aborted || !answer) {
-        await this._waitForNext(guarded);
-        if (this._isUnshown() && !this._leaving) {
-          const pending = this._begin(url, 'initial');
-          await this._first(navigation, url, data).finally(() => this._end(pending));
+        if (this._leaving) {
+          // by a script loading another document, maybe a guard sending to a login page by itself: called again, it
+          // would load that page again without end
+          await Promise.resolve(guarded).catch(ignore);
+          return;
         }
 
-        return;
+        return this._firstAgain(navigation, url, data);
       }
 
       this._pending = undefined;
@@ -230,26 +232,73 @@ export function guarded(Base: typeof Router): typeof Router {
       const { result } = answer;
       const shown = result === BLOCKED ? { ...NOTHING, url, data } : result;
       if (result !== BLOCKED && result.redirected) {
+        const { href } = result.url;
         if (result.external) {
+          if (this._leaving) {
+            // the visitor asked for another document meanwhile, which this one would stop: a file downloaded is what
+            // leaves the application where it is, and nothing tells it
+            await new Promise(resolve => {
+              setTimeout(resolve, LEAVING_DELAY);
+            });
+            if (!this._leaving || !this._isUnshown()) {
+              return this._firstAgain(navigation, url, data);
+            }
+          }
+
           // the document is leaving: nothing is shown meanwhile
-          loadDocument(this, result.url.href, true);
+          loadDocument(this, href, true);
           return;
         }
 
-        await finishedOf(navigation.navigate(result.url.href, { state: result.data, history: 'replace', info: new Passed(result) }), navigation).catch((error: unknown) => {
-          // cancelled by a click leaving the document where it is too, its page is shown all the same
-          if (!isCancellation(error)) {
-            throw error;
-          }
-        });
+        if (this._leaving) {
+          // `navigate` would stop, in WebKit, the loading of the document the visitor asked for
+          this._replaceUrl(navigation, href, result.data);
+        } else {
+          await finishedOf(navigation.navigate(href, { state: result.data, history: 'replace', info: new Passed(result) }), navigation).catch((error: unknown) => {
+            // cancelled by a click leaving the document where it is too, its page is shown all the same
+            if (!isCancellation(error)) {
+              throw error;
+            }
+          });
+        }
       }
 
-      while (this._isUnshown()) {
+      if (this._isUnshown()) {
         await this._commit(shown.url, shown.data, false, undefined, shown);
-        if (this._isUnshown()) {
-          // superseded while its classes were loading
-          await this._waitForNext(guarded);
-        }
+      }
+    }
+
+    /**
+     * Guards the first URL again, once superseded, when no navigation showed a page.
+     *
+     * @param navigation - The Navigation API of the document.
+     * @param url - The first URL.
+     * @param data - The data of its history entry.
+     * @returns A promise fulfilled once a page is shown, or the router disposed.
+     */
+    private async _firstAgain(navigation: Navigation, url: URL, data: unknown): Promise<void> {
+      await this._waitForNext();
+      if (this._isUnshown()) {
+        const pending = this._begin(url, 'initial');
+        await this._first(navigation, url, data).finally(() => this._end(pending));
+      }
+    }
+
+    /**
+     * Replaces the URL of the current entry, its `navigate` event left alone.
+     *
+     * @param navigation - The Navigation API of the document.
+     * @param href - The URL.
+     * @param state - The data of the entry, `undefined` for none.
+     */
+    private _replaceUrl(navigation: Navigation, href: string, state: unknown): void {
+      const loading = this._loading;
+      this._loading = true;
+      history.replaceState(null, '', href);
+      this._loading = loading;
+      if (state !== undefined) {
+        // WebKit throws for `undefined`
+        navigation.updateCurrentEntry({ state });
       }
     }
 
@@ -260,39 +309,6 @@ export function guarded(Base: typeof Router): typeof Router {
      */
     private _isUnshown(): boolean {
       return !!this._navigation && this._state.get() === INITIAL_STATE;
-    }
-
-    /**
-     * Waits for the navigations superseding the first URL to be over, so that the application starts on the page they
-     * show. While the browser is leaving the application, for the guards to answer: nothing is shown meanwhile, and a
-     * redirect would stop it.
-     *
-     * @param guarded - What the guards of the first URL answer.
-     * @returns A promise fulfilled once none is in progress, or the router disposed.
-     */
-    private async _waitForNext(guarded: MaybeAsync<unknown>): Promise<void> {
-      let answered = false;
-      void Promise.resolve(guarded).catch(ignore).then(() => {
-        answered = true;
-        this._over?.();
-      });
-      while (this._overtaken() || (this._leaving && !answered && this._navigation)) {
-        await new Promise<void>(resolve => {
-          this._over = resolve;
-        });
-      }
-    }
-
-    /**
-     * Tells a navigation is over, to the first URL waiting for the one superseding it too.
-     *
-     * @param pending - The navigation.
-     */
-    protected override _end(pending: PendingNavigation): void {
-      super._end(pending);
-      if (!this._navigating.get()) {
-        this._over?.();
-      }
     }
 
     /**

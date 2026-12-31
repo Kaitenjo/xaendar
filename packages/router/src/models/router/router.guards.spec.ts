@@ -1063,29 +1063,111 @@ describe('Router guards', () => {
       expect(reported.mock.calls).toEqual([[error]]);
     });
 
-    it('starts showing nothing once its guards answered when a link leaves the application, and at once when it is disposed', async () => {
-      for (const leaves of [true, false]) {
+    it('starts showing nothing at once when it is disposed', async () => {
+      navigation = new FakeNavigation(`${ORIGIN}/slow`);
+      (globalThis as { navigation?: unknown }).navigation = navigation;
+      const started = provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [() => new Promise(() => {})] }], withGuards()));
+      const router = inject(document, Router);
+      disposeProviders(document);
+      await expect(started).resolves.toBeUndefined();
+      expect(router.matches()).toEqual([]);
+    });
+
+    it('starts showing nothing, asking its guards once, when one of them loads another document by itself', async () => {
+      for (const answer of [async () => false, async () => true, () => Promise.reject(new Error('late'))]) {
         navigation = new FakeNavigation(`${ORIGIN}/slow`);
         (globalThis as { navigation?: unknown }).navigation = navigation;
-        const answer = deferred<GuardResult>();
-        const started = provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [() => answer.promise] }], withGuards()));
-        const router = inject(document, Router);
-        if (leaves) {
-          navigation.dispatch('https://example.com/', { navigationType: 'push', canIntercept: false });
-          await flush();
-          answer.reject(new Error('late'));
-        } else {
-          disposeProviders(document);
-        }
-
-        await expect(started).resolves.toBeUndefined();
-        expect(router.matches()).toEqual([]);
+        const guard = vi.fn<CanActivate>(() => {
+          navigation.dispatch('https://id.example.com/', { navigationType: 'push', canIntercept: false });
+          return answer();
+        });
+        await provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [guard] }], withGuards()));
+        await flush();
+        expect(guard).toHaveBeenCalledOnce();
+        expect(inject(document, Router).matches()).toEqual([]);
         disposeProviders(document);
         resetRoot();
       }
     });
 
-    it('is shown when a link followed while its classes load, or while the browser leaves the application, shows nothing', async () => {
+    describe('when a link asks for another document, which may be a file leaving the application where it is', () => {
+      /**
+       * Starts on `/slow`, whose guard answers once a link the browser loads was followed.
+       */
+      const leave = (answer: GuardResult) => {
+        navigation = new FakeNavigation(`${ORIGIN}/slow`);
+        (globalThis as { navigation?: unknown }).navigation = navigation;
+        const asked = deferred<GuardResult>();
+        const guard = vi.fn<CanActivate>(() => asked.promise);
+        const started = provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [guard] }, { path: 'login', component: UserPage }], withGuards()));
+        navigation.dispatch('https://example.com/file', { navigationType: 'push', canIntercept: false, sourceElement: document.createElement('a') });
+        asked.resolve(answer);
+        return { guard, router: inject(document, Router), started };
+      };
+
+      it('is shown as its guards say, asked once', async () => {
+        const { guard, router, started } = leave(true);
+        await started;
+        expect(guard).toHaveBeenCalledOnce();
+        expect(router.path()).toBe('/slow');
+        expect(router.matches()).toHaveLength(1);
+        expect(router.navigating()).toBeNull();
+      });
+
+      it('shows the page of a redirect without a navigation, which would stop the document loading', async () => {
+        // as a browser, which tells the Navigation API about the entry replaced
+        vi.spyOn(history, 'replaceState').mockImplementation((_state, _title, url) => void navigation.dispatch(String(url), { navigationType: 'replace' }));
+        const navigate = vi.spyOn(FakeNavigation.prototype, 'navigate');
+        for (const [data, answer] of [[undefined, '/login'], [{ from: 'slow' }, { path: '/login', options: { data: { from: 'slow' } } }]] as const) {
+          const { router, started } = leave(answer);
+          await started;
+          await flush();
+          expect(router.path()).toBe('/login');
+          expect(router.data()).toEqual(data);
+          expect(navigation.history.at(-1)).toMatchObject({ url: `${ORIGIN}/login`, state: data });
+          expect(navigate).not.toHaveBeenCalled();
+          // the navigations after it are the router's
+          expect(await router.navigate('/slow?again')).toBe('redirected');
+          navigate.mockClear();
+          disposeProviders(document);
+          resetRoot();
+        }
+      });
+
+      it('lets it load for a while before a redirect out of the application', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
+          const { router, started } = leave({ url: 'https://id.example.com/login' });
+          await vi.advanceTimersByTimeAsync(900);
+          expect(replace).not.toHaveBeenCalled();
+          await vi.advanceTimersByTimeAsync(100);
+          await started;
+          expect(replace).toHaveBeenCalledExactlyOnceWith('https://id.example.com/login');
+          expect(router.matches()).toEqual([]);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it('never redirects out of the application once a link of the application was followed', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+          const replace = vi.spyOn(location, 'replace').mockImplementation(() => {});
+          const { router, started } = leave({ url: 'https://id.example.com/login' });
+          await vi.advanceTimersByTimeAsync(500);
+          expect(await router.navigate('/login')).toBe('done');
+          await vi.advanceTimersByTimeAsync(500);
+          await started;
+          expect(replace).not.toHaveBeenCalled();
+          expect(router.path()).toBe('/login');
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+    });
+
+    it('is shown when a link followed while its classes load shows nothing', async () => {
       const refusal = deferred<GuardResult>();
       const loading = deferred<CustomElementConstructor>();
       const refused: Route = { path: 'refused', component: UserPage, canActivate: [() => refusal.promise] };
@@ -1102,20 +1184,6 @@ describe('Router guards', () => {
       await flush();
       expect(shown).toHaveBeenCalledOnce();
       expect(inject(document, Router).path()).toBe('/lazy');
-
-      disposeProviders(document);
-      resetRoot();
-      navigation = new FakeNavigation(`${ORIGIN}/slow`);
-      (globalThis as { navigation?: unknown }).navigation = navigation;
-      const guard = vi.fn<CanActivate>(() => true).mockImplementationOnce(() => new Promise(() => {}));
-      const started = provideRoot(provideRouter([{ path: 'slow', component: HomePage, canActivate: [guard] }, refused], withGuards()));
-      navigation.dispatch('https://example.com/', { navigationType: 'push', canIntercept: false });
-      await flush();
-      follow('/refused');
-      await started;
-      expect(guard).toHaveBeenCalledTimes(2);
-      expect(inject(document, Router).path()).toBe('/slow');
-      expect(inject(document, Router).matches()).toHaveLength(1);
     });
 
     it('goes on, as any navigation guarded, when a click leaves the document where it is', async () => {
