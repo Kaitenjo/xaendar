@@ -3280,7 +3280,7 @@
         },
         "attacks": {
           "title": "Attacks that did not get through",
-          "p1": "No script ran, no file or secret leaked and no server stopped in any of these.",
+          "p1": "No script ran, no file or secret leaked and no server stopped in any of these, unless the row says otherwise.",
           "th1": "Attack",
           "th2": "What we tried",
           "browser": {
@@ -3331,7 +3331,7 @@
             },
             "library": {
               "case": "The components of a library in Angular, Vue and React",
-              "how": "40 hostile texts given as text, URL, HTML, colour, name of a field, attribute and child, through the wrappers for Angular and Vue and the tags in React, rendered on the server too. Run by hand, in Chromium, Firefox and WebKit: no script ran."
+              "how": "40 hostile texts given as text, URL, HTML, colour, name of a field, attribute and child, through the wrappers for Angular and Vue and the tags in React, rendered on the server too, for Angular prerendered. Run by hand, in Chromium, Firefox and WebKit: no script ran."
             }
           },
           "server": {
@@ -3417,11 +3417,11 @@
             },
             "catalog": {
               "case": "Dangerous URLs and control characters in a catalog",
-              "how": "Translated links, frames and images leading to <code>javascript:</code> or to another origin: the build fails. The control characters are refused, or printed as text."
+              "how": "Translated links, frames and images leading to <code>javascript:</code>, and frames leading to another origin: the build fails. A translated link or image may lead to another site. The control characters are refused, or printed as text."
             },
             "repository": {
               "case": "A hostile project, just cloned",
-              "how": "Links to devices and to the folders above, files repeating what the design tokens look for, tens of thousands of patterns, a tag name of 240,000 characters, tags typed after 40,000 left open: the tokens are read and the editor answers. Translations, names, and the values and comments of the design tokens, written as markdown, are shown as text. In VS Code, a folder nobody trusted ran nothing."
+              "how": "Links to devices, to the folders above and to the whole disk, files repeating what the design tokens look for, tens of thousands of patterns, a tag name of 240,000 characters, tags typed after 40,000 left open: the tokens are read and the editor answers. Translations, names, and the values and comments of the design tokens, written as markdown, are shown as text. In VS Code, a folder nobody trusted ran nothing."
             },
             "devtools": {
               "case": "Opening the devtools on a hostile page",

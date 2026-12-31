@@ -3280,7 +3280,7 @@
         },
         "attacks": {
           "title": "Attacchi respinti",
-          "p1": "In nessuno di questi è stato eseguito uno script, è uscito un file o un segreto, o si è fermato un server.",
+          "p1": "In nessuno di questi è stato eseguito uno script, è uscito un file o un segreto, o si è fermato un server, salvo dove la riga dice altro.",
           "th1": "Attacco",
           "th2": "Cosa abbiamo provato",
           "browser": {
@@ -3331,7 +3331,7 @@
             },
             "library": {
               "case": "I componenti di una libreria in Angular, Vue e React",
-              "how": "40 testi ostili dati come testo, URL, HTML, colore, nome di un campo, attributo e figlio, attraverso i wrapper per Angular e Vue e i tag in React, anche con il rendering sul server. Prova fatta a mano in Chromium, Firefox e WebKit: nessuno script è stato eseguito."
+              "how": "40 testi ostili dati come testo, URL, HTML, colore, nome di un campo, attributo e figlio, attraverso i wrapper per Angular e Vue e i tag in React, anche con il rendering sul server, per Angular con il prerendering. Prova fatta a mano in Chromium, Firefox e WebKit: nessuno script è stato eseguito."
             }
           },
           "server": {
@@ -3417,11 +3417,11 @@
             },
             "catalog": {
               "case": "URL pericolosi e caratteri di controllo in un catalogo",
-              "how": "Link, frame e immagini tradotti verso <code>javascript:</code> o un’altra origine: la build fallisce. I caratteri di controllo vengono rifiutati, o stampati come testo."
+              "how": "Link, frame e immagini tradotti verso <code>javascript:</code>, e frame verso un’altra origine: la build fallisce. Un link o un’immagine tradotti possono portare a un altro sito. I caratteri di controllo vengono rifiutati, o stampati come testo."
             },
             "repository": {
               "case": "Un progetto ostile appena clonato",
-              "how": "Link a dispositivi e alle cartelle superiori, file che ripetono ciò che cercano i design token, decine di migliaia di pattern, il nome di un tag di 240.000 caratteri, tag digitati dopo 40.000 lasciati aperti: i token vengono letti e l’editor risponde. Traduzioni, nomi, e i valori e i commenti dei design token, scritti come markdown, sono mostrati come testo. In VS Code, una cartella non attendibile non ha eseguito nulla."
+              "how": "Link a dispositivi, alle cartelle superiori e all’intero disco, file che ripetono ciò che cercano i design token, decine di migliaia di pattern, il nome di un tag di 240.000 caratteri, tag digitati dopo 40.000 lasciati aperti: i token vengono letti e l’editor risponde. Traduzioni, nomi, e i valori e i commenti dei design token, scritti come markdown, sono mostrati come testo. In VS Code, una cartella non attendibile non ha eseguito nulla."
             },
             "devtools": {
               "case": "Aprire i devtools su una pagina ostile",
@@ -3475,7 +3475,7 @@
           },
           "key": {
             "severity": "Media",
-            "weakness": "Una chiave di un catalogo che non è un messaggio poteva sostituire la traduzione di un link già controllata dalla build",
+            "weakness": "Una chiave di un catalogo che non corrisponde a un messaggio poteva sostituire la traduzione di un link già controllata dalla build",
             "now": "La build rifiuta la chiave"
           },
           "dependency": {
