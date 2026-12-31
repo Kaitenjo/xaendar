@@ -10,7 +10,7 @@ export type HttpOptions = {
   readonly interceptors: readonly HttpInterceptor[];
   /**
    * The origin the server resolves relative URLs against, `undefined` for the one of `ssr.origin` (on the development
-   * server the one of the request).
+   * server the address it listens on).
    */
   readonly origin: string | undefined;
   /**
