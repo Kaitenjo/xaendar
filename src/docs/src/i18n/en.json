@@ -3439,7 +3439,7 @@
         },
         "fixed": {
           "title": "What we found, and fixed",
-          "p1": "The three rounds found 36 weaknesses. All of them were fixed before 1.6.0. These are the 14 of high and medium severity:",
+          "p1": "The three rounds found 47 weaknesses. All of them were fixed before 1.6.0. These are the 19 of high and medium severity:",
           "th1": "Severity",
           "th2": "Weakness",
           "th3": "In 1.6.0",
@@ -3453,25 +3453,50 @@
             "weakness": "An error thrown in a timer or in the listener of an event could stop the server of <code>xd new --ssr</code>",
             "now": "The error is reported and the server goes on"
           },
+          "flood": {
+            "severity": "High",
+            "weakness": "One visitor could fill the memory of the server of <code>xd new --ssr</code>",
+            "now": "One answer at a time on each connection, read from the disk as it is sent"
+          },
           "devFiles": {
             "severity": "High, development only",
             "weakness": "The development server could read files outside the project",
             "now": "Only the templates and styles of its components"
           },
           "editor": {
-            "severity": "Medium",
+            "severity": "High",
             "weakness": "Opening a template could run code named by a folder that was not opened",
-            "now": "Only the folders opened may run extensions"
+            "now": "Only the folders opened, and the ones above them whose files are yours, may run extensions"
           },
           "translation": {
             "severity": "Medium",
             "weakness": "A translation could give a link a dangerous URL",
             "now": "The build fails"
           },
+          "key": {
+            "severity": "Medium",
+            "weakness": "A key of a catalog that is no message could replace the translation of a link the build had checked",
+            "now": "The build refuses the key"
+          },
+          "dependency": {
+            "severity": "Medium",
+            "weakness": "Any dependency declaring an extension of the compiler had its code run by the build",
+            "now": "Only the ones of the <code>@xaendar/*</code> packages and the ones the project lists run"
+          },
+          "raw": {
+            "severity": "Medium",
+            "weakness": "A value in an <code>&lt;xmp&gt;</code> or an <code>&lt;iframe&gt;</code> could run a script in a page rendered on the server, inside a <code>&lt;title&gt;</code> below an HTML element written straight in an <code>&lt;svg&gt;</code>",
+            "now": "The build refuses the HTML elements written there"
+          },
           "cache": {
             "severity": "Medium",
             "weakness": "A shared cache could keep a rendered page",
             "now": "Sent as private unless a route says otherwise"
+          },
+          "personal": {
+            "severity": "Medium",
+            "weakness": "A page its route lets a shared cache keep could hold the data or the cookies of one visitor",
+            "now": "Sent with <code>no-store</code>"
           },
           "links": {
             "severity": "Medium",
@@ -3483,15 +3508,15 @@
             "weakness": "A guard was not asked again when only a parameter of the route changed",
             "now": "It is asked again"
           },
+          "nested": {
+            "severity": "Medium",
+            "weakness": "A guard could read the parameter of a route nested in its own, when both have the same name, and show a visitor the page of another",
+            "now": "It receives the parameters of its own route"
+          },
           "slow": {
             "severity": "Medium",
             "weakness": "Visitors who never read their answer could fill the memory of the server",
             "now": "Their connection is closed within two minutes"
-          },
-          "flood": {
-            "severity": "Medium",
-            "weakness": "One visitor could fill the memory of the server of <code>xd new --ssr</code>",
-            "now": "One answer at a time on each connection, read from the disk as it is sent"
           },
           "outDir": {
             "severity": "Medium",
@@ -3513,7 +3538,7 @@
             "weakness": "A value could become the URL of an SVG animation or of a <code>&lt;meta&gt;</code> refresh written in two conditions",
             "now": "The build refuses it"
           },
-          "p2": "The other 22, of low severity, are in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
+          "p2": "The other 28, of low severity, are in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
         },
         "untested": {
           "title": "What we have not tested",

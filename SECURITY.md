@@ -113,13 +113,18 @@ We found 47 weaknesses, in the last version published or in the code the rounds 
 | High | A request nobody awaited could stop the rendering server | The error is reported and the server goes on, also when the page ends while it reads the body of an answer |
 | High | An error thrown in a timer or in the listener of an event could stop the server of `xd new --ssr` | The error is reported and the server goes on |
 | High, development only | The dev server could read files outside the project | Only the templates and styles of its components |
-| Medium | Opening a template could run code named by a folder that was not opened | Only the folders opened may run extensions |
+| High | One visitor could fill the memory of the server of `xd new --ssr` | One answer at a time on each connection, read from the disk as it is sent |
+| High | Opening a template could run code named by a folder that was not opened | Only the folders opened, and the ones above them whose files are yours, may run extensions |
 | Medium | A translation could give a link a dangerous URL | The build fails |
+| Medium | A key of a catalog that is no message could replace the translation of a link the build had checked | The build refuses the key |
+| Medium | Any dependency declaring a compiler extension had its code run by the build | Only the ones of the `@xaendar/*` packages the project depends on and the ones it lists run |
+| Medium | A value in an `<xmp>` or an `<iframe>` could run a script in a page rendered on the server, inside a `<title>` below an HTML element written straight in an `<svg>` | The build refuses the HTML elements written there |
 | Medium | Rendered pages had no `Cache-Control`, so a shared cache could keep them | `private, no-cache` by default |
+| Medium | A page its route lets a shared cache keep could hold the data or the cookies of one visitor | Sent with `no-store` |
 | Medium | Links could leave the site when the page's own path started with `//` | They stay on the site |
 | Medium | A guard was not asked again when only a route parameter changed | It is asked again |
+| Medium | A guard could read the parameter of a route nested in its own, when both have the same name, and show a visitor the page of another | It receives the parameters of its own route |
 | Medium | Visitors who never read their answer could fill the server's memory | They are closed within two minutes |
-| Medium | One visitor could fill the memory of the server of `xd new --ssr` | One answer at a time on each connection, read from the disk as it is sent |
 | Medium | A wrong `ssr.outDir` could make the build delete sources | Refused |
 | Medium | A wrong `outDir` of a library could make its build delete sources, or files outside the project | Refused |
 | Medium | The `sandbox` of an `<iframe>` written in a condition did not restrict the page already loading | The build refuses it |
@@ -137,15 +142,23 @@ We found 47 weaknesses, in the last version published or in the code the rounds 
 | Low | Names in user HTML around the application could stop it from starting | It starts anyway |
 | Low | The sanitizer missed one spelling of the backslash | Recognized |
 | Low | The server kept rendering for visitors who had left | It stops at once |
-| Low | Control characters in a catalog reached the terminal | Refused or escaped |
+| Low | A URL such as `https:host/path`, a path of the site for the browser, had the server ask that host | Read as the browser does |
+| Low | The message of a failed request, shown in a page, held the address the server reaches the API by | It names the path alone |
+| Low | An application usable offline could store in place of its page what the server answered during a release: a login, or a page with the name of its user | Only the files of the build are stored |
+| Low | A stored file a script had overwritten went from a release of an application usable offline to the next | It is downloaded again |
+| Low | The pages of an application usable offline kept the headers of an earlier release, a weaker policy included | Each release brings its own |
+| Low, development only | A page asking its own site had the development server ask the host its visitor names | It asks itself |
+| Low | Control characters in a catalog, or in the manifest of a library, reached the terminal | Refused or escaped |
 | Low | A hostile stylesheet could exhaust or stall the editor | Bounded, in linear time |
-| Low | A repository only opened in the editor could stall it, with its links or its patterns of custom elements, or fill the memory of the computer, with a device in place of one of its files | Bounded, in linear time, and only true files are read |
+| Low | A repository only opened in the editor could stall it, with its links or its patterns of custom elements, or fill the memory of the computer, with a device in place of one of its files | Bounded, in linear time, only true files are read, and no link to a folder is followed in the search of the components |
 | Low | A hostile template could keep the compiler or the editor busy for minutes, or stop the editor for seconds each time a tag was typed | In linear time |
 | Low | An image of another site, named by a hostile project, could load in the hovers of the editor | The names and the values of a project, and the comments of its messages and tokens, are shown as text |
 | Low, development only | A page could freeze the devtools looking at it, or send them names of millions of characters | Its forms are read as any other, and the names are cut |
 | Low | On Windows, a path written another way reached what the server and `xd preview` keep back: the bundle of the server, and a prerendered page without the headers of its route | Answered with a 404 |
 | Low | On Windows, code on the local disk could run in place of a compiler extension of a project on a network share, and an `npm.cmd` in the project in place of npm | The extension is read from the share, and `xd update` tells Windows not to look for npm in the project (Wine ignores that setting: not seen on Windows itself) |
 | Low | The editor skills could have run a stranger's npm package | They never download one |
+
+The weaknesses fixed after 1.5.2 but before the rounds are not in the table: the changelog of 1.6.0 tells them. One of them could run a script in a page rendered by 1.5.2: two values written side by side in an `<xmp>` or an `<iframe>` could become elements.
 
 ## What we did not test
 
@@ -168,7 +181,7 @@ No framework can decide these for you:
 - **Custom headers.** `fetch` drops `Authorization` when an API redirects to another site, but not headers such as `X-Api-Key`.
 - **A script that got into an application usable offline.** A release repairs the files it wrote in the cache, unless it still runs in an open page and writes them again: a release with `remove: true` in the options of `pwa` ends it.
 - **Classes in user HTML.** The sanitizer keeps `class`: with utility CSS, user HTML could cover the page.
-- **Compiler extensions run code** during the build, as Vite plugins do, and in the editor for a folder you open. Only two kinds run: the ones of the `@xaendar/*` packages the project depends on, and the ones `compilerExtensions` of `xaendar.json` lists. Any other dependency declaring one is named in a warning, and left out: list it with the care you take to install a plugin.
+- **Compiler extensions run code** during the build, as Vite plugins do, and in the editor for a folder you open, or for one above it whose files are yours. Only two kinds run: the ones of the `@xaendar/*` packages the project depends on, and the ones `compilerExtensions` of `xaendar.json` lists. Any other dependency declaring one is named in a warning, and left out: list it with the care you take to install a plugin.
 
 ## What keeps it true
 

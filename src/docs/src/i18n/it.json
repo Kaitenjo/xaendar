@@ -3439,7 +3439,7 @@
         },
         "fixed": {
           "title": "Cosa abbiamo trovato, e corretto",
-          "p1": "I tre giri hanno trovato 36 falle. Sono state corrette tutte prima della 1.6.0. Queste sono le 14 di gravità alta e media:",
+          "p1": "I tre giri hanno trovato 47 falle. Sono state corrette tutte prima della 1.6.0. Queste sono le 19 di gravità alta e media:",
           "th1": "Gravità",
           "th2": "Falla",
           "th3": "Nella 1.6.0",
@@ -3453,25 +3453,50 @@
             "weakness": "Un errore lanciato in un timer o nel listener di un evento poteva fermare il server di <code>xd new --ssr</code>",
             "now": "L’errore viene segnalato e il server continua"
           },
+          "flood": {
+            "severity": "Alta",
+            "weakness": "Un visitatore poteva riempire da solo la memoria del server di <code>xd new --ssr</code>",
+            "now": "Una risposta alla volta su ogni connessione, letta dal disco mentre viene inviata"
+          },
           "devFiles": {
             "severity": "Alta, solo in sviluppo",
             "weakness": "Il server di sviluppo poteva leggere file fuori dal progetto",
             "now": "Solo i template e gli stili dei suoi componenti"
           },
           "editor": {
-            "severity": "Media",
+            "severity": "Alta",
             "weakness": "Aprire un template poteva eseguire codice indicato da una cartella non aperta",
-            "now": "Solo le cartelle aperte possono eseguire estensioni"
+            "now": "Solo le cartelle aperte, e quelle che le contengono se i file sono tuoi, possono eseguire estensioni"
           },
           "translation": {
             "severity": "Media",
             "weakness": "Una traduzione poteva dare a un link un URL pericoloso",
             "now": "La build fallisce"
           },
+          "key": {
+            "severity": "Media",
+            "weakness": "Una chiave di un catalogo che non è un messaggio poteva sostituire la traduzione di un link già controllata dalla build",
+            "now": "La build rifiuta la chiave"
+          },
+          "dependency": {
+            "severity": "Media",
+            "weakness": "La build eseguiva il codice di qualunque dipendenza dichiarasse un’estensione del compilatore",
+            "now": "Vengono eseguite solo quelle dei pacchetti <code>@xaendar/*</code> e quelle elencate dal progetto"
+          },
+          "raw": {
+            "severity": "Media",
+            "weakness": "Un valore in un <code>&lt;xmp&gt;</code> o in un <code>&lt;iframe&gt;</code> poteva eseguire uno script in una pagina renderizzata sul server, dentro un <code>&lt;title&gt;</code> sotto un elemento HTML scritto direttamente in un <code>&lt;svg&gt;</code>",
+            "now": "La build rifiuta gli elementi HTML scritti lì"
+          },
           "cache": {
             "severity": "Media",
             "weakness": "Una cache condivisa poteva conservare una pagina renderizzata",
             "now": "Inviata come privata, salvo diversa indicazione di una route"
+          },
+          "personal": {
+            "severity": "Media",
+            "weakness": "Una pagina che la sua route lascia conservare a una cache condivisa poteva contenere i dati o i cookie di un visitatore",
+            "now": "Inviata con <code>no-store</code>"
           },
           "links": {
             "severity": "Media",
@@ -3483,15 +3508,15 @@
             "weakness": "Un guard non veniva richiamato quando cambiava solo un parametro della route",
             "now": "Viene richiamato"
           },
+          "nested": {
+            "severity": "Media",
+            "weakness": "Un guard poteva leggere il parametro di una route annidata nella sua, quando hanno lo stesso nome, e mostrare a un visitatore la pagina di un altro",
+            "now": "Riceve i parametri della propria route"
+          },
           "slow": {
             "severity": "Media",
             "weakness": "I visitatori che non leggevano mai la risposta potevano riempire la memoria del server",
             "now": "La loro connessione viene chiusa entro due minuti"
-          },
-          "flood": {
-            "severity": "Media",
-            "weakness": "Un visitatore poteva riempire da solo la memoria del server di <code>xd new --ssr</code>",
-            "now": "Una risposta alla volta su ogni connessione, letta dal disco mentre viene inviata"
           },
           "outDir": {
             "severity": "Media",
@@ -3513,7 +3538,7 @@
             "weakness": "Un valore poteva diventare l’URL di un’animazione SVG o del refresh di un <code>&lt;meta&gt;</code> scritti in due condizioni",
             "now": "La build lo rifiuta"
           },
-          "p2": "Le altre 22, di gravità bassa, sono in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
+          "p2": "Le altre 28, di gravità bassa, sono in <a href=\"https://github.com/Kaitenjo/xaendar/blob/main/SECURITY.md\">SECURITY.md</a>."
         },
         "untested": {
           "title": "Cosa non abbiamo provato",
