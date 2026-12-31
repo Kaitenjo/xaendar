@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "core"
+  ],
+  "en": "A shorthand with `!important` in a bound style string (`margin: 1px !important`) now keeps winning over a longhand bound beside it (`style.margin-top`) when one of them changes, as at the first render.",
+  "it": "Una proprietà abbreviata con `!important` in una stringa di stile legata (`margin: 1px !important`) ora continua a vincere su una proprietà estesa legata accanto (`style.margin-top`) quando una delle due cambia, come al primo render."
+}

@@ -342,6 +342,11 @@ export function writeStylingAttribute(element: Element, attribute: StylingAttrib
     for (let i = 0; i < separate.length; i += 2) {
       writeKey(element, attribute, separate[i], separate[i + 1], false);
     }
+
+    // Set alone, a value goes over the ones with `!important` too, which win in a text
+    if (text.includes('!') || separate.some(item => item.includes('!'))) {
+      settleShorthands(element, separate.filter((_, i) => i % 2 === 0), lists, key => resolveOpinion(keys, string, key));
+    }
   }
 }
 
@@ -507,7 +512,8 @@ function weakestFirst(views: StylingViews): Array<StylingOpinions | null> {
 /**
  * Writes again the properties that a change of others of the same element wrote over or removed: a shorthand writes all
  * of its longhands (`margin` the four sides), and removing a longhand takes its side from the shorthand. The style is
- * then the one of a new element, where the properties are written from the weakest opinion to the strongest.
+ * then the one of a new element, where the properties are written from the weakest opinion to the strongest, those with
+ * `!important` over all the others, as CSS reads them in a text (`margin: 1px !important; margin-top: 5px`).
  *
  * On the server, which knows no longhand and applies the template first, though the strongest, each property is moved
  * after the weaker ones: the browser reads the text of the declarations in order.
@@ -520,22 +526,38 @@ function weakestFirst(views: StylingViews): Array<StylingOpinions | null> {
 function settleShorthands(element: Element, changed: readonly string[], lists: ReadonlyArray<StylingOpinions | null>, resolve: (key: string) => string | boolean | undefined): void {
   // What the properties read next must be written over: the ones removed, then the weaker ones written so far
   const written = changed.filter(key => resolve(key) === undefined);
+  const keys = new Array<string>();
+  const important = new Array<string>();
   for (let i = 0; i < lists.length; i++) {
     const list = lists[i];
     for (let j = 0; list && j < list.length; j += 2) {
       const key = list[j] as string;
-      if (overlapsAny(key, written, 1)) {
-        if (!knowsLonghands()) {
-          inlineStyleOf(element).removeProperty(key);
-        }
-
-        writeKey(element, 'style', key, resolve(key), false);
-        written.push(key);
-      } else if (changed.includes(key)) {
-        written.push(key);
-      }
+      (isImportant(list[j + 1]) && isImportant(resolve(key)) ? important : keys).push(key);
     }
   }
+
+  for (const key of keys.concat(important)) {
+    if (overlapsAny(key, written, 1)) {
+      if (!knowsLonghands()) {
+        inlineStyleOf(element).removeProperty(key);
+      }
+
+      writeKey(element, 'style', key, resolve(key), false);
+      written.push(key);
+    } else if (changed.includes(key)) {
+      written.push(key);
+    }
+  }
+}
+
+/**
+ * Tells whether the value of a property ends with `!important`.
+ *
+ * @param value - The value, `undefined` or `false` for none.
+ * @returns `true` when it does.
+ */
+function isImportant(value: string | boolean | undefined): boolean {
+  return typeof value === 'string' && stylePriority(value) !== '';
 }
 
 /**

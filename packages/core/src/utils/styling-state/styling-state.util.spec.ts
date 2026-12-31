@@ -412,6 +412,37 @@ describe('a shorthand and its longhands on the same element', () => {
     expect(styleOf(element).getPropertyValue('color')).toBe('red');
   });
 
+  it('keeps a property with !important over the ones without it, as the text of a new element has it', () => {
+    const element = document.createElement('div');
+    const states: Array<[keys: string[] | null, string: string[], margins: string[]]> = [
+      [['margin-top', '5px'], ['margin', '1px !important'], ['1px', '1px', '1px', '1px']],
+      [['margin-top', '6px'], ['margin', '1px !important'], ['1px', '1px', '1px', '1px']],
+      [['margin-top', '6px'], ['margin', '2px !important'], ['2px', '2px', '2px', '2px']],
+      [null, ['margin', '2px !important'], ['2px', '2px', '2px', '2px']],
+      [['margin-top', 'calc(1px + 1px)'], ['margin', '3px !important'], ['3px', '3px', '3px', '3px']],
+      [['margin-top', '7px !important'], ['margin', '3px !important'], ['7px', '3px', '3px', '3px']],
+      [['margin', '4px'], ['margin', '3px !important', 'margin-top', '8px'], ['4px', '4px', '4px', '4px']],
+      [['margin-top', '7px'], ['margin', '3px'], ['7px', '3px', '3px', '3px']]
+    ];
+    let previous: (typeof states)[number] = [null, [], []];
+    for (const state of states) {
+      const [keys, string, margins] = state;
+      applyDirectStyling(element, 'style', previous[0], previous[1], keys, string);
+      expect(marginsOf(element)).toEqual(margins);
+
+      const created = document.createElement('div');
+      writeStylingAttribute(created, 'style', keys, string);
+      expect(marginsOf(created)).toEqual(margins);
+      previous = state;
+    }
+  });
+
+  it('keeps a property with !important over the ones without it when both are set alone', () => {
+    const element = document.createElement('div');
+    writeStylingAttribute(element, 'style', ['margin-top', 'calc(1px + 1px)'], ['margin', 'calc(2px + 2px) !important']);
+    expect(marginsOf(element)).toEqual(new Array(4).fill('calc(2px + 2px)'));
+  });
+
   it('writes nothing more for the properties sharing no longhand', () => {
     const element = document.createElement('div');
     writeStylingAttribute(element, 'style', ['left', '1px', 'top', '1px'], null);
@@ -447,6 +478,20 @@ describe('a shorthand and its longhands on the same element', () => {
     expect(marginsOf(element)).toEqual(['4px', '4px', '4px', '4px']);
     set(element, sources.directive[0], null);
     expect(marginsOf(element)).toEqual(['', '', '3px', '']);
+  });
+
+  it.each(permutations(['template', 'component']))('keeps a shorthand with !important of the component over the longhand of the template, the sources applied in the order %s, %s', (...order) => {
+    const element = document.createElement('div');
+    createStylingState(element, 'style');
+    const template = templateOf('style', ['margin-top']);
+    const component = hostOf(element, 'style', 2, 0);
+    order.forEach(name => name === 'template' ? set(element, template, null, '1px') : set(element, component, 'margin: 2px !important'));
+    expect(marginsOf(element)).toEqual(['2px', '2px', '2px', '2px']);
+
+    set(element, template, null, '3px');
+    expect(marginsOf(element)).toEqual(['2px', '2px', '2px', '2px']);
+    set(element, component, 'margin: 4px');
+    expect(marginsOf(element)).toEqual(['3px', '4px', '4px', '4px']);
   });
 
   it('writes the declarations from the weakest source on the server, which applies the template first', () => {
