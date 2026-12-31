@@ -2278,7 +2278,7 @@
         "element": {
           "title": "On an element",
           "p1": "The initializers of an element start as it is connected, before the <code>connectedCallback</code> of its class, whether a value is injected or not; the ones of its parent classes first. They run once: an element moved does not start again, while one whose providers are disposed of, or removed while some of its initializers are still to be called, starts again, from the first, at its next connection.",
-          "p2": "An injector starts once the ones above it are over, the root included: the initializers of an element connected while an ancestor, or the root, still awaits one are called once they are all over; below a component the server rendered whose module is not loaded yet, once it is defined and its own are over."
+          "p2": "An injector starts once the ones above it are over, the root included: the initializers of an element connected while an ancestor, or the root, still awaits one are called once they are all over; below a component the server rendered whose module is not loaded yet, once it is defined and its own are over. An element moved meanwhile waits for the ones above its new place."
         },
         "errors": {
           "title": "When one fails",

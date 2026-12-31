@@ -1401,6 +1401,26 @@ describe('provideInitializer', () => {
     expect(initializer).toHaveBeenCalledOnce();
   });
 
+  it('starts an element moved while it waits once the injectors above its new place are over', async () => {
+    const host = document.body.appendChild(document.createElement(`x-never-defined-${tags++}`));
+    host.attachShadow({ mode: 'open' });
+    const loading = deferred();
+    const loaded = deferred();
+    const page = connect([provideInitializer(() => loading.promise)]);
+    const next = connect([provideInitializer(() => loaded.promise)]);
+    const initializer = vi.fn();
+    const element = connect([provideInitializer(initializer)], host);
+    page.append(element);
+    await flush();
+    next.append(element);
+    loading.resolve();
+    await flush();
+    expect(initializer).not.toHaveBeenCalled();
+    loaded.resolve();
+    await flush();
+    expect(initializer).toHaveBeenCalledOnce();
+  });
+
   it('calls no more initializers of an injector ended or started again while one is pending', async () => {
     const first = deferred();
     const initializer = vi.fn(() => first.promise);

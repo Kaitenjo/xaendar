@@ -38,9 +38,10 @@ export type InjectionNode = Pick<Node, 'nodeType'> & Partial<Pick<Node, 'isConne
    */
   [DEFERRED]?: Promise<void>;
   /**
-   * What the node goes on after while an ancestor is not defined (see `DEFINITION` of `injector.utils`).
+   * What makes the node waiting for an ancestor to be defined look above it again (see `DEFINITION` of
+   * `injector.utils`).
    */
-  [DEFINITION]?: PromiseWithResolvers<void> | undefined;
+  [DEFINITION]?: () => void;
   /**
    * The link of the injector out of the DOM given to the node (see `LINKED` of `injector.utils`).
    */

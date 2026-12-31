@@ -151,8 +151,8 @@ export const INITIALIZED = Symbol('initialized');
 export const DEFERRED = Symbol('deferred');
 
 /**
- * The key of the promise an element waiting for an ancestor to be defined goes on after (see {@link definitionAbove}),
- * `undefined` again once it is fulfilled.
+ * The key of the function making an element which waits for an ancestor to be defined look above it again (see
+ * {@link definitionAbove}).
  */
 export const DEFINITION = Symbol('definition');
 
@@ -637,9 +637,9 @@ function assertNoRootValue(providers: readonly GivenProvider[]): void {
  * root as {@link provideRoot} is called, for the document of the browser, and before the elements of any other
  * document, each page of the server included. They are called in the order of the list, the ones of the parent classes
  * first, once: an element moved is not started again; one whose providers are disposed of (see
- * {@link disposeProviders}) is, at its next connection. An element removed while some are still to be called, after an
- * asynchronous one or an injector above, calls none of them out of its tree: it starts again, from the first, at its
- * next connection.
+ * {@link disposeProviders}) is, at its next connection. An element removed while some wait for an asynchronous one, or
+ * for an injector above, calls none of them out of its tree: it starts again, from the first, at its next connection.
+ * One moved while it waits for an injector above waits for the ones above its new place.
  *
  * An asynchronous initializer, returning a promise, is awaited before the next one is called. An injector starts once
  * the ones above it are over, the root included: the initializers of an element connected while an ancestor, or the
@@ -1623,9 +1623,10 @@ function readiness(node: InjectionNode, started: Promise<void> | undefined): Pro
 /**
  * Starts the injector of a node as it is connected, once (see {@link provideInitializer}): calls the initializers of its
  * class once the injector above it is over, the root of its document started first. A node already started, as an
- * element moved, or without initializers does nothing, nor one already out of its tree: the browser tells an element of
- * its connection late when the `connectedCallback` of another one removed it meanwhile, and its initializers would find
- * the values of the root. It starts at its next connection.
+ * element moved, or without initializers does nothing, but one still waiting looks at what is above its new place; nor
+ * does one already out of its tree: the browser tells an element of its connection late when the `connectedCallback` of
+ * another one removed it meanwhile, and its initializers would find the values of the root. It starts at its next
+ * connection.
  *
  * @param node - The node.
  * @param run - Runs each initializer (see {@link connected}).
@@ -1634,6 +1635,8 @@ function readiness(node: InjectionNode, started: Promise<void> | undefined): Pro
  * @throws What an initializer called at once throws.
  */
 function startInjector(node: InjectionNode, run: Runner = runDirectly): Promise<void> | undefined {
+  // Moved while an ancestor was to be defined, it may have another one above it now
+  node[DEFINITION]?.();
   const providers = node[INITIALIZED] === undefined ? providersOf(node) : null;
   const initializers = providers && INITIALIZERS.get(providers);
   return initializers && !isDetached(node) ? start(node, initializers, NODE_STARTS, aboveOf(node), run) : undefined;
@@ -1664,7 +1667,8 @@ function startRoot(root: InjectionNode, run: Runner = runDirectly): Promise<void
  * and is never defined: {@link isPending} leaves it out.
  *
  * @param node - The node.
- * @returns Whether the injector above is over (see {@link Started}), `undefined` when there is none.
+ * @returns Whether the injector above is over, `undefined` when there is none; a promise when it is to be waited for,
+ *   after which the node looks above it again, whatever it is fulfilled with.
  * @throws What an initializer of the root called at once throws.
  */
 function aboveOf(node: InjectionNode): Started | undefined {
@@ -1691,7 +1695,8 @@ function aboveOf(node: InjectionNode): Started | undefined {
 }
 
 /**
- * Waits for an ancestor of a node to be defined, then tells how the injector above the node is (see {@link aboveOf}).
+ * Waits for an ancestor of a node to be defined, or for the node to be connected again, in another place maybe (see
+ * {@link startInjector}).
  *
  * N.B. Deliberate, to save memory: the promise of the registry never settles for a component never defined, a static one
  * or one whose module did not load, and keeps for good what is waiting on it. So it reaches the node through a
@@ -1699,36 +1704,26 @@ function aboveOf(node: InjectionNode): Started | undefined {
  * on the promise of the registry a function naming the node, nor create {@link resumeOnDefinition} here, where it would
  * share its scope with the one that does.
  *
- * The promise is one for all the starts of the node waiting: an injector ended and started again meanwhile settles the
- * first start too, which the injectors below it may be waiting for.
- *
  * @param node - The node waiting.
  * @param registry - The registry defining the ancestor.
  * @param localName - The tag name of the ancestor.
- * @returns The promise of whether the injector above is over, rejected with what an initializer of the root throws.
+ * @returns The promise fulfilled when the node is to look above it again.
  */
-function definitionAbove(node: InjectionNode, registry: CustomElementRegistry, localName: string): Promise<boolean | undefined> {
+function definitionAbove(node: InjectionNode, registry: CustomElementRegistry, localName: string): Promise<undefined> {
   void registry.whenDefined(localName).then(resumeOnDefinition(new WeakRef(node)));
-  const { promise } = node[DEFINITION] ??= Promise.withResolvers<void>();
-  return promise.then(() => aboveOf(node) ?? true);
+  return new Promise(resolve => {
+    node[DEFINITION] = resolve as () => void;
+  });
 }
 
 /**
  * Creates the function a registry calls once it defines the ancestor a node waits for (see {@link definitionAbove}).
  *
  * @param waiting - The node, held weakly.
- * @returns The function, which does nothing for a node collected meanwhile, nor for one resumed already.
+ * @returns The function, which does nothing for a node collected meanwhile.
  */
 function resumeOnDefinition(waiting: WeakRef<InjectionNode>): () => void {
-  return () => {
-    const node = waiting.deref();
-    const definition = node?.[DEFINITION];
-    if (definition) {
-      // Before what waits goes on, which may wait again, for another ancestor
-      node![DEFINITION] = undefined;
-      definition.resolve();
-    }
-  };
+  return () => waiting.deref()?.[DEFINITION]?.();
 }
 
 /**
@@ -1738,7 +1733,7 @@ function resumeOnDefinition(waiting: WeakRef<InjectionNode>): () => void {
  *
  * @param owner - The node, or the document for the root.
  * @param initializers - The initializers.
- * @param starts - Where the injector tells it started, and how the one above it is once the first one ended.
+ * @param starts - Where the injector tells it started, and how the one above it is once it waited.
  * @param above - Whether the injector above is over, `undefined` when there is none: given apart, so that the bundle of
  *   an application starting roots alone leaves out what waits for it.
  * @param run - Runs each initializer (see {@link connected}).
@@ -1769,14 +1764,15 @@ function start(owner: InjectionNode, initializers: readonly GivenInitializer[], 
 
     return current();
   };
-  const after = (over: boolean | undefined): boolean | undefined | Promise<boolean | undefined> => {
+  const after = (): boolean | undefined | Promise<boolean | undefined> => {
     if (!goesOn(true)) {
       return undefined;
     }
 
-    // The injector above ended before it was over: the node waits for the one above it now (only a node waits for an
-    // injector above, never a root)
-    return over === undefined ? Promise.resolve(starts.above?.(owner) ?? true).then(after, fail) : over && callAfter(owner, initializers, 0, goesOn, fail, run);
+    // What it waited for may have ended before it was over, and the node may have been moved: the injector above it now
+    // tells (only a node waits for one, never a root)
+    const over = starts.above?.(owner) ?? true;
+    return typeof over === 'object' ? over.then(after) : over && callAfter(owner, initializers, 0, goesOn, fail, run);
   };
   starts.set(owner, true);
   if (above === undefined || above === true) {
@@ -1787,7 +1783,7 @@ function start(owner: InjectionNode, initializers: readonly GivenInitializer[], 
       throw reason;
     }
   } else {
-    ready = above.then(after, fail);
+    ready = above.then(after).catch(fail);
   }
 
   if (!ready) {

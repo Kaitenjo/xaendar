@@ -2278,7 +2278,7 @@
         "element": {
           "title": "Su un elemento",
           "p1": "Gli initializer di un elemento partono quando viene connesso, prima del <code>connectedCallback</code> della sua classe, che un valore venga iniettato o no; prima quelli delle sue classi padre. Vengono eseguiti una volta: un elemento spostato non riparte, mentre uno i cui provider sono stati rilasciati, o rimosso quando restano initializer da chiamare, riparte dal primo alla sua connessione successiva.",
-          "p2": "Un injector parte quando quelli sopra di lui sono finiti, radice compresa: gli initializer di un elemento connesso mentre un antenato, o la radice, ne attende ancora uno vengono chiamati quando sono tutti finiti; sotto un componente renderizzato dal server il cui modulo non è ancora caricato, quando viene definito e i suoi sono finiti."
+          "p2": "Un injector parte quando quelli sopra di lui sono finiti, radice compresa: gli initializer di un elemento connesso mentre un antenato, o la radice, ne attende ancora uno vengono chiamati quando sono tutti finiti; sotto un componente renderizzato dal server il cui modulo non è ancora caricato, quando viene definito e i suoi sono finiti. Un elemento spostato nel frattempo attende quelli sopra la sua nuova posizione."
         },
         "errors": {
           "title": "Quando uno fallisce",
