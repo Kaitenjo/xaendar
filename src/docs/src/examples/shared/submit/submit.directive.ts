@@ -42,9 +42,10 @@ export class SubmitDirective extends CustomDirective<HTMLElement> {
   };
 
   /**
-   * Finds the form and starts listening to the element and to the form.
+   * Finds the form and starts listening to it. Not in `onInit`, which a server runs too: an element has no `closest()`
+   * there.
    */
-  public onInit(): void {
+  public afterRender(): void {
     this._form = this.element.closest('form');
     this._form?.addEventListener('keydown', this._submitOnEnter);
   }

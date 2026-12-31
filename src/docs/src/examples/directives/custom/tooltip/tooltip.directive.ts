@@ -16,28 +16,31 @@ export class TooltipDirective extends CustomDirective<HTMLElement> {
   /**
    * The tooltip, created once and attached while it is shown.
    */
-  private readonly _tip = document.createElement('div');
+  private _tip: HTMLElement | undefined;
   /**
    * Shows the tooltip, above the element.
    */
   private readonly _show = (): void => {
+    const tip = this._tip!;
     const box = this.element.getBoundingClientRect();
-    this._tip.style.left = `${box.left + box.width / 2}px`;
-    this._tip.style.top = `${box.top - 8}px`;
-    document.body.append(this._tip);
+    tip.style.left = `${box.left + box.width / 2}px`;
+    tip.style.top = `${box.top - 8}px`;
+    document.body.append(tip);
   };
   /**
    * Hides the tooltip.
    */
   private readonly _hide = (): void => {
-    this._tip.remove();
+    this._tip?.remove();
   };
 
   /**
-   * Styles the tooltip, keeps its text in sync and starts listening to the element.
+   * Creates the tooltip, keeps its text in sync and starts listening to the element. Not in `onInit`, which a server
+   * runs too: there is no document there.
    */
-  public onInit(): void {
-    Object.assign(this._tip.style, {
+  public afterRender(): void {
+    const tip = this._tip = document.createElement('div');
+    Object.assign(tip.style, {
       position: 'fixed',
       transform: 'translate(-50%, -100%)',
       padding: '0.3rem 0.55rem',
@@ -48,9 +51,9 @@ export class TooltipDirective extends CustomDirective<HTMLElement> {
       pointerEvents: 'none',
       zIndex: '1000'
     });
-    this._tip.setAttribute('role', 'tooltip');
+    tip.setAttribute('role', 'tooltip');
     this.effect(() => {
-      this._tip.textContent = this.text();
+      tip.textContent = this.text();
     });
 
     this.element.addEventListener('pointerenter', this._show);
