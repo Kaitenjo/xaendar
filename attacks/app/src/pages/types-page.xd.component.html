@@ -1,4 +1,19 @@
+@import { StyleDirective } from "@xaendar/directives"
+@import { ChildBox } from "./child-box.xd.component"
 <object id="static-object" data="/login"></object>
 <embed id="static-embed" src="/login" />
-<object id="object" data="{ url() }"></object>
-<p id="after">{ url() }</p>
+<child-box id="static-component" text="a" onclick="window.clicked = 'component'" />
+<p id="static-directive" onclick="window.clicked = 'directive'" @@style(value="{ ({ color: 'red' }) }")>b</p>
+<iframe id="static-frame" title="static" srcdoc="<p>written by the template</p>" @@style(value="{ ({ color: 'red' }) }")></iframe>
+@if (bound() === 'object') {
+  <object id="bound" data="{ value() }"></object>
+}
+@if (bound() === 'component') {
+  <child-box id="bound" text="c" onclick="{ value() }" />
+}
+@if (bound() === 'directive') {
+  <p id="bound" onclick="{ value() }" @@style(value="{ ({ color: 'red' }) }")>d</p>
+}
+@if (bound() === 'frame') {
+  <iframe id="bound" title="bound" srcdoc="{ value() }" @@style(value="{ ({ color: 'red' }) }")></iframe>
+}

@@ -204,6 +204,8 @@ export async function buildTarget() {
   await cp(join(ROOT, 'app'), TARGET, { recursive: true });
   const config = JSON.parse(await readFile(join(TARGET, 'xaendar.json'), 'utf-8'));
   config.ssr.origin = ORIGIN;
+  // A page binds values to the attributes a browser runs, which the compiler refuses: what is attacked there is what comes after it
+  config.security = { rejectUnsafeBindings: false };
   await writeFile(join(TARGET, 'xaendar.json'), JSON.stringify(config, undefined, 2));
   await writeFile(join(TARGET, '.env'), `TARGET_SECRET=${SECRET}\n`);
   await writeFile(join(WORK, 'outside.html'), `<p>${SECRET}</p>\n`);

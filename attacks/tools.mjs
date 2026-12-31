@@ -234,7 +234,8 @@ function readMarkdown(text) {
 const TSCONFIG = '{"compilerOptions":{"types":[]},"include":["src"]}';
 
 /**
- * Copies the application attacked, to change it.
+ * Copies the application attacked, to change it: with the checks of the compiler on, as `xd new` leaves them, and so
+ * without what is in the one page that needs one of them off.
  *
  * @param name - The name of the copy.
  * @param change - Changes its `xaendar.json`.
@@ -246,8 +247,10 @@ async function copyTarget(name, change = () => undefined) {
   await cp(TARGET, folder, { recursive: true });
   const path = join(folder, 'xaendar.json');
   const config = JSON.parse(await readFile(path, 'utf-8'));
+  delete config.security;
   change(config);
   await writeFile(path, JSON.stringify(config));
+  await writeFile(join(folder, 'src/pages/types-page.xd.component.html'), '<p>No value is bound here</p>\n');
   return folder;
 }
 

@@ -619,15 +619,30 @@ export async function browserAttacks({ site, api, seed, rounds }) {
       await withPage(async page => {
         const response = await open(page, '/types');
         expect(response.headers()['content-security-policy']?.includes('trusted-types xaendar#template'), 'The page has no policy: the attack checks nothing');
-        const read = () => page.evaluate(() => ['static-object:data', 'static-embed:src', 'object:data'].map(name => window.find(`#${name.split(':')[0]}`)?.getAttribute(name.split(':')[1]) || null));
         await open(page, '/login');
-        await page.evaluate(async () => { await window.target.router.navigate('/types?u=/login'); });
-        await page.waitForTimeout(100);
-        const [object, embed, bound] = await read();
-        expect(object === '/login' && embed === '/login', `What the template writes itself is refused: ${object} ${embed}`);
-        expect(bound === null && await page.evaluate(() => window.violations.length) > 0, `A URL of the visitor reached an <object>: ${bound}`);
+        await page.evaluate(async () => { await window.target.router.navigate('/types'); });
+        await page.waitForFunction(() => window.find('#static-frame')?.contentDocument?.body?.textContent, undefined, { timeout: 10_000 }).catch(() => undefined);
+        const written = await page.evaluate(() => {
+          window.find('#static-component')?.click();
+          const component = window.clicked;
+          window.find('#static-directive')?.click();
+          return [
+            window.find('#static-object')?.getAttribute('data'), window.find('#static-embed')?.getAttribute('src'), component, window.clicked,
+            window.find('#static-frame')?.contentDocument?.body.textContent
+          ].join();
+        });
+        expect(written === '/login,/login,component,directive,written by the template', `What the template writes itself is refused: ${written}`);
+        expectNone('The policy was violated by what the template writes itself', await page.evaluate(() => window.violations));
+        // Chromium alone checks the type of the URL of an <object>: in the others `object-src` refuses it
+        for (const [name, attribute, value] of [['object', 'data', '/login'], ['component', 'onclick', 'ran()'], ['directive', 'onclick', 'ran()'], ['frame', 'srcdoc', '<p>x</p>']]) {
+          await open(page, '/login');
+          await page.evaluate(async path => { await window.target.router.navigate(path); }, `/types?on=${name}&u=${encodeURIComponent(value)}`);
+          await page.waitForFunction(() => window.violations.length > 0, undefined, { timeout: 10_000 }).catch(() => undefined);
+          const [reached, violations] = await page.evaluate(attribute => [window.find('#bound')?.getAttribute(attribute) || null, window.violations.length], attribute);
+          expect(reached === null && violations > 0, `A value of the visitor reached the ${attribute} of the ${name}: ${reached}, ${violations} violations`);
+        }
       }, { csp: 'types' });
-      return 'streaming, @await, @defer, portal, outlet, animation, virtual rows, inline styles and structured data, no violation; a URL bound to an <object>, refused';
+      return 'streaming, @await, @defer, portal, outlet, animation, virtual rows, inline styles and structured data, no violation; a URL bound to an <object> and a value bound to on* and srcdoc, refused';
     }, { csp: 'strict' }),
 
     'Reaching a guarded page': async () => {
