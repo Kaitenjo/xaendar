@@ -24,7 +24,8 @@ language (`@if`, `@for` with `track`, `@switch`, `@let`, `@defer`, `@try`, reusa
 (`@xaendar/di`), forms (`FormAssociatedDirective`, `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`), SSR with
 hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components), prerendering,
-the Vite plugin with HMR, `buildLibrary` (with JSX/Vue element types and its own manifest), the `xd` CLI, the language
+the Vite plugin, whose dev server reloads the page when a component changes, `buildLibrary` (with JSX/Vue element types
+and its own manifest), the `xd` CLI, the language
 service and the VS Code extension, sanitization and Trusted Types, component fixtures and defer-block testing helpers (`@xaendar/core/testing`), suspension
 of the components removed with the DOM APIs (as Lit, FAST and Stencil: `onDisconnect`/`onConnect`, only the framework
 destroys).
