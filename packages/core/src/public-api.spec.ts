@@ -211,6 +211,14 @@ describe('the bundle of @xaendar/core', () => {
     expect(await bundle(exports, true, false)).not.toContain('nothing installed what waits for it');
   });
 
+  it('leaves the bindings of the branches, and what removes the ones the server wrote, out of an application rendered on the server whose tags hold none', async () => {
+    const code = ['function bindConditionalBindings', 'function removeServerBranches', 'function removeServerStyling'];
+    const exports = ['CustomElement', 'WebComponent', '_if', '_for', '_renderPlainElement', '_renderRefElement', '_renderComponentElement', '_renderText', '_scope'];
+    expect(found(await bundle(exports, true), code)).toEqual([]);
+    expect(found(await bundle(exports.concat('_renderDirectiveElement'), true), code)).toEqual(code);
+    expect(found(await bundle(exports.concat('_renderDirectiveElement')), code)).toEqual(code.slice(0, 1));
+  });
+
   it('leaves the exit of the elements out of an application not calling onLeave, and the elements placed elsewhere out of one placing none', async () => {
     const exports = ['CustomElement', 'CustomDirective', 'WebComponent', 'Directive', 'Query', '_if', '_switch', '_for', '_renderPlainElement', '_renderDirectiveElement', '_renderStructuralElement', '_scope'];
     expect(found(await bundle(exports), LEAVE_CODE.concat(PLACED_NODES_CODE))).toEqual([]);

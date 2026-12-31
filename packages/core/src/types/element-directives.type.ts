@@ -8,6 +8,11 @@ import type { RenderElement } from './render-element.type';
  */
 export type ElementDirectives = {
   /**
+   * Removes from an element adopted from the HTML of the server what the branches of its conditional bindings no longer
+   * selected wrote, before anything else is written on it.
+   */
+  readonly adopt: (element: Element, context: _Context, config: RenderElement) => void,
+  /**
    * Binds the conditional bindings before the element is mounted, returning what applies the directives of the branches
    * selected meanwhile once it is, if the element has conditional bindings.
    */

@@ -213,8 +213,8 @@ function renderElement(parentNode: Element, context: _Context, anchor: Comment |
     prepare(element, context, config);
   }
 
-  if (HYDRATION && config.conditionalBindings && nodeStrategy !== CREATE_NODES) {
-    removeServerBranches(element, context, config.conditionalBindings);
+  if (HYDRATION && directives && nodeStrategy !== CREATE_NODES) {
+    directives.adopt(element, context, config);
   }
 
   if (statics && !copy) {
@@ -314,6 +314,21 @@ function prepareElement(element: Element, context: _Context, config: RenderEleme
 }
 
 /**
+ * Removes from an element adopted from the server what its conditional bindings no longer give it (see
+ * {@link removeServerBranches}).
+ *
+ * @param element - The element adopted.
+ * @param context - The context the element is rendered in.
+ * @param config - The element.
+ * @throws The error of a condition.
+ */
+function adoptElementBranches(element: Element, context: _Context, config: RenderElement): void {
+  if (HYDRATION && config.conditionalBindings) {
+    removeServerBranches(element, context, config.conditionalBindings);
+  }
+}
+
+/**
  * Binds the conditional bindings of an element before it is mounted.
  *
  * @param element - The element created.
@@ -358,8 +373,12 @@ function applyElementDirectives(element: Element, context: _Context, config: Ren
 /**
  * The steps applying the conditional bindings and the directives of an element, given to {@link renderElement} by the
  * functions rendering elements that may apply them.
+ *
+ * N.B. Deliberate, to keep the bundle small: {@link renderElement}, which every element goes through, reaches the code of
+ * the conditional bindings and of the directives only through these steps, the one of the hydration included. Do not
+ * call it from there.
  */
-const ELEMENT_DIRECTIVES: ElementDirectives = { bind: bindElementBranches, apply: applyElementDirectives };
+const ELEMENT_DIRECTIVES: ElementDirectives = { adopt: adoptElementBranches, bind: bindElementBranches, apply: applyElementDirectives };
 
 /**
  * Marks an element as mounted, then applies the directives of the branches of its conditional bindings selected before:
