@@ -32,7 +32,7 @@ function focusing(Base: typeof Router): typeof Router {
       event.intercept({
         scroll: 'manual',
         focusReset: 'manual',
-        handler: () => this._show(event, url, commit, keepScroll).then(shown => {
+        handler: () => Signal.subtle.untrack(() => this._show(event, url, commit, keepScroll)).then(shown => {
           if (shown && !(from.match === NOTHING.match && this._state.get().match === NOTHING.match && this._state.get().path === from.path)) {
             try {
               const { focus } = this._options;

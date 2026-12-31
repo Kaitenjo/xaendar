@@ -64,6 +64,16 @@ describe('withFocus()', () => {
     expect(heading.getAttribute('tabindex')).toBe('-1');
   });
 
+  it('makes an effect starting the navigation, as by a click on a link, depend on nothing the router reads', async () => {
+    using app = await startRouter(ROUTES, { features: [withPreloads(), withFocus()] });
+    const following = new Signal.Computed(() => void app.navigation.dispatch(`${location.origin}/users/1`, { navigationType: 'push' }));
+    following.get();
+    expect(Signal.subtle.introspectSources(following)).toEqual([]);
+    expect(await app.navigate('/bare')).toBe('done');
+    following.get();
+    expect(app.router.url()).toBe('/bare');
+  });
+
   it('gives the focus to the page of a first URL a guard refused, once it lets the visitor in', async () => {
     let signed = false;
     using app = await startRouter([{ path: 'admin', component: Page, canActivate: [() => signed] }], { url: '/admin', features: [withGuards(), withFocus()] });

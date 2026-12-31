@@ -1045,11 +1045,12 @@ export class Router {
    */
   protected _unrouted = false;
   /**
-   * Handles the `navigate` events of the document.
+   * Handles the `navigate` events of the document, untracked as the handlers it gives them: the browser calls both at
+   * once, inside the effect that calls `history.replaceState` or follows a link, which would run again at each navigation.
    *
    * @internal
    */
-  protected readonly _listener = (event: NavigateEvent): void => this._onNavigate(event);
+  protected readonly _listener = (event: NavigateEvent): void => Signal.subtle.untrack(() => this._onNavigate(event));
   /**
    * Handles the document shown, again when the browser kept it as it was left (its back/forward cache).
    *
@@ -1615,7 +1616,7 @@ export class Router {
       }
 
       // only once the browser made the entry
-      event.intercept({ focusReset: 'manual', scroll: 'manual', handler: async () => this._adopt(event) });
+      event.intercept({ focusReset: 'manual', scroll: 'manual', handler: () => Signal.subtle.untrack(async () => this._adopt(event)) });
       return;
     }
 
@@ -1963,7 +1964,7 @@ export class Router {
       scroll: 'manual',
       // the reset of the browser would take the focus back from the element of the fragment
       focusReset: stays || unshown || toFragment ? 'manual' : undefined,
-      handler: async () => {
+      handler: () => Signal.subtle.untrack(async () => {
         const left = activeElement();
         if (await this._show(event, url, commit, keepScroll) && !stays && !(unshown && this._state.get().match === NOTHING.match)) {
           const active = activeElement();
@@ -1971,7 +1972,7 @@ export class Router {
             focusOn(null);
           }
         }
-      }
+      })
     });
   }
 

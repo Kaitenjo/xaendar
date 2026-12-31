@@ -144,25 +144,11 @@ export class RouterOutlet extends HTMLElement {
   };
 
   /**
-   * Finds its depth and the router, then shows the element of its route and follows it.
+   * Starts showing the element of its route, untracked: an effect inserting it follows neither the router, which would
+   * insert it again at each navigation, nor what the page reads as it is created.
    */
   public connectedCallback(): void {
-    const router = this._router = inject(this, Router);
-    const parent = this._above = outletAbove(this);
-    const depth = this.depth = parent ? parent.depth + 1 : 0;
-    const view = this._view = new Signal.Computed(() => {
-      router[RELOADS]();
-      return router[PENDING]() ? WAITING : router[VIEWS]()[depth];
-    });
-    this._watcher ??= new Signal.subtle.Watcher(() => this._queue());
-    this._watcher.watch(view);
-    // inserted again with the element it kept, it shows it again: the `canDeactivate` guards of its route get it
-    const element = this.firstElementChild;
-    if (element && this._record && !(this._record instanceof ErrorView)) {
-      router[ELEMENTS].set(this._record, element as HTMLElement);
-    }
-
-    this._update();
+    Signal.subtle.untrack(() => this._connect());
   }
 
   /**
@@ -186,6 +172,28 @@ export class RouterOutlet extends HTMLElement {
     }
 
     this._router![SWEEP]?.();
+  }
+
+  /**
+   * Finds its depth and the router, then shows the element of its route and follows it.
+   */
+  private _connect(): void {
+    const router = this._router = inject(this, Router);
+    const parent = this._above = outletAbove(this);
+    const depth = this.depth = parent ? parent.depth + 1 : 0;
+    const view = this._view = new Signal.Computed(() => {
+      router[RELOADS]();
+      return router[PENDING]() ? WAITING : router[VIEWS]()[depth];
+    });
+    this._watcher ??= new Signal.subtle.Watcher(() => this._queue());
+    this._watcher.watch(view);
+    // inserted again with the element it kept, it shows it again: the `canDeactivate` guards of its route get it
+    const element = this.firstElementChild;
+    if (element && this._record && !(this._record instanceof ErrorView)) {
+      router[ELEMENTS].set(this._record, element as HTMLElement);
+    }
+
+    this._update();
   }
 
   /**

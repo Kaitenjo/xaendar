@@ -159,6 +159,16 @@ afterEach(() => {
 });
 
 describe('RouterOutlet', () => {
+  it('is inserted by an effect that follows nothing the router reads', async () => {
+    const { router, outlet } = await start('/users/1');
+    const inserting = new Signal.Computed(() => document.body.append(outlet));
+    inserting.get();
+    expect(Signal.subtle.introspectSources(inserting)).toEqual([]);
+
+    await router.navigate('/');
+    expect(outlet.firstElementChild).toBeInstanceOf(HomePage);
+  });
+
   describe('the fragment of the first URL', () => {
     it('scrolls to its element once an outlet shows the page holding it, at any depth, once', async () => {
       const scrollIntoView = vi.spyOn(HTMLElement.prototype, 'scrollIntoView').mockImplementation(() => undefined);

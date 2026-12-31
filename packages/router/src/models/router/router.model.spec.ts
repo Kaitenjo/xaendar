@@ -327,6 +327,24 @@ describe('Router', () => {
     const makeEntry = (navigationType: 'push' | 'replace', state?: unknown): NavigationResult =>
       navigation.dispatch(navigation.history[navigation.index].url, { navigationType, state, sameDocument: true });
 
+    it('makes an effect changing the URL with the History API, or following a link, depend on nothing the router reads', async () => {
+      const router = await start('/users/1');
+      const tab = new Signal.State('a');
+      // the browser calls the listener and the handlers of the navigation at once, inside the effect
+      const filtering = new Signal.Computed(() => void navigation.dispatch(`${ORIGIN}/users/1?tab=${tab.get()}`, { navigationType: 'replace', sameDocument: true }));
+      filtering.get();
+      await new Promise(resolve => setTimeout(resolve));
+      expect(router.url()).toBe('/users/1?tab=a');
+      expect(Signal.subtle.introspectSources(filtering)).toEqual([tab]);
+
+      const opening = new Signal.Computed(() => void makeEntry('push'));
+      opening.get();
+      expect(Signal.subtle.introspectSources(opening)).toEqual([]);
+      await router.navigate('/users/2');
+      filtering.get();
+      expect(router.url()).toBe('/users/2');
+    });
+
     it('leaves to a script the entry it makes for the URL shown, the page staying with its data', async () => {
       const router = await start('/');
       await router.navigate('/users/1#bio', { data: { from: 'list' } });
