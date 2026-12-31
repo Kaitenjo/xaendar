@@ -6457,7 +6457,7 @@
           "li1": "Senza la modalità runtime un bundle contiene una lingua: cambiare lingua significa navigare verso il prefisso di un’altra, e il server di sviluppo serve una lingua alla volta.",
           "li2": "Le alternate <code>hreflang</code> non vengono scritte: aggiungile con <a href=\"/it/reference/api/router/withHead\"><code>withHead()</code></a>.",
           "li3": "Senza la modalità runtime ogni lingua scrive la propria sitemap e il proprio <code>_redirects</code>; con essa uno solo elenca ogni lingua.",
-          "li4": "Le librerie non sono compilate in nessuna lingua: un workspace le compila una volta, e <code>--locale</code> è per le applicazioni.",
+          "li4": "Il pacchetto di una libreria non è compilato in nessuna lingua: i suoi testi restano come sono stati scritti, quindi ricevili come input. L’applicazione traduce invece i messaggi delle librerie del suo workspace, ma <code>xd extract-i18n</code> non li scrive nei cataloghi: aggiungi a mano gli id indicati dagli avvisi della build, che <code>--clean</code> lascia al loro posto.",
           "li5": "Un plurale o un select è un messaggio a sé: non dentro un elemento <code>i18n</code>, un ramo o un altro blocco. Nel codice ogni forma è un messaggio, e <code>pluralCategory</code> sceglie quella di un plurale.",
           "li6": "Un <code>msg</code> importato tramite il re-export di un altro modulo, o chiamato come <code>ns['msg']</code>, l’estrazione non lo trova.",
           "li7": "Un attributo legato, come <code>title=\"{ `Rimuovi ${name()}` }\"</code>, non si può marcare con <code>i18n.title</code>: scrivi il suo testo con <code>msg</code> in un getter o in un metodo del componente, e lega l’attributo a quello."

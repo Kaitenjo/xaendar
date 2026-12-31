@@ -6457,7 +6457,7 @@
           "li1": "Without the runtime mode a bundle holds one language: changing language means navigating to the prefix of another, and the dev server serves one language at a time.",
           "li2": "The <code>hreflang</code> alternates are not written: add them with <a href=\"/en/reference/api/router/withHead\"><code>withHead()</code></a>.",
           "li3": "Without the runtime mode each language writes its own sitemap and <code>_redirects</code>; with it one lists every language.",
-          "li4": "Libraries are built in no language: a workspace builds them once, and <code>--locale</code> is for applications.",
+          "li4": "The package of a library is built in no language: its texts stay as they were written, so take them as inputs. The application translates the messages of the libraries of its own workspace, but <code>xd extract-i18n</code> does not write them in the catalogs: add by hand the ids that the warnings of the build report, which <code>--clean</code> leaves there.",
           "li5": "A plural or a select is a message of its own: not inside an <code>i18n</code> element, a branch or another block. In code each form is a message, and <code>pluralCategory</code> chooses the one of a plural.",
           "li6": "<code>msg</code> imported through a re-export of another module, or called as <code>ns['msg']</code>, is not found by the extraction.",
           "li7": "A bound attribute, as <code>title=\"{ `Remove ${name()}` }\"</code>, cannot be marked with <code>i18n.title</code>: write its text with <code>msg</code> in a getter or a method of the component, and bind that."
