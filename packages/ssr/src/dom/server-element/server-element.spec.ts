@@ -175,6 +175,20 @@ describe('ServerElement', () => {
     expect(style.innerHTML).toBe('a > b { color: red } <\\/style>');
   });
 
+  it('writes the text assigned to innerText, a <br> for each line feed unless its content is not markup', () => {
+    const element = new ServerElement();
+    element.localName = 'p';
+    element.innerText = 'a < b\r\nc\nd\re';
+    expect([element.innerText, element.innerHTML]).toEqual(['a < b\r\nc\nd\re', 'a &lt; b<br>c<br>d<br>e']);
+    element.innerText = null;
+    expect([element.innerText, element.innerHTML]).toEqual(['', '']);
+
+    const style = new ServerElement();
+    style.localName = 'style';
+    style.innerText = 'a{}\nb{}';
+    expect(style.innerHTML).toBe('a{}\nb{}');
+  });
+
   it('tells whether it has attributes, and writes the ones of a namespace by their name', () => {
     const element = new ServerElement();
     expect(element.hasAttributes()).toBe(false);
@@ -182,6 +196,22 @@ describe('ServerElement', () => {
 
     expect(element.hasAttributes()).toBe(true);
     expect(element.getAttribute('xlink:href')).toBe('#icon');
+  });
+
+  it('reads and removes the attributes of a namespace by their local name, written with the prefix the HTML has', () => {
+    const XLINK = 'http://www.w3.org/1999/xlink';
+    const element = new ServerElement();
+    element.setAttributeNS(XLINK, 'href', '#icon');
+    element.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:lang', 'it');
+    element.setAttributeNS(null, 'width', '4');
+
+    expect(element.getAttributeNames()).toEqual(['xlink:href', 'xml:lang', 'width']);
+    expect(element.getAttributeNS(XLINK, 'href')).toBe('#icon');
+    expect(element.getAttributeNS(null, 'href')).toBeNull();
+    expect(element.getAttributeNS(null, 'width')).toBe('4');
+    element.removeAttributeNS(XLINK, 'href');
+    expect(element.hasAttributeNS(XLINK, 'href')).toBe(false);
+    expect(element.hasAttributeNS('http://www.w3.org/XML/1998/namespace', 'lang')).toBe(true);
   });
 
   it('listens to no event and dispatches none', () => {

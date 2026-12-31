@@ -13,6 +13,26 @@ import type { ServerParentNode } from '../types/server-parent-node.type';
 const INVALID_ATTRIBUTE_NAME_CHARACTER = /[\t\n\f\r \0/=>]/;
 
 /**
+ * The prefix the HTML writes the attributes of each namespace with, the ones its parser gives a namespace to.
+ */
+const NAMESPACE_PREFIXES: Readonly<Record<string, string | undefined>> = {
+  'http://www.w3.org/1999/xlink': 'xlink',
+  'http://www.w3.org/XML/1998/namespace': 'xml'
+};
+
+/**
+ * Gives the name the HTML writes an attribute of a namespace with, whatever the prefix the code gives it.
+ *
+ * @param namespace - The namespace, `null` for none.
+ * @param name - The name of the attribute, with its prefix or without.
+ * @returns The name.
+ */
+function toHtmlName(namespace: string | null, name: string): string {
+  const prefix = namespace === null ? undefined : NAMESPACE_PREFIXES[namespace];
+  return prefix === undefined ? name : `${prefix}:${name.slice(name.indexOf(':') + 1)}`;
+}
+
+/**
  * An element of the server DOM: the attributes of an element, in the order they are written, its classes, its inline
  * style, and the content a custom directive assigns to its `innerHTML` or to its `textContent`. What the runtime writes
  * the bindings and the directives of an element into, before writing its start tag. Its events are never listened to.
@@ -151,6 +171,28 @@ export class ServerElement {
   public set textContent(value: string | null) {
     this._text = String(value ?? '');
     this.innerHTML = isRawTextElement(this.localName) ? escapeRawText(this._text, this.localName) : escapeText(this._text);
+  }
+
+  /**
+   * The text assigned to the element, as {@link textContent}: the server computes no layout.
+   *
+   * @returns The text, an empty string when none was assigned.
+   */
+  public get innerText(): string {
+    return this.textContent;
+  }
+
+  /**
+   * Writes a text as the content of the element, as {@link textContent}, each line after a `<br>`, as a browser does,
+   * but in an element whose content is not markup.
+   *
+   * @param value - The text, `null` for none.
+   */
+  public set innerText(value: string | null) {
+    this.textContent = value;
+    if (!isRawTextElement(this.localName)) {
+      this.innerHTML = this.innerHTML!.replace(/\r\n?|\n/g, '<br>');
+    }
   }
 
   /**
@@ -378,16 +420,48 @@ export class ServerElement {
   }
 
   /**
+   * Reads an attribute of a namespace (see {@link setAttributeNS}).
+   *
+   * @param namespace - The namespace, `null` for none.
+   * @param localName - The name of the attribute, without prefix.
+   * @returns The value, `null` when the element does not have the attribute.
+   */
+  public getAttributeNS(namespace: string | null, localName: string): string | null {
+    return this.getAttribute(toHtmlName(namespace, localName));
+  }
+
+  /**
+   * Tells whether the element has an attribute of a namespace (see {@link setAttributeNS}).
+   *
+   * @param namespace - The namespace, `null` for none.
+   * @param localName - The name of the attribute, without prefix.
+   * @returns `true` when the element has it.
+   */
+  public hasAttributeNS(namespace: string | null, localName: string): boolean {
+    return this.hasAttribute(toHtmlName(namespace, localName));
+  }
+
+  /**
+   * Removes an attribute of a namespace (see {@link setAttributeNS}).
+   *
+   * @param namespace - The namespace, `null` for none.
+   * @param localName - The name of the attribute, without prefix.
+   */
+  public removeAttributeNS(namespace: string | null, localName: string): void {
+    this.removeAttribute(toHtmlName(namespace, localName));
+  }
+
+  /**
    * Writes an attribute of a namespace, such as `xlink:href`: the HTML holds its name alone, from which the parser of the
    * browser finds the namespace.
    *
-   * @param _namespace - The namespace.
-   * @param name - The name of the attribute, with its prefix.
+   * @param namespace - The namespace, `null` for none.
+   * @param name - The name of the attribute, with its prefix or without.
    * @param value - The value.
    * @throws As {@link setAttribute}.
    */
-  public setAttributeNS(_namespace: string | null, name: string, value: string): void {
-    this.setAttribute(name, value);
+  public setAttributeNS(namespace: string | null, name: string, value: string): void {
+    this.setAttribute(toHtmlName(namespace, name), value);
   }
 
   /**

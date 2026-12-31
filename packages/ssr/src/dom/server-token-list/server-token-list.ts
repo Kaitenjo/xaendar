@@ -68,6 +68,33 @@ export class ServerTokenList extends ServerAttributeModel<Set<string>> {
   }
 
   /**
+   * Iterates the tokens, in order, as iterating the list does.
+   *
+   * @returns The iterator.
+   */
+  public values(): SetIterator<string> {
+    return this._read().values();
+  }
+
+  /**
+   * Iterates the places of the tokens.
+   *
+   * @returns The iterator.
+   */
+  public keys(): ArrayIterator<number> {
+    return Array.from(this._read()).keys();
+  }
+
+  /**
+   * Iterates the tokens, each with its place.
+   *
+   * @returns The iterator.
+   */
+  public entries(): ArrayIterator<[number, string]> {
+    return Array.from(this._read()).entries();
+  }
+
+  /**
    * Tells whether the attribute holds a token.
    *
    * @param token - The token.

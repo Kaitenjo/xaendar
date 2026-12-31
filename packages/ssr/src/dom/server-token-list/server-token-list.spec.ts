@@ -93,6 +93,7 @@ describe('ServerTokenList', () => {
     expect(element.className).toBe('a  b');
     expect(seen).toEqual(['0a', '1b']);
     expect([...element.classList]).toEqual(['a', 'b']);
+    expect([[...element.classList.values()], [...element.classList.keys()], [...element.classList.entries()]]).toEqual([['a', 'b'], [0, 1], [[0, 'a'], [1, 'b']]]);
     expect([element.classList.item(1), element.classList.item(2)]).toEqual(['b', null]);
   });
 });
