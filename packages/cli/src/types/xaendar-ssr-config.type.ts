@@ -8,7 +8,7 @@ export type XaendarSsrConfig = {
    */
   entry: string;
   /**
-   * The routes `xd prerender` renders into HTML files, `['/']` by default; `true` for every route of the table the entry
+   * The routes `xd prerender` renders into HTML files, `['/']` by default; `true` for every page of the table the entry
    * exports as `routes` (the paths of its `:name` segments from the functions it exports as `prerenderParams`, by
    * pattern), and its `404.html` from a `**` route.
    */

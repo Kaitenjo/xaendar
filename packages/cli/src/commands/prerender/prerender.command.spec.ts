@@ -473,6 +473,29 @@ describe('prerenderCommand()', () => {
       expect(consoleErrorSpy).toHaveBeenCalledWith('✖  The route /.. holds a dot segment (. or ..): its page would be written as the one of another route. Leave such values out of the paths to prerender.');
     });
 
+    it('writes no page for a route holding nested routes alone, and checks the folder of its 404.html as the ones of the pages', async () => {
+      writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      writeEntry(`
+        export const routes = [{ path: '' }, { path: ':lang', children: [{ path: 'about' }, { path: '**' }] }];
+        export const prerenderParams = { '/:lang': () => [{ lang: globalThis.langOfPages ?? 'it' }], '/:lang/about': () => [{ lang: 'it' }] };
+      `);
+
+      await prerenderCommand().parseAsync([], { from: 'user' });
+
+      expect(existsSync(join(projectDir, 'dist', 'client', 'it', 'index.html'))).toBe(false);
+      expect(readManifest()).toEqual({ pages: { '/': { file: 'index.html' } }, hidden: ['it/about/index.html', 'it/404.html'] });
+
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.spyOn(process, 'exit').mockImplementation(() => {
+        throw new Error('process.exit called');
+      });
+      vi.stubGlobal('langOfPages', 'it/about');
+      await expect(prerenderCommand().parseAsync([], { from: 'user' })).rejects.toThrow('process.exit called');
+      vi.unstubAllGlobals();
+      expect(error).toHaveBeenCalledWith('✖  The route /it%2Fabout holds a segment that is an encoded slash, backslash or NUL: its page would be written into the folder of another route. Leave such values out of the paths to prerender.');
+    });
+
     it('writes a page answering 4xx with a warning, and stops at a page answering 5xx', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: ['/gone', '/broken'] } }));
       writeEntry('');
@@ -516,7 +539,7 @@ describe('prerenderCommand()', () => {
     it('lists the pages answering 2xx for the server, and hides from it the redirect pages, the pages answering 4xx and each 404.html', async () => {
       writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ ssr: { entry: 'src/entry-server', prerender: true } }));
       writeEntry(`
-        export const routes = [{ path: '' }, { path: 'old' }, { path: 'gone' }, { path: 'users/:id' }, { path: 'it', children: [{ path: '**' }] }, { path: '**' }];
+        export const routes = [{ path: '' }, { path: 'old' }, { path: 'gone' }, { path: 'users/:id' }, { path: 'it', load() {}, children: [{ path: '**' }] }, { path: '**' }];
         export const prerenderParams = { '/users/:id': () => [{ id: '1' }] };
       `);
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);

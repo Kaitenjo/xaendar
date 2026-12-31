@@ -196,12 +196,13 @@ type PrerenderSite = {
  * `sitemap.xml` and the redirects name them with it, and the files are written without it (`about/index.html`).
  *
  * With `"prerender": true`, the routes are the paths of the route table the entry exports as `routes`
- * (`findPrerenderPaths`), the `:name` segments filled by the functions it exports as `prerenderParams`, a pattern without
- * one left out with a warning; each route holding a `**` route of its own (the table itself for one at the first level)
- * renders a path below it that no route names into the `404.html` of its folder (`404.html` at the root of the build,
- * `en/404.html` for a `**` nested in `:lang`), when it answers 404: static hosts serve the closest one. A page redirecting (a `RenderedPage` with a 3xx status and a `location`) is written
- * as a page sending the browser there (`writeRedirectPage`); a page answering 4xx is written with a warning; a 5xx stops
- * the command.
+ * (`findPrerenderPaths`: a group, without a page of its own, gives only the ones of its nested routes), the `:name`
+ * segments filled by the functions it exports as `prerenderParams`, a pattern without one left out with a warning; each
+ * route holding a `**` route of its own (the table itself for one at the first level) renders a path below it that no
+ * route names into the `404.html` of its folder (`404.html` at the root of the build, `en/404.html` for a `**` nested in
+ * `:lang`), when it answers 404: static hosts serve the closest one. A page redirecting (a `RenderedPage` with a 3xx
+ * status and a `location`) is written as a page sending the browser there (`writeRedirectPage`); a page answering 4xx is
+ * written with a warning; a 5xx stops the command.
  *
  * With `redirects` in the `ssr` of `xaendar.json`, the redirects are written for the host instead, in `_redirects` (after
  * the rules the build holds already) or `redirects.json` (`writeRedirects`), and their pages are not; with `sitemap`,
@@ -371,7 +372,10 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
   const routes = listed.map(route => toSameOriginPath(route));
   // What the command writes besides the pages: no route is a folder named after one of them
   const manifests = [ssr.sitemap && 'sitemap.xml', ssr.redirects && REDIRECT_FILES[ssr.redirects]].filter(name => !!name).map(name => resolve(clientDir, name as string));
-  const siteFiles = sites.map(({ folder }) => findRouteFiles(folder, routes, manifests));
+  // The folder of a 404.html is checked as the ones of the pages, among which a group of routes has none
+  const pages = new Set(routes);
+  const folders = notFound.map(path => toSameOriginPath(path || '/')).filter(path => !pages.has(path));
+  const siteFiles = sites.map(({ folder }) => findRouteFiles(folder, [...routes, ...folders], manifests));
 
   const listedPages = new Array<string>();
   const redirects = new Array<PrerenderedRedirect>();
@@ -449,8 +453,8 @@ async function prerenderBuild(ssr: XaendarSsrConfig, i18n?: LocaleBuild | Runtim
     console.log(`✔  ${listedPages.length} page(s) → ${file}`);
   }
 
-  // Each folder holds the page of its route too, checked above (the same paths): inside of the build, never one of its
-  // files. Each prefix names a folder of its own: the table gives each once, and none holds a dot segment.
+  // Each folder was checked above with the ones of the pages: inside of the build, never one of its files. Each prefix
+  // names a folder of its own: the table gives each once, and none holds a dot segment.
   for (let i = 0; i < sites.length; i++) {
     const { folder, options } = sites[i];
     for (const pattern of notFound) {

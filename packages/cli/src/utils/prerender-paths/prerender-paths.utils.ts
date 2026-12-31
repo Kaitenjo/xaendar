@@ -27,13 +27,21 @@ export type PrerenderPaths = {
 /**
  * A route of the table, as `@xaendar/router` declares it: read structurally, since the CLI never imports the router.
  */
-type TableRoute = { readonly path?: unknown, readonly children?: unknown, readonly prerender?: unknown };
+type TableRoute = {
+  readonly path?: unknown,
+  readonly component?: unknown,
+  readonly load?: unknown,
+  readonly redirectTo?: unknown,
+  readonly children?: unknown,
+  readonly prerender?: unknown
+};
 
 /**
- * Gives the paths of the pages of a route table of `@xaendar/router` to prerender: the path of every route (a route with
- * nested routes matches alone too, a redirect gives the page redirecting), the ones holding `:name` segments filled with
- * each parameters `prerenderParams` gives for their pattern (encoded), never the ones holding `**` nor the routes
- * nested in them; and the paths of the routes holding a `**` route of their own, filled the same way.
+ * Gives the paths of the pages of a route table of `@xaendar/router` to prerender: the path of every route with a page (a
+ * route with nested routes matches alone too, a redirect gives the page redirecting, see {@link holdsPage}), the ones
+ * holding `:name` segments filled with each parameters `prerenderParams` gives for their pattern (encoded), never the
+ * ones holding `**` nor the routes nested in them; and the paths of the routes holding a `**` route of their own, filled
+ * the same way.
  *
  * @param routes - The route table.
  * @param params - The functions giving the parameters of the patterns.
@@ -47,7 +55,12 @@ export async function findPrerenderPaths(routes: readonly unknown[], params: Pre
   const patterns: string[][] = [];
   const notFoundPatterns: string[][] = [];
   collectPatterns(routes, [], patterns, notFoundPatterns);
-  // Each pattern is filled once: the paths holding a `**` route are the ones of their route, checked as pages
+  // Groups alone at the root: its page still replaces the index.html of the build, which would show nothing without it
+  if (routes.some(isAtRoot) && !declaresRootPage(routes)) {
+    patterns.unshift([]);
+  }
+
+  // Each pattern is filled once: a route holding a `**` route is often a page too
   const filled = new Map<string, Promise<string[]>>();
   const fillOnce = (segments: readonly string[]): Promise<string[]> => {
     const pattern = `/${segments.join('/')}`;
@@ -100,8 +113,8 @@ async function fillPattern(segments: readonly string[], params: PrerenderParams,
 }
 
 /**
- * Collects the segments of the path of each route of a table, from the root, in the order of the table, and the ones of
- * the routes holding a `**` route of their own (`path: '**'`), each once.
+ * Collects the segments of the path of each route of a table with a page, from the root, in the order of the table, and the
+ * ones of the routes holding a `**` route of their own (`path: '**'`), each once.
  *
  * @param routes - The routes.
  * @param prefix - The segments of the routes holding them.
@@ -125,11 +138,47 @@ function collectPatterns(routes: readonly unknown[], prefix: readonly string[], 
       continue;
     }
 
-    patterns.push(segments);
+    if (holdsPage(route as TableRoute)) {
+      patterns.push(segments);
+    }
+
     if (Array.isArray(children)) {
       collectPatterns(children, segments, patterns, notFound);
     }
   }
+}
+
+/**
+ * Tells whether the path of a route shows a page of its own. A group, which only holds nested routes (to share a prefix, a
+ * guard or what it provides), leaves the outlet empty there: the page of its path is the one of a nested route with the
+ * path `''`, if any.
+ *
+ * @param route - The route.
+ * @returns `false` for a group.
+ */
+function holdsPage({ component, load, redirectTo, children }: TableRoute): boolean {
+  return !Array.isArray(children) || !!(component ?? load ?? redirectTo);
+}
+
+/**
+ * Tells whether a route is at the root of the ones holding it, with the path `''`.
+ *
+ * @param route - The route.
+ * @returns `true` for a route without segments.
+ */
+function isAtRoot(route: unknown): route is TableRoute {
+  const path = (route as TableRoute | undefined)?.path;
+  return typeof path === 'string' && !path.split('/').some(Boolean);
+}
+
+/**
+ * Tells whether a route of a table, or one nested in its groups, is the page of the root, asking to be left out or not.
+ *
+ * @param routes - The routes.
+ * @returns `false` when only groups are at the root.
+ */
+function declaresRootPage(routes: readonly unknown[]): boolean {
+  return routes.some(route => isAtRoot(route) && (route.prerender === false || holdsPage(route) || declaresRootPage(route.children as readonly unknown[])));
 }
 
 /**

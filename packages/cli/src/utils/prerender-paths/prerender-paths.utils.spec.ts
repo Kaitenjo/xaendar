@@ -5,7 +5,7 @@ const ROUTES = [
   { path: '' },
   { path: 'about' },
   { path: 'old', redirectTo: '/about' },
-  { path: 'users/:id', children: [{ path: 'posts/:post' }, { path: 'settings' }] },
+  { path: 'users/:id', component: class {}, children: [{ path: 'posts/:post' }, { path: 'settings' }] },
   { path: 'admin', children: [{ path: '' }, { path: 'logs/' }, { path: '**' }] },
   { path: 'tags/:tag' },
   { path: 'files/**', children: [{ path: 'raw' }] },
@@ -31,6 +31,32 @@ describe('findPrerenderPaths()', () => {
     });
   });
 
+  it('gives no page to a group, a route holding nested routes alone, but the one of its nested route without path', async () => {
+    const load = async (): Promise<unknown> => class {};
+    const result = await findPrerenderPaths([
+      { path: 'admin', children: [{ path: 'users', load }, { path: '**' }] },
+      { path: 'account', children: [{ path: '', load }, { path: 'orders', load }] },
+      { path: 'docs', load, children: [{ path: 'start', load }] },
+      { path: ':lang', children: [{ path: '', children: [{ path: 'about', load }] }] },
+      { path: 'empty', children: [] }
+    ], { '/:lang/about': () => [{ lang: 'it' }] });
+
+    expect(result).toEqual({
+      paths: ['/admin/users', '/account', '/account/orders', '/docs', '/docs/start', '/it/about'],
+      skipped: [],
+      notFound: ['/admin']
+    });
+  });
+
+  it.each([
+    ['groups alone are there', [undefined, { path: 'help' }, { path: '', children: [{ path: '/', children: [{ path: 'about' }] }] }], ['/', '/help', '/about']],
+    ['its page follows a group', [{ path: '', children: [{ path: 'about' }] }, { path: '' }], ['/about', '/']],
+    ['its page asks to be left out', [{ path: '', prerender: false }, { path: '', children: [{ path: 'about' }] }], ['/about']],
+    ['its page, nested in a group, asks to be left out', [{ path: '', children: [{ path: '', prerender: false }, { path: 'about' }] }], ['/about']]
+  ])('gives the page of the root, in place of the template the build holds there, unless it asks to be left out: %s', async (_name, routes, paths) => {
+    expect((await findPrerenderPaths(routes, {})).paths).toEqual(paths);
+  });
+
   it('names the pattern whose parameters lack a segment', async () => {
     await expect(findPrerenderPaths([{ path: 'users/:id' }], { '/users/:id': () => [{ name: 'x' }] })).rejects.toThrow("prerenderParams['/users/:id'] gives parameters without id: give the string of each :name segment of the pattern");
   });
@@ -45,7 +71,7 @@ describe('the routes asking to be left out', () => {
       { path: 'shop', children: [{ path: 'cart', prerender: false }, { path: 'list' }] },
       { path: '**', prerender: false }
     ];
-    expect(await findPrerenderPaths(routes, {})).toEqual({ paths: ['/', '/shop', '/shop/list'], skipped: [], notFound: [] });
+    expect(await findPrerenderPaths(routes, {})).toEqual({ paths: ['/', '/shop/list'], skipped: [], notFound: [] });
   });
 });
 
