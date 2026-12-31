@@ -1,4 +1,5 @@
 import { describeUnsafeElementAttribute, SECURITY } from '@xaendar/internals';
+import { membersOf } from '@xaendar/internals/dom';
 import { INTERNAL_HOST_ATTRIBUTES } from '../../costants';
 import type { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
 import { createAttributeState, getAttributeState, isAttributeWritten, removeAttributeOpinion, setAttributeOpinion } from '../attribute-state/attribute-state.util';
@@ -32,9 +33,9 @@ export function registerHostAttributes(run: HostAttributeRun): void {
   prepareWaitingElement(element);
   for (let i = 0; i < bindings.length; i++) {
     const { name } = bindings[i];
-    const unsafe = SECURITY.rejectUnsafeBindings ? describeUnsafeElementAttribute(element.localName, name, element) : undefined;
+    const unsafe = SECURITY.rejectUnsafeBindings ? describeUnsafeElementAttribute(membersOf(element).localName, name, element) : undefined;
     if (unsafe) {
-      throw new Error(`@HostAttribute('${name}') on <${element.localName}> ${unsafe}, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`);
+      throw new Error(`@HostAttribute('${name}') on <${membersOf(element).localName}> ${unsafe}, or set "security": { "rejectUnsafeBindings": false } in xaendar.json to allow it.`);
     }
 
     // The state takes the sources registered before this one, which registers in it once it runs
@@ -82,7 +83,7 @@ export function removeHostAttributes(run: HostAttributeRun): void {
       removeAttributeOpinion(element, state, run);
     } else {
       const text = _attributeValue(name, runValue(run.values, bindings.length, i));
-      if (text !== null && element.getAttribute(name) === text) {
+      if (text !== null && membersOf(element).getAttribute(name) === text) {
         writeAttributeText(element, name, null);
       }
     }

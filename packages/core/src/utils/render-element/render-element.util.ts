@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { _createEffect as createEffect, _queueUpdate as queueUpdate, untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, COMPONENT, CONTENT, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_ORDER, HEADER, MAX_BLOCK_RENDERS, POSITION, SET_DIRECTIVE_ELEMENT } from '../../costants';
@@ -520,7 +521,7 @@ function bindEvents(element: Element, context: _Context, events: readonly Render
   for (let i = 0; i < events.length; i++) {
     const event = events[i];
     const listener = new TemplateListener(element, event, context);
-    element.addEventListener(event.name, listener);
+    membersOf(element).addEventListener(event.name, listener);
     addCleanup(context, listener);
   }
 }
@@ -1218,7 +1219,7 @@ export function _resetProperty(_context: _Context, target: Element | BindingHost
 
   const element = target as Element;
   delete (element as unknown as Record<string, unknown>)[name];
-  element.removeAttribute(name);
+  membersOf(element).removeAttribute(name);
 }
 
 /**

@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { reportError } from '../report-error/report-error.util';
 
@@ -142,9 +143,9 @@ function throughShadowRoots(callback: MutationCallback, giveRoot: (host: Element
     }
 
     const tell = (nodes: NodeList, inserted: boolean) => nodes.forEach(node => {
-      const elements = node instanceof Element ? [node, ...node.querySelectorAll('*')] : [];
+      const elements = node instanceof Element ? [node, ...membersOf(node).querySelectorAll('*')] : [];
       elements.forEach(element => {
-        const { shadowRoot } = element;
+        const { shadowRoot } = membersOf(element);
         if (shadowRoot) {
           inserted && giveRoot(element, shadowRoot);
           run([createRecord([...shadowRoot.childNodes], inserted)], observer);

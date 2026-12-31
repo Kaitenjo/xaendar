@@ -1,4 +1,5 @@
 import { cleanUrl, holdsUnsafeUrl, holdsUrls, isResourceUrlAttribute, isUnsafeUrl, isUntrustedResourceUrl, readUrlScheme, SECURITY, type UrlCheck } from '@xaendar/internals';
+import { membersOf } from '@xaendar/internals/dom';
 import { TrustedUrl } from '../../models/trusted-url/trusted-url';
 import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
@@ -85,12 +86,13 @@ export function _checkUrl(name: string, value: unknown, resource?: boolean): unk
  */
 export function checkHostUrl(element: Element, name: string, value: unknown): unknown {
   const lowerCase = name.toLowerCase();
+  const { localName } = membersOf(element);
   // The only element whose tag makes an attribute show its URL (see `showsUrl`)
-  if (element.localName === 'image' && holdsUrls(lowerCase)) {
+  if (localName === 'image' && holdsUrls(lowerCase)) {
     return _checkMediaUrl(name, value);
   }
 
-  const resource = isResourceUrlAttribute(element.localName, lowerCase);
+  const resource = isResourceUrlAttribute(localName, lowerCase);
   return resource || holdsUrls(lowerCase) ? _checkUrl(name, value, resource) : value;
 }
 

@@ -321,11 +321,13 @@ describe('armTriggers', () => {
     vi.mocked(window.getComputedStyle).mockRestore();
   });
 
-  it('observes the children of a form generating no box, whatever a field named children, which the browser gives in place of them', () => {
+  it('observes the children of a form generating no box, whatever its fields named like the members leading to them, which the browser gives in place of those', () => {
     const form = document.body.appendChild(document.createElement('form'));
     const field = form.appendChild(document.createElement('input'));
-    // happy-dom keeps the children of the form
-    Object.defineProperty(form, 'children', { value: field });
+    // happy-dom keeps the members of the form
+    for (const name of ['children', 'firstElementChild', 'nextElementSibling', 'shadowRoot']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
     form.style.display = 'contents';
 
     arm(['visible'], [form], vi.fn());
@@ -501,6 +503,19 @@ describe('whenUsed', () => {
     expect(fire).toHaveBeenCalledOnce();
   });
 
+  it('fires at a key on a form whatever the names of its fields', () => {
+    const form = document.createElement('form');
+    for (const name of ['matches', 'addEventListener', 'isContentEditable']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+    const { fire } = use(form);
+
+    press(form, 'Enter', 'keydown');
+    vi.runAllTimers();
+
+    expect(fire).toHaveBeenCalledOnce();
+  });
+
   it('fires also when the listener of an element stops the event', () => {
     const element = document.createElement('div');
     const button = element.appendChild(document.createElement('button'));
@@ -651,11 +666,13 @@ describe('recordEvents', () => {
     expect(onChange).toHaveBeenCalledOnce();
   });
 
-  it('records the events of the components in a form with a field named children, which the browser gives in place of its children', () => {
+  it('records the events of the components in a form with fields named like the members leading to them, which the browser gives in place of those', () => {
     const form = document.body.appendChild(document.createElement('form'));
     const select = form.appendChild(document.createElement('x-select')).attachShadow({ mode: 'open' }).appendChild(document.createElement('select'));
-    // happy-dom keeps the children of the form
-    Object.defineProperty(form, 'children', { value: document.createElement('input') });
+    // happy-dom keeps the members of the form
+    for (const name of ['children', 'firstElementChild', 'nextElementSibling', 'shadowRoot']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
 
     const recorded = recordEvents([form], vi.fn());
     select.dispatchEvent(new Event('change', { bubbles: true }));
@@ -722,7 +739,7 @@ describe('replayEvents', () => {
   it('keeps the submit of a form whose field has the name of a method', () => {
     const form = document.body.appendChild(document.createElement('form'));
     form.setAttribute('data-xd-submit', '');
-    Object.defineProperty(form, 'hasAttribute', { value: document.createElement('input') });
+    Object.defineProperty(form, 'hasAttribute', { configurable: true, value: document.createElement('input') });
     const recorded = recordEvents([form], () => undefined);
     const submit = new Event('submit', { bubbles: true, cancelable: true });
     form.dispatchEvent(submit);

@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { _DISCARD_KEY } from '../../costants';
 import type { CustomElement } from '../../models/custom-element/custom-element';
 
@@ -13,9 +14,10 @@ import type { CustomElement } from '../../models/custom-element/custom-element';
  */
 export function discard(element: Element): void {
   (element as Partial<CustomElement>)[_DISCARD_KEY]?.();
-  if (!element.isConnected) {
-    discardInside(element);
-    discardInside(element.shadowRoot);
+  const members = membersOf(element);
+  if (!members.isConnected) {
+    discardInside(members);
+    discardInside(members.shadowRoot);
   }
 }
 
@@ -27,6 +29,6 @@ export function discard(element: Element): void {
 function discardInside(root: ParentNode | null): void {
   root?.querySelectorAll('*').forEach(element => {
     (element as Partial<CustomElement>)[_DISCARD_KEY]?.();
-    discardInside(element.shadowRoot);
+    discardInside(membersOf(element).shadowRoot);
   });
 }

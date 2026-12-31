@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { CLEANUP, LAYOUT, LEAVE_HANDLER, PARENT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { LeaveHandler } from '../../types/leave-handler.type';
@@ -107,8 +108,7 @@ function startLeaving(node: Element, removed: Element, parentNode: Node, holder:
     return false;
   }
 
-  const previous = removed.previousSibling;
-  const next = removed.nextSibling;
+  const { previousSibling: previous, nextSibling: next } = membersOf(removed);
   let result: unknown;
   try {
     result = handler(node);
@@ -120,7 +120,7 @@ function startLeaving(node: Element, removed: Element, parentNode: Node, holder:
   const promise = typeof (result as Partial<Promise<void>> | null | undefined)?.then === 'function' ? result as Promise<void> : undefined;
   let leavingNode: Element = node;
   let leavingRemoved = removed;
-  if (removed.parentNode !== parentNode) {
+  if (membersOf(removed).parentNode !== parentNode) {
     // Wrapped where it is, as to animate its collapse, the node leaves through the wrapper in its place
     const wrapper = wrapperOf(removed, parentNode, previous, next);
     if (wrapper === null) {
@@ -164,8 +164,9 @@ function startLeaving(node: Element, removed: Element, parentNode: Node, holder:
  * @returns The wrapper, `null` when the node was moved elsewhere.
  */
 function wrapperOf(removed: Element, parentNode: Node, previous: ChildNode | null, next: ChildNode | null): Element | null {
-  const placed = previous === null ? parentNode.firstChild : previous.nextSibling;
-  return placed !== null && placed !== next && placed.parentNode === parentNode && placed.nextSibling === next && placed.contains(removed) ? placed as Element : null;
+  const placed = previous === null ? membersOf(parentNode).firstChild : membersOf(previous).nextSibling;
+  const members = membersOf(placed);
+  return members !== null && placed !== next && members.parentNode === parentNode && members.nextSibling === next && members.contains(removed) ? placed as Element : null;
 }
 
 /**
@@ -187,7 +188,7 @@ function finishLeaving(leaving: LeavingNode, held: boolean): void {
     removeCleanup(holder, leaving);
   }
 
-  if (removed.parentNode === parentNode) {
+  if (membersOf(removed).parentNode === parentNode) {
     // The rows beside it take its place: not when all of them go with the scope holding them
     if (!held) {
       _rowsObserver(parentNode)?.rowsChange(true);
@@ -232,8 +233,9 @@ function finishLeavingNow(this: LeavingNode): void {
  */
 function wakeQueries(parentNode: Node, node: Node): void {
   wakeMarker ??= document.createComment('');
-  parentNode.insertBefore(wakeMarker, node);
-  parentNode.removeChild(wakeMarker);
+  const parent = membersOf(parentNode);
+  parent.insertBefore(wakeMarker, node);
+  parent.removeChild(wakeMarker);
 }
 
 /**
@@ -244,7 +246,7 @@ function wakeQueries(parentNode: Node, node: Node): void {
  */
 function insideLeaving(element: Element): boolean {
   for (const node of leavingNodes) {
-    if (node.contains(element)) {
+    if (membersOf(node).contains(element)) {
       return true;
     }
   }

@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { NodeBlock } from '../../types/node-block.type';
 import type { NodeStrategy } from '../../types/node-strategy.type';
 import { createAnchor, mountNode } from '../context/context.util';
@@ -20,7 +21,7 @@ const LAST_BLOCK: NodeBlock = /* @__PURE__ */ Object.freeze({ anchor: null, mark
 export const CREATE_NODES: NodeStrategy = {
   element: (context, _parentNode, tagName, namespace, is, scope) => createNamespacedElement(tagName, namespace, is, _elementScope(context, tagName, scope)?.registry),
   mount: (element, parentNode, referenceNode) => {
-    parentNode.insertBefore(element, referenceNode);
+    membersOf(parentNode).insertBefore(element, referenceNode);
   },
   children: () => CREATE_NODES,
   text: (context, parentNode, referenceNode, value, _separated, slot) => {

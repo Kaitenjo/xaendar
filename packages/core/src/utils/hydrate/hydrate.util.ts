@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _SSR_MARKERS, COMPONENT, HEADER } from '../../costants';
@@ -416,7 +417,7 @@ function adopt(run: HydrateRun): void {
     const claim = new ClaimNodes(hostOf(parentNode), true);
     claim.startAt(parentNode, serverNodes[0] ?? nodeBlock.anchor);
     // Without anchor, last of its parent: what follows the nodes of the server was appended by other code since
-    const end = nodeBlock.anchor ?? serverNodes.at(-1)?.nextSibling ?? null;
+    const end = nodeBlock.anchor ?? membersOf(serverNodes.at(-1))?.nextSibling ?? null;
     const content = show(run, claim);
     claim.close(parentNode, nodeBlock, end);
     // The hydration of the content is over: it gets its nodes as the component holding it does
@@ -519,7 +520,7 @@ function elementsOf(nodes: readonly Node[]): Element[] {
   const elements = new Array<Element>();
   if (nodes.length) {
     for (let i = 0; i < nodes.length; i++) {
-      if (nodes[i].nodeType === Node.ELEMENT_NODE) {
+      if (membersOf(nodes[i]).nodeType === Node.ELEMENT_NODE) {
         elements.push(nodes[i] as Element);
       }
     }

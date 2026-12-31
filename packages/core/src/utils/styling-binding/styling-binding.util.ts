@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { COMPONENT } from '../../costants';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { _bindSite } from '../../signals/binding/binding';
@@ -417,7 +418,7 @@ function applyStyling(element: Element, styling: _RenderStyling, previous: unkno
   const attribute = styling.name;
   if (previous !== undefined) {
     applyDirectStyling(element, attribute, previousKeys, previousString, keys, string);
-  } else if (element.hasAttribute(attribute)) {
+  } else if (membersOf(element).hasAttribute(attribute)) {
     // An element adopted from the HTML of the server: only what it does not hold is written
     applyDirectStyling(element, attribute, null, null, keys, string);
   } else if (styling.text !== undefined && !keys) {

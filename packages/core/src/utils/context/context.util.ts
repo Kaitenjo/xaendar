@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { _Effect as Effect } from '@xaendar/reactivity';
 import { _runBinding } from '@xaendar/reactivity';
 import { CLEANUP, COMPONENT, CONTAINER_SLOTS, CONTENT, HEADER, KEYS, LAYOUT, PARENT, PARENT_NODE } from '../../costants';
@@ -572,7 +573,7 @@ export function clearInline(scope: _Context, branch: InlineBranch, detach: boole
     const leaves = leave && leaving !== null && leaving.holds(scope);
     for (let i = nodes.length - 1; i >= 0; i--) {
       const node = scope[base + nodes[i]] as Element | null | undefined;
-      const current = node?.parentNode;
+      const current = membersOf(node)?.parentNode;
       if (current && (parentNode === null || current === parentNode) && !(leaves && leaving!.start(node!, node!, current, scope))) {
         _removeNode(current, node!);
       }
@@ -902,9 +903,9 @@ export function clear(scope: _Context, detach = true, holder: _Context | null = 
     for (let i = nodesEnd(scope) - 1; i >= scope[LAYOUT].nodes; i--) {
       const node = scope[i] as Element | null | undefined;
       // The node where it was inserted, or the one standing for it where a directive placed it
-      const removed = node?.parentNode === parentNode ? node : node && takePlacedNode?.(node);
-      if (removed && !(leaves && leaving!.start(node!, removed, removed.parentNode!, holder!))) {
-        _removeNode(removed.parentNode!, removed);
+      const removed = membersOf(node)?.parentNode === parentNode ? node : node && takePlacedNode?.(node);
+      if (removed && !(leaves && leaving!.start(node!, removed, membersOf(removed).parentNode!, holder!))) {
+        _removeNode(membersOf(removed).parentNode!, removed);
       }
     }
   }
@@ -1098,7 +1099,7 @@ function visitReporting(item: { suspend?(): void; resume?(): void }, suspending:
  */
 export function mountNode(node: Node, parentNode: Node, scope: _Context, referenceNode: Node | null = null, slot?: number): void {
   trackNode(node, parentNode, scope, slot);
-  parentNode.insertBefore(node, referenceNode);
+  membersOf(parentNode).insertBefore(node, referenceNode);
 }
 
 /**
@@ -1143,7 +1144,7 @@ export function isLeaving(node: Node): boolean {
 export function nextStaying(node: Node | null): Node | null {
   let current = node;
   while (current !== null && isLeaving(current)) {
-    current = current.nextSibling;
+    current = membersOf(current).nextSibling;
   }
 
   return current;
@@ -1529,7 +1530,7 @@ function suspendHeld(scope: _Context): void {
   const instances = held.instances.slice();
   for (let i = 0; i < instances.length; i++) {
     // Out of the document, the component rendering it is being destroyed, and the instance with it
-    if (instances[i][PARENT_NODE]?.isConnected !== false) {
+    if (membersOf(instances[i][PARENT_NODE])?.isConnected !== false) {
       suspendScope(instances[i]);
     }
   }

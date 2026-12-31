@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { MATHML_NS, SVG_NS, XLINK_NS, XML_NS } from '../../costants';
 import { isBeingAdopted } from '../hydrating-components/hydrating-components.util';
 import { HYDRATION } from '../hydration-flag/hydration-flag.util';
@@ -68,12 +69,13 @@ export function writeAttribute(element: Element, name: string, value: unknown): 
  * @param text - The text, `null` to remove the attribute.
  */
 export function writeAttributeText(element: Element, name: string, text: string | null): void {
-  if (element.getAttribute(name) === text || (HYDRATION && name === 'open' && (element.localName === 'details' || element.localName === 'dialog') && isBeingAdopted(element))) {
+  const members = membersOf(element);
+  if (members.getAttribute(name) === text || (HYDRATION && name === 'open' && (members.localName === 'details' || members.localName === 'dialog') && isBeingAdopted(element))) {
     return;
   }
 
-  text === null ? element.removeAttribute(name) : setAttributeText(element, name, text);
-  if (name === 'muted' && (element.localName === 'video' || element.localName === 'audio')) {
+  text === null ? members.removeAttribute(name) : setAttributeText(members, name, text);
+  if (name === 'muted' && (members.localName === 'video' || members.localName === 'audio')) {
     (element as HTMLMediaElement).muted = text !== null;
   }
 }
@@ -85,7 +87,7 @@ export function writeAttributeText(element: Element, name: string, text: string 
  * the element already holds, which keeps its namespace, are set with `setAttribute`. `getAttribute` and `removeAttribute`
  * find them by their qualified name.
  *
- * @param element - The element.
+ * @param element - The element, or the view of its members (see `membersOf`).
  * @param name - The name of the attribute, as the template writes it.
  * @param text - The text.
  */

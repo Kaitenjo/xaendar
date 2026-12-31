@@ -1,5 +1,5 @@
 import { stylePriority, styleValue } from '@xaendar/internals';
-import { inlineStyleOf } from '@xaendar/internals/dom';
+import { inlineStyleOf, membersOf } from '@xaendar/internals/dom';
 import type { HostStylingRun } from '../../models/host-styling-run/host-styling-run';
 import type { ElementSources } from '../../types/element-sources.type';
 import type { _RenderStyling } from '../../types/styling/render-styling.type';
@@ -361,7 +361,7 @@ export function writeStylingAttribute(element: Element, attribute: StylingAttrib
  * @param text - The text.
  */
 export function writeStylingText(element: Element, attribute: StylingAttribute, text: string): void {
-  attribute === 'style' ? inlineStyleOf(element).cssText = text : element.setAttribute(attribute, text);
+  attribute === 'style' ? inlineStyleOf(element).cssText = text : membersOf(element).setAttribute(attribute, text);
 }
 
 /**
@@ -713,7 +713,7 @@ function isPresent(value: string | boolean | undefined): boolean {
  */
 function writeKey(element: Element, attribute: StylingAttribute, key: string, value: string | boolean | undefined, written: boolean): void {
   if (attribute === 'class') {
-    const { classList } = element;
+    const { classList } = membersOf(element);
     if (value === true) {
       classList.contains(key) || classList.add(key);
     } else if ((value === false || written) && classList.contains(key)) {
@@ -754,7 +754,7 @@ function writeKey(element: Element, attribute: StylingAttribute, key: string, va
  * @param remove - Whether the part is removed, when it is not added.
  */
 function writeToken(element: Element, key: string, add: boolean, remove: boolean): void {
-  const text = element.getAttribute('part');
+  const text = membersOf(element).getAttribute('part');
   const tokens = text ? text.split(TOKEN_SEPARATOR).filter(Boolean) : [];
   const index = tokens.indexOf(key);
   if (add && index < 0) {
@@ -765,7 +765,7 @@ function writeToken(element: Element, key: string, add: boolean, remove: boolean
     return;
   }
 
-  element.setAttribute('part', tokens.join(' '));
+  membersOf(element).setAttribute('part', tokens.join(' '));
 }
 
 /**

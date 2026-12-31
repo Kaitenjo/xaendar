@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { EventHost } from '../../types/event/event-host.type';
 import type { HostListenerBinding } from '../../types/host/host-listener-binding.type';
 
@@ -72,6 +73,6 @@ export class HostListenerRun {
    * Removes the listener from the element, when the context of its owner is cleared.
    */
   public dispose(): void {
-    this._element.removeEventListener(this._binding.name, this, this._binding.options);
+    membersOf(this._element).removeEventListener(this._binding.name, this, this._binding.options);
   }
 }

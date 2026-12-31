@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { _EXTERNAL_REMOVALS_KEY } from '../../costants';
 import { discard } from '../discard/discard.util';
 
@@ -42,12 +43,12 @@ type RemovalsHost = { [_EXTERNAL_REMOVALS_KEY]?: number };
 export function _removeNode(parentNode: Node, node: Node): void {
   removals++;
   try {
-    parentNode.removeChild(node);
+    membersOf(parentNode).removeChild(node);
   } finally {
     removals--;
   }
 
-  if (suspensions && node instanceof Element && !parentNode.isConnected) {
+  if (suspensions && node instanceof Element && !membersOf(parentNode).isConnected) {
     discard(node);
   }
 }
@@ -68,7 +69,7 @@ export function noteSuspension(): void {
 export function _removeChildren(parentNode: Element | ShadowRoot): void {
   removals++;
   try {
-    parentNode.replaceChildren();
+    membersOf(parentNode).replaceChildren();
   } finally {
     removals--;
   }
@@ -89,15 +90,17 @@ export function _removeChildren(parentNode: Element | ShadowRoot): void {
  * @param reference - The node to move it before, `null` to move it to the end.
  */
 export function _moveNode(parentNode: Node & ParentNode, node: Node, reference: Node | null): void {
-  if (!node.isConnected || !parentNode.isConnected || node.ownerDocument !== parentNode.ownerDocument) {
-    parentNode.insertBefore(node, reference);
+  const parent = membersOf(parentNode);
+  const members = membersOf(node);
+  if (!members.isConnected || !parent.isConnected || members.ownerDocument !== parent.ownerDocument) {
+    parent.insertBefore(node, reference);
     return;
   }
 
   const outer = moving;
   moving = true;
   try {
-    typeof parentNode.moveBefore === 'function' ? parentNode.moveBefore(node, reference) : parentNode.insertBefore(node, reference);
+    typeof parent.moveBefore === 'function' ? parent.moveBefore(node, reference) : parent.insertBefore(node, reference);
   } finally {
     moving = outer;
   }

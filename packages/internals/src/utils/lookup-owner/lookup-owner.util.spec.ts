@@ -40,7 +40,7 @@ describe('looksUpThrough', () => {
     const element = append(document.body);
     const form = append(element, 'form');
     const input = append(form, 'input');
-    Object.defineProperty(form, 'parentNode', { value: input });
+    Object.defineProperty(form, 'parentNode', { configurable: true, value: input });
     expect(looksUpThrough(input, element)).toBe(true);
   });
 });

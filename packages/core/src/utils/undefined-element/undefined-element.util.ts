@@ -1,3 +1,5 @@
+import { membersOf } from '@xaendar/internals/dom';
+
 /**
  * Tells whether an element is a custom element whose class is not defined yet in its registry: an autonomous one
  * (`<x-card>`), or a customized built-in one (`<button is="x-copy">`), whose tag is the native one and whose name is in
@@ -8,6 +10,7 @@
  * @returns `true` for a custom element not defined yet.
  */
 export function isUndefinedCustomElement(element: Element): boolean {
-  const name = element.localName.includes('-') ? element.localName : element.getAttribute('is');
-  return name !== null && !(element.customElementRegistry ?? customElements).get(name);
+  const members = membersOf(element);
+  const name = members.localName.includes('-') ? members.localName : members.getAttribute('is');
+  return name !== null && !(members.customElementRegistry ?? customElements).get(name);
 }

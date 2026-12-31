@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { COMPONENT } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import type { RenderElementEvent } from '../../types/render-element-event.type';
@@ -40,6 +41,6 @@ export class TemplateListener {
    * Removes the listener from the element, when its context is cleared.
    */
   public dispose(): void {
-    this._element.removeEventListener(this._event.name, this);
+    membersOf(this._element).removeEventListener(this._event.name, this);
   }
 }

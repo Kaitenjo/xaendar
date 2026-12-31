@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { installPlacedNodes } from '../context/context.util';
 import { discard } from '../discard/discard.util';
 
@@ -51,11 +52,11 @@ function takePlacedNode(node: Element): Element | null {
   }
 
   placedNodes.delete(node);
-  if (placed.isConnected) {
+  if (membersOf(placed).isConnected) {
     return placed;
   }
 
-  placed.remove();
+  membersOf(placed).remove();
   discard(placed);
   return null;
 }

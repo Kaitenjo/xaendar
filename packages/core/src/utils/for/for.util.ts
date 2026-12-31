@@ -1,4 +1,4 @@
-import { readActiveElement } from '@xaendar/internals/dom';
+import { membersOf, readActiveElement } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, COMPONENT, CONTENT, HEADER, KEYS, LAYOUT, MAX_BLOCK_RENDERS, PARENT_NODE, POSITION } from '../../costants';
 import { _bindSite } from '../../signals/binding/binding';
@@ -344,14 +344,14 @@ function updateItems(parentContext: _Context, config: ForConfig, container: numb
 
       first = firstNode;
       // The rows leaving (see `onLeave`) are no longer part of the @for: a row followed by them is in place
-      if (lastNode && nextStaying(lastNode.nextSibling) !== nextReference && !staying?.[i]) {
+      if (lastNode && nextStaying(membersOf(lastNode).nextSibling) !== nextReference && !staying?.[i]) {
         moveItem(parentNode, first!, lastNode, nextReference);
       }
 
       row = existing;
     } else {
       // The nodes the row inserts go between the ones before the reference and the reference
-      const before = nextReference ? nextReference.previousSibling : parentNode.lastChild;
+      const before = nextReference ? membersOf(nextReference).previousSibling : membersOf(parentNode).lastChild;
       const outer = DEV_MODE ? _creatingRow(parentNode) : null;
       try {
         row = renderRow(config, parentNode, parentContext, items, i, nextReference, getNodeStrategy(parentContext));
@@ -545,7 +545,7 @@ function replaceContent(parentContext: _Context, config: ForConfig, container: n
   parentContext[container + CONTENT] = NO_ROWS;
   parentContext[container + KEYS] = NO_KEYS;
   // The content is inserted before the anchor, after what is there now: the rows still leaving, if any
-  const before = anchor ? anchor.previousSibling : parentNode.lastChild;
+  const before = anchor ? anchor.previousSibling : membersOf(parentNode).lastChild;
   try {
     renderContent(parentContext, config, container, parentNode, items, newKeys, anchor, getNodeStrategy(parentContext));
   } catch (error) {
@@ -563,9 +563,20 @@ function replaceContent(parentContext: _Context, config: ForConfig, container: n
  * @param reference - The node after them, `null` for the end of their parent.
  */
 function removeBetween(parentNode: HTMLElement, before: ChildNode | null, reference: Node | null): void {
-  for (let node = before ? before.nextSibling : parentNode.firstChild; node && node !== reference; node = before ? before.nextSibling : parentNode.firstChild) {
+  for (let node = nodeAfter(parentNode, before); node && node !== reference; node = nodeAfter(parentNode, before)) {
     _removeNode(parentNode, node);
   }
+}
+
+/**
+ * Gives the node following another one among the children of a node.
+ *
+ * @param parentNode - The node.
+ * @param before - The other one, `null` for the first child.
+ * @returns The node, `null` when there is none.
+ */
+function nodeAfter(parentNode: HTMLElement, before: ChildNode | null): ChildNode | null {
+  return before ? membersOf(before).nextSibling : membersOf(parentNode).firstChild;
 }
 
 /**
@@ -578,13 +589,14 @@ function removeBetween(parentNode: HTMLElement, before: ChildNode | null, refere
  * @returns The index of the item, -1 when no row holds the focus, or the browser has `moveBefore`, which keeps it.
  */
 function focusedRow(parentNode: HTMLElement, sources: Int32Array, oldRows: readonly _Context[]): number {
-  const focused = typeof parentNode.moveBefore === 'function' ? null : readActiveElement(parentNode.getRootNode());
-  if (focused && parentNode.contains(focused)) {
+  const parent = membersOf(parentNode);
+  const focused = typeof parent.moveBefore === 'function' ? null : readActiveElement(parent.getRootNode());
+  if (focused && parent.contains(focused)) {
     for (let i = 0; i < sources.length; i++) {
       if (sources[i] !== -1) {
         findItemBounds(parentNode, oldRows[sources[i]]);
-        for (let node = firstNode; node; node = node === lastNode ? null : node.nextSibling) {
-          if (node.contains(focused)) {
+        for (let node = firstNode; node; node = node === lastNode ? null : membersOf(node).nextSibling) {
+          if (membersOf(node).contains(focused)) {
             return i;
           }
         }
@@ -679,7 +691,7 @@ function collectBounds(context: _Context, parentNode: Node): void {
   for (let i = context[LAYOUT].nodes; i < nodesEnd(context); i++) {
     const node = context[i] as Node | null | undefined;
     // A node code took out of a block of the item stays out, as it does without the @for
-    if (node?.parentNode === parentNode) {
+    if (node && membersOf(node).parentNode === parentNode) {
       widenBounds(node);
     }
   }
@@ -700,7 +712,7 @@ function collectInlineBounds(context: _Context, branch: InlineBranch, parentNode
   const { base, nodes } = branch;
   for (let i = 0; i < nodes.length; i++) {
     const node = context[base + nodes[i]] as Node | null | undefined;
-    if (node?.parentNode === parentNode) {
+    if (node && membersOf(node).parentNode === parentNode) {
       widenBounds(node);
     }
   }
@@ -714,9 +726,9 @@ function collectInlineBounds(context: _Context, branch: InlineBranch, parentNode
 function widenBounds(node: Node): void {
   if (!firstNode) {
     firstNode = lastNode = node;
-  } else if (node.compareDocumentPosition(firstNode) & Node.DOCUMENT_POSITION_FOLLOWING) {
+  } else if (membersOf(node).compareDocumentPosition(firstNode) & Node.DOCUMENT_POSITION_FOLLOWING) {
     firstNode = node;
-  } else if (node.compareDocumentPosition(lastNode!) & Node.DOCUMENT_POSITION_PRECEDING) {
+  } else if (membersOf(node).compareDocumentPosition(lastNode!) & Node.DOCUMENT_POSITION_PRECEDING) {
     lastNode = node;
   }
 }
@@ -740,12 +752,13 @@ function putBack(parentNode: Element, row: _Context, reference: Node | null): bo
   for (let i = row[LAYOUT].nodes; i < nodesEnd(row); i++) {
     const node = row[i] as Node | null | undefined;
     if (node) {
-      if (node.parentNode !== parentNode) {
+      const members = membersOf(node);
+      if (members.parentNode !== parentNode) {
         _moveNode(parentNode, node, reference);
         found = true;
       }
 
-      reference = node.nextSibling;
+      reference = members.nextSibling;
     }
   }
 
@@ -769,11 +782,11 @@ function putBack(parentNode: Element, row: _Context, reference: Node | null): bo
  */
 function moveItem(parentNode: Element, first: Node, last: Node, reference: Node | null): void {
   let node = last;
-  let previous = node.previousSibling;
+  let previous = membersOf(node).previousSibling;
   _moveNode(parentNode, node, reference);
   while (node !== first) {
     const moved: Node = previous!;
-    previous = moved.previousSibling;
+    previous = membersOf(moved).previousSibling;
     if (!isLeaving(moved)) {
       _moveNode(parentNode, moved, node);
       node = moved;

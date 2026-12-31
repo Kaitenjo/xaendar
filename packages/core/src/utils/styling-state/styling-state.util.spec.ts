@@ -519,7 +519,7 @@ describe('writeStylingAttribute', () => {
   it('writes and changes the style of a form with a field named style, which the browser gives in place of it', () => {
     const form = document.createElement('form');
     // happy-dom keeps the style of the form
-    Object.defineProperty(form, 'style', { value: document.createElement('select') });
+    Object.defineProperty(form, 'style', { configurable: true, value: document.createElement('select') });
 
     writeStylingAttribute(form, 'style', ['gap', '4px'], ['color', 'red']);
     expect(form.getAttribute('style')).toBe('color: red; gap: 4px;');

@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { SignalOptions } from '@xaendar/signals';
 import type { Constructor } from '@xaendar/types';
 import { DIRECTIVE_CONNECT, IS_RENDERED, QUERIES } from '../../costants';
@@ -5,8 +6,8 @@ import type { CustomDirective } from '../../models/custom-directive/custom-direc
 import type { CustomElement } from '../../models/custom-element/custom-element';
 import { _getAppliedDirectives } from '../../utils/applied-directives/applied-directives.util';
 import { goesWithLeaving, withoutLeaving } from '../../utils/context/context.util';
-import { _matchScoped } from '../../utils/element-scope/element-scope.util';
 import { _getElementRef, _queryElementRef } from '../../utils/element-refs/element-refs.util';
+import { _matchScoped } from '../../utils/element-scope/element-scope.util';
 import { getExtendedTagName, getSelector } from '../../utils/get-selector/get-selector.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import type { ElementQuery } from '../types/element-query.type';
@@ -415,7 +416,7 @@ function updateRootQueries(records: MutationRecord[]): void {
       // No host for a node removed from its shadow root meanwhile, whose removal is a change of its own. A host without
       // queries for a node moved meanwhile into another shadow root (`@@portal` moves an element before its children
       // render, and the browser still tells their changes to the observer of the root it left)
-      const { host } = target.getRootNode() as ShadowRoot;
+      const { host } = membersOf(target).getRootNode() as ShadowRoot;
       if (host && (host as CustomElement)[QUERIES]) {
         changed.add(host);
       }
@@ -451,7 +452,7 @@ function updateDescendantsQueries(records: MutationRecord[]): void {
     const { target } = records[i];
     if (target !== last) {
       last = target;
-      for (let node: Node | null = target; node; node = node.parentNode) {
+      for (let node: Node | null = target; node; node = membersOf(node).parentNode) {
         if ((node as CustomElement)[QUERIES]) {
           changed.add(node as Element);
         }
@@ -555,7 +556,7 @@ function findFirstInRoot(element: CustomElement, selector: string): Element | nu
  * @returns The children.
  */
 function findChildren(element: CustomElement, selector: string): Element[] {
-  return Array.from(element.children).filter(child => child.matches(selector));
+  return Array.from(element.children).filter(child => membersOf(child).matches(selector));
 }
 
 /**

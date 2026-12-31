@@ -65,7 +65,11 @@ export function createSwap(kind: string, eventName: string, styleAttribute: stri
     if (marker?.isConnected && marker.data === data) {
       const removed = new Array<ChildNode>();
       let depth = 0;
-      for (let node = marker.nextSibling; node; node = node.nextSibling) {
+      const root = marker.getRootNode() as ShadowRoot;
+      // A walker reads the tree itself: a `<form>` gives in place of its members its fields of the same names
+      const walker = document.createTreeWalker(root);
+      walker.currentNode = marker;
+      for (let node = walker.nextSibling() as ChildNode | null; node; node = walker.nextSibling() as ChildNode | null) {
         const text = node.nodeType === 8 ? (node as Comment).data : '';
         if (text === `/${kind}`) {
           if (!depth) {
@@ -80,7 +84,6 @@ export function createSwap(kind: string, eventName: string, styleAttribute: stri
         removed.push(node);
       }
 
-      const root = marker.getRootNode() as ShadowRoot;
       const { content } = template;
       const style = content.firstElementChild;
       if (style?.localName === 'style' && style.hasAttribute(styleAttribute)) {
@@ -89,7 +92,7 @@ export function createSwap(kind: string, eventName: string, styleAttribute: stri
 
       const added = Array.from(content.childNodes);
       for (let i = 0; i < removed.length; i++) {
-        removed[i].remove();
+        Node.prototype.removeChild.call(marker.parentNode!, removed[i]);
       }
 
       marker.data = selected ? `${kind}:${selected}` : kind;

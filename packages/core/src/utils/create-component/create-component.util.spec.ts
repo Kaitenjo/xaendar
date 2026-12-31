@@ -710,6 +710,9 @@ describe('_createComponent', () => {
       expect(lookedUpFrom(createComponent(Card, { owner: parent }).element)).toBeUndefined();
       expect(lookedUpFrom(createComponent(Card, { owner: parent, target: inside }).element)).toBeUndefined();
       expect(lookedUpFrom(createComponent(Card, { owner: parent, target: document.createElement('div') }).element)).toBeUndefined();
+      const form = document.createElement('form');
+      Object.defineProperty(form, 'isConnected', { configurable: true, value: document.createElement('input') });
+      expect(lookedUpFrom(createComponent(Card, { owner: parent, target: form }).element)).toBeUndefined();
       expect(lookedUpFrom(createComponent(Card, { target: document.body }).element)).toBeUndefined();
     });
   });
@@ -747,6 +750,22 @@ describe('_createComponent', () => {
       parent.destroy();
       expect(element.isConnected).toBe(false);
       expect(element.destroyed).toHaveBeenCalledOnce();
+    });
+
+    it('puts it back into a form whatever the names of its fields', () => {
+      const form = document.body.appendChild(document.createElement('form'));
+      const { parent, create } = mount(form);
+      for (const name of ['append', 'insertBefore']) {
+        Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+      }
+      const { element } = create();
+
+      parent.element.remove();
+      expect(element.isConnected).toBe(false);
+      document.body.append(parent.element);
+      expect(element.parentNode).toBe(form);
+      parent.destroy();
+      expect(form.childNodes).toHaveLength(0);
     });
 
     it('takes out also what a directive applied to the component created outside', () => {

@@ -44,9 +44,10 @@ export function eventContract(root: Element, key: typeof _EVENT_CONTRACT_KEY, na
     add: (added, nodes) => {
       recorded = [...recorded, ...added];
       for (let i = 0; i < nodes.length; i++) {
-        if (nodes[i].nodeType === 1) {
-          listen(nodes[i]);
-          visit(nodes[i] as Element);
+        const node = nodes[i];
+        if (node instanceof Element) {
+          listen(node);
+          visit(node);
         }
       }
     }
@@ -64,27 +65,23 @@ export function eventContract(root: Element, key: typeof _EVENT_CONTRACT_KEY, na
   };
 
   const listen = (target: EventTarget) => {
+    const { addEventListener, removeEventListener } = EventTarget.prototype;
     for (let i = 0; i < recorded.length; i++) {
       const name = recorded[i];
-      target.addEventListener(name, record, true);
-      contract.stops.push(() => target.removeEventListener(name, record, true));
+      addEventListener.call(target, name, record, true);
+      contract.stops.push(() => removeEventListener.call(target, name, record, true));
     }
   };
 
-  const visit = (element: Element) => {
-    const { shadowRoot } = element;
-    if (shadowRoot) {
-      listen(shadowRoot);
-      visitAll(shadowRoot);
-    }
-
-    visitAll(element);
-  };
-
-  const visitAll = (parent: ParentNode) => {
-    // Never `children`: a `<form>` gives in its place its field of that name
-    for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
-      visit(child);
+  const visit = (parent: Element | ShadowRoot) => {
+    // A walker reads the tree itself: a `<form>` gives in place of its members, as `children`, its fields of the same names
+    const walker = document.createTreeWalker(parent, NodeFilter.SHOW_ELEMENT);
+    for (let node: Node | null = parent; node; node = walker.nextNode()) {
+      const { shadowRoot } = node as Element;
+      if (shadowRoot instanceof ShadowRoot) {
+        listen(shadowRoot);
+        visit(shadowRoot);
+      }
     }
   };
 

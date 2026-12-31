@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { NoArgsFunction } from '@xaendar/types';
 import { CREATION } from '../../costants';
 import type { _Context } from '../../types/context.type';
@@ -111,7 +112,7 @@ export class CreatedComponent {
     const parent = this._parent;
     this._parent = undefined;
     if (parent && !this._element!.parentNode) {
-      parent.append(this._element!);
+      membersOf(parent).append(this._element!);
     }
   }
 

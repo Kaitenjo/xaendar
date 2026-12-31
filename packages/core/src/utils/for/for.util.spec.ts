@@ -706,6 +706,26 @@ describe('_for', () => {
       expect(Array.from(parent.children, ({ textContent }) => textContent)).toEqual(['bdt', 'b', 'bdd', 'adt', 'a', 'add']);
     });
 
+    it('puts back in its place a form of a row whatever the names of its fields', async () => {
+      const { parent, change } = setup(['a', 'b'], { body: (parentNode, itemContext, text, reference) => {
+        Object.assign(itemContext, { [LAYOUT]: WIDE_LAYOUT }).length = WIDE_LAYOUT.size;
+        for (const part of [1, 2]) {
+          const form = document.createElement('form');
+          form.textContent = text + part;
+          for (const name of ['parentNode', 'nextSibling', 'isConnected', 'ownerDocument']) {
+            Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+          }
+
+          mountNode(form, parentNode, itemContext, reference as Comment | null, freeSlot(itemContext));
+        }
+      }, variables: null });
+      parent.querySelector('form')!.remove();
+
+      await change(['b', 'a']);
+
+      expect(Array.from(parent.children, ({ textContent }) => textContent)).toEqual(['b1', 'b2', 'a1', 'a2']);
+    });
+
     it('leaves out a node of a block inside a row, moving the others', async () => {
       const { parent, texts, change } = setup(['a', 'b', 'c'], { body: renderNodes(false) });
       parent.querySelectorAll('li')[2].remove();

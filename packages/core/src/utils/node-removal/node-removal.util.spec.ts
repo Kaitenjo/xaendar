@@ -53,6 +53,28 @@ describe('node move', () => {
     expect(moves).toEqual([false, false, false]);
   });
 
+  it('inserts a node into a form, and a form out of the document, whatever the names of their fields', () => {
+    const [form, taken] = [createParent().appendChild(document.createElement('form')), document.createElement('form')];
+    for (const element of [form, taken]) {
+      for (const name of ['isConnected', 'ownerDocument', 'insertBefore', 'moveBefore']) {
+        Object.defineProperty(element, name, { configurable: true, value: document.createElement('input') });
+      }
+    }
+
+    const last = form.appendChild(document.createElement('b'));
+    const child = document.createElement('p');
+    _moveNode(form, child, last);
+    expect(child.nextSibling).toBe(last);
+    _moveNode(form, child, null);
+    expect(last.nextSibling).toBe(child);
+
+    const moveBefore = vi.fn();
+    const parent = Object.assign(createParent(), { moveBefore });
+    _moveNode(parent, taken, null);
+    expect(taken.parentNode).toBe(parent);
+    expect(moveBefore).not.toHaveBeenCalled();
+  });
+
   it('moves a node with insertBefore where the browser has no moveBefore', () => {
     const parent = createParent();
     const [first, last] = [parent.appendChild(document.createElement('p')), parent.appendChild(document.createElement('b'))];

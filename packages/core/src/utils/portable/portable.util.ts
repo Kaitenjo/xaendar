@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { CONTAINER_SLOTS, CONTENT, KEYS, LAYOUT, PARENT, PARENT_NODE } from '../../costants';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { _Context } from '../../types/context.type';
@@ -38,7 +39,7 @@ export function _assertPortable(directive: CustomDirective): void {
   const { element } = directive;
   // The context the template runtime connected the directive with (see `DIRECTIVE_CONNECT`)
   const context = (directive as unknown as { _xdContext: _Context })._xdContext;
-  const parentNode = element.parentNode;
+  const parentNode = membersOf(element).parentNode;
   /*
     A node at the top of the row of the `@for` is inserted into the node the `@for` renders its rows into: while it
     creates a row, every node inserted there is at the top of the row

@@ -140,6 +140,19 @@ describe('loadBuiltInElements', () => {
     expect(told).toEqual(['-SECTION', '-copy', '-inner', '-deep']);
   });
 
+  it('tells the nodes inside the shadow roots of a form whatever the names of its fields', async () => {
+    await loadBuiltInElements(polyfill);
+    const form = document.createElement('form');
+    addServerElement(form, 'outer', '<button id="copy"></button>');
+    for (const name of ['querySelectorAll', 'shadowRoot']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+    told = [];
+
+    document.body.append(form);
+    expect(told).toEqual(['FORM', 'copy']);
+  });
+
   it('reports the error of an element, which stops neither the method inserting it nor the elements of the other shadow roots', async () => {
     const error = new Error('broken');
     const seen = new Array<string>();

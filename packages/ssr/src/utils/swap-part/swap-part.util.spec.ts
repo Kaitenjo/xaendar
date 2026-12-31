@@ -67,6 +67,22 @@ describe('createSwap()', () => {
     vi.useRealTimers();
   });
 
+  it('replaces the nodes of a block holding and inside forms, whatever the names of their fields', () => {
+    document.body.innerHTML = '<form><!--xd-a:1:4--><i></i><!--/xd-a--><u></u></form>';
+    const outer = document.querySelector('form')!;
+    const inner = document.body.appendChild(document.createElement('form'));
+    outer.insertBefore(inner, outer.querySelector('i'));
+    // happy-dom keeps the members of the form, and its walker reads `nextSibling` of it
+    for (const form of [outer, inner]) {
+      for (const name of ['remove', 'removeChild', 'getRootNode']) {
+        Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+      }
+    }
+
+    swap(part('<b></b>'), '4', '0', []);
+    expect(outer.innerHTML).toBe('<!--xd-a:0--><b></b><!--/xd-a--><u></u>');
+  });
+
   it('empties a block whose resources select no branch, up to the end of its parent, its style left out when the part has none', () => {
     document.body.innerHTML = '<p><!--xd-a:1:3--><i></i>text</p>';
     swap(part('<style></style>'), '3', '', []);

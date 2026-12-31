@@ -35,6 +35,19 @@ describe('discard()', () => {
     expect(discarded).toEqual(['menu']);
   });
 
+  it('destroys the components inside a form whatever the names of its fields', () => {
+    const discarded: string[] = [];
+    const form = document.createElement('form');
+    form.append(component('rating', discarded));
+    for (const name of ['isConnected', 'querySelectorAll', 'shadowRoot']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+
+    discard(form);
+
+    expect(discarded).toEqual(['rating']);
+  });
+
   it('tells only the component while it is in the document: who removes it destroys the ones inside it', () => {
     const discarded: string[] = [];
     const card = document.body.appendChild(component('card', discarded));

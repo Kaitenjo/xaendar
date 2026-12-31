@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _SSR_MARKERS, COMPONENT, CONTENT, LAYOUT, POSITION } from '../../costants';
@@ -722,7 +723,8 @@ function collectInlineElements(context: _Context, branch: InlineBranch, elements
  * @param elements - The elements, filled as they are found.
  */
 function collectElement(node: Node | null | undefined, elements: Element[]): void {
-  if (node?.nodeType === Node.ELEMENT_NODE && node.parentNode === watchedNode) {
+  const members = membersOf(node);
+  if (members?.nodeType === Node.ELEMENT_NODE && members.parentNode === watchedNode) {
     elements.push(node as Element);
   }
 }

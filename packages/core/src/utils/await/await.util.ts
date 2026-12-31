@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { ReadonlyResource } from '@xaendar/reactivity';
 import { untracked } from '@xaendar/reactivity';
 import { _SSR_MARKERS, COMPONENT, CONTENT, MAX_BLOCK_RENDERS, POSITION } from '../../costants';
@@ -232,7 +233,7 @@ function showPart(context: _Context, config: AwaitBlock, selected: number | null
     showBranch(context, config, selected, error, claim);
   } catch (thrown) {
     for (let i = 0; i < nodes.length; i++) {
-      nodes[i].parentNode === parent && _removeNode(parent, nodes[i]);
+      membersOf(nodes[i]).parentNode === parent && _removeNode(parent, nodes[i]);
     }
 
     throw thrown;

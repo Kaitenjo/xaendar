@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { _ResourceEntry } from '@xaendar/reactivity';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _RESOURCE_STATE_KEY, _SERVER_STYLE_ATTRIBUTE, _STREAM_EVENT, _STREAM_PART_ATTRIBUTE } from '../../costants';
@@ -122,11 +123,11 @@ export function insertPart(position: Node, selected: number | null): StreamPart 
   const anchor = blockAnchor(position);
   const style = content.firstElementChild;
   const nodes = Array.from(content.childNodes);
-  parent.insertBefore(content, anchor);
+  membersOf(parent).insertBefore(content, anchor);
   if (style?.localName === 'style' && style.hasAttribute(_SERVER_STYLE_ATTRIBUTE)) {
     // In the document, where the browser gives it a stylesheet
-    adoptServerStyles(parent.getRootNode() as ShadowRoot, style as HTMLStyleElement);
-    parent.removeChild(nodes.shift()!);
+    adoptServerStyles(membersOf(parent).getRootNode() as ShadowRoot, style as HTMLStyleElement);
+    membersOf(parent).removeChild(nodes.shift()!);
   }
 
   template.remove();

@@ -1,4 +1,4 @@
-import { inlineStyleOf } from '@xaendar/internals/dom';
+import { inlineStyleOf, membersOf } from '@xaendar/internals/dom';
 import { _SERVER_STYLE_ATTRIBUTE } from '../../costants';
 
 /**
@@ -38,7 +38,7 @@ export function adoptServerStyles(root: ShadowRoot, style: HTMLStyleElement): vo
  * @param element - The element of the component, hydrating.
  */
 export function adoptHostServerStyle(element: Element): void {
-  if (element.hasAttribute(_SERVER_STYLE_ATTRIBUTE)) {
+  if (membersOf(element).hasAttribute(_SERVER_STYLE_ATTRIBUTE)) {
     adoptServerStyle(element, findServerStyle(element)?.sheet ?? null);
   }
 }
@@ -54,9 +54,9 @@ export function adoptHostServerStyle(element: Element): void {
  */
 function adoptServerStyle(element: Element, sheet: CSSStyleSheet | null): void {
   // After the number of the part of a streamed page holding the element, if any
-  const index = element.getAttribute(_SERVER_STYLE_ATTRIBUTE)!;
+  const index = membersOf(element).getAttribute(_SERVER_STYLE_ATTRIBUTE)!;
   const rule = sheet?.cssRules[Number(index.slice(index.indexOf('.') + 1))] as CSSStyleRule | undefined;
-  element.removeAttribute(_SERVER_STYLE_ATTRIBUTE);
+  membersOf(element).removeAttribute(_SERVER_STYLE_ATTRIBUTE);
   if (rule?.style.length) {
     inlineStyleOf(element).cssText = rule.style.cssText;
   }

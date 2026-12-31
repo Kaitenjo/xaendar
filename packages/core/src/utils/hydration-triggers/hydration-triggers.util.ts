@@ -1,6 +1,7 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import { _EVENT_CONTRACT_KEY, _HYDRATE_ATTRIBUTE, _RECORDED_EVENTS, _REPLAYED_KEY, _SUBMIT_ATTRIBUTE, COMPONENT, WAITS_FOR_HYDRATION } from '../../costants';
+import { ArmedTriggers } from '../../models/armed-triggers/armed-triggers';
 import type { _Context } from '../../types/context.type';
 import type { _ContractEvent } from '../../types/event-contract.type';
 import type { HydrateTrigger } from '../../types/hydrate-trigger.type';
@@ -256,8 +257,8 @@ export function recordEvents(elements: readonly Element[], onEvent: NoArgsVoidFu
   };
   // A part of a streamed page swapped inside the content: the `change` and `submit` of its shadow roots stop there
   const unlisten = onStreamSwap(({ marker, added }) => {
-    if (targets.includes(marker.getRootNode()) || elements.some(element => element.contains(marker))) {
-      add(added.filter(node => node.nodeType === Node.ELEMENT_NODE) as Element[]);
+    if (targets.includes(marker.getRootNode()) || elements.some(element => membersOf(element).contains(marker))) {
+      add(added.filter(node => node instanceof Element) as Element[]);
     }
   });
 
@@ -289,15 +290,14 @@ export function isInteraction({ event }: RecordedEvents['events'][number]): bool
  * @param roots - The shadow roots found.
  */
 function addShadowRoots(parent: Element | ShadowRoot, roots: EventTarget[]): void {
-  const { shadowRoot } = parent as Partial<Element>;
-  if (shadowRoot) {
-    roots.push(shadowRoot);
-    addShadowRoots(shadowRoot, roots);
-  }
-
-  // Never `children`: a `<form>` gives in its place its field of that name
-  for (let child = parent.firstElementChild; child; child = child.nextElementSibling) {
-    addShadowRoots(child, roots);
+  // A walker reads the tree itself: a `<form>` gives in place of its members, as `children`, its fields of the same names
+  const walker = document.createTreeWalker(parent, NodeFilter.SHOW_ELEMENT);
+  for (let node: Node | null = parent; node; node = walker.nextNode()) {
+    const { shadowRoot } = membersOf(node as Element);
+    if (shadowRoot) {
+      roots.push(shadowRoot);
+      addShadowRoots(shadowRoot, roots);
+    }
   }
 }
 
@@ -308,8 +308,7 @@ function addShadowRoots(parent: Element | ShadowRoot, roots: EventTarget[]): voi
  * @returns `true` when it holds `_SUBMIT_ATTRIBUTE`.
  */
 function isSubmitListened(node: EventTarget): boolean {
-  // not the property of the node: a form gives the field named `hasAttribute` in its place
-  return node instanceof Element && Element.prototype.hasAttribute.call(node, _SUBMIT_ATTRIBUTE);
+  return node instanceof Element && membersOf(node).hasAttribute(_SUBMIT_ATTRIBUTE);
 }
 
 /**
@@ -387,7 +386,7 @@ export function _enableHydrateTriggers(): void {
  *   for it (see {@link _enableHydrateTriggers}).
  */
 export function deferElementHydration(element: Element, start: NoArgsVoidFunction): boolean {
-  const trigger = element.getAttribute(_HYDRATE_ATTRIBUTE) as HydrateTrigger | null;
+  const trigger = membersOf(element).getAttribute(_HYDRATE_ATTRIBUTE) as HydrateTrigger | null;
   if (!trigger || trigger === 'never') {
     return !!trigger;
   }
@@ -517,10 +516,11 @@ export function waitedForTrigger(element: Element): boolean {
  * @param recorded - The event and its target.
  */
 function replayEvent({ event, target }: RecordedEvents['events'][number]): void {
-  if ((target as Node).isConnected && !isDisabled(event, target)) {
+  const members = membersOf(target);
+  if ((members as Node).isConnected && !isDisabled(event, target)) {
     const replayed = recreateEvent(event);
     Object.defineProperty(replayed, _REPLAYED_KEY, { value: true });
-    target.addEventListener(event.type, preventDefault, { capture: true, once: true });
+    members.addEventListener(event.type, preventDefault, { capture: true, once: true });
     // Only a `MouseEvent` toggles it
     if (event.type === 'click' && replayed instanceof MouseEvent && target instanceof HTMLInputElement && target.type === 'checkbox') {
       const { checked } = target;
@@ -528,7 +528,7 @@ function replayEvent({ event, target }: RecordedEvents['events'][number]): void 
       target.dispatchEvent(replayed);
       target.checked = checked;
     } else {
-      target.dispatchEvent(replayed);
+      members.dispatchEvent(replayed);
     }
   }
 }
@@ -545,7 +545,7 @@ function isDisabled(event: Event, target: EventTarget): boolean {
   if (event.type === 'submit') {
     control = (event as SubmitEvent).submitter;
   } else if (event.type === 'click' && target instanceof Element) {
-    control = Element.prototype.closest.call(target, 'button,input,select,textarea');
+    control = membersOf(target).closest('button,input,select,textarea');
   }
 
   return !!control?.matches(':disabled');
@@ -606,7 +606,7 @@ function waitsAround(path: readonly EventTarget[]): boolean {
     waits = waitsOutside(path[i], waits);
   }
 
-  for (let node = (path.at(-1) as Partial<ShadowRoot>).host as Node | undefined; node; node = node.parentNode ?? (node as Partial<ShadowRoot>).host) {
+  for (let node = (path.at(-1) as Partial<ShadowRoot>).host as Node | undefined; node; node = membersOf(node).parentNode ?? (node as Partial<ShadowRoot>).host) {
     waits = waitsOutside(node, waits);
   }
 
@@ -623,7 +623,7 @@ function waitsAround(path: readonly EventTarget[]): boolean {
  * @returns `true` when one waits, up to this node.
  */
 function waitsOutside(node: EventTarget, waits: boolean): boolean {
-  return !inertElements.has(node) && (node as Partial<Element>).getAttribute?.(_HYDRATE_ATTRIBUTE) !== 'never'
+  return !inertElements.has(node) && (membersOf(node) as Partial<Element>).getAttribute?.(_HYDRATE_ATTRIBUTE) !== 'never'
     && (waits || waitsForHydration(node));
 }
 
@@ -704,7 +704,7 @@ export function whenUsed(targets: readonly Element[], list: TriggerList): UseTri
   const handle: UseTriggerHandle = { targets, list, handleEvent: fireUsed, disarm: disarmUsed };
   for (let i = 0; i < targets.length; i++) {
     for (let j = 0; j < USE_EVENTS.length; j++) {
-      targets[i].addEventListener(USE_EVENTS[j], handle, true);
+      membersOf(targets[i]).addEventListener(USE_EVENTS[j], handle, true);
     }
   }
 
@@ -737,7 +737,7 @@ function fireUsed(this: UseTriggerHandle, event: Event): void {
  * @returns `true` when it does.
  */
 function isKeyUse(event: KeyboardEvent): boolean {
-  const target = event.composedPath()[0] as HTMLElement;
+  const target = membersOf(event.composedPath()[0] as HTMLElement);
   return event.key === (event.type === 'keydown' ? 'Enter' : ' ') && !target.isContentEditable && !target.matches(KEY_CONTROLS);
 }
 
@@ -750,7 +750,7 @@ function disarmUsed(this: UseTriggerHandle): void {
   const { targets } = this;
   for (let i = 0; i < targets.length; i++) {
     for (let j = 0; j < USE_EVENTS.length; j++) {
-      targets[i].removeEventListener(USE_EVENTS[j], this, true);
+      membersOf(targets[i]).removeEventListener(USE_EVENTS[j], this, true);
     }
   }
 }
@@ -958,9 +958,9 @@ function boxesOf(elements: readonly Element[]): readonly Element[] {
  */
 function addBoxes(element: Element, boxes: Element[]): void {
   const assigned = element instanceof HTMLSlotElement ? element.assignedElements({ flatten: true }) : undefined;
+  const members = membersOf(element);
   let index = 0;
-  // Never `children`: a `<form>` gives in its place its field of that name
-  for (let child = assigned ? assigned[0] : (element.shadowRoot ?? element).firstElementChild; child; child = assigned ? assigned[++index] : child.nextElementSibling) {
+  for (let child = assigned ? assigned[0] : (members.shadowRoot ?? members).firstElementChild; child; child = assigned ? assigned[++index] : membersOf(child).nextElementSibling) {
     getComputedStyle(child).display === 'contents' ? addBoxes(child, boxes) : boxes.push(child);
   }
 }
@@ -1062,7 +1062,7 @@ function disarmVisible(this: VisibleTriggerHandle, armed: TriggerList): void {
 function whenEvent(targets: readonly EventTarget[], armed: TriggerList, capture: boolean, events: readonly string[]): ListenerTriggerHandle {
   for (let i = 0; i < targets.length; i++) {
     for (let j = 0; j < events.length; j++) {
-      targets[i].addEventListener(events[j], armed, capture);
+      membersOf(targets[i]).addEventListener(events[j], armed, capture);
     }
   }
 
@@ -1079,7 +1079,7 @@ function disarmEvents(this: ListenerTriggerHandle, armed: TriggerList): void {
   const { targets, events, capture } = this;
   for (let i = 0; i < targets.length; i++) {
     for (let j = 0; j < events.length; j++) {
-      targets[i].removeEventListener(events[j], armed, capture);
+      membersOf(targets[i]).removeEventListener(events[j], armed, capture);
     }
   }
 }
@@ -1095,14 +1095,14 @@ function disarmEvents(this: ListenerTriggerHandle, armed: TriggerList): void {
 function listen(targets: readonly EventTarget[], listener: (event: Event) => void): NoArgsVoidFunction {
   for (let i = 0; i < targets.length; i++) {
     for (let j = 0; j < WAITING_EVENTS.length; j++) {
-      targets[i].addEventListener(WAITING_EVENTS[j], listener, true);
+      membersOf(targets[i]).addEventListener(WAITING_EVENTS[j], listener, true);
     }
   }
 
   return () => {
     for (let i = 0; i < targets.length; i++) {
       for (let j = 0; j < WAITING_EVENTS.length; j++) {
-        targets[i].removeEventListener(WAITING_EVENTS[j], listener, true);
+        membersOf(targets[i]).removeEventListener(WAITING_EVENTS[j], listener, true);
       }
     }
   };

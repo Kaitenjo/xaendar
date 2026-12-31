@@ -39,7 +39,7 @@ describe('server styles', () => {
       const root = shadowRoot(`${serverStyle('gap: 4px;')}<form data-xd-style="0"><select name="style"></select></form>`);
       const form = root.querySelector('form')!;
       // happy-dom keeps the style of the form
-      Object.defineProperty(form, 'style', { value: form.firstElementChild });
+      Object.defineProperty(form, 'style', { configurable: true, value: form.firstElementChild });
 
       adoptServerStyles(root, root.firstChild as HTMLStyleElement);
       expect(form.getAttribute('style')).toBe('gap: 4px;');

@@ -7,9 +7,9 @@ import { INTERNAL_EXTENDS, INTERNAL_SELECTOR } from '../../costants';
 import { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
 import { _addAppliedDirective } from '../../utils/applied-directives/applied-directives.util';
-import { EMPTY_LAYOUT, _scope } from '../../utils/context/context.util';
-import { createScope } from '../../utils/element-scope/element-scope.util';
+import { _scope, EMPTY_LAYOUT } from '../../utils/context/context.util';
 import { _setElementRef } from '../../utils/element-refs/element-refs.util';
+import { createScope } from '../../utils/element-scope/element-scope.util';
 import { _defineRender } from '../../utils/render-registry/render-registry.util';
 import { reportError } from '../../utils/report-error/report-error.util';
 import type { QueryDefinition } from '../types/query-definition.type';
@@ -577,6 +577,16 @@ describe('createQuerySignal on the content', () => {
     element.append(wrapper, child);
 
     expect(connectedContent(element, false)()).toEqual([child]);
+    element.remove();
+  });
+
+  it('holds a form among the children whatever the names of its fields', () => {
+    const element = withSlots('');
+    const form = element.appendChild(document.createElement('form'));
+    form.setAttribute('item', '');
+    Object.defineProperty(form, 'matches', { configurable: true, value: document.createElement('input') });
+
+    expect(connectedContent(element, false)()).toEqual([form]);
     element.remove();
   });
 

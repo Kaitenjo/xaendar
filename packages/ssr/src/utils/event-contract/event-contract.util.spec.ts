@@ -65,12 +65,14 @@ describe('eventContract', () => {
     expect(contract.events.map(({ target }) => target)).toEqual([input]);
   });
 
-  it('records in the components of a form with a field named children, which the browser gives in place of its children', () => {
-    const { root, nested } = createRoot('<form><input name="children" /><x-field></x-field></form>');
+  it('records in the components of a form with fields named like the members leading to them, which the browser gives in place of those', () => {
+    const { root, nested } = createRoot('<form><x-field></x-field></form>');
     const field = nested.querySelector('x-field')!.attachShadow({ mode: 'open' });
     field.innerHTML = '<input />';
-    // happy-dom keeps the children of the form
-    Object.defineProperty(nested.querySelector('form')!, 'children', { value: nested.querySelector('input') });
+    // happy-dom keeps the members of the form
+    for (const name of ['children', 'firstElementChild', 'nextElementSibling', 'shadowRoot']) {
+      Object.defineProperty(nested.querySelector('form')!, name, { configurable: true, value: document.createElement('input') });
+    }
     const contract = run(root);
 
     field.firstElementChild!.dispatchEvent(new Event('change', { bubbles: true }));

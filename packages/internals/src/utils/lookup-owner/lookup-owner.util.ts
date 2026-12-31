@@ -1,3 +1,5 @@
+import { membersOf } from '../form-members/form-members.util';
+
 /**
  * The key, on an element added elsewhere in the page, of the node the lookups of `@xaendar/di` go on from in place of its
  * parent; on `globalThis`, `true` once an element holds it, which lets the lookups of the applications using none leave
@@ -30,11 +32,9 @@ export function lookUpFrom(element: Element, owner: Node): void {
  * @returns Whether they do.
  */
 export function looksUpThrough(from: Node, element: Element): boolean {
-  // Never the property itself: a form gives in place of it its control named `parentNode`
-  const { get } = Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode')!;
   let node: Node | null = from;
   while (node && node !== element) {
-    node = (node as Node & Record<typeof OWNER, Node | undefined>)[OWNER] ?? get!.call(node) as Node | null ?? (node instanceof ShadowRoot ? node.host : null);
+    node = (node as Node & Record<typeof OWNER, Node | undefined>)[OWNER] ?? membersOf(node).parentNode ?? (node instanceof ShadowRoot ? node.host : null);
   }
 
   return node === element;

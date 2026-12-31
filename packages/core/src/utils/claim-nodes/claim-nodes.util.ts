@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import { _HYDRATE_ATTRIBUTE, _SCOPE_ATTRIBUTE, _SERVER_STYLE_ATTRIBUTE, _SSR_MARKERS, HYDRATE } from '../../costants';
 import type { _Context } from '../../types/context.type';
@@ -14,9 +15,9 @@ import { _elementScope, _getScope } from '../element-scope/element-scope.util';
 import { setAdopted } from '../hydrating-components/hydrating-components.util';
 import { deferElementHydration, waitedForTrigger } from '../hydration-triggers/hydration-triggers.util';
 import { _removeNode } from '../node-removal/node-removal.util';
+import { reportError } from '../report-error/report-error.util';
 import { adoptServerStyles } from '../server-styles/server-styles.util';
 import { awaitPart } from '../stream-parts/stream-parts.util';
-import { reportError } from '../report-error/report-error.util';
 import { _encodeTrackKey } from '../track-key/track-key.util';
 
 /**
@@ -96,8 +97,9 @@ export class ClaimNodes implements NodeStrategy {
   public element(context: _Context, parentNode: Node, tagName: string, namespace?: RenderElementNamespace, is?: string, scope?: ElementScope): Element {
     const node = this._next(parentNode);
     const shifted = this._shifted.has(parentNode);
-    if (!shifted && node?.nodeType === Node.ELEMENT_NODE && (node as Element).localName === tagName && (is === undefined || (node as Element).getAttribute('is') === is)) {
-      this._positions.set(parentNode, node.nextSibling);
+    const members = membersOf(node as Element | null);
+    if (!shifted && members?.nodeType === Node.ELEMENT_NODE && members.localName === tagName && (is === undefined || members.getAttribute('is') === is)) {
+      this._positions.set(parentNode, members.nextSibling);
       setAdopted(node as Element);
       return node as Element;
     }
@@ -123,7 +125,7 @@ export class ClaimNodes implements NodeStrategy {
    */
   public mount(element: Element, parentNode: Node): void {
     if (this._created.has(element)) {
-      parentNode.insertBefore(element, this._next(parentNode));
+      membersOf(parentNode).insertBefore(element, this._next(parentNode));
       return;
     }
 
@@ -134,7 +136,7 @@ export class ClaimNodes implements NodeStrategy {
 
     // A `@hydrate` holding the element decides for it: the template wins over what the class declares for every instance
     if (this._withinBlock) {
-      element.removeAttribute(_HYDRATE_ATTRIBUTE);
+      membersOf(element).removeAttribute(_HYDRATE_ATTRIBUTE);
       startHydration(element);
     } else if (!deferElementHydration(element, () => startHydration(element))) {
       startHydration(element);
@@ -170,7 +172,7 @@ export class ClaimNodes implements NodeStrategy {
       this._positions.set(parentNode, node.nextSibling);
     } else {
       node = document.createTextNode(value);
-      parentNode.insertBefore(node, this._next(parentNode));
+      membersOf(parentNode).insertBefore(node, this._next(parentNode));
     }
 
     trackNode(node, parentNode, context, slot);
@@ -232,7 +234,7 @@ export class ClaimNodes implements NodeStrategy {
 
     const anchor = document.createComment(label);
     trackNode(anchor, parentNode, context, slot);
-    parentNode.insertBefore(anchor, open);
+    membersOf(parentNode).insertBefore(anchor, open);
     return { anchor, marker: undefined };
   }
 
@@ -267,8 +269,8 @@ export class ClaimNodes implements NodeStrategy {
       // Its resources may have settled before its part arrived: nothing to warn of
       part === undefined && this._warn(`${blockName(block, block.marker)} where the browser renders ${blockName(block, detail)}, which it renders again`);
       const next = this._next(parentNode);
-      if (next && next.parentNode !== parentNode) {
-        this._positions.set(parentNode, block.previous ? block.previous.nextSibling : parentNode.firstChild);
+      if (next && membersOf(next).parentNode !== parentNode) {
+        this._positions.set(parentNode, block.previous ? membersOf(block.previous).nextSibling : membersOf(parentNode).firstChild);
       }
 
       this._empty(parentNode, block.anchor);
@@ -306,7 +308,7 @@ export class ClaimNodes implements NodeStrategy {
     for (let i = 0; i < markers.length; i++) {
       this._next(parentNode) === markers[i]
         ? this._remove(parentNode, markers[i])
-        : parentNode.removeChild(markers[i]);
+        : membersOf(parentNode).removeChild(markers[i]);
     }
 
     return this;
@@ -321,7 +323,7 @@ export class ClaimNodes implements NodeStrategy {
    */
   public skip(parentNode: Node, block: NodeBlock): Node[] {
     const nodes = new Array<Node>;
-    for (let node = this._next(parentNode); node && node !== block.anchor; node = node.nextSibling) {
+    for (let node = this._next(parentNode); node && node !== block.anchor; node = membersOf(node).nextSibling) {
       nodes.push(node);
     }
 
@@ -370,7 +372,7 @@ export class ClaimNodes implements NodeStrategy {
     setAdopted(null);
     if (block.marker !== undefined) {
       this._removeRest(parentNode, end);
-      this._positions.set(parentNode, end?.nextSibling ?? null);
+      this._positions.set(parentNode, membersOf(end)?.nextSibling ?? null);
       // The anchor the server rendered: what follows it is in line again
       this._shifted.delete(parentNode);
     }
@@ -412,7 +414,7 @@ export class ClaimNodes implements NodeStrategy {
   private _next(parentNode: Node): Node | null {
     let position = this._positions.get(parentNode);
     if (position === undefined) {
-      position = parentNode.firstChild;
+      position = membersOf(parentNode).firstChild;
       this._positions.set(parentNode, position);
     }
 
@@ -426,7 +428,7 @@ export class ClaimNodes implements NodeStrategy {
    * @param node - The node.
    */
   private _remove(parentNode: Node, node: Node): void {
-    this._positions.set(parentNode, node.nextSibling);
+    this._positions.set(parentNode, membersOf(node).nextSibling);
     _removeNode(parentNode, node);
   }
 
@@ -518,20 +520,21 @@ function initializeRegistries(root: ShadowRoot): void {
   const elements = root.querySelectorAll('*');
   for (let i = elements.length - 1; i >= 0; i--) {
     const element = elements[i];
-    const name = element.getAttribute(_SCOPE_ATTRIBUTE);
+    const members = membersOf(element);
+    const name = members.getAttribute(_SCOPE_ATTRIBUTE);
     if (name !== null) {
-      element.removeAttribute(_SCOPE_ATTRIBUTE);
+      members.removeAttribute(_SCOPE_ATTRIBUTE);
       const scope = _getScope(name);
       if (scope) {
         scope.registry.initialize(element);
         continue;
       }
 
-      console.warn(`Xaendar: the server rendered <${element.localName}> of scope "${name}" in <${root.host.localName}>, but the browser created no scope with that name: its element gets the global registry`);
+      console.warn(`Xaendar: the server rendered <${members.localName}> of scope "${name}" in <${root.host.localName}>, but the browser created no scope with that name: its element gets the global registry`);
     }
 
     // A native child of an element of a scope, created globally, would get the registry of the scope with its parent
-    if (element.localName.includes('-') || element.parentElement?.hasAttribute(_SCOPE_ATTRIBUTE)) {
+    if (members.localName.includes('-') || membersOf(members.parentElement)?.hasAttribute(_SCOPE_ATTRIBUTE)) {
       customElements.initialize(element);
     }
   }
@@ -546,8 +549,9 @@ function initializeRegistries(root: ShadowRoot): void {
  * @returns The tag name.
  */
 export function hostOf(node: Node): string {
-  const root = node.getRootNode();
-  return root instanceof ShadowRoot ? root.host.localName : node.nodeName.toLowerCase();
+  const members = membersOf(node);
+  const root = members.getRootNode();
+  return root instanceof ShadowRoot ? root.host.localName : members.nodeName.toLowerCase();
 }
 
 /**
@@ -618,7 +622,7 @@ function isComment(node: Node | null): node is Comment {
  */
 function findClose(open: Node, kind: string): Comment | null {
   let depth = 0;
-  for (let node = open.nextSibling; node; node = node.nextSibling) {
+  for (let node = open.nextSibling; node; node = membersOf(node).nextSibling) {
     if (isMarker(node, `/${kind}`)) {
       if (!depth) {
         return node;
@@ -644,7 +648,7 @@ function findClose(open: Node, kind: string): Comment | null {
 function findItemMarkers(first: Node | null, anchor: Node | null): Comment[] {
   const markers = new Array<Comment>();
   let depth = 0;
-  for (let node: Node | null = first; node !== anchor; node = node!.nextSibling) {
+  for (let node: Node | null = first; node !== anchor; node = membersOf(node)!.nextSibling) {
     if (isMarker(node, _SSR_MARKERS.for)) {
       depth++;
     } else if (isMarker(node, `/${_SSR_MARKERS.for}`)) {
@@ -676,12 +680,12 @@ function blockName(block: NodeBlock, detail: string): string {
  * @returns Its description.
  */
 function describe(node: Node | null): string {
-  switch (node?.nodeType) {
+  switch (membersOf(node)?.nodeType) {
     case undefined:
       return 'nothing';
 
     case Node.ELEMENT_NODE:
-      return `<${(node as Element).localName}>`;
+      return `<${membersOf(node as Element).localName}>`;
 
     case Node.COMMENT_NODE:
       return `<!--${(node as Comment).data}-->`;

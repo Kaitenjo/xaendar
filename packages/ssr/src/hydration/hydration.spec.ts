@@ -1814,6 +1814,60 @@ describe('hydration', () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
+  it('hydrates and updates a form with fields named like the members of the DOM the runtime reads', async () => {
+    /**
+     * A form whose fields are named by the data.
+     */
+    class Survey extends CustomElement {
+      public names = signal(['a', 'b']);
+      public sent = signal(false);
+      public shown = signal(true);
+
+      public send(event: globalThis.Event): void {
+        event.preventDefault();
+        this.sent.set(!this.sent());
+      }
+    }
+    const instances = new Array<Survey>();
+    const survey = await register('survey', class extends Survey {
+      constructor() {
+        super();
+        instances.push(this);
+      }
+    }, () => '<p>{ sent() }</p>@if (shown()) {<form class.sent="{ sent() }" style.color="{ sent() ? \'red\' : \'blue\' }" title="{ sent() }" (submit)="send($event)">@for (name of names(); track name) {<input name="{ name }" />}@if (sent()) {<b>sent</b>}<button>Send</button></form>}<i>after</i>', ['names', 'sent', 'shown']);
+    const root = load(await renderToString(survey.Server)).shadowRoot!;
+    const form = root.querySelector('form')!;
+    const names = () => Array.from(root.querySelectorAll('input'), input => input.getAttribute('name')).join();
+    // Not `getAttribute` nor `setAttribute`, which the `classList` and the `style` of happy-dom read of the form itself
+    for (const name of ['firstChild', 'lastChild', 'nextSibling', 'previousSibling', 'parentNode', 'nodeType', 'localName', 'hasAttribute', 'removeAttribute', 'insertBefore', 'removeChild', 'moveBefore', 'contains', 'getRootNode', 'compareDocumentPosition', 'classList', 'style', 'shadowRoot']) {
+      Object.defineProperty(form, name, { configurable: true, value: document.createElement('input') });
+    }
+
+    survey.define();
+    await flush();
+    const element = instances.at(-1)!;
+    expect(console.warn).not.toHaveBeenCalled();
+    expect(root.querySelector('form')).toBe(form);
+    expect(names()).toBe('a,b');
+
+    root.querySelector('button')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    element.names.set(['c', 'b', 'a']);
+    await flush();
+    expect(root.querySelector('p')!.textContent).toBe('true');
+    expect(names()).toBe('c,b,a');
+    expect(root.querySelector('b')!.parentNode).toBe(form);
+    expect([form.getAttribute('class'), form.getAttribute('title')]).toEqual(['sent', '']);
+    expect(form.getAttribute('style')).toContain('color: red');
+
+    element.sent.set(false);
+    await flush();
+    expect(root.querySelector('b')).toBeNull();
+    expect(form.getAttribute('class')).toBe('');
+    element.shown.set(false);
+    await flush();
+    expect(root.querySelector('form')).toBeNull();
+  });
+
   describe('a component declaring render: false', () => {
     /**
      * A component only the browser renders, recording the input its `onInit` finds.

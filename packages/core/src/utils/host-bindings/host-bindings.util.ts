@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { DIRECTIVE_ORDER, INTERNAL_BIND_HOST_ATTRIBUTES, INTERNAL_BIND_HOST_LISTENERS, INTERNAL_BIND_HOST_STYLING, INTERNAL_HOST_ATTRIBUTES, INTERNAL_HOST_LISTENERS } from '../../costants';
 import { HostAttributeRun } from '../../models/host-attribute-run/host-attribute-run';
 import { HostListenerRun } from '../../models/host-listener-run/host-listener-run';
@@ -142,7 +143,7 @@ export function _bindHostListeners(owner: EventHost, element: Element, context: 
       addCleanup(context, binding.start(owner, binding));
     } else {
       const listener = new HostListenerRun(owner, element, binding);
-      element.addEventListener(binding.name, listener, binding.options);
+      membersOf(element).addEventListener(binding.name, listener, binding.options);
       addCleanup(context, listener);
     }
   }

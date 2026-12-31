@@ -1,3 +1,4 @@
+import { membersOf } from '@xaendar/internals/dom';
 import { EffectOptions } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, IS_SUSPENDED, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
@@ -274,7 +275,7 @@ export abstract class CustomDirective<T extends Element = Element> {
   public dispatchEvent(event: CustomEvent): boolean {
     // Only a directive applied from a template has no map: a host directive with an empty one exposes nothing
     if (this._xdExposedEvents === undefined) {
-      return this._xdElement.dispatchEvent(event);
+      return membersOf(this._xdElement).dispatchEvent(event);
     }
 
     const name = this._xdExposedEvents.get(event.type);
@@ -282,7 +283,7 @@ export abstract class CustomDirective<T extends Element = Element> {
       return true;
     }
 
-    return this._xdElement.dispatchEvent(name === event.type ? event : new CustomEvent(name, {
+    return membersOf(this._xdElement).dispatchEvent(name === event.type ? event : new CustomEvent(name, {
       detail: event.detail,
       bubbles: event.bubbles,
       cancelable: event.cancelable,
