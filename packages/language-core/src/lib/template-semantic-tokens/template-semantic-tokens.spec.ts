@@ -28,7 +28,7 @@ describe('getTemplateSemanticTokens', () => {
       '@import { Tooltip, Media } from \'./directives\';',
       '<my-child label="{title}" class="a" (picked)="select($event)" (click)="select(1)" @@tooltip(text="a" (shown)="select(2)") *media(query="q")></my-child>',
       '<span title="x" (click)="select(2)" />',
-      '@for (item of items; track item.id; i = $index) { { i } { item.item } { ({ item: 1 }).item } }',
+      '@for (item of items; track item.id; i = $index) { { i } { item.item } { { item: 1 }.item } }',
       '<my-child label="a" />',
       '@for (3) { { $index } }'
     ].join('\n');

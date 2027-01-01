@@ -18,7 +18,7 @@ import { toClassString } from '../../utils/element-classes/element-classes.utils
  * ```html
  * @import { ClassDirective } from '@xaendar/directives'
  *
- * <li @@class(value="{ ({ active: item.id === selected(), done: item.done }) }")>{ item.name }</li>
+ * <li @@class(value="{ { active: item.id === selected(), done: item.done } }")>{ item.name }</li>
  * <div class="card" @@class(value="{theme().classes}")>…</div>
  * ```
  */

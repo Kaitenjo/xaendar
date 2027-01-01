@@ -422,7 +422,7 @@ Forbidden    assignments, new, arrow and function expressions, this, a cast of a
              the names of a module that the template doesn't import
 ```
 
-- An object literal (`{ ({ id: 1 }) }`) is for the inputs and the arguments: written in a text or in an attribute of a native element it is an error, as `[object Object]` would be shown.
+- An object literal (`{ { id: 1 } }`) is for the inputs and the arguments: written in a text or in an attribute of a native element it is an error, as `[object Object]` would be shown.
 - A cast `as Type` closes a whole interpolation (`{ value() as string }`, `label="{name as Label}"`) or casts an argument of a call: of a listener (`(input)="search($event.target as HTMLInputElement)"`, `pick($event as MouseEvent, row as Row)`), of a `@render` (`@render row(item as Row)`), of a call in any expression (`{ format(value() as Date) }`, `as unknown as Date` included). The type is written as is in the type-check (imported types included) and generates no code. Any other cast (`{ (item as Row).id }`, `{ a + (b as number) }`) is an error.
 - Members used by the template must be `public`. A module constant, function or signal the template reads is imported (`@import { LIMIT } from './limits.ts'`) rather than copied into a member that only aliases it; what is state of the component stays in its class.
 - Signals are read with `()`: a `@Property`, `@Model`, `@Query`, `signal` or `computed` member of the component or of its host directives is a signal, and `@if (loading)` tests an object, always true. The variables of the template and the members holding a plain value are read without parentheses:

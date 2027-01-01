@@ -20,7 +20,7 @@ import { toStyleString } from '../../utils/element-styles/element-styles.utils';
  * ```html
  * @import { StyleDirective } from '@xaendar/directives'
  *
- * <div @@style(value="{ ({ 'width.px': width(), backgroundColor: color(), '--accent': accent() }) }")>…</div>
+ * <div @@style(value="{ { 'width.px': width(), backgroundColor: color(), '--accent': accent() } }")>…</div>
  * <section @@style(value="{layout()}")>…</section>
  * ```
  */

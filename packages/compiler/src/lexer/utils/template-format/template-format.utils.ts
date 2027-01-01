@@ -69,8 +69,8 @@ class RowBuilder {
 
 /**
  * Formats a template: indents its elements and control-flow blocks, writes the opening tags that don't fit the line one
- * item per line, writes the interpolations of the properties as `{expression}` and those of the text as
- * `{ expression }`, a space after the keyword of a block (`@if (condition) {`), and its `@import` statements in a regular form.
+ * item per line, writes the interpolations of the properties as `{expression}` (`{ { a: 1 } }` for an object literal) and
+ * those of the text as `{ expression }`, a space after the keyword of a block (`@if (condition) {`), and its `@import` statements in a regular form.
  *
  * Only whitespace is changed: what the template renders is not. A space between two nodes written on one line, blocks
  * included, is kept, no whitespace is added around a text, the text, the expressions, the values of the attributes, the comments and the
@@ -273,15 +273,21 @@ function isRendered(atom: LayoutAtom | undefined): atom is Exclude<LayoutAtom, {
 }
 
 /**
- * Writes the interpolation of a property: its expression between braces, without spaces around it. A value is an
- * interpolation only when its brace is its first character, as the lexer reads it: one written after whitespace,
+ * Writes the interpolation of a property: its expression between braces, without spaces around it, unless it starts with
+ * an object literal: `{ { tab: null } }`, which would otherwise read as the double braces of other frameworks. A value is
+ * an interpolation only when its brace is its first character, as the lexer reads it: one written after whitespace,
  * `" {x} "`, is a static text, left as it is.
  *
  * @param value - The value of the attribute, as written between the quotes.
- * @returns The value, with the spaces around the expression removed if the value is an interpolation.
+ * @returns The value, with the spaces around the expression set if the value is an interpolation.
  */
 function formatPropertyValue(value: string): string {
-  return value.startsWith('{') && findClosing(value, 0) === value.length - 1 ? `{${trimExpression(value.slice(1, -1))}}` : value;
+  if (!value.startsWith('{') || findClosing(value, 0) !== value.length - 1) {
+    return value;
+  }
+
+  const expression = trimExpression(value.slice(1, -1));
+  return expression.startsWith('{') ? `{ ${expression} }` : `{${expression}}`;
 }
 
 /**

@@ -11,10 +11,10 @@ The directives of `@xaendar/router`, a library of its own (peer of `@xaendar/cor
 <nav>
   <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
   <a @@routerLink(to="/admin" activeClass="active")>Admin</a>
-  <a @@routerLink(to="/users/42" query="{ ({ tab: 'posts' }) }")>User 42</a>
+  <a @@routerLink(to="/users/42" query="{ { tab: 'posts' } }")>User 42</a>
   <a @@routerLink(to="{ '/fr' + router.path() }" scroll="preserve")>Français</a>
 </nav>
-<a @@routerLink(to="?" query="{ ({ page: page() + 1 }) }" queryHandling="merge")>Next page</a>
+<a @@routerLink(to="?" query="{ { page: page() + 1 } }" queryHandling="merge")>Next page</a>
 <div class="card" @@routerLink(to="{ '/users/' + user.id }")>…<button (click)="follow(user)">Follow</button></div>
 ```
 

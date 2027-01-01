@@ -6,4 +6,4 @@
 <div @@class(value="{['card', size()]}") />
 <div @@class(value="{selectedTags()}") />
 <!-- An object: each key is given while its value is truthy, and a key can hold several classes -->
-<li @@class(value="{({ active: item.id === selected(), 'is-done muted': item.done })}") />
+<li @@class(value="{ { active: item.id === selected(), 'is-done muted': item.done } }") />

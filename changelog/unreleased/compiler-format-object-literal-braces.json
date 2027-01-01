@@ -1,0 +1,9 @@
+{
+  "type": "fix",
+  "packages": [
+    "compiler",
+    "language-core"
+  ],
+  "en": "Formatting a template now keeps a space on each side of an object literal bound to an input, `query=\"{ { tab: null } }\"`, instead of writing the double braces `{{ tab: null }}`, which the compiler refuses in a text.",
+  "it": "La formattazione di un template ora tiene uno spazio per lato attorno a un oggetto letterale passato a un input, `query=\"{ { tab: null } }\"`, invece di scrivere le doppie graffe `{{ tab: null }}`, che il compiler rifiuta in un testo."
+}

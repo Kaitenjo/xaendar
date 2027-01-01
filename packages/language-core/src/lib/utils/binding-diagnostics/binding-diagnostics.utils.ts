@@ -66,7 +66,7 @@ type BindingSearch = {
  * value: in a text or an attribute (`{ label }`, written as the code of the function), in a string (`{ `Hi ${name}` }`),
  * and in a condition it does not check, always true (`class.on="{ active }"`, `!loading`). The listener of an event only
  * reading a signal (`(click)="open()"`) does nothing, which is a warning. An object the template writes as a string
- * (`{{ name }}`, `class="{ ({ active: on() }) }"`) is found with them.
+ * (`{{ name }}`, `class="{ { active: on() } }"`) is found with them.
  *
  * The problems are TypeScript diagnostics of the shim, on the expression: they are reported like the other diagnostics of
  * the shim.

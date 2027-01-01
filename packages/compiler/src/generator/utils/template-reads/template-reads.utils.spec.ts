@@ -12,7 +12,7 @@ describe('collectReadNames', () => {
   });
 
   it('lists the names the expressions read, not the members nor the keys of the object literals', () => {
-    expect(namesIn('<p title="{ label }">{ row.name } { ({ key: value }) }</p>')).toEqual(['label', 'row', 'value']);
+    expect(namesIn('<p title="{ label }">{ row.name } { { key: value } }</p>')).toEqual(['label', 'row', 'value']);
   });
 
   it('lists every identifier of the handlers of the events, of the templates the @render blocks call and of the conditions of the @case', () => {

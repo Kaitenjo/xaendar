@@ -418,6 +418,12 @@ describe('compile generic directives', () => {
     expect(withTypeArguments).toBe(withoutTypeArguments);
   });
 
+  it('compiles an object literal given to a property of a directive, without parentheses', async () => {
+    const code = await compile('<div @@list(items="{ { tab: count } }")></div>', { signals: ['count'], cache: { ...createCache(), getOrInsert: async () => ({ ...component, type: 'directive', properties: new Map([['items', { name: 'items' }]]) }) as never } });
+
+    expect(code).toContain('return ({ tab: this.count });');
+  });
+
   it('generates the same javascript for an element declaring type arguments, which only the type-check uses', async () => {
     const withTypeArguments = await compile('<my-list(string, (value: number) => void) items="{ rows }"><span /></my-list>', { signals: [], cache: createCache() });
     const withoutTypeArguments = await compile('<my-list items="{ rows }"><span /></my-list>', { signals: [], cache: createCache() });

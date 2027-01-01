@@ -80,6 +80,8 @@ describe('formatTemplate', () => {
       ['an attribute written without spaces', '<p title="{title()}"></p>', '<p title="{title()}"></p>'],
       ['an attribute with an expression written on several lines', '<p title="{\n  a ||\n  b\n}"></p>', '<p title="{a ||\n  b}"></p>'],
       ['a directive property', '<p @@tip(text="{  text() }")></p>', '<p @@tip(text="{text()}")></p>'],
+      ['an attribute with an object literal, which keeps one on each side', '<x-a data="{{ a: 1 }}"></x-a>', '<x-a data="{ { a: 1 } }"></x-a>'],
+      ['a directive property starting with an object literal, which keeps one on each side', '<p @@tip(text="{   { a: b() }.a}")></p>', '<p @@tip(text="{ { a: b() }.a }")></p>'],
       ['a property of a conditional binding', '<p @if (a) { id="{ id }" }></p>', null],
       ['an attribute that is not an interpolation', '<p title="a { b }"></p>', '<p title="a { b }"></p>'],
       ['a static attribute whose braces follow whitespace, which is not an interpolation', '<p title=" { b } "></p>', '<p title=" { b } "></p>'],

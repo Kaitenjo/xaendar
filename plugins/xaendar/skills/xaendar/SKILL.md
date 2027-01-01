@@ -195,7 +195,7 @@ Templates:
     Edit
   </button>
   ```
-- **Spaces**: no spaces inside property-binding interpolations (`title="{title()}"`), one on each side in text ones (`{ title() }`), one after a control-flow keyword (`@if (x)`). Braces follow JavaScript: `{` on the keyword's line, `}` on its own, except `} @else {`, `} @empty {`, `} @placeholder {`, `} @catch (error) {`, `} @loading {`, `} @error (error) {`. The language server formats with these rules (Format Document; width `xaendar.format.printWidth`, default 120).
+- **Spaces**: no spaces inside property-binding interpolations (`title="{title()}"`) but around an object literal (`query="{ { page: 2 } }"`), one on each side in text ones (`{ title() }`), one after a control-flow keyword (`@if (x)`). Braces follow JavaScript: `{` on the keyword's line, `}` on its own, except `} @else {`, `} @empty {`, `} @placeholder {`, `} @catch (error) {`, `} @loading {`, `} @error (error) {`. The language server formats with these rules (Format Document; width `xaendar.format.printWidth`, default 120).
 - **Line breaks** (never inside `<pre>`):
   - every element and block starts on its own line; an element containing elements puts each child on its own indented line and its closing tag on its own line; control-flow blocks are never inline;
   - an element with only text and interpolations stays on one line (`<span>{ total() } items</span>`) while short (~120 characters); otherwise the text goes on its own indented line, unless it touches both tags (`<x-card>Text</x-card>`), where it would gain visible spaces;

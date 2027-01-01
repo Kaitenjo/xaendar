@@ -247,6 +247,19 @@ describe('xaendar-template grammar', () => {
     expect(scopesOf('{ 2*size(1) }', 'size')).not.toContain('keyword.control.directive.xaendar');
   });
 
+  it('colors an object written in the parameter of a directive as an expression, and the parameters after it', () => {
+    const template = '<a @@link(query="{ { tab: null } }" to="x") id="y">{ { total }.total } z</a>';
+
+    expect(scopesOf(template, 'tab')).toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, 'null')).toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, 'to="')).toContain('entity.other.attribute-name.html');
+    expect(scopesOf(template, 'to="')).not.toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, 'id="')).toContain('entity.other.attribute-name.html');
+    expect(scopesOf(template, 'id="')).not.toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, '.total')).toContain('meta.embedded.expression.xaendar');
+    expect(scopesOf(template, 'z<')).not.toContain('meta.embedded.expression.xaendar');
+  });
+
   it('leaves alone a * and a @@ in the text and in the value of an attribute, where no directive can be', () => {
     const template = '<p title="*note">*required</p>\n<small>@@home</small>';
 

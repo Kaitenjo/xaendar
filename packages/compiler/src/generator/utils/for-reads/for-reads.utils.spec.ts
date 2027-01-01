@@ -25,7 +25,7 @@ describe('getReadForVariables', () => {
   });
 
   it('counts a member or a property of an object literal named as a variable as no read', () => {
-    expect(readIn('@for (item of items(); track item.id) { { row.$index } <x-c data="{ ({ $first: 1 }) }" /> }')).toEqual([]);
+    expect(readIn('@for (item of items(); track item.id) { { row.$index } <x-c data="{ { $first: 1 } }" /> }')).toEqual([]);
   });
 
   it('reads the attributes, the class bindings, the conditional bindings, the directives and the events', () => {

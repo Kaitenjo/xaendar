@@ -93,6 +93,18 @@ describe('highlight', () => {
     ]);
   });
 
+  it('highlights an object literal starting the expression of an interpolation', () => {
+    expect(tokens(highlight('<a @@link(query="{ { tab: null } }")>{ { total: count() }.total }</a>', 'html')).filter(item => /^(key|var|op|kw|fn|member):/.test(item))).toEqual([
+      'key:tab', 'kw:null', 'key:total', 'fn:count', 'member:total'
+    ]);
+  });
+
+  it('highlights the value of a @let as an expression, up to its semicolon', () => {
+    expect(tokens(highlight("@let tab = { id: count(), label: 'a;b' }; <b>{ tab.id }</b>", 'html')).filter(item => /^(ctl|key|var|kw|fn|member|str|interp|tag):/.test(item))).toEqual([
+      'ctl:@let', 'var:tab', 'key:id', 'fn:count', 'key:label', "str:'a;b'", 'tag:b', 'interp:{', 'var:tab', 'member:id', 'interp:}', 'tag:b'
+    ]);
+  });
+
   it('colors the brackets by their depth', () => {
     expect(tokens(highlight('f([{ a: (1) }])', 'ts')).filter(item => item.startsWith('br'))).toEqual([
       'br1:(', 'br2:[', 'br3:{', 'br1:(', 'br1:)', 'br3:}', 'br2:]', 'br1:)'

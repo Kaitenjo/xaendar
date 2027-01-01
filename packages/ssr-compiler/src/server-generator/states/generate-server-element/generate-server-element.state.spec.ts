@@ -352,6 +352,10 @@ describe('generateServerElement', () => {
     ].join('\n')]);
   });
 
+  it('compiles an object literal given to a property of a directive, without parentheses', () => {
+    expect(generate('<p @@tip(query="{ { tab: on() } }")></p>').functions.join('\n')).toContain('return ({ tab: this.on() });');
+  });
+
   it('writes the start tag of a native element applying custom directives through _ssrStartTag, with their properties and without their events', () => {
     const { code, constants, functions } = generate('<p title="t" @@tip(text="a" level="{ on() }" (shown)="f()") @@mark>x</p>');
 

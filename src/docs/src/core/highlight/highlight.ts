@@ -159,9 +159,10 @@ const CONTROL_KEYWORDS: ReadonlySet<string> = new Set(['catch', 'for', 'if', 're
 const PARAM_MODIFIERS: ReadonlySet<string> = new Set(['override', 'private', 'protected', 'public', 'readonly']);
 
 /**
- * The lexemes preceding a `{` that opens an object literal.
+ * The lexemes preceding a `{` that opens an object literal, none (`''`) for one starting the code: the expression of an
+ * interpolation (`{ { tab: null } }`).
  */
-const OBJECT_PRECEDERS: ReadonlySet<string> = new Set(['(', ',', '[', 'return', 'yield', 'await', 'default']);
+const OBJECT_PRECEDERS: ReadonlySet<string> = new Set(['', '(', ',', '[', 'return', 'yield', 'await', 'default']);
 
 /**
  * The lexemes preceding a parenthesis followed by `:` that opens the parameters of an arrow function.
@@ -213,6 +214,11 @@ const CLASS_BINDING_RE = /^class\.(?:[^\s"'<>=(){}[\]/\\]|\/(?![\s>])|\[(?:[^\s"
  * Control-flow keywords of the template language, longest first.
  */
 const CONTROL_FLOW_RE = /^@(else if|if|else|for|empty|switch|case|default|hydrate|client|placeholder|try|catch|defer|await|loading|error|import|let|render)\b/;
+
+/**
+ * Matches a `@let` up to its `;`, the ones inside its strings aside: what it declares is TypeScript.
+ */
+const LET_RE = /^@let\b((?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`|[^;'"`])*)(?=;)/;
 
 /**
  * Escapes the characters that are special in HTML.
@@ -1154,6 +1160,10 @@ function highlightTemplate(code: string): string {
     } else if ((match = /^@import\b[^\n]*/.exec(rest))) {
       flushText();
       out = `${out}${token('ctl', '@import')}${highlightTs(match[0].slice('@import'.length))}`;
+      position += match[0].length;
+    } else if ((match = LET_RE.exec(rest))) {
+      flushText();
+      out = `${out}${token('ctl', '@let')}${highlightTs(match[1]!)}`;
       position += match[0].length;
     } else if ((match = CONTROL_FLOW_RE.exec(rest))) {
       flushText();

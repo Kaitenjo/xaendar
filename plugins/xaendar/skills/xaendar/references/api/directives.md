@@ -91,7 +91,7 @@ Menus and tooltips need no directive: `popover` with `popovertarget`, placed wit
 ### ClassDirective (`@@class`)
 
 ```html
-<li @@class(value="{ ({ active: item.id === selected(), done: item.done }) }")>…</li>
+<li @@class(value="{ { active: item.id === selected(), done: item.done } }")>…</li>
 <div class="card" @@class(value="{theme().classes}")>…</div>
 ```
 
@@ -100,7 +100,7 @@ Angular's `[ngClass]`: `value` (`ElementClasses`, none by default) is a string o
 ### StyleDirective (`@@style`)
 
 ```html
-<div @@style(value="{ ({ 'width.px': width(), backgroundColor: color(), '--accent': accent() }) }")>…</div>
+<div @@style(value="{ { 'width.px': width(), backgroundColor: color(), '--accent': accent() } }")>…</div>
 ```
 
 Angular's `[ngStyle]`: `value` (`ElementStyles`, none by default) is an object of properties, in kebab-case or camelCase, followed by their unit if any (`'width.px'`), or custom properties (`'--accent'`), set to a string or a number, with `!important` when the value ends with it; `null`, `undefined` and `''` set nothing. A key that is not a property, or a unit CSS does not have, throws; a value holding a `;` outside parentheses and quotes is left out. On a change the properties it no longer sets are removed. Merged with the other sources of `style` as `@@class` is with `class`; written into the page on the server. For a few properties known in advance, `style.x="{…}"` is lighter.
