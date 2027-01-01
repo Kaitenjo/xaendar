@@ -60,6 +60,7 @@ Run against the `server.ts` that `xd new --ssr` generates.
 | Mixing two users | 600 interleaved requests with different cookies, 200 in four languages | Each received its own data only, in its own language |
 | Failing pages and the cookies of others | 48 visitors at once, 36 with a session the API renews, 36 whose page fails or runs out of time | Each received its own cookies only, in an answer no cache keeps |
 | Personal pages kept by a cache | 16 pages of routes a shared cache may keep, asked with a session: guards, preloads, layouts, streamed parts, cookies written, the headers of a CDN and of nginx | Those showing something of the visitor are sent with `no-store`, the others hold nothing of them |
+| Headers an interceptor passes on | The `Cookie` and the `Authorization` of the visitor copied into the requests of 6 pages of routes a shared cache may keep, by the page and by its guard | The page sends the API neither of them, and holds nothing of the visitor. With a guard, it is sent with `no-store` |
 | Data written for the browser | Answers that depend on the cookies, on a token of the server or on another visitor, in pages opened from another site or prerendered | None is written among the data of the page |
 | Stealing cookies through an API | An API redirecting to another site | `Cookie` and `Authorization` do not follow |
 | Requests a page makes the server send | Addresses that look like the ones of the site, `..` in the path of an API, an API whose requests come back to the server, failures | None reached another address, and the page does not tell where the API is |
@@ -187,7 +188,7 @@ No framework can decide these for you:
 
 Two suites run on every pull request.
 
-**The attacks themselves**, in [`attacks/`](attacks/README.md): 63 of them, run against the packages as they are published, on an application created with `xd new --ssr` and built for production. Anybody can run them again:
+**The attacks themselves**, in [`attacks/`](attacks/README.md): 64 of them, run against the packages as they are published, on an application created with `xd new --ssr` and built for production. Anybody can run them again:
 
 ```bash
 npm ci --ignore-scripts

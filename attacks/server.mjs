@@ -527,6 +527,38 @@ export function serverAttacks({ api, port, program, rounds }) {
       return `no-store when guarded, private otherwise, and ${Object.keys(SHARED).length} pages of routes a cache may keep`;
     },
 
+    'Headers an interceptor passes on': async () => {
+      const headers = { cookie: 'user=ada', authorization: 'Basic of-ada' };
+      const passing = {
+        'the cookies': ['passed=cookie', /user=ada/],
+        'the Authorization': ['passed=authorization', /of-ada/],
+        'both': ['passed=cookie&passed=authorization', /user=ada.*of-ada/s]
+      };
+      const broken = [];
+      for (const [name, [query, personal]] of Object.entries(passing)) {
+        const path = encodeURIComponent(`api/me?${query}`);
+        // The route has given its headers already: the page is for everyone
+        api.received.length = 0;
+        const shared = await request(port, `/shared/page?path=${path}`, { headers });
+        expect(shared.status === 200 && mayBeShared(shared.headers) && api.received.length > 0, `${name}: no page a cache may keep asked the API: the attack checks nothing`);
+        if (/ada/.test(shared.body)) {
+          broken.push([name, 'the page a cache may keep', readText(shared.body).match(/.{0,80}ada.{0,40}/)?.[0]]);
+        }
+
+        // The guard asks before they are given, without credentials: what it learns is what the interceptor passed on
+        const guarded = await request(port, `/shared/guard?guest=1&path=${path}`, { headers });
+        expect(personal.test(guarded.body), `${name}: the guard learns nothing of the visitor: the attack checks nothing`);
+        if (guarded.headers['cache-control'] !== 'no-store' || mayBeShared(guarded.headers)) {
+          broken.push([name, 'the page whose guard asked', guarded.headers['cache-control']]);
+        }
+      }
+
+      expectNone('A cache may keep what an interceptor passed on of a visitor', broken);
+      const anyone = await request(port, '/shared/guard?guest=1', { headers });
+      expect(mayBeShared(anyone.headers), 'No cache keeps the page whose guard passes on nothing: the attack checks nothing');
+      return `${Object.keys(passing).length * 2} pages of routes a cache may keep`;
+    },
+
     'Data written for the browser': async () => {
       const me = parameters => `/api?path=${encodeURIComponent(`api/me?${parameters}`)}`;
       const headers = { cookie: 'user=ada' };

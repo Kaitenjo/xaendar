@@ -2475,7 +2475,7 @@
         "div4": "<span class=\"card__title\">No virtual DOM</span> <span class=\"card__text\">The generated code binds each DOM node to the signals it reads. Nothing is diffed, nothing is re-rendered.</span>",
         "div5": "<span class=\"card__title\">Directives</span> <span class=\"card__text\">Attach reusable behavior to any element with custom directives, or decide whether it exists with structural ones.</span>",
         "div6": "<span class=\"card__title\">Reactive queries</span> <span class=\"card__text\">Query the shadow DOM or the content passed to a component: results are signals that follow every DOM change.</span>",
-        "p1": "43 attacks run against the packages on every pull request, from XSS to hostile requests to the server: the <a href=\"/en/reference/security\">Security manifesto</a> says what we tried, what we found and what we have not tested."
+        "p1": "64 attacks run against the packages on every pull request, from XSS to hostile requests to the server: the <a href=\"/en/reference/security\">Security manifesto</a> says what we tried, what we found and what we have not tested."
       },
       "exploreTheDocumentation": {
         "title": "Explore the documentation",
@@ -3399,7 +3399,7 @@
             },
             "cache": {
               "case": "Personal data in a shared cache",
-              "how": "16 pages of routes a cache may keep, asked with a session, and 48 visitors at once with pages that fail: nobody received the data or the cookies of another."
+              "how": "16 pages of routes a cache may keep, asked with a session, 6 where an interceptor passes on the headers of the visitor, and 48 visitors at once with pages that fail: nobody received the data or the cookies of another."
             },
             "requests": {
               "case": "Requests a page makes the server send",
@@ -3593,7 +3593,7 @@
         },
         "again": {
           "title": "Run the attacks yourself",
-          "p1": "63 attacks are a suite of the repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. It builds an application with the packages, attacks its server, its pages in Chromium and the tools, and runs on every pull request:",
+          "p1": "64 attacks are a suite of the repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. It builds an application with the packages, attacks its server, its pages in Chromium and the tools, and runs on every pull request:",
           "p2": "It uses fewer random inputs than the numbers above, to end in a few minutes: <code>--rounds</code> gives it more, <code>--seed</code> gives it others. To check the suite itself, we took more than 120 protections out of copies of the packages and of the server they generate: each time an attack got through, or a second protection still stopped it."
         }
       },

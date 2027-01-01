@@ -52,6 +52,20 @@ const sign: HttpInterceptor = async (request, next) => {
 };
 
 /**
+ * Passes on to the requests whose URL holds `passed` the headers of the page it names, as they are.
+ */
+const pass: HttpInterceptor = (request, next, { pageRequest }) => {
+  const names = new URL(request.url).searchParams.getAll('passed');
+  if (!names.length) {
+    return next(request);
+  }
+
+  const headers = new Headers(request.headers);
+  names.forEach(name => headers.set(name, pageRequest?.headers.get(name) ?? ''));
+  return next(new Request(request, { headers }));
+};
+
+/**
  * The interceptors of the server.
  */
-export const interceptors = [keep, alone, sign] as const;
+export const interceptors = [keep, alone, sign, pass] as const;

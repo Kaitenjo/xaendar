@@ -2475,7 +2475,7 @@
         "div4": "<span class=\"card__title\">Nessun virtual DOM</span> <span class=\"card__text\">Il codice generato collega ogni nodo del DOM ai signal che legge. Niente viene confrontato, niente viene ri-renderizzato.</span>",
         "div5": "<span class=\"card__title\">Direttive</span> <span class=\"card__text\">Aggiungi comportamenti riutilizzabili a qualsiasi elemento con le direttive custom, o decidi se esiste con quelle strutturali.</span>",
         "div6": "<span class=\"card__title\">Query reattive</span> <span class=\"card__text\">Interroga lo shadow DOM o il contenuto passato a un componente: i risultati sono signal che seguono ogni modifica del DOM.</span>",
-        "p1": "43 attacchi contro i pacchetti a ogni pull request, dall’XSS alle richieste ostili al server: il <a href=\"/it/reference/security\">Manifesto della sicurezza</a> dice cosa abbiamo provato, cosa abbiamo trovato e cosa non abbiamo provato."
+        "p1": "64 attacchi contro i pacchetti a ogni pull request, dall’XSS alle richieste ostili al server: il <a href=\"/it/reference/security\">Manifesto della sicurezza</a> dice cosa abbiamo provato, cosa abbiamo trovato e cosa non abbiamo provato."
       },
       "exploreTheDocumentation": {
         "title": "Esplora la documentazione",
@@ -3399,7 +3399,7 @@
             },
             "cache": {
               "case": "Dati personali in una cache condivisa",
-              "how": "16 pagine di route che una cache può conservare, chieste con una sessione, e 48 visitatori insieme con pagine che falliscono: nessuno ha ricevuto i dati o i cookie di un altro."
+              "how": "16 pagine di route che una cache può conservare, chieste con una sessione, 6 in cui un interceptor inoltra gli header del visitatore, e 48 visitatori insieme con pagine che falliscono: nessuno ha ricevuto i dati o i cookie di un altro."
             },
             "requests": {
               "case": "Richieste che una pagina fa inviare al server",
@@ -3593,7 +3593,7 @@
         },
         "again": {
           "title": "Rifai gli attacchi",
-          "p1": "63 attacchi sono una suite del repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. Crea un’applicazione con i pacchetti, ne attacca il server, le pagine in Chromium e gli strumenti, e gira a ogni pull request:",
+          "p1": "64 attacchi sono una suite del repository, in <a href=\"https://github.com/Kaitenjo/xaendar/tree/main/attacks\">attacks</a>. Crea un’applicazione con i pacchetti, ne attacca il server, le pagine in Chromium e gli strumenti, e gira a ogni pull request:",
           "p2": "Usa meno input casuali dei numeri qui sopra, per finire in pochi minuti: <code>--rounds</code> gliene dà di più, <code>--seed</code> gliene dà altri. Per verificare la suite stessa abbiamo tolto più di 120 protezioni da copie dei pacchetti e del server che generano: ogni volta un attacco è passato, o una seconda protezione lo ha fermato comunque."
         }
       },
