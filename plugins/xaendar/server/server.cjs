@@ -31048,7 +31048,11 @@ function isRendered(atom) {
   return atom?.kind === "interpolation" || atom?.kind === "element" || atom?.kind === "block" || atom?.kind === "render";
 }
 function formatPropertyValue(value) {
-  return value.startsWith("{") && findClosing(value, 0) === value.length - 1 ? `{${trimExpression(value.slice(1, -1))}}` : value;
+  if (!value.startsWith("{") || findClosing(value, 0) !== value.length - 1) {
+    return value;
+  }
+  const expression = trimExpression(value.slice(1, -1));
+  return expression.startsWith("{") ? `{ ${expression} }` : `{${expression}}`;
 }
 function trimExpression(expression) {
   const trimmed = expression.trim();
@@ -31368,11 +31372,19 @@ function isNarrower(mapping, current) {
 function toTemplateMessage(message) {
   return message.replace(SHIM_NAME, (match, signal) => match[0] === '"' ? match : signal ? `${signal}()` : "");
 }
+function toMappedSpan(mapping, character, length) {
+  const { original, columnStart } = mapping;
+  if (width(mapping) !== original.end - original.start) {
+    return original;
+  }
+  const start = original.start + character - columnStart;
+  return { start, end: Math.min(start + length, original.end) };
+}
 function resolveTemplateSpan(table, position, length = 0) {
   const mappings = table.get(position.line);
   if (mappings) {
     const narrowest = findTemplateMapping(table, position, length);
-    if (narrowest) return narrowest.original;
+    if (narrowest) return length ? toMappedSpan(narrowest, position.character, length) : narrowest.original;
     return mappings.reduce((closest, mapping) => {
       const dist = Math.min(Math.abs(position.character - mapping.columnStart), Math.abs(position.character - mapping.columnEnd));
       const closestDist = Math.min(Math.abs(position.character - closest.columnStart), Math.abs(position.character - closest.columnEnd));
@@ -31971,15 +31983,7 @@ function resolvePosixPath(...segments) {
 function toTemplateSpan3(typeCheck, shimFile, bodyLineOffset, start, length) {
   const { line: line2, character } = shimFile.getLineAndCharacterOfPosition(start);
   const mapping = findTemplateMapping(typeCheck.mappingTable, { line: line2 - bodyLineOffset, character }, length);
-  if (!mapping) {
-    return void 0;
-  }
-  const { original, columnStart, columnEnd } = mapping;
-  if (columnEnd - columnStart !== original.end - original.start) {
-    return original;
-  }
-  const templateStart = original.start + character - columnStart;
-  return { start: templateStart, end: Math.min(templateStart + length, original.end) };
+  return mapping && toMappedSpan(mapping, character, length);
 }
 function getErrorSpan(error, ast, registry) {
   if (!(error instanceof TemplateError)) {
