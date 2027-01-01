@@ -51,7 +51,7 @@ const INTERNAL_EXPORTS: ReadonlySet<string> = new Set([
  * stands for, or leaves out what only TypeScript or the CLI needs (a `never` telling the shapes of a union apart, the
  * key of a brand). Each one with the names of the members its signature leaves out on purpose: the `length` and the `name`
  * of a signal, there only to be an error, the members of the feature of a router, which an application never reads, and what
- * `buildLibrary` alone gives the plugin.
+ * `buildLibrary` and `xd build` alone give the plugin.
  */
 const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<string, readonly string[]>>>>> = {
   '@xaendar/core': {
@@ -89,7 +89,7 @@ const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<s
     RouteHeaders: [],
     QueryParam: ['length', 'name']
   },
-  '@xaendar/build-tools': { XaendarPluginOptions: ['library'], I18nRuntimeOptions: [] },
+  '@xaendar/build-tools': { XaendarPluginOptions: ['library', 'moduleChecks'], I18nRuntimeOptions: [] },
   '@xaendar/ssr': { RenderInputs: [] }
 };
 
