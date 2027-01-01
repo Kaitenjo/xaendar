@@ -23,6 +23,8 @@ const CALLS: ReadonlyArray<readonly [call: string, refused?: string]> = [
   ['await router.navigate(\'/nope\');', '/nope'],
   ['router.href(\'/users/1\');'],
   ['router.href(\'/users/1/delete\');', '/users/1/delete'],
+  ['await router.navigate(`/users/${encodeURIComponent(id)}`);'],
+  ['router.href(`/users/${encodeURIComponent(id)}/edit`);'],
   ['router.isActive(\'/users\');'],
   ['router.isActive(\'/users\', { exact: true });'],
   ['router.isActive(\'/nope\');', '/nope'],

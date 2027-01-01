@@ -823,6 +823,21 @@ describe('Router', () => {
       expect(router.isActive(`/admin/über/a+b/${encodeURIComponent('@me')}`, { exact: true })).toBe(true);
     });
 
+    it('gives back a value written in a path with encodeURIComponent(), which written as it is changes the path', async () => {
+      const router = await start('/');
+      for (const value of ['a/b', 'C#', 'what?', '100%', '%2F', 'è bello', '../admin']) {
+        await router.navigate(`/users/${encodeURIComponent(value)}`);
+        expect(router.params()).toEqual({ id: value });
+      }
+
+      await router.navigate('/users/C#');
+      expect(router.params()).toEqual({ id: 'C' });
+      await router.navigate('/users/a/b');
+      expect(router.params()).not.toHaveProperty('id');
+      await router.navigate(`/users/${encodeURIComponent('..')}`);
+      expect(router.path()).toBe('/');
+    });
+
     it('reads the path as a browser writes it where Node leaves a character as it is', async () => {
       const router = await start('/admin/a^b|c');
       expect(router.path()).toBe('/admin/a%5Eb%7Cc');
