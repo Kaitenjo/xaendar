@@ -2032,7 +2032,7 @@
           "p2Li1": "the providers given to <a href=\"/en/reference/api/di/provideRoot\"><code>provideRoot</code></a>;",
           "p2Li2": "the <code>factory</code> of a <a href=\"/en/reference/api/di/DIToken\"><code>DIToken</code></a>;",
           "p2Li3": "a class declared <a href=\"/en/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>.",
-          "p2End": "Each value of the root is created once per document. A token nobody gives throws, naming it, unless the injection is optional."
+          "p2End": "Each value of the root is created once per document. A token nobody gives throws, naming it, unless the injection is optional; in development the error also names the services that led to it, <code>(OrderService → ApiClient → DIToken(API_URL))</code>."
         },
         "declaring": {
           "title": "Where the providers are declared",

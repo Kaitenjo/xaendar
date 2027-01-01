@@ -2032,7 +2032,7 @@
           "p2Li1": "i provider dati a <a href=\"/it/reference/api/di/provideRoot\"><code>provideRoot</code></a>;",
           "p2Li2": "la <code>factory</code> di un <a href=\"/it/reference/api/di/DIToken\"><code>DIToken</code></a>;",
           "p2Li3": "una classe dichiarata <a href=\"/it/reference/api/di/ProvideIn\"><code>@ProvideIn('root')</code></a>.",
-          "p2End": "Ogni valore della radice viene creato una volta per documento. Un token che nessuno dà lancia un errore che lo nomina, a meno che l’iniezione sia opzionale."
+          "p2End": "Ogni valore della radice viene creato una volta per documento. Un token che nessuno dà lancia un errore che lo nomina, a meno che l’iniezione sia opzionale; in sviluppo l’errore nomina anche i servizi che hanno portato a quel token, <code>(OrderService → ApiClient → DIToken(API_URL))</code>."
         },
         "declaring": {
           "title": "Dove si dichiarano i provider",

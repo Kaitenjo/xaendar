@@ -2192,8 +2192,9 @@ function throwCircular(token: Token<unknown>): never {
 }
 
 /**
- * Throws the error of a token no provider gives, unless the injection is optional. It tells the first ancestor of the
- * node that is a custom element not defined yet, whose providers may be the ones missing.
+ * Throws the error of a token no provider gives, unless the injection is optional. In development it names the values
+ * being created that led to the token, and the first ancestor of the node that is a custom element not defined yet,
+ * whose providers may be the ones missing.
  *
  * @param node - The node the value is injected into.
  * @param token - The token.
@@ -2206,9 +2207,10 @@ function notFound(node: InjectionNode, token: Token<unknown>, flags: number): un
     return undefined;
   }
 
+  const path = DEV_MODE && creating.length > 0 ? ` (${creating.concat(token).map(nameOf).join(' → ')})` : '';
   const pending = DEV_MODE ? findUndefinedAncestor(node) : undefined;
   const hint = DEV_MODE && pending ? `: <${pending}>, above it, is not defined yet, and once it is the value can be injected with inject(node, token)` : '';
-  throw new Error(`No provider of ${nameOf(token)} for ${describe(node)}${hint}${DEV_MODE ? otherCopy() : ''}`);
+  throw new Error(`No provider of ${nameOf(token)} for ${describe(node)}${path}${hint}${DEV_MODE ? otherCopy() : ''}`);
 }
 
 /**

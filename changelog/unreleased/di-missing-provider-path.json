@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["di"],
+  "en": "In development the error of a token nobody gives names the services that led to it: `No provider of DIToken(API_URL) for the document (OrderService → ApiClient → DIToken(API_URL))`.",
+  "it": "In sviluppo l'errore di un token che nessuno dà nomina i servizi che hanno portato a quel token: `No provider of DIToken(API_URL) for the document (OrderService → ApiClient → DIToken(API_URL))`."
+}

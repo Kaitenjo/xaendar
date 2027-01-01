@@ -189,6 +189,38 @@ describe('inject in a provider', () => {
   });
 });
 
+describe('the error of a token nobody gives to a value being created', () => {
+  const MISSING = new DIToken<string>('MISSING');
+  class ApiClient {
+    public readonly url = inject(MISSING);
+  }
+  class OrderService {
+    public readonly api = inject(ApiClient);
+  }
+
+  it('names the values that led to it, from the root and from a node', async () => {
+    await provideRoot([ApiClient]);
+    const element = connect([OrderService]);
+    expect(() => inject(element, OrderService)).toThrow(new Error('No provider of DIToken(MISSING) for the document (OrderService → ApiClient → DIToken(MISSING))'));
+    const outer = connect([ApiClient, { token: API_URL, factory: () => inject(ApiClient).url }]);
+    expect(() => inject(outer, API_URL)).toThrow(new Error(`No provider of DIToken(MISSING) for <${outer.localName}> (DIToken(API_URL) → ApiClient → DIToken(MISSING))`));
+    // Nothing of what failed is left to the next one
+    expect(() => inject(element, MISSING)).toThrow(new Error(`No provider of DIToken(MISSING) for <${element.localName}>`));
+  });
+
+  it('names the alias that led to it', () => {
+    const element = connect([{ token: API_URL, existing: MISSING }]);
+    expect(() => inject(element, API_URL)).toThrow(new Error(`No provider of DIToken(MISSING) for <${element.localName}> (DIToken(API_URL) → DIToken(MISSING))`));
+  });
+
+  it('tells them before the ancestor not defined yet', () => {
+    const pending = document.createElement('x-not-defined-above');
+    document.body.append(pending);
+    const element = connect([ApiClient], pending);
+    expect(() => inject(element, ApiClient)).toThrow(`for <${element.localName}> (ApiClient → DIToken(MISSING)): <x-not-defined-above>, above it, is not defined yet`);
+  });
+});
+
 describe('the signals the code of the providers reads', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -2319,6 +2351,12 @@ describe('a build for production', () => {
     const pending = document.createElement('x-never-defined');
     document.body.append(pending);
     expect(() => inject(child(pending), TOKEN)).toThrow(new Error('No provider of DIToken(TOKEN) for <div>'));
+  });
+
+  it('does not name the values that led to a token nobody gives', () => {
+    devMode.value = false;
+    const element = connect([{ token: API_URL, existing: new DIToken<string>('MISSING') }]);
+    expect(() => inject(element, API_URL)).toThrow(new Error(`No provider of DIToken(MISSING) for <${element.localName}>`));
   });
 
   it('leaves out the checks of the declarations', () => {

@@ -206,6 +206,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** In development, the token given to `@Inject`, or the one of a provider of `@xaendar/di`, is `undefined`: the file of a component exports the token, and a child of its template imports it back, so the child is evaluated before the token exists. With `xd start` the same mistake may show as `ReferenceError: Cannot access 'PRODUCT_ID' before initialization`.
 - **Fix:** Declare the token in a file of its own (`product-id.token.ts`), which both import.
 
+### `No provider of DIToken(API_URL) for the document (OrderService → ApiClient → DIToken(API_URL))`
+
+- **Cause:** No provider gives the token from the node named. In parentheses, in development only, the values being created that led to it: here `OrderService` injects `ApiClient`, which injects `API_URL`. The node is the one providing the last of them, where the lookup of the token started: a service of the root does not see the providers of the elements.
+- **Fix:** Give the token on that node or above it (`provideRoot` for a service of the root), or declare the service on the element whose providers it needs.
+
 ### `No provider of Router for <xd-router-outlet>. Two copies of @xaendar/di run on this page, and neither sees the providers of the other: …`
 
 - **Cause:** In development, the values are given with one copy of `@xaendar/di` and injected with another: two versions installed, one of them inside the folder of another package, or a library with the package bundled in it. The same sentence ends `inject(Router) is called while no provider creates a value` and `provideRoot() is given an initializer nothing starts`. A build for production has the same problem and leaves the sentence out.
