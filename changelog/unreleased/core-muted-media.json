@@ -3,6 +3,6 @@
   "packages": [
     "core"
   ],
-  "en": "A `<video>` or an `<audio>` with `muted`, written in the tag or bound, is now muted when the browser creates it, so a background `<video autoplay muted>` starts: the attribute was there but the sound stayed on, and Chrome blocked the autoplay. A bound `muted` turns the sound off and on.",
-  "it": "Un `<video>` o un `<audio>` con `muted`, scritto nel tag o in un binding, ora è muto quando lo crea il browser, quindi un `<video autoplay muted>` di sfondo parte: l'attributo c'era ma l'audio restava attivo, e Chrome bloccava l'autoplay. Un `muted` in un binding toglie e rimette l'audio."
+  "en": "A `<video>` or an `<audio>` with `muted`, written in the tag or bound, is now muted when the browser creates it, so a background `<video autoplay muted>` starts: the attribute was there but the sound stayed on, and Chrome blocked the autoplay. As in HTML, `muted` counts only at the creation: a binding changing later writes the attribute, and the sound changes with `element.muted` in the code.",
+  "it": "Un `<video>` o un `<audio>` con `muted`, scritto nel tag o in un binding, ora è muto quando lo crea il browser, quindi un `<video autoplay muted>` di sfondo parte: l'attributo c'era ma l'audio restava attivo, e Chrome bloccava l'autoplay. Come in HTML, `muted` conta solo alla creazione: un binding che cambia dopo scrive l'attributo, e l'audio si cambia con `element.muted` nel codice."
 }

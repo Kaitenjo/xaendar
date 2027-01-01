@@ -57,9 +57,10 @@ export function writeAttribute(element: Element, name: string, value: unknown): 
 /**
  * Writes the text of an attribute, or removes the attribute, only when the element does not hold it already.
  *
- * `muted` of a `<video>` or of an `<audio>` mutes and unmutes the element too, through its property: the browser reads the
- * attribute only on an element its HTML parser creates, so that a video created here would play its sound, or, with
- * `autoplay`, not start at all.
+ * `muted` mutes a `<video>` or an `<audio>` being created, which no parent holds yet, through its property: HTML reads the
+ * attribute once, as the element is created, which the browser does only from its parser, so that a video created here
+ * would play its sound, or, with `autoplay`, not start at all. From then on only the attribute is written, as
+ * `setAttribute` does: the sound is changed by the property, in the code.
  *
  * The `open` of a `<details>` or of a `<dialog>` adopted from the HTML of the server is left as it is while the page
  * hydrates: the browser writes it as the user opens and closes them, which the user may have done before the scripts
@@ -80,8 +81,8 @@ export function writeAttributeText(element: Element, name: string, text: string 
   }
 
   text === null ? members.removeAttribute(name) : setAttributeText(members, name, text);
-  if (name === 'muted' && (members.localName === 'video' || members.localName === 'audio')) {
-    (element as HTMLMediaElement).muted = text !== null;
+  if (name === 'muted' && text !== null && !members.parentNode && (members.localName === 'video' || members.localName === 'audio')) {
+    (element as HTMLMediaElement).muted = true;
   }
 }
 

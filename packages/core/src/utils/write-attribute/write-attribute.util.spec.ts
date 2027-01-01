@@ -131,25 +131,25 @@ describe('writeAttribute', () => {
     }
   });
 
-  it.each(['video', 'audio'])('mutes and unmutes a <%s> with its attribute, which the browser reads only from the HTML it parses', name => {
+  it.each(['video', 'audio'])('mutes a <%s> being created with its attribute, and writes only the attribute from then on', name => {
     const media = document.createElement(name) as HTMLMediaElement;
     // The property of happy-dom reflects the attribute, the one of the browsers does not
     Object.defineProperty(media, 'muted', { value: false, writable: true });
 
-    writeAttribute(media, 'muted', '');
-    expect([media.hasAttribute('muted'), media.muted]).toEqual([true, true]);
-
-    // The person watching turned the sound on: the same value written again leaves it
-    media.muted = false;
-    writeAttribute(media, 'muted', true);
+    writeAttribute(media, 'controls', true);
     expect(media.muted).toBe(false);
 
-    media.muted = true;
-    writeAttribute(media, 'controls', true);
-    expect(media.muted).toBe(true);
+    writeAttribute(media, 'muted', true);
+    expect([media.hasAttribute('muted'), media.muted]).toEqual([true, true]);
 
+    document.createElement('div').append(media);
     writeAttribute(media, 'muted', false);
-    expect([media.hasAttribute('muted'), media.muted]).toEqual([false, false]);
+    expect([media.hasAttribute('muted'), media.muted]).toEqual([false, true]);
+
+    // The person watching turned the sound on
+    media.muted = false;
+    writeAttribute(media, 'muted', true);
+    expect([media.hasAttribute('muted'), media.muted]).toEqual([true, false]);
   });
 
   it('writes no property for the muted attribute of another element', () => {
@@ -160,15 +160,15 @@ describe('writeAttribute', () => {
     expect(element.muted).toBeUndefined();
   });
 
-  it('unmutes a <video> when the branch muting it goes', () => {
+  it('leaves the sound of a <video> as it is when the branch muting it goes', () => {
     const context = _scope(null, EMPTY_LAYOUT);
     const video = document.createElement('video');
     Object.defineProperty(video, 'muted', { value: false, writable: true });
     const attribute: RenderElementAttributeTemplateValue = { name: 'muted', value: () => true, setter: _setProperty };
     _setExpressionProperty(context, video, attribute);
-    expect(video.muted).toBe(true);
+    document.createElement('div').append(video);
 
     _removeAttribute(context, video, attribute);
-    expect(video.muted).toBe(false);
+    expect([video.hasAttribute('muted'), video.muted]).toEqual([false, true]);
   });
 });
