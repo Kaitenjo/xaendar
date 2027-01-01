@@ -141,8 +141,8 @@ describe('xaendarPlugin()', () => {
     expect(plugin).toHaveProperty('configureVitest', expect.any(Function));
   });
 
-  it('lets no file of a build wait for the one waiting for it', () => {
-    expect(xaendarPlugin().map(({ name }) => name)).toEqual(['xaendar:source', 'xaendar', 'xaendar:loader-imports']);
+  it('gives the plugins of the sources, of the components and of the files waiting for each other', () => {
+    expect(xaendarPlugin().map(({ name }) => name)).toEqual(['xaendar:source', 'xaendar', 'xaendar:unneeded-imports']);
   });
 
   it('shares a single plugin state with a real NodeCompilerHost and the loaded tsconfig across every hook', () => {

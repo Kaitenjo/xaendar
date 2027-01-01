@@ -5223,6 +5223,14 @@
           "callout5": {
             "heading": "Import CSS",
             "body": "Gli <code>@import</code> di file vengono risolti in fase di build, in CSS, Sass e Less. Quello di un URL assoluto viene scartato dal browser, perché i fogli di stile costruiti non lo supportano. Vedi <a href=\"/it/components/styling\">Stili</a>."
+          },
+          "callout6": {
+            "heading": "I polyfill vanno in main.ts",
+            "body": "I moduli che più pagine condividono finiscono in file a parte, che girano prima di quelli che li importano. Un polyfill che <code>bootstrap.ts</code> importa per primo può quindi girare dopo i moduli che ne hanno bisogno: importalo in <code>main.ts</code>, prima di <code>await import('./bootstrap')</code>."
+          },
+          "callout7": {
+            "heading": "Raggruppare i moduli da sé",
+            "body": "Se raggruppi tu i moduli in <code>build.rolldownOptions.output</code>, con <code>codeSplitting.groups</code> o <code>manualChunks</code>, aggiungi lì anche <code>strictExecutionOrder: true</code>, con Vite 8.4.4 o successivo. Senza, un modulo può girare prima di uno di cui ha bisogno, o due file possono aspettarsi a vicenda per sempre: la pagina compilata resta vuota, o il server si ferma all’avvio, mentre il dev server funziona. L’opzione costa qualche punto percentuale di JavaScript in più."
           }
         },
         "summary": {

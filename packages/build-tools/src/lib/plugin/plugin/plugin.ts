@@ -22,12 +22,12 @@ import { createConfigureVitestHook } from '../configure-vitest/configure-vitest'
 import { createGenerateBundleHook } from '../generate-bundle/generate-bundle';
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
-import { createLoaderImportsPlugin } from '../loader-imports/loader-imports';
 import { createRemovedSignalsHook } from '../removed-signals/removed-signals';
 import { createResolveIdHook } from '../resolve-id/resolve-id';
 import { createSourceTransformHook } from '../source-transform/source-transform';
 import { createTransformIndexHtmlHook } from '../transform-index-html/transform-index-html';
 import { createTransformHook } from '../transform/transform';
+import { createUnneededImportsPlugin } from '../unneeded-imports/unneeded-imports';
 import { createWatchChangeHook } from '../watch-change/watch-change';
 
 /**
@@ -192,6 +192,6 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
       transform: { order: 'pre', filter: { id: { include: MODULE_FILE_RE, exclude: NODE_MODULES_RE } }, handler: createSourceTransformHook(state) }
     },
     plugin,
-    createLoaderImportsPlugin()
+    createUnneededImportsPlugin()
   ];
 }
