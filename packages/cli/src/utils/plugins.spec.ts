@@ -64,6 +64,13 @@ describe('createPlugins()', () => {
     expect(vi.mocked(xaendarPlugin).mock.calls[1][0]!.i18n).toBeUndefined();
   });
 
+  it('gives the xaendar plugin the checks of the modules another build shares', () => {
+    const moduleChecks = new Map();
+    createPlugins(undefined, undefined, undefined, moduleChecks);
+
+    expect(vi.mocked(xaendarPlugin).mock.calls[0][0]!.moduleChecks).toBe(moduleChecks);
+  });
+
   it('adds the devtools when the command asks for them, unless the project turns them off', () => {
     createPlugins(undefined, undefined, true);
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app', devtools: false }));
@@ -125,7 +132,7 @@ describe('createPlugins()', () => {
     writeFileSync(join(projectDir, 'xaendar.json'), JSON.stringify({ name: 'app' }));
     createPlugins();
 
-    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }], [{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined }]]);
+    expect(vi.mocked(xaendarPlugin).mock.calls).toStrictEqual([[{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined, moduleChecks: undefined }], [{ customElements: undefined, compilerExtensions: undefined, strictEvents: undefined, security: undefined, devtools: undefined, styles: undefined, ssr: undefined, libraries: undefined, staticReport: undefined, moduleChecks: undefined }]]);
   });
 
   it('passes the libraries of the workspace, their folders resolved against it', () => {

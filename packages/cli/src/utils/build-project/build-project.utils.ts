@@ -1,3 +1,4 @@
+import type { XaendarPluginOptions } from '@xaendar/build-tools';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { relative, resolve } from 'node:path';
 import { build, type Rolldown } from 'vite';
@@ -63,7 +64,9 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
     }
   }
 
-  const plugins = i18n ? createPlugins(staticReport, i18n.i18n) : createPlugins(staticReport);
+  // Shared by the two builds: a warning on a module of both is told once, and again by the next build of the project
+  const moduleChecks: XaendarPluginOptions['moduleChecks'] = new Map();
+  const plugins = createPlugins(staticReport, i18n?.i18n, undefined, moduleChecks);
   await build(locale ? { plugins, ...inline, build: { outDir: locale.outDir } } : { plugins });
   if (!ssrPaths) {
     return undefined;
@@ -80,7 +83,7 @@ export async function buildProject(staticReport?: boolean, i18n?: LocaleBuild | 
   // Never watched, whatever the configuration says: the build gives its files. A folder outside of the project is not
   // emptied, as Vite does by default: it may hold more than the build
   const output = await build({
-    plugins: createPlugins(undefined, i18n?.i18n),
+    plugins: createPlugins(undefined, i18n?.i18n, undefined, moduleChecks),
     ...inline,
     build: { ssr: entry, outDir, emptyOutDir: isInside(outDir, process.cwd()), copyPublicDir: false, watch: null }
   }) as Rolldown.RolldownOutput | Rolldown.RolldownOutput[];

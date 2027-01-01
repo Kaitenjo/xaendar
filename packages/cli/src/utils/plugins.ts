@@ -23,14 +23,16 @@ import { assertNoLibraryStyles, readXaendarConfig, resolveSsrPaths } from './xae
  * @param i18n - The locale to compile in, with its catalog (the `i18n` option of the plugin), for a project with `i18n` in its
  *   `xaendar.json`: one build, or the dev server of `xd start --locale`, is one language. In the mode `runtime`, every one.
  * @param devtools - Whether the command adds the devtools to its pages, unless `xaendar.json` says `"devtools": false`.
+ * @param moduleChecks - What the compiler extensions said of the modules, which the build of the browser shares with the one of the
+ *   server (the `moduleChecks` option of the plugin).
  * @returns The plugins, in the order they must run.
  */
-export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean): PluginOption[] {
+export function createPlugins(staticReport?: boolean, i18n?: XaendarPluginOptions['i18n'], devtools?: boolean, moduleChecks?: XaendarPluginOptions['moduleChecks']): PluginOption[] {
   const config = readXaendarConfig();
   const libraries = Object.values(config?.libs ?? {}).map(({ root, outDir }) => resolveLibraryFolder(process.cwd(), root, outDir));
   return [
     createBabelPlugin(),
-    xaendarPlugin({ ...readPluginOptions(devtools), staticReport, ...(i18n && { i18n }) }),
+    xaendarPlugin({ ...readPluginOptions(devtools), staticReport, moduleChecks, ...(i18n && { i18n }) }),
     ...createTokenPlugins(config),
     ...createPwaPlugins(config, libraries),
     createTsconfigPathsPlugin(),

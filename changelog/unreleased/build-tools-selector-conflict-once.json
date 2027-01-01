@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "build-tools"
+  ],
+  "en": "`xd build` of an application rendered on the server warns once, no longer twice, about a selector two libraries define.",
+  "it": "`xd build` di un'applicazione renderizzata sul server avvisa una volta sola, non più due, di un selettore definito da due librerie."
+}

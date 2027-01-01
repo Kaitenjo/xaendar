@@ -8,8 +8,8 @@ import { isTransformableModule } from '../module-transform/module-transform.util
 
 /**
  * Runs the checks of the modules the compiler extensions of the project give (`CompilerExtension.checkModule`) over a module,
- * once for each version of it: the environment of the server transforms the same modules as the one of the browser, and gets
- * the answer of the first. The options of the extensions have no part in it.
+ * once for each version of it: the environment of the server, or its build, transforms the same modules as the one of the browser,
+ * and gets the answer of the first. The options of the extensions have no part in it.
  *
  * A project whose extensions check no module costs a test, and a module that is not one of the project (see
  * `isTransformableModule`) the one of its id.

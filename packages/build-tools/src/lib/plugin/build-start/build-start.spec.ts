@@ -143,6 +143,13 @@ describe('createBuildStartHook() with compiled libraries', () => {
     await run(createState({ isBuild: false, packageLibraries: libraries as never }), 'client', warn);
 
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Selector "ui-card" is defined by both @acme/ui and @other/kit\\u0007'));
+
+    // The build of the server registers them too, without repeating it
+    clearMetadataRegistry();
+    warn.mockClear();
+    await run(createState({ packageLibraries: libraries as never }), 'server', warn);
+    expect(getLibrarySelectorOwner('ui-card')).toBe('@acme/ui');
+    expect(warn).not.toHaveBeenCalled();
     clearMetadataRegistry();
   });
 });

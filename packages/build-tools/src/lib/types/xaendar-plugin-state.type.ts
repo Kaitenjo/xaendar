@@ -139,7 +139,8 @@ export type XaendarPluginState = {
   extensions?: LoadedCompilerExtensions;
   /**
    * What the compiler extensions said of the modules they check (`CompilerExtension.checkModule`), by path, `undefined` while
-   * none was checked: a version of a module is checked once, for all the environments.
+   * none was checked: a version of a module is checked once, for all the environments and for the builds sharing the map (see
+   * `XaendarPluginOptions`).
    */
   moduleChecks?: Map<string, ModuleCheck>;
   /**

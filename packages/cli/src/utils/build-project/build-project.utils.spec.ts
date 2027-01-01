@@ -89,6 +89,19 @@ describe('buildProject()', () => {
     });
   });
 
+  it('shares the checks of the modules between its two builds, and not with the next ones', async () => {
+    vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
+    vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
+
+    await buildProject();
+    await buildProject();
+
+    const [browser, server, next] = createPlugins.mock.calls.map(args => (args as unknown[])[3]);
+    expect(browser).toBeInstanceOf(Map);
+    expect(server).toBe(browser);
+    expect(next).not.toBe(browser);
+  });
+
   it('removes the languages a build with i18n wrote, which the server would look for, from a project without it', async () => {
     vi.mocked(readXaendarConfig).mockReturnValue({ ssr: { entry: 'src/entry-server' } });
     vi.mocked(build).mockResolvedValue({ output: [] } as unknown as Awaited<ReturnType<typeof build>>);
@@ -238,7 +251,7 @@ describe('buildProject() of a language', () => {
 
     expect(await buildProject(true, locale)).toBeUndefined();
 
-    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(true, { locale: 'it' });
+    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(true, { locale: 'it' }, undefined, new Map());
     expect(build).toHaveBeenCalledExactlyOnceWith({ plugins: PLUGINS, base: '/it/', build: { outDir: resolve('dist/it/client') } });
     expect(resolveConfig).not.toHaveBeenCalled();
   });
@@ -251,7 +264,7 @@ describe('buildProject() of a language', () => {
 
     expect(await buildProject(undefined, createLocaleBuild('it'))).toBe(resolve('dist/it/server/entry-server.js'));
 
-    expect(createPlugins).toHaveBeenLastCalledWith(undefined, { locale: 'it' });
+    expect(createPlugins).toHaveBeenLastCalledWith(undefined, { locale: 'it' }, undefined, new Map());
     expect(build).toHaveBeenNthCalledWith(2, {
       plugins: PLUGINS,
       base: '/it/',
@@ -292,7 +305,7 @@ describe('buildProject() of every language', () => {
   it('builds the browser and the server once, with the base and the folders of the project, and copies the template of each language', async () => {
     expect(await buildProject(true, createRuntimePlan('prefix'))).toBe(resolve('dist/server/entry-server.js'));
 
-    expect(createPlugins.mock.calls).toEqual([[true, { locale: 'en' }], [undefined, { locale: 'en' }]]);
+    expect(createPlugins.mock.calls).toEqual([[true, { locale: 'en' }, undefined, new Map()], [undefined, { locale: 'en' }, undefined, new Map()]]);
     expect(build).toHaveBeenCalledTimes(2);
     expect(build).toHaveBeenNthCalledWith(1, { plugins: PLUGINS });
     expect(build).toHaveBeenNthCalledWith(2, {
@@ -359,7 +372,7 @@ describe('buildLocales()', () => {
 
     await buildLocales(true);
 
-    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(true, { locale: 'en' });
+    expect(createPlugins).toHaveBeenCalledExactlyOnceWith(true, { locale: 'en' }, undefined, new Map());
     expect(build).toHaveBeenCalledExactlyOnceWith({ plugins: PLUGINS });
     expect(log.mock.calls.map(([message]) => message)).toEqual(['●  en, it: building into dist', '✔  2 languages built']);
     expect(writeLocaleManifest).toHaveBeenCalledExactlyOnceWith(plan);

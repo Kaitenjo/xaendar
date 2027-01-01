@@ -4,6 +4,7 @@ import { xaendarPlugin } from '../../plugin/plugin/plugin';
 import type { LibraryAnalysis } from '../../types/library-analysis.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
+import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import { createPackagesPlugin } from '../library-packages/library-packages.utils';
 import { addXaendarPackage } from '../xaendar-packages/xaendar-packages.utils';
 
@@ -49,9 +50,10 @@ export function createExternalMatcher(packageJson: LibraryPackageJson, xaendarPa
  * @param outDir - The folder of the build.
  * @param external - Tells the imports left out of the build (see {@link createExternalMatcher}).
  * @param server - Whether the configuration builds the library for the server.
+ * @param moduleChecks - The checks of the modules the builds of the library share (the `moduleChecks` option of the plugin).
  * @returns The configuration.
  */
-export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonly PluginOption[] | undefined, analysis: LibraryAnalysis, outDir: string, external: (id: string) => boolean, server: boolean): InlineConfig {
+export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonly PluginOption[] | undefined, analysis: LibraryAnalysis, outDir: string, external: (id: string) => boolean, server: boolean, moduleChecks?: XaendarPluginOptions['moduleChecks']): InlineConfig {
   const allPlugins = new Array<PluginOption>();
   if (plugins?.length) {
     for (let i = 0; i < plugins.length; i++) {
@@ -59,7 +61,7 @@ export function createLibraryBuildConfig(library: LibraryBuild, plugins: readonl
     }
   }
 
-  allPlugins.push(...xaendarPlugin({ library }), createSideEffectsPlugin(analysis.modules), createStylesheetsPlugin(library));
+  allPlugins.push(...xaendarPlugin({ library, moduleChecks }), createSideEffectsPlugin(analysis.modules), createStylesheetsPlugin(library));
   if (!server) {
     allPlugins.push(createPackagesPlugin(library));
   }

@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { build, createLogger, createServer, type InlineConfig, type Logger, type ViteDevServer } from 'vite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toPosixPath } from '../../utils/path/path.utils';
+import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import { xaendarPlugin } from './plugin';
 
 const TIMEOUT = 120_000;
@@ -84,9 +85,10 @@ const template = (to: string) => `@import { LinkDirective } from '@acme/links';\
 /**
  * The configuration of the fixture project, whose log is kept.
  *
+ * @param moduleChecks - The checks of the modules shared with another build.
  * @returns The configuration.
  */
-function config(): InlineConfig {
+function config(moduleChecks?: XaendarPluginOptions['moduleChecks']): InlineConfig {
   const customLogger: Logger = Object.assign(createLogger('silent'), {
     error: (message: string) => { logged.errors.push(message); },
     warn: (message: string) => { logged.warnings.push(message); }
@@ -96,7 +98,7 @@ function config(): InlineConfig {
     configFile: false,
     customLogger,
     // The decorators are transpiled first, as the CLI configures it
-    plugins: [babel({ plugins: [[DECORATORS, { version: '2023-11' }]] }), xaendarPlugin({ compilerExtensions: ['@acme/links'] })],
+    plugins: [babel({ plugins: [[DECORATORS, { version: '2023-11' }]] }), xaendarPlugin({ compilerExtensions: ['@acme/links'], moduleChecks })],
     build: {
       write: false,
       minify: false,
@@ -170,6 +172,21 @@ describe('a build of a project depending on a package that looks after its direc
     const warnings = logged.warnings.join('\n');
     expect(warnings).toContain('The page /old is deprecated');
     expect(warnings).toContain(`${root}/src/routes.ts\n[Ln 4, Col 9] - A route ends with no slash\n ---> '/odd/'`);
+  }, TIMEOUT);
+
+  it('shows once a warning of a module two builds share, and the ones of the modules of the second alone', async () => {
+    write({ 'src/routes.ts': routes('/odd/'), 'src/server.ts': `import './main';\n${routes('/odd/')}` });
+    const moduleChecks = new Map();
+    const server = config(moduleChecks);
+
+    await build(config(moduleChecks));
+    await build({ ...server, build: { ...server.build, lib: false, ssr: `${root}/src/server.ts` } });
+    const warnings = logged.warnings.filter(message => message.includes('A route ends with no slash'));
+    expect(warnings).toEqual([expect.stringContaining('/src/routes.ts'), expect.stringContaining('/src/server.ts')]);
+
+    await build(config(new Map()));
+    expect(logged.warnings.filter(message => message.includes('/src/routes.ts'))).toHaveLength(2);
+    rmSync(`${root}/src/server.ts`);
   }, TIMEOUT);
 
   it('fails naming the extension when its check of the arguments throws', async () => {

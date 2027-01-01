@@ -8,6 +8,7 @@ import { clearMetadataRegistry } from '../../registry/metadata-registry/metadata
 import type { BuildLibraryOptions } from '../../types/build-library-options.type';
 import type { LibraryBuild } from '../../types/library-build.type';
 import type { LibraryPackageJson } from '../../types/library-package-json.type';
+import type { XaendarPluginOptions } from '../../types/xaendar-plugin-options.type';
 import { resolvePosixPath, toRealPath } from '../../utils/path/path.utils';
 import { resolveWorkspaceLibraries } from '../../utils/workspace-libraries/workspace-libraries.utils';
 import { analyzeLibrary, createLibraryProgram } from '../library-analysis/library-analysis.utils';
@@ -100,12 +101,13 @@ async function compileLibrary(options: BuildLibraryOptions): Promise<void> {
   checkLibraryDeclarations(program);
   const xaendarPackages = new Set<string>();
   const external = createExternalMatcher(packageJson, xaendarPackages);
+  const moduleChecks: XaendarPluginOptions['moduleChecks'] = new Map();
 
-  await buildModules(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false));
+  await buildModules(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, false, moduleChecks));
   // First of all: the next build of the library may empty this folder, even when this one stops halfway (see assertPackageFolder)
   await writeFile(`${outDir}/package.json`, `${JSON.stringify({ name: library.name })}\n`, 'utf-8');
   if (library.ssr) {
-    await buildModules(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true));
+    await buildModules(createLibraryBuildConfig(library, options.plugins, analysis, outDir, external, true, moduleChecks));
   }
 
   const undeclared = findUndeclaredTypePackages(emitLibraryDeclarations(program, analysis, xaendarPackages), packageJson);

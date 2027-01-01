@@ -34,9 +34,10 @@ export function createBuildStartHook(state: XaendarPluginState): NonNullable<Hoo
       this.warn(state.projectError);
     }
 
-    // Two libraries defining a selector work through a scope of the application: a warning, never a failure
+    const browser = !state.strategies[this.environment.config.consumer].server;
+    // Two libraries defining a selector work through a scope of the application: a warning, never a failure, which the server would repeat
     const conflicts = state.packageLibraries ? registerPackageLibraries(state.packageLibraries) : undefined;
-    if (conflicts?.length) {
+    if (browser && conflicts?.length) {
       for (let i = 0; i < conflicts.length; i++) {
         this.warn(escapeControls(conflicts[i]));
       }
@@ -46,7 +47,6 @@ export function createBuildStartHook(state: XaendarPluginState): NonNullable<Hoo
       return;
     }
 
-    const browser = !state.strategies[this.environment.config.consumer].server;
     if (state.ssr?.staticComponents) {
       state.staticComponents = await findStaticComponents(state);
       if (browser) {

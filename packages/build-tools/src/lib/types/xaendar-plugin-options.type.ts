@@ -2,6 +2,7 @@ import type { CompileOptions } from '@xaendar/compiler';
 import type { BuildLibraryOptions } from './build-library-options.type';
 import type { I18nBuildOptions } from './i18n-build-options.type';
 import type { I18nRuntimeOptions } from './i18n-runtime-options.type';
+import type { ModuleCheck } from './module-check.type';
 import type { XaendarLibraryOptions } from './xaendar-library-options.type';
 
 /**
@@ -99,6 +100,12 @@ export type XaendarPluginOptions = {
    * their entries, and their files are compiled with their own options. Defaults to none.
    */
   readonly libraries?: readonly XaendarLibraryOptions[];
+  /**
+   * Internal, set by `xd build` and `buildLibrary` alone. What the compiler extensions said of the modules they check, by path: the build of the
+   * browser and the one of the server get the same map, empty at first, so that a warning both would give is printed once.
+   * Defaults to a map of the plugin.
+   */
+  readonly moduleChecks?: Map<string, ModuleCheck>;
   /**
    * Internal, set by `buildLibrary` alone, never by a project. The library the build compiles: its files are compiled
    * with its options and type-checked with the `tsconfig.json` of its folder, and, when it renders on the server, the

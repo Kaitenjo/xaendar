@@ -159,6 +159,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     setLogger: value => logger = value,
     logInfo: message => (logger ?? console).info(message),
     logError,
+    moduleChecks: options.moduleChecks,
     strategies: { 
       client: CLIENT_STRATEGY, 
       server: options.ssr || options.library?.ssr ? SERVER_STRATEGY : CLIENT_STRATEGY

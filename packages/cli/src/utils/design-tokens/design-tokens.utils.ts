@@ -156,6 +156,11 @@ function createLibraryTokensPlugin(config: XaendarConfig | undefined, linked: re
     // The preview and the specs build no page
     apply: (_config, { isPreview }) => !isPreview && !process.env['VITEST'],
     configResolved({ logger, root, build }) {
+      // The build of the server follows the one of the browser, which told them
+      if (build.ssr) {
+        return;
+      }
+
       for (const name of findUnloadedLibraryTokens(config, linked, process.cwd(), resolve(root, build.outDir))) {
         logger.warn(`${name} publishes design tokens no page loads: its components read custom properties without a value. Add "${name}/tokens.css" to the tokens of xaendar.json, before your own.`);
       }

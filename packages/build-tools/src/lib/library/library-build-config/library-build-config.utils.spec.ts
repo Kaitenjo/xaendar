@@ -54,8 +54,9 @@ describe('createLibraryBuildConfig()', () => {
   it('builds an ES module for each entry, without minifying the code nor writing the ids of the modules', () => {
     const babel = { name: 'babel' };
     const external = () => false;
+    const moduleChecks = new Map();
 
-    const config = createLibraryBuildConfig(LIBRARY, [babel], ANALYSIS, '/ws/dist/ui', external, false);
+    const config = createLibraryBuildConfig(LIBRARY, [babel], ANALYSIS, '/ws/dist/ui', external, false, moduleChecks);
 
     expect(config).toMatchObject({
       configFile: false,
@@ -75,7 +76,7 @@ describe('createLibraryBuildConfig()', () => {
     });
     expect(config.ssr).toBeUndefined();
     expect(config.plugins?.map(plugin => (plugin as Plugin).name)).toEqual(['babel', 'xaendar:source', 'xaendar', 'xaendar:library-side-effects', 'xaendar:library-stylesheets', 'xaendar:library-packages']);
-    expect(xaendarPlugin).toHaveBeenCalledWith({ library: LIBRARY });
+    expect(xaendarPlugin).toHaveBeenCalledWith({ library: LIBRARY, moduleChecks });
   });
 
   it('builds the library for the server into the folder server, its dependencies inlined but the external ones', () => {

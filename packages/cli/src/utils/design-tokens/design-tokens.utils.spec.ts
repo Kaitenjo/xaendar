@@ -119,6 +119,10 @@ describe('createTokenPlugins()', () => {
 
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith('@acme/ui publishes design tokens no page loads: its components read custom properties without a value. Add "@acme/ui/tokens.css" to the tokens of xaendar.json, before your own.');
 
+    // The build of the server would repeat them
+    (configResolved as (config: unknown) => void)({ logger, root: dir, build: { outDir: 'www', ssr: 'src/entry-server' } });
+    expect(logger.warn).toHaveBeenCalledOnce();
+
     const applies = apply as (config: object, env: ConfigEnv) => boolean;
     const env: ConfigEnv = { command: 'build', mode: 'production' };
     expect(applies({}, env)).toBe(false);

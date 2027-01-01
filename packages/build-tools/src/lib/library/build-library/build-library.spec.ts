@@ -168,7 +168,7 @@ describe('buildLibrary()', () => {
     expect(analyzeLibrary).toHaveBeenCalledWith(library, PROGRAM);
     expect(createLibraryManifest).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, ANALYSIS, PROGRAM, library, '1.2.0', REGISTRY);
     expect(loadCompilerExtensions).toHaveBeenCalledExactlyOnceWith(ROOT, { compilerExtensions: undefined, configDir: WORKSPACE });
-    expect(createLibraryBuildConfig).toHaveBeenCalledExactlyOnceWith(library, plugins, ANALYSIS, OUT_DIR, EXTERNAL, false);
+    expect(createLibraryBuildConfig).toHaveBeenCalledExactlyOnceWith(library, plugins, ANALYSIS, OUT_DIR, EXTERNAL, false, new Map());
     expect(build).toHaveBeenCalledExactlyOnceWith({ server: false });
     const xaendarPackages = vi.mocked(createExternalMatcher).mock.calls[0][1];
     expect(createExternalMatcher).toHaveBeenCalledWith({ name: '@acme/ui', version: '1.4.0' }, new Set());
@@ -303,6 +303,10 @@ describe('buildLibrary()', () => {
 
     expect(build).toHaveBeenNthCalledWith(1, { server: false });
     expect(build).toHaveBeenNthCalledWith(2, { server: true });
+    // The same checks of the modules, whose warnings are printed once
+    const [browser, server] = vi.mocked(createLibraryBuildConfig).mock.calls.map(args => args[6]);
+    expect(browser).toBeInstanceOf(Map);
+    expect(server).toBe(browser);
     expect(createLibraryPackageJson).toHaveBeenCalledWith(expect.anything(), ANALYSIS, true, '1.2.0', new Set());
   });
 
@@ -317,7 +321,7 @@ describe('buildLibrary()', () => {
     expect(getClientModuleFiles('/ws/libraries/charts/src/pie.ts')).toBeUndefined();
     expect(disposeLanguageService).toHaveBeenCalledOnce();
     expect(createLibraryProgram).toHaveBeenCalledWith(expect.objectContaining({ name: 'charts', dependencies: { '@acme/ui': '/ws/dist/ui' } }), resolvePosixPath('/ws/dist/charts'));
-    expect(createLibraryBuildConfig).toHaveBeenCalledWith(expect.objectContaining({ dependencies: { '@acme/ui': '/ws/dist/ui' } }), undefined, ANALYSIS, resolvePosixPath('/ws/dist/charts'), EXTERNAL, false);
+    expect(createLibraryBuildConfig).toHaveBeenCalledWith(expect.objectContaining({ dependencies: { '@acme/ui': '/ws/dist/ui' } }), undefined, ANALYSIS, resolvePosixPath('/ws/dist/charts'), EXTERNAL, false, new Map());
   });
 
   it('writes the Custom Elements Manifest of its elements when the library defines some, described before the builds', async () => {
