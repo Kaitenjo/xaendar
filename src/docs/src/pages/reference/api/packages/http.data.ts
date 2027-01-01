@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, ENTRY_SERVER, PROBLEM, RETRY, SEARCH, SHARED, USER_CARD } from './http.snippets';
+import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, ENTRY_SERVER, FORWARDED, PROBLEM, RETRY, SEARCH, SHARED, USER_CARD } from './http.snippets';
 
 /**
  * The symbols of `@xaendar/http`.
@@ -186,6 +186,7 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
       usage: [
         { key: 'token', snippets: [AUTH] },
         { key: 'response', snippets: [RETRY] },
+        { key: 'page', snippets: [FORWARDED] },
         { key: 'cache', snippets: [CACHE] }
       ],
       guides: ['patterns/async-data']
@@ -202,10 +203,12 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
       signature: `type HttpContext = {
   readonly inject: HttpInject;
   readonly credentialed: boolean;
+  readonly pageRequest: Request | undefined;
 };`,
       members: [
         { name: 'inject', group: 'properties', signature: 'readonly inject: HttpInject' },
-        { name: 'credentialed', group: 'properties', signature: 'readonly credentialed: boolean' }
+        { name: 'credentialed', group: 'properties', signature: 'readonly credentialed: boolean' },
+        { name: 'pageRequest', group: 'properties', signature: 'readonly pageRequest: Request | undefined' }
       ],
       guides: ['patterns/async-data']
     },

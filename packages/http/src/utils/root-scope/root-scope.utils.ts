@@ -18,11 +18,12 @@ export function rootScope(document: Document): HttpScope {
   const { interceptors } = options;
   const injectRoot = ((token: Token<unknown>, given?: InjectOptions) => inject(document, token, given as never)) as HttpInject;
   const controller = SERVER ? new AbortController() : undefined;
+  const serverPage = SERVER ? pageOf(document) : undefined;
   return {
     document,
     options,
     over: controller?.signal,
-    shared: options.share?.(SERVER && pageOf(document) !== undefined),
+    shared: options.share?.(serverPage !== undefined),
     intercept(last, held, page) {
       let next = last;
       for (let i = interceptors.length - 1; i >= 0; i--) {
@@ -32,7 +33,7 @@ export function rootScope(document: Document): HttpScope {
         // `finally` runs
         next = async request => {
           held.push(request);
-          const context: HttpContext = { inject: injectRoot, credentialed: (page?.isCredentialed ?? isCredentialed)(request, document) };
+          const context: HttpContext = { inject: injectRoot, credentialed: (page?.isCredentialed ?? isCredentialed)(request, document), pageRequest: SERVER ? serverPage?.request : undefined };
           if (!SERVER || !page) {
             return interceptor(request, after, context);
           }

@@ -27,6 +27,11 @@ const DEV_SERVER = /* @__PURE__ */ Symbol.for('xaendar.devServer');
 const PAGE_REQUEST = 'x-xaendar-page';
 
 /**
+ * The headers of the request of a page telling who its visitor is, which an interceptor may pass on (`pageRequest`).
+ */
+const VISITOR_HEADERS = ['authorization', 'cookie'] as const;
+
+/**
  * The longest time a timer waits, about 24 days: a longer one, `Infinity` included, would end at once.
  */
 const LONGEST_TIMEOUT = 2 ** 31 - 1;
@@ -166,15 +171,22 @@ export async function send<Value>(http: HttpScope, request: PreparedRequest, sig
       answered.push(one);
       // The page a cache gives to others is written for a guest: what this visitor alone sees, and their language,
       // would reach them all
-      const forwarded = due && !isShared(page);
-      if (forwarded) {
+      const kept = isShared(page);
+      const forwarded = due && !kept;
+      // N.B. Deliberate: what an interceptor passes on of the page is told from a credential of the application by its
+      // value, the same: the cookies and the Authorization of the visitor, never a key the server holds
+      const passed = VISITOR_HEADERS.filter(name => reaching.headers.has(name) && reaching.headers.get(name) === page.request?.headers.get(name));
+      const personal = due || passed.length > 0;
+      if (personal && !kept) {
         keepForVisitor(page, reaching.url);
-      } else if (DEV && due && page.request) {
-        console.warn(`@xaendar/http: ${reaching.url} is requested without the cookies of the visitor, since the Cache-Control of ${new URL(page.request.url).pathname} lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`);
+      } else if (DEV && personal && page.request) {
+        console.warn(`@xaendar/http: ${reaching.url} is requested without the ${due ? 'cookies' : passed.join(' and the ')} of the visitor, since the Cache-Control of ${new URL(page.request.url).pathname} lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`);
       }
 
-      if (toSite || forwarded || follows && language) {
+      const withheld = kept ? passed : [];
+      if (toSite || forwarded || withheld.length > 0 || follows && language) {
         const headers = new Headers(reaching.headers);
+        withheld.forEach(name => headers.delete(name));
         if (toSite) {
           headers.set(PAGE_REQUEST, '1');
         }

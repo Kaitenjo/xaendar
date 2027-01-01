@@ -40,6 +40,15 @@ export type HttpContext = {
    * on the language, which the client adds too.
    */
   readonly credentialed: boolean;
+  /**
+   * The request the page answers, on the server: what an interceptor passes on of it, as the address of the visitor an
+   * API limits by, which the client never adds. `undefined` in the browser, and for a page without a request (one `xd
+   * prerender` writes). It holds the `Cookie` of the visitor: pass on a header by its name, to the API alone, never all
+   * of them. Its `Cookie` and its `Authorization`, passed on as they are, are treated as the cookies the client forwards:
+   * taken off for a page whose `Cache-Control` lets a cache give it to others. Any other header of the visitor is for you
+   * to keep out of such a page.
+   */
+  readonly pageRequest: Request | undefined;
 };
 
 /**

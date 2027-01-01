@@ -142,6 +142,24 @@ await import('./app/app.component');`
 };
 
 /**
+ * The snippet `forwarded.interceptor.ts`, shown by the API reference of http.
+ */
+export const FORWARDED: SourceFile = {
+  name: 'forwarded.interceptor.ts',
+  lang: 'ts',
+  code: `export const forwarded: HttpInterceptor = (request, next, { pageRequest }) => {
+  const address = pageRequest?.headers.get('X-Forwarded-For')?.split(',').at(-1)?.trim();
+  if (!address || !request.url.startsWith('https://api.example.com/')) {
+    return next(request);
+  }
+
+  const headers = new Headers(request.headers);
+  headers.set('X-Forwarded-For', address);
+  return next(new Request(request, { headers }));
+};`
+};
+
+/**
  * The snippet `retry.interceptor.ts`, shown by the API reference of http.
  */
 export const RETRY: SourceFile = {

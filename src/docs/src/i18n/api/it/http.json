@@ -134,7 +134,7 @@
   },
   "HttpInterceptor": {
     "summary": "Una funzione per cui passa ogni richiesta dell'<code>HttpClient</code>.",
-    "description": "<p>Riceve la <code>Request</code>, il passo successivo e il suo <a href=\"/it/reference/api/http/HttpContext\">contesto</a>: <code>inject</code>, che inietta i valori della root del documento, e <code>credentialed</code>, se la richiesta porta delle credenziali. Dà una risposta: quella di <code>next(request)</code>, di <code>next</code> chiamato con una nuova <code>Request</code> costruita da quella data (una <code>Request</code> non si può modificare), modificata, o una sua. Un <code>AbortSignal</code> dato a quella nuova <code>Request</code>, come <code>AbortSignal.timeout(5000)</code>, la interrompe insieme a quello di chi l'ha chiesta, che nessun interceptor può togliere. Riceve le richieste verso ogni origine: uno che aggiunge un token controlla dove va la richiesta.</p>",
+    "description": "<p>Riceve la <code>Request</code>, il passo successivo e il suo <a href=\"/it/reference/api/http/HttpContext\">contesto</a>: <code>inject</code>, che inietta i valori della root del documento, <code>credentialed</code>, se la richiesta porta delle credenziali, e <code>pageRequest</code>, sul server la richiesta a cui risponde la pagina. Dà una risposta: quella di <code>next(request)</code>, di <code>next</code> chiamato con una nuova <code>Request</code> costruita da quella data (una <code>Request</code> non si può modificare), modificata, o una sua. Un <code>AbortSignal</code> dato a quella nuova <code>Request</code>, come <code>AbortSignal.timeout(5000)</code>, la interrompe insieme a quello di chi l'ha chiesta, che nessun interceptor può togliere. Riceve le richieste verso ogni origine: uno che aggiunge un token controlla dove va la richiesta.</p>",
     "usage": {
       "token": {
         "title": "Aggiungere un token",
@@ -143,6 +143,10 @@
       "response": {
         "title": "Leggere la risposta",
         "body": "<p>Un interceptor aspetta <code>next</code> per leggere la risposta, e può chiamarlo di nuovo. Il body di una richiesta si legge una volta: clonala prima di inviarla, per inviarla di nuovo.</p>"
+      },
+      "page": {
+        "title": "L'indirizzo del visitatore",
+        "body": "<p>Sul server tutte le richieste partono dallo stesso indirizzo: un'API che limita le richieste di ogni visitatore li fermerebbe tutti insieme. L'interceptor inoltra l'indirizzo visto dal proxy, solo all'API.</p>"
       },
       "cache": {
         "title": "Conservare le risposte",
@@ -159,7 +163,8 @@
     "description": "<p>Il terzo parametro di un <a href=\"/it/reference/api/http/HttpInterceptor\"><code>HttpInterceptor</code></a>.</p>",
     "members": {
       "inject": "<p>Inietta i valori della root del documento (<code>provideRoot</code>, le factory dei token, <code>@ProvideIn('root')</code>): un interceptor è chiamato dal client del documento, mai da un elemento.</p>",
-      "credentialed": "<p>Se la richiesta porta delle credenziali, così come la riceve l'interceptor: un header <code>Cookie</code> o <code>Authorization</code>, o i cookie del visitatore, che non sono tra i suoi header. Nel browser sono quelli della sua origine, che ce ne siano o no; sul server quelli della pagina, che il client aggiunge dopo gli interceptor. In una variabile di un modulo, che tutti i visitatori del server condividono, si conserva solo la risposta a una richiesta senza credenziali, e che non dipende dalla lingua, aggiunta anch'essa dal client.</p>"
+      "credentialed": "<p>Se la richiesta porta delle credenziali, così come la riceve l'interceptor: un header <code>Cookie</code> o <code>Authorization</code>, o i cookie del visitatore, che non sono tra i suoi header. Nel browser sono quelli della sua origine, che ce ne siano o no; sul server quelli della pagina, che il client aggiunge dopo gli interceptor. In una variabile di un modulo, che tutti i visitatori del server condividono, si conserva solo la risposta a una richiesta senza credenziali, e che non dipende dalla lingua, aggiunta anch'essa dal client.</p>",
+      "pageRequest": "<p>Sul server, la <code>Request</code> a cui risponde la pagina; <code>undefined</code> nel browser e in una pagina scritta da <code>xd prerender</code>, che non ne ha. Il client inoltra da sé i cookie e la lingua: un interceptor inoltra ciò che serve ancora all'API, come l'indirizzo del visitatore in base a cui limita le richieste. Contiene il <code>Cookie</code> del visitatore: inoltra un header per nome, solo alla tua API, mai tutti. Il <code>Cookie</code> e l'<code>Authorization</code> del visitatore, inoltrati così come sono, vengono tolti quando il <code>Cache-Control</code> della pagina permette a una cache di darla ad altri, come i cookie inoltrati dal client: una pagina così non deve dipendere nemmeno dagli altri header del visitatore.</p><p><code>X-Forwarded-For</code> c'è solo quando lo scrive un proxy, e anche un visitatore può inviarne uno: ci si può fidare solo dell'ultimo indirizzo, quello aggiunto dal proxy. A sua volta l'API si fida di quell'header solo se arriva dal server delle pagine.</p>"
     }
   },
   "HttpInject": {

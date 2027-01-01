@@ -410,6 +410,56 @@ describe('HttpClient in the browser', () => {
     expect(seen.map(([, credentialed]) => credentialed)).toEqual([true, false]);
   });
 
+  it('gives the interceptors the request of the page, none in the browser nor for a page without one', async () => {
+    const given = new Array<Request | undefined>();
+    const interceptor = withInterceptors([(request, next, { pageRequest }) => {
+      given.push(pageRequest);
+      const address = pageRequest?.headers.get('x-forwarded-for');
+      return next(address ? new Request(request, { headers: { 'X-Forwarded-For': address } }) : request);
+    }]);
+    const request = new Request('http://10.0.0.5/cart', { headers: { 'X-Forwarded-For': '203.0.113.7' } });
+    await (await clientOf({ [PAGE]: { base: '/', signal: undefined, request } }, interceptor)).json('https://api.example.com/a');
+    await (await clientOf({ [PAGE]: { base: '/', signal: undefined, url: '/cart' } }, interceptor)).json('https://api.example.com/a');
+    await (await clientOf({ baseURI: 'https://shop.example/' }, interceptor)).json('a');
+    flags.server = false;
+    await (await clientOf({ baseURI: 'https://shop.example/', [PAGE]: { base: '/', signal: undefined, request } }, interceptor)).json('a');
+    expect(given).toEqual([request, undefined, undefined, undefined]);
+    expect(fetched[0].headers.get('x-forwarded-for')).toBe('203.0.113.7');
+  });
+
+  it('keeps from the caches what an interceptor passes on of the credentials of the visitor, as the cookies it forwards', async () => {
+    const pass = withInterceptors([(request, next, { pageRequest }) => {
+      const headers = new Headers(request.headers);
+      for (const name of ['authorization', 'cookie']) {
+        const value = pageRequest?.headers.get(name);
+        if (value) {
+          headers.set(name, value);
+        }
+      }
+
+      return next(new Request(request, { headers }));
+    }]);
+    const visitor = (): ServerPage => ({ base: '/', signal: undefined, request: new Request('http://10.0.0.5/cart', { headers: { Authorization: 'Basic YTpi', Cookie: 'session=abc' } }) });
+    const given = (): (string | null)[] => ['authorization', 'cookie'].map(name => fetched.at(-1)!.headers.get(name));
+    // Asked for by a guard, before the route lets a cache have the page
+    const page = visitor();
+    await (await clientOf({ [PAGE]: page }, pass)).fetch('https://api.example/me');
+    expect(given()).toEqual(['Basic YTpi', 'session=abc']);
+    page.headers = { 'cache-control': 'public' };
+    page.beforeSend!();
+    expect(page.headers).toEqual({ 'cache-control': 'no-store' });
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    flags.dev = true;
+    const shared: ServerPage = { ...visitor(), headers: { 'cache-control': 'public' } };
+    const client = await clientOf({ [PAGE]: shared }, pass);
+    expect(await transferableOf(client, 'https://api.example/me')).toBe(false);
+    expect(given()).toEqual([null, null]);
+    expect(shared.beforeSend).toBeUndefined();
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('https://api.example/me is requested without the authorization and the cookie of the visitor, since the Cache-Control of /cart'));
+    warn.mockRestore();
+  });
+
   it('tells nothing of the transfer and ignores a page, in the bundle of the browser', async () => {
     flags.server = false;
     const client = await clientOf({ baseURI: 'https://shop.example/', [PAGE]: pageOf({ cookie: 'session=1' }) }, withServerOrigin('http://internal:8080'));
