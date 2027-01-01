@@ -13,7 +13,7 @@ import type { HttpRequest } from '../../types/http-request.type';
 import type { HttpScope } from '../../types/http-scope.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { provideHttp } from '../../utils/provide-http/provide-http.utils';
-import { prepareRequest } from '../../utils/request/request.utils';
+import { prepareRequest } from '../../utils/prepare-request/prepare-request.utils';
 import { send } from '../../utils/send/send.utils';
 import { HttpError } from '../http-error/http-error.model';
 import { HttpClient } from './http-client.model';
@@ -572,7 +572,7 @@ describe('HttpClient on the server', () => {
     expect(warn).not.toHaveBeenCalled();
     const sent: ServerPage = { ...pageOf(), sent: true };
     expect(await transferableOf(await clientOf({ [PAGE]: sent }), 'api/basket')).toBe(false);
-    expect(warn.mock.calls).toEqual([['@xaendar/http: the cookies https://shop.example/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it']]);
+    expect(warn.mock.calls).toEqual([['@xaendar/http: the cookies https://shop.example/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the request() waiting for it']]);
     flags.dev = false;
     expect(await transferableOf(await clientOf({ [PAGE]: sent }), 'api/basket')).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);

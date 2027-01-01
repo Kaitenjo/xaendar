@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { httpResource } from '@xaendar/http';
+import { request } from '@xaendar/http';
 
 /**
  * Shows the visitor around the page of its child route.
@@ -12,5 +12,5 @@ export class LayoutPage extends CustomElement {
   /**
    * The answer to the request for the visitor.
    */
-  public readonly answer = httpResource<unknown>(() => 'api/me', { owner: this });
+  public readonly answer = request<unknown>(() => 'api/me', { owner: this });
 }

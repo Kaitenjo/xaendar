@@ -1,24 +1,24 @@
 # `@xaendar/http`
 
-HTTP for Xaendar: `httpResource`, a `resource()` fetching a request, and `HttpClient`, with interceptors given through `@xaendar/di`. A browser package, peer of `@xaendar/di` and `@xaendar/reactivity`: it needs no Xaendar component. `xd add http`.
+HTTP for Xaendar: `request()`, a `resource()` fetching a request, and `HttpClient`, with interceptors given through `@xaendar/di`. A browser package, peer of `@xaendar/di` and `@xaendar/reactivity`: it needs no Xaendar component. `xd add http`.
 
-### httpResource (function)
+### request (function)
 
 ```ts
-httpResource<V = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<V> & { defaultValue: V }): Resource<V>
-httpResource<V = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<V>): Resource<V | undefined>
+request<V = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<V> & { defaultValue: V }): Resource<V>
+request<V = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<V>): Resource<V | undefined>
 ```
 
 ```ts
-import { httpResource, pathSegment } from '@xaendar/http';
+import { request, pathSegment } from '@xaendar/http';
 
 export class UserCardComponent extends CustomElement {
   @Property.required() public accessor userId!: InputSignal<string>;
   public readonly query = signal('');
 
-  public readonly user = httpResource<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
-  public readonly results = httpResource<Product[]>(() => this.query() ? { url: 'api/search', params: { q: this.query() } } : undefined, { owner: this, defaultValue: [] });
-  public readonly notes = httpResource(() => 'notes.txt', { owner: this, parse: response => response.text() });
+  public readonly user = request<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
+  public readonly results = request<Product[]>(() => this.query() ? { url: 'api/search', params: { q: this.query() } } : undefined, { owner: this, defaultValue: [] });
+  public readonly notes = request(() => 'notes.txt', { owner: this, parse: response => response.text() });
 }
 ```
 
@@ -34,9 +34,9 @@ A text in the path of a URL goes through `pathSegment()` (or in `params`): the p
 }
 ```
 
-Angular's `httpResource`: a `resource()` (see [signals.md](signals.md)) whose params are the request. `request` runs tracked; another request (method, URL, query, headers or body) is sent again, the previous one aborted; an equal one is not (a body that is not text, a `FormData`, compared by identity); `undefined` loads nothing (`idle`). The value is the JSON of the response (an empty body gives the `defaultValue`, else `undefined`), or what `parse` reads; a status out of 200-299 is an `HttpError` in `error()`, before `parse` runs. Nothing checks the type `V` but `parse`. The request is sent as the ones of the `HttpClient` of the owner's document, through the same interceptors (a fake `HttpClient` given to the root does not answer it: fake the server with an interceptor). Recognized as a signal member by the template compiler (`@xaendar/http` is a signal module), so `@if (user())` narrows and `@await (user)` lists it.
+The `httpResource` of Angular: a `resource()` (see [signals.md](signals.md)) whose params are the request. `source` runs tracked; another request (method, URL, query, headers or body) is sent again, the previous one aborted; an equal one is not (a body that is not text, a `FormData`, compared by identity); `undefined` loads nothing (`idle`). The value is the JSON of the response (an empty body gives the `defaultValue`, else `undefined`), or what `parse` reads; a status out of 200-299 is an `HttpError` in `error()`, before `parse` runs. Nothing checks the type `V` but `parse`. The request is sent as the ones of the `HttpClient` of the owner's document, through the same interceptors (a fake `HttpClient` given to the root does not answer it: fake the server with an interceptor). Recognized as a signal member by the template compiler (`@xaendar/http` is a signal module), so `@if (user())` narrows and `@await (user)` lists it.
 
-Options (`HttpResourceOptions<V>`):
+Options (`RequestOptions<V>`):
 - `owner` (required: `this` in a field initializer): as for `resource()`. The server waits for it before writing the component. With `null`, for a resource living as long as the application only, it loads at once with the client of `document`, in the browser only (on the server it stays `idle`).
 - `defaultValue`: the value while it has none, and for an empty body (`204`) without `parse`; a `null` of the API stays `null`.
 - `keepValue` (`boolean`): keeps the value while another request loads (`reloading`), as for `resource()`: a paged list, a search.
@@ -76,7 +76,7 @@ export class CartService {
 }
 ```
 
-One per document, created by the root the first time it is injected, without any provider (`inject(HttpClient)` in a service, `inject(this.element, HttpClient)` in a directive, `@Inject(HttpClient)` in a component). `fetch` gives the response whatever its status (rejected only without a response: network, abort, a request that cannot be sent; never thrown at the call, nor by `next` in an interceptor); `json` (empty body: `undefined`) and `text` reject with an `HttpError` out of 200-299. Every request goes through the interceptors of `provideHttp`. For writes (POST, PUT, DELETE) call the client from a method; `httpResource` is for reading.
+One per document, created by the root the first time it is injected, without any provider (`inject(HttpClient)` in a service, `inject(this.element, HttpClient)` in a directive, `@Inject(HttpClient)` in a component). `fetch` gives the response whatever its status (rejected only without a response: network, abort, a request that cannot be sent; never thrown at the call, nor by `next` in an interceptor); `json` (empty body: `undefined`) and `text` reject with an `HttpError` out of 200-299. Every request goes through the interceptors of `provideHttp`. For writes (POST, PUT, DELETE) call the client from a method; `request()` is for reading.
 
 ### HttpError (class)
 
@@ -89,7 +89,7 @@ const error = this.user.error();
 if (error instanceof HttpError && error.status === 404) { … }
 ```
 
-What a status out of 200-299 throws (`httpResource`, `json`, `text`), message `HTTP 404 Not Found for /api/users/7`: the path alone, fit for a page the server sends to everyone. `url` is the whole address (on the server the internal one of `withServerOrigin()`): for a log, never in a template. Its `response` body is not read: `await error.response.json()` gives the API's error payload. Angular's `HttpErrorResponse`.
+What a status out of 200-299 throws (`request()`, `json`, `text`), message `HTTP 404 Not Found for /api/users/7`: the path alone, fit for a page the server sends to everyone. `url` is the whole address (on the server the internal one of `withServerOrigin()`): for a log, never in a template. Its `response` body is not read: `await error.response.json()` gives the API's error payload. Angular's `HttpErrorResponse`.
 
 ### pathSegment (function)
 
@@ -97,7 +97,7 @@ What a status out of 200-299 throws (`httpResource`, `json`, `text`), message `H
 pathSegment(value: string | number): string
 ```
 
-`encodeURIComponent()` refusing with a `TypeError` what no encoding keeps in its segment: `''`, `.` and `..` (`` `api/orders/${encodeURIComponent('..')}/items` `` asks `api/items`). In the request of an `httpResource` the error is in `error()` and nothing is sent; return `undefined` instead while the value is not there yet.
+`encodeURIComponent()` refusing with a `TypeError` what no encoding keeps in its segment: `''`, `.` and `..` (`` `api/orders/${encodeURIComponent('..')}/items` `` asks `api/items`). In a `request()` the error is in `error()` and nothing is sent; return `undefined` instead while the value is not there yet.
 
 ### provideHttp (function)
 
@@ -182,7 +182,7 @@ The origin the server resolves relative URLs against and forwards the page's coo
 withForwardedCookies(origins: readonly string[]): HttpFeature
 ```
 
-Other origins the server forwards the `Cookie` header of the page's request to, besides the one it resolves relative URLs against: an API of the same site on another host whose cookies the browser sends. Only to a request with `credentials: 'include'` (`httpResource(() => ({ url: 'https://api.example.com/me', credentials: 'include' }))`), as the browser: without it the server would render for the user what the browser then loads as a guest. Never a third party: it would receive the user's session. Throws a `TypeError` like `withServerOrigin`.
+Other origins the server forwards the `Cookie` header of the page's request to, besides the one it resolves relative URLs against: an API of the same site on another host whose cookies the browser sends. Only to a request with `credentials: 'include'` (`request(() => ({ url: 'https://api.example.com/me', credentials: 'include' }))`), as the browser: without it the server would render for the user what the browser then loads as a guest. Never a third party: it would receive the user's session. Throws a `TypeError` like `withServerOrigin`.
 
 ### HttpFeature (type)
 
@@ -192,9 +192,9 @@ Other origins the server forwards the `Cookie` header of the page's request to, 
 
 In a page `@xaendar/ssr` renders (the document holds the page; nothing of this reaches a browser bundle made by Vite or webpack, `xd build` included):
 - A relative URL is resolved against `new URL(<base href>, origin)`, origin = `withServerOrigin()`, else on the development server of `@xaendar/build-tools` the address it listens on, else `ssr.origin` (in Vite's `middlewareMode` too, which knows no address). Never the origin of the request, which its `Host` header names (anyone writes it). Without an origin a relative URL throws (the resource is in `error`, not transferred, and the browser loads it). Absolute URLs pass as written. A URL is read as the browser reads it on the page: `https:host/path`, without slashes, is a path of a site on https, so a check such as `new URL(url, site).origin === site` on a URL from outside holds on the server too.
-- The `Cookie` header of the page's request is forwarded only to the site (that origin, and the public one, `ssr.origin`, which `withServerOrigin()` replaces: unless `credentials: 'omit'`) and to the `withForwardedCookies()` ones (with `credentials: 'include'`), as the browser sends its cookies, decided on the request leaving the last interceptor (interceptors never see it; one sending the request elsewhere sends it without); never with `credentials: 'omit'`, never over a `Cookie` the request sets itself, never for a page a shared cache may keep (a `Cache-Control`, `CDN-Cache-Control`, `Surrogate-Control` or `Edge-Control` of a route, a guard or the entry without `private` nor `no-store`, or an `X-Accel-Expires` but `0`): written for a guest, its personal parts are loaded by the browser, and the development server warns of each request left without. The preloads of the routes are under the same rule, and the browser does not load their values again (load what is of the user with `httpResource` in a component). The guards and the initializers of the root ask before the route's headers are known and send them: when they did, or the API set a cookie or answered in the visitor's language (`Vary: Accept-Language`, avoided by giving the request an `Accept-Language` of its own), the page is sent with `Cache-Control: no-store` whatever its route says (a warning in development); `credentials: 'omit'` keeps the route's. The `Accept-Language` of the page's request goes to the same origins, whatever the `credentials`, unless the request gives one or a shared cache may keep the page: an API answers in the language of the visitor. No other header of the page.
+- The `Cookie` header of the page's request is forwarded only to the site (that origin, and the public one, `ssr.origin`, which `withServerOrigin()` replaces: unless `credentials: 'omit'`) and to the `withForwardedCookies()` ones (with `credentials: 'include'`), as the browser sends its cookies, decided on the request leaving the last interceptor (interceptors never see it; one sending the request elsewhere sends it without); never with `credentials: 'omit'`, never over a `Cookie` the request sets itself, never for a page a shared cache may keep (a `Cache-Control`, `CDN-Cache-Control`, `Surrogate-Control` or `Edge-Control` of a route, a guard or the entry without `private` nor `no-store`, or an `X-Accel-Expires` but `0`): written for a guest, its personal parts are loaded by the browser, and the development server warns of each request left without. The preloads of the routes are under the same rule, and the browser does not load their values again (load what is of the user with `request()` in a component). The guards and the initializers of the root ask before the route's headers are known and send them: when they did, or the API set a cookie or answered in the visitor's language (`Vary: Accept-Language`, avoided by giving the request an `Accept-Language` of its own), the page is sent with `Cache-Control: no-store` whatever its route says (a warning in development); `credentials: 'omit'` keeps the route's. The `Accept-Language` of the page's request goes to the same origins, whatever the `credentials`, unless the request gives one or a shared cache may keep the page: an API answers in the language of the visitor. No other header of the page.
 - The `Set-Cookie`s those origins answer join the page's (`RenderedPage.headers['set-cookie']`, an array: a server of your own must send each one; `createRequestHandler` sends them with the `500` of a page that fails afterwards too), with the request's folder as `Path` when they name none, and the requests sent after them carry the new cookies: a rotated refresh token, a guest's basket, a CSRF session work as in the browser. Of a `withForwardedCookies()` origin, only the ones whose `Domain` covers the site. Not on a prerendered page nor one a shared cache may keep, nor for a request with its own `Authorization`/`Cookie`, nor the ones of a redirect `fetch` followed on the way.
-- An `httpResource` that fails is written with `console.error` (`@xaendar/http: GET api/users/1 failed while the server rendered /users: …`), but for a status 4xx and a request aborted; the page is sent with what its template shows for the error.
+- A `request()` that fails is written with `console.error` (`@xaendar/http: GET api/users/1 failed while the server rendered /users: …`), but for a status 4xx and a request aborted; the page is sent with what its template shows for the error.
 - A request to the site carries `X-Xaendar-Page: 1` (to any origin when neither `ssr.origin` nor the development server tells the one of the site): the server of the pages answers it with a 404 when no API does, never with a page, whose requests would come back to it. An HTML page of the site cannot be fetched while rendering, only a file of the build.
 - Requests are aborted with the page (its signal) and once it is over.
-- Transfer: see `httpResource`'s `transfer`.
+- Transfer: see `request()`'s `transfer`.

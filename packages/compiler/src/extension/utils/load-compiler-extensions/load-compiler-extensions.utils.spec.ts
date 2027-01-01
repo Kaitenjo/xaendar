@@ -168,14 +168,14 @@ describe('loadCompilerExtensions()', () => {
   it('makes an extension of the signals a package.json declares, importing nothing, after the one of the package', async () => {
     write({
       'signals/package.json': { name: 'signals', dependencies: { '@xaendar/http': '1', '@xaendar/store': '1' } },
-      'signals/node_modules/@xaendar/http/package.json': { name: '@xaendar/http', version: '1.2.0', xaendar: { signals: { functions: ['httpResource'] } } },
+      'signals/node_modules/@xaendar/http/package.json': { name: '@xaendar/http', version: '1.2.0', xaendar: { signals: { functions: ['request'] } } },
       'signals/node_modules/@xaendar/store/package.json': packageOf('@xaendar/store', { xaendar: { compilerExtension: './compiler.js', signals: { functions: ['store'], types: ['Store'] } } }),
       'signals/node_modules/@xaendar/store/compiler.js': extensionOf('@xaendar/store')
     });
     const { extensions, registry, sources } = await loadCompilerExtensions(`${root}/signals`);
 
     expect(extensions.map(({ name }) => name)).toEqual(['@xaendar/http/package.json', '@xaendar/store', '@xaendar/store/package.json']);
-    expect(registry.signalModules.get('@xaendar/http')).toEqual(new Set(['httpResource']));
+    expect(registry.signalModules.get('@xaendar/http')).toEqual(new Set(['request']));
     expect(registry.signalModules.get('@xaendar/store')).toEqual(new Set(['store', 'Store']));
     expect(sources[0]).toEqual({ extension: '@xaendar/http/package.json', package: '@xaendar/http', version: '1.2.0', file: `${root}/signals/node_modules/@xaendar/http/package.json`, mtimeMs: expect.any(Number), listed: false });
 

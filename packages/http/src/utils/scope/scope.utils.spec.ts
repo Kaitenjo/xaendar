@@ -18,8 +18,8 @@ async function loadPage(): Promise<typeof import('../../public-api') & { readonl
 /**
  * Loads a resource of the document of the page and gives it once settled.
  */
-async function load({ httpResource }: Pick<typeof import('../../public-api'), 'httpResource'>, url: string): Promise<unknown> {
-  const loaded = httpResource<unknown>(() => url, { owner: null });
+async function load({ request }: Pick<typeof import('../../public-api'), 'request'>, url: string): Promise<unknown> {
+  const loaded = request<unknown>(() => url, { owner: null });
   disposers.push(() => loaded[Symbol.dispose]());
   loaded();
   await vi.waitFor(() => expect(loaded.isLoading()).toBe(false));
@@ -53,7 +53,7 @@ afterEach(() => {
   fetched.length = 0;
 });
 
-describe('httpResource in the browser', () => {
+describe('request in the browser', () => {
   it('sends its requests without provideHttp', async () => {
     const page = await loadPage();
     expect(await load(page, 'api/a')).toBeNull();

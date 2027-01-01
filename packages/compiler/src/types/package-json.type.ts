@@ -47,7 +47,7 @@ export type PackageJson = {
      */
     readonly compilerExtension?: string;
     /**
-     * The exports of the package that make a class member a signal (`{ "functions": ["httpResource"] }`), which the compiler
+     * The exports of the package that make a class member a signal (`{ "functions": ["request"] }`), which the compiler
      * reads as `signalModules` of an extension: a package that only declares them ships no code for the compiler.
      */
     readonly signals?: ExtensionSignalExports;

@@ -4,6 +4,6 @@
     "eslint-plugin",
     "claude-plugin"
   ],
-  "en": "New rule `require-owner` of `@xaendar/eslint-plugin`, on in the recommended configuration: in a component or a directive it reports the `effect()` imported from `@xaendar/reactivity`, which the destruction does not stop, and `owner: null` given to `resource`, `httpResource` or `watch`. The editor offers `this.effect()` and `owner: this`.",
-  "it": "Nuova regola `require-owner` di `@xaendar/eslint-plugin`, attiva nella configurazione consigliata: in un componente o in una direttiva segnala `effect()` importata da `@xaendar/reactivity`, che la distruzione non ferma, e `owner: null` dato a `resource`, `httpResource` o `watch`. L’editor propone `this.effect()` e `owner: this`."
+  "en": "New rule `require-owner` of `@xaendar/eslint-plugin`, on in the recommended configuration: in a component or a directive it reports the `effect()` imported from `@xaendar/reactivity`, which the destruction does not stop, and `owner: null` given to `resource()`, `request()` or `watch()`. The editor offers `this.effect()` and `owner: this`.",
+  "it": "Nuova regola `require-owner` di `@xaendar/eslint-plugin`, attiva nella configurazione consigliata: in un componente o in una direttiva segnala `effect()` importata da `@xaendar/reactivity`, che la distruzione non ferma, e `owner: null` dato a `resource()`, `request()` o `watch()`. L’editor propone `this.effect()` e `owner: this`."
 }

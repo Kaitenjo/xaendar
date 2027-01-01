@@ -24,10 +24,10 @@ const ROOT_RESETS = /* @__PURE__ */ Symbol.for('xaendar.rootResets');
 let sentWithoutRoot: number | undefined;
 
 /**
- * Gives what `httpResource` sends the requests of a node with in the browser.
+ * Gives what `request()` sends the requests of a node with in the browser.
  *
  * N.B. Deliberate: the root is read only once `provideHttp` was called, which gives the function reading it. Without it
- * no root gives options, and an application using `httpResource` alone leaves the injector of `@xaendar/di` out of its
+ * no root gives options, and an application using `request()` alone leaves the injector of `@xaendar/di` out of its
  * bundle. On the server the root is always read: it aborts the requests with the page.
  *
  * @param node - A node of the document, or the document.

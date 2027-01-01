@@ -74,7 +74,7 @@ const fixture = createFixture(CartPageComponent);
 ```
 
   `resetRoot()` forgets the values of the root without disposing of them: call `disposeProviders(document)` first when they hold a timer or a connection.
-- `httpResource` and `HttpClient`: fake the server with an interceptor answering without calling `next`, given to the root before mounting; nothing else is mocked and no request leaves the spec. A status out of 200-299 rejects with an `HttpError`, as in the browser:
+- `request()` and `HttpClient`: fake the server with an interceptor answering without calling `next`, given to the root before mounting; nothing else is mocked and no request leaves the spec. A status out of 200-299 rejects with an `HttpError`, as in the browser:
 
 ```ts
 const server = vi.fn<HttpInterceptor>(async request => {

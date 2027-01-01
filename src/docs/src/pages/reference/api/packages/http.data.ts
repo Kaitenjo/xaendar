@@ -8,12 +8,12 @@ export const HTTP_API: ApiPackage = {
   name: '@xaendar/http',
   symbols: [
     {
-      name: 'httpResource',
+      name: 'request',
       kind: 'function',
-      signature: `function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
-function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value>): Resource<Value | undefined>;`,
+      signature: `function request<Value = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
+function request<Value = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<Value>): Resource<Value | undefined>;`,
       members: [
-        { name: 'request', group: 'parameters', signature: 'request: () => string | HttpRequest | undefined', snippets: [SEARCH] },
+        { name: 'source', group: 'parameters', signature: 'source: () => string | HttpRequest | undefined', snippets: [SEARCH] },
         { name: 'owner', group: 'options', signature: 'readonly owner: EffectOwner | null' },
         { name: 'defaultValue', group: 'options', signature: 'readonly defaultValue?: NoInfer<Value>' },
         { name: 'keepValue', group: 'options', signature: 'readonly keepValue?: boolean' },
@@ -147,9 +147,9 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       guides: ['patterns/async-data']
     },
     {
-      name: 'HttpResourceOptions',
+      name: 'RequestOptions',
       kind: 'type',
-      signature: `type HttpResourceOptions<Value> = {
+      signature: `type RequestOptions<Value> = {
   readonly owner: EffectOwner | null;
   readonly defaultValue?: NoInfer<Value>;
   readonly keepValue?: boolean;

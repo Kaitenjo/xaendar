@@ -17,7 +17,7 @@ export type HttpQueryValue = string | number | boolean | null | undefined | read
 export type HttpBody = BodyInit | Readonly<Record<string, unknown>> | readonly unknown[] | object & { readonly [Symbol.hasInstance]?: never; readonly [Symbol.iterator]?: never; readonly then?: never } | number | boolean;
 
 /**
- * A request of `httpResource` and of the `HttpClient`, described as data so that a resource compares it with the one it
+ * A request of `request()` and of the `HttpClient`, described as data so that a resource compares it with the one it
  * loaded. A string is the URL of a `GET`.
  */
 export type HttpRequest = {

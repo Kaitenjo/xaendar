@@ -6,11 +6,11 @@
  *
  * @param value - The value, such as a parameter of a route, which comes decoded.
  * @returns The segment.
- * @throws A `TypeError` for an empty value, `.` and `..`: in the request of an `httpResource` it is in its `error()`, and
+ * @throws A `TypeError` for an empty value, `.` and `..`: in a `request()` it is in its `error()`, and
  *   nothing is sent.
  * @example
  * ```ts
- * readonly user = httpResource<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
+ * readonly user = request<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
  * ```
  */
 export function pathSegment(value: string | number): string {

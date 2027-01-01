@@ -1,156 +1,385 @@
-import { runInNewContext } from 'node:vm';
-import { describe, expect, expectTypeOf, it, vi } from 'vitest';
-import type { HttpBody } from '../../types/http-request.type';
-import { prepareRequest, sameRequest } from './request.utils';
+import { inject, provideRoot, resetRoot } from '@xaendar/di';
+import type { EffectOwner, ResourceLoader, ResourceOptions } from '@xaendar/reactivity';
+import { loadSignals } from '@xaendar/signals';
+import { afterEach, beforeAll, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { HttpClient } from '../../models/http-client/http-client.model';
+import { HttpError } from '../../models/http-error/http-error.model';
+import type { ServerPage } from '../../types/server-page.type';
+import { request } from './request.utils';
 
 /**
- * What an API takes, described as most code does.
+ * What request() gives resource(): its options, and the params its loader received, so that a spec reads the key of
+ * the transfer state for the request loaded.
  */
-interface NewOrder {
-  readonly productId: string;
+type Created = { readonly options: ResourceOptions<unknown, unknown>, readonly loaded: unknown[] };
+
+const created = vi.hoisted(() => new Array<Created>());
+vi.mock('@xaendar/reactivity', async importOriginal => {
+  const signals = await importOriginal<typeof import('@xaendar/reactivity')>();
+  return { ...signals, resource: (params: () => unknown, loader: ResourceLoader<unknown, unknown>, options: ResourceOptions<unknown, unknown>) => {
+    const record: Created = { options, loaded: [] };
+    created.push(record);
+    return signals.resource(params, context => {
+      record.loaded.push(context.params);
+      return loader(context);
+    }, options);
+  } };
+});
+
+// The flags of the build read through getters
+const flags = vi.hoisted(() => ({ server: true, hydration: true }));
+vi.mock('../build-flags/build-flags.utils', () => ({
+  get SERVER() {
+    return flags.server;
+  },
+  get HYDRATION() {
+    return flags.hydration;
+  },
+  DEV: false,
+  SITE_ORIGIN: 'https://shop.example'
+}));
+
+const PAGE = Symbol.for('xaendar.page');
+const DISPOSED = Symbol.for('xaendar.disposed');
+
+/**
+ * A document of the browser, or of a page rendered on the server.
+ */
+type TestDocument = { readonly nodeType: 9, readonly parentNode: null, readonly baseURI: string, readonly [PAGE]?: ServerPage };
+
+const documents = new Array<TestDocument>();
+const fetched = new Array<Request>();
+const disposers = new Array<() => void>();
+let answer: (request: Request) => Response | Promise<Response>;
+let signals: typeof import('@xaendar/reactivity');
+
+/**
+ * Creates a document.
+ */
+function documentOf(page?: ServerPage): TestDocument {
+  const document: TestDocument = { nodeType: 9, parentNode: null, baseURI: 'https://shop.example/', ...(page ? { [PAGE]: page } : {}) };
+  documents.push(document);
+  return document;
 }
 
 /**
- * One whose field has the name of a method of the functions.
+ * An owner running its effects at once, as a component connected: a node of the document given, or a directive holding
+ * its element.
  */
-interface Ticket {
-  readonly call: string;
+function ownerOf(document: TestDocument, kind: 'component' | 'directive' = 'component'): EffectOwner {
+  const effect: EffectOwner['effect'] = (fn, options) => {
+    const dispose = signals.effect(fn, options);
+    disposers.push(dispose);
+    return dispose;
+  };
+  const element = { nodeType: 1, parentNode: document, ownerDocument: document };
+  return kind === 'component' ? Object.assign(element, { effect }) : { element, effect } as EffectOwner;
 }
 
 /**
- * A class of an application.
+ * Waits until the loads started settle.
  */
-class Order implements NewOrder {
-  constructor(public readonly productId: string) {
+async function settle(): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    await new Promise(resolve => setTimeout(resolve));
   }
 }
 
-describe('prepareRequest', () => {
-  it('reads a string as the URL of a GET', () => {
-    expect(prepareRequest('api/users')).toMatchObject({ method: 'GET', url: 'api/users', headers: [], body: undefined, credentials: undefined });
-  });
+/**
+ * The key a resource gives the transfer state for the last request it loaded.
+ */
+function keyOf(index: number): string | undefined {
+  const { options: { key }, loaded } = created[index];
+  return (key as ((params: unknown) => string | undefined) | undefined)?.(loaded.at(-1));
+}
 
-  it('writes the method in capitals and the names of the headers in lower case, sorted', () => {
-    expect(prepareRequest({ url: 'a', method: 'post', headers: { 'X-B': '2', Accept: 'text/plain', 'x-a': '1' }, credentials: 'include' })).toMatchObject({
-      method: 'POST',
-      headers: [['accept', 'text/plain'], ['x-a', '1'], ['x-b', '2']],
-      credentials: 'include'
-    });
-  });
-
-  it('keeps a header given twice under names differing by their case', () => {
-    expect(prepareRequest({ url: 'a', headers: { 'X-A': '1', 'x-a': '2' } }).headers).toEqual([['x-a', '1'], ['x-a', '2']]);
-  });
-
-  it.each([
-    ['a URL without a query', 'api/items', 'api/items?page=2&tag=a&tag=b&on=true'],
-    ['a URL holding a query', 'api/items?sort=name', 'api/items?sort=name&page=2&tag=a&tag=b&on=true'],
-    ['a URL ending its query with ?', 'api/items?', 'api/items?page=2&tag=a&tag=b&on=true'],
-    ['a URL ending its query with &', 'api/items?sort=name&', 'api/items?sort=name&page=2&tag=a&tag=b&on=true'],
-    ['a URL holding a fragment', 'api/items#top', 'api/items?page=2&tag=a&tag=b&on=true#top']
-  ])('adds the parameters to the query of %s, encoded, leaving out null and undefined', (_, url, expected) => {
-    expect(prepareRequest({ url, params: { page: 2, tag: ['a', 'b'], on: true, off: null, none: undefined } }).url).toBe(expected);
-  });
-
-  it('encodes the parameters and keeps a URL whose parameters give nothing', () => {
-    expect(prepareRequest({ url: 'search', params: { q: 'a&b c' } }).url).toBe('search?q=a%26b+c');
-    expect(prepareRequest({ url: 'search', params: { q: undefined, tags: [] } }).url).toBe('search');
-  });
-
-  it.each([
-    ['a plain object', { name: 'Ada' }, '{"name":"Ada"}'],
-    ['an object without prototype', Object.assign(Object.create(null) as object, { id: 1 }), '{"id":1}'],
-    ['an instance of a class', new Order('p1'), '{"productId":"p1"}'],
-    ['an object giving its own JSON', new Date(0), '"1970-01-01T00:00:00.000Z"'],
-    ['an array', [1, 2], '[1,2]'],
-    ['a number', 42, '42'],
-    ['a boolean', false, 'false']
-  ])('sends %s as JSON, typed', (_, body, text) => {
-    expect(prepareRequest({ url: 'a', method: 'POST', body })).toMatchObject({ body: text, headers: [['content-type', 'application/json']] });
-  });
-
-  it('keeps the type the headers give a JSON body', () => {
-    expect(prepareRequest({ url: 'a', method: 'POST', body: { a: 1 }, headers: { 'Content-Type': 'application/merge-patch+json' } })).toMatchObject({ body: '{"a":1}', headers: [['content-type', 'application/merge-patch+json']] });
-  });
-
-  it.each([
-    ['a text', 'text'],
-    ['a FormData', new FormData()],
-    ['a URLSearchParams', new URLSearchParams('a=1')],
-    ['a Blob', new Blob(['a'])],
-    ['a File', new File(['a'], 'a.txt')],
-    ['a buffer', new ArrayBuffer(1)],
-    ['a view of a buffer', new Uint8Array(1)],
-    ['a stream', new ReadableStream()],
-    ['a buffer of another window', runInNewContext('new ArrayBuffer(1)') as ArrayBuffer]
-  ])('sends %s as fetch takes it', (_, body) => {
-    const prepared = prepareRequest({ url: 'a', method: 'POST', body });
-    expect(prepared.body).toBe(body);
-    expect(prepared.headers).toEqual([]);
-  });
-
-  it('sends as they are the Blob and the FormData of a DOM giving them no tag', () => {
-    class Untagged {
-    }
-
-    vi.stubGlobal('Blob', Untagged);
-    const body = new Untagged();
-    expect(prepareRequest({ url: 'a', method: 'POST', body }).body).toBe(body);
-    vi.unstubAllGlobals();
-  });
-
-  it('takes a body typed by an interface or a class, never what JSON writes as nothing or as {}', () => {
-    expectTypeOf<NewOrder>().toExtend<HttpBody>();
-    expectTypeOf<Order>().toExtend<HttpBody>();
-    expectTypeOf<readonly NewOrder[]>().toExtend<HttpBody>();
-    expectTypeOf<Ticket>().toExtend<HttpBody>();
-    expectTypeOf<Date>().toExtend<HttpBody>();
-    expectTypeOf<() => NewOrder>().not.toExtend<HttpBody>();
-    expectTypeOf<Map<string, string>>().not.toExtend<HttpBody>();
-    expectTypeOf<ReadonlySet<string>>().not.toExtend<HttpBody>();
-    expectTypeOf<Promise<NewOrder>>().not.toExtend<HttpBody>();
-    expectTypeOf<undefined>().not.toExtend<HttpBody>();
-  });
+beforeAll(async () => {
+  loadSignals();
+  signals = await import('@xaendar/reactivity');
 });
 
-describe('sameRequest', () => {
-  it('compares the method, the URL, the credentials, the headers and a body written as text', () => {
-    const request = { url: 'a', method: 'POST', headers: { a: '1' }, body: { x: 1 } };
-    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, body: { x: 1 } }))).toBe(true);
-    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, body: { x: 2 } }))).toBe(false);
-    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, headers: { a: '2' } }))).toBe(false);
-    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, credentials: 'omit' }))).toBe(false);
-    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, headers: { b: '1' } }))).toBe(false);
-    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, headers: {} }))).toBe(false);
-    expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, method: 'PUT' }))).toBe(false);
-    expect(sameRequest(prepareRequest('a'), prepareRequest('b'))).toBe(false);
+beforeEach(() => {
+  answer = request => Response.json({ url: request.url });
+  vi.stubGlobal('fetch', vi.fn((request: Request) => {
+    fetched.push(request);
+    return Promise.resolve(answer(request));
+  }));
+});
+
+afterEach(() => {
+  for (const dispose of disposers.splice(0)) {
+    dispose();
+  }
+
+  for (const document of documents.splice(0)) {
+    (globalThis as unknown as Record<symbol, (node: object) => void>)[DISPOSED]?.(document);
+  }
+
+  resetRoot();
+  vi.unstubAllGlobals();
+  fetched.length = 0;
+  created.length = 0;
+  Object.assign(flags, { server: true, hydration: true });
+});
+
+describe('request', () => {
+  it('loads the JSON of the request of a component through the client of its document', async () => {
+    const document = documentOf();
+    const id = signals.signal(1);
+    const user = request<{ url: string }>(() => `api/users/${id()}`, { owner: ownerOf(document) });
+    expect(user.status()).toBe('loading');
+    await settle();
+    expect(user()).toEqual({ url: 'https://shop.example/api/users/1' });
+    expect(fetched[0].signal.aborted).toBe(false);
+    id.set(2);
+    await settle();
+    expect(user()).toEqual({ url: 'https://shop.example/api/users/2' });
+    expect(fetched).toHaveLength(2);
   });
 
-  it('takes a string and the same request written as an object as the same', () => {
-    expect(sameRequest(prepareRequest('api/users'), prepareRequest({ url: 'api/users' }))).toBe(true);
+  it('keeps its value while another request loads with `keepValue`', async () => {
+    const document = documentOf();
+    const page = signals.signal(1);
+    const rows = request<{ url: string }>(() => `api/rows/${page()}`, { owner: ownerOf(document), keepValue: true });
+    await settle();
+    page.set(2);
+    await Promise.resolve();
+    expect([rows.status(), rows()]).toEqual(['reloading', { url: 'https://shop.example/api/rows/1' }]);
+    await settle();
+    expect([rows.status(), rows()]).toEqual(['resolved', { url: 'https://shop.example/api/rows/2' }]);
   });
 
-  it('holds the body once', () => {
-    const { body, ...rest } = prepareRequest({ url: 'a', method: 'POST', body: { text: 'only once' } });
-    expect(body).toBe('{"text":"only once"}');
-    expect(JSON.stringify(rest)).not.toContain('only once');
+  it('uses the element of a directive, and the document of the browser without owner', async () => {
+    const document = documentOf();
+    const viaDirective = request(() => 'a', { owner: ownerOf(document, 'directive') });
+    vi.stubGlobal('document', documentOf());
+    const standalone = request(() => 'b', { owner: null, defaultValue: null });
+    disposers.push(() => standalone[Symbol.dispose]());
+    expect(standalone()).toBeNull();
+    await settle();
+    expect([viaDirective(), standalone()]).toEqual([{ url: 'https://shop.example/a' }, { url: 'https://shop.example/b' }]);
+    expect(inject(document as unknown as Node, HttpClient)).not.toBe(inject(globalThis.document, HttpClient));
   });
 
-  it('tells no values apart that run into each other', () => {
-    expect(sameRequest(prepareRequest({ url: 'a', headers: { b: 'c' } }), prepareRequest({ url: 'a', headers: { 'b,c': '' } }))).toBe(false);
+  it('sends its requests by itself where the root has another client in place of HttpClient', async () => {
+    const client: HttpClient = { fetch: vi.fn(), json: vi.fn(), text: vi.fn() };
+    await provideRoot([{ token: HttpClient, value: client }]);
+    const user = request(() => 'api/me', { owner: ownerOf(documentOf()) });
+    await settle();
+    expect(user()).toEqual({ url: 'https://shop.example/api/me' });
+    expect(client.fetch).not.toHaveBeenCalled();
   });
 
-  it('compares a body that is not text by identity', () => {
-    const form = new FormData();
-    expect(sameRequest(prepareRequest({ url: 'a', method: 'POST', body: form }), prepareRequest({ url: 'a', method: 'POST', body: form }))).toBe(true);
-    expect(sameRequest(prepareRequest({ url: 'a', method: 'POST', body: form }), prepareRequest({ url: 'a', method: 'POST', body: new FormData() }))).toBe(false);
+  it('loads nothing for undefined, nor again for an equal request', async () => {
+    const query = signals.signal<string | undefined>(undefined);
+    const results = request(() => query() === undefined ? undefined : { url: 'search', params: { q: query() } }, { owner: ownerOf(documentOf()) });
+    await settle();
+    expect(results.status()).toBe('idle');
+    query.set('a');
+    await settle();
+    query.set('a');
+    await settle();
+    expect(fetched.map(request => request.url)).toEqual(['https://shop.example/search?q=a']);
   });
 
-  it('tells an empty body from one that is not text and from none, both ways', () => {
-    const empty = prepareRequest({ url: 'a', method: 'POST', body: '' });
-    const form = prepareRequest({ url: 'a', method: 'POST', body: new FormData() });
-    const none = prepareRequest({ url: 'a', method: 'POST' });
-    expect([sameRequest(empty, form), sameRequest(form, empty), sameRequest(empty, none), sameRequest(none, empty)]).toEqual([false, false, false, false]);
-    expect([sameRequest(empty, prepareRequest({ url: 'a', method: 'POST', body: '' })), sameRequest(none, prepareRequest({ url: 'a', method: 'POST' }))]).toEqual([true, true]);
+  it('gives an HttpError for a status out of 200-299, and reads the response with parse', async () => {
+    answer = request => request.url.endsWith('/missing') ? new Response('no', { status: 404 }) : new Response('plain text');
+    const document = documentOf();
+    const missing = request(() => 'missing', { owner: ownerOf(document) });
+    const text = request(() => 'notes', { owner: ownerOf(document), parse: response => response.text() });
+    const parsedMissing = request(() => 'missing', { owner: ownerOf(document), parse: response => response.text() });
+    expectTypeOf(text()).toEqualTypeOf<string | undefined>();
+    expectTypeOf(() => request<number[]>(() => 'n', { owner: null, defaultValue: [] })()).returns.toEqualTypeOf<number[]>();
+    expectTypeOf(missing()).toEqualTypeOf<unknown>();
+    // @ts-expect-error the options hold the owner
+    expect(() => request(() => undefined)).toThrow(TypeError);
+    // @ts-expect-error `{}` forgets the owner
+    expect(request(() => undefined, {})()).toBeUndefined();
+    await settle();
+    expect(missing.error()).toBeInstanceOf(HttpError);
+    expect(missing.error()).toMatchObject({ status: 404 });
+    expect(text()).toBe('plain text');
+    expect(parsedMissing.status()).toBe('error');
+  });
+
+  it('gives the default value for an empty body, undefined without one, and keeps a null of the API', async () => {
+    answer = request => request.url.endsWith('/none') ? new Response(null, { status: 204 }) : new Response(request.url.endsWith('/empty') ? '' : 'null');
+    const owner = ownerOf(documentOf());
+    const items = ['none', 'empty', 'null'].map(url => request<number[] | null>(() => url, { owner, defaultValue: [1] }));
+    const without = request(() => 'none', { owner });
+    await settle();
+    expect(items.map(item => [item.status(), item()])).toEqual([['resolved', [1]], ['resolved', [1]], ['resolved', null]]);
+    expect([without.status(), without()]).toEqual(['resolved', undefined]);
+  });
+
+  it('aborts the request it no longer needs', async () => {
+    let resolve!: (response: Response) => void;
+    answer = () => new Promise(settled => {
+      resolve = settled;
+    });
+    const page = signals.signal(1);
+    request(() => ({ url: 'items', params: { page: page() } }), { owner: ownerOf(documentOf()) });
+    await settle();
+    page.set(2);
+    await settle();
+    expect(fetched.map(request => request.signal.aborted)).toEqual([true, false]);
+    resolve(Response.json([]));
+  });
+
+  it('transfers the value of a GET read as JSON, keyed by its method and URL, never the one of another method', async () => {
+    const document = documentOf();
+    request(() => ({ url: 'api/items', params: { page: 2 } }), { owner: ownerOf(document) });
+    request(() => ({ url: 'api/items', method: 'POST', body: { q: 1 } }), { owner: ownerOf(document) });
+    await settle();
+    expect(keyOf(0)).toBe('http:GET api/items?page=2');
+    expect(keyOf(1)).toBeUndefined();
+  });
+
+  it('names no value in an application that does not render on the server', () => {
+    flags.hydration = false;
+    const owner = ownerOf(documentOf());
+    request(() => 'a', { owner });
+    request(() => 'a', { owner, transfer: true });
+    expect(created.map(({ options }) => options.key)).toEqual([undefined, undefined]);
+  });
+
+  it('tells the resource whether its value may follow the page', async () => {
+    const document = documentOf();
+    request(() => 'a', { owner: ownerOf(document), stream: true });
+    request(() => 'a', { owner: ownerOf(document) });
+    await settle();
+    expect(created.map(({ options }) => options.stream)).toEqual([true, undefined]);
+  });
+
+  it('transfers nothing with parse unless asked, nor when told not to', async () => {
+    const document = documentOf();
+    request(() => 'a', { owner: ownerOf(document), parse: response => response.text() });
+    request(() => 'a', { owner: ownerOf(document), parse: response => response.text(), transfer: true });
+    request(() => 'a', { owner: ownerOf(document), transfer: false });
+    await settle();
+    expect(created.map(({ options }) => options.key === undefined)).toEqual([true, false, true]);
+    expect(keyOf(1)).toBe('http:GET a parsed');
+  });
+
+  it('keys a value read with parse apart from the JSON of the same request, and from another one by its key', async () => {
+    const owner = ownerOf(documentOf());
+    const parse = (response: Response): Promise<string> => response.text();
+    request(() => 'a', { owner });
+    request(() => 'a', { owner, parse, transfer: true });
+    request(() => 'a', { owner, parse, key: 'count' });
+    request(() => ({ url: 'a', headers: { 'x-page': '1' } }), { owner, parse, key: 'names' });
+    request(() => 'a', { owner, parse, key: 'names', transfer: false });
+    await settle();
+    expect(created.map((_, index) => keyOf(index))).toEqual(['http:GET a', 'http:GET a parsed', 'http:GET a count', expect.stringMatching(/^http:GET a #[0-9a-z]+ names$/), undefined]);
+  });
+
+  it('transfers the value of a request carrying the cookies of the page, which its visitor alone receives', async () => {
+    const headers: Record<string, string> = {};
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'consent=all' } }), headers };
+    request(() => 'api/me', { owner: ownerOf(documentOf(page)) });
+    await settle();
+    expect(fetched[0].headers.get('cookie')).toBe('consent=all');
+    expect(keyOf(0)).toBe('http:GET api/me');
+    // Whatever a route says later: the page is then sent with no-store
+    headers['cache-control'] = 'public, max-age=60';
+    expect(keyOf(0)).toBe('http:GET api/me');
+  });
+
+  it('transfers nothing on the server for a request with credentials in a page others may receive, unless asked, nor for one that failed', async () => {
+    answer = request => request.url.includes('broken') ? new Response('down', { status: 503 }) : Response.json({});
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }), headers: { 'Cache-Control': 'max-age=60' } };
+    const owner = ownerOf(documentOf(page));
+    const resources = [
+      request(() => 'api/me', { owner }),
+      request(() => 'api/me', { owner, transfer: true }),
+      request(() => ({ url: 'api/public', credentials: 'omit' }), { owner }),
+      request(() => ({ url: 'api/broken', credentials: 'omit' }), { owner, transfer: true }),
+      request(() => 'https://evil.example/a', { owner })
+    ];
+    await settle();
+    expect(resources.map(resource => resource.status())).toEqual(['resolved', 'resolved', 'resolved', 'error', 'resolved']);
+    expect(created.map((_, index) => keyOf(index))).toEqual([undefined, 'http:GET api/me', expect.stringMatching(/^http:GET api\/public #[0-9a-z]+$/), undefined, 'http:GET https://evil.example/a']);
+  });
+
+  it('tells xd prerender the requests that failed, but the ones answered from 400 to 499 and the ones aborted', async () => {
+    const key = Symbol.for('xaendar.failedRequests');
+    const failed: Array<{ url: string, error: unknown }> = [];
+    vi.stubGlobal(key as unknown as string, failed);
+    answer = request => {
+      if (request.url.endsWith('refused')) {
+        throw new TypeError('fetch failed');
+      }
+
+      return request.url.endsWith('missing') ? new Response('', { status: 404 }) : request.url.endsWith('down') ? new Response('', { status: 503 }) : Response.json({});
+    };
+    const owner = ownerOf(documentOf({ base: '/', signal: undefined }));
+    ['api/refused', 'api/missing', 'api/down', 'api/fine'].forEach(url => request(() => url, { owner }));
+    request(() => 'api/refused?disposed', { owner })[Symbol.dispose]();
+    await settle();
+    Reflect.deleteProperty(globalThis, key);
+    expect(failed).toEqual([{ url: 'api/refused', error: new TypeError('fetch failed') }, { url: 'api/down', error: expect.any(HttpError) }]);
+
+    // A server answering requests keeps none
+    request(() => 'api/down', { owner });
+    await settle();
+    expect(failed).toHaveLength(2);
+  });
+
+  it('keys a request by a digest of its credentials and headers too, so that one the server left out never takes the value of another', async () => {
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/', { headers: { cookie: 'session=abc' } }), headers: { 'Cache-Control': 'max-age=60' } };
+    const owner = ownerOf(documentOf(page));
+    request(() => 'api/me', { owner });
+    request(() => ({ url: 'api/me', credentials: 'omit' }), { owner });
+    request(() => ({ url: 'api/me', credentials: 'omit', headers: { 'Accept-Language': 'it' } }), { owner });
+    await settle();
+    const keys = created.map((_, index) => keyOf(index));
+    expect(keys).toEqual([undefined, expect.stringMatching(/^http:GET api\/me #[0-9a-z]+$/), expect.stringMatching(/^http:GET api\/me #[0-9a-z]+$/)]);
+    expect(new Set(keys).size).toBe(3);
+    flags.server = false;
+    request(() => 'api/me', { owner: ownerOf(documentOf()) });
+    request(() => ({ url: 'api/me', credentials: 'omit' }), { owner: ownerOf(documentOf()) });
+    request(() => ({ url: 'api/me', headers: { 'X-Api-Key': 'secret-of-the-server' } }), { owner: ownerOf(documentOf()) });
+    await settle();
+    // The browser computes the key the server wrote, and a header value never shows in it
+    expect([keyOf(3), keyOf(4)]).toEqual(['http:GET api/me', keys[1]]);
+    expect(keyOf(5)).toMatch(/^http:GET api\/me #[0-9a-z]+$/);
+    expect(keyOf(5)).not.toContain('secret');
+  });
+
+  it('writes the failure of a request of a page on the console of the server, none of a request it no longer needs nor of a document without page', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/users') };
+    const id = signals.signal(1);
+    answer = request => request.url.endsWith('/1') ? new Promise((_, reject) => setTimeout(reject, 5, new Error('late'))) : new Response('<!doctype html>');
+    request(() => `api/users/${id()}`, { owner: ownerOf(documentOf(page)) }).status();
+    request(() => 'api/users/2', { owner: ownerOf(documentOf()) }).status();
+    id.set(2);
+    await settle();
+    expect(fetched).toHaveLength(3);
+    expect(report.mock.calls).toEqual([['%s', '@xaendar/http: GET api/users/2 failed while the server rendered /users:', expect.any(SyntaxError)]]);
+    report.mockRestore();
+  });
+
+  it('writes the request a page was given up waiting for, aborted with its component', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const page = new AbortController();
+    const late = new DOMException('Too late', 'TimeoutError');
+    const id = signals.signal<number | undefined>(1);
+    answer = ({ signal }) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(late)));
+    request(() => id() === undefined ? undefined : 'api/never', { owner: ownerOf(documentOf({ base: '/', signal: page.signal })) });
+    await settle();
+    page.abort(late);
+    id.set(undefined);
+    await settle();
+    expect(report.mock.calls).toEqual([['%s', '@xaendar/http: GET api/never failed while the server rendered a page:', late]]);
+    report.mockRestore();
+  });
+
+  it('records nothing in the bundle of the browser', async () => {
+    flags.server = false;
+    answer = () => new Response('down', { status: 503 });
+    request(() => 'api/me', { owner: ownerOf(documentOf()) });
+    await settle();
+    expect(keyOf(0)).toBe('http:GET api/me');
   });
 });

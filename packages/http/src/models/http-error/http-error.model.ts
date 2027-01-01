@@ -1,7 +1,7 @@
 import { describeStatus } from '../../utils/describe-status/describe-status.utils';
 
 /**
- * What a request answered with a status out of 200-299 throws (the error of an `httpResource`, of `HttpClient.json`):
+ * What a request answered with a status out of 200-299 throws (the error of a `request()`, of `HttpClient.json`):
  * its status, and the response, whose body tells more. Its message names the path of the URL alone.
  *
  * N.B. Deliberate: a template shows the message to whoever reads the page, which the server sends with the address it

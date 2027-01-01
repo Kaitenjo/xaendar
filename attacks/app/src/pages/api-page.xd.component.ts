@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
-import { httpResource } from '@xaendar/http';
+import { request } from '@xaendar/http';
 import { Router } from '@xaendar/router';
 
 /**
@@ -20,5 +20,5 @@ export class ApiPage extends CustomElement {
   /**
    * The answer to the request the `path` of the URL names.
    */
-  public readonly answer = httpResource<unknown>(() => this.router.query()['path'] ?? `api/echo?q=${encodeURIComponent(this.router.query()['q'] ?? '')}`, { owner: this });
+  public readonly answer = request<unknown>(() => this.router.query()['path'] ?? `api/echo?q=${encodeURIComponent(this.router.query()['q'] ?? '')}`, { owner: this });
 }

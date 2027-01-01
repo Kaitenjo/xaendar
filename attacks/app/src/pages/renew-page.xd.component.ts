@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
-import { httpResource } from '@xaendar/http';
+import { request } from '@xaendar/http';
 import { Router } from '@xaendar/router';
 
 /**
@@ -25,7 +25,7 @@ export class RenewPage extends CustomElement {
   /**
    * An answer that comes after the time of the page.
    */
-  public readonly late = httpResource<unknown>(() => this.router.params()['how'] === 'slow' ? 'api/slow' : undefined, { owner: this });
+  public readonly late = request<unknown>(() => this.router.params()['how'] === 'slow' ? 'api/slow' : undefined, { owner: this });
 
   /**
    * Fails when the URL says so.

@@ -1,7 +1,7 @@
 import { HttpError } from '../../models/http-error/http-error.model';
 import type { ServerPage } from '../../types/server-page.type';
 import { describeStatus } from '../describe-status/describe-status.utils';
-import type { PreparedRequest } from '../request/request.utils';
+import type { PreparedRequest } from '../prepare-request/prepare-request.utils';
 
 /**
  * Writes on the console of the server that a request of a page failed: its visitor sees the page without the data, answered

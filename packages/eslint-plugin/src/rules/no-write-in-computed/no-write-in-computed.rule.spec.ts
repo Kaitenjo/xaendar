@@ -18,7 +18,7 @@ describe('no-write-in-computed', () => {
     ['watch([b, () => { a.set(1); return 1; }], () => b.set(1));', ['a.set(1)']],
     ['resource(() => a.set(1), () => b.set(1));', ['a.set(1)']],
     ['fromAsyncIterable(() => { a.set(1); return stream(b()); });', ['a.set(1)']],
-    ['httpResource(() => { a.set(1); return \'/x\'; });', ['a.set(1)']]
+    ['request(() => { a.set(1); return \'/x\'; });', ['a.set(1)']]
   ])('reports the signals written while a value is computed: %s', (code, reported) => {
     expect(report('const a = signal(1), b = signal(2), rows = [a]; async function* stream(value: number) { yield value; } ' + code)).toEqual(reported);
   });

@@ -2,7 +2,7 @@ import { format } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpError } from '../../models/http-error/http-error.model';
 import type { ServerPage } from '../../types/server-page.type';
-import { prepareRequest } from '../request/request.utils';
+import { prepareRequest } from '../prepare-request/prepare-request.utils';
 import { reportFailure } from './report-failure.utils';
 
 const REQUEST = prepareRequest({ url: 'api/users', params: { q: 'a' } });

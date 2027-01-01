@@ -20,7 +20,7 @@ const FILE = `${ROOT}/packages/eslint-plugin/src/linted.ts`;
 const PREAMBLE = [
   'import { CustomDirective, CustomElement, type InputSignal, type Output, Property, type QuerySignal } from \'@xaendar/core\';',
   'import { sanitizeHtml, trustHtml } from \'@xaendar/directives\';',
-  'import { httpResource } from \'@xaendar/http\';',
+  'import { request } from \'@xaendar/http\';',
   'import { computed, effect, effect as run, type EffectOwner, fromAsyncIterable, resource, type Signal as Writable, signal, until, untracked, watch, writableComputed } from \'@xaendar/reactivity\';',
   ''
 ].join('\n');

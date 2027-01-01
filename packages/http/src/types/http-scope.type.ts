@@ -33,7 +33,7 @@ export type HttpScope = {
    */
   readonly over?: AbortSignal | undefined;
   /**
-   * Puts the interceptors before the last step, `undefined` for an `httpResource` of an application without
+   * Puts the interceptors before the last step, `undefined` for a `request()` of an application without
    * `provideHttp`, whose bundle leaves out what they need. Each request an interceptor receives is added to `held`, what
    * the abort of the request goes through. `page` is `undefined` out of the server.
    */

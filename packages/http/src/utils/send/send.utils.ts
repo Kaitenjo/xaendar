@@ -5,7 +5,7 @@ import { DEV, SERVER, SITE_ORIGIN } from '../build-flags/build-flags.utils';
 import { credentialsOf } from '../credentials/credentials.utils';
 import { isTransferable, varies, type AnsweredRequest } from '../is-transferable/is-transferable.utils';
 import { addCookies } from '../page-cookies/page-cookies.utils';
-import type { PreparedRequest } from '../request/request.utils';
+import type { PreparedRequest } from '../prepare-request/prepare-request.utils';
 import { pageOf } from '../server-page/server-page.utils';
 import { isShared, keepForVisitor } from '../shared-page/shared-page.utils';
 
@@ -175,7 +175,7 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
         const added = exchanged && !signed && same && addCookies(page, response, from, site, loaded);
         one.unset = one.cookies && !added;
         if (DEV && page.sent && one.unset) {
-          console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpResource requesting it`);
+          console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the request() waiting for it`);
         }
       }
 

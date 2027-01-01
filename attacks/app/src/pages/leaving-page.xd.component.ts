@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { httpResource } from '@xaendar/http';
+import { request } from '@xaendar/http';
 
 /**
  * Asks an API that sends the request to another site, with a cookie and a token.
@@ -12,5 +12,5 @@ export class LeavingPage extends CustomElement {
   /**
    * The answer to the request, which the API redirects.
    */
-  public readonly answer = httpResource<unknown>(() => ({ url: 'api/leave', credentials: 'include', headers: { authorization: 'Bearer token' } }), { owner: this });
+  public readonly answer = request<unknown>(() => ({ url: 'api/leave', credentials: 'include', headers: { authorization: 'Bearer token' } }), { owner: this });
 }
