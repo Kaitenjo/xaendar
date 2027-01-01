@@ -6,7 +6,7 @@ This monorepo holds the `@xaendar/*` packages, and `create-xaendar`, which `npm 
 
 ## Close to the DOM
 
-A standard syntax in a template does what it does in HTML and nothing else: `value="{ name() }"` writes the attribute, as `setAttribute` does, and a field the user edited keeps what it holds. Behaviour the platform does not give is never hidden behind such a syntax: it is an explicit directive (`@@innerHtml`, not `innerHTML`). Check every feature against this before proposing it.
+A standard syntax in a template does what it does in HTML and nothing else: `value="{ name() }"` writes the attribute, as `setAttribute` does, and a field the user edited keeps what it holds. Behaviour the platform does not give is never hidden behind such a syntax: it is an explicit directive (`@@innerHtml`, not `innerHTML`). No function of ours only wraps one the platform has: it is one more thing to learn, so the native one is documented where it is needed (`encodeURIComponent`). Check every feature against this before proposing it.
 
 ## Roadmap
 
