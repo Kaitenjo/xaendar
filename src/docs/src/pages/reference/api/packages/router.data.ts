@@ -27,9 +27,9 @@ export const ROUTER_API: ApiPackage = {
         '  readonly title: Getter<string | undefined>;',
         '  constructor();',
         '  start(): Promise<void> | undefined;',
-        '  navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>;',
-        '  href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string;',
-        '  isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean;',
+        '  navigate<const Target extends ProposedTarget>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>;',
+        '  href<const Target extends ProposedTarget>(target: RouteTarget<Target>, options?: HrefOptions): string;',
+        '  isActive<const Target extends ProposedTarget>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean;',
         '  refresh(): Promise<NavigationOutcome>;',
         '  cancel(): boolean;',
         '  [Symbol.dispose](): void;',
@@ -107,18 +107,18 @@ export const ROUTER_API: ApiPackage = {
         {
           name: 'navigate',
           group: 'methods',
-          signature: 'navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>',
+          signature: 'navigate<const Target extends ProposedTarget>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>',
           snippets: [NAVIGATE, OUTCOMES]
         },
         {
           name: 'href',
           group: 'methods',
-          signature: 'href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string'
+          signature: 'href<const Target extends ProposedTarget>(target: RouteTarget<Target>, options?: HrefOptions): string'
         },
         {
           name: 'isActive',
           group: 'methods',
-          signature: 'isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean'
+          signature: 'isActive<const Target extends ProposedTarget>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean'
         },
         {
           name: 'refresh',
@@ -220,6 +220,12 @@ export const ROUTER_API: ApiPackage = {
       name: 'ActiveTarget',
       kind: 'type',
       signature: 'type ActiveTarget<Target extends string, Routes = RegisteredRoutes> =\n  Target extends … ? Target : `No route matches "${Target}"`;',
+      guides: ['patterns/router']
+    },
+    {
+      name: 'ProposedTarget',
+      kind: 'type',
+      signature: 'type ProposedTarget<Routes = RegisteredRoutes> = (string & {}) | \'/\' | \'/users\' | \'/users/new\' | …;',
       guides: ['patterns/router']
     },
     {
@@ -1297,7 +1303,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'back',
       kind: 'function',
-      signature: 'function back<const Target extends string = \'/\'>(router: Router, fallback?: RouteTarget<Target>): boolean',
+      signature: 'function back<const Target extends ProposedTarget>(router: Router, fallback?: RouteTarget<Target>): boolean',
       members: [
         { name: 'router', group: 'parameters', signature: 'router: Router' },
         { name: 'fallback', group: 'parameters', signature: 'fallback: RouteTarget<Target> = \'/\'' }
@@ -1340,7 +1346,7 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'prefetch',
       kind: 'function',
-      signature: 'function prefetch<const Target extends string>(router: Router, target: RouteTarget<Target> | URL, options?: PrefetchOptions): Promise<void>',
+      signature: 'function prefetch<const Target extends ProposedTarget>(router: Router, target: RouteTarget<Target> | URL, options?: PrefetchOptions): Promise<void>',
       members: [
         { name: 'router', group: 'parameters', signature: 'router: Router' },
         { name: 'target', group: 'parameters', signature: 'target: RouteTarget<Target> | URL' },

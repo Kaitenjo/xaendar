@@ -11,7 +11,7 @@ import type { NavigationOutcome } from '../../types/navigation-outcome.type';
 import type { PageResponse } from '../../types/page-response.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
 import type { RouteMatch } from '../../types/route-match.type';
-import type { ActiveTarget, RouteTarget } from '../../types/route-path.type';
+import type { ActiveTarget, ProposedTarget, RouteTarget } from '../../types/route-path.type';
 import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
 import type { Untracked } from '../../types/untracked.type';
@@ -1366,7 +1366,7 @@ export class Router {
    *   when no `errorComponent` shows it.
    * @throws {TypeError} Before the router starts.
    */
-  public navigate<const Target extends string>(target: RouteTarget<Target>, options: NavigateOptions = {}): Promise<NavigationOutcome> {
+  public navigate<const Target extends ProposedTarget>(target: RouteTarget<Target>, options: NavigateOptions = {}): Promise<NavigationOutcome> {
     // an effect navigating depends on what it reads itself, not on the URL nor on the navigation it starts
     return Signal.subtle.untrack(() => {
       const navigation = this._navigation;
@@ -1491,7 +1491,7 @@ export class Router {
    * @param options - The query added and its handling.
    * @returns The path, query and fragment of the URL (`/app/users/42?tab=posts`).
    */
-  public href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string {
+  public href<const Target extends ProposedTarget>(target: RouteTarget<Target>, options?: HrefOptions): string {
     // a path whose query owes nothing to the current one reads no signal: the binding of a link to it never runs again
     return relativeHref(this._resolve(target, options, readsCurrent(target, options) ? new URL(this._shownHref()) : undefined));
   }
@@ -1511,7 +1511,7 @@ export class Router {
    *    aria-current="{router.isActive('/users', { exact: true }) ? 'page' : null}">Users</a>
    * ```
    */
-  public isActive<const Target extends string>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean {
+  public isActive<const Target extends ProposedTarget>(target: ActiveTarget<Target>, options?: { readonly exact?: boolean }): boolean {
     if (!this._isInside()) {
       return false;
     }

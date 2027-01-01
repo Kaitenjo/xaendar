@@ -41,6 +41,6 @@ export type { RouteMeta } from './types/route-meta.type';
 export type { HeadContext, HeadLink, HeadMeta, PageHead } from './types/page-head.type';
 export type { PageResponse } from './types/page-response.type';
 export type { RouteTitle, TitleContext } from './types/title-context.type';
-export type { ActiveTarget, Register, RegisteredRoutes, RouteParams, RoutePattern, RouteTarget } from './types/route-path.type';
+export type { ActiveTarget, ProposedTarget, Register, RegisteredRoutes, RouteParams, RoutePattern, RouteTarget } from './types/route-path.type';
 export { isNotFound, notFound, NotFoundError } from './utils/not-found/not-found.utils';
 export { defineRouterOutlet, ROUTER_OUTLET_TAG, RouterOutlet } from './elements/router-outlet/router-outlet.element';

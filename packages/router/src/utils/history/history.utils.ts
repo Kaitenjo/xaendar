@@ -1,5 +1,5 @@
 import { finishedOf, ignore, SHOWN, type Router } from '../../models/router/router.model';
-import type { RouteTarget } from '../../types/route-path.type';
+import type { ProposedTarget, RouteTarget } from '../../types/route-path.type';
 import { trailOf } from '../trail/trail.utils';
 
 /**
@@ -60,7 +60,7 @@ export function canGoBack(router: Router): boolean {
  * @returns Whether it moved in the history, `false` when it navigated to the fallback. What that navigation rejects
  *   with is reported, as for a link.
  */
-export function back<const Target extends string = '/'>(router: Router, fallback: RouteTarget<Target> = '/' as RouteTarget<Target>): boolean {
+export function back<const Target extends ProposedTarget>(router: Router, fallback: RouteTarget<Target> = '/' as RouteTarget<Target>): boolean {
   const navigation = previous(router);
   if (!navigation) {
     router.navigate(fallback, { replace: true }).catch((error: unknown) => reportError(error));

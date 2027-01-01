@@ -171,15 +171,31 @@ type PathOf<Target extends string> = Target extends `${infer Path}?${string}` ? 
 type RelativeTarget = '' | '.' | '..' | `${'?' | '#'}${string}` | `${'.' | '..'}${'/' | '?' | '#'}${string}`;
 
 /**
- * Checks a target against the patterns of the registered table.
+ * The paths of the patterns with nothing to fill in, from the root of the application.
+ */
+type StaticPath<Pattern extends string> = string extends Pattern ? never : Pattern extends `${string}:${string}` | `${string}**` ? never : `/${Pattern}`;
+
+/**
+ * Checks a target against the patterns of the registered table. A path {@link ProposedTarget} proposes is accepted
+ * without matching it: TypeScript checks each of them wherever a target is inferred.
  */
 type Checked<Target extends string, Prefix extends boolean, Routes> = string extends Target
   ? Target
   : string extends RoutePattern<Routes>
     ? Target
-    : Target extends RelativeTarget
+    : Target extends RelativeTarget | StaticPath<RoutePattern<Routes>>
       ? Target
       : MatchesAny<Segments<PathOf<Target>>, CheckedPatterns<Routes>, Prefix> extends true ? Target : `No route matches "${Target}"`;
+
+/**
+ * What the target of `navigate`, `href`, `isActive`, `prefetch` and `back` extends: any string, which the editor completes
+ * with the paths of the routes that have no parameter (`/users`, `/users/new`), none when no table is registered or a
+ * path is computed at its root. {@link RouteTarget} decides what is refused.
+ *
+ * @template Routes - The table, the registered one by default.
+ */
+// `string & {}`: with `string` TypeScript would reduce the union to it, and propose nothing
+export type ProposedTarget<Routes = RegisteredRoutes> = (string & {}) | StaticPath<RoutePattern<Routes>>;
 
 /**
  * A target of `navigate`, `href`, `prefetch`, `back` and `@@routerLink`, checked against the table of

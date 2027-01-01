@@ -1,5 +1,5 @@
 import { PREFETCH, type Router } from '../../models/router/router.model';
-import type { RouteTarget } from '../../types/route-path.type';
+import type { ProposedTarget, RouteTarget } from '../../types/route-path.type';
 
 /**
  * What {@link prefetch} loads beyond the code of the routes.
@@ -39,7 +39,7 @@ export type PrefetchOptions = {
  * onReach() { prefetch(this.router, '/checkout', { preloads: true }); }
  * ```
  */
-export function prefetch<const Target extends string>(router: Router, target: RouteTarget<Target> | URL, options?: PrefetchOptions): Promise<void> {
+export function prefetch<const Target extends ProposedTarget>(router: Router, target: RouteTarget<Target> | URL, options?: PrefetchOptions): Promise<void> {
   // a target out of the application throws: a prefetch tells nothing, the navigation will
   // nor does it make what calls it (an effect) depend on what the router and the preloads read
   return new Promise<unknown>(resolve => resolve(Signal.subtle.untrack(() => router[PREFETCH](target, !!options?.preloads)))).then(nothing, nothing);

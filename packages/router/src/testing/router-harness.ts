@@ -1,7 +1,7 @@
 import { disposeProviders, inject, provideRoot, resetRoot } from '@xaendar/di';
 import { defineRouterOutlet, ROUTER_OUTLET_TAG, type RouterOutlet } from '../elements/router-outlet/router-outlet.element';
 import { Router } from '../models/router/router.model';
-import type { RouteTarget } from '../types/route-path.type';
+import type { ProposedTarget, RouteTarget } from '../types/route-path.type';
 import type { GuardContext, GuardInject } from '../types/guard.type';
 import type { NavigateOptions } from '../types/navigate-options.type';
 import type { NavigationOutcome } from '../types/navigation-outcome.type';
@@ -70,7 +70,7 @@ export type RouterHarness = Disposable & {
    * @param options - Its options.
    * @returns The outcome of the navigation.
    */
-  navigate<const Target extends string>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>;
+  navigate<const Target extends ProposedTarget>(target: RouteTarget<Target>, options?: NavigateOptions): Promise<NavigationOutcome>;
   /**
    * Goes back as the button of the browser does, then waits for the outlets to show the page.
    */

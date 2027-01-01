@@ -78,6 +78,7 @@ const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<s
   '@xaendar/router': {
     RouteTarget: [],
     ActiveTarget: [],
+    ProposedTarget: [],
     RoutePattern: [],
     RouteParams: [],
     ViewRoute: [],

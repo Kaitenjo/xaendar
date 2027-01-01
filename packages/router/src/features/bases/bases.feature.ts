@@ -2,7 +2,7 @@ import { ABORTED, attempt, BLOCKED, INITIAL_STATE, type Allowed, type Router, ty
 import type { MaybeAsync } from '../../types/guard.type';
 import type { HrefOptions } from '../../types/href-options.type';
 import type { PendingNavigation } from '../../types/pending-navigation.type';
-import type { RouteTarget } from '../../types/route-path.type';
+import type { ProposedTarget, RouteTarget } from '../../types/route-path.type';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { findBase, normalizeBases } from '../../utils/bases/bases.utils';
 import { pathUnder } from '../../utils/match/match.utils';
@@ -48,7 +48,7 @@ function rebased(Base: typeof Router): typeof Router {
      * @param options - The query added and its handling.
      * @returns The path, query and fragment of the URL.
      */
-    public override href<const Target extends string>(target: RouteTarget<Target>, options?: HrefOptions): string {
+    public override href<const Target extends ProposedTarget>(target: RouteTarget<Target>, options?: HrefOptions): string {
       this._shown.get();
       return super.href(target, options);
     }

@@ -175,7 +175,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      guards, preloads and titles typed with the path of their route. The compiler checks a static value as its literal
      and infers a `const` type parameter from it, nothing of the router in it: the readable error with the closest path, the
      completion of the paths, hover and go to definition come from the compiler extension of `@xaendar/router`
-     (`@xaendar/router/compiler`, item 4).
+     (`@xaendar/router/compiler`, item 4); in a `.ts` file the types propose the paths without parameters (`ProposedTarget`).
    - ☑ `providers` of a route: `withRouteProviders()` gives each route declaring `providers` an injector out of the
      DOM (`createInjector` of `@xaendar/di`), linked to the outlet showing it (`provideOn`) and read by its guards and
      preloads (`canMatch` the routes above only); its values live while the route stays matched and are disposed of

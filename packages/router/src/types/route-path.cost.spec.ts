@@ -21,16 +21,17 @@ type Readonly<T> = { readonly [Key in keyof T]: T[Key] }; type Record<Key extend
  *
  * @param table - Makes the table of the given routes.
  * @param base - What the targets start with.
+ * @param target - What a target extends.
  * @returns How many types it instantiated, and the errors.
  */
-function check(table: (routes: string) => string, base: string): { readonly instantiations: number, readonly errors: readonly string[] } {
+function check(table: (routes: string) => string, base: string, target = 'string'): { readonly instantiations: number, readonly errors: readonly string[] } {
   const numbers = Array.from({ length: ROUTES }, (_, index) => index);
   const files: Record<string, string> = {
     '/lib.d.ts': LIB,
     '/route-path.type.ts': readFileSync(resolve(import.meta.dirname, 'route-path.type.ts'), 'utf-8'),
-    '/app.ts': `import type { RouteTarget } from './route-path.type';
+    '/app.ts': `import type { ProposedTarget, RouteTarget } from './route-path.type';
 type Routes = ${table(numbers.map(index => `{ readonly path: 'section-${index % 20}/page-${index}' }`).join(', '))};
-declare function navigate<const Target extends string>(target: RouteTarget<Target, Routes>): void;
+declare function navigate<const Target extends ${target}>(target: RouteTarget<Target, Routes>): void;
 ${numbers.slice(0, LINKS).map(index => `navigate('${base}/section-${index % 20}/page-${index}?from=${index}');`).join('\n')}
 navigate('${base}/section-0/nope');`
   };
@@ -64,5 +65,13 @@ describe('the cost of RouteTarget', () => {
     expect([root.errors, errors]).toEqual([[error('')], [error(base)]]);
     // matched against every route of the table, the targets would cost ten times as much
     expect(instantiations).toBeLessThan(root.instantiations * 2);
+  });
+
+  it('stays nearly the same with the paths of the table proposed', () => {
+    const { instantiations, errors } = check(routes => `readonly [${routes}]`, '', 'ProposedTarget<Routes>');
+
+    expect(errors).toEqual([error('')]);
+    // matched one by one, the paths proposed would cost more than the targets
+    expect(instantiations).toBeLessThan(root.instantiations * 1.2);
   });
 });
