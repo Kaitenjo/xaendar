@@ -57,3 +57,29 @@ this.effect(() => {
   });
 });`
 };
+
+/**
+ * The snippet `nested-effects.ts`, shown by the page signals/effects.
+ */
+export const NESTED_EFFECTS: SourceFile = {
+  name: 'nested-effects.ts',
+  lang: 'ts',
+  code: `// ✗ Each room adds an effect reading the messages, and the ones of the rooms before still run.
+this.effect(() => {
+  const room = this.room();
+  this.effect(() => showMessages(room, this.messages()));
+});
+
+// ✓ One effect reading both signals.
+this.effect(() => showMessages(this.room(), this.messages()));
+
+// ✓ When a change must start the inner one again: onCleanup stops the one before.
+watch(this.room, (room, previous, onCleanup) => {
+  const chart = openChart(room);
+  const stop = this.effect(() => chart.draw(this.messages()));
+  onCleanup(() => {
+    stop();
+    chart.close();
+  });
+}, { owner: this, immediate: true });`
+};

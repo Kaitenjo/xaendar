@@ -1,4 +1,4 @@
-export { createEffect as _createEffect, _runBinding } from './models/effect/effect';
+export { createEffect as _createEffect, _runBinding, trackCreation as _trackCreation } from './models/effect/effect';
 export { computed } from './signals/computed/computed';
 export { debounced } from './signals/debounced/debounced';
 export { effect } from './signals/effect/effect';

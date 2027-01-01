@@ -1,5 +1,6 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import { createEffect } from '../../models/effect/effect';
+import { createEffect, trackCreation } from '../../models/effect/effect';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { getReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
 import type { EffectOptions } from '../types/effect-options.type';
 
@@ -46,6 +47,9 @@ import type { EffectOptions } from '../types/effect-options.type';
  * effects running in another one, and the effect keeps re-running when its
  * dependencies change.
  *
+ * Creating an effect in the run of another one adds one at each run, which nothing stops: in development a warning tells it.
+ * In a component or a directive call its own `effect`, which its destruction stops.
+ *
  * While a host creates the effects (see `_ReactivityHost`), as the runtime of the components of `@xaendar/core` does, the
  * effect is the one it creates: on the server none, in a component or in a module, so that `fn` never runs, the disposer
  * does nothing, and nothing watches the signals of a request once its page is written.
@@ -58,5 +62,6 @@ import type { EffectOptions } from '../types/effect-options.type';
  */
 export function effect(fn: NoArgsVoidFunction, options?: EffectOptions): () => void {
   const disposer = (getReactivityHost()?.effect ?? createEffect)(fn, options);
+  DEV_MODE && trackCreation(disposer, undefined);
   return typeof disposer === 'function' ? disposer : () => disposer.dispose();
 }

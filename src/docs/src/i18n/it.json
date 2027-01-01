@@ -3833,6 +3833,10 @@
           "callout3": {
             "heading": "Un effetto non riparte per le proprie scritture",
             "p1": "Scrivere signal dentro un effetto è permesso. Quando ne scrive uno che legge, la sua scrittura non lo fa ripartire, mentre lo fa ogni altra scrittura di quel signal: <code>total.set(total() + 1)</code> aggiunge una volta in più ogni volta che qualcun altro cambia <code>total</code>. Vale anche se legge quel signal attraverso uno derivato: un valore riportato nei limiti viene riportato di nuovo ogni volta che arriva lo stesso valore sbagliato. <code>update()</code> legge il valore precedente senza dipenderne. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: l’errore <code>Effects never settle</code> li segnala una volta, elencando le loro funzioni, e continuano un po’ alla volta, così la pagina può rispondere finché un valore non resta uguale. Un ciclo che passa per un <code>await</code> non viene segnalato, perché ogni giro è un’esecuzione a sé."
+          },
+          "callout4": {
+            "heading": "Un effetto creato in un effetto",
+            "p1": "Ogni esecuzione dell’effetto esterno ne crea un altro interno, e i precedenti continuano: dopo dieci stanze, dieci effetti leggono i messaggi. In sviluppo lo dice un avviso, con la funzione dell’effetto esterno. Leggi i signal in un solo effetto oppure, se quello interno deve ripartire a ogni cambiamento, crealo in un <a href=\"/it/reference/api/reactivity/watch\"><code>watch()</code></a> e dai a <code>onCleanup</code> ciò che lo ferma. L’avviso conta gli effetti che due esecuzioni hanno lasciato attivi: lo danno anche quelli tenuti apposta, uno per ogni elemento di una lista e fermato quando l’elemento se ne va."
           }
         },
         "summary": {
@@ -7361,6 +7365,10 @@
     "Error: Effects never settle: each one writes a signal another one reads, always with a new value. The page keeps answering, and they go on until a value stays the same.": {
       "cause": "Due effetti, o più in cerchio, scrivono ciascuno un signal letto da un altro, ogni volta con un valore nuovo. Segnalati dopo centomila esecuzioni, continuano per pochi millisecondi alla volta, così la pagina può rispondere, ma gli effetti creati dopo di loro aspettano. Il messaggio, segnalato una volta per ciclo, elenca le funzioni degli ultimi effetti eseguiti; in produzione è effects: endless runs.",
       "fix": "Deriva uno dei valori dall'altro con computed(), o scrivi un signal solo quando il suo valore è sbagliato, così che gli effetti arrivino a un valore che va bene a tutti."
+    },
+    "Xaendar: each run of this effect creates another effect, and the ones of its earlier runs still run. Read the signals in one effect, or create the inner one in a watch() and give what stops it to onCleanup.": {
+      "cause": "Un effetto, un watch() o una resource() viene creato durante l'esecuzione di un effect(), di un this.effect() o di un watch(): ogni esecuzione ne crea uno in più, e niente ferma i precedenti. Il messaggio finisce con la funzione dell'effetto esterno. Arriva in sviluppo, una volta per effetto esterno, quando due sue esecuzioni ne hanno lasciato uno attivo; lo danno anche gli effetti tenuti apposta, come uno per ogni elemento di una lista.",
+      "fix": "Leggi tutti i signal in un solo effetto. Se quello interno deve ripartire a ogni cambiamento, crealo nella callback di un watch() e dai a onCleanup ciò che lo ferma: watch(this.room, (room, previous, onCleanup) => onCleanup(this.effect(() => …)), { owner: this, immediate: true })."
     },
     "Cannot set value while signals are frozen": {
       "cause": "Un signal scritto, o letto (Cannot get value…), dentro watched, unwatched o Watcher.notify.",

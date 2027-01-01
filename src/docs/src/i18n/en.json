@@ -3833,6 +3833,10 @@
           "callout3": {
             "heading": "An effect is not run again by its own writes",
             "p1": "Writing signals inside an effect is allowed. When it writes one it also reads, its own write does not run it again, while any other write of that signal does: <code>total.set(total() + 1)</code> adds once more each time someone else changes <code>total</code>. The same holds when it reads that signal through a computed one: a value brought back into its limits is brought back again whenever the same wrong one is set. <code>update()</code> reads the previous value without depending on it. Two effects writing each the signal the other reads, with a new value every time, never stop: the error <code>Effects never settle</code> reports them once, listing their functions, and they go on a part at a time, so that the page can answer until a value stays the same. A circle passing through an <code>await</code> is not reported, since each turn is a run of its own."
+          },
+          "callout4": {
+            "heading": "An effect created in an effect",
+            "p1": "Each run of the outer effect creates another inner one, and the ones before go on: after ten rooms, ten effects read the messages. In development a warning tells it, with the function of the outer effect. Read the signals in one effect or, when the inner one must start again at each change, create it in a <a href=\"/en/reference/api/reactivity/watch\"><code>watch()</code></a> and give what stops it to <code>onCleanup</code>. The warning counts the effects two runs left running: effects kept on purpose, one for each item of a list and stopped when it goes, give it too."
           }
         },
         "summary": {
@@ -7361,6 +7365,10 @@
     "Error: Effects never settle: each one writes a signal another one reads, always with a new value. The page keeps answering, and they go on until a value stays the same.": {
       "cause": "Two effects, or more in a circle, write each a signal another one reads, with a new value every time. Reported after a hundred thousand runs, they go on for a few milliseconds at a time, so that the page can answer, but the effects created after them wait. The message, reported once per loop, lists the functions of the last effects run; in production it is effects: endless runs.",
       "fix": "Derive one of the values from the other with computed(), or write a signal only when its value is wrong, so that the effects come to a value they all accept."
+    },
+    "Xaendar: each run of this effect creates another effect, and the ones of its earlier runs still run. Read the signals in one effect, or create the inner one in a watch() and give what stops it to onCleanup.": {
+      "cause": "An effect, a watch() or a resource() is created in the run of an effect(), of a this.effect() or of a watch(): each run creates one more, and nothing stops the ones before. The message ends with the function of the outer effect. It is given in development, once per outer effect, when two of its runs left one running; effects kept on purpose, as one for each item of a list, give it too.",
+      "fix": "Read every signal in one effect. When the inner one must start again at each change, create it in the callback of a watch() and give what stops it to onCleanup: watch(this.room, (room, previous, onCleanup) => onCleanup(this.effect(() => …)), { owner: this, immediate: true })."
     },
     "Cannot set value while signals are frozen": {
       "cause": "A signal written, or read (Cannot get value…), inside watched, unwatched or Watcher.notify.",

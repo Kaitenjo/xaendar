@@ -2846,6 +2846,26 @@ describe('CustomElement', () => {
       expect(document.body.querySelector('x-base-created')).toBeNull();
     });
 
+    it('warns in development when each run of an effect of it creates another one, which nothing stops', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const state = new Signal.State(0);
+      const { element: holder } = createWithHooks({});
+      document.body.appendChild(holder);
+
+      holder.effect(() => {
+        state.get();
+        holder.effect(() => undefined);
+      });
+      for (let i = 1; i < 4; i++) {
+        state.set(i);
+        await flush();
+      }
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('each run of this effect creates another effect'));
+      warn.mockRestore();
+      holder.remove();
+    });
+
     it('returns a disposer that stops the effect ahead of the disconnection', async () => {
       const state = new Signal.State(0);
       const spy = vi.fn();

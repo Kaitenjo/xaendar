@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "reactivity",
+    "core"
+  ],
+  "en": "In development a warning tells of an effect whose runs each create another effect, left running: after many changes they all run together. It gives the function of the outer effect.",
+  "it": "In sviluppo un avviso segnala un effetto le cui esecuzioni ne creano ciascuna un altro, lasciato attivo: dopo molti cambiamenti girano tutti insieme. Riporta la funzione dell'effetto esterno."
+}

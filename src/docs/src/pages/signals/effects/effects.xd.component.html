@@ -9,7 +9,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { EFFECT_API, INFINITE_LOOP, SCROLL_TO_END } from './effects.snippets.ts'
+@import { EFFECT_API, INFINITE_LOOP, NESTED_EFFECTS, SCROLL_TO_END } from './effects.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.signals.effects.eyebrow') }
@@ -99,6 +99,10 @@
     <docs-callout-item heading="{i18n.translations().pages.signals.effects.edgeCases.callout3.heading}">
       <p @@htmlTranslation(key="pages.signals.effects.edgeCases.callout3.p1") />
       <docs-code snippet="{INFINITE_LOOP}" />
+    </docs-callout-item>
+    <docs-callout-item heading="{i18n.translations().pages.signals.effects.edgeCases.callout4.heading}">
+      <p @@htmlTranslation(key="pages.signals.effects.edgeCases.callout4.p1") />
+      <docs-code snippet="{NESTED_EFFECTS}" />
     </docs-callout-item>
   </docs-callout>
 </section>

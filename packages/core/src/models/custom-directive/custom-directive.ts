@@ -1,11 +1,12 @@
 import { membersOf } from '@xaendar/internals/dom';
-import { EffectOptions } from '@xaendar/reactivity';
+import { EffectOptions, _trackCreation as trackCreation } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_ORDER, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, IS_SUSPENDED, OWN_CREATION, SET_DIRECTIVE_ELEMENT, SET_DIRECTIVE_EVENTS, STARTS_LATER } from '../../costants';
 import type { _Context } from '../../types/context.type';
 import { _getComponentRuntime } from '../../utils/component-runtime/component-runtime.util';
 import { _scope, addOwnCleanup, clear, EMPTY_LAYOUT, moveTo, releaseCleanup } from '../../utils/context/context.util';
 import { DISCONNECTED_CONTEXT, disposeNothing, throwDestroyedOwner } from '../../utils/destroyed-owner/destroyed-owner.util';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { _bindHost } from '../../utils/host-bindings/host-bindings.util';
 import { keepInstanceEffect, startInstanceCreations, stopInstanceCreations } from '../../utils/instance-creations/instance-creations.util';
 import { endDirective, startDirective } from '../../utils/leave/leave.util';
@@ -276,6 +277,7 @@ export abstract class CustomDirective<T extends Element = Element> {
     }
 
     addOwnCleanup(this._xdContext, effect);
+    DEV_MODE && trackCreation(effect, this);
     // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
     if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
       effect.suspend?.();

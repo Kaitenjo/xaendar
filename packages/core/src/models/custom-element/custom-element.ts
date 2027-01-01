@@ -1,7 +1,7 @@
 import { keys } from '@xaendar/common';
 import { WRAPPED_ATTRIBUTE } from '@xaendar/internals';
 import { membersOf } from '@xaendar/internals/dom';
-import { EffectOptions, _queueUpdate as queueUpdate } from '@xaendar/reactivity';
+import { EffectOptions, _queueUpdate as queueUpdate, _trackCreation as trackCreation } from '@xaendar/reactivity';
 import type { NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
 import { _CLIENT_ATTRIBUTE, _DISCARD_KEY, _HYDRATE_ATTRIBUTE, _HYDRATE_KEY, _SERVER_INPUTS_ATTRIBUTE, CREATION, DIRECTIVE_AFTER_RENDER, DIRECTIVE_CONNECT, DIRECTIVE_DISCONNECT, DIRECTIVE_RESUME, DIRECTIVE_STAGE, DIRECTIVE_SUSPEND, HYDRATE, INITIALIZE, INTERNAL_EXTENDS, INTERNAL_SHADOW_ROOT, IS_RENDERED, IS_SUSPENDED, OWN_CREATION, QUERIES, STARTS_LATER, WAITS_FOR_HYDRATION } from '../../costants';
 import { isInputSignal } from '../../signals/input/input-instance.symbol';
@@ -320,6 +320,7 @@ export class CustomElement extends HTMLElement {
     }
 
     addOwnCleanup(this._xdContext, effect);
+    DEV_MODE && trackCreation(effect, this);
     // Created while the component is out of the document (code resuming after an `await`): it waits for it to resume
     if (this[IS_SUSPENDED]() && typeof effect !== 'function') {
       effect.suspend?.();

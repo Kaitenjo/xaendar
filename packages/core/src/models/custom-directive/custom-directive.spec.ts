@@ -380,6 +380,25 @@ describe('CustomDirective', () => {
       expect(spy).toHaveBeenLastCalledWith(1);
     });
 
+    it('warns in development when each run of an effect of it creates another one, which nothing stops', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const state = new Signal.State(0);
+      const holder = create(TestDirective);
+      connect(holder);
+
+      holder.effect(() => {
+        state.get();
+        holder.effect(() => undefined);
+      });
+      for (let i = 1; i < 4; i++) {
+        state.set(i);
+        await flush();
+      }
+
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('each run of this effect creates another effect'));
+      warn.mockRestore();
+    });
+
     it('forwards the options to the underlying effect', () => {
       const onBeforeRun = vi.fn();
       const onAfterRun = vi.fn();

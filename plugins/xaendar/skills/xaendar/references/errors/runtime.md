@@ -483,6 +483,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** Two effects, or more in a circle, write each a signal another one reads, with a new value every time. Reported after a hundred thousand runs, they go on for a few milliseconds at a time, so that the page can answer, but the effects created after them wait. The message, reported once per loop, lists the functions of the last effects run; in production it is effects: endless runs.
 - **Fix:** Derive one of the values from the other with computed(), or write a signal only when its value is wrong, so that the effects come to a value they all accept.
 
+### `Xaendar: each run of this effect creates another effect, and the ones of its earlier runs still run. Read the signals in one effect, or create the inner one in a watch() and give what stops it to onCleanup.` (warning)
+
+- **Cause:** An effect, a watch() or a resource() is created in the run of an effect(), of a this.effect() or of a watch(): each run creates one more, and nothing stops the ones before. The message ends with the function of the outer effect. It is given in development, once per outer effect, when two of its runs left one running; effects kept on purpose, as one for each item of a list, give it too.
+- **Fix:** Read every signal in one effect. When the inner one must start again at each change, create it in the callback of a watch() and give what stops it to onCleanup: watch(this.room, (room, previous, onCleanup) => onCleanup(this.effect(() => …)), { owner: this, immediate: true }).
+
 ### `Cannot set value while signals are frozen`
 
 - **Cause:** A signal written, or read (Cannot get value…), inside watched, unwatched or Watcher.notify.

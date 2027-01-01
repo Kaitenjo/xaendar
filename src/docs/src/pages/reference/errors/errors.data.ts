@@ -1505,6 +1505,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Signals',
+    message: 'Xaendar: each run of this effect creates another effect, and the ones of its earlier runs still run. Read the signals in one effect, or create the inner one in a watch() and give what stops it to onCleanup.',
+    page: 'signals/effects'
+  },
+  {
+    phase: 'Signals',
     message: 'Cannot set value while signals are frozen',
     page: 'signals/options'
   },

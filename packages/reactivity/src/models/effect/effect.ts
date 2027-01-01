@@ -1,9 +1,12 @@
+import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { EffectOptions } from '../../signals/types/effect-options.type';
 import type { EffectCallback } from '../../types/effect-callback.type';
 import type { Effect } from '../../types/effect.type';
 import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { DEVTOOLS } from '../../utils/devtools-hook/devtools-hook.util';
 import { createEffectWatcher, effectOrder, nextEffectOrder } from '../../utils/effect-queue/effect-queue.util';
+import { isTemplateEffect } from '../../utils/effect-source/effect-source.util';
+import { checkNestedEffects, recordNestedEffect } from '../../utils/nested-effects/nested-effects.util';
 import { rethrowLater } from '../../utils/rethrow-later/rethrow-later.util';
 
 /**
@@ -382,5 +385,21 @@ function computeEffect(this: InstanceType<ReturnType<typeof defineEffectClass>>)
     // N.B. Deliberate: assignments, never a call, which would overflow too after a stack overflow
     RUNNING[depth] = undefined;
     running = depth;
+    DEV_MODE && checkNestedEffects(this);
+  }
+}
+
+/**
+ * Tells of an effect the application created, in development: created in the run of another one, which creates it again at each
+ * run, it may be left running (see `checkNestedEffects`). The ones a binding of a template creates, rendering the content of
+ * a block, are not: they go with the content.
+ *
+ * @param effect - The effect, or what disposes it where none was created, as on a server.
+ * @param owner - The component or the directive whose `effect` created it, `undefined` for the standalone `effect()`.
+ */
+export function trackCreation(effect: Effect | NoArgsVoidFunction | { dispose(): void }, owner: object | undefined): void {
+  const outer = RUNNING[running - 1];
+  if (outer && !isTemplateEffect(outer) && effect instanceof EffectClass!) {
+    recordNestedEffect(outer, effect, owner);
   }
 }
