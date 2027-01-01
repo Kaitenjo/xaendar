@@ -11,7 +11,11 @@ const SIDE_RE = /(?:left|right)$/;
  * `event.key`, or from `event.code` for a filter by code, in lowercase, `' '` read as `space` and `'.'` as `dot`, is the
  * key of the filter, and the modifiers pressed are exactly the ones of the filter, but the one that is the key itself
  * (`keydown.shift`, `keydown.code.shiftleft`: the code of a modifier names its side). An event without key, such as the `keydown` Chrome dispatches when it autofills a field, matches
- * no filter.
+ * no filter. Nor does a `keydown` the input method takes, such as the Enter confirming a word written in Japanese, which would
+ * send a message half written: the Enter after it matches.
+ *
+ * N.B. Deliberate: `keyCode` tells the keys of the input method, never `isComposing`. Safari has already ended the composition at
+ * the Enter confirming it, and the Enter an Android keyboard sends the field with may come while a word is still open.
  *
  * N.B. Deliberate, to save memory: the compiler writes the filter into the handler of the template, a function of the
  * module shared by every element (`if (_isKey($event, 'enter', 0)) this.save();`), so that a filtered listener costs
@@ -25,7 +29,8 @@ const SIDE_RE = /(?:left|right)$/;
  */
 export function _isKey(event: KeyboardEvent, key: string, modifiers: number, code?: boolean): boolean {
   const pressed = code ? event.code : event.key;
-  if (!pressed) {
+  // 229: the input method has taken the key. Chrome gives it to a dead key too on macOS, which a filter by code may wait for
+  if (!pressed || (event.keyCode === 229 && event.key !== 'Dead')) {
     return false;
   }
 

@@ -1,7 +1,7 @@
 /**
  * The key a listener of a key event is filtered by, read from the name of the event (`keydown.enter`,
  * `keyup.control.shift.z`, `keydown.code.keya`): the listener is called only for the key named, with exactly the
- * modifiers named.
+ * modifiers named. Never for a `keydown` the input method takes, as the Enter confirming a word written in Japanese.
  */
 export type KeyEventFilter = {
   /**

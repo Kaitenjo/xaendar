@@ -47,6 +47,21 @@ describe('_isKey()', () => {
     expect(_isKey(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', shiftKey: true }), 'arrowleft', 0, true)).toBe(false);
   });
 
+  it('matches no filter for a key the input method takes, as the Enter confirming a word and the Escape leaving it', () => {
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229 }), 'enter', 0)).toBe(false);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 229, isComposing: true }), 'escape', 0)).toBe(false);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Process', code: 'Enter', keyCode: 229 }), 'enter', 0, true)).toBe(false);
+  });
+
+  it('matches the Enter after the word, and the one an Android keyboard sends while a word is still being composed', () => {
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13 }), 'enter', 0)).toBe(true);
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, isComposing: true }), 'enter', 0)).toBe(true);
+  });
+
+  it('matches a dead key by its code, which Chrome on macOS marks as taken by the input method', () => {
+    expect(_isKey(new KeyboardEvent('keydown', { key: 'Dead', code: 'KeyE', altKey: true, keyCode: 229 }), 'keye', alt, true)).toBe(true);
+  });
+
   it('matches no filter for an event without key', () => {
     expect(_isKey(new Event('keydown') as KeyboardEvent, 'enter', 0)).toBe(false);
     expect(_isKey(new KeyboardEvent('keydown'), 'enter', 0, true)).toBe(false);

@@ -830,6 +830,19 @@ describe('replayEvents', () => {
 
     expect(keys).toEqual(['Enter']);
   });
+
+  it('replays a key the input method took as one, which the listeners of the key events refuse', async () => {
+    const input = document.body.appendChild(document.createElement('input'));
+    const recorded = recordEvents([input], () => undefined);
+    input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter', keyCode: 229 }));
+    const matches = new Array<boolean>();
+    input.addEventListener('keydown', event => matches.push(_isKey(event, 'enter', 0)));
+
+    replayEvents(recorded);
+    await replays();
+
+    expect(matches).toEqual([false]);
+  });
 });
 
 describe('deferElementHydration', () => {

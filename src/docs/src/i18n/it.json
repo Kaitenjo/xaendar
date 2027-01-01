@@ -3180,7 +3180,7 @@
           "td21": "Lo stesso prefisso, senza parentesi quadre: <code>class.x=\"{ condizione }\"</code>, con il valore tra graffe, fusa classe per classe con le direttive e il componente come in Angular. Non esiste <code>[class]</code> legato a un oggetto: <code>class=\"{`a ${b()}`}\"</code> lega la stringa, e <code>@@class</code> di <code>@xaendar/directives</code> accetta un oggetto, vedi <a href=\"/it/directives/class\">Classi</a>, e <a href=\"/it/templates/binding\">Binding</a>.",
           "td22": "<code>@Model</code> e <code>@Model.required</code> su un accessor tipizzato <code>ModelSignal</code>: <code>set</code> e <code>update</code> inviano l’evento di cambiamento, <code>valueChange</code>",
           "td23": "La stessa sintassi, <code>[(value)]=\"signal\"</code>, con il signal indicato senza chiamata, su componenti e direttive. I campi nativi non hanno model: vedi <a href=\"/it/patterns/forms\">Form</a>.",
-          "td24": "Gli stessi eventi di tasto: il tasto dopo l’evento, <code>(keyup.escape)</code>, i modificatori <code>alt</code>, <code>control</code>, <code>meta</code> e <code>shift</code> prima di esso, che devono corrispondere esattamente, e <code>code</code> per <code>event.code</code>; anche in <code>@HostListener('document:keydown.escape')</code>. Vedi <a href=\"/it/templates/events\">Gestione degli eventi</a>.",
+          "td24": "Gli stessi eventi di tasto: il tasto dopo l’evento, <code>(keyup.escape)</code>, i modificatori <code>alt</code>, <code>control</code>, <code>meta</code> e <code>shift</code> prima di esso, che devono corrispondere esattamente, e <code>code</code> per <code>event.code</code>; anche in <code>@HostListener('document:keydown.escape')</code>. Un tasto preso dal metodo di input, come l’Invio che conferma una parola in giapponese, non li chiama mai. Vedi <a href=\"/it/templates/events\">Gestione degli eventi</a>.",
           "td25": "Lo stesso prefisso, senza parentesi quadre: <code>attr.title=\"{ hint() }\"</code> scrive l’attributo, mai l’input con lo stesso nome. <code>null</code> non esprime un’opinione, e l’attributo viene fuso con gli host binding delle direttive e del componente, vincendo il template. Vedi <a href=\"/it/templates/binding\">Binding</a>.",
           "td26": "<code>writableComputed</code>, <code>fromObservable</code>, <code>debounced</code>: vedi <a href=\"/it/signals/utilities\">Osservare, attendere, convertire</a>"
         },
@@ -4308,6 +4308,10 @@
           "callout3": {
             "heading": "Con o senza modificatore",
             "body": "Visto che i modificatori devono corrispondere esattamente, un metodo pensato sia per Invio sia per Ctrl+Invio ha bisogno di entrambi i nomi, con la stessa chiamata: <code>(keydown.enter)=\"send()\" (keydown.control.enter)=\"send()\"</code>, che condividono un solo listener. Un <code>keydown</code> senza tasto, come quello che Chrome invia quando compila automaticamente un campo, non è mai un evento di tasto."
+          },
+          "callout4": {
+            "heading": "Scrivere con un metodo di input",
+            "body": "In giapponese, cinese e coreano Invio conferma anche la parola che si sta scrivendo, ed Esc la annulla. Un <code>keydown</code> preso dal metodo di input non è mai un evento di tasto, così <code>(keydown.enter)</code> non invia un messaggio a metà: lo invia l’Invio successivo. Per inviare usa <code>keydown</code>, non <code>keyup</code>: al rilascio, l’Invio che conferma una parola è uguale a ogni altro. Un metodo a cui servono anche quei tasti ascolta <code>(keydown)</code>."
           }
         },
         "summary": {
