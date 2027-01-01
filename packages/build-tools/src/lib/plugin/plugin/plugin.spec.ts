@@ -123,7 +123,7 @@ describe('xaendarPlugin()', () => {
     expect(source).toEqual({ name: 'xaendar:source', resolveId: { order: 'pre', filter: { id: expect.any(RegExp) }, handler: expect.any(Function) }, transform: { order: 'pre', filter: { id: { include: expect.any(RegExp), exclude: expect.any(RegExp) } }, handler: expect.any(Function) } });
   });
 
-  it('builds a Vite plugin wiring the config, configEnvironment, configResolved, resolveId, load, transform, renderChunk, buildEnd, watchChange, hotUpdate, configureServer and configureVitest hooks', () => {
+  it('builds a Vite plugin wiring the config, configEnvironment, configResolved, resolveId, load, transform, buildEnd, watchChange, hotUpdate, configureServer and configureVitest hooks', () => {
     const [, plugin] = xaendarPlugin();
 
     expect(plugin.name).toBe('xaendar');
@@ -133,13 +133,16 @@ describe('xaendarPlugin()', () => {
     expect(plugin.resolveId).toBe(resolveIdHook);
     expect(plugin.load).toBe(loadHook);
     expect(plugin.transform).toBe(transformHook);
-    expect(plugin.renderChunk).toEqual({ order: 'pre', handler: expect.any(Function) });
     expect(plugin.buildEnd).toBe(buildEndHook);
     expect(plugin.buildStart).toEqual(expect.any(Function));
     expect(plugin.watchChange).toBe(watchChangeHook);
     expect(plugin.hotUpdate).toBe(hotUpdateHook);
     expect(plugin.configureServer).toBe(configureServerHook);
     expect(plugin).toHaveProperty('configureVitest', expect.any(Function));
+  });
+
+  it('lets no file of a build wait for the one waiting for it', () => {
+    expect(xaendarPlugin().map(({ name }) => name)).toEqual(['xaendar:source', 'xaendar', 'xaendar:loader-imports']);
   });
 
   it('shares a single plugin state with a real NodeCompilerHost and the loaded tsconfig across every hook', () => {

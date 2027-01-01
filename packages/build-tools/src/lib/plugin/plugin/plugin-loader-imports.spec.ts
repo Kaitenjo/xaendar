@@ -72,17 +72,39 @@ describe('the start of an application built', () => {
     expect(await runApplication()).toEqual({ names: expect.arrayContaining([expect.stringMatching(/^assets\/routes-/)]), printed: 'welcome\nabout\n', status: 0 });
   });
 
-  it('gives another name to the file when it keeps its import: the browsers keep a file for good by its name', async () => {
-    const output = { codeSplitting: { includeDependenciesRecursively: false, groups: [{ name: 'bootstrap', test: /\/(bootstrap|routes|hours)\.ts$/ }] } };
-    const findShop = async () => (await buildApplication(output)).find(({ facadeModuleId }) => facadeModuleId === `${root}/src/shop/index.ts`)!;
-    writeFileSync(`${root}/src/shop/hours.ts`, 'customElements.define(\'shop-hours\', class extends HTMLElement {});\nexport function isOpen(): boolean {\n  return true;\n}\n');
-    const removed = await findShop();
-    // The shop, which may render that element, is now loaded without the code starting the application too
-    writeFileSync(`${root}/src/main.ts`, 'void import(\'./shop\').then(({ greet }) => console.log(greet(false)));\nawait import(\'./bootstrap\');\nexport {};\n');
-    const kept = await findShop();
+  it('ends when another module of the folder waits for something else, as the configuration of the application', async () => {
+    writeFileSync(`${root}/src/shop/index.ts`, 'export * from \'./config\';\nexport * from \'./hours\';\nexport * from \'./greeting\';\n');
+    writeFileSync(`${root}/src/shop/config.ts`, 'export const config: { readonly name: string } = await Promise.resolve({ name: \'Shop\' });\n');
+    writeFileSync(`${root}/src/bootstrap.ts`, 'import { enter, pages } from \'./routes\';\nimport { config, isOpen } from \'./shop\';\nif (isOpen()) {\n  await enter();\n}\n\nconst { about } = await pages.about();\nconsole.log(about(), config.name);\n');
+    writeFileSync(`${root}/src/routes.ts`, 'export async function enter(): Promise<void> {\n  const { greet } = await import(\'./shop\');\n  console.log(greet(true));\n}\nexport const pages = { about: () => import(\'./about\') };\n');
+    writeFileSync(`${root}/src/about.ts`, 'import { pages } from \'./routes\';\nexport function about(): string {\n  return Object.keys(pages).join();\n}\n');
 
-    expect(removed.code).not.toContain('/bootstrap-');
-    expect(kept.code).toContain('/bootstrap-');
-    expect(kept.fileName).not.toBe(removed.fileName);
+    expect(await runApplication()).toEqual({ names: expect.any(Array), printed: 'welcome\nabout Shop\n', status: 0 });
+  });
+
+  it('keeps the names a file still reads, even where the minifier leaves the reading out', async () => {
+    writeFileSync(`${root}/src/shop/index.ts`, 'export * from \'./config\';\nexport * from \'./hours\';\nexport * from \'./greeting\';\n');
+    writeFileSync(`${root}/src/shop/config.ts`, 'export const config: { readonly name: string } = await Promise.resolve({ name: \'Shop\' });\n');
+    writeFileSync(`${root}/src/shop/hours.ts`, 'export const HOURS = { open: 9, close: 18 };\n');
+    writeFileSync(`${root}/src/bootstrap.ts`, 'import { enter, pages } from \'./routes\';\nimport { config } from \'./shop\';\nawait enter();\nconst { about } = await pages.about();\nconsole.log(about(), config.name);\n');
+    writeFileSync(`${root}/src/routes.ts`, 'import { HOURS } from \'./shop\';\nfunction trace(name: string, _hours?: object): void {\n  console.log(name);\n}\n\nexport async function enter(): Promise<void> {\n  trace(\'enter\', HOURS);\n  const { greet } = await import(\'./shop\');\n  console.log(greet(true));\n}\nexport const pages = { about: () => import(\'./about\') };\n');
+    writeFileSync(`${root}/src/about.ts`, 'import { pages } from \'./routes\';\nimport { config } from \'./shop\';\nexport function about(): string {\n  return `${Object.keys(pages).join()} of ${config.name}`;\n}\n');
+
+    expect(await runApplication()).toEqual({ names: expect.any(Array), printed: 'enter\nwelcome\nabout of Shop Shop\n', status: 0 });
+  });
+
+  it('never gives the same name to a file with another content: the browsers keep it for good', async () => {
+    writeFileSync(`${root}/src/bootstrap.ts`, 'import \'./bootstrap.css\';\nimport { isOpen } from \'./shop\';\nif (isOpen()) {\n  const { about } = await import(\'./about\');\n  console.log(await about());\n}\n\nexport {};\n');
+    // It lists what the shop needs: no longer the file of bootstrap.ts, nor its stylesheet
+    writeFileSync(`${root}/src/about.ts`, 'export async function about(): Promise<string> {\n  const { greet } = await import(\'./shop\');\n  return greet(true);\n}\n');
+    writeFileSync(`${root}/src/css.d.ts`, 'declare module \'*.css\';\n');
+    const release = async (color: string) => {
+      writeFileSync(`${root}/src/bootstrap.css`, `body { color: ${color}; }\n`);
+      return new Map((await buildApplication()).map(({ code, fileName }) => [fileName, code]));
+    };
+    const first = await release('red'), second = Array.from(await release('blue'));
+
+    expect(second.filter(([name, code]) => first.get(name) !== code).map(([name]) => name).sort()).toEqual([/^assets\/bootstrap-/, /^assets\/index-/].map(name => expect.stringMatching(name)));
+    expect(second.filter(([name, code]) => first.has(name) && first.get(name) !== code)).toEqual([]);
   });
 });

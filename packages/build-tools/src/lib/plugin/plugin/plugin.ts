@@ -22,8 +22,8 @@ import { createConfigureVitestHook } from '../configure-vitest/configure-vitest'
 import { createGenerateBundleHook } from '../generate-bundle/generate-bundle';
 import { createHotUpdateHook } from '../hot-update/hot-update';
 import { createLoadHook } from '../load/load';
+import { createLoaderImportsPlugin } from '../loader-imports/loader-imports';
 import { createRemovedSignalsHook } from '../removed-signals/removed-signals';
-import { createRenderChunkHook } from '../render-chunk/render-chunk';
 import { createResolveIdHook } from '../resolve-id/resolve-id';
 import { createSourceTransformHook } from '../source-transform/source-transform';
 import { createTransformIndexHtmlHook } from '../transform-index-html/transform-index-html';
@@ -89,7 +89,8 @@ import { createWatchChangeHook } from '../watch-change/watch-change';
  * custom elements of other libraries its templates use.
  *
  * @param options - The options of the plugin.
- * @returns The Vite plugins, for the `plugins` of the configuration: the one of the compiler extensions, and `xaendar`.
+ * @returns The Vite plugins, for the `plugins` of the configuration: the one of the compiler extensions, `xaendar`, and the one
+ * of the files of a build waiting for each other.
  *
  * @example
  * // vite.config.ts
@@ -175,8 +176,6 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
     load: createLoadHook(state),
     transform: createTransformHook(state),
     transformIndexHtml: createTransformIndexHtmlHook(state),
-    // On the code as Rolldown wrote it
-    renderChunk: { order: 'pre', handler: createRenderChunkHook() },
     generateBundle: options.ssr || options.i18n && !localeBuild ? { order: 'post', handler: createGenerateBundleHook(state) } : undefined,
     buildEnd: createBuildEndHook(state),
     watchChange: createWatchChangeHook(state, () => tsConfig = undefined),
@@ -192,6 +191,7 @@ export function xaendarPlugin(options: XaendarPluginOptions = {}): Plugin[] {
       // The order of the hook, not of the plugin: Babel, listed before, is a plugin enforced before the others too
       transform: { order: 'pre', filter: { id: { include: MODULE_FILE_RE, exclude: NODE_MODULES_RE } }, handler: createSourceTransformHook(state) }
     },
-    plugin
+    plugin,
+    createLoaderImportsPlugin()
   ];
 }

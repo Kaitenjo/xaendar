@@ -14,28 +14,33 @@ type ModuleGraph = Pick<Rolldown.PluginContext, 'getModuleInfo'>;
 type Chunks = Readonly<Record<string, Rolldown.RenderedChunk>>;
 
 /**
- * A build, with what was found of its files, by their names.
+ * A build, with what was found of its files, by their names, and of its modules, by their ids.
  */
 type Build = {
-  /**
-   * What knows its modules.
-   */
-  readonly context: ModuleGraph;
-
   /**
    * Its files.
    */
   readonly chunks: Chunks;
 
   /**
-   * The ids of the modules of each file that wait at their top level.
+   * Whether each file waits at its top level.
    */
-  readonly waiting: Map<string, readonly string[]>;
+  readonly waits: Map<string, boolean>;
 
   /**
-   * The files an entry leads to without what each file loads on demand.
+   * The files each one may wait for before the ones importing it run: none for a file that never waits.
    */
-  readonly others: Map<string, ReadonlySet<string>>;
+  readonly waited: Map<string, ReadonlySet<string>>;
+
+  /**
+   * The ids of the modules each one imports.
+   */
+  readonly imported: Map<string, readonly string[]>;
+
+  /**
+   * Whether each module does something by itself.
+   */
+  readonly active: Map<string, boolean>;
 };
 
 /**
@@ -60,58 +65,98 @@ const BUILDS = new WeakMap<Chunks, Build>();
  * @param code - The code of the file as Rolldown wrote it, before it is minified.
  * @param chunk - The file.
  * @param chunks - The files of the build.
- * @returns The code, with spaces in place of the imports removed: its source map tells the position of what follows them.
+ * @returns The code, with spaces in place of the imports removed (its source map tells the position of what follows them),
+ * and the names of the files they imported.
  */
-export function removeLoaderImports(context: ModuleGraph, code: string, chunk: Rolldown.RenderedChunk, chunks: Chunks): string {
-  const build = BUILDS.get(chunks) ?? { context, chunks, waiting: new Map(), others: new Map() };
+export function removeLoaderImports(context: ModuleGraph, code: string, chunk: Rolldown.RenderedChunk, chunks: Chunks): { readonly code: string, readonly removed: readonly string[] } {
+  const build = BUILDS.get(chunks) ?? { chunks, waits: new Map(), waited: new Map(), imported: new Map(), active: new Map() };
   BUILDS.set(chunks, build);
-  const waiting = chunk.imports.filter(name => mayWait(build, name));
-  if (!waiting.length) {
-    return code;
+  const removed: string[] = [];
+  let kept = code;
+  for (const name of chunk.imports) {
+    // Of files importing each other, which one runs first depends on the one loaded first
+    if (mayWaitFor(build, name, chunk.fileName) && !collectFiles(chunks, chunks[name].imports).has(name) && !needsAny(context, build, chunk, findPendingModules(build, chunk, name))) {
+      const without = removeUnusedImport(kept, chunk.fileName, name);
+      if (without !== undefined) {
+        kept = without;
+        removed.push(name);
+      }
+    }
   }
 
-  // The minifier, which knows a name imported from the variables named alike, leaves the path of an import nobody reads
-  const unused = new Set(readImports(minify(code)).filter(({ entries }) => !entries.length).map(({ moduleRequest }) => moduleRequest.value));
-  return readImports(code).reduce((kept, { end, moduleRequest: { value }, start }) => {
-    const imported = posix.join(posix.dirname(chunk.fileName), value);
-    const removable = unused.has(value) && waiting.includes(imported) && !needsAny(context, chunk, findPendingModules(build, chunk, imported));
-    return removable ? kept.slice(0, start) + kept.slice(start, end).replace(/./g, ' ') + kept.slice(end) : kept;
-  }, code);
+  return { code: kept, removed };
 }
 
 /**
- * Reads the imports at the top of a file of a build.
- *
- * @param code - The code of the file.
- * @returns The imports, in the order of the file.
- */
-function readImports(code: string): ReturnType<typeof parseSync>['module']['staticImports'] {
-  return parseSync('chunk.js', code).module.staticImports;
-}
-
-/**
- * Tells whether a file of a build may wait for something before those importing it run.
+ * Tells whether a file of a build may wait for another one before those importing it run.
  *
  * @param build - The build.
  * @param name - The name of the file.
- * @returns `true` when one of its modules, or of the files it imports, waits at its top level.
+ * @param waited - The name of the other one.
+ * @returns `true` when the file, or one it imports, waits at its top level, and they load the other one on demand, directly
+ * or not.
  */
-function mayWait(build: Build, name: string): boolean {
-  return Array.from(collectFiles(build.chunks, [name])).some(file => findWaitingModules(build, file).length);
+function mayWaitFor(build: Build, name: string, waited: string): boolean {
+  const { chunks } = build;
+  return getOrInsertComputed(build.waited, name, () => {
+    const files = Array.from(collectFiles(chunks, [name]));
+    return collectFiles(chunks, files.some(file => waitsAtTopLevel(build, file)) ? files.flatMap(file => chunks[file]?.dynamicImports ?? []) : [], true);
+  }).has(waited);
 }
 
 /**
- * Finds the modules of a file of a build that wait at their top level.
+ * Tells whether a file of a build waits for something at the top level of one of its modules.
  *
  * @param build - The build.
  * @param name - The name of the file.
- * @returns The ids of the modules: none for a file left out of the build.
+ * @returns `true` with an `await`, or a `for await`, outside of any function: never for a file left out of the build.
  */
-function findWaitingModules({ chunks, waiting }: Build, name: string): readonly string[] {
-  return getOrInsertComputed(waiting, name, () => {
-    const { moduleIds = [], modules = {} } = chunks[name] ?? {};
-    return moduleIds.filter(id => waitsAtTopLevel(modules[id].code ?? ''));
-  });
+function waitsAtTopLevel({ chunks, waits }: Build, name: string): boolean {
+  const isWaiting = (node: Node): boolean => isAwaitExpression(node) || (isForOfStatement(node) && !!node.awaitModifier) || (!isFunctionLike(node) && !!forEachChild(node, isWaiting));
+  return getOrInsertComputed(waits, name, () => Object.values(chunks[name]?.modules ?? {}).some(({ code }) =>
+    // Without an import nor an export `await (…)` is the call of a function
+    !!code?.includes('await') && isWaiting(createSourceFile('module.js', `${code}\nexport {};`, ScriptTarget.Latest))));
+}
+
+/**
+ * Collects the files of a build that some import, directly or not.
+ *
+ * @param chunks - The files of the build.
+ * @param names - The names of the files to start from.
+ * @param loaded - Whether what they load on demand counts too.
+ * @returns The names of the files, the ones to start from among them.
+ */
+function collectFiles(chunks: Chunks, names: Iterable<string>, loaded = false): Set<string> {
+  const files = new Set(names);
+  // They grow while they are read: a set gives the ones added too
+  for (const name of files) {
+    const { imports = [], dynamicImports = [] } = chunks[name] ?? {};
+    imports.concat(loaded ? dynamicImports : []).forEach(imported => files.add(imported));
+  }
+
+  return files;
+}
+
+/**
+ * Removes the import of a file from the code of another one, which reads none of its names.
+ *
+ * @param code - The code.
+ * @param fileName - The name of the file with that code.
+ * @param imported - The name of the one imported.
+ * @returns The code, with spaces in place of the import, or `undefined` when it reads a name, or has no such import.
+ */
+function removeUnusedImport(code: string, fileName: string, imported: string): string | undefined {
+  const { staticImports } = parseSync('chunk.js', code).module;
+  const found = staticImports.find(({ moduleRequest: { value } }) => posix.join(posix.dirname(fileName), value) === imported);
+  if (!found) {
+    return;
+  }
+
+  const blank = (start: number, end: number) => code.slice(0, start) + code.slice(start, end).replace(/./g, ' ') + code.slice(end);
+  const minified = minify(code);
+  // The minifier knows a name imported from the variables named alike, and leaves out the reading of one nobody uses, but not
+  // of one nobody declares, which fails: the code is the same without the names only when it reads none
+  return minified !== undefined && minify(blank(found.start + 'import'.length, found.moduleRequest.start)) === minified ? blank(found.start, found.end) : undefined;
 }
 
 /**
@@ -120,53 +165,20 @@ function findWaitingModules({ chunks, waiting }: Build, name: string): readonly 
  * @param build - The build.
  * @param chunk - The file.
  * @param imported - The name of the file it imports.
- * @returns The code of the modules by their ids.
+ * @returns The modules by their ids: `undefined` for one left out of the build.
  */
-function findPendingModules(build: Build, { fileName, imports }: Rolldown.RenderedChunk, imported: string): Map<string, string | null> {
-  const { chunks, context, others } = build;
-  const readModules = (name: string, from = 0): [string, string | null][] => chunks[name].moduleIds.slice(from).map(id => [id, chunks[name].modules[id].code]);
-  if (getOrInsertComputed(others, imported, () => collectFiles(chunks, Object.keys(chunks).filter(name => chunks[name].isEntry), name => name !== imported)).has(fileName)) {
-    // Its other imports still run what they lead to, but for the ones removed too
-    const ran = collectFiles(chunks, imports.filter(name => !mayWait(build, name)));
-    return new Map(Array.from(collectFiles(chunks, [imported])).filter(name => chunks[name] && !ran.has(name)).flatMap(name => readModules(name)));
+function findPendingModules(build: Build, { fileName }: Rolldown.RenderedChunk, imported: string): Map<string, Rolldown.RenderedModule | undefined> {
+  const { chunks } = build;
+  // The imports that stay, its own and theirs, run what they lead to
+  const ran = new Set([fileName]);
+  for (const name of ran) {
+    chunks[name]?.imports.filter(other => !mayWaitFor(build, other, name)).forEach(other => ran.add(other));
   }
 
-  // Loaded by that file alone, which ran what it imports, then its own modules: up to the one waiting after an import()
-  const { moduleIds } = chunks[imported];
-  const loading = moduleIds.findIndex(id => context.getModuleInfo(id)?.dynamicallyImportedIds.length);
-  const next = moduleIds.findIndex((id, i) => i >= loading && findWaitingModules(build, imported).includes(id));
-  return new Map(next === -1 ? [] : readModules(imported, next));
-}
-
-/**
- * Collects the files of a build that some import, directly or not.
- *
- * @param chunks - The files of the build.
- * @param names - The names of the files to start from.
- * @param loads - Tells whether what a file loads on demand counts too: by default it does not.
- * @returns The names of the files, the ones to start from among them.
- */
-function collectFiles(chunks: Chunks, names: Iterable<string>, loads = (_name: string): boolean => false): Set<string> {
-  const files = new Set(names);
-  // They grow while they are read: a set gives the ones added too
-  for (const name of files) {
-    const { imports = [], dynamicImports = [] } = chunks[name] ?? {};
-    imports.concat(loads(name) ? dynamicImports : []).forEach(imported => files.add(imported));
-  }
-
-  return files;
-}
-
-/**
- * Tells whether a module waits for something while it is evaluated.
- *
- * @param code - The code of the module, as the build left it.
- * @returns `true` with an `await`, or a `for await`, outside of any function.
- */
-function waitsAtTopLevel(code: string): boolean {
-  const waits = (node: Node): boolean => isAwaitExpression(node) || (isForOfStatement(node) && !!node.awaitModifier) || (!isFunctionLike(node) && !!forEachChild(node, waits));
-  // Without an import nor an export `await (…)` is the call of a function
-  return code.includes('await') && waits(createSourceFile('module.js', `${code}\nexport {};`, ScriptTarget.Latest));
+  return new Map(Array.from(collectFiles(chunks, [imported])).filter(name => !ran.has(name)).flatMap((name): [string, Rolldown.RenderedModule | undefined][] => {
+    const { moduleIds = [name], modules } = chunks[name] ?? {};
+    return moduleIds.map(id => [id, modules?.[id]]);
+  }));
 }
 
 /**
@@ -174,31 +186,50 @@ function waitsAtTopLevel(code: string): boolean {
  * themselves.
  *
  * @param context - The context of the hook.
+ * @param build - The build.
  * @param chunk - The file.
- * @param modules - The code of the modules by their ids.
+ * @param modules - The modules by their ids.
  * @returns `true` when it needs one.
  */
-function needsAny(context: ModuleGraph, { facadeModuleId, moduleIds }: Rolldown.RenderedChunk, modules: ReadonlyMap<string, string | null>): boolean {
+function needsAny(context: ModuleGraph, build: Build, { facadeModuleId, moduleIds }: Rolldown.RenderedChunk, modules: ReadonlyMap<string, Rolldown.RenderedModule | undefined>): boolean {
   // The module a file is made for is not among the ones it holds when it only exports what others declare
   const needed = new Set(moduleIds.concat(facadeModuleId ?? []));
   for (const id of needed) {
-    const code = modules.get(id);
-    if (code && minify(code)) {
+    if (modules.has(id) && isActive(context, build, id, modules.get(id))) {
       return true;
     }
 
-    context.getModuleInfo(id)?.importedIds.forEach(dependency => needed.add(dependency));
+    getOrInsertComputed(build.imported, id, () => context.getModuleInfo(id)?.importedIds ?? []).forEach(dependency => needed.add(dependency));
   }
 
   return false;
 }
 
 /**
+ * Tells whether a module of a build does something by itself: not when it only declares what others read.
+ *
+ * @param context - The context of the hook.
+ * @param build - The build.
+ * @param id - The id of the module.
+ * @param module - The module, `undefined` when it is left out of the build: what it does is not known.
+ * @returns `true` when it does.
+ */
+function isActive(context: ModuleGraph, { active }: Build, id: string, module: Rolldown.RenderedModule | undefined): boolean {
+  return getOrInsertComputed(active, id, () => !module
+    // What Vite keeps whatever its code, as a stylesheet, leaves none
+    || context.getModuleInfo(id)?.moduleSideEffects === 'no-treeshake'
+    // The names of the other modules are not declared in the code of one alone: reading them does nothing
+    || (!!module.code && minify(module.code, { treeshake: { unknownGlobalSideEffects: false } }) !== ''));
+}
+
+/**
  * Minifies the code of a file or of a module, leaving nothing of what does nothing and nobody reads.
  *
  * @param code - The code.
- * @returns The code minified.
+ * @param compress - The options of the minifier.
+ * @returns The code minified, or `undefined` for one the minifier cannot read.
  */
-function minify(code: string): string {
-  return minifySync('module.js', code, { module: true }).code;
+function minify(code: string, compress?: Rolldown.MinifyOptions['compress']): string | undefined {
+  const { code: minified, errors } = minifySync('module.js', code, { module: true, compress });
+  return errors.length ? undefined : minified;
 }
