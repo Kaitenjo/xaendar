@@ -260,6 +260,21 @@ describe('xaendar-template grammar', () => {
     expect(scopesOf(template, 'z<')).not.toContain('meta.embedded.expression.xaendar');
   });
 
+  it('colors the keys of an object as such, its shorthands and its values as the names they read', () => {
+    const template = '<x-a b="{ { first: one, second, third: { fourth: on ? two : three } } }">{ { fifth: 1 }.fifth }</x-a>\n@let o = {\n  sixth: four\n};';
+
+    for (const key of ['first', 'third', 'fourth', 'fifth', 'sixth']) {
+      expect(scopesOf(template, key)).toContain('meta.object-literal.key.ts');
+    }
+
+    for (const name of ['one', 'second', 'on ', 'two', 'three', 'four\n']) {
+      expect(scopesOf(template, name)).not.toContain('meta.object-literal.key.ts');
+      expect(scopesOf(template, name)).toContain('variable.other.readwrite.ts');
+    }
+
+    expect(scopesOf(template, 'fifth', 1)).not.toContain('meta.object-literal.key.ts');
+  });
+
   it('leaves alone a * and a @@ in the text and in the value of an attribute, where no directive can be', () => {
     const template = '<p title="*note">*required</p>\n<small>@@home</small>';
 

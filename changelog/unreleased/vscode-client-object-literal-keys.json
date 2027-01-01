@@ -1,0 +1,8 @@
+{
+  "type": "fix",
+  "packages": [
+    "vscode-client"
+  ],
+  "en": "In the templates, the keys of an object literal, `{ { tab: null } }`, are now colored as keys, as in TypeScript, instead of as variables.",
+  "it": "Nei template, le chiavi di un oggetto letterale, `{ { tab: null } }`, vengono ora colorate come chiavi, come in TypeScript, e non come variabili."
+}

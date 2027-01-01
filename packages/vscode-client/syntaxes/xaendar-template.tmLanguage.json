@@ -475,6 +475,13 @@
         "0": { "name": "punctuation.definition.block.ts" }
       },
       "patterns": [
+        {
+          "match": "(?:(?<=[{,])|^)\\s*([A-Za-z_$][\\w$]*)\\s*(:)",
+          "captures": {
+            "1": { "name": "meta.object-literal.key.ts" },
+            "2": { "name": "punctuation.separator.key-value.ts" }
+          }
+        },
         { "include": "#expression" }
       ]
     },
