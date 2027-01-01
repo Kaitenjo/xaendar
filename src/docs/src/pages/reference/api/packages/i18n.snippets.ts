@@ -26,10 +26,12 @@ export const LANGUAGE_SWITCH: SourceFile = {
   code: `import { locale, setLocale } from '@xaendar/i18n';
 import { effect } from '@xaendar/reactivity';
 
-effect(() => console.log(locale())); // 'en'
+const stop = effect(() => console.log(locale())); // 'en'
 
 await setLocale('it'); // logs 'it': the bindings reading \`locale\`, and the formatters, follow
-await setLocale(undefined); // back to the lang of the document`
+await setLocale(undefined); // back to the lang of the document
+
+stop(); // once the locale need no longer be observed`
 };
 
 /**

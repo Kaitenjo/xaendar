@@ -19,6 +19,9 @@ import type { EffectOptions } from '../types/effect-options.type';
  * the callback is never called again and the graph nodes can be
  * garbage-collected.
  *
+ * It has no owner: who calls it keeps the disposer, and calls it when the signals need no longer be observed. In a
+ * component or a directive use `this.effect()`, which the destruction disposes of.
+ *
  * @example
  * ```ts
  * const count = signal(0);

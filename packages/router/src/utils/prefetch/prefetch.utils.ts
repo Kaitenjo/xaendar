@@ -35,7 +35,7 @@ export type PrefetchOptions = {
  * @example
  * ```ts
  * // the code of the checkout once the cart holds something, its values when the reader reaches the button
- * effect(() => this.cart.items().length && prefetch(this.router, '/checkout'));
+ * this.effect(() => this.cart.items().length && prefetch(this.router, '/checkout'));
  * onReach() { prefetch(this.router, '/checkout', { preloads: true }); }
  * ```
  */

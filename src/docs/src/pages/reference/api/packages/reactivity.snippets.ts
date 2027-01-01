@@ -131,11 +131,14 @@ const first = signal('Ada');
  */
 const last = signal('Lovelace');
 
-effect(() => console.log(\`\${first()} \${last()}\`)); // now, synchronously: "Ada Lovelace"
+const stop = effect(() => console.log(\`\${first()} \${last()}\`)); // now, synchronously: "Ada Lovelace"
 
 first.set('Grace');
 last.set('Hopper');
-// a single run for both writes, in a microtask: "Grace Hopper"`
+// a single run for both writes, in a microtask: "Grace Hopper"
+await Promise.resolve();
+
+stop(); // once the signals need no longer be observed`
 };
 
 /**
@@ -183,7 +186,7 @@ import { effect, signal } from '@xaendar/reactivity';
  */
 const draft = signal(globalThis.localStorage?.getItem('draft') ?? '');
 
-// A standalone effect at module level: it runs as long as the page, or until its disposer is called
+// Meant to live as long as the application: nobody keeps the function stopping it
 effect(() => localStorage.setItem('draft', draft()));
 
 /**

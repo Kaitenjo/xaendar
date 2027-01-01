@@ -3783,7 +3783,7 @@
         "lead": "Un effetto è una funzione eseguita ogni volta che cambiano i signal che ha letto. Gli effetti sono il modo in cui i signal raggiungono il mondo esterno: log, salvataggi, timer, disegno su canvas, librerie di terze parti. Anche i binding dei template sono effetti.",
         "creatingAnEffect": {
           "title": "Creare un effetto",
-          "p1": "<code>effect(fn, opzioni?)</code> esegue <code>fn</code> subito e in modo sincrono, registrando i signal che legge. Quando uno di essi cambia, <code>fn</code> viene eseguita di nuovo — non subito, ma in un microtask. Restituisce una funzione che elimina l’effetto."
+          "p1": "<code>effect(fn, opzioni?)</code> esegue <code>fn</code> subito e in modo sincrono, registrando i signal che legge. Quando uno di essi cambia, <code>fn</code> viene eseguita di nuovo — non subito, ma in un microtask. Restituisce una funzione che elimina l’effetto. <code>effect()</code> non ha un owner: conserva quella funzione, e chiamala quando i signal non vanno più osservati."
         },
         "batching": {
           "title": "Raggruppamento",

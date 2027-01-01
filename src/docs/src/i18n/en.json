@@ -3783,7 +3783,7 @@
         "lead": "An effect is a function that runs whenever the signals it read change. Effects are how signals reach the outside world: logging, storage, timers, canvas drawing, third-party libraries. Template bindings are effects too.",
         "creatingAnEffect": {
           "title": "Creating an effect",
-          "p1": "<code>effect(fn, options?)</code> runs <code>fn</code> immediately and synchronously, recording the signals it reads. When any of them changes, <code>fn</code> runs again — not immediately, but in a microtask. It returns a function that disposes the effect."
+          "p1": "<code>effect(fn, options?)</code> runs <code>fn</code> immediately and synchronously, recording the signals it reads. When any of them changes, <code>fn</code> runs again — not immediately, but in a microtask. It returns a function that disposes the effect. <code>effect()</code> has no owner: keep that function, and call it when the signals need no longer be observed."
         },
         "batching": {
           "title": "Batching",

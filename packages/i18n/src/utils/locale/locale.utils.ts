@@ -129,8 +129,9 @@ function withPageLocale(signal: Computed<string>): Computed<string> {
  *
  * @example
  * ```ts
- * effect(() => console.log(locale())); // 'en'
- * setLocale('it'); // logs 'it'
+ * const stop = effect(() => console.log(locale())); // 'en'
+ * await setLocale('it'); // logs 'it'
+ * stop(); // once the locale need no longer be observed
  * ```
  */
 export const locale: Computed<string> = SERVER ? /* @__PURE__ */ withPageLocale(current) : current;
