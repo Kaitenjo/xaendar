@@ -64,7 +64,7 @@ describe('Recorder', () => {
     const list = signal(['a'], { equals: () => false });
     const never = signal(1, { equals: () => true });
     const double = writableComputed(() => 2);
-    const loaded = resource(() => 1, async () => 'ok');
+    const loaded = resource(() => 1, async () => 'ok', { owner: null });
     await vi.waitFor(() => expect(loaded.status()).toBe('resolved'));
     recorder.start();
     list.set(list());

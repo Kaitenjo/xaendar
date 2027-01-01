@@ -16,7 +16,7 @@ import type { ReadonlyResource, Resource, ResourceLoader, ResourceOptions, Resou
 const VERSION = { equals: (): boolean => false };
 
 /**
- * The owner of a resource created without one: the standalone `effect()`, which lives until it is disposed.
+ * What runs a resource whose `owner` is `null`: the standalone `effect()`, which lives until it is disposed.
  */
 const STANDALONE: EffectOwner = { effect };
 
@@ -53,7 +53,7 @@ function defineResourceClass() {
     /**
      * The options the resource was created with.
      */
-    public readonly options: ResourceOptions<unknown, unknown> | undefined;
+    public readonly options: ResourceOptions<unknown, unknown>;
     /**
      * The function the effect of the resource runs, and the `onCleanup` it calls when it is disposed (see {@link step}),
      * read as the options of the effect.
@@ -109,12 +109,12 @@ function defineResourceClass() {
      * @param loader - Loads the value.
      * @param options - The options of the resource.
      */
-    constructor(params: () => unknown, loader: ResourceLoader<unknown, unknown>, options: ResourceOptions<unknown, unknown> | undefined) {
+    constructor(params: () => unknown, loader: ResourceLoader<unknown, unknown>, options: ResourceOptions<unknown, unknown>) {
       super(undefined, VERSION);
       this.params = params;
       this.loader = loader;
       this.options = options;
-      this.value = options?.defaultValue;
+      this.value = options.defaultValue;
       this.onCleanup = () => step(this);
     }
   };
@@ -263,11 +263,11 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
  * it loads once the owner is connected, its inputs set, before `onInit`; it is aborted and disposed when the owner is
  * destroyed; removed with the DOM APIs (suspended) it keeps loading, and loads again at its resumption only if the
  * params changed; created again after the framework destroyed and inserted again its owner, it does not load again for
- * the params it resolved. Without one it loads at once and lives until `[Symbol.dispose]()`, as an `effect()` does.
+ * the params it resolved. With `null` it loads at once and lives until `[Symbol.dispose]()`, as an `effect()` does.
  *
  * On the server (a runtime giving `resource`, as `@xaendar/ssr`'s does) the resource of an owner is handed to the runtime
  * instead of an effect: the server starts it with its component, before `onInit`, waits for its first run before writing
- * the component, transfers its value under its `key` and disposes it at the end of the page; one without owner stays
+ * the component, transfers its value under its `key` and disposes it at the end of the page; one whose owner is `null` stays
  * `idle` there, the effects of the server running nothing. In the browser the first params of a resource holding a
  * key, under {@link HYDRATION}, take the value the server wrote for that key while its owner hydrates the HTML of the
  * server (see {@link adopt}).
@@ -310,7 +310,7 @@ export function resource<Value, Params>(params: () => Params | undefined, loader
  * @param options - The owner and the equality of the params.
  * @returns The resource.
  */
-export function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options?: ResourceOptions<Params, Value>): Resource<Value | undefined>;
+export function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options: ResourceOptions<Params, Value>): Resource<Value | undefined>;
 /**
  * Creates a resource (see the overloads).
  *
@@ -321,10 +321,10 @@ export function resource<Value, Params>(params: () => Params | undefined, loader
  * @param options - The options of the resource.
  * @returns The resource.
  */
-export function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options?: ResourceOptions<Params, Value>): Resource<Value | undefined> {
+export function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options: ResourceOptions<Params, Value>): Resource<Value | undefined> {
   ResourceClass ??= defineResourceClass();
-  const node = new ResourceClass(params, loader as ResourceLoader<unknown, unknown>, options as ResourceOptions<unknown, unknown> | undefined);
-  const owner = options?.owner;
+  const node = new ResourceClass(params, loader as ResourceLoader<unknown, unknown>, options as ResourceOptions<unknown, unknown>);
+  const owner = options.owner;
   // On the server, where effects never run, the page starts the resources of a component and waits for them
   const serve = owner && getReactivityHost()?.resource;
   if (serve) {
@@ -365,7 +365,7 @@ function step(node: ResourceNode): void {
     const first = node.live === undefined;
     track(node);
     // Read directly: under the flag, as in `start`
-    if (HYDRATION && first && node.loaded === undefined && node.options?.owner && node.options.key !== undefined) {
+    if (HYDRATION && first && node.loaded === undefined && node.options.owner && node.options.key !== undefined) {
       // Untracked: a component may hydrate in the run of another effect. Disposed meanwhile, it loads nothing
       getReactivityHost()?.adoptLater?.(node.options.owner, () => node.live && Signal.subtle.untrack(() => run.get()));
     }
@@ -426,7 +426,7 @@ function start(node: ResourceNode, params: unknown): PromiseLike<void> | undefin
     if (node.status !== 'idle' && (node.status !== 'local' || node.loaded !== undefined)) {
       const aborted = detach(node);
       node.status = 'idle';
-      node.value = node.options?.defaultValue;
+      node.value = node.options.defaultValue;
       node.filled = false;
       node.error = undefined;
       node.loaded = undefined;
@@ -440,13 +440,13 @@ function start(node: ResourceNode, params: unknown): PromiseLike<void> | undefin
   const { loaded } = node;
   // The same params: a run of an owner created again or resumed, or other signals read by `params` giving the same
   // params. A run interrupted for new params, or params that threw, left `loaded` undefined: they load again
-  if (loaded !== undefined && (node.options?.equals ?? Object.is)(loaded, params)) {
+  if (loaded !== undefined && (node.options.equals ?? Object.is)(loaded, params)) {
     return undefined;
   }
 
   // Read directly: under the flag, so that an application not rendered on the server leaves the adoption out. Only the
   // first params: later ones are not the ones the server rendered with
-  if (HYDRATION && loaded === undefined && node.options?.owner && node.options.key !== undefined) {
+  if (HYDRATION && loaded === undefined && node.options.owner && node.options.key !== undefined) {
     const adoptResource = getReactivityHost()?.adoptResource;
     if (adoptResource && adopt(node, params, adoptResource)) {
       return undefined;
@@ -538,11 +538,11 @@ export function _serveResource(resource: _ServerResource): PromiseLike<void> | b
  */
 export function _streamedKeyOf(resource: _ServerResource): string | undefined {
   const { options, status, loaded } = resource as unknown as ResourceNode;
-  if (!options!.stream || status !== 'loading') {
+  if (!options.stream || status !== 'loading') {
     return undefined;
   }
 
-  const key = options!.key === undefined ? undefined : keyOf(options!.key, loaded);
+  const key = options.key === undefined ? undefined : keyOf(options.key, loaded);
   if (key === undefined) {
     console.warn('Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value');
   }
@@ -572,8 +572,7 @@ export function _toServerResource(resource: ReadonlyResource<unknown>): _ServerR
  */
 export function _transferResource(resource: _ServerResource): readonly [key: string, value: unknown] | readonly [key: string, value: unknown, error: unknown] | undefined {
   const node = resource as unknown as ResourceNode;
-  // Served only with an owner, given among the options
-  const key = node.options!.key;
+  const key = node.options.key;
   const { status, loaded } = node;
   if (key === undefined || loaded === undefined || status !== 'resolved' && status !== 'local' && status !== 'error') {
     return undefined;
@@ -611,7 +610,7 @@ function keyOf(key: string | ((params: never) => string | undefined), params: un
 function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloading'): PromiseLike<void> | undefined {
   const aborted = detach(node);
   if (status === 'loading') {
-    node.value = node.options?.defaultValue;
+    node.value = node.options.defaultValue;
     node.filled = false;
     node.interrupted = 'idle';
   } else if (node.status !== 'reloading' && node.status !== 'loading') {

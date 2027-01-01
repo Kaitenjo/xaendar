@@ -47,7 +47,7 @@ describe('whenStable()', () => {
 
   it('waits for no resource outside of the tests, before @xaendar/core/testing lets it', async () => {
     const pending = deferred<string>();
-    const user = resource(() => 1, () => pending.promise);
+    const user = resource(() => 1, () => pending.promise, { owner: null });
 
     await whenStable();
 
@@ -62,8 +62,8 @@ describe('whenStable()', () => {
       testResources();
       const id = signal(0);
       const seen = new Array<string>();
-      const user = resource(() => id() || undefined, ({ params }) => new Promise<string>(resolve => setTimeout(() => resolve(`user ${params}`), 5)));
-      const posts = resource(() => user(), ({ params }) => new Promise<string>(resolve => setTimeout(() => resolve(`posts of ${params}`), 5)));
+      const user = resource(() => id() || undefined, ({ params }) => new Promise<string>(resolve => setTimeout(() => resolve(`user ${params}`), 5)), { owner: null });
+      const posts = resource(() => user(), ({ params }) => new Promise<string>(resolve => setTimeout(() => resolve(`posts of ${params}`), 5)), { owner: null });
       const watcher = effect(() => {
         seen.push(posts() ?? 'none');
       });
@@ -81,7 +81,7 @@ describe('whenStable()', () => {
       testResources();
       const pending = deferred<string>();
       const id = signal(0);
-      const user = resource(() => id() || undefined, () => pending.promise);
+      const user = resource(() => id() || undefined, () => pending.promise, { owner: null });
 
       id.set(1);
       await whenStable({ resources: false });
@@ -99,7 +99,7 @@ describe('whenStable()', () => {
       const user = resource(() => id() || undefined, (): Promise<string> => {
         user.set('local');
         return new Promise<string>(() => undefined);
-      });
+      }, { owner: null });
 
       id.set(1);
       await whenStable();
@@ -111,7 +111,7 @@ describe('whenStable()', () => {
     it('waits for no run aborted, whatever its loader does, nor a resource failing', async () => {
       testResources();
       const id = signal(1);
-      const user = resource(() => id(), ({ params }) => params === 1 ? new Promise<string>(() => undefined) : Promise.reject(new Error('down')));
+      const user = resource(() => id(), ({ params }) => params === 1 ? new Promise<string>(() => undefined) : Promise.reject(new Error('down')), { owner: null });
 
       id.set(2);
       await whenStable();

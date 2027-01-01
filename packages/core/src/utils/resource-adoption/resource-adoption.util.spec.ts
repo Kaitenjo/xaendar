@@ -182,7 +182,7 @@ describe('adoptResource', () => {
     hydrating(hydrated, () => undefined);
     const later = standalone(resource(() => 1, loader, { owner: hydrated, key: 'user:1' }));
     const created = standalone(resource(() => 1, loader, { owner: startedOwner(), key: 'user:1' }));
-    const ownerless = standalone(resource(() => 1, loader, { key: 'user:1' }));
+    const ownerless = standalone(resource(() => 1, loader, { owner: null, key: 'user:1' }));
     expect([later(), created(), ownerless(), loader.mock.calls.length]).toEqual(['loaded', 'loaded', 'loaded', 3]);
   });
 

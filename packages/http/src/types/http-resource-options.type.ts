@@ -9,9 +9,10 @@ export type HttpResourceOptions<Value> = {
   /**
    * The component or the directive the resource belongs to (`this` in a field initializer), as for `resource()`: it
    * loads once the owner is connected, as a request of its document, and the server waits for it before
-   * writing the component. Without one it loads at once, in the browser only, as a request of `document`.
+   * writing the component. `null` is for a resource living as long as the application (the one of a store module): it loads
+   * at once, in the browser only, as a request of `document`, and nothing stops it but `[Symbol.dispose]()`.
    */
-  readonly owner?: EffectOwner;
+  readonly owner: EffectOwner | null;
   /**
    * The value while the resource has none, as for `resource()`, and the one an empty body gives (a `204`) without
    * `parse`. A `null` the API answers stays `null`.

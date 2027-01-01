@@ -216,13 +216,13 @@ interceptors provided through DI.
   `owner.effect()`: it starts at the connection, inputs set, before `onInit` (a field initializer works, a clone
   loads nothing), aborts when the owner is destroyed, keeps loading when it is suspended and loads again at its
   resumption only for other params; created again after a framework removal, it does not load for the same params
-  once `resolved`. Without `owner` it lives until `[Symbol.dispose]()`, as `effect()`.
+  once `resolved`. `owner` is required: with `null` it lives until `[Symbol.dispose]()`, as `effect()`.
 - On the server: an optional member of `_ComponentRuntime` only the server runtime gives (as `createComponent`), so
   the browser bundles none of it. A resource with an owner starts after the inputs are bound and before `onInit`
   (the ones `onInit` creates too), and the server awaits their first runs before writing the component's shadow root
   (as a component waiting for its injectors): the HTML is the first render of the browser, whatever reads the
   resources. What still loads when the page ends (written, failed, or its signal aborted) is aborted. A resource
-  without owner stays `idle` on the server (the effects run nothing there), and one owned by a directive or a plain
+  with `owner: null` stays `idle` on the server (the effects run nothing there), and one owned by a directive or a plain
   object never starts.
 - Transfer: only for a resource with a `key` (a string or a function of the params), in a second
   `data-xd-state` script under `xaendar.resource` (key → `[value]`, or `[value, message]` for an error), written

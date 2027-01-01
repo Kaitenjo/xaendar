@@ -1809,7 +1809,7 @@ describe('renderToString', () => {
 
       public onInit(): void {
         watch(this.text, callback, { owner: this, immediate: true });
-        watch(this.text, callback, { immediate: true });
+        watch(this.text, callback, { owner: null, immediate: true });
       }
     }
     customElements.define('sources-card', SourcesCard);
@@ -2218,7 +2218,7 @@ describe('renderToString', () => {
         public readonly standalone = resource(() => 1, () => {
           loads.push('standalone');
           return 'x';
-        });
+        }, { owner: null });
         public readonly directive = resource(() => 1, () => {
           loads.push('directive');
           return 'x';

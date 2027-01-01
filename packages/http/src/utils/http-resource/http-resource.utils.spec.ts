@@ -141,7 +141,7 @@ describe('httpResource', () => {
     const document = documentOf();
     const viaDirective = httpResource(() => 'a', { owner: ownerOf(document, 'directive') });
     vi.stubGlobal('document', documentOf());
-    const standalone = httpResource(() => 'b', { defaultValue: null });
+    const standalone = httpResource(() => 'b', { owner: null, defaultValue: null });
     disposers.push(() => standalone[Symbol.dispose]());
     expect(standalone()).toBeNull();
     await settle();
@@ -177,8 +177,12 @@ describe('httpResource', () => {
     const text = httpResource(() => 'notes', { owner: ownerOf(document), parse: response => response.text() });
     const parsedMissing = httpResource(() => 'missing', { owner: ownerOf(document), parse: response => response.text() });
     expectTypeOf(text()).toEqualTypeOf<string | undefined>();
-    expectTypeOf(() => httpResource<number[]>(() => 'n', { defaultValue: [] })()).returns.toEqualTypeOf<number[]>();
+    expectTypeOf(() => httpResource<number[]>(() => 'n', { owner: null, defaultValue: [] })()).returns.toEqualTypeOf<number[]>();
     expectTypeOf(missing()).toEqualTypeOf<unknown>();
+    // @ts-expect-error the options hold the owner
+    expect(() => httpResource(() => undefined)).toThrow(TypeError);
+    // @ts-expect-error `{}` forgets the owner
+    expect(httpResource(() => undefined, {})()).toBeUndefined();
     await settle();
     expect(missing.error()).toBeInstanceOf(HttpError);
     expect(missing.error()).toMatchObject({ status: 404 });

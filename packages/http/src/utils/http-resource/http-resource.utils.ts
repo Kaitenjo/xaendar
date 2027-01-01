@@ -60,7 +60,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
  * @param options - The owner, the reading of the response, the transfer.
  * @returns The resource.
  */
-export function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<Value>): Resource<Value | undefined>;
+export function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value>): Resource<Value | undefined>;
 /**
  * Creates a resource loading a request (see the overloads).
  *
@@ -69,12 +69,12 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
  * @param options - The options.
  * @returns The resource.
  */
-export function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<Value>): Resource<Value | undefined> {
-  const owner = options?.owner;
-  const parse = options?.parse;
-  const transfer = options?.transfer;
-  const defaultValue = options?.defaultValue;
-  const name = options?.key;
+export function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value>): Resource<Value | undefined> {
+  const owner = options.owner;
+  const parse = options.parse;
+  const transfer = options.transfer;
+  const defaultValue = options.defaultValue;
+  const name = options.key;
   // A value `parse` reads is never the one another resource takes from the JSON of the same request
   const mark = name ?? (parse ? 'parsed' : undefined);
   let scope: HttpScope | undefined;
@@ -121,7 +121,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 
       throw error;
     }
-  }, { owner, defaultValue, equals: sameRequest, stream: options?.stream, key: HYDRATION && (transfer ?? (!parse || name !== undefined)) ? params => keyOf(params, mark) : undefined });
+  }, { owner, defaultValue, equals: sameRequest, stream: options.stream, key: HYDRATION && (transfer ?? (!parse || name !== undefined)) ? params => keyOf(params, mark) : undefined });
 }
 
 /**
@@ -177,14 +177,14 @@ function digest(text: string): string {
 /**
  * Gives the node whose document sends the requests of a resource.
  *
- * @param owner - The owner of the resource.
+ * @param owner - The owner of the resource, `null` for none.
  * @returns The owner when it is a node (a component), the element of a directive, else the document of the browser.
  */
-function nodeOf(owner: EffectOwner | undefined): Node {
+function nodeOf(owner: EffectOwner | null): Node {
   if (owner && 'nodeType' in owner) {
     return owner as unknown as Node;
   }
 
-  const element = (owner as { readonly element?: Node } | undefined)?.element;
+  const element = (owner as { readonly element?: Node } | null)?.element;
   return element ?? document;
 }

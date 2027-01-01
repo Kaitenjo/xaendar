@@ -74,7 +74,7 @@ describe('ComponentFixture', () => {
     testResources();
     const { fixture } = create(true);
     const pending = Promise.withResolvers<string>();
-    const user = resource(() => 1, () => pending.promise);
+    const user = resource(() => 1, () => pending.promise, { owner: null });
 
     await fixture.whenStable({ resources: false });
     expect(user.status()).toBe('loading');

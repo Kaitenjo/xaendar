@@ -19,7 +19,7 @@ describe('watch', () => {
     const id = signal(1);
     const page = signal('home');
     const seen: unknown[] = [];
-    const stop = watch(id, (value, previous) => void seen.push([value, previous, page()]));
+    const stop = watch(id, (value, previous) => void seen.push([value, previous, page()]), { owner: null });
     expect(seen).toEqual([]);
 
     id.set(2);
@@ -37,16 +37,26 @@ describe('watch', () => {
     expect(seen).toHaveLength(2);
   });
 
+  it('asks for its owner, `null` being written on purpose', () => {
+    // @ts-expect-error the options hold the owner
+    expect(() => watch(signal(1), vi.fn())).toThrow(TypeError);
+    // @ts-expect-error `{}` forgets the owner
+    watch(signal(1), vi.fn(), {})();
+    // @ts-expect-error for several sources too
+    watch([signal(1), signal('a')], vi.fn(), { immediate: true })();
+    watch([signal(1), signal('a')], vi.fn(), { owner: null })();
+  });
+
   it('runs with the first value when asked, the previous one undefined', () => {
     const callback = vi.fn();
-    watch(signal(1), callback, { immediate: true })();
+    watch(signal(1), callback, { owner: null, immediate: true })();
     expect(callback.mock.calls).toEqual([[1, undefined, expect.any(Function)]]);
   });
 
   it('does not run for a value equal to the previous one', async () => {
     const size = signal({ width: 1 });
     const seen: number[] = [];
-    const stop = watch(size, ({ width }, previous) => void seen.push(width, previous.width), { equals: (previous, value) => value.width === previous.width });
+    const stop = watch(size, ({ width }, previous) => void seen.push(width, previous.width), { owner: null, equals: (previous, value) => value.width === previous.width });
     size.set({ width: 1 });
     await settled();
     size.set({ width: 2 });
@@ -58,7 +68,7 @@ describe('watch', () => {
   it('gives equals the previous value first, as a signal does', async () => {
     const count = signal(1);
     const equals = vi.fn(() => false);
-    const stop = watch(count, vi.fn(), { equals });
+    const stop = watch(count, vi.fn(), { owner: null, equals });
     count.set(2);
     await settled();
     expect(equals.mock.calls).toEqual([[1, 2]]);
@@ -73,7 +83,7 @@ describe('watch', () => {
       if (value > 10) {
         quantity.set(10);
       }
-    });
+    }, { owner: null });
 
     for (const value of [15, 15, 12]) {
       quantity.set(value);
@@ -93,7 +103,7 @@ describe('watch', () => {
     const stop = watch(() => own() ? typed() : shared(), (value, previous) => {
       seen.push([value, previous]);
       own.set(true);
-    });
+    }, { owner: null });
 
     shared.set(2);
     await settled();
@@ -135,7 +145,7 @@ describe('watch', () => {
     const first = signal(1);
     const second = signal('a');
     const callback = vi.fn();
-    const stop = watch([first, () => second().toUpperCase()], callback);
+    const stop = watch([first, () => second().toUpperCase()], callback, { owner: null });
     first.set(2);
     second.set('b');
     await settled();
@@ -154,7 +164,7 @@ describe('watch', () => {
       onCleanup(() => void log.push(`first of ${value}`));
       onCleanup(() => void log.push(`second of ${value}`));
       late.push(onCleanup);
-    }, { immediate: true });
+    }, { owner: null, immediate: true });
     id.set(2);
     await settled();
     late[0](() => void log.push('late'));
@@ -173,7 +183,7 @@ describe('watch', () => {
       log.push(`run ${value}`);
       onCleanup(() => { throw error; });
       onCleanup(() => void log.push(`closed ${value}`));
-    }, { immediate: true });
+    }, { owner: null, immediate: true });
     id.set(2);
     await settled();
     stop();
@@ -186,7 +196,7 @@ describe('watch', () => {
   it('does not call the callback once a cleanup stopped it', async () => {
     const id = signal(1);
     const callback = vi.fn((_value: number, _previous: number | undefined, onCleanup: (cleanup: NoArgsVoidFunction) => void) => onCleanup(() => stop()));
-    const stop = watch(id, callback, { immediate: true });
+    const stop = watch(id, callback, { owner: null, immediate: true });
     id.set(2);
     await settled();
     expect(callback).toHaveBeenCalledOnce();
@@ -201,12 +211,12 @@ describe('watch', () => {
         throw new Error(`no ${value}`);
       }
     };
-    expect(() => watch(id, failing, { immediate: true })).toThrow('no 1');
+    expect(() => watch(id, failing, { owner: null, immediate: true })).toThrow('no 1');
     expect(cleanup).toHaveBeenCalledOnce();
     expect(Signal.subtle.hasSinks((id as unknown as (key: typeof NODE) => Signal.State<number>)(NODE))).toBe(false);
 
     id.set(2);
-    const stop = watch(id, failing, { immediate: true });
+    const stop = watch(id, failing, { owner: null, immediate: true });
     const reported: unknown[] = [];
     const tasks = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => void Promise.resolve().then(task).catch(error => reported.push(error)));
     id.set(3);
@@ -231,7 +241,7 @@ describe('watch', () => {
     expect(() => watch(source, (_value, _previous, onCleanup) => {
       onCleanup(cleanup);
       id.set(2);
-    }, { immediate: true })).toThrow('no 2');
+    }, { owner: null, immediate: true })).toThrow('no 2');
     expect(cleanup).toHaveBeenCalledOnce();
   });
 

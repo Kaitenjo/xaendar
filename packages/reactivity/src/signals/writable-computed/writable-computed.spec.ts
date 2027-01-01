@@ -144,7 +144,7 @@ describe('writableComputed', () => {
 
   it('drops the value set when a resource the callback reads loaded another value', async () => {
     const id = signal(1);
-    const user = resource(() => id(), async ({ params }) => ({ name: `user ${params}` }));
+    const user = resource(() => id(), async ({ params }) => ({ name: `user ${params}` }), { owner: null });
     const name = writableComputed(() => user()?.name);
     await vi.waitFor(() => expect(name()).toBe('user 1'));
     name.set('edited');

@@ -43,7 +43,7 @@ export class FailingPage extends CustomElement {
     }
 
     if (at === 'watch') {
-      watch(this.count, () => { this.fail(); });
+      watch(this.count, () => { this.fail(); }, { owner: this });
     }
 
     if (at === 'timer') {

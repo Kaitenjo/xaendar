@@ -49,10 +49,11 @@ export type ResourceLoader<Params, Value> = (context: ResourceLoaderContext<Para
 export type ResourceOptions<Params, Value> = {
   /**
    * The component or the directive the resource belongs to (`this` in a field initializer): it loads once the owner is
-   * connected, its inputs set, before `onInit`, and is aborted and disposed when the owner is destroyed. Without one the
-   * resource loads at once and lives until it is disposed (`[Symbol.dispose]()`), as an `effect()` does.
+   * connected, its inputs set, before `onInit`, and is aborted and disposed when the owner is destroyed. `null` is for a
+   * resource living as long as the application (the one of a store module): it loads at once and lives until it is
+   * disposed (`[Symbol.dispose]()`), so that in a component it would outlive it.
    */
-  readonly owner?: EffectOwner;
+  readonly owner: EffectOwner | null;
   /**
    * The value of the resource while it has none: `idle`, `loading`, or `error` before any value. Defaults to `undefined`.
    * The type of the value comes from the loader, never from it: `[]` is not a `never[]`.

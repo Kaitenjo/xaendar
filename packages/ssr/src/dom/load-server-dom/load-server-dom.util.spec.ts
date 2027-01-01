@@ -139,9 +139,9 @@ describe('loadServerDom', () => {
     const source = signal(1);
     const stops = [
       effect(() => void called.push('effect')),
-      watch(source, () => void called.push('watch'), { immediate: true })
+      watch(source, () => void called.push('watch'), { owner: null, immediate: true })
     ];
-    const rates = resource(() => 1, () => void called.push('resource'));
+    const rates = resource(() => 1, () => void called.push('resource'), { owner: null });
     called.push(rates.status());
     stops.forEach(stop => stop());
     rates[Symbol.dispose]();

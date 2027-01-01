@@ -11,10 +11,10 @@ export const HTTP_API: ApiPackage = {
       name: 'httpResource',
       kind: 'function',
       signature: `function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
-function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options?: HttpResourceOptions<Value>): Resource<Value | undefined>;`,
+function httpResource<Value = unknown>(request: () => string | HttpRequest | undefined, options: HttpResourceOptions<Value>): Resource<Value | undefined>;`,
       members: [
         { name: 'request', group: 'parameters', signature: 'request: () => string | HttpRequest | undefined', snippets: [SEARCH] },
-        { name: 'owner', group: 'options', signature: 'readonly owner?: EffectOwner' },
+        { name: 'owner', group: 'options', signature: 'readonly owner: EffectOwner | null' },
         { name: 'defaultValue', group: 'options', signature: 'readonly defaultValue?: NoInfer<Value>' },
         { name: 'parse', group: 'options', signature: 'readonly parse?: (response: Response) => Value | PromiseLike<Value>' },
         { name: 'transfer', group: 'options', signature: 'readonly transfer?: boolean' },
@@ -149,7 +149,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       name: 'HttpResourceOptions',
       kind: 'type',
       signature: `type HttpResourceOptions<Value> = {
-  readonly owner?: EffectOwner;
+  readonly owner: EffectOwner | null;
   readonly defaultValue?: NoInfer<Value>;
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   readonly transfer?: boolean;

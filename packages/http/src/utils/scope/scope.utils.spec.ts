@@ -19,7 +19,7 @@ async function loadPage(): Promise<typeof import('../../public-api') & { readonl
  * Loads a resource of the document of the page and gives it once settled.
  */
 async function load({ httpResource }: Pick<typeof import('../../public-api'), 'httpResource'>, url: string): Promise<unknown> {
-  const loaded = httpResource<unknown>(() => url);
+  const loaded = httpResource<unknown>(() => url, { owner: null });
   disposers.push(() => loaded[Symbol.dispose]());
   loaded();
   await vi.waitFor(() => expect(loaded.isLoading()).toBe(false));

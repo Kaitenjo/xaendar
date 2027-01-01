@@ -167,7 +167,7 @@ describe('@xaendar/core/devtools', () => {
     const writable = writableComputed(() => count());
     const state = new Signal.State(1);
     const derived = new Signal.Computed(() => state.get() + 1);
-    const loading = resource(() => undefined, { loader: async () => 1 } as never) as unknown as () => unknown;
+    const loading = resource(() => undefined, { loader: async () => 1 } as never, { owner: null }) as unknown as () => unknown;
 
     expect([element.count, element.double, writable, element['step'], element.size, element['items'], loading, state, derived, () => 1, {}, null].map(getSignalKind))
       .toEqual(['signal', 'computed', 'writable', 'input', 'model', 'query', 'resource', 'state', 'derived', undefined, undefined, undefined]);
@@ -217,8 +217,8 @@ describe('@xaendar/core/devtools', () => {
   });
 
   it('reads a resource as its status, its value and its error', async () => {
-    const loaded = resource(() => 1, async () => 'ok');
-    const failed = resource(() => 1, async () => { throw new Error('no'); });
+    const loaded = resource(() => 1, async () => 'ok', { owner: null });
+    const failed = resource(() => 1, async () => { throw new Error('no'); }, { owner: null });
     await vi.waitFor(() => expect(failed.status()).toBe('error'));
 
     expect(readSignal(loaded)).toEqual({ status: 'resolved', value: 'ok' });
@@ -282,7 +282,7 @@ describe('@xaendar/core/devtools', () => {
     set.mockRestore();
     expect(written.map(readWritten)).toEqual([undefined, { node: getSignalNode(writable), value: 5, unchanged: false }]);
 
-    const loaded = resource(() => 1, async () => 'ok');
+    const loaded = resource(() => 1, async () => 'ok', { owner: null });
     await vi.waitFor(() => expect(loaded.status()).toBe('resolved'));
     expect(readWritten(getSignalNode(loaded)!)).toEqual({ node: getSignalNode(loaded), value: { status: 'resolved', value: 'ok' }, unchanged: false });
 

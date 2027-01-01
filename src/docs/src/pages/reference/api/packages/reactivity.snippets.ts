@@ -234,12 +234,12 @@ export const RESOURCE_STANDALONE: SourceFile = {
  */
 export class SettingsService {
   /**
-   * The settings, loaded once: a resource without owner lives as long as the service.
+   * The settings, loaded once: a resource with no owner lives as long as the service.
    */
-  public readonly settings = resource(() => 'settings', ({ abortSignal }) => loadSettings(abortSignal));
+  public readonly settings = resource(() => 'settings', ({ abortSignal }) => loadSettings(abortSignal), { owner: null });
 
   /**
-   * Aborts the request in progress once the service is disposed. On the server a resource without owner loads nothing.
+   * Aborts the request in progress once the service is disposed. On the server a resource with no owner loads nothing.
    */
   public [Symbol.dispose](): void {
     this.settings[Symbol.dispose]();

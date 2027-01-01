@@ -30,7 +30,7 @@ import { untracked } from '../untracked';
  * @param options - The owner, `immediate` and the equality of the values.
  * @returns What stops the watch, calling the last cleanup.
  */
-export function watch<Value, Immediate extends boolean = false>(source: NoArgsFunction<Value>, callback: WatchCallback<Value, Immediate extends true ? Value | undefined : Value>, options?: WatchOptions<Value, Immediate>): () => void;
+export function watch<Value, Immediate extends boolean = false>(source: NoArgsFunction<Value>, callback: WatchCallback<Value, Immediate extends true ? Value | undefined : Value>, options: WatchOptions<Value, Immediate>): () => void;
 /**
  * Watches several sources together, whose values the callback receives in an array (see the first overload).
  *
@@ -41,7 +41,7 @@ export function watch<Value, Immediate extends boolean = false>(source: NoArgsFu
  * @param options - The owner, `immediate` and the equality of the values.
  * @returns What stops the watch, calling the last cleanup.
  */
-export function watch<const Sources extends readonly NoArgsFunction<unknown>[], Immediate extends boolean = false>(sources: Sources, callback: WatchCallback<WatchedValues<Sources>, Immediate extends true ? WatchedValues<Sources> | undefined : WatchedValues<Sources>>, options?: WatchOptions<WatchedValues<Sources>, Immediate>): () => void;
+export function watch<const Sources extends readonly NoArgsFunction<unknown>[], Immediate extends boolean = false>(sources: Sources, callback: WatchCallback<WatchedValues<Sources>, Immediate extends true ? WatchedValues<Sources> | undefined : WatchedValues<Sources>>, options: WatchOptions<WatchedValues<Sources>, Immediate>): () => void;
 /**
  * Watches one source or several (see the overloads).
  *
@@ -50,9 +50,9 @@ export function watch<const Sources extends readonly NoArgsFunction<unknown>[], 
  * @param options - The options.
  * @returns What stops the watch.
  */
-export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<unknown>[], callback: WatchCallback<any>, options?: WatchOptions<any>): () => void {
+export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<unknown>[], callback: WatchCallback<any>, options: WatchOptions<any>): () => void {
   const read = typeof source === 'function' ? source : () => source.map(item => item());
-  const equals = options?.equals ?? (typeof source === 'function' ? Object.is : sameValues);
+  const equals = options.equals ?? (typeof source === 'function' ? Object.is : sameValues);
   let started = false;
   let previous: unknown;
   let cleanups: NoArgsVoidFunction[] = [];
@@ -82,7 +82,7 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
     try {
       const value = read();
       const called = untracked(() => {
-        if (started ? equals(previous, value) : !options?.immediate) {
+        if (started ? equals(previous, value) : !options.immediate) {
           // The first value only starts the watch
           previous = started ? previous : value;
           started = true;
@@ -117,7 +117,7 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
     }
   };
   const hooks = { onCleanup: reset };
-  return options?.owner ? options.owner.effect(run, hooks) : effect(run, hooks);
+  return options.owner ? options.owner.effect(run, hooks) : effect(run, hooks);
 }
 
 /**

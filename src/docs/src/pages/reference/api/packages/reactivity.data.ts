@@ -148,7 +148,7 @@ export const REACTIVITY_API: ApiPackage = {
       name: 'resource',
       kind: 'function',
       signature: `function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options: ResourceOptions<Params, Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
-function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options?: ResourceOptions<Params, Value>): Resource<Value | undefined>;`,
+function resource<Value, Params>(params: () => Params | undefined, loader: ResourceLoader<Params, Value>, options: ResourceOptions<Params, Value>): Resource<Value | undefined>;`,
       members: [
         {
           name: 'params',
@@ -163,7 +163,7 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
         {
           name: 'owner',
           group: 'options',
-          signature: 'readonly owner?: EffectOwner',
+          signature: 'readonly owner: EffectOwner | null',
           snippets: [RESOURCE_COMPONENT]
         },
         {
@@ -198,8 +198,8 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
     {
       name: 'watch',
       kind: 'function',
-      signature: `function watch<Value, Immediate extends boolean = false>(source: () => Value, callback: WatchCallback<Value, Immediate extends true ? Value | undefined : Value>, options?: WatchOptions<Value, Immediate>): () => void;
-function watch<const Sources extends readonly (() => unknown)[], Immediate extends boolean = false>(sources: Sources, callback: WatchCallback<WatchedValues<Sources>, Immediate extends true ? WatchedValues<Sources> | undefined : WatchedValues<Sources>>, options?: WatchOptions<WatchedValues<Sources>, Immediate>): () => void;`,
+      signature: `function watch<Value, Immediate extends boolean = false>(source: () => Value, callback: WatchCallback<Value, Immediate extends true ? Value | undefined : Value>, options: WatchOptions<Value, Immediate>): () => void;
+function watch<const Sources extends readonly (() => unknown)[], Immediate extends boolean = false>(sources: Sources, callback: WatchCallback<WatchedValues<Sources>, Immediate extends true ? WatchedValues<Sources> | undefined : WatchedValues<Sources>>, options: WatchOptions<WatchedValues<Sources>, Immediate>): () => void;`,
       members: [
         {
           name: 'source',
@@ -214,7 +214,7 @@ function watch<const Sources extends readonly (() => unknown)[], Immediate exten
         {
           name: 'owner',
           group: 'options',
-          signature: 'readonly owner?: EffectOwner'
+          signature: 'readonly owner: EffectOwner | null'
         },
         {
           name: 'immediate',
@@ -586,7 +586,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
       name: 'ResourceOptions',
       kind: 'type',
       signature: `type ResourceOptions<Params, Value> = {
-  readonly owner?: EffectOwner;
+  readonly owner: EffectOwner | null;
   readonly defaultValue?: NoInfer<Value>;
   readonly equals?: (a: Params, b: Params) => boolean;
   readonly key?: string | ((params: Params) => string | undefined);
@@ -596,7 +596,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
         {
           name: 'owner',
           group: 'properties',
-          signature: 'readonly owner?: EffectOwner'
+          signature: 'readonly owner: EffectOwner | null'
         },
         {
           name: 'defaultValue',
@@ -690,7 +690,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
       name: 'WatchOptions',
       kind: 'type',
       signature: `type WatchOptions<Value, Immediate extends boolean = boolean> = {
-  readonly owner?: EffectOwner;
+  readonly owner: EffectOwner | null;
   readonly immediate?: Immediate;
   readonly equals?: (previous: Value, value: Value) => boolean;
 }`,
@@ -698,7 +698,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
         {
           name: 'owner',
           group: 'properties',
-          signature: 'readonly owner?: EffectOwner'
+          signature: 'readonly owner: EffectOwner | null'
         },
         {
           name: 'immediate',

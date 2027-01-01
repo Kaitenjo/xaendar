@@ -73,9 +73,19 @@ afterEach(() => {
 });
 
 describe('resource', () => {
+  it('asks for its owner, `null` being written on purpose', () => {
+    // @ts-expect-error the options hold the owner
+    expect(() => resource(() => 1, () => 1)).toThrow(TypeError);
+    // @ts-expect-error `{}` forgets the owner
+    standalone(resource(() => 1, () => 1, {}));
+    // @ts-expect-error a default value does not stand for it
+    standalone(resource(() => 1, () => 1, { defaultValue: 0 }));
+    standalone(resource(() => 1, () => 1, { owner: null }));
+  });
+
   it('loads at once without owner, a synchronous value resolving it at once', () => {
     const loader = vi.fn(({ params }: ResourceLoaderContext<number>) => params * 2);
-    const doubled = standalone(resource(() => 21, loader));
+    const doubled = standalone(resource(() => 21, loader, { owner: null }));
 
     expect([doubled(), doubled.get(), doubled.status(), doubled.isLoading(), doubled.hasValue(), doubled.error()]).toEqual([42, 42, 'resolved', false, true, undefined]);
     expect(loader).toHaveBeenCalledTimes(1);
@@ -85,7 +95,7 @@ describe('resource', () => {
 
   it('is loading while the promise of its loader waits, its default value given meanwhile', async () => {
     const load = deferred<string>();
-    const name = standalone(resource(() => 1, () => load.promise, { defaultValue: 'none' }));
+    const name = standalone(resource(() => 1, () => load.promise, { owner: null, defaultValue: 'none' }));
     expectTypeOf(name()).toEqualTypeOf<string>();
 
     expect([name(), name.status(), name.isLoading(), name.hasValue()]).toEqual(['none', 'loading', true, true]);
@@ -101,7 +111,7 @@ describe('resource', () => {
       const load = deferred<string>();
       runs.push({ params, signal: abortSignal, load });
       return load.promise;
-    }));
+    }, { owner: null }));
     expectTypeOf(user()).toEqualTypeOf<string | undefined>();
 
     id.set(2);
@@ -127,7 +137,7 @@ describe('resource', () => {
   it('tells its readers of each change, as one signal', async () => {
     const id = signal(1);
     const load = deferred<string>();
-    const user = standalone(resource(() => id(), () => load.promise));
+    const user = standalone(resource(() => id(), () => load.promise, { owner: null }));
     const seen = new Array<string>();
     const stop = effect(() => {
       seen.push(`${user.status()}:${user()}`);
@@ -142,7 +152,7 @@ describe('resource', () => {
   it('loads nothing while its params are undefined, going back to its default value', async () => {
     const id = signal<number | undefined>(undefined);
     const loader = vi.fn(({ params }: ResourceLoaderContext<number>) => `user ${params}`);
-    const user = standalone(resource(() => id(), loader, { defaultValue: 'nobody' }));
+    const user = standalone(resource(() => id(), loader, { owner: null, defaultValue: 'nobody' }));
 
     expect([user(), user.status(), user.reload()]).toEqual(['nobody', 'idle', false]);
     expect(loader).not.toHaveBeenCalled();
@@ -166,7 +176,7 @@ describe('resource', () => {
     const user = standalone(resource(() => id(), ({ abortSignal }) => {
       aborted = abortSignal;
       return new Promise<string>(() => undefined);
-    }));
+    }, { owner: null }));
 
     id.set(undefined);
     await flush();
@@ -183,7 +193,7 @@ describe('resource', () => {
       }
 
       return failing === 'reject' ? Promise.reject(failure) : `user ${params}`;
-    }));
+    }, { owner: null }));
 
     failing = 'throw';
     user.reload();
@@ -219,7 +229,7 @@ describe('resource', () => {
     }, ({ params, abortSignal }) => {
       aborted = abortSignal;
       return params === 1 ? new Promise<string>(() => undefined) : `user ${params}`;
-    }));
+    }, { owner: null }));
 
     expect([user.status(), user.error()]).toEqual(['error', failure]);
     id.set(1);
@@ -239,7 +249,7 @@ describe('resource', () => {
       const load = deferred<number>();
       runs.push({ context, load });
       return load.promise;
-    }));
+    }, { owner: null }));
 
     runs[0].load.resolve(1);
     await flush();
@@ -260,7 +270,7 @@ describe('resource', () => {
       const load = deferred<string[]>();
       loads.push(load);
       return load.promise;
-    }, { defaultValue: [] }));
+    }, { owner: null, defaultValue: [] }));
     const seen: unknown[] = [];
     const reload = (): void => {
       users.reload();
@@ -290,7 +300,7 @@ describe('resource', () => {
   it('runs the loader of reload() untracked', () => {
     const other = signal(0);
     let reads = 0;
-    const count = standalone(resource(() => 'items', () => other()));
+    const count = standalone(resource(() => 'items', () => other(), { owner: null }));
     const stop = effect(() => {
       reads++;
       count.reload();
@@ -307,7 +317,7 @@ describe('resource', () => {
     const todos = standalone(resource(() => 'todos', ({ abortSignal }) => {
       aborted = abortSignal;
       return load.promise;
-    }, { defaultValue: [] }));
+    }, { owner: null, defaultValue: [] }));
 
     todos.set(['write']);
     expect([todos(), todos.status(), aborted!.aborted]).toEqual([['write'], 'local', true]);
@@ -325,7 +335,7 @@ describe('resource', () => {
     const other = signal(0);
     const load = deferred<string>();
     const loader = vi.fn(() => load.promise);
-    const user = standalone(resource(() => (other(), 1), loader));
+    const user = standalone(resource(() => (other(), 1), loader, { owner: null }));
 
     other.set(1);
     await flush();
@@ -340,7 +350,7 @@ describe('resource', () => {
     const other = signal(0);
     const id = signal(1);
     const loader = vi.fn(({ params }: ResourceLoaderContext<number>) => Promise.reject(new Error(`down ${params}`)));
-    const user = standalone(resource(() => (other(), id()), loader));
+    const user = standalone(resource(() => (other(), id()), loader, { owner: null }));
     await flush();
     other.set(1);
     await flush();
@@ -361,7 +371,7 @@ describe('resource', () => {
       }
 
       return 1;
-    }, loader));
+    }, loader, { owner: null }));
 
     id.set(2);
     await flush();
@@ -382,7 +392,7 @@ describe('resource', () => {
     });
 
     // Disposed by a listener while new params start: the loader is not called for them
-    const disposed = resource(() => id(), loader);
+    const disposed = resource(() => id(), loader, { owner: null });
     onAbort = () => disposed[Symbol.dispose]();
     id.set(2);
     await flush();
@@ -390,7 +400,7 @@ describe('resource', () => {
 
     // A reload started by a listener while new params start is aborted with the resource
     onAbort = undefined;
-    const reloaded = resource(() => id(), loader);
+    const reloaded = resource(() => id(), loader, { owner: null });
     onAbort = () => {
       onAbort = undefined;
       reloaded.reload();
@@ -402,7 +412,7 @@ describe('resource', () => {
 
     // A value set by a listener of the run the disposal interrupts stays
     signals.length = 0;
-    const fallback = resource(() => 1, loader);
+    const fallback = resource(() => 1, loader, { owner: null });
     onAbort = () => fallback.set('fallback');
     fallback[Symbol.dispose]();
     expect([fallback(), fallback.status(), fallback.isLoading()]).toEqual(['fallback', 'local', false]);
@@ -411,7 +421,7 @@ describe('resource', () => {
   it('loads nothing for params equal to the ones loaded, by its equals', async () => {
     const page = signal({ index: 1, size: 10 });
     const loader = vi.fn(({ params }: ResourceLoaderContext<{ index: number }>) => params.index);
-    const rows = standalone(resource(() => page(), loader, { equals: (a, b) => a.index === b.index }));
+    const rows = standalone(resource(() => page(), loader, { owner: null, equals: (a, b) => a.index === b.index }));
 
     page.set({ index: 1, size: 20 });
     await flush();
@@ -428,7 +438,7 @@ describe('resource', () => {
       aborted = abortSignal;
       return new Promise<string>(() => undefined);
     });
-    const user = resource(() => id(), loader);
+    const user = resource(() => id(), loader, { owner: null });
 
     let notified = 0;
     const stop = effect(() => {
@@ -457,7 +467,7 @@ describe('resource', () => {
       loads.push(load);
       return load.promise;
     });
-    const resolved = resource(() => 1, loader);
+    const resolved = resource(() => 1, loader, { owner: null });
     loads[0].resolve('Ada');
     await flush();
     resolved.reload();
@@ -465,14 +475,14 @@ describe('resource', () => {
     resolved[Symbol.dispose]();
     expect([resolved(), resolved.status()]).toEqual(['Ada', 'resolved']);
 
-    const local = resource(() => 1, loader);
+    const local = resource(() => 1, loader, { owner: null });
     local.set('Grace');
     local.reload();
     local[Symbol.dispose]();
     expect([local(), local.status()]).toEqual(['Grace', 'local']);
 
     failing = true;
-    const failed = resource(() => 1, loader, { defaultValue: 'nobody' });
+    const failed = resource(() => 1, loader, { owner: null, defaultValue: 'nobody' });
     failing = false;
     const error = failed.error();
     failed.reload();
@@ -482,7 +492,7 @@ describe('resource', () => {
     expect([failed(), failed.status(), failed.error()]).toEqual(['nobody', 'error', error]);
 
     // A reload of a run loading new params holds the default value, as the loading it interrupts
-    const loading = resource(() => 1, loader);
+    const loading = resource(() => 1, loader, { owner: null });
     loading.reload();
     loading[Symbol.dispose]();
     expect([loading(), loading.status()]).toEqual([undefined, 'idle']);
@@ -492,7 +502,7 @@ describe('resource', () => {
     const on = signal(false);
     const other = signal(0);
     const loader = vi.fn(() => 'loaded');
-    const user = standalone(resource(() => (other(), on() ? 1 : undefined), loader));
+    const user = standalone(resource(() => (other(), on() ? 1 : undefined), loader, { owner: null }));
 
     user.set('typed');
     other.set(1);
@@ -513,7 +523,7 @@ describe('resource', () => {
     const user = standalone(resource(() => 1, ({ abortSignal }) => {
       abortSignal.addEventListener('abort', () => heard());
       return new Promise<string>(() => undefined);
-    }));
+    }, { owner: null }));
     let runs = 0;
     const stop = effect(() => {
       runs++;
@@ -593,8 +603,8 @@ describe('resource', () => {
   });
 
   it('is a function inheriting its methods from a prototype shared by every resource', () => {
-    const first = standalone(resource(() => 1, () => 1));
-    const second = standalone(resource(() => 2, () => 2));
+    const first = standalone(resource(() => 1, () => 1, { owner: null }));
+    const second = standalone(resource(() => 2, () => 2, { owner: null }));
 
     expect(Object.getPrototypeOf(first)).toBe(Object.getPrototypeOf(second));
     expect(Reflect.ownKeys(first).filter(key => !['length', 'name'].includes(key as string))).toEqual([]);
@@ -607,7 +617,7 @@ describe('resource', () => {
   });
 
   it('narrows its value with hasValue()', () => {
-    const user = standalone(resource(() => 1, () => ({ name: 'Ada' })));
+    const user = standalone(resource(() => 1, () => ({ name: 'Ada' }), { owner: null }));
     if (user.hasValue()) {
       expectTypeOf(user()).toEqualTypeOf<{ name: string }>();
     }
@@ -616,9 +626,9 @@ describe('resource', () => {
   });
 
   it('stays a resource where hasValue() is false, its value typed without `undefined` or as `any` too', () => {
-    const optional = standalone(resource(() => undefined, () => 1));
-    const withDefault = standalone(resource(() => undefined, () => [1], { defaultValue: [] }));
-    const untyped = standalone(resource(() => undefined, () => JSON.parse('1')));
+    const optional = standalone(resource(() => undefined, () => 1, { owner: null }));
+    const withDefault = standalone(resource(() => undefined, () => [1], { owner: null, defaultValue: [] }));
+    const untyped = standalone(resource(() => undefined, () => JSON.parse('1'), { owner: null }));
     const readonly = withDefault.asReadonly();
     expect(optional.hasValue() ? optional().toFixed() : optional.status()).toBe('idle');
     expect(withDefault.hasValue() ? withDefault().length : withDefault.reload()).toBe(0);
@@ -737,7 +747,7 @@ describe('resource rendered on the server', () => {
       user = resource(() => 1, () => load.promise, { owner, key: id => `user:${id}` });
       set = resource(() => 1, () => 'loaded', { owner, key: 'set' });
       keyless = resource(() => 1, () => 'keyless', { owner });
-      standaloneUser = resource(() => 1, () => 'standalone');
+      standaloneUser = resource(() => 1, () => 'standalone', { owner: null });
       hanging = resource(() => 1, ({ abortSignal }) => {
         aborted = abortSignal;
         return new Promise<string>(() => undefined);
@@ -811,7 +821,7 @@ describe('resource adopting the value of a server', () => {
   it('asks the host for a key and an owner only, and loads what it does not give', () => {
     const loader = vi.fn(() => 'loaded');
     expect(adopting({}, () => resource(() => 1, loader, { owner })).adoptResource).not.toHaveBeenCalled();
-    expect(adopting({ user: ['Ada'] }, () => resource(() => 1, loader, { key: 'user' })).adoptResource).not.toHaveBeenCalled();
+    expect(adopting({ user: ['Ada'] }, () => resource(() => 1, loader, { owner: null, key: 'user' })).adoptResource).not.toHaveBeenCalled();
     const { user, adoptResource } = adopting({}, () => resource(() => 1, loader, { owner, key: 'user' }));
     expect([adoptResource.mock.calls.length, user(), loader.mock.calls.length]).toEqual([1, 'loaded', 3]);
   });
@@ -843,7 +853,7 @@ describe('resource adopting the value of a server', () => {
       const disposed = create({ owner, key: 'disposed' });
       const throwing = standalone(resource(() => id()!.toFixed(), loader, { owner, key: params => `user:${params}` }));
       create({ owner });
-      create({ key: 'user:1' });
+      create({ owner: null, key: 'user:1' });
       standalone(resource(() => 2, loader, { owner, key: 'started' }));
       expect(adoptLater.mock.calls.map(([given]) => given)).toEqual([owner, owner, owner]);
       expect(loader).toHaveBeenCalledOnce();

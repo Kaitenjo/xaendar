@@ -75,7 +75,7 @@ class Counter extends CustomElement {
   public readonly double = computed(() => this.count() * 2);
   public readonly cities = signal<Record<string, number>>({});
   public cart!: Cart;
-  public readonly loaded = resource(() => 1, async () => 'ok');
+  public readonly loaded = resource(() => 1, async () => 'ok', { owner: null });
   public readonly options = { deep: { list: [1] } };
   public readonly total = () => total();
 

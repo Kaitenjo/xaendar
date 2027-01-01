@@ -55,10 +55,10 @@ export class UserCardElement extends HTMLElement {
     const user = resource(() => this.userId(), async ({ params, abortSignal }) => {
       const response = await fetch(\`/api/users/\${params}\`, { signal: abortSignal });
       return await response.json() as { name: string };
-    });
+    }, { owner: null });
     this._stops = [
       effect(() => { this.textContent = user()?.name ?? 'Loading…'; }),
-      // Without an owner the resource lives until it is disposed
+      // With no owner the resource lives until it is disposed
       () => user[Symbol.dispose]()
     ];
   }

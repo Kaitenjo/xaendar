@@ -21,7 +21,7 @@ const LOADING = 1;
  * Renders an `@await` block on the server, its branch selected as the browser selects it (see `_await` of
  * `@xaendar/core`): the `@error` with the error of the first resource in error, else the `@loading` while one loads,
  * else the content when every resource holds a value, else nothing. A component renders its template once its own
- * resources settle, so an `@await` listing them renders their outcome; a resource without owner never loads on the
+ * resources settle, so an `@await` listing them renders their outcome; a resource whose owner is `null` never loads on the
  * server: it stays `idle`, selecting nothing unless it holds a `defaultValue`.
  *
  * The branch is written between the markers the browser finds the block by, `<!--xd-a:i-->`, `i` its index (`0` the

@@ -71,7 +71,7 @@ import { Observable } from 'rxjs';
  * The other way round: what \`watch\` returns is what unsubscribing calls.
  */
 export function toObservable<Value>(source: ReadonlySignal<Value>): Observable<Value> {
-  return new Observable(subscriber => watch(source, value => subscriber.next(value), { immediate: true }));
+  return new Observable(subscriber => watch(source, value => subscriber.next(value), { owner: null, immediate: true }));
 }`
 };
 

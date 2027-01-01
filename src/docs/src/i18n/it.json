@@ -2635,7 +2635,7 @@
           "title": "Caricamento, errore, dati",
           "example1": "Caricare un utente",
           "p1": "<code>params</code> legge <code>selected</code>: <code>undefined</code> non carica niente (<code>'idle'</code>), ogni altro id chiama il loader con quell'id e un <code>AbortSignal</code>. Un <code>@switch</code> su <code>user.status()</code> sceglie cosa mostrare. Il blocco <a href=\"/it/templates/await\"><code>@await</code></a> fa la stessa scelta, con il contenuto che legge il valore senza <code>undefined</code>. Il loader gira senza tracciamento: solo <code>params</code> decide quando gira di nuovo. <code>reload()</code> ricarica lo stesso utente, tenendo il valore nel frattempo (<code>'reloading'</code>).",
-          "p2": "<code>owner: this</code> lega la risorsa al componente: carica quando il componente è connesso, con gli input impostati, e la richiesta in corso viene annullata quando il componente viene distrutto, così nessuna risposta arriva a un componente che non c'è più. Tolto con le API del DOM, il componente è solo sospeso: la richiesta prosegue, e i params cambiati nel frattempo vengono caricati al suo ritorno."
+          "p2": "<code>owner: this</code> lega la risorsa al componente: carica quando il componente è connesso, con gli input impostati, e la richiesta in corso viene annullata quando il componente viene distrutto, così nessuna risposta arriva a un componente che non c'è più. È obbligatorio: una risorsa senza owner continuerebbe a caricare dopo il componente, e lo terrebbe in memoria. Tolto con le API del DOM, il componente è solo sospeso: la richiesta prosegue, e i params cambiati nel frattempo vengono caricati al suo ritorno."
         },
         "requestsThatOvertakeEach": {
           "title": "Richieste che si sorpassano",
@@ -2660,7 +2660,7 @@
         "onTheServer": {
           "title": "Sul server",
           "p1": "Il server renderizza un componente quando le sue risorse hanno risposto: le avvia quando il componente è connesso, prima di <code>onInit</code>, e scrive il componente, shadow root compresa, quando i loro primi caricamenti sono conclusi, mentre i componenti accanto vengono renderizzati. Una risorsa i cui params ne leggono un’altra del componente (<code>() =&gt; this.user()?.id</code>) parte quando l’altra ha caricato, e viene attesa anche lei, come quella a cui i params li dà <code>onInit</code>. Una <code>key</code> dà un nome ai dati che i params caricano: il server scrive sotto di essa il valore della risorsa nella pagina, e il browser parte da quello quando il componente si idrata, senza chiamare il loader:",
-          "p2": "Senza <code>key</code> il browser carica di nuovo, e il template mostra il suo stato di caricamento sopra l'HTML del server. Un errore viaggia come il suo messaggio, riletto come un <code>Error</code>. Solo un componente che idrata l'HTML del server parte dai suoi valori: uno creato nel browser, come da una navigazione, carica i suoi. Due risorse della pagina che danno una key con valori diversi, o un valore che il transfer state non sa trasportare, lasciano fuori la key con un warning, e ogni risorsa che la dà carica di nuovo. Una risorsa senza <code>owner</code>, o di una direttiva, non carica sul server: dai al componente i suoi dati. Scritta la pagina, le richieste ancora in corso vengono annullate."
+          "p2": "Senza <code>key</code> il browser carica di nuovo, e il template mostra il suo stato di caricamento sopra l'HTML del server. Un errore viaggia come il suo messaggio, riletto come un <code>Error</code>. Solo un componente che idrata l'HTML del server parte dai suoi valori: uno creato nel browser, come da una navigazione, carica i suoi. Due risorse della pagina che danno una key con valori diversi, o un valore che il transfer state non sa trasportare, lasciano fuori la key con un warning, e ogni risorsa che la dà carica di nuovo. Una risorsa con <code>owner: null</code>, o di una direttiva, non carica sul server: dai al componente i suoi dati. Scritta la pagina, le richieste ancora in corso vengono annullate."
         },
         "inTheTests": {
           "title": "Nei test",
@@ -2673,8 +2673,8 @@
             "body": "Solo i segnali letti da <code>params</code> fanno girare di nuovo il loader: il loader gira senza tracciamento, prima e dopo i suoi <code>await</code>. Leggi in <code>params</code> tutto ciò da cui dipende la richiesta, e restituisci un nuovo oggetto solo quando la richiesta cambia, oppure un <code>equals</code> che riconosca i params già caricati. La stessa regola dei segnali letti dopo un <code>await</code> vale per le <a href=\"/it/directives/structural\">direttive strutturali</a> asincrone."
           },
           "callout3": {
-            "heading": "Senza owner",
-            "body": "Una risorsa creata senza <code>owner</code> (in un servizio, in un modulo) carica subito e vive finché non si chiama <code>[Symbol.dispose]()</code>, come un <code>effect()</code>: in un componente, una risorsa che dimentica il suo owner continua a caricare dopo che il componente non c'è più."
+            "heading": "Una risorsa dell'applicazione",
+            "body": "<code>owner: null</code>, scritto di proposito, è per una risorsa che vive quanto l'applicazione, come quella esportata da un modulo: carica subito e vive finché non si chiama <code>[Symbol.dispose]()</code>, come un <code>effect()</code>. Mai in un componente o in una direttiva, a cui sopravvivrebbe: lì è <code>owner: this</code>."
           }
         },
         "summary": {
@@ -3967,7 +3967,7 @@
         "lead": "Ciò che resta intorno ai signal: una callback con il vecchio e il nuovo valore, un valore che aspetta che i cambiamenti si calmino, e signal creati da ciò che signal non è: eventi, observable, stream, store di altre librerie.",
         "watching": {
           "title": "Osservare un valore",
-          "p1": "<a href=\"/it/reference/api/reactivity/watch\"><code>watch</code></a> chiama una funzione con il nuovo e il precedente valore ogni volta che la sua sorgente cambia. Solo la sorgente è tracciata: ciò che la callback legge non lo è, mentre un effetto ne dipenderebbe. In un componente o in una direttiva passale <code>owner: this</code>, così si ferma con lui.",
+          "p1": "<a href=\"/it/reference/api/reactivity/watch\"><code>watch</code></a> chiama una funzione con il nuovo e il precedente valore ogni volta che la sua sorgente cambia. Solo la sorgente è tracciata: ciò che la callback legge non lo è, mentre un effetto ne dipenderebbe. Chiede il suo <code>owner</code>: <code>this</code> in un componente o in una direttiva, così si ferma con lui, <code>null</code> in un modulo, dove vive quanto l’applicazione o finché non chiami ciò che <code>watch</code> restituisce.",
           "example1": "Un prezzo e il suo valore precedente",
           "p2": "La callback viene chiamata dal primo cambiamento in poi, oppure anche con il primo valore con <code>immediate: true</code>. Un array osserva più sorgenti insieme. Ciò che riceve <code>onCleanup</code> viene eseguito prima della chiamata successiva e quando l’osservazione si ferma:"
         },
@@ -4045,7 +4045,7 @@
         },
         "elements": {
           "title": "In un custom element tuo",
-          "p1": "Niente ferma un effetto o una risorsa creati fuori da un componente: conserva ciò che <code>effect()</code> restituisce e chiamalo, ed elimina una risorsa con <code>[Symbol.dispose]()</code>.",
+          "p1": "Niente ferma un effetto o una risorsa creati fuori da un componente: conserva ciò che <code>effect()</code> restituisce e chiamalo, ed elimina una risorsa con <code>[Symbol.dispose]()</code>. Una risorsa e un <code>watch</code> chiedono il loro <code>owner</code>: <code>null</code> dice che fermarli tocca a te.",
           "p2": "Anche una classe con un metodo <code>effect(fn, options)</code>, che restituisce ciò che ferma l’effetto, può possedere delle risorse: passala come <code>owner</code>, e la risorsa gira come uno dei suoi effetti."
         },
         "packages": {
@@ -5029,8 +5029,8 @@
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {
-            "heading": "Una resource senza owner",
-            "body": "<p>Sul server si attende solo una resource con un <code>owner</code>: una creata senza resta <code>'idle'</code>, e il blocco non renderizza niente, o il suo contenuto con il <code>defaultValue</code> della resource, finché il browser non la carica.</p>"
+            "heading": "Una resource dell'applicazione",
+            "body": "<p>Sul server si attende solo una resource di un componente: una con <code>owner: null</code> resta <code>'idle'</code>, e il blocco non renderizza niente, o il suo contenuto con il <code>defaultValue</code> della resource, finché il browser non la carica.</p>"
           },
           "callout2": {
             "heading": "Un contenuto che cambia le sue resource",

@@ -44,7 +44,7 @@ describe('@xaendar/core/testing', () => {
   });
 
   it('lets whenStable wait for the resources loading once imported', async () => {
-    const user = resource(() => 1, () => new Promise<string>(resolve => setTimeout(() => resolve('Ada'), 5)));
+    const user = resource(() => 1, () => new Promise<string>(resolve => setTimeout(() => resolve('Ada'), 5)), { owner: null });
 
     await whenStable();
 

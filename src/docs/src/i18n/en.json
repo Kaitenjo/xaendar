@@ -2635,7 +2635,7 @@
           "title": "Loading, error, data",
           "example1": "Loading a user",
           "p1": "<code>params</code> reads <code>selected</code>: <code>undefined</code> loads nothing (<code>'idle'</code>), any other id calls the loader with it and an <code>AbortSignal</code>. An <code>@switch</code> over <code>user.status()</code> picks what to show. The <a href=\"/en/templates/await\"><code>@await</code></a> block makes the same choice, its content reading the value without <code>undefined</code>. The loader runs untracked: only <code>params</code> decides when it runs again. <code>reload()</code> loads the same user again, the value kept meanwhile (<code>'reloading'</code>).",
-          "p2": "<code>owner: this</code> ties the resource to the component: it loads once the component is connected, its inputs set, and the request in progress is aborted when the component is destroyed, so that no answer arrives for a component that is gone. Removed with the DOM APIs, the component is only suspended: the request goes on, and the params changed meanwhile load at its return."
+          "p2": "<code>owner: this</code> ties the resource to the component: it loads once the component is connected, its inputs set, and the request in progress is aborted when the component is destroyed, so that no answer arrives for a component that is gone. It is required: a resource with no owner would go on loading after the component, and keep it in memory. Removed with the DOM APIs, the component is only suspended: the request goes on, and the params changed meanwhile load at its return."
         },
         "requestsThatOvertakeEach": {
           "title": "Requests that overtake each other",
@@ -2660,7 +2660,7 @@
         "onTheServer": {
           "title": "On the server",
           "p1": "The server renders a component once its resources answered: it starts them when the component is connected, before <code>onInit</code>, and writes the component, its shadow root included, once their first loads settled, the components beside it rendering meanwhile. A resource whose params read another one of the component (<code>() =&gt; this.user()?.id</code>) starts once the other one has loaded, and is waited for too, and so is one whose params <code>onInit</code> gives. A <code>key</code> names the data the params load: the server writes the value of the resource under it into the page, and the browser starts from it when the component hydrates, without calling the loader:",
-          "p2": "Without <code>key</code> the browser loads again, the template showing its loading state over the HTML of the server. An error goes as its message, read back as an <code>Error</code>. Only a component hydrating the HTML of the server starts from its values: one created in the browser, as by a navigation, loads its own. Two resources of the page giving a key with other values, or a value the transfer state cannot carry, leave the key out with a warning, and every resource giving it loads again. A resource without <code>owner</code>, or owned by a directive, does not load on the server: give the component its data. Once the page is written, the requests still running are aborted."
+          "p2": "Without <code>key</code> the browser loads again, the template showing its loading state over the HTML of the server. An error goes as its message, read back as an <code>Error</code>. Only a component hydrating the HTML of the server starts from its values: one created in the browser, as by a navigation, loads its own. Two resources of the page giving a key with other values, or a value the transfer state cannot carry, leave the key out with a warning, and every resource giving it loads again. A resource with <code>owner: null</code>, or owned by a directive, does not load on the server: give the component its data. Once the page is written, the requests still running are aborted."
         },
         "inTheTests": {
           "title": "In the tests",
@@ -2673,8 +2673,8 @@
             "body": "Only the signals <code>params</code> reads make the loader run again: the loader runs untracked, before and after its <code>await</code>s. Read in <code>params</code> everything the request depends on, and give a new object only when the request changes, or an <code>equals</code> telling the params loaded already. The same rule of the signals read after an <code>await</code> applies to asynchronous <a href=\"/en/directives/structural\">structural directives</a>."
           },
           "callout3": {
-            "heading": "Without an owner",
-            "body": "A resource created without <code>owner</code> (in a service, a module) loads at once and lives until <code>[Symbol.dispose]()</code> is called, as an <code>effect()</code> does: in a component, a resource forgetting its owner keeps loading after the component is gone."
+            "heading": "A resource of the application",
+            "body": "<code>owner: null</code>, written on purpose, is for a resource that lives as long as the application, as one a module exports: it loads at once and lives until <code>[Symbol.dispose]()</code> is called, as an <code>effect()</code> does. Never in a component or a directive, which it would outlive: there it is <code>owner: this</code>."
           }
         },
         "summary": {
@@ -3967,7 +3967,7 @@
         "lead": "What is left around signals: a callback with the old and the new value, a value that waits for the changes to calm down, and signals made from what is not one: events, observables, streams, the stores of other libraries.",
         "watching": {
           "title": "Watching a value",
-          "p1": "<a href=\"/en/reference/api/reactivity/watch\"><code>watch</code></a> calls a function with the new and the previous value whenever its source changes. The source alone is tracked: what the callback reads is not, while an effect would depend on it. Give it <code>owner: this</code> in a component or a directive, so that it stops with it.",
+          "p1": "<a href=\"/en/reference/api/reactivity/watch\"><code>watch</code></a> calls a function with the new and the previous value whenever its source changes. The source alone is tracked: what the callback reads is not, while an effect would depend on it. It asks for its <code>owner</code>: <code>this</code> in a component or a directive, so that it stops with it, <code>null</code> in a module, where it lives as long as the application or until what <code>watch</code> returns is called.",
           "example1": "A price and its previous value",
           "p2": "The callback runs from the first change on, or with the first value too with <code>immediate: true</code>. An array watches several sources together. What <code>onCleanup</code> receives runs before the next call and once the watch stops:"
         },
@@ -4045,7 +4045,7 @@
         },
         "elements": {
           "title": "In a custom element of yours",
-          "p1": "Nothing stops an effect or a resource created outside a component: keep what <code>effect()</code> returns and call it, and dispose of a resource with <code>[Symbol.dispose]()</code>.",
+          "p1": "Nothing stops an effect or a resource created outside a component: keep what <code>effect()</code> returns and call it, and dispose of a resource with <code>[Symbol.dispose]()</code>. A resource and a <code>watch</code> ask for their <code>owner</code>: <code>null</code> says that stopping them is up to you.",
           "p2": "A class with an <code>effect(fn, options)</code> method, returning what stops the effect, can own the resources too: give it as <code>owner</code>, and a resource runs as one of its effects."
         },
         "packages": {
@@ -5029,8 +5029,8 @@
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {
-            "heading": "A resource without owner",
-            "body": "<p>On the server only a resource with an <code>owner</code> is waited for: one created without it stays <code>'idle'</code>, and the block renders nothing, or its content with the <code>defaultValue</code> of the resource, until the browser loads it.</p>"
+            "heading": "A resource of the application",
+            "body": "<p>On the server only a resource of a component is waited for: one with <code>owner: null</code> stays <code>'idle'</code>, and the block renders nothing, or its content with the <code>defaultValue</code> of the resource, until the browser loads it.</p>"
           },
           "callout2": {
             "heading": "A content changing its resources",

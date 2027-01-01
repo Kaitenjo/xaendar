@@ -131,7 +131,7 @@ describe('_runOnServer', () => {
         this.effect(fn);
         effect(fn);
         resource(() => 1, fn, { owner: this });
-        resource(() => 1, fn);
+        resource(() => 1, fn, { owner: null });
       }
     }
     customElements.define('runtime-late', LateElement);
