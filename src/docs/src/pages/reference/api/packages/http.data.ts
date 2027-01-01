@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, ENTRY_SERVER, RETRY, SEARCH, USER_CARD } from './http.snippets';
+import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, ENTRY_SERVER, PROBLEM, RETRY, SEARCH, USER_CARD } from './http.snippets';
 
 /**
  * The symbols of `@xaendar/http`.
@@ -54,14 +54,16 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
   readonly status: number;
   readonly statusText: string;
   readonly url: string;
-  readonly response: Response;
-  constructor(response: Response);
+  readonly headers: Headers;
+  readonly body: unknown;
+  constructor(response: Response, body: unknown);
 }`,
       members: [
         { name: 'status', group: 'properties', signature: 'readonly status: number' },
         { name: 'statusText', group: 'properties', signature: 'readonly statusText: string' },
         { name: 'url', group: 'properties', signature: 'readonly url: string' },
-        { name: 'response', group: 'properties', signature: 'readonly response: Response' }
+        { name: 'headers', group: 'properties', signature: 'readonly headers: Headers' },
+        { name: 'body', group: 'properties', signature: 'readonly body: unknown', snippets: [PROBLEM] }
       ],
       guides: ['patterns/async-data']
     },

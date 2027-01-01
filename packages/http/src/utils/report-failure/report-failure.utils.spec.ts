@@ -12,7 +12,7 @@ const PAGE: ServerPage = { base: '/', signal: undefined, request: new Request('h
  * The error of an answer with a status.
  */
 function answered(status: number, address = ''): HttpError {
-  return new HttpError(Object.defineProperties(new Response(null, { status, statusText: 'Failed', headers: { 'Set-Cookie': 'session=1' } }), { url: { value: address } }));
+  return new HttpError(Object.defineProperties(new Response(null, { status, statusText: 'Failed', headers: { 'Set-Cookie': 'session=1' } }), { url: { value: address } }), { email: 'ada@example.com' });
 }
 
 beforeEach(() => {

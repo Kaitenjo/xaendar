@@ -44,12 +44,13 @@
   },
   "HttpError": {
     "summary": "What a request answered with a status out of 200-299 throws.",
-    "description": "<p>The error of a <code>request()</code>, of <code>HttpClient.json()</code> and of <code>HttpClient.text()</code>, its message <code>HTTP 404 Not Found for /api/users/7</code>: the path alone, since a page rendered on the server shows its message to everyone, and the address <a href=\"/en/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a> gives is of your network. <code>error instanceof HttpError</code> tells it from a network error, and its <code>response</code> holds the body the server answered with, not read.</p>",
+    "description": "<p>The error of a <code>request()</code>, of <code>HttpClient.json()</code> and of <code>HttpClient.text()</code>, its message <code>HTTP 404 Not Found for /api/users/7</code>: the path alone, since a page rendered on the server shows its message to everyone, and the address <a href=\"/en/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a> gives is of your network. <code>error instanceof HttpError</code> tells it from a network error. Its <code>body</code> is what the API answered, read already: the message to show.</p>",
     "members": {
       "status": "<p>The status of the response.</p>",
       "statusText": "<p>The text of the status, empty in HTTP/2.</p>",
       "url": "<p>The whole URL of the response, redirections followed: for a log, not for the page, as on the server it holds the address the API is reached by.</p>",
-      "response": "<p>The response, whose body tells more: <code>await error.response.json()</code>.</p>"
+      "headers": "<p>The headers of the response, such as <code>Retry-After</code> or the id of the request.</p>",
+      "body": "<p>What the server answered, read already: the value of a JSON body, whatever its <code>Content-Type</code>, the text of any other, <code>undefined</code> for an empty one or one that did not come whole. Its type is <code>unknown</code>, as nothing checks it: read its fields with <code>?.</code>, since a proxy in front of the API may answer in its place, with a page of HTML or with nothing.</p>"
     }
   },
   "pathSegment": {

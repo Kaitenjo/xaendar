@@ -6,7 +6,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { HTTP_INTERCEPTORS, KEEP_VALUE, KEEP_VALUE_TEMPLATE, LOAD_ON_INPUT, RELOAD_AND_SET, RESOURCE_SPEC, SERVER_RESOURCE } from './async-data.snippets.ts'
+@import { API_MESSAGE, API_MESSAGE_TEMPLATE, HTTP_INTERCEPTORS, KEEP_VALUE, KEEP_VALUE_TEMPLATE, LOAD_ON_INPUT, RELOAD_AND_SET, RESOURCE_SPEC, SERVER_RESOURCE } from './async-data.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.asyncData.eyebrow') }
@@ -49,6 +49,9 @@
   <ex-http-user />
 </docs-example>
 <p @@htmlTranslation(key="pages.patterns.asyncData.request.p1") />
+<p @@htmlTranslation(key="pages.patterns.asyncData.request.p4") />
+<docs-code snippet="{API_MESSAGE}" />
+<docs-code snippet="{API_MESSAGE_TEMPLATE}" />
 <p @@htmlTranslation(key="pages.patterns.asyncData.request.p2") />
 <docs-code snippet="{HTTP_INTERCEPTORS}" />
 <p @@htmlTranslation(key="pages.patterns.asyncData.request.p3") />

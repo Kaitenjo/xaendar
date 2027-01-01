@@ -141,7 +141,7 @@ describe('HttpClient in the browser', () => {
     expect(await client.json('empty')).toBeUndefined();
     expect(await client.text('item')).toBe('{"id":1}');
     await expect(client.json('missing')).rejects.toBeInstanceOf(HttpError);
-    await expect(client.text('missing')).rejects.toMatchObject({ status: 404 });
+    await expect(client.text('missing')).rejects.toMatchObject({ status: 404, body: 'no' });
   });
 
   it('rejects the promise for a request that cannot be sent, as for any other failure', async () => {

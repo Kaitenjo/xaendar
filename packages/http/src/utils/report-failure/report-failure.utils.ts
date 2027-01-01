@@ -11,7 +11,7 @@ import type { PreparedRequest } from '../prepare-request/prepare-request.utils';
  * their account), which would be written at each visit; nor for a request aborted, its visitor having left or the page being
  * over, which is no failure. One still waiting when the time of the page ends (`AbortSignal.timeout`) is written: it is why
  * the page failed, whose error names no request. Of an `HttpError` it names the whole address, which its message leaves out
- * of the page, but not the answer, whose headers may hold a session.
+ * of the page, but not the answer, whose headers may hold a session and whose body the data of the visitor.
  *
  * @param page - The page.
  * @param request - The request.
@@ -29,5 +29,5 @@ export function reportFailure(page: ServerPage, request: PreparedRequest, error:
   // A URL made of what the visitor wrote holds no line of its own
   const url = request.url.replace(/[\p{Cc}\u2028\u2029]/gu, encodeURIComponent);
   // Not as the format, whose `%c`, in a URL written with `%c3%a8`, would take the error away
-  console.error('%s', `@xaendar/http: ${request.method} ${url} failed while the server rendered ${path}:`, failed ? describeStatus(error.response, error.url) : error);
+  console.error('%s', `@xaendar/http: ${request.method} ${url} failed while the server rendered ${path}:`, failed ? describeStatus(error, error.url) : error);
 }

@@ -9,7 +9,7 @@ import type { ServerPage } from '../../types/server-page.type';
 import { HYDRATION, SERVER } from '../build-flags/build-flags.utils';
 import { reportFailure } from '../report-failure/report-failure.utils';
 import { prepareRequest, sameRequest, type PreparedRequest } from '../prepare-request/prepare-request.utils';
-import { readJson } from '../response/response.utils';
+import { readError, readJson } from '../response/response.utils';
 import { scopeOf } from '../scope/scope.utils';
 import { send } from '../send/send.utils';
 import { pageOf } from '../server-page/server-page.utils';
@@ -96,7 +96,7 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
       }
 
       if (!response.ok) {
-        throw new HttpError(response);
+        throw await readError(response);
       }
 
       if (parse) {

@@ -37,6 +37,24 @@ export class UserCardComponent extends CustomElement {
 };
 
 /**
+ * The snippet `order.xd.component.ts`, shown by the API reference of http.
+ */
+export const PROBLEM: SourceFile = {
+  name: 'order.xd.component.ts',
+  lang: 'ts',
+  code: `/**
+ * Says what the request failed with, as the API says it.
+ *
+ * @param error - The error of the request.
+ * @returns The message of the API, else one for the reader.
+ */
+public messageOf(error: unknown): string {
+  const problem = error instanceof HttpError ? error.body as { readonly title?: string } | undefined : undefined;
+  return problem?.title ?? 'The order could not be loaded';
+}`
+};
+
+/**
  * The snippet `search.xd.component.ts`, shown by the API reference of http.
  */
 export const SEARCH: SourceFile = {

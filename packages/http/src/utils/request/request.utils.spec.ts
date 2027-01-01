@@ -183,7 +183,7 @@ describe('request', () => {
   });
 
   it('gives an HttpError for a status out of 200-299, and reads the response with parse', async () => {
-    answer = request => request.url.endsWith('/missing') ? new Response('no', { status: 404 }) : new Response('plain text');
+    answer = request => request.url.endsWith('/missing') ? Response.json({ title: 'No such note' }, { status: 404 }) : new Response('plain text');
     const document = documentOf();
     const missing = request(() => 'missing', { owner: ownerOf(document) });
     const text = request(() => 'notes', { owner: ownerOf(document), parse: response => response.text() });
@@ -197,9 +197,9 @@ describe('request', () => {
     expect(request(() => undefined, {})()).toBeUndefined();
     await settle();
     expect(missing.error()).toBeInstanceOf(HttpError);
-    expect(missing.error()).toMatchObject({ status: 404 });
+    expect(missing.error()).toMatchObject({ status: 404, body: { title: 'No such note' } });
     expect(text()).toBe('plain text');
-    expect(parsedMissing.status()).toBe('error');
+    expect(parsedMissing.error()).toMatchObject({ status: 404, body: { title: 'No such note' } });
   });
 
   it('gives the default value for an empty body, undefined without one, and keeps a null of the API', async () => {

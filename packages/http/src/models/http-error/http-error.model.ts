@@ -2,7 +2,7 @@ import { describeStatus } from '../../utils/describe-status/describe-status.util
 
 /**
  * What a request answered with a status out of 200-299 throws (the error of a `request()`, of `HttpClient.json`):
- * its status, and the response, whose body tells more. Its message names the path of the URL alone.
+ * its status, its headers and its body, read already. Its message names the path of the URL alone.
  *
  * N.B. Deliberate: a template shows the message to whoever reads the page, which the server sends with the address it
  * reaches the API by (`withServerOrigin`), a host of its network, and a query may hold what is of the visitor. `url` holds
@@ -10,7 +10,10 @@ import { describeStatus } from '../../utils/describe-status/describe-status.util
  *
  * @example
  * ```ts
- * if (user.error() instanceof HttpError && user.error().status === 404) { … }
+ * const error = order.error();
+ * if (error instanceof HttpError && error.status === 422) {
+ *   return (error.body as Problem | undefined)?.title;
+ * }
  * ```
  */
 export class HttpError extends Error {
@@ -27,21 +30,29 @@ export class HttpError extends Error {
    */
   public readonly url: string;
   /**
-   * The response, its body not read.
+   * The headers of the response: `Retry-After`, the id of the request.
    */
-  public readonly response: Response;
+  public readonly headers: Headers;
+  /**
+   * What the server answered, read already: the value of a JSON body, whatever its `Content-Type`, the text of any
+   * other, `undefined` for an empty one or one that did not come whole. Nothing checks it: a server in front of the API
+   * may answer in its place, with a page or with nothing, so read its fields with `?.`.
+   */
+  public readonly body: unknown;
 
   /**
    * Creates the error of a response.
    *
    * @param response - The response.
+   * @param body - Its body, read: `undefined` without one.
    */
-  constructor(response: Response) {
+  constructor(response: Response, body: unknown) {
     super(describeStatus(response, response.url && new URL(response.url).pathname));
     this.name = 'HttpError';
     this.status = response.status;
     this.statusText = response.statusText;
     this.url = response.url;
-    this.response = response;
+    this.headers = response.headers;
+    this.body = body;
   }
 }

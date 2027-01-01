@@ -193,3 +193,41 @@ const auth: HttpInterceptor = (request, next, { inject }) => {
 await provideRoot([...provideHttp(withInterceptors([auth]))]);
 await import('./app/app.component');`
 };
+
+/**
+ * The snippet `order.xd.component.ts`, shown by the page patterns/async-data.
+ */
+export const API_MESSAGE: SourceFile = {
+  name: 'order.xd.component.ts',
+  lang: 'ts',
+  code: `/**
+ * The order shown.
+ */
+public readonly order = request<Order>(() => \`/api/orders/\${pathSegment(this.orderId())}\`, { owner: this });
+
+/**
+ * Says why the order is not there, as the API says it: { "title": "This order was cancelled" }.
+ *
+ * @param error - The error of the request.
+ * @returns The message of the API, else one for the reader.
+ */
+public messageOf(error: unknown): string {
+  const problem = error instanceof HttpError ? error.body as { readonly title?: string } | undefined : undefined;
+  return problem?.title ?? 'The order could not be loaded';
+}`
+};
+
+/**
+ * The snippet `order.xd.component.html`, shown by the page patterns/async-data.
+ */
+export const API_MESSAGE_TEMPLATE: SourceFile = {
+  name: 'order.xd.component.html',
+  lang: 'html',
+  code: `@await (order) {
+  <h2>{ order().name }</h2>
+} @loading {
+  <p>Loading…</p>
+} @error (error) {
+  <p role="alert">{ messageOf(error) }</p>
+}`
+};

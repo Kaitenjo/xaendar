@@ -239,7 +239,7 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 ### `HttpError: HTTP 404 Not Found for /api/users/7`
 
 - **Cause:** The response of a request of `request()`, `HttpClient.json` or `HttpClient.text` has a status out of 200-299 (an `HttpError` in `error()` of the resource, a rejection of the client).
-- **Fix:** Show it with `@error (error)` (`error instanceof HttpError && error.status === 404`), read the API's payload with `await error.response.json()`, or call `HttpClient.fetch`, which gives the response whatever its status.
+- **Fix:** Show it with `@error (error)` (`error instanceof HttpError && error.status === 404`), show the API's message from `error.body`, its JSON or text read already (`(error.body as Problem | undefined)?.title`), or call `HttpClient.fetch`, which gives the response whatever its status.
 
 ### `Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one`
 

@@ -81,15 +81,16 @@ One per document, created by the root the first time it is injected, without any
 ### HttpError (class)
 
 ```ts
-class HttpError extends Error { readonly status: number; readonly statusText: string; readonly url: string; readonly response: Response }
+class HttpError extends Error { readonly status: number; readonly statusText: string; readonly url: string; readonly headers: Headers; readonly body: unknown }
 ```
 
 ```ts
 const error = this.user.error();
 if (error instanceof HttpError && error.status === 404) { … }
+const title = error instanceof HttpError ? (error.body as { title?: string } | undefined)?.title : undefined;
 ```
 
-What a status out of 200-299 throws (`request()`, `json`, `text`), message `HTTP 404 Not Found for /api/users/7`: the path alone, fit for a page the server sends to everyone. `url` is the whole address (on the server the internal one of `withServerOrigin()`): for a log, never in a template. Its `response` body is not read: `await error.response.json()` gives the API's error payload. Angular's `HttpErrorResponse`.
+What a status out of 200-299 throws (`request()`, `json`, `text`), message `HTTP 404 Not Found for /api/users/7`: the path alone, fit for a page the server sends to everyone. `url` is the whole address (on the server the internal one of `withServerOrigin()`): for a log, never in a template. Its `body` is the API's error payload, read already (nothing to await): the value of a JSON body whatever its `Content-Type`, the text of any other, `undefined` for an empty one or one cut by the network. It is `unknown`: read its fields with `?.`, as a proxy may answer HTML or nothing in place of the API. `new HttpError(response, body)` takes both. Angular's `HttpErrorResponse` (`error` there is `body` here).
 
 ### pathSegment (function)
 
