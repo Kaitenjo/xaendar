@@ -4,6 +4,7 @@ import type { HttpContext, HttpInject } from '../../types/http-interceptor.type'
 import type { HttpScope } from '../../types/http-scope.type';
 import { SERVER } from '../build-flags/build-flags.utils';
 import { isCredentialed } from '../credentials/credentials.utils';
+import { pageOf } from '../server-page/server-page.utils';
 
 /**
  * Creates what the requests of a document are sent with, its root read: the options of `provideHttp` and their
@@ -21,6 +22,7 @@ export function rootScope(document: Document): HttpScope {
     document,
     options,
     over: controller?.signal,
+    shared: options.share?.(SERVER && pageOf(document) !== undefined),
     intercept(last, held, page) {
       let next = last;
       for (let i = interceptors.length - 1; i >= 0; i--) {

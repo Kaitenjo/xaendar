@@ -11,7 +11,7 @@ import { readRootWith } from '../scope/scope.utils';
  * of each in their order, the origin of the last one giving one. Without it the client still works, with no
  * interceptor and the origin of `ssr.origin`.
  *
- * @param features - `withInterceptors`, `withServerOrigin`, `withForwardedCookies`.
+ * @param features - `withInterceptors`, `withServerOrigin`, `withForwardedCookies`, `withSharedRequests`.
  * @returns The providers.
  * @example
  * await provideRoot([...provideHttp(withInterceptors([auth]), withServerOrigin('http://localhost:3000')), ...providers]);
@@ -21,11 +21,13 @@ export function provideHttp(...features: readonly HttpFeature[]): readonly [Valu
   let interceptors: readonly HttpInterceptor[] = [];
   let origin: string | undefined;
   let cookieOrigins: readonly string[] = [];
+  let share: HttpOptions['share'];
   for (const feature of features) {
     interceptors = feature.interceptors ? interceptors.concat(feature.interceptors) : interceptors;
     origin = feature.origin ?? origin;
     cookieOrigins = feature.cookieOrigins ? cookieOrigins.concat(feature.cookieOrigins) : cookieOrigins;
+    share = feature.share ?? share;
   }
 
-  return [{ token: HTTP_OPTIONS, value: { interceptors, origin, cookieOrigins } }];
+  return [{ token: HTTP_OPTIONS, value: { interceptors, origin, cookieOrigins, share } }];
 }

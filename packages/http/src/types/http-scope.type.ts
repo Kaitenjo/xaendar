@@ -1,5 +1,6 @@
 import type { HttpNext } from './http-interceptor.type';
 import type { HttpOptions } from './http-options.type';
+import type { SendShared } from './send-shared.type';
 
 /**
  * What the server knows of the requests of a page as its interceptors receive them.
@@ -38,6 +39,10 @@ export type HttpScope = {
    * the abort of the request goes through. `page` is `undefined` out of the server.
    */
   readonly intercept?: (last: HttpNext, held: unknown[], page: InterceptedPage | undefined) => HttpNext;
+  /**
+   * Calls `fetch`, or gives the answer of an equal request of the document, `undefined` without `withSharedRequests`.
+   */
+  readonly shared?: SendShared | undefined;
   /**
    * Aborts the requests still running once the page is over, on the server only: called by the root of its document.
    */

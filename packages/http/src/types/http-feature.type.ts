@@ -1,7 +1,8 @@
 import type { HttpInterceptor } from './http-interceptor.type';
+import type { SendShared } from './send-shared.type';
 
 /**
- * What a feature of `provideHttp` gives: `withInterceptors`, `withServerOrigin`, `withForwardedCookies`.
+ * What a feature of `provideHttp` gives: `withInterceptors`, `withServerOrigin`, `withForwardedCookies`, `withSharedRequests`.
  */
 export type HttpFeature = {
   /**
@@ -17,4 +18,9 @@ export type HttpFeature = {
    * the one it resolves relative URLs against.
    */
   readonly cookieOrigins?: readonly string[];
+  /**
+   * Creates what sends the equal requests of a document once, in place of `fetch`; `keep` tells whether the answers serve
+   * the whole page, on the server.
+   */
+  readonly share?: (keep: boolean) => SendShared;
 };

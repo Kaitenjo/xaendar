@@ -108,7 +108,7 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
 
         const value = await readJson(response);
         return (value === undefined ? defaultValue : value) as Value;
-      }, { json: !parse, fresh: reloading });
+      }, { json: !parse, fresh: reloading, whole: true, reads: true });
     } catch (error) {
       if (SERVER) {
         TRANSFERABLE.set(params, () => false);

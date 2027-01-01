@@ -186,9 +186,17 @@ withForwardedCookies(origins: readonly string[]): HttpFeature
 
 Other origins the server forwards the `Cookie` header of the page's request to, besides the one it resolves relative URLs against: an API of the same site on another host whose cookies the browser sends. Only to a request with `credentials: 'include'` (`request(() => ({ url: 'https://api.example.com/me', credentials: 'include' }))`), as the browser: without it the server would render for the user what the browser then loads as a guest. Never a third party: it would receive the user's session. Throws a `TypeError` like `withServerOrigin`.
 
+### withSharedRequests (function)
+
+```ts
+withSharedRequests(): HttpFeature
+```
+
+`provideHttp(withInterceptors([auth]), withSharedRequests())`, in both entries: the equal `GET`s of a document (same URL, `credentials`, `cache` and headers reaching `fetch`, after the interceptors) asked for while the first is on its way are sent once, each caller receiving an object of its own; the rows of a list each loading the same data with `request()`. In the browser the answer is forgotten as it comes; on the server it serves the whole page, unless it failed or sets a cookie. A caller leaves without stopping the others, the last one aborts; each keeps its `timeout`. Shared: `request()`, `json()`, `text()`. Never: `HttpClient.fetch()`, `cache: 'no-store'` (to give to a `parse` reading `response.body` as it comes: a shared answer comes whole), another method (a `POST` query included). Any method but `GET`/`HEAD` of the `HttpClient` forgets the answers, as it starts and ends; `request()` only reads. Not a cache in time: that is the interceptor above.
+
 ### HttpFeature (type)
 
-`{ interceptors?, origin?, cookieOrigins? }`: what the `with*` functions give to `provideHttp`.
+`{ interceptors?, origin?, cookieOrigins?, share? }`: what the `with*` functions give to `provideHttp`.
 
 ## Server
 

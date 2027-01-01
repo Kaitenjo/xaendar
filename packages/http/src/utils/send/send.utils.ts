@@ -1,5 +1,6 @@
 import type { HttpNext } from '../../types/http-interceptor.type';
 import type { HttpScope, InterceptedPage } from '../../types/http-scope.type';
+import type { SharedReading } from '../../types/send-shared.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { DEV, SERVER, SITE_ORIGIN } from '../build-flags/build-flags.utils';
 import { credentialsOf } from '../credentials/credentials.utils';
@@ -63,7 +64,7 @@ export type SendOptions = {
    * to use it.
    */
   readonly fresh?: boolean;
-};
+} & SharedReading;
 
 /**
  * Sends a prepared request through the interceptors of the document, then `fetch` (see `HttpClient`), and reads its
@@ -78,8 +79,9 @@ export type SendOptions = {
  * @returns A promise of what is read.
  * @throws When the server cannot resolve a relative URL, and when the `timeout` of the request ends first.
  */
-export async function send<Value>(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined, read: ReadAnswer<Value>, { json, fresh }: SendOptions = {}): Promise<Value> {
-  const { document, intercept } = http;
+export async function send<Value>(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined, read: ReadAnswer<Value>, options: SendOptions = {}): Promise<Value> {
+  const { document, intercept, shared } = http;
+  const { json, fresh } = options;
   const page = SERVER ? pageOf(document) : undefined;
   const { origin: serverOrigin, cookieOrigins } = http.options;
   let url: URL;
@@ -150,7 +152,8 @@ export async function send<Value>(http: HttpScope, request: PreparedRequest, sig
       HELD.set(following, held);
     }
 
-    const response = await fetch(reaching, { signal: following, referrer: reaching.referrer, referrerPolicy: reaching.referrerPolicy, keepalive: request.keepalive, priority: request.priority });
+    const init = { signal: following, referrer: reaching.referrer, referrerPolicy: reaching.referrerPolicy, keepalive: request.keepalive, priority: request.priority };
+    const response = await (shared ? shared(reaching, init, options) : fetch(reaching, init));
     HELD.set(response, held);
     return response;
   };

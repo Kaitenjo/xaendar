@@ -62,9 +62,9 @@
   },
   "provideHttp": {
     "summary": "Dà alla root le opzioni dell'<code>HttpClient</code>: i suoi interceptor e le sue origini sul server.",
-    "description": "<p>Da espandere in <code>provideRoot</code>, con le feature in qualsiasi ordine: gli interceptor di ogni <code>withInterceptors()</code> nel loro ordine, l'origine dell'ultimo <code>withServerOrigin()</code>, le origini di ogni <code>withForwardedCookies()</code>. Senza, il client funziona lo stesso, senza interceptor e con l'origine di <code>ssr.origin</code>.</p>",
+    "description": "<p>Da espandere in <code>provideRoot</code>, con le feature in qualsiasi ordine: gli interceptor di ogni <code>withInterceptors()</code> nel loro ordine, l'origine dell'ultimo <code>withServerOrigin()</code>, le origini di ogni <code>withForwardedCookies()</code>, le richieste uguali inviate una volta sola con <code>withSharedRequests()</code>. Senza, il client funziona lo stesso, senza interceptor e con l'origine di <code>ssr.origin</code>.</p>",
     "members": {
-      "features": "<p><a href=\"/it/reference/api/http/withInterceptors\"><code>withInterceptors()</code></a>, <a href=\"/it/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a>, <a href=\"/it/reference/api/http/withForwardedCookies\"><code>withForwardedCookies()</code></a>.</p>"
+      "features": "<p><a href=\"/it/reference/api/http/withInterceptors\"><code>withInterceptors()</code></a>, <a href=\"/it/reference/api/http/withServerOrigin\"><code>withServerOrigin()</code></a>, <a href=\"/it/reference/api/http/withForwardedCookies\"><code>withForwardedCookies()</code></a>, <a href=\"/it/reference/api/http/withSharedRequests\"><code>withSharedRequests()</code></a>.</p>"
     },
     "usage": {
       "startup": {
@@ -92,6 +92,16 @@
     "description": "<p>Per un'API dello stesso sito su un altro host (<code>https://api.example.com</code>), a cui il browser manda i suoi cookie: il server inoltra l'header <code>Cookie</code> della richiesta della pagina anche a queste origini, oltre a quella rispetto a cui risolve gli URL relativi, solo per una richiesta con <code>credentials: 'include'</code>, come il browser manda i suoi cookie a un'altra origine: senza, il server renderebbe per l'utente ciò che il browser carica poi da ospite. L'origine è quella della richiesta che esce dall'ultimo interceptor, che non vede mai il cookie: uno che manda una richiesta altrove la manda senza. Mai un'origine di qualcun altro: riceverebbe la sessione dell'utente. Come <code>withServerOrigin()</code>, va data solo in <code>entry-server.ts</code>.</p>",
     "members": {
       "origins": "<p>Origini <code>http:</code> o <code>https:</code>; qualsiasi altra cosa lancia un <code>TypeError</code>.</p>"
+    }
+  },
+  "withSharedRequests": {
+    "summary": "Invia una volta sola le <code>GET</code> uguali di un documento.",
+    "description": "<p>Una lista in cui ogni riga carica gli stessi tassi di cambio con <code>request()</code> invia una richiesta per riga. Con questa feature quelle chieste mentre la prima è in corso aspettano la sua risposta, e ciascuno riceve un oggetto proprio. Nel browser la risposta è poi dimenticata: una richiesta successiva è inviata di nuovo. Sul server serve tutta la pagina, a meno che sia fallita o imposti un cookie.</p><p>Due richieste sono uguali quando arrivano a <code>fetch</code> con gli stessi URL, <code>credentials</code>, <code>cache</code> e header, dopo gli interceptor e, sul server, con i cookie del visitatore già aggiunti. Chi non ha più bisogno della risposta smette di aspettarla senza fermare gli altri, e solo quando l'hanno fatto tutti la richiesta è annullata; il <code>timeout</code> di ciascuna resta il suo.</p><p>Sono condivise le richieste di <code>request()</code>, e quelle di <code>json()</code> e <code>text()</code> dell'<a href=\"/it/reference/api/http/HttpClient\"><code>HttpClient</code></a>. Non lo sono mai quelle del suo <code>fetch()</code>, il cui body può essere uno stream senza fine, una richiesta con <code>cache: 'no-store'</code>, e ogni metodo diverso da <code>GET</code>, compresa una <code>POST</code> che porta una query. La risposta arriva quando il suo body è completo: un <code>parse</code> che legge <code>response.body</code> per mostrare l'avanzamento dà <code>cache: 'no-store'</code>.</p><p>Una richiesta che scrive (ogni metodo diverso da <code>GET</code> e <code>HEAD</code>, inviata dall'<code>HttpClient</code>) fa dimenticare le risposte, quando parte e quando finisce: le richieste successive leggono ciò che ha cambiato. Quelle di <code>request()</code> leggono soltanto, qualunque sia il loro metodo.</p>",
+    "usage": {
+      "startup": {
+        "title": "Per tutta l'applicazione",
+        "body": "<p>In <code>bootstrap.ts</code>, e in <code>entry-server.ts</code> quando l'applicazione renderizza sul server.</p>"
+      }
     }
   },
   "HttpRequest": {
@@ -136,7 +146,7 @@
       },
       "cache": {
         "title": "Conservare le risposte",
-        "body": "<p>Un interceptor risponde senza chiamare <code>next</code>. Le risposte sono conservate in una classe della root, che il server crea per ogni pagina: in una variabile del modulo la risposta data a un visitatore arriverebbe agli altri, a meno che l'interceptor lasci fuori le richieste con <code>credentialed</code> a true e le risposte che dipendono dalla lingua (<code>Vary: Accept-Language</code>), dato che il client aggiunge quella del visitatore. Va dopo gli interceptor che aggiungono credenziali, come il token dell'utente.</p>"
+        "body": "<p>Un interceptor risponde senza chiamare <code>next</code>. Le risposte sono conservate in una classe della root, che il server crea per ogni pagina: in una variabile del modulo la risposta data a un visitatore arriverebbe agli altri, a meno che l'interceptor lasci fuori le richieste con <code>credentialed</code> a true e le risposte che dipendono dalla lingua (<code>Vary: Accept-Language</code>), dato che il client aggiunge quella del visitatore. Va dopo gli interceptor che aggiungono credenziali, come il token dell'utente.</p><p>Per inviare una volta sola le richieste uguali di più componenti, senza conservare le risposte nel tempo, dai invece <a href=\"/it/reference/api/http/withSharedRequests\"><code>withSharedRequests()</code></a>.</p>"
       }
     }
   },
@@ -158,6 +168,6 @@
   },
   "HttpFeature": {
     "summary": "Ciò che dà una feature di <code>provideHttp</code>.",
-    "description": "<p>Data da <code>withInterceptors()</code>, <code>withServerOrigin()</code> e <code>withForwardedCookies()</code>, unita da <a href=\"/it/reference/api/http/provideHttp\"><code>provideHttp()</code></a>.</p>"
+    "description": "<p>Data da <code>withInterceptors()</code>, <code>withServerOrigin()</code>, <code>withForwardedCookies()</code> e <code>withSharedRequests()</code>, unita da <a href=\"/it/reference/api/http/provideHttp\"><code>provideHttp()</code></a>.</p>"
   }
 }

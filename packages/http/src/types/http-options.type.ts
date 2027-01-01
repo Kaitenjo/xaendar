@@ -1,4 +1,5 @@
 import type { HttpInterceptor } from './http-interceptor.type';
+import type { SendShared } from './send-shared.type';
 
 /**
  * The options of the `HttpClient` of a document, merged by `provideHttp` from its features.
@@ -18,4 +19,9 @@ export type HttpOptions = {
    * the site (the origin of the relative URLs and the one the browser loads the page from).
    */
   readonly cookieOrigins: readonly string[];
+  /**
+   * Creates what sends the equal requests of a document once (see `HttpFeature`), `undefined` without
+   * `withSharedRequests`.
+   */
+  readonly share?: ((keep: boolean) => SendShared) | undefined;
 };

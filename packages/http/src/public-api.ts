@@ -6,6 +6,7 @@ export { provideHttp } from './utils/provide-http/provide-http.utils';
 export { withForwardedCookies } from './features/with-forwarded-cookies/with-forwarded-cookies.feature';
 export { withInterceptors } from './features/with-interceptors/with-interceptors.feature';
 export { withServerOrigin } from './features/with-server-origin/with-server-origin.feature';
+export { withSharedRequests } from './features/with-shared-requests/with-shared-requests.feature';
 export type { HttpFeature } from './types/http-feature.type';
 export type { HttpContext, HttpInject, HttpInterceptor, HttpNext } from './types/http-interceptor.type';
 export type { HttpBody, HttpQueryValue, HttpRequest } from './types/http-request.type';

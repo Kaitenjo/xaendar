@@ -254,7 +254,7 @@ interceptors provided through DI.
 4. ☑ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
 5. ☑ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
 6. ☑ `@xaendar/http`: `request()`, `HttpClient` (a root class, no provider needed), `provideHttp` with
-   `withInterceptors`, `withServerOrigin`, `withForwardedCookies`. N.B. Changed while implementing it: outside the
+   `withInterceptors`, `withServerOrigin`, `withForwardedCookies`, `withSharedRequests`. N.B. Changed while implementing it: outside the
    development server the server resolves relative URLs against `ssr.origin` or `withServerOrigin()` only, never the
    origin of the request, which its `Host` header names (anyone writes it: the server would call that host with the
    cookies of the user); only the development server, told by its mark on `globalThis` and not by the mode of the build,

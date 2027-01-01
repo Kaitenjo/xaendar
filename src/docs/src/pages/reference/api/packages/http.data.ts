@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, ENTRY_SERVER, PROBLEM, RETRY, SEARCH, USER_CARD } from './http.snippets';
+import { AUTH, BOOTSTRAP, CACHE, CART_SERVICE, ENTRY_SERVER, PROBLEM, RETRY, SEARCH, SHARED, USER_CARD } from './http.snippets';
 
 /**
  * The symbols of `@xaendar/http`.
@@ -116,6 +116,15 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
       guides: ['patterns/async-data', 'tools/ssr/transfer-state']
     },
     {
+      name: 'withSharedRequests',
+      kind: 'function',
+      signature: 'function withSharedRequests(): HttpFeature',
+      usage: [
+        { key: 'startup', snippets: [SHARED] }
+      ],
+      guides: ['patterns/async-data']
+    },
+    {
       name: 'HttpRequest',
       kind: 'type',
       signature: `type HttpRequest = {
@@ -217,6 +226,7 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
   readonly interceptors?: readonly HttpInterceptor[];
   readonly origin?: string;
   readonly cookieOrigins?: readonly string[];
+  readonly share?: (keep: boolean) => SendShared;
 };`,
       guides: ['patterns/async-data']
     }

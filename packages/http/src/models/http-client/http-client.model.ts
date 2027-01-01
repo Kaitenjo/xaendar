@@ -42,7 +42,7 @@ class HttpClient implements RootHttpClient {
    * @returns A promise of the value.
    */
   public json<Value = unknown>(request: string | HttpRequest, signal?: AbortSignal): Promise<Value> {
-    return this._answer(request, signal, readJson, { json: true }) as Promise<Value>;
+    return this._answer(request, signal, readJson, { json: true, whole: true }) as Promise<Value>;
   }
 
   /**
@@ -53,7 +53,7 @@ class HttpClient implements RootHttpClient {
    * @returns A promise of the text.
    */
   public text(request: string | HttpRequest, signal?: AbortSignal): Promise<string> {
-    return this._answer(request, signal, readText);
+    return this._answer(request, signal, readText, { whole: true });
   }
 
   /**

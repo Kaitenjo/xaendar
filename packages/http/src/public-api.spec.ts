@@ -81,6 +81,12 @@ console.log(request, provideHttp(withInterceptors([]), withServerOrigin('http://
     expect(found(await bundle(`${application} import { HttpClient } from '@xaendar/http'; console.log(HttpClient);`), root)).toEqual(root);
   });
 
+  it('holds the sharing of the requests only for an application asking for it', async () => {
+    const shared = ['requests.clear', 'fetchWhole'];
+    expect(found(await bundle(application), shared)).toEqual([]);
+    expect(found(await bundle(`import { provideHttp, withSharedRequests } from '@xaendar/http'; console.log(provideHttp(withSharedRequests()));`), shared)).toEqual(shared);
+  });
+
   it('holds nothing of the injector for an application telling an HttpError only', async () => {
     const code = await bundle(`import { HttpError } from '@xaendar/http'; console.log(HttpError);`);
     expect(found(code, [...CLIENT_CODE, 'DIToken', 'rootClass'])).toEqual([]);

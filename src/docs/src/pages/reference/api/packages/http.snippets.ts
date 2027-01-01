@@ -132,6 +132,16 @@ export const ENTRY_SERVER: SourceFile = {
 };
 
 /**
+ * The snippet `bootstrap.ts` sharing the requests, shown by the API reference of http.
+ */
+export const SHARED: SourceFile = {
+  name: 'bootstrap.ts',
+  lang: 'ts',
+  code: `await provideRoot([...provideHttp(withInterceptors([auth]), withSharedRequests())]);
+await import('./app/app.component');`
+};
+
+/**
  * The snippet `retry.interceptor.ts`, shown by the API reference of http.
  */
 export const RETRY: SourceFile = {
