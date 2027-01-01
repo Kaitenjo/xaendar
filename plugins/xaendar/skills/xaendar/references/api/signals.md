@@ -34,7 +34,7 @@ A computed signal that can also be set (Angular's `linkedSignal`): the value set
 effect(fn: () => void, { onBeforeRun?, onAfterRun?, onCleanup? }?): () => void
 ```
 
-Runs a function now, and again in a microtask after the signals it read change. Returns the function disposing it. On the server it creates nothing, in a component or in a module (`fn` does not run, the disposer does nothing). An effect is not run again by its own writes; two effects writing each the signal the other reads can loop forever.
+Runs a function now, and again in a microtask after the signals it read change. Returns the function disposing it. For code outside components and directives, where `this.effect()` is the one that ends with them: the rule `require-owner` of `@xaendar/eslint-plugin` reports this one there, even when it is disposed by hand. On the server it creates nothing, in a component or in a module (`fn` does not run, the disposer does nothing). An effect is not run again by its own writes; two effects writing each the signal the other reads can loop forever.
 
 The queued effects run together in one microtask, in creation order: one created in `onInit` runs before the bindings of the template and finds the page as it was. To read the page updated (scroll a chat to its end, measure), do it in a `queueMicrotask` inside the effect, the signals it depends on read outside of it.
 

@@ -17,6 +17,7 @@ export class EffectChildComponent extends CustomElement {
     // Disposed automatically when the component is removed
     this.effect(() => write(`this.effect() saw ${seconds()} s`));
     // Lives until its disposer is called, whatever happens to the component
+    // eslint-disable-next-line @xaendar/require-owner -- the mistake this example shows
     leaked.push(effect(() => write(`standalone effect() saw ${seconds()} s`)));
   }
 }

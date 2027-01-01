@@ -63,6 +63,15 @@ export default defineConfig(
     }
   },
   {
+    /*
+      The examples of the site turn off the rules of `@xaendar/eslint-plugin` where they show the mistake, for who reads
+      their code: ESLint asks only that a rule of that name exists, since this configuration does not run them
+    */
+    files: ['src/docs/src/examples/**/*.ts'],
+    plugins: { '@xaendar': { rules: { 'require-owner': { create: () => ({}) } } } },
+    linterOptions: { reportUnusedDisableDirectives: 'off' }
+  },
+  {
     // A `#private;` field in a declaration file is the brand making a class nominal, never read by design
     files: ['**/*.d.ts'],
     rules: {

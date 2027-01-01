@@ -1,8 +1,8 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { effect, signal } from '@xaendar/reactivity';
+import { signal } from '@xaendar/reactivity';
 
 /**
- * Disposing an effect twice: the disposer throws the second time, for a standalone effect and for this.effect() alike.
+ * Disposing an effect twice: the second call does nothing, and `onCleanup` runs once.
  */
 @WebComponent({
   selector: 'ex-effect-dispose',
@@ -11,43 +11,22 @@ import { effect, signal } from '@xaendar/reactivity';
 })
 export class EffectDisposeComponent extends CustomElement {
   /**
-   * The dependency of the effects.
+   * The dependency of the effect.
    */
   public readonly count = signal(0);
   /**
-   * What happened with the standalone effect.
+   * What happened.
    */
-  public readonly standaloneOutcome = signal('');
-  /**
-   * What happened with the effect bound to the component.
-   */
-  public readonly boundOutcome = signal('');
+  public readonly outcome = signal('');
 
   /**
-   * Disposes a standalone effect twice.
+   * Creates an effect and disposes it twice.
    */
-  public disposeStandaloneTwice(): void {
-    const stop = effect(() => this.count());
+  public disposeTwice(): void {
+    let cleanups = 0;
+    const stop = this.effect(() => this.count(), { onCleanup: () => cleanups++ });
     stop();
-    try {
-      stop();
-      this.standaloneOutcome.set('No error');
-    } catch (error) {
-      this.standaloneOutcome.set(`The second call threw: ${(error as Error).message}`);
-    }
-  }
-
-  /**
-   * Disposes an effect bound to the component twice.
-   */
-  public disposeBoundTwice(): void {
-    const stop = this.effect(() => this.count());
     stop();
-    try {
-      stop();
-      this.boundOutcome.set('No error');
-    } catch (error) {
-      this.boundOutcome.set(`The second call threw: ${(error as Error).message}`);
-    }
+    this.outcome.set(`No error, onCleanup ran ${cleanups} time`);
   }
 }

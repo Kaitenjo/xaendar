@@ -1,5 +1,5 @@
 import { CustomElement, HostListener, WebComponent } from '@xaendar/core';
-import { effect, signal } from '@xaendar/reactivity';
+import { signal } from '@xaendar/reactivity';
 
 /**
  * Errors thrown by an effect: on the first run they reach the caller and the effect is gone;
@@ -37,16 +37,16 @@ export class EffectErrorsComponent extends CustomElement {
   };
 
   /**
-   * Creates an effect that throws on its first run: effect() itself throws, and returns no disposer.
+   * Creates an effect that throws on its first run: this.effect() itself throws, and returns no disposer.
    */
   public failOnFirstRun(): void {
     try {
-      effect(() => {
+      this.effect(() => {
         this.value();
         throw new Error('failed on the first run');
       });
     } catch (error) {
-      this._write(`effect() threw: ${(error as Error).message}`);
+      this._write(`this.effect() threw: ${(error as Error).message}`);
     }
   }
 

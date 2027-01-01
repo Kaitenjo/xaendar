@@ -1,5 +1,6 @@
 import { AST_NODE_TYPES, type TSESTree } from '@typescript-eslint/utils';
 import { findVariable } from '@typescript-eslint/utils/ast-utils';
+import type { Type } from 'typescript';
 import type { ReactiveFunction } from '../../types/reactive-function.type';
 import type { RuleServices } from '../../types/rule-services.type';
 import { getPropertyName } from '../signal-types/signal-types.utils';
@@ -28,6 +29,11 @@ const TRACKING_FUNCTIONS: Readonly<Record<string, ReactiveFunction['kind'] | und
 const EFFECT_OWNERS: ReadonlySet<string | undefined> = new Set(['CustomElement', 'CustomDirective', 'EffectOwner']);
 
 /**
+ * What declares the `effect()` of a component or of a directive.
+ */
+const COMPONENTS: ReadonlySet<string | undefined> = new Set(['CustomElement', 'CustomDirective']);
+
+/**
  * The package a name must be imported from.
  */
 const XAENDAR_PACKAGE = /^@xaendar\//;
@@ -37,16 +43,23 @@ const XAENDAR_PACKAGE = /^@xaendar\//;
  *
  * @param node - What is called.
  * @param services - The source and the types.
- * @returns The exported name, `undefined` for a function that is not imported by name from a package of Xaendar.
+ * @returns The exported name, `undefined` for a function that is not imported from a package of Xaendar, by name or in the
+ *   namespace of the package (`reactivity.effect`).
  */
 export function getXaendarImport(node: TSESTree.Node, { sourceCode }: RuleServices): string | undefined {
-  if (node.type !== AST_NODE_TYPES.Identifier) {
+  const local = node.type === AST_NODE_TYPES.MemberExpression ? node.object : node;
+  if (local.type !== AST_NODE_TYPES.Identifier) {
     return undefined;
   }
 
-  const definition = findVariable(sourceCode.getScope(node), node)?.defs[0]?.node;
-  if (definition?.type !== AST_NODE_TYPES.ImportSpecifier || !XAENDAR_PACKAGE.test((definition.parent as TSESTree.ImportDeclaration).source.value)) {
+  const definition = findVariable(sourceCode.getScope(local), local)?.defs[0]?.node;
+  const expected = local === node ? AST_NODE_TYPES.ImportSpecifier : AST_NODE_TYPES.ImportNamespaceSpecifier;
+  if (definition?.type !== expected || !XAENDAR_PACKAGE.test((definition.parent as TSESTree.ImportDeclaration).source.value)) {
     return undefined;
+  }
+
+  if (definition.type !== AST_NODE_TYPES.ImportSpecifier) {
+    return getPropertyName(node as TSESTree.MemberExpression);
   }
 
   return definition.imported.type === AST_NODE_TYPES.Identifier ? definition.imported.name : definition.imported.value;
@@ -72,6 +85,17 @@ export function getReactiveFunctions(call: TSESTree.CallExpression, services: Ru
 }
 
 /**
+ * Tells whether a type is the one of a component or of a directive, whatever class of the project or of a package it
+ * extends. What declares its `effect()` tells it, as no name of a class would.
+ *
+ * @param type - The type of the instances.
+ * @returns `true` when it extends `CustomElement` or `CustomDirective`.
+ */
+export function isComponentType(type: Type): boolean {
+  return COMPONENTS.has(getEffectOwner(type)) || !!type.getBaseTypes()?.some(isComponentType);
+}
+
+/**
  * Tells whether a node is a function written in place.
  *
  * @param node - The node.
@@ -89,17 +113,27 @@ export function isFunction(node: TSESTree.Node | null | undefined): node is TSES
  * @returns The kind of the function, `undefined` when it is not tracked.
  */
 function getKind(callee: TSESTree.Expression, services: RuleServices): ReactiveFunction['kind'] | undefined {
-  if (callee.type !== AST_NODE_TYPES.MemberExpression) {
-    const name = getXaendarImport(callee, services);
-    return name === undefined ? undefined : TRACKING_FUNCTIONS[name];
+  const name = getXaendarImport(callee, services);
+  if (name !== undefined) {
+    return TRACKING_FUNCTIONS[name];
   }
 
-  if (getPropertyName(callee) !== 'effect') {
+  if (callee.type !== AST_NODE_TYPES.MemberExpression || getPropertyName(callee) !== 'effect') {
     return undefined;
   }
 
-  const declaration = services.types.getTypeAtLocation(callee.object).getProperty('effect')?.declarations?.[0];
+  return EFFECT_OWNERS.has(getEffectOwner(services.types.getTypeAtLocation(callee.object))) ? 'effect' : undefined;
+}
+
+/**
+ * Gives the name of what declares the `effect()` of a type.
+ *
+ * @param type - The type.
+ * @returns The name of the class, or of the type, `undefined` without an `effect`.
+ */
+function getEffectOwner(type: Type): string | undefined {
+  const declaration = type.getProperty('effect')?.declarations?.[0];
   // A method of a class, or the member of a type literal an alias names
   const owner = declaration?.parent as { readonly name?: { readonly text: string }, readonly parent?: { readonly name?: { readonly text: string } } } | undefined;
-  return EFFECT_OWNERS.has(owner?.name?.text ?? owner?.parent?.name?.text) ? 'effect' : undefined;
+  return owner?.name?.text ?? owner?.parent?.name?.text;
 }

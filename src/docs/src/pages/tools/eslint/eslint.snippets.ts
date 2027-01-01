@@ -111,6 +111,23 @@ this.effect(() => {
 };
 
 /**
+ * What the rule `require-owner` reports, and what to write, shown by the page tools/eslint.
+ */
+export const OWNER: SourceFile = {
+  name: 'require-owner.ts',
+  lang: 'ts',
+  code: `public onInit(): void {
+  // ✗ they go on once the component is destroyed
+  effect(() => saveDraft(this.draft()));
+  watch(this.page, page => logVisit(page), { owner: null });
+
+  // ✓ they end with it
+  this.effect(() => saveDraft(this.draft()));
+  watch(this.page, page => logVisit(page), { owner: this });
+}`
+};
+
+/**
  * What the rule `no-read-in-field` reports, and what to write, shown by the page tools/eslint.
  */
 export const READ_IN_FIELD: SourceFile = {

@@ -7,6 +7,7 @@ import { noSignalMutation } from '../rules/no-signal-mutation/no-signal-mutation
 import { noUncalledSignal } from '../rules/no-uncalled-signal/no-uncalled-signal.rule';
 import { noUnsafeHtml } from '../rules/no-unsafe-html/no-unsafe-html.rule';
 import { noWriteInComputed } from '../rules/no-write-in-computed/no-write-in-computed.rule';
+import { requireOwner } from '../rules/require-owner/require-owner.rule';
 import { requireUntracked } from '../rules/require-untracked/require-untracked.rule';
 import { VERSION } from '../version';
 
@@ -21,6 +22,7 @@ const rules = {
   'no-uncalled-signal': noUncalledSignal,
   'no-unsafe-html': noUnsafeHtml,
   'no-write-in-computed': noWriteInComputed,
+  'require-owner': requireOwner,
   'require-untracked': requireUntracked
 };
 
