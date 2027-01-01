@@ -46,7 +46,13 @@ function checkLevel(routes: readonly Route[], prefix: string, inherited: Readonl
       problems.push({ kind: 'wildcard', path, route, message: `"${path}": the segments after "**" are never read, "**" takes the rest of the path` });
     }
 
-    const hidden = before.map(earlier => ({ earlier, how: hides(earlier, entry) })).find(({ how }) => how !== undefined);
+    const unread = segments.map(segment => MISREAD.exec(segment)).find(Boolean);
+    if (unread) {
+      problems.push({ kind: 'parameter', path, route, message: `"${path}": "${unread.input}" is ${misreading(unread)}` });
+    }
+
+    // written as the router reads them, the segments misread take other paths: the route hides nothing, and nothing hides it
+    const hidden = unread ? undefined : before.map(earlier => ({ earlier, how: hides(earlier, entry) })).find(({ how }) => how !== undefined);
     if (hidden) {
       const { earlier, how } = hidden;
       problems.push({
@@ -63,7 +69,8 @@ function checkLevel(routes: readonly Route[], prefix: string, inherited: Readonl
     const params = new Set(inherited);
     for (const segment of segments) {
       if (segment.charCodeAt(0) === 58 /* : */) {
-        const name = segment.slice(1);
+        // the name meant, without the marks of another router
+        const name = MISREAD.exec(segment)?.[1] ?? segment.slice(1);
         if (params.has(name)) {
           problems.push({ kind: 'repeated', path, route, message: `"${path}": the parameter "${segment}" is named twice, router.params() gives the last one alone: give it another name` });
         }
@@ -86,8 +93,34 @@ function checkLevel(routes: readonly Route[], prefix: string, inherited: Readonl
       checkLevel(route.children, path === '/' ? '' : path, params, nested, problems);
     }
 
-    before.push(entry);
+    if (!unread) {
+      before.push(entry);
+    }
   }
+}
+
+/**
+ * A segment written as other routers write an optional parameter (`:id?`), a checked one (`:id(\d+)`) or the rest of the
+ * path (`:rest*`, `:rest+`, `*`, `*rest`), with the name of the parameter and the first mark after it.
+ */
+const MISREAD = /^(?::([^?*+()]*)([?*+()])|\*\w*$)/;
+
+/**
+ * Tells how the router reads a segment written for another one, and what to write instead.
+ *
+ * @param unread - The match of {@link MISREAD}.
+ * @returns The end of the sentence starting with the segment.
+ */
+function misreading({ 0: start, 1: name, 2: mark, input }: RegExpExecArray): string {
+  if (start.charCodeAt(0) === 42 /* * */) {
+    return `read as the text "${input}": the rest of the path is "**"`;
+  }
+
+  // also `:rest(.*)` and `:rest(\w+)*`, the rest of the path written with an expression
+  const instead = mark === '*' || mark === '+' || /\(\.[*+]\)|\)[*+]$/.test(input)
+    ? 'the rest of the path is "**"'
+    : mark === '?' ? `for an optional one write ":${name}" in a route nested in the one without it` : `write ":${name}" and check its value in a canMatch guard`;
+  return `a parameter named "${input.slice(1)}": ${instead}`;
 }
 
 /**

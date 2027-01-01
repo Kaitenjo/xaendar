@@ -11,9 +11,11 @@ export type RouteProblem = {
    * - `wildcard`: a `**` is followed by other segments, which it takes too;
    * - `redirect`: its `redirectTo` names a parameter, or a `**`, its path does not give;
    * - `repeated`: its path names a parameter a route above it, or itself, names already: `router.params()` holds the last
-   *   one alone.
+   *   one alone;
+   * - `parameter`: a segment is written as another router writes an optional parameter (`:id?`), a checked one
+   *   (`:id(\d+)`) or the rest of the path (`*`, `:rest*`), which this one reads as a name or as a text.
    */
-  readonly kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect' | 'repeated';
+  readonly kind: 'duplicate' | 'unreachable' | 'wildcard' | 'redirect' | 'repeated' | 'parameter';
   /**
    * The path of the route from the root of the table, with the paths of the routes it is nested in.
    */

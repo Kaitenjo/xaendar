@@ -90,6 +90,26 @@ export const prerenderParams = { '/:lang': langs, '/:lang/about': langs };
 };
 
 /**
+ * The snippet `route-parameters.ts`, shown by the page patterns/router.
+ */
+export const ROUTE_PARAMETERS: SourceFile = {
+  name: 'route-parameters.ts',
+  lang: 'ts',
+  code: `import { type CanMatch, defineRoutes } from '@xaendar/router';
+
+const numericId: CanMatch<':id'> = ({ params }) => /^\\d+$/.test(params.id);
+
+export const routes = defineRoutes([
+  // optional: /users and /users/42 keep the same element
+  { path: 'users', component: UsersPage, children: [{ path: ':id' }] },
+  // checked: /orders/abc goes on to the routes after, the page not found here
+  { path: 'orders/:id', component: OrderPage, canMatch: [numericId] },
+  { path: '**', component: NotFoundPage }
+]);
+`
+};
+
+/**
  * The snippet `typed-routes.ts`, shown by the page patterns/router.
  */
 export const TYPED_ROUTES: SourceFile = {

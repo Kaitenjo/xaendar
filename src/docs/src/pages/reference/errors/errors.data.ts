@@ -2110,6 +2110,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: '"/users/:id?": ":id?" is a parameter named "id?": for an optional one write ":id" in a route nested in the one without it',
+    page: 'patterns/router'
+  },
+  {
+    phase: 'Build',
     message: '@acme/shout provides a compiler extension that is not loaded, since an extension runs code while the project is built: list it in compilerExtensions of xaendar.json if the templates of the project need it, "compilerExtensions": ["@acme/shout"]',
     page: 'tools/compiler-extensions'
   },

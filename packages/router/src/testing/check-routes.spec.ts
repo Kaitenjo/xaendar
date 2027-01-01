@@ -92,4 +92,37 @@ describe('checkRoutes()', () => {
       ['repeated', '/compare/:id/:id', '"/compare/:id/:id": the parameter ":id" is named twice, router.params() gives the last one alone: give it another name']
     ]);
   });
+
+  it('tells the segments other routers read otherwise, once for a route, which hides none and is hidden by none', () => {
+    const routes: Route[] = [
+      { path: 'users', component },
+      { path: 'users/:id?', component },
+      { path: 'orders/:id(\\d+)', component },
+      { path: 'orders/:name', component },
+      { path: 'orders/:id(\\d+)?/:tab?', component, children: [{ path: ':rest*', component }, { path: 'x/:more+', component }] },
+      { path: 'old/:id?', redirectTo: '/users/:id' },
+      { path: 'docs/*', component },
+      { path: '*', component },
+      { path: 'about', component }
+    ];
+
+    expect(checkRoutes(routes).map(({ kind, path, by, message }) => [kind, path, by, message])).toEqual([
+      ['parameter', '/users/:id?', undefined, '"/users/:id?": ":id?" is a parameter named "id?": for an optional one write ":id" in a route nested in the one without it'],
+      ['parameter', '/orders/:id(\\d+)', undefined, '"/orders/:id(\\d+)": ":id(\\d+)" is a parameter named "id(\\d+)": write ":id" and check its value in a canMatch guard'],
+      ['parameter', '/orders/:id(\\d+)?/:tab?', undefined, '"/orders/:id(\\d+)?/:tab?": ":id(\\d+)?" is a parameter named "id(\\d+)?": write ":id" and check its value in a canMatch guard'],
+      ['parameter', '/orders/:id(\\d+)?/:tab?/:rest*', undefined, '"/orders/:id(\\d+)?/:tab?/:rest*": ":rest*" is a parameter named "rest*": the rest of the path is "**"'],
+      ['parameter', '/orders/:id(\\d+)?/:tab?/x/:more+', undefined, '"/orders/:id(\\d+)?/:tab?/x/:more+": ":more+" is a parameter named "more+": the rest of the path is "**"'],
+      ['parameter', '/old/:id?', undefined, '"/old/:id?": ":id?" is a parameter named "id?": for an optional one write ":id" in a route nested in the one without it'],
+      ['parameter', '/docs/*', undefined, '"/docs/*": "*" is read as the text "*": the rest of the path is "**"'],
+      ['parameter', '/*', undefined, '"/*": "*" is read as the text "*": the rest of the path is "**"']
+    ]);
+  });
+
+  it.each([':rest(.*)', ':rest(.*)*', ':rest(.+)', ':rest(\\w+)+', ':rest*', ':rest+', '*', '*rest'])('proposes "**" for %s, the rest of the path of another router', path => {
+    expect(checkRoutes([{ path, component }]).map(({ message }) => message)).toEqual([expect.stringMatching(/: the rest of the path is "\*\*"$/)]);
+  });
+
+  it('takes the other marks as the text and the names they are', () => {
+    expect(checkRoutes([{ path: 'file-:id?', component }, { path: 'items:batch', component }, { path: '[id]', component }, { path: '$id', component }, { path: 'a*', component }, { path: ':user-id', component }])).toEqual([]);
+  });
 });

@@ -361,6 +361,15 @@ describe('Router guards', () => {
       expect(guard).toHaveBeenCalledTimes(2);
     });
 
+    it('leaves to the next routes a parameter whose value it refuses, whatever the route giving it', async () => {
+      const numericId: CanMatch<':id'> = ({ params }) => /^\d+$/.test(params.id);
+      const routes: Route[] = [{ path: 'orders/:id', component: UserPage, canMatch: [numericId] }, { path: '**', component: HomePage }];
+      const router = await start(routes, '/orders/42');
+      expect(router.matches()).toEqual([routes[0]]);
+      await router.navigate('/orders/abc');
+      expect(router.matches()).toEqual([routes[1]]);
+    });
+
     it('ends the match on a redirect', async () => {
       const routes: Route[] = [
         { path: 'old', component: UserPage, canMatch: [() => ({ path: '/new', options: { query: { from: 'old' }, data: 1 } })] },

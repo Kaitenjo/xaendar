@@ -116,8 +116,7 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
    fragment found in the open shadow roots too) and a polite live region announcing the pages; `title` per route
    (`router.title()`, the `title` template of the options) and `meta` typed by `RouteMeta`; view transitions
    (`withViewTransitions()`, per call `viewTransition`, types `xd-<navigationType>` and `xd-back`/`xd-forward`).
-   Queued, after the owner's review: matching and search (a `matcher` per segment or regular expressions, optional
-   segments, parameters parsed and validated, the query as a typed schema); a contract with the routed elements
+   Queued, after the owner's review: the query as a typed schema; a contract with the routed elements
    through `Symbol.for` keys for entering and leaving without depending on core.
 6. ☑ SSR and prerendering: `renderPage(App, inputs, { url, base })` of `@xaendar/ssr` gives the page to the router
    of its document (`Symbol.for('xaendar.page')`), which runs the guards and preloads with the page's signal and sets
@@ -155,14 +154,15 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      ☑ `rel=preload` and the other attributes of a link, ☑ absolute URLs without writing the origin: `origin` and `url`); ☑ the history as signals
      (`canGoBack(router)` within the base, `back(router, fallback)`).
    - **Out of the runtime.** ☑ Checking the table (`checkRoutes` of `@xaendar/router/testing`: routes no path reaches after a
-     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give; the build and the dev server
+     `**` or a `:name`, the same path twice, a `redirectTo` reading what its path does not give, a `:id?`, a `:id(\d+)` or a `*` of another router; the build and the dev server
      warn of the same in a `defineRoutes` table, through the compiler extension of the router); ☑ `xd generate page` (the component and its route in the table) and `xd generate guard`, and
      routing in `xd new` (`--routing`); ☑ a redirect manifest for the host (`ssr.redirects`) and a sitemap (`ssr.sitemap`) from `xd prerender`; ☑ a testing harness over
      `FakeNavigation` (`startRouter`: the routes mounted with their providers, navigating and waiting; `guardContext` for the spec of a
      guard); ☑ a recipe for the language prefix (the Router guide of the site, the Routing patterns of the plugin: no helper, a
      `:lang` route, a guard and `withHead` are enough); ☑ a trace of
      what the guards decide (`withGuardTrace()`).
-   - **Left out**, with what an application writes instead: named, auxiliary, parallel and intercepted outlets (a
+   - **Left out**, with what an application writes instead: a syntax for optional, checked and converted parameters, which
+     would weigh on the matcher every application has (a nested route `:id`, a `canMatch` guard, a `Number(…)`); named, auxiliary, parallel and intercepted outlets (a
      query parameter and an `@if`); lazy nested tables (the table is small data, a guard or a preload imports its
      code, and the prerender and the transfer state read the whole table); navigation events and global guards (an
      effect on `router.url()`, `navigating()`, `error()`, the events of the Navigation API, a guard on the root

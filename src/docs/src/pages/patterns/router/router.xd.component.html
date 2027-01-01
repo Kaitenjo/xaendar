@@ -6,7 +6,7 @@
 @import { ADMIN_LAYOUT, APP_SHELL, AUTH_GUARD, DASHBOARDS, ERROR_PAGE, EXTERNAL_REDIRECT, QUERY_PARAM, ERROR_PAGES, KEEP_ALIVE, MAIN, NAVIGATE, OUTCOMES, PRELOAD, PRELOAD_KEEP, PROGRESS, QUERY_HANDLING, REDIRECTS, ROUTE_PROVIDERS, ROUTES_TABLE, SERVER_CONFIG, SERVER_ENTRY, SERVER_STATUS, PAGE_HEAD, SWITCH_BASE, TITLES, UNSAVED_CHANGES, UNSAVED_CHANGES_PAGE, USER_PAGE, VIEW_TRANSITIONS } from '../../reference/api/packages/router.snippets.ts'
 @import { ROUTED_SPEC } from '../../reference/api/packages/router-testing.snippets.ts'
 @import { UNTIL_GUARD } from '../../signals/utilities/utilities.snippets.ts'
-@import { LANGUAGE_PREFIX, THREE_APIS, TYPED_LINK, TYPED_ROUTES } from './router.snippets.ts'
+@import { LANGUAGE_PREFIX, ROUTE_PARAMETERS, THREE_APIS, TYPED_LINK, TYPED_ROUTES } from './router.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.router.eyebrow') }
@@ -123,6 +123,9 @@
 <p @@htmlTranslation(key="pages.patterns.router.matching.p3") />
 <docs-code snippet="api/router/admin-layout.xd.component.html" />
 <docs-code snippet="{ADMIN_LAYOUT}" />
+<p @@htmlTranslation(key="pages.patterns.router.matching.p4") />
+<p @@htmlTranslation(key="pages.patterns.router.matching.p5") />
+<docs-code snippet="{ROUTE_PARAMETERS}" />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.router.reading.title') }

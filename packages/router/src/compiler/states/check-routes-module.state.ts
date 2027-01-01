@@ -5,7 +5,7 @@ import { readSyntaxTables } from '../utils/route-syntax/route-syntax.utils';
 /**
  * Warns about the mistakes of the tables of routes a module writes with `defineRoutes`, the ones `checkRoutes` of
  * `@xaendar/router/testing` finds: a route never reached, a `**` followed by other segments, a `redirectTo` naming a
- * parameter its path does not give. Only what the syntax of the module tells is checked.
+ * parameter its path does not give, a `:id?` or a `*` of another router. Only what the syntax of the module tells is checked.
  *
  * @param module - The module.
  * @param context - What reads the module, and reports a problem.

@@ -93,6 +93,7 @@ const ROUTES: readonly Route[] = [
   { path: 'lazy', load: () => Promise.resolve(UserPage) },
   { path: 'admin', component: LayoutPage, children: [{ path: 'logs', component: LogsPage }, { path: 'about', component: AnchoredPage }] },
   { path: 'about', component: AnchoredPage },
+  { path: 'teams', component: UserPage, children: [{ path: ':id' }] },
   { path: 'empty' },
   { path: 'hurried', component: HurriedPage },
   { path: 'refused', component: UserPage, canActivate: [() => false] },
@@ -352,6 +353,21 @@ describe('RouterOutlet', () => {
     await flush();
     expect(outlet.firstElementChild).toBe(page);
     expect(removals).toEqual([]);
+  });
+
+  it('keeps the element with and without a parameter given by a nested route without element', async () => {
+    const { router, outlet } = await start('/teams');
+    const page = outlet.firstElementChild;
+    const ids = [router.params().id];
+    for (const target of ['/teams/42', '/teams/43', '/teams']) {
+      await router.navigate(target);
+      await flush();
+      ids.push(router.params().id);
+      expect(outlet.firstElementChild).toBe(page);
+    }
+
+    expect(page).toBeInstanceOf(UserPage);
+    expect(ids).toEqual([undefined, '42', '43', undefined]);
   });
 
   it('creates the element again for a navigation forced to the current URL', async () => {

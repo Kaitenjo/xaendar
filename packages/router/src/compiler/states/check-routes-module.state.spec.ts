@@ -30,18 +30,20 @@ describe('checkRoutesModule()', () => {
       { 'path': 'docs/more' },
       { path: 'old/:id', redirectTo: '/users/:user' },
       { path: 'blog', redirectTo: \`/news/**\` },
+      { path: 'items/:id?', component: Page },
       { path: '**' }
     ]`;
     const problems = checkRoutes(new Function('Page', `return ${table.replace(' as const', '')}`)(class {}));
 
-    expect(problems.map(({ kind }) => kind)).toEqual(['duplicate', 'duplicate', 'wildcard', 'unreachable', 'redirect', 'redirect']);
+    expect(problems.map(({ kind }) => kind)).toEqual(['duplicate', 'duplicate', 'wildcard', 'unreachable', 'redirect', 'redirect', 'parameter']);
     expect(checkTable(table.slice(1, -1))).toEqual([
       ['`edit`', problems[0].message],
       ['(\'users/:name\' as const)', problems[1].message],
       ['\'docs/**/intro\'', problems[2].message],
       ['\'docs/more\'', problems[3].message],
       ['\'/users/:user\'', problems[4].message],
-      ['`/news/**`', problems[5].message]
+      ['`/news/**`', problems[5].message],
+      ['\'items/:id?\'', problems[6].message]
     ]);
   });
 

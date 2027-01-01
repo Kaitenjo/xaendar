@@ -753,8 +753,8 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `"/users/new": never reached, the route "/users/:id" before it matches every path it would`
 
-- **Cause:** A warning of `xd build` and `xd start` on a table written with `defineRoutes` (`src/app.routes.ts [Ln 5, Col 11]`), with the rules of `checkRoutes`. The others: `"/users/:name": the same path as a route before it, which always matches first`; `"/docs/**/intro": the segments after "**" are never read, "**" takes the rest of the path`; `"/old/:id": its redirectTo "/users/:user" reads ":user", which its path does not give`.
-- **Fix:** Move the specific route before the general one (or give the general one a `canMatch`), remove the duplicate, end the path at `**`, name in `redirectTo` the parameters of the path.
+- **Cause:** A warning of `xd build` and `xd start` on a table written with `defineRoutes` (`src/app.routes.ts [Ln 5, Col 11]`), with the rules of `checkRoutes`. The others: `"/users/:name": the same path as a route before it, which always matches first`; `"/docs/**/intro": the segments after "**" are never read, "**" takes the rest of the path`; `"/old/:id": its redirectTo "/users/:user" reads ":user", which its path does not give`; `"/users/:id?": ":id?" is a parameter named "id?": for an optional one write ":id" in a route nested in the one without it` (also `:id(\d+)`, `:rest*` and a lone `*`, which are names and texts here).
+- **Fix:** Move the specific route before the general one (or give the general one a `canMatch`), remove the duplicate, end the path at `**`, name in `redirectTo` the parameters of the path, write an optional parameter as a nested route (`{ path: 'users', load, children: [{ path: ':id' }] }`), a checked one as `:id` with a `canMatch` guard, the rest of the path as `**`.
 
 ### `Nothing declares --app-acent, and var() gives no other value: the declaration reading it has no effect. Did you mean --app-accent?`
 
