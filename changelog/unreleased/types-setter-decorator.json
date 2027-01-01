@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "types"
+  ],
+  "en": "`SetterDecorator` is the type of a standard decorator applied to a `set`, such as one trimming the text it receives: the package already had the ones of classes, methods, getters, fields and `accessor`.",
+  "it": "`SetterDecorator` è il tipo di un decoratore standard applicato a un `set`, per esempio uno che toglie gli spazi intorno al testo ricevuto: il pacchetto aveva già quelli di classi, metodi, getter, campi e `accessor`."
+}

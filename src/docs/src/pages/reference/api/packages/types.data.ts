@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ABSTRACT_CONSTRUCTOR, ACCESSOR_DECORATOR, ASYNC_FUNCTION, BEAUTIFY, CLASS_DECORATOR, CONSTRUCTOR, CONTAINS_CHAR, DECORATOR_METADATA_CONTEXT, DICTIONARY, FIELD_DECORATOR, FUNCTION, GETTER_DECORATOR, LITERAL_UNION, LITERAL_UNION_ALTERNATIVES, METHOD_DECORATOR, MUTABLE, POSITIVE_INTEGER, REQUIRE_ONE, TUPLE_OF_LENGTH } from './types.snippets';
+import { ABSTRACT_CONSTRUCTOR, ACCESSOR_DECORATOR, ASYNC_FUNCTION, BEAUTIFY, CLASS_DECORATOR, CONSTRUCTOR, CONTAINS_CHAR, DECORATOR_METADATA_CONTEXT, DICTIONARY, FIELD_DECORATOR, FUNCTION, GETTER_DECORATOR, LITERAL_UNION, LITERAL_UNION_ALTERNATIVES, METHOD_DECORATOR, MUTABLE, POSITIVE_INTEGER, REQUIRE_ONE, SETTER_DECORATOR, TUPLE_OF_LENGTH } from './types.snippets';
 
 /**
  * The symbols of `@xaendar/types`.
@@ -165,6 +165,21 @@ export const TYPES_API: ApiPackage = {
         { name: 'Metadata', group: 'parameters', signature: 'Metadata extends object = DecoratorMetadataObject' }
       ],
       usage: [{ key: 'wrapping', snippets: [METHOD_DECORATOR] }]
+    },
+    {
+      name: 'SetterDecorator',
+      kind: 'type',
+      signature: `type SetterDecorator<
+  Class extends Object,
+  Value,
+  Metadata extends object = DecoratorMetadataObject
+> = (value: (this: Class, value: Value) => void, context: DecoratorMetadataContext<ClassSetterDecoratorContext<Class, Value>, Metadata>) => ((this: Class, value: Value) => void) | void;`,
+      members: [
+        { name: 'Class', group: 'parameters', signature: 'Class extends Object' },
+        { name: 'Value', group: 'parameters', signature: 'Value' },
+        { name: 'Metadata', group: 'parameters', signature: 'Metadata extends object = DecoratorMetadataObject' }
+      ],
+      usage: [{ key: 'replacing', snippets: [SETTER_DECORATOR] }]
     },
     {
       name: 'Dictionary',

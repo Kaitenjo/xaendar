@@ -637,6 +637,51 @@ describeQuery({});                                     // ✗ Argument of type '
 };
 
 /**
+ * The snippet `setter-decorator.ts`, shown by the API reference of types.
+ */
+export const SETTER_DECORATOR: SourceFile = {
+  name: 'setter-decorator.ts',
+  lang: 'ts',
+  code: `import type { SetterDecorator } from '@xaendar/types';
+
+/**
+ * Trims the text a setter receives.
+ */
+const Trimmed: SetterDecorator<object, string> = setter => function (value) {
+  setter.call(this, value.trim());
+};
+
+/**
+ * The form of the login.
+ */
+class Login {
+  /**
+   * The name of the user, as it is kept.
+   */
+  private _name = '';
+
+  /**
+   * The name of the user.
+   */
+  public get name(): string {
+    return this._name;
+  }
+
+  @Trimmed
+  public set name(value: string) {
+    this._name = value;
+  }
+}
+
+/**
+ * A login, with its name trimmed.
+ */
+const login = new Login();
+login.name = '  ada ';
+login.name; // 'ada'`
+};
+
+/**
  * The snippet `tuple-of-length.ts`, shown by the API reference of types.
  */
 export const TUPLE_OF_LENGTH: SourceFile = {

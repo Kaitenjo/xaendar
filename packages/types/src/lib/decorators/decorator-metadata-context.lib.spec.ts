@@ -11,7 +11,7 @@ const FIXTURE = `${resolve(import.meta.dirname).replaceAll('\\', '/')}/decorated
  * The source of the fixture: a decorator of each kind on a class, one whose type of instances is inferred on a generic
  * class with a member typed by its parameter, then one reading the metadata.
  */
-const SOURCE = `import type { AccessorDecorator, ClassDecorator, DecoratorMetadataContext, FieldDecorator, GetterDecorator, MethodDecorator } from './index';
+const SOURCE = `import type { AccessorDecorator, ClassDecorator, DecoratorMetadataContext, FieldDecorator, GetterDecorator, MethodDecorator, SetterDecorator } from './index';
 
 type Metadata = { names: string[] };
 declare const Registered: ClassDecorator<Volume, object, Metadata>;
@@ -19,6 +19,7 @@ declare const Clamped: AccessorDecorator<Volume, number, Metadata>;
 declare const Trimmed: FieldDecorator<Volume, string, string, Metadata>;
 declare const Rounded: GetterDecorator<Volume, number, Metadata>;
 declare const Logged: MethodDecorator<Volume, () => void, Metadata>;
+declare const Checked: SetterDecorator<Volume, number, Metadata>;
 
 @Registered
 export class Volume {
@@ -26,6 +27,7 @@ export class Volume {
   @Trimmed public name = ' main ';
   @Rounded public get size(): number { return 1.5; }
   @Logged public mute(): void { }
+  @Checked public set balance(value: number) { }
 }
 
 declare function Listed<T extends object>(): ClassDecorator<T>;
