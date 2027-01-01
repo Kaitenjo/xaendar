@@ -1,0 +1,5 @@
+<!-- The component shown by openDialog: @Event() public accessor closed!: Output<string>; -->
+<form method="dialog" (submit)="closed.dispatch(field.value)">
+  <input #field required autofocus aria-label="Name" />
+  <button>Save</button>
+</form>

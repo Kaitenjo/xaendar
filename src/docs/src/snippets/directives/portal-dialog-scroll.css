@@ -1,0 +1,8 @@
+/* The stylesheet of the document: the room of the scrollbar is kept, so the page does not move as the dialog opens */
+html {
+  scrollbar-gutter: stable;
+}
+
+html:has(dialog:modal) {
+  overflow: hidden;
+}
