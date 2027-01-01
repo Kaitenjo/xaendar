@@ -1,5 +1,7 @@
 import { isDisabled, isHiddenOrInert, isShown, membersOf, readActiveElement } from '@xaendar/internals/dom';
 import type { RovingFocusOptions } from '../../types/roving-focus-options.type';
+import type { RowList } from '../../types/row-list.type';
+import { ROW_LISTS } from '../../utils/row-list/row-list.utils';
 
 /**
  * The items `@@rovingFocus` moves the focus among when its `items` are left out: the roles of the composite widgets of
@@ -137,7 +139,8 @@ export class RovingFocus implements EventListenerObject {
    * Moves the focus for the keys of the pattern pressed on an item, `preventDefault` for them only, makes active an item
    * focused by the mouse or by code, and the selected one again once the focus leaves the group. An item disabled while
    * it holds the focus keeps it (an `aria-disabled` one stays focusable): the keys move from its place. A key an item
-   * handled (`defaultPrevented`) and the ones moving the caret of a text field are left to them.
+   * handled (`defaultPrevented`) and the ones moving the caret of a text field are left to them. The ones pressed on a long
+   * list, which took the focus from a row gone out of view, move it from that row.
    *
    * @param event - A `keydown`, a `focusin` or a `focusout` heard on the container.
    */
@@ -155,6 +158,10 @@ export class RovingFocus implements EventListenerObject {
     const target = event.target as HTMLElement;
     const found = this._found();
     if (!found.includes(target)) {
+      if (event.type === 'keydown' && !event.defaultPrevented && this._holds(target)) {
+        ROW_LISTS.get(target)?.resume(this, event as KeyboardEvent);
+      }
+
       return;
     }
 
@@ -166,12 +173,108 @@ export class RovingFocus implements EventListenerObject {
       return;
     }
 
-    const next = event.defaultPrevented || isFieldKey(event as KeyboardEvent) ? undefined : this._next(event as KeyboardEvent, found, target);
-    if (next) {
-      event.preventDefault();
-      this._activate(found, next);
-      next.focus();
+    if (!event.defaultPrevented && !isFieldKey(event as KeyboardEvent)) {
+      this.move(event as KeyboardEvent, target);
     }
+  }
+
+  /**
+   * Gives the focus to an item, making it the active one.
+   *
+   * @param item - The item.
+   */
+  public focus(item: HTMLElement): void {
+    this._activate(this._found(), item);
+    this._listOf(item)?.keep(item);
+    item.focus();
+  }
+
+  /**
+   * Moves the focus for a key. Among items in rows, up and down follow the column. With `both`, whose arrows reach every
+   * one of them, `Home` and `End` go to the ends of the row, with `Control` to the ones of the grid, and without `wrap`
+   * the arrows stay in the row and in the column. An arrow with nowhere to go leaves the focus where it is.
+   *
+   * @param event - The `keydown`, left to the browser when the pattern does not handle it or no item is available.
+   * @param target - The item holding the focus, or the one it goes on from.
+   */
+  public move(event: KeyboardEvent, target: HTMLElement): void {
+    const step = this.stepOf(event, target);
+    if (!step) {
+      return;
+    }
+
+    const found = this._found();
+    const { key, ctrlKey } = event;
+    const { orientation, wrap } = this._options;
+    const isItem = (item: HTMLElement) => isAvailable(item, this._container);
+    const row = this._rowOf(target);
+    const isGrid = row !== null && orientation === 'both';
+    if (isEndKey(key)) {
+      const isInRow = isGrid && !ctrlKey;
+      const items = isInRow ? found.filter(item => this._rowOf(item) === row) : found;
+      this._reach(event, undefined, step > 0 ? items.find(isItem) : items.findLast(isItem), step, isInRow, false);
+      return;
+    }
+
+    const isVertical = isVerticalKey(key);
+    const columns = row && isVertical ? this._columns(found) : null;
+    const items = columns ? found.toSorted((a, b) => columns.get(a)! - columns.get(b)!) : found;
+    let next: HTMLElement | undefined;
+    let index = items.indexOf(target);
+    for (let i = 0; i < items.length; i++) {
+      index = wrap ? (index + step + items.length) % items.length : index + step;
+      const item = items[index];
+      if (!item || (isGrid && !wrap && (columns ? columns.get(item) !== columns.get(target) : this._rowOf(item) !== row))) {
+        break;
+      }
+
+      if (isItem(item)) {
+        next = item;
+        break;
+      }
+    }
+
+    this._reach(event, target, next, step, isGrid && !wrap && !isVertical, columns !== null);
+  }
+
+  /**
+   * Tells which way a key moves the focus.
+   *
+   * @param event - The `keydown`.
+   * @param target - The item holding the focus, or the one that held it, gone out of the page with its row.
+   * @returns `1` forward, as `Home` looks for the first item from the start, `-1` backward, `0` for a key the pattern does
+   *   not handle, or pressed with `Alt`, `Control` or `Meta`.
+   */
+  public stepOf({ key, altKey, ctrlKey, metaKey }: KeyboardEvent, target: HTMLElement): number {
+    const { orientation } = this._options;
+    const isEnd = isEndKey(key);
+    if (altKey || metaKey || (ctrlKey && !(isEnd && orientation === 'both' && this._rowOf(target)))) {
+      return 0;
+    }
+
+    if (isEnd) {
+      return key === 'Home' ? 1 : -1;
+    }
+
+    const isVertical = isVerticalKey(key);
+    if (orientation === (isVertical ? 'horizontal' : 'vertical') || (!isVertical && key !== 'ArrowRight' && key !== 'ArrowLeft')) {
+      return 0;
+    }
+
+    const forward = getComputedStyle(this._container).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
+    return key === 'ArrowDown' || key === forward ? 1 : -1;
+  }
+
+  /**
+   * Gives the column of an item among the ones of its row, which no other row is needed for: a row of a long list gone out
+   * of view, no longer in the page, tells it too.
+   *
+   * @param item - The item.
+   * @returns The column, to be compared only, `undefined` for an item in no row.
+   */
+  public columnOf(item: HTMLElement): number | undefined {
+    const row = membersOf(this._rowOf(item));
+    return row ? this._columns(Array.from(row.querySelectorAll<HTMLElement>(this._options.items))).get(item) : undefined;
   }
 
   /**
@@ -242,6 +345,16 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
+   * Tells whether a long list holds items of this group: it is the container, or inside it and outside the groups it holds.
+   *
+   * @param list - The container or a descendant.
+   * @returns `true` when the keys pressed on it are for this group.
+   */
+  private _holds(list: HTMLElement): boolean {
+    return list === this._container || (!GROUPS.has(list) && this._owns(list));
+  }
+
+  /**
    * Makes an item the active one.
    *
    * @param found - The elements matching the selector.
@@ -297,60 +410,50 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Gives the item a key moves the focus to. Among items in rows, up and down follow the column. With `both`, whose
-   * arrows reach every one of them, `Home` and `End` go to the ends of the row, with `Control` to the ones of the grid,
-   * and without `wrap` the arrows stay in the row and in the column.
+   * Gives the focus to the item a key goes to, or has the long list it is in, or the one the focus leaves, bring it to the
+   * row on the way that is not rendered yet.
    *
    * @param event - The `keydown`.
-   * @param found - The elements matching the selector.
-   * @param target - The one holding the focus.
-   * @returns The item, the target when an arrow has nowhere to go, `undefined` for a key the pattern does not handle, or
-   *   pressed with `Alt`, `Control` or `Meta`, or when no item is available.
+   * @param target - The item the focus leaves, `undefined` when the key goes to an end whatever the item.
+   * @param next - The item found among the ones rendered, the target itself after going round all of them, `undefined` for
+   *   none: the focus stays on the target.
+   * @param step - `1` forward, `-1` backward.
+   * @param isInRow - Whether the key stays in the row, rendered whole.
+   * @param isColumn - Whether it stays in the column.
    */
-  private _next(event: KeyboardEvent, found: HTMLElement[], target: HTMLElement): HTMLElement | undefined {
-    const { key, ctrlKey } = event;
-    const { orientation, wrap } = this._options;
-    const isItem = (item: HTMLElement) => isAvailable(item, this._container);
-    const row = this._rowOf(target);
-    const isGrid = row !== null && orientation === 'both';
-    const isEnd = key === 'Home' || key === 'End';
-    if (event.altKey || event.metaKey || (ctrlKey && !(isGrid && isEnd))) {
-      return undefined;
-    }
-
-    if (isEnd) {
-      const items = isGrid && !ctrlKey ? found.filter(item => this._rowOf(item) === row) : found;
-      return key === 'Home' ? items.find(isItem) : items.findLast(isItem);
-    }
-
-    const isVertical = key === 'ArrowDown' || key === 'ArrowUp';
-    if (orientation === (isVertical ? 'horizontal' : 'vertical') || (!isVertical && key !== 'ArrowRight' && key !== 'ArrowLeft')) {
-      return undefined;
-    }
-
-    const forward = getComputedStyle(this._container).direction === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-    const step = key === 'ArrowDown' || key === forward ? 1 : -1;
-    const columns = row && isVertical ? this._columns(found) : null;
-    const items = columns ? found.toSorted((a, b) => columns.get(a)! - columns.get(b)!) : found;
-    let index = items.indexOf(target);
-    for (let i = 0; i < items.length; i++) {
-      index = wrap ? (index + step + items.length) % items.length : index + step;
-      const item = items[index];
-      if (!item || (isGrid && !wrap && (columns ? columns.get(item) !== columns.get(target) : this._rowOf(item) !== row))) {
-        break;
+  private _reach(event: KeyboardEvent, target: HTMLElement | undefined, next: HTMLElement | undefined, step: number, isInRow: boolean, isColumn: boolean): void {
+    const isReached = (item: HTMLElement | undefined) => !!item && this._listOf(item)?.reach(this, target, next, step, isColumn);
+    if (isInRow || !(isReached(target) || isReached(next))) {
+      const item = next ?? target;
+      if (!item || !isAvailable(item, this._container)) {
+        return;
       }
 
-      if (isItem(item)) {
-        return item;
-      }
+      this.focus(item);
     }
 
-    return isItem(target) ? target : undefined;
+    event.preventDefault();
+  }
+
+  /**
+   * Gives the long list an item is a row of, or is in a row of: the container itself or an element inside it.
+   *
+   * @param item - The item.
+   * @returns The list, `undefined` for an item in none.
+   */
+  private _listOf(item: HTMLElement): RowList | undefined {
+    let element = item;
+    while (element !== this._container && !ROW_LISTS.has(element)) {
+      element = membersOf(element).parentElement!;
+    }
+
+    return ROW_LISTS.get(element);
   }
 
   /**
    * Gives the column of each item. The items sharing a cell, as the buttons acting on a row, make columns of their own
-   * between it and the next one: the second button of a cell is above the second one of the row below.
+   * between it and the next one: the second button of a cell is above the second one of the row below. The columns read
+   * from other items compare with these ({@link columnOf}), up to a thousand items in a cell.
    *
    * @param items - The items, in the order of the document.
    * @returns The columns, to be compared only.
@@ -366,7 +469,7 @@ export class RovingFocus implements EventListenerObject {
       place = itemRow === row && itemCell === cell ? place + 1 : 0;
       row = itemRow;
       cell = itemCell;
-      columns.set(item, cell + place / items.length);
+      columns.set(item, cell + place / 1e3);
     }
 
     return columns;
@@ -403,11 +506,11 @@ export class RovingFocus implements EventListenerObject {
    * Gives the row of the container an item is in.
    *
    * @param item - The item.
-   * @returns The row, `null` when the item is in none.
+   * @returns The row, `null` when the item is in none. The one of a long list gone out of view is no longer in the container.
    */
   private _rowOf(item: HTMLElement): Element | null {
-    const row = membersOf(item.parentElement!).closest('[role="row"], tr');
-    return membersOf(this._container).contains(row) ? row : null;
+    const row = membersOf(item.parentElement)?.closest('[role="row"], tr') ?? null;
+    return !item.isConnected || membersOf(this._container).contains(row) ? row : null;
   }
 }
 
@@ -421,6 +524,26 @@ function syncOuterGroups(container: Element): void {
   for (let parent = membersOf(container).parentElement; parent !== null; parent = membersOf(parent).parentElement) {
     GROUPS.get(parent)?.sync();
   }
+}
+
+/**
+ * Tells whether a key goes to an end of the group.
+ *
+ * @param key - The key.
+ * @returns `true` for `Home` and `End`.
+ */
+function isEndKey(key: string): boolean {
+  return key === 'Home' || key === 'End';
+}
+
+/**
+ * Tells whether a key goes up or down.
+ *
+ * @param key - The key.
+ * @returns `true` for the vertical arrows.
+ */
+function isVerticalKey(key: string): boolean {
+  return key === 'ArrowDown' || key === 'ArrowUp';
 }
 
 /**
@@ -448,14 +571,14 @@ function isFieldKey(event: KeyboardEvent): boolean {
   const { key } = event;
   const { selectionStart, selectionEnd } = field;
   if (selectionStart === null) {
-    return (key === 'Home' || key === 'End') && TYPES_WITHOUT_CARET.includes(field.type);
+    return isEndKey(key) && TYPES_WITHOUT_CARET.includes(field.type);
   }
 
   if (event.isComposing) {
     return true;
   }
 
-  if (!isArea && (key === 'ArrowUp' || key === 'ArrowDown')) {
+  if (!isArea && isVerticalKey(key)) {
     return false;
   }
 

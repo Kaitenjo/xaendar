@@ -7,6 +7,7 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+const { ROW_LISTS } = await import('../../utils/row-list/row-list.utils');
 const { ROVING_FOCUS_ITEMS, RovingFocus } = await import('./roving-focus.model');
 type RovingFocus = InstanceType<typeof RovingFocus>;
 
@@ -847,5 +848,127 @@ describe('RovingFocus', () => {
 
     expect(roving.items().map(item => item.id)).toEqual(['x', 'y']);
     expect(tabIndexes(container, 'li')).toEqual([0, -1]);
+  });
+
+  describe('with a long list', () => {
+    const ROWS = '<b role="gridcell" id="head"></b><section id="list"><p role="row"><i role="gridcell" id="a"></i><i role="gridcell" id="b"></i></p></section>';
+
+    /**
+     * Gives a list its place among the long ones, moving the focus by itself when `reaches` tells so.
+     */
+    function longList(element: Element, reaches = false) {
+      const list = { keep: vi.fn(), reach: vi.fn(() => reaches), resume: vi.fn() };
+      ROW_LISTS.set(element, list);
+      return list;
+    }
+
+    it.each([true, false])('asks the list, inside the container, for the row on the way: %s', reaches => {
+      const { container, roving } = create(ROWS, { orientation: 'both' });
+      const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+      const list = longList(item('list'), reaches);
+      item('a').focus();
+
+      expect(press(roving, item('a'), 'ArrowRight').defaultPrevented).toBe(true);
+      expect(list.reach).toHaveBeenLastCalledWith(roving, item('a'), item('b'), 1, false);
+      expect(document.activeElement).toBe(item(reaches ? 'a' : 'b'));
+      expect(list.keep.mock.calls).toEqual(reaches ? [] : [[item('b')]]);
+      press(roving, item('head'), 'ArrowLeft');
+      expect(list.reach).toHaveBeenLastCalledWith(roving, item('head'), item('b'), -1, false);
+      press(roving, item('b'), 'End', { ctrlKey: true });
+      expect(list.reach).toHaveBeenLastCalledWith(roving, undefined, item('b'), -1, false);
+      press(roving, item('b'), 'ArrowUp');
+      expect(list.reach).toHaveBeenLastCalledWith(roving, item('b'), expect.anything(), -1, true);
+    });
+
+    it('does not ask it for a key that stays in the row, nor for one an item handled', () => {
+      const { container, roving } = create(ROWS, { orientation: 'both', wrap: false });
+      const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+      const list = longList(item('list'), true);
+
+      press(roving, item('a'), 'End');
+      expect(document.activeElement).toBe(item('b'));
+      press(roving, item('b'), 'ArrowLeft');
+      expect(document.activeElement).toBe(item('a'));
+      const handled = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+      handled.preventDefault();
+      Object.defineProperty(handled, 'target', { value: item('a') });
+      roving.handleEvent(handled);
+      expect(list.reach).not.toHaveBeenCalled();
+    });
+
+    it('enters the second of two lists from the first one', () => {
+      const { container, roving } = create('<div id="one"><i role="option" id="a"></i></div><div id="two"><i role="option" id="b"></i></div>');
+      const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+      const [one, two] = [longList(item('one')), longList(item('two'), true)];
+
+      press(roving, item('a'), 'ArrowDown');
+      expect(one.reach).toHaveBeenCalledOnce();
+      expect(two.reach).toHaveBeenCalledWith(roving, item('a'), item('b'), 1, false);
+      expect(document.activeElement).not.toBe(item('b'));
+    });
+
+    it('gives the list, the container or one inside it, the keys pressed on it, not the ones of a group inside', () => {
+      const { container, roving } = create('<div id="list"><i role="option"></i></div><div id="inner"><i role="option"></i><div id="deep"></div></div>');
+      const element = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+      const inner = new RovingFocus(element('inner'), OPTIONS);
+      onTestFinished(() => inner.destroy());
+      const lists = [container, element('list'), element('inner'), element('deep')].map(list => longList(list));
+
+      for (const target of [container, element('list'), element('inner'), element('deep')]) {
+        press(roving, target, 'ArrowDown');
+      }
+
+      expect(lists.map(({ resume }) => resume.mock.calls.length)).toEqual([1, 1, 0, 0]);
+      const handled = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true });
+      handled.preventDefault();
+      Object.defineProperty(handled, 'target', { value: container });
+      roving.handleEvent(handled);
+      expect(lists[0].resume).toHaveBeenCalledOnce();
+    });
+
+    it('leaves the list outside alone from a group inside a row', () => {
+      const { container } = create('<div role="option"><div id="toolbar"><button>a</button><button>b</button></div></div>');
+      const outer = longList(container, true);
+      const toolbar = container.querySelector<HTMLElement>('#toolbar')!;
+      const inner = new RovingFocus(toolbar, { ...OPTIONS, items: 'button' });
+      onTestFinished(() => inner.destroy());
+
+      press(inner, toolbar.children[0] as HTMLElement, 'ArrowDown');
+      expect(document.activeElement).toBe(toolbar.children[1]);
+      expect(outer.reach).not.toHaveBeenCalled();
+    });
+
+    it('tells which way a key goes', () => {
+      const { container, roving } = create(ROWS, { orientation: 'both' });
+      const cell = container.querySelector<HTMLElement>('#a')!;
+      const steps = (target = cell, init: KeyboardEventInit = {}) =>
+        ['Home', 'End', 'ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft', 'a'].map(key => roving.stepOf(new KeyboardEvent('keydown', { key, ...init }), target));
+
+      expect(steps()).toEqual([1, -1, 1, -1, 1, -1, 0]);
+      expect(steps(cell, { ctrlKey: true })).toEqual([1, -1, 0, 0, 0, 0, 0]);
+      expect(steps(container.querySelector<HTMLElement>('#head')!, { ctrlKey: true })).toEqual([0, 0, 0, 0, 0, 0, 0]);
+      expect(steps(cell, { altKey: true })).toEqual([0, 0, 0, 0, 0, 0, 0]);
+      expect(steps(cell, { metaKey: true })).toEqual([0, 0, 0, 0, 0, 0, 0]);
+      container.style.direction = 'rtl';
+      expect(steps()).toEqual([1, -1, 1, -1, -1, 1, 0]);
+      roving.setOptions({ ...OPTIONS, orientation: 'vertical' });
+      expect(steps()).toEqual([1, -1, 1, -1, 0, 0, 0]);
+      roving.setOptions({ ...OPTIONS, orientation: 'horizontal' });
+      expect(steps()).toEqual([1, -1, 0, 0, -1, 1, 0]);
+    });
+
+    it('tells the column of a cell, the one of a row gone out of the page as well', () => {
+      const { container, roving } = create(ROWS);
+      const item = (id: string) => container.querySelector<HTMLElement>(`#${id}`)!;
+      const [a, b, head] = [item('a'), item('b'), item('head')];
+      const columns = [roving.columnOf(a), roving.columnOf(b)];
+
+      a.parentElement!.remove();
+      expect([roving.columnOf(a), roving.columnOf(b)]).toEqual(columns);
+      expect(columns).toEqual([0, 1]);
+      expect(roving.columnOf(head)).toBeUndefined();
+      head.remove();
+      expect(roving.columnOf(head)).toBeUndefined();
+    });
   });
 });

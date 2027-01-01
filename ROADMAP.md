@@ -749,7 +749,8 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 
 ## 11. Component dev kit: overlays and virtual lists
 
-**Done.** `virtualRows` with `@@virtualRows` (fixed and measured rows, tables, `scrollTo`, the first rows from the server)
+**Done.** `virtualRows` with `@@virtualRows` (fixed and measured rows, tables, `scrollTo`, every row
+reached by the keys of `@@rovingFocus`, the first rows from the server)
 and `openDialog` (a component in a modal `<dialog>`, answering with its `closed` event), in `@xaendar/directives` beside
 `@@portal`, `@@focusTrap` and `@@rovingFocus`: no package of its own. Menus and tooltips are the platform's, `popover` with
 CSS anchor positioning: the Portals and overlays page explains it.

@@ -1,8 +1,11 @@
 import { membersOf, readActiveElement } from '@xaendar/internals/dom';
+import type { RowList } from '../../types/row-list.type';
 import type { RowScrollOptions } from '../../types/row-scroll-options.type';
 import type { RowScroller } from '../../types/row-scroller.type';
+import { ROW_LISTS } from '../../utils/row-list/row-list.utils';
 import { adoptSpacerSheet } from '../../utils/rows-spacer/rows-spacer.utils';
 import { findScroller } from '../../utils/scroller/scroller.utils';
+import type { RovingFocus } from '../roving-focus/roving-focus.model';
 import type { VirtualWindow } from '../virtual-window/virtual-window.model';
 
 /**
@@ -41,6 +44,28 @@ type RowTarget = {
    * The scroll the row was reached at, `undefined` until it is.
    */
   top?: number;
+  /**
+   * What waits for the row to be rendered: given to the change of rows the scroll makes, and dropped when it makes none.
+   */
+  done?: (() => void) | undefined;
+};
+
+/**
+ * What held the focus in a row gone out of view.
+ */
+type LeftElement = {
+  /**
+   * The element, no longer in the page.
+   */
+  readonly element: HTMLElement;
+  /**
+   * The index of the row it was in.
+   */
+  readonly row: number;
+  /**
+   * Whether its item was removed, another one having taken its place.
+   */
+  readonly isReplaced?: boolean;
 };
 
 /**
@@ -49,8 +74,11 @@ type RowTarget = {
  *
  * The rows change in the `scroll` event, which the browser dispatches before it paints, and are measured in the microtask
  * after they are rendered: the layout this has the browser compute is the one it paints.
+ *
+ * `@@rovingFocus` finds it in `ROW_LISTS` and has it bring the focus to the rows not rendered: the row is scrolled to, and
+ * takes the focus as soon as it is rendered.
  */
-export class RowsViewport implements RowScroller {
+export class RowsViewport implements RowScroller, RowList {
   /**
    * The element holding the rows.
    */
@@ -104,6 +132,14 @@ export class RowsViewport implements RowScroller {
    * are measured or change height, as the images of a chat do once loaded.
    */
   private _target?: RowTarget | undefined;
+  /**
+   * What the element took the focus from, where the arrows go on from ({@link resume}).
+   */
+  private _left?: LeftElement | undefined;
+  /**
+   * What held the focus as the items changed, until their rows are rendered.
+   */
+  private _held?: LeftElement | undefined;
 
   /**
    * Creates what follows a list, which waits for its rows ({@link follow}).
@@ -112,6 +148,7 @@ export class RowsViewport implements RowScroller {
    */
   public constructor(element: HTMLElement) {
     this._element = element;
+    ROW_LISTS.set(element, this);
   }
 
   /**
@@ -120,15 +157,36 @@ export class RowsViewport implements RowScroller {
    * @param window - The part of the list rendered.
    */
   public follow(window: VirtualWindow): void {
+    // Before the `@for` renders the new items, which may remove the row holding the focus
+    const element = this._window && this._focused();
+    this._held = element ? this._follow({ element, row: this._rowOf(element) }, window) : undefined;
+    this._left &&= this._follow(this._left, window);
     if (this._window !== window) {
       this._window?.attach(undefined);
       this._window = window;
-      this._anchor = this._target = undefined;
+      this._anchor = this._target = this._left = undefined;
       // Attached again to the new list by the refresh
       this.release();
     }
 
     this.refresh();
+  }
+
+  /**
+   * Finds where the item of a row is after the items changed.
+   *
+   * @param left - What held the focus, and its row before the change.
+   * @param window - The part of the list rendered.
+   * @returns The same, with its row now: the same place when the item was removed.
+   */
+  private _follow(left: LeftElement, window: VirtualWindow): LeftElement {
+    const items = this._anchor?.items;
+    if (window !== this._window || !items || left.row >= items.length || items === window.items()) {
+      return left;
+    }
+
+    const row = window.indexOf(items[left.row], left.row);
+    return row < 0 ? { ...left, isReplaced: true } : { ...left, row };
   }
 
   /**
@@ -139,7 +197,10 @@ export class RowsViewport implements RowScroller {
       this._queued = true;
       queueMicrotask(() => {
         this._queued = false;
+        const held = this._held;
+        this._held = undefined;
         if (this._window && membersOf(this._element).isConnected) {
+          this._takeFocus(held);
           this._listen(this._window);
           this._update();
         }
@@ -161,6 +222,14 @@ export class RowsViewport implements RowScroller {
       this._frame = 0;
       this._scroller = undefined;
     }
+  }
+
+  /**
+   * Stops following the list for good.
+   */
+  public destroy(): void {
+    this.release();
+    ROW_LISTS.delete(this._element);
   }
 
   /**
@@ -190,6 +259,174 @@ export class RowsViewport implements RowScroller {
   public scrollTo(index: number, options: RowScrollOptions): void {
     this._target = { index, options };
     this.refresh();
+  }
+
+  /**
+   * Keeps in view the row of an item about to take the focus: with `measure`, the rows around it may not be measured yet,
+   * and the row scrolled to before is no longer the one to keep.
+   *
+   * @param item - The item.
+   */
+  public keep(item: HTMLElement): void {
+    const row = this._rowOf(item);
+    if (row >= 0 && this._height && this._window!.measure) {
+      this.scrollTo(row, { block: 'nearest' });
+    }
+  }
+
+  /**
+   * Moves the focus to the first row not rendered the way the key goes, or, when the key enters the rows (`Home`, `End`, the
+   * other end with `wrap`, a header), to the one at that end.
+   *
+   * @param group - The group whose focus moves.
+   * @param target - The item the focus leaves, `undefined` when the key goes to an end of the group from anywhere.
+   * @param next - The item found among the ones rendered, the target itself after going round all of them, `undefined` for
+   *   none.
+   * @param step - `1` forward, `-1` backward.
+   * @param isColumn - Whether the focus stays in the column.
+   * @returns `false` when no row is missing before the item found, or the list is not laid out (a DOM of tests), which
+   *   never renders other rows.
+   */
+  public reach(group: RovingFocus, target: HTMLElement | undefined, next: HTMLElement | undefined, step: number, isColumn: boolean): boolean {
+    const from = target ? this._rowOf(target) : -1;
+    const to = next ? this._rowOf(next) : -1;
+    // Going round, the item found may be in the same row: before the target, or in the column after
+    const isOnward = from >= 0 && to >= 0 && next !== target && (isColumn ? (to - from) * step > 0 : isAfter(target!, next!) === step > 0);
+    if (!this._height || isOnward) {
+      return false;
+    }
+
+    const end = to < 0 ? -1 : step > 0 ? 0 : this._window!.items().length - 1;
+    const beyond = from < 0 ? -1 : this._beyond(step);
+    const row = beyond < 0 ? end : beyond;
+    if (row < 0 || this._isRendered(row)) {
+      return false;
+    }
+
+    const column = isColumn ? group.columnOf(beyond < 0 ? next! : target!) : undefined;
+    this._seek(group, row, step, column, end < 0 ? from : end);
+    return true;
+  }
+
+  /**
+   * Moves the focus for a key pressed on the list, which took it from a row gone out of view: that row is rendered again,
+   * and the key moves from it, as in a `<select>` showing its options. When its item was removed, the arrows go to the ones
+   * that were beside it. A key the group does not handle is left to the browser.
+   *
+   * @param group - The group whose focus moves.
+   * @param event - The `keydown`.
+   */
+  public resume(group: RovingFocus, event: KeyboardEvent): void {
+    const left = this._left;
+    if (!left || !group.stepOf(event, left.element)) {
+      return;
+    }
+
+    event.preventDefault();
+    const end = this._window!.items().length - 1;
+    const row = Math.min(left.row, end);
+    const column = group.columnOf(left.element);
+    this._reveal(row, () => {
+      const item = this._itemFrom(group, row, 1, column);
+      // The item now in the place of the one removed is the next one, or the previous one past the end of the list
+      if (item && left.isReplaced && event.key === (left.row > end ? 'ArrowUp' : 'ArrowDown')) {
+        group.focus(item);
+      } else if (item) {
+        group.move(event, item);
+      }
+    });
+  }
+
+  /**
+   * Gives the focus to the first item available from a row on, rendering the rows after it while the ones rendered hold
+   * none, as a long run of disabled options.
+   *
+   * @param group - The group whose focus moves.
+   * @param row - The index of the row.
+   * @param step - `1` forward, `-1` backward.
+   * @param column - The column to stay in, `undefined` for any.
+   * @param otherwise - The row to look from once none is left: the other end of the list, or the row the focus leaves.
+   *   `-1` for none.
+   */
+  private _seek(group: RovingFocus, row: number, step: number, column: number | undefined, otherwise: number): void {
+    this._reveal(row, () => {
+      const item = this._itemFrom(group, row, step, column);
+      const beyond = this._beyond(step);
+      if (item) {
+        group.focus(item);
+      } else if (beyond >= 0) {
+        this._seek(group, beyond, step, column, otherwise);
+      } else if (otherwise >= 0) {
+        this._seek(group, otherwise, step, column, -1);
+      }
+    });
+  }
+
+  /**
+   * Gives the first item available from a row on, among the rows rendered.
+   *
+   * @param group - The group of the items.
+   * @param row - The index of the row.
+   * @param step - `1` forward, `-1` backward.
+   * @param column - The column preferred, `undefined` for any.
+   * @returns The item, `undefined` when there is none.
+   */
+  private _itemFrom(group: RovingFocus, row: number, step: number, column: number | undefined): HTMLElement | undefined {
+    const items = group.items().filter(item => {
+      const index = this._rowOf(item);
+      return index >= 0 && (index - row) * step >= 0;
+    });
+    const ordered = step > 0 ? items : items.reverse();
+    return ordered.find(item => column === undefined || group.columnOf(item) === column) ?? ordered[0];
+  }
+
+  /**
+   * Runs something once a row is rendered, scrolling to it when it is not.
+   *
+   * @param index - The index of the row.
+   * @param done - What to run.
+   */
+  private _reveal(index: number, done: () => void): void {
+    if (this._isRendered(index)) {
+      done();
+    } else {
+      this._target = { index, options: { block: 'nearest' }, done };
+      this.refresh();
+    }
+  }
+
+  /**
+   * Tells whether a row is rendered.
+   *
+   * @param index - The index of the row.
+   * @returns `true` when it is.
+   */
+  private _isRendered(index: number): boolean {
+    const row = index - this._window!.start();
+    return row >= 0 && row < membersOf(this._element).children.length;
+  }
+
+  /**
+   * Gives the first row not rendered past an end of the ones rendered.
+   *
+   * @param step - `1` for the row after them, `-1` for the one before.
+   * @returns The index of the row, `-1` when the list ends there.
+   */
+  private _beyond(step: number): number {
+    const start = this._window!.start();
+    const row = step > 0 ? start + membersOf(this._element).children.length : start - 1;
+    return row < this._window!.items().length ? row : -1;
+  }
+
+  /**
+   * Gives the row an element is in.
+   *
+   * @param element - The element.
+   * @returns The index of the row, `-1` for an element in none of the list.
+   */
+  private _rowOf(element: HTMLElement): number {
+    const row = Array.from(membersOf(this._element).children).findIndex(row => membersOf(row).contains(element));
+    return row < 0 ? row : this._window!.start() + row;
   }
 
   /**
@@ -258,14 +495,24 @@ export class RowsViewport implements RowScroller {
       return;
     }
 
+    const done = this._target?.done;
+    if (done) {
+      this._target!.done = undefined;
+    }
+
     if (!this._aim(window)) {
       this._keepAnchor(window);
     }
 
     const { first, last } = this._readAnchor(window);
-    const focused = this._focused();
+    const element = this._focused();
+    const focused = element ? { element, row: this._rowOf(element) } : undefined;
+    if (focused) {
+      this._left = undefined;
+    }
+
     if (window.show(first, last)) {
-      queueMicrotask(() => this._rendered(focused));
+      queueMicrotask(() => this._rendered(focused, done));
     }
   }
 
@@ -288,29 +535,41 @@ export class RowsViewport implements RowScroller {
    *
    * @returns The element, `null` when none does.
    */
-  private _focused(): Element | null {
+  private _focused(): HTMLElement | null {
     const members = membersOf(this._element);
     const active = readActiveElement(members.getRootNode());
-    return active !== this._element && members.contains(active) ? active : null;
+    return active !== this._element && members.contains(active) ? active as HTMLElement : null;
   }
 
   /**
-   * Measures the rows just rendered, and takes the focus of the one gone.
+   * Measures the rows just rendered, and takes the focus of the one gone, unless what waited for them gives it to another
+   * row: a screen reader then tells that row alone.
    *
-   * @param focused - The element that held the focus, `null` for none.
+   * @param focused - The element that held the focus and its row, `undefined` for none.
+   * @param done - What waited for the rows.
    */
-  private _rendered(focused: Element | null): void {
+  private _rendered(focused: LeftElement | undefined, done: (() => void) | undefined): void {
+    done?.();
+    this._takeFocus(focused);
+    if (this._scroller && this._measure()) {
+      this._update();
+    }
+  }
+
+  /**
+   * Gives the list the focus of a row gone, which would else go back to the top of the page, unless something took it.
+   *
+   * @param left - The element that held the focus and its row, `undefined` for none.
+   */
+  private _takeFocus(left: LeftElement | undefined): void {
     const members = membersOf(this._element);
-    if (focused && !members.contains(focused)) {
+    if (left && !members.contains(left.element) && isFocusLost()) {
+      this._left = left;
       if (!members.hasAttribute('tabindex')) {
         members.setAttribute('tabindex', '-1');
       }
 
       members.focus({ preventScroll: true });
-    }
-
-    if (this._scroller && this._measure()) {
-      this._update();
     }
   }
 
@@ -519,4 +778,24 @@ export class RowsViewport implements RowScroller {
 
     return this._page ? innerHeight : membersOf(this._scroller!).clientHeight;
   }
+}
+
+/**
+ * Tells whether an element comes after another one in the document.
+ *
+ * @param element - The element it is compared with.
+ * @param other - The other one.
+ * @returns `true` when it does.
+ */
+function isAfter(element: Element, other: Element): boolean {
+  return (membersOf(element).compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+}
+
+/**
+ * Tells whether nothing holds the focus, as after the element holding it is removed.
+ *
+ * @returns `true` when the next Tab starts from the top of the page.
+ */
+function isFocusLost(): boolean {
+  return !document.activeElement || document.activeElement === document.body;
 }

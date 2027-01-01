@@ -1904,7 +1904,7 @@
           "p2Li2": "<code>horizontal</code>, invertite in un testo da destra a sinistra;",
           "p2Li3": "<code>both</code>, per una griglia: con le voci in righe (<code>role=\"row\"</code> o <code>&lt;tr&gt;</code>) su e giù seguono la colonna (anche con <code>vertical</code>), <code>Home</code> e <code>End</code> vanno agli estremi della riga, e con <code>Ctrl</code> alla prima e all'ultima cella.",
           "p2End": "I suoi valori sono un'unione di letterali, scritti come valore statico, <code>orientation=\"horizontal\"</code>, che il compilatore controlla come il suo letterale. <code>wrap</code>, <code>true</code> di default, passa dall'ultima voce alla prima, e in una griglia dalla fine di una riga o di una colonna a quella dopo.",
-          "p3": "Tab entra sulla voce selezionata o spuntata (<code>aria-selected</code>, <code>aria-checked</code>), altrimenti su quella corrente (<code>aria-current</code>), anche se è stata scelta nel frattempo; se non ce n'è una, sull'ultima voce che ha ricevuto il focus dai tasti, dal mouse o dal codice, all'inizio sulla prima. Le voci vengono lette quando servono: quelle che un <code>@for</code> o un <code>@if</code> aggiunge o toglie seguono, e le voci disabilitate, nascoste o inerti vengono saltate (i tasti si spostano dal posto di una voce disabilitata mentre ha il focus), come quelle di un gruppo con un suo <code>@@rovingFocus</code> al suo interno (un menu in una toolbar), che gestisce quel gruppo. Un elemento che non è più una voce, con un altro <code>items</code> o quando la direttiva non è più applicata, riprende il <code>tabindex</code> che aveva. Qui il focus su una tab la seleziona anche, come suggerisce il pattern delle tab: la direttiva sposta il focus, il componente decide cosa significa.",
+          "p3": "Tab entra sulla voce selezionata o spuntata (<code>aria-selected</code>, <code>aria-checked</code>), altrimenti su quella corrente (<code>aria-current</code>), anche se è stata scelta nel frattempo; se non ce n'è una, sull'ultima voce che ha ricevuto il focus dai tasti, dal mouse o dal codice, all'inizio sulla prima. Le voci vengono lette quando servono: quelle che un <code>@for</code> o un <code>@if</code> aggiunge o toglie seguono, e le voci disabilitate, nascoste o inerti vengono saltate (i tasti si spostano dal posto di una voce disabilitata mentre ha il focus), come quelle di un gruppo con un suo <code>@@rovingFocus</code> al suo interno (un menu in una toolbar), che gestisce quel gruppo. In una <a href=\"/it/directives/virtual-rows\">lista lunga</a> i tasti raggiungono anche le righe non renderizzate. Un elemento che non è più una voce, con un altro <code>items</code> o quando la direttiva non è più applicata, riprende il <code>tabindex</code> che aveva. Qui il focus su una tab la seleziona anche, come suggerisce il pattern delle tab: la direttiva sposta il focus, il componente decide cosa significa.",
           "p4": "In una toolbar con un campo di testo, o un elemento con <code>contenteditable</code>, i tasti che ne muovono il cursore restano al campo, e una freccia, <code>Home</code> o <code>End</code> sposta il focus quando il cursore è già a quell'estremità del testo. Le frecce del gruppo spostano sempre il focus da un campo di cui il browser non dice dov'è il cursore (<code>type=\"number\"</code>, <code>type=\"email\"</code>), da un <code>type=\"range\"</code> e da una <code>&lt;select&gt;</code>. Una voce con frecce sue, come un <code>role=\"slider\"</code>, le tiene chiamando <code>preventDefault()</code>."
         },
         "trap": {
@@ -1978,6 +1978,13 @@
           "li4": "<code>overscan</code>: le righe renderizzate sopra e sotto quelle in vista, 5 se non indicato. Con più righe si vede meno vuoto scorrendo in fretta.",
           "li5": "<code>initial</code>: le righe renderizzate prima che la lista abbia un layout, 20 se non indicato. Sono quelle che scrive il server."
         },
+        "keyboard": {
+          "title": "Da tastiera",
+          "p1": "<a href=\"/it/directives/focus\"><code>@@rovingFocus</code></a> sulla stessa lista, o sulla tabella intorno al suo <code>&lt;tbody&gt;</code>, raggiunge ogni riga, renderizzata o no: <code>Home</code> e <code>End</code> vanno al primo e all’ultimo elemento, le frecce oltre quelli in vista e, con <code>wrap</code>, da un estremo all’altro. In una griglia il focus resta nella sua colonna.",
+          "example1": "Diecimila opzioni",
+          "p2": "Se l’utente scorre lontano dalla riga che ha il focus, con la rotella o con <code>PagGiù</code>, la freccia successiva riparte da quella riga, come in una <code>&lt;select&gt;</code> che mostra le sue opzioni: la lista torna lì.",
+          "p3": "Tab entra sull’opzione selezionata se è renderizzata, altrimenti sulla prima renderizzata: apri la lista su quella selezionata con <code>rows.scrollTo(index)</code>."
+        },
         "table": {
           "title": "Tabelle",
           "p1": "In una tabella l’elemento che contiene le righe è il <code>&lt;tbody&gt;</code>. Le colonne prendono la larghezza dalle righe in vista: <code>table-layout: fixed</code> le tiene ferme mentre si scorre. Il riquadro con <code>overflow-x: auto</code> attorno a una tabella larga cresce con lei: le righe seguono la pagina, o ciò che scorre intorno al riquadro.",
@@ -1995,7 +2002,7 @@
           },
           "callout2": {
             "heading": "Lo stato di una riga",
-            "body": "Una riga che esce dalla vista viene distrutta, e ricreata quando torna: ciò che deve ricordare, come un campo in corso di scrittura, appartiene all’elemento. Una riga che ha il focus lo cede alla lista."
+            "body": "Una riga che esce dalla vista viene distrutta, e ricreata quando torna: ciò che deve ricordare, come un campo in corso di scrittura, appartiene all’elemento. Una riga che ha il focus lo cede alla lista, e i tasti di <code>@@rovingFocus</code> ripartono da quella riga; così fa anche una riga il cui elemento viene tolto, e le frecce vanno alle righe che le stavano accanto."
           },
           "callout3": {
             "heading": "Animazioni delle righe",

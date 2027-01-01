@@ -1,0 +1,14 @@
+@import { RovingFocusDirective, VirtualRowsDirective } from '@xaendar/directives'
+
+<ul role="listbox" aria-label="Seat" @@rovingFocus @@virtualRows(rows="{rows}")>
+  @for (seat of rows(); track seat.id) {
+    <li role="option"
+      aria-selected="{ seat.id === selected() }"
+      aria-posinset="{rows.start() + $index + 1}"
+      aria-setsize="{rows.total()}"
+      (focus)="selected.set(seat.id)">
+      { seat.name }
+    </li>
+  }
+</ul>
+<p>Seat chosen: { selected() }</p>

@@ -164,6 +164,18 @@ export class VirtualWindow<Item = unknown> {
   }
 
   /**
+   * Finds the row an item is now at, once the items changed.
+   *
+   * @param item - The item, one of those before.
+   * @param index - The index it had.
+   * @returns The index, `-1` when it is no longer there.
+   */
+  public indexOf(item: Item, index: number): number {
+    const key = this._track(item, index);
+    return untracked(this.items).findIndex((other, i) => this._track(other, i) === key);
+  }
+
+  /**
    * Gives the places of some rows, to find how far they go as the items change ({@link shiftOf}).
    *
    * @param first - The index of the item of the first one.

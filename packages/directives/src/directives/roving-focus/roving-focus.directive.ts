@@ -14,7 +14,8 @@ import type { RovingFocusOrientation } from '../../types/roving-focus-orientatio
  * them: from the field, an arrow moves the focus once the caret is at that end of the text.
  *
  * The items are the descendants matching `items`, disabled, hidden and inert ones left out, read whenever they are
- * needed: the ones a `@for` or an `@if` adds or removes follow. Nothing runs on the server: the browser writes the
+ * needed: the ones a `@for` or an `@if` adds or removes follow. In a long list (`@@virtualRows`) the keys reach the rows not
+ * rendered too. Nothing runs on the server: the browser writes the
  * `tabindex` once it renders or hydrates the element.
  *
  * @example

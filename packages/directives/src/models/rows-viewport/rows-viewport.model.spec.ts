@@ -9,6 +9,8 @@ await vi.hoisted(async () => {
 
 const { effect, signal } = await import('@xaendar/reactivity');
 const { VirtualWindow } = await import('../virtual-window/virtual-window.model');
+const { ROW_LISTS } = await import('../../utils/row-list/row-list.utils');
+const { RovingFocus } = await import('../roving-focus/roving-focus.model');
 const { RowsViewport } = await import('./rows-viewport.model');
 
 /**
@@ -82,9 +84,10 @@ const resize = async () => {
 
 /**
  * Lays out a list of numbers, 10 px each but the ones of `heights`, 100 px below the top of the window and 5 px inside its
- * element, which a view of 100 px scrolls: an element around it, the element itself or the page.
+ * element, which a view of 100 px scrolls: an element around it, the element itself or the page. With `cells` each row is
+ * the one of a grid, whose first cell holds the number.
  */
-async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'page', measure = false, overscan = 0, gap = 0, options = {}, tag = 'ul' } = {}) {
+async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'page', measure = false, overscan = 0, gap = 0, options = {}, tag = 'ul', cells = 0, disabled = (_: number): boolean => false } = {}) {
   const heights = new Map<number, number>();
   const items = signal(Array.from({ length: count }, (_, index) => index));
   const window = new VirtualWindow(() => items(), Object.assign({ size: 10, measure, overscan, initial: 3 }, options));
@@ -126,6 +129,19 @@ async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'pag
     kept.forEach((row, item) => rows.includes(item) || row.remove());
     rows.forEach((item, position) => {
       const row = kept.get(item) ?? Object.assign(document.createElement('li'), { textContent: String(item), tabIndex: 0 });
+      if (!kept.has(item)) {
+        row.setAttribute('aria-disabled', String(disabled(item)));
+        if (cells) {
+          row.setAttribute('role', 'row');
+          row.replaceChildren(...range(0, cells - 1).map(cell => {
+            const element = document.createElement('i');
+            element.setAttribute('role', 'gridcell');
+            element.textContent = cell ? '' : String(item);
+            return element;
+          }));
+        }
+      }
+
       row.getBoundingClientRect = () => {
         const index = [...list.children].indexOf(row);
         const above = [...list.children].slice(0, index).reduce((sum, { textContent }) => sum + heightOf(Number(textContent)) + gap, 0);
@@ -154,6 +170,34 @@ async function setup({ count = 1000, by = 'around' as 'around' | 'itself' | 'pag
   };
   return { contentHeight, heights, items, list, placeOf, scroll, scrollBy, scroller, state, view, viewport, window, shown: () => Array.from(list.children, row => Number(row.textContent)) };
 }
+
+/**
+ * Moves the focus among the rows of a list with the keys, as `@@rovingFocus` on an element does.
+ */
+function rove(container: HTMLElement, options = {}) {
+  const group = new RovingFocus(container, { items: 'li', orientation: 'vertical', wrap: true, ...options });
+  stops.push(() => group.destroy());
+  return async (key: string, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+    container.addEventListener('keydown', () => group.handleEvent(event), { once: true });
+    document.activeElement!.dispatchEvent(event);
+    // A long run of disabled rows is rendered a view at a time
+    for (let i = 0; i < 20; i++) {
+      await settle();
+    }
+
+    return event.defaultPrevented;
+  };
+}
+
+/**
+ * Tells what holds the focus: the number of a row, with the position of the cell in a grid, or the text of anything else.
+ */
+const focus = () => {
+  const element = document.activeElement!;
+  const row = element.closest('[role="row"]');
+  return row ? `${row.textContent}:${[...row.children].indexOf(element)}` : element.tagName === 'LI' ? element.textContent : element.tagName;
+};
 
 /**
  * The numbers from one to another, included.
@@ -531,6 +575,292 @@ describe('RowsViewport', () => {
     expect(shown()).toEqual(range(49, 59));
     expect(document.activeElement).toBe(other);
     expect(list.hasAttribute('tabindex')).toBe(false);
+  });
+
+  it.each([false, true])('gives the focus to the rows not rendered as the keys reach them, with measure %s', async measure => {
+    const { list, heights, shown } = await setup({ measure });
+    heights.set(500, 30);
+    const press = rove(list);
+    const events = new Array<string>();
+    list.addEventListener('focusin', ({ target }) => events.push((target as HTMLElement).tagName));
+    (list.children[0] as HTMLElement).focus();
+
+    await press('End');
+    expect(focus()).toBe('999');
+    await press('ArrowDown');
+    expect(focus()).toBe('0');
+    await press('ArrowUp');
+    expect(focus()).toBe('999');
+    await press('Home');
+    expect(focus()).toBe('0');
+    // The list never holds it on the way
+    expect(events).toEqual(Array.from({ length: 5 }, () => 'LI'));
+
+    for (let i = 1; i <= 15; i++) {
+      expect(await press('ArrowDown')).toBe(true);
+      expect(focus()).toBe(String(i));
+    }
+
+    expect(shown()).not.toContain(0);
+    for (let i = 14; i >= 0; i--) {
+      await press('ArrowUp');
+      expect(focus()).toBe(String(i));
+    }
+  });
+
+  it('keeps in view the row focused while the rows around it are measured, not the one scrolled to before', async () => {
+    const { heights, list, placeOf, state } = await setup({ measure: true, overscan: 3 });
+    range(0, 999).forEach(item => heights.set(item, 10 + item % 5 * 10));
+    const press = rove(list);
+    (list.children[0] as HTMLElement).focus();
+
+    for (let i = 1; i <= 30; i++) {
+      await press('ArrowDown');
+      await resize();
+      await frame();
+      expect(focus()).toBe(String(i));
+      expect(placeOf(i)).toBeGreaterThanOrEqual(0);
+      expect(placeOf(i)! + heights.get(i)!).toBeLessThanOrEqual(state.height);
+    }
+  });
+
+  it('stays on the last row, and on the first one, without wrap', async () => {
+    const { list } = await setup();
+    const press = rove(list, { wrap: false });
+    (list.children[0] as HTMLElement).focus();
+
+    await press('ArrowUp');
+    expect(focus()).toBe('0');
+    await press('End');
+    await press('ArrowDown');
+    expect(focus()).toBe('999');
+  });
+
+  it('goes past the disabled rows, however many they are', async () => {
+    const { list } = await setup({ count: 200, disabled: item => (item > 20 && item < 90) || item > 150 });
+    const press = rove(list);
+    (list.children[0] as HTMLElement).focus();
+
+    await press('End');
+    expect(focus()).toBe('150');
+    await press('ArrowDown');
+    expect(focus()).toBe('0');
+    await press('ArrowUp');
+    expect(focus()).toBe('150');
+    for (let item = 149; item >= 90; item--) {
+      await press('ArrowUp');
+    }
+
+    expect(focus()).toBe('90');
+    await press('ArrowUp');
+    expect(focus()).toBe('20');
+    await press('ArrowDown');
+    expect(focus()).toBe('90');
+  });
+
+  it('goes back to the row it left when the ones after it are all disabled, without wrap', async () => {
+    const { list } = await setup({ count: 200, disabled: item => item > 5 });
+    const press = rove(list, { wrap: false });
+    (list.children[5] as HTMLElement).focus();
+
+    await press('ArrowDown');
+    expect(focus()).toBe('5');
+  });
+
+  it('leaves the focus on the list when no row is left to take it', async () => {
+    let isDisabled = false;
+    const { list } = await setup({ count: 200, disabled: () => isDisabled });
+    const press = rove(list);
+    (list.children[0] as HTMLElement).focus();
+    isDisabled = true;
+
+    await press('End');
+    expect(focus()).toBe('UL');
+    await press('ArrowDown');
+    expect(focus()).toBe('UL');
+  });
+
+  it('keeps the column in a grid, entered from its header as well', async () => {
+    const { list, scroll, view } = await setup({ cells: 3 });
+    const header = document.createElement('div');
+    header.setAttribute('role', 'row');
+    header.innerHTML = '<b role="gridcell" tabindex="0">a</b><b role="gridcell" tabindex="0">b</b><b role="gridcell" tabindex="0"></b>';
+    view.prepend(header);
+    const press = rove(view, { items: '[role="gridcell"]', orientation: 'both' });
+    const cell = (row: number, column: number) => list.children[row].children[column] as HTMLElement;
+    cell(9, 1).focus();
+
+    await press('ArrowDown');
+    expect(focus()).toBe('10:1');
+    await press('End');
+    expect(focus()).toBe('10:2');
+    await press('ArrowRight');
+    expect(focus()).toBe('11:0');
+    await press('End', { ctrlKey: true });
+    expect(focus()).toBe('999:2');
+    await press('Home', { ctrlKey: true });
+    expect(focus()).toBe('ab:0');
+
+    await scroll(5000);
+    (header.children[1] as HTMLElement).focus();
+    await press('ArrowDown');
+    expect(focus()).toBe('0:1');
+    await press('ArrowUp');
+    expect(focus()).toBe('ab:1');
+    await press('ArrowUp');
+    expect(focus()).toBe('999:0');
+  });
+
+  it('goes round to the next row, or to the next column, when a single row is rendered', async () => {
+    const { list, state } = await setup({ cells: 2, options: { initial: 1 } });
+    state.height = 1;
+    dispatchEvent(new Event('resize'));
+    await settle();
+    expect(list.children).toHaveLength(1);
+    const press = rove(list, { items: '[role="gridcell"]', orientation: 'both' });
+    (list.children[0].children[1] as HTMLElement).focus();
+
+    await press('ArrowRight');
+    expect(focus()).toBe('1:0');
+    await press('ArrowDown');
+    expect(focus()).toBe('2:0');
+  });
+
+  it('goes on from the row that held the focus as it went out of view', async () => {
+    const { items, list, scroll, shown, viewport, window } = await setup();
+    const press = rove(list);
+    (list.children[3] as HTMLElement).focus();
+    await scroll(5000);
+    expect(focus()).toBe('UL');
+
+    // The keys of no use to the group are the browser's
+    for (const init of [{ key: 'ArrowRight' }, { key: 'ArrowDown', ctrlKey: true }, { key: 'ArrowDown', altKey: true }, { key: 'PageDown' }]) {
+      expect(await press(init.key, init)).toBe(false);
+    }
+
+    expect(shown()).toContain(500);
+    expect(await press('ArrowDown')).toBe(true);
+    expect(focus()).toBe('4');
+
+    await scroll(5000);
+    await press('End');
+    expect(focus()).toBe('999');
+
+    // The row in view again, and a list now shorter
+    await scroll(0);
+    await scroll(9900);
+    await press('ArrowUp');
+    expect(focus()).toBe('998');
+    await scroll(0);
+    items.set(range(0, 49));
+    viewport.follow(window as unknown as VirtualWindowType);
+    await settle();
+    await press('ArrowUp');
+    expect(focus()).toBe('49');
+  });
+
+  it('takes the focus of a row removed, the arrows going to the ones that were beside it', async () => {
+    const { items, list, viewport, window } = await setup();
+    const change = async (next: number[]) => {
+      items.set(next);
+      viewport.follow(window as unknown as VirtualWindowType);
+      await settle();
+    };
+    const press = rove(list, { wrap: false });
+    (list.children[3] as HTMLElement).focus();
+    await change(items().filter(item => item !== 3));
+    expect(focus()).toBe('UL');
+    await press('ArrowDown');
+    expect(focus()).toBe('4');
+
+    await change(items().filter(item => item !== 4));
+    await press('ArrowUp');
+    expect(focus()).toBe('2');
+
+    // Past the end of a list now shorter, then empty
+    await press('End');
+    await change(range(0, 499));
+    expect(focus()).toBe('UL');
+    await press('ArrowUp');
+    expect(focus()).toBe('499');
+    await change([]);
+    expect(focus()).toBe('UL');
+    await press('ArrowUp');
+    expect(focus()).toBe('UL');
+    await change(range(0, 9));
+    await press('Home');
+    expect(focus()).toBe('0');
+  });
+
+  it('goes on from the item that held the focus wherever the change of the items takes it, and leaves the focus given elsewhere', async () => {
+    const { items, list, scroll, viewport, window } = await setup();
+    const change = async (next: number[], then = () => undefined as void) => {
+      items.set(next);
+      viewport.follow(window as unknown as VirtualWindowType);
+      await Promise.resolve().then(then);
+      await settle();
+    };
+    const press = rove(list);
+    (list.children[3] as HTMLElement).focus();
+    await change([...range(1000, 1099), ...items()]);
+    expect(focus()).toBe('UL');
+    await press('ArrowDown');
+    expect(focus()).toBe('4');
+
+    await scroll(5000);
+    await change(items().slice(50));
+    await press('ArrowUp');
+    expect(focus()).toBe('3');
+
+    const other = document.body.appendChild(document.createElement('button'));
+    await change(items().filter(item => item !== 3), () => other.focus());
+    expect(focus()).toBe('BUTTON');
+  });
+
+  it('goes on from the same cell of the row that held the focus', async () => {
+    const { list, scroll } = await setup({ cells: 3 });
+    const press = rove(list, { items: '[role="gridcell"]', orientation: 'both' });
+    (list.children[3].children[2] as HTMLElement).focus();
+
+    await scroll(5000);
+    await press('ArrowDown');
+    expect(focus()).toBe('4:2');
+  });
+
+  it('has no row to go on from when the list took the focus by itself, or is another one', async () => {
+    const { list, scroll, viewport } = await setup();
+    const press = rove(list);
+    list.tabIndex = 0;
+    list.focus();
+    expect(await press('ArrowDown')).toBe(false);
+    expect(focus()).toBe('UL');
+
+    (list.children[3] as HTMLElement).focus();
+    await scroll(5000);
+    viewport.follow(new VirtualWindow(() => range(0, 99), { size: 10 }) as unknown as VirtualWindowType);
+    await settle();
+    expect(await press('ArrowDown')).toBe(false);
+  });
+
+  it('leaves the focus to the rows rendered while the list is not laid out', async () => {
+    const { list, state } = await setup();
+    state.shown = false;
+    dispatchEvent(new Event('resize'));
+    const press = rove(list);
+    (list.children[0] as HTMLElement).focus();
+
+    await press('End');
+    expect(focus()).toBe('9');
+  });
+
+  it('is the list of its element until it is destroyed', async () => {
+    const { list, viewport } = await setup();
+    expect(ROW_LISTS.get(list)).toBe(viewport);
+
+    viewport.release();
+    expect(ROW_LISTS.get(list)).toBe(viewport);
+    viewport.destroy();
+    expect(ROW_LISTS.has(list)).toBe(false);
   });
 
   it('stops following a list released, or out of the document, and the one another list replaces', async () => {

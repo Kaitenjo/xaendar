@@ -1,6 +1,7 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
 @import { ActivityLogComponent } from '../../../examples/directives/virtual-rows/activity-log/activity-log.xd.component.ts'
+@import { OptionsListComponent } from '../../../examples/directives/virtual-rows/options-list/options-list.xd.component.ts'
 @import { PeopleListComponent } from '../../../examples/directives/virtual-rows/people-list/people-list.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
@@ -51,6 +52,16 @@
   <li @@htmlTranslation(key="pages.directives.virtualRows.options.li4") />
   <li @@htmlTranslation(key="pages.directives.virtualRows.options.li5") />
 </ul>
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.virtualRows.keyboard.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.virtualRows.keyboard.p1") />
+<docs-example name="directives/virtual-rows/options-list" heading="{i18n.translations().pages.directives.virtualRows.keyboard.example1}">
+  <ex-options-list />
+</docs-example>
+<p @@htmlTranslation(key="pages.directives.virtualRows.keyboard.p2") />
+<p @@htmlTranslation(key="pages.directives.virtualRows.keyboard.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.directives.virtualRows.table.title') }

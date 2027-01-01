@@ -12,7 +12,8 @@ import { toSpacerStyle } from '../../utils/rows-spacer/rows-spacer.utils';
  * The rows are the ones of `virtualRows`, one element each and nothing else inside the element, whose `::before` and
  * `::after` keep the room of the others.
  *
- * A row holding the focus that goes out of view gives it to the element, instead of losing it. The rows out of view are
+ * A row holding the focus that goes out of view gives it to the element, instead of losing it. With `@@rovingFocus` the keys
+ * go on from that row, and reach the ones not rendered as well: `Home` and `End` are the first and the last item. The rows out of view are
  * not in the page: the search of the browser does not find them, and a screen reader knows them from `aria-setsize` and
  * `aria-posinset` (`aria-rowcount` and `aria-rowindex` in a table), written with `rows.total()` and `rows.start()`.
  *
@@ -84,6 +85,6 @@ export class VirtualRowsDirective extends CustomDirective<HTMLElement> {
    * Stops following the scroll.
    */
   public onDestroy(): void {
-    this._viewport?.release();
+    this._viewport?.destroy();
   }
 }
