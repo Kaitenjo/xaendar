@@ -27,6 +27,7 @@ export const ROUTER_DIRECTIVES_API: ApiPackage = {
       ],
       usage: [
         { key: 'links', snippets: ['api/router-directives/nav.xd.component.html'] },
+        { key: 'tabs', snippets: ['api/router-directives/tabs.xd.component.html'] },
         { key: 'options', snippets: ['api/router-directives/options.xd.component.html'] },
         { key: 'elements', snippets: ['api/router-directives/elements.xd.component.html'] },
         { key: 'server' }

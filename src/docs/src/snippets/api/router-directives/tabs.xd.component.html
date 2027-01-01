@@ -1,0 +1,7 @@
+@import { RouterLinkDirective } from '@xaendar/router-directives'
+
+<!-- tabs.xd.component.html: the tabs of a page told apart by the query, the other parameters of the URL kept -->
+<nav>
+  <a @@routerLink(to="?" query="{ { tab: null } }" queryHandling="merge" matchQuery="{true}" activeClass="active")>All</a>
+  <a @@routerLink(to="?" query="{ { tab: 'posts' } }" queryHandling="merge" matchQuery="{true}" activeClass="active")>Posts</a>
+</nav>

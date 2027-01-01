@@ -136,6 +136,40 @@ describe('RouterLink', () => {
     expect(link(element('a'), { to: '/users', query: { tab: 'posts' }, matchQuery: true }).ariaCurrent()).toBeNull();
   });
 
+  it('makes a link active with matchQuery only without the parameters its query removes', async () => {
+    const merged = { to: '?', queryHandling: 'merge', matchQuery: true } as const;
+    const links = {
+      all: { ...merged, query: { tab: null } },
+      allOfPath: { to: '/users/42', query: { tab: null }, matchQuery: true },
+      posts: { ...merged, query: { tab: 'posts' } },
+      plain: { to: '/users/42', matchQuery: true },
+      firstPage: { ...merged, query: { page: null } },
+      undefinedTab: { ...merged, query: { tab: undefined } },
+      emptyTab: { ...merged, query: { tab: [] } },
+      // the query is ignored: the tab shown stays in the link
+      preserved: { to: '?', query: { tab: null }, queryHandling: 'preserve', matchQuery: true }
+    } as const;
+    const active = (): string[] => Object.entries(links).filter(([, inputs]) => {
+      const classes = [false, true].map(exact => link(element('a'), { ...inputs, exact, activeClass: 'active' }).activeClasses());
+      const current = link(element('a'), inputs).ariaCurrent();
+      // the classes, with `exact` or not, and `aria-current` agree on the page shown
+      expect(classes).toEqual(current ? ['active', 'active'] : [null, null]);
+      return current;
+    }).map(([name]) => name);
+    const noTab = ['all', 'allOfPath', 'plain', 'undefinedTab', 'emptyTab', 'preserved'];
+
+    expect(active()).toEqual(['posts', 'plain', 'firstPage', 'preserved']);
+    await router.navigate('/users/42');
+    expect(active()).toEqual([...noTab.slice(0, 3), 'firstPage', ...noTab.slice(3)]);
+    await router.navigate('/users/42?utm_source=newsletter');
+    expect(active()).toEqual([...noTab.slice(0, 3), 'firstPage', ...noTab.slice(3)]);
+    await router.navigate('/users/42?page=2&sort=asc');
+    expect(active()).toEqual(noTab);
+    // a parameter without value is there
+    await router.navigate('/users/42?tab');
+    expect(active()).toEqual(['plain', 'firstPage', 'preserved']);
+  });
+
   it('never makes active with matchQuery a target the router refuses, though it reads as the path shown', async () => {
     await router.navigate('/mailto:me');
     expect(link(element('a'), { to: '/mailto:me', matchQuery: true }).ariaCurrent()).toBe('page');

@@ -51,7 +51,8 @@ export type RouterLinkInputs = {
    */
   readonly exact: () => boolean;
   /**
-   * Whether the active state also needs the query and the fragment of the link.
+   * Whether the active state also needs the query and the fragment of the link, and none of the parameters its `query`
+   * removes (`null`).
    */
   readonly matchQuery: () => boolean;
   /**
@@ -267,7 +268,8 @@ export class RouterLink {
       return false;
     }
 
-    // every parameter the link writes, with all its values, and its fragment when it has one: the URL shown may hold more
+    // every parameter the link writes, with all its values, and its fragment when it has one: the URL shown may hold
+    // others, which the link does not name
     const { searchParams, hash } = new URL(href, 'http://x');
     // read once: `getAll` walks the whole query for each name, and with `merge` the link holds the query of the visitor
     const own = Object.create(null) as Record<string, string[]>;
@@ -279,6 +281,13 @@ export class RouterLink {
       const values = own[name];
       const current = shown[name];
       if (current?.length !== values.length || values.some((value, i) => value !== current[i])) {
+        return false;
+      }
+    }
+
+    // a parameter the link leaves out on purpose (`null` in its `query`): active only without it
+    for (const name in this._inputs.query()) {
+      if (!own[name] && shown[name]) {
         return false;
       }
     }

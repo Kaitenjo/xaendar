@@ -30,6 +30,7 @@ import { RouterLink } from '../../models/router-link/router-link.model';
  *   <a @@routerLink(to="/" exact="{true}" activeClass="active")>Home</a>
  *   <a @@routerLink(to="/users" activeClass="active")>Users</a>
  *   <a @@routerLink(to="?" query="{ { page: page() + 1 } }" queryHandling="merge")>Next page</a>
+ *   <a @@routerLink(to="?" query="{ { tab: null } }" matchQuery="{true}" activeClass="active")>All</a>
  *   <a @@routerLink(to="?tab=posts" matchQuery="{true}" activeClass="active")>Posts</a>
  *   <a @@routerLink(to="/fr/about" scroll="preserve")>Français</a>
  * </nav>
@@ -112,7 +113,9 @@ export class RouterLinkDirective<const To extends string = string> extends Custo
   /**
    * Whether the target is active only while the URL shown also holds the query of the link, each parameter with its
    * values, and its fragment when it has one: for the tabs, the filters and the pages a query tells apart, a target of
-   * the current page (`?tab=posts`) included. `false` by default: the path alone decides.
+   * the current page (`?tab=posts`) included. A parameter `query` gives as `null` must be missing from the URL: the tab
+   * showing all is `query="{ { tab: null } }"`. One the link does not name (`?utm_source=newsletter`) does not count.
+   * `false` by default: the path alone decides.
    */
   @Property<InputSignal<boolean>>(false)
   public accessor matchQuery!: InputSignal<boolean>;

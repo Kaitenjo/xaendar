@@ -13,7 +13,7 @@
       "scroll": "<p><code>'preserve'</code> keeps the scroll where it is, as a switch of language does; <code>'auto'</code>, the default, lets the router scroll to the top or to the fragment.</p>",
       "activeClass": "<p>The classes given to the element while its target is active, separated by spaces. None by default.</p>",
       "exact": "<p>Whether only the target itself makes the element active, not the paths below it. <code>false</code> by default, so that the link of a section stays active on its pages.</p>",
-      "matchQuery": "<p>Whether the element is active only while the URL shown also holds the query of the link, each parameter with all its values, and its fragment when it has one; the URL may hold more. For what a query tells apart: tabs (<code>to=\"?tab=posts\"</code>, a target of the current page then being active), filters, the pages of a list. <code>false</code> by default: the path alone decides, and a target <code>?…</code> or <code>#…</code> is never active.</p>",
+      "matchQuery": "<p>Whether the element is active only while the URL shown also holds the query of the link, each parameter with all its values, and its fragment when it has one, and none of the parameters its <code>query</code> gives as <code>null</code>; one the link does not name (<code>?utm_source=newsletter</code>) does not count. For what a query tells apart: tabs (<code>to=\"?tab=posts\"</code>, a target of the current page then being active), filters, the pages of a list. <code>false</code> by default: the path alone decides, and a target <code>?…</code> or <code>#…</code> is never active.</p>",
       "ariaCurrent": "<p>The <code>aria-current</code> of the element while its target is the current page (exactly, never a path below it): <code>'page'</code> by default, another token (<code>'location'</code>, <code>'step'</code>) or <code>null</code> for none.</p>",
       "onInit": "<p>Finds the router of the element through <code>@xaendar/di</code>, before the host attributes are written: in the browser and on the server.</p>"
     },
@@ -21,6 +21,10 @@
       "links": {
         "title": "A menu",
         "body": "<p>Each link gets its <code>href</code>, <code>active</code> while its section is shown and <code>aria-current=\"page\"</code> on its own page: the home page with <code>exact</code>, since every path is below <code>/</code>.</p>"
+      },
+      "tabs": {
+        "title": "Tabs told apart by the query",
+        "body": "<p>Each link names the parameter: Posts is active while the URL holds <code>tab=posts</code>, All only while it holds no <code>tab</code>. <code>queryHandling=\"merge\"</code> keeps the other parameters, which do not count in the comparison.</p>"
       },
       "options": {
         "title": "The options of a navigation",
