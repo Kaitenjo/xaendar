@@ -3,6 +3,6 @@
   "packages": [
     "core"
   ],
-  "en": "`(keydown.enter)` and the other key filters, `@HostListener` included, are no longer called by the keys that write a word in Japanese, Chinese or Korean: the Enter confirming it does not send the message, the next one does.",
-  "it": "`(keydown.enter)` e gli altri filtri dei tasti, anche in `@HostListener`, non vengono più chiamati dai tasti che servono a scrivere una parola in giapponese, cinese o coreano: l'Invio che la conferma non invia il messaggio, il successivo sì."
+  "en": "`(keydown.enter)` and the other filters of `keydown`, `@HostListener` included, are no longer called by the keys that write a word in Japanese, Chinese or Korean: the Enter confirming it does not send the message, the next one does.",
+  "it": "`(keydown.enter)` e gli altri filtri di `keydown`, anche in `@HostListener`, non vengono più chiamati dai tasti che servono a scrivere una parola in giapponese, cinese o coreano: l'Invio che la conferma non invia il messaggio, il successivo sì."
 }

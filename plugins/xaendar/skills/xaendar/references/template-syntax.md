@@ -46,7 +46,7 @@ The whole template language of `*.xd.component.html` files. Templates are HTML5 
 <button (click)="save()">Save</button>
 <input (input)="type($event)" />
 <x-picker (valueChange)="pick($event)" />
-<input (keydown.enter)="save()" (keydown.control.s)="save()" (keyup.escape)="close()" />
+<input (keydown.enter)="save()" (keydown.control.s)="save()" (keydown.escape)="close()" />
 
 <!-- Two-way binding of a model (@Model): a writable signal, named without braces and without () -->
 <x-stepper [(value)]="quantity" />

@@ -40,7 +40,7 @@ export class KeyFilterComponent extends CustomElement {
   }
 
   /**
-   * Called when Escape is released.
+   * Called for Escape, on the `keydown`: a `keyup` would clear the field for the Escape leaving a word written in Japanese too.
    *
    * @param field - The field to clear.
    */

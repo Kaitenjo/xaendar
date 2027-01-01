@@ -43,15 +43,14 @@ describe('KeyFilterComponent', () => {
     expect(log(element)).toEqual(['pin("milk")']);
   });
 
-  it('clears the field when Escape is released, not when it is pressed', () => {
+  it('clears the field on Escape, but not on the one leaving a word being composed', () => {
     const { element, field } = mount();
-    // Read once the listeners of the keydown ran, before the keyup press dispatches next
-    let pressed: string | undefined;
-    field.addEventListener('keydown', () => pressed = field.value);
+
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 229 }));
+    field.dispatchEvent(new KeyboardEvent('keyup', { key: 'Escape', keyCode: 27 }));
+    expect(field.value).toBe('milk');
 
     press('escape', field);
-
-    expect(pressed).toBe('milk');
     expect(field.value).toBe('');
     expect(log(element)).toEqual(['clear()']);
   });
