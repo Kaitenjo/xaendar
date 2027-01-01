@@ -130,6 +130,29 @@ describe('fillPageTemplate() head', () => {
     expect(fillPageTemplate(`<p>${OUTLET}</p>`, OUTLET, { html: 'x', lang: 'it', links: [{ rel: 'canonical', href: '/a' }] })).toBe('<link rel="canonical" href="/a"><p>x</p>');
   });
 
+  it.each<[RenderedPage['htmlAttributes'], string, string]>([
+    [{ 'data-theme': 'sepia' }, '<html>', '<html data-theme="sepia">'],
+    [{ 'data-a': '1', 'data-b': '2' }, '<html lang="en">', '<html data-a="1" data-b="2" lang="en">'],
+    [{ class: 'sepia', hidden: '' }, '<HTML CLASS="a b" id=x>', '<HTML hidden="" class="sepia" id=x>'],
+    [{ 'DATA-Theme': 'sepia' }, '<html data-theme>', '<html data-theme="sepia">'],
+    [{ class: undefined, id: null as unknown as undefined }, '<html class="a">', '<html class="a">'],
+    [{}, '<html class="a">', '<html class="a">'],
+    [{ title: '"><script>$&' }, '<html>', '<html title="&quot;&gt;&lt;script&gt;$&amp;">'],
+    [{ 'data-theme': 'sepia' }, '', '']
+  ])('sets the attributes %o of %s', (htmlAttributes, html, expected) => {
+    expect(fillPageTemplate(`${html}<head></head>${OUTLET}`, OUTLET, { html: '', htmlAttributes })).toBe(`${expected}<head></head>`);
+  });
+
+  it('sets the lang and the dir of the page once, over the ones of its attributes', () => {
+    const fill = (page: Partial<RenderedPage>): string => fillPageTemplate(`<html lang="en">${OUTLET}`, OUTLET, { html: '', htmlAttributes: { LANG: 'fr', dir: 'ltr' }, ...page });
+    expect(fill({ lang: 'ar', dir: 'rtl' })).toBe('<html dir="rtl" lang="ar">');
+    expect(fill({})).toBe('<html dir="ltr" lang="fr">');
+  });
+
+  it.each(['', 'x onload', 'x\tonload', 'x\nonload', 'x>', 'x=', 'x/', '\0'])('refuses an attribute named %j, which would write another one', name => {
+    expect(() => fillPageTemplate(`<html>${OUTLET}`, OUTLET, { html: '', htmlAttributes: { [name]: undefined } })).toThrow(`htmlAttributes of the page: "${name}" is not a valid attribute name`);
+  });
+
   it('replaces the links and metas with the same keys, removes the others with them and adds the rest before the end of the head', () => {
     const page = fillPageTemplate(head, OUTLET, {
       html: '<link rel="canonical" href="/page"><meta name="description" content="Page">',
@@ -271,6 +294,11 @@ describe('streamPageTemplate()', () => {
   it('writes a page without parts at once, as fillPageTemplate does', async () => {
     const template = '<title>x</title><script type="module" src="/main.js"></script><body><!--xd-ssr--></body>';
     expect(await readAll(streamPageTemplate(template, '<!--xd-ssr-->', { html: 'é', title: 'Page' }))).toEqual([fillPageTemplate(template, '<!--xd-ssr-->', { html: 'é', title: 'Page' })]);
+  });
+
+  it('sets the attributes of the html element', async () => {
+    const page = { html: '', htmlAttributes: { 'data-theme': 'sepia' }, stream: new ReadableStream<string>({ start: controller => controller.close() }) };
+    expect(await new Response(streamPageTemplate(`<html><body>${OUTLET}</body></html>`, OUTLET, page)).text()).toBe('<html data-theme="sepia"><body></body></html>');
   });
 
   it('throws for a page it cannot write, leaving its parts to the caller', () => {

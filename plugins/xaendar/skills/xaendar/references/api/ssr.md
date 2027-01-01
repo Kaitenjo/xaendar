@@ -6,7 +6,7 @@
 
 ```ts
 renderPage<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions): Promise<RenderedPage>
-// RenderedPage of @xaendar/common: { readonly html: string, readonly status?: number, readonly location?: string, readonly headers?: Readonly<Record<string, string | string[]>>, readonly title?: string, readonly lang?: string, readonly dir?: string, readonly links?: readonly PageLink[], readonly meta?: readonly PageMeta[], readonly jsonLd?: readonly unknown[], readonly stream?: ReadableStream<string> }
+// RenderedPage of @xaendar/common: { readonly html: string, readonly status?: number, readonly location?: string, readonly headers?: Readonly<Record<string, string | string[]>>, readonly title?: string, readonly lang?: string, readonly dir?: string, readonly htmlAttributes?: Readonly<Record<string, string | undefined>>, readonly links?: readonly PageLink[], readonly meta?: readonly PageMeta[], readonly jsonLd?: readonly unknown[], readonly stream?: ReadableStream<string> }
 // PageLink: { rel, href, hreflang?, as?, type?, media?, sizes?, crossorigin?, fetchpriority?, imagesrcset?, imagesizes?, integrity?, referrerpolicy?, title? }; PageMeta: { name?, property?, content }
 ```
 

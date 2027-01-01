@@ -3075,7 +3075,8 @@
           "p1": "Il <code>&lt;meta name=\"color-scheme\"&gt;</code> di <code>index.html</code> sceglie per tutta la pagina, purché nessun foglio di stile imposti <code>color-scheme</code> su <code>:root</code>. <code>light dark</code> segue il sistema, anche quando cambia. Solo una scelta dell’utente richiede codice: un piccolo script inline la rimette prima del primo paint, così la pagina non lampeggia mai con i colori sbagliati.",
           "p2": "Un signal di modulo tiene la scelta, per il controllo che la mostra.",
           "p3": "Una pagina renderizzata sul server a ogni richiesta può rispondere subito con i colori giusti: ricorda la scelta anche in un cookie (<code>document.cookie = `theme=${value}; path=/; max-age=31536000; samesite=lax`</code>), e scrivi il meta a partire da quello.",
-          "p4": "Il server non conosce la scelta quando renderizza i componenti, quindi un controllo che la mostra va in un blocco <a href=\"/it/tools/ssr/client-only\"><code>@client</code></a>. Una pagina scritta da <code>xd prerender</code> o tenuta da una cache condivisa è uguale per tutti: lì il lavoro lo fa lo script inline."
+          "p4": "Un tema che non è solo chiaro o scuro, con i token sotto <code>[data-theme='sepia']</code>, va invece sull’<code>&lt;html&gt;</code>: <code>htmlAttributes</code> della pagina ne scrive gli attributi, senza script prima del primo paint.",
+          "p5": "Il server non conosce la scelta quando renderizza i componenti, quindi un controllo che la mostra va in un blocco <a href=\"/it/tools/ssr/client-only\"><code>@client</code></a>. Una pagina scritta da <code>xd prerender</code> o tenuta da una cache condivisa è uguale per tutti: lì il lavoro lo fa lo script inline."
         },
         "edgeCases": {
           "title": "Casi limite",
@@ -7763,6 +7764,10 @@
     "<path>/index.html holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified": {
       "cause": "Il server parte da una build il cui index.html non ha l’outlet, tolto dopo xd build, che lo segnala, da un passaggio che minimizza l’HTML: ogni pagina arriverebbe vuota. Con una build per lingua l’errore arriva alla prima richiesta della lingua, che riceve un 500.",
       "fix": "Mantieni i commenti di index.html in ogni passaggio dopo la build, poi compila di nuovo il progetto."
+    },
+    "htmlAttributes of the page: \"x onload\" is not a valid attribute name": {
+      "cause": "fillPageTemplate() o streamPageTemplate() con una pagina i cui htmlAttributes contengono un nome che nessun attributo può avere: vuoto, o con uno spazio, una barra, un uguale o un >, che scriverebbe un altro attributo o chiuderebbe il tag. Il server risponde alla pagina con un 500.",
+      "fix": "Scrivi i nomi nel codice, mai da ciò che manda il visitatore, e i dati nei valori, che ricevono l’escape."
     },
     "The template of the page holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified": {
       "cause": "fillPageTemplate() o streamPageTemplate() con un template che non contiene l’outlet passato alla funzione: la pagina non verrebbe scritta da nessuna parte. Il dev server lo lancia per un index.html senza <!--xd-ssr-->.",

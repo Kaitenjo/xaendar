@@ -132,6 +132,12 @@ export type RenderedPage = {
    */
   readonly dir?: string;
   /**
+   * The attributes of the `<html>` of the template the page sets, by name (`data-theme`, `class`): each one takes the place of the
+   * one the template holds, `class` too, whose names are not added up. `undefined` leaves it as it is, and `''` writes an
+   * attribute without value. `lang` and `dir` of the page win over the ones given here.
+   */
+  readonly htmlAttributes?: Readonly<Record<string, string | undefined>>;
+  /**
    * The links of the head of the page, each one in place of the links of the template with the same `rel` and
    * `hreflang`, else before the end of its head.
    */
@@ -153,6 +159,12 @@ export type RenderedPage = {
    */
   readonly stream?: ReadableStream<string>;
 };
+
+/**
+ * What the name of an attribute cannot hold: it would end it, and write another one. The characters `setAttribute` refuses, as
+ * the server DOM of `@xaendar/ssr` does.
+ */
+const INVALID_NAME = /[\t\n\f\r \0/=>]/;
 
 /**
  * The type of a script holding JSON-LD.
@@ -325,14 +337,14 @@ export function isRedirectPage<Page extends Pick<RenderedPage, 'location' | 'sta
 
 /**
  * Writes a page into the template of the application: its title in place of the first `<title>` of the template (or at
- * the end of its head when it has none), its language as the `lang` of the `<html>`, its links and metas in place of the
+ * the end of its head when it has none), its language and its attributes on the `<html>`, its links and metas in place of the
  * ones of the template with the same keys (`rel` and `hreflang`, `name`, `property`) or at the end of its head, which is
  * after its last element when the template leaves out `</head>`, and its HTML in place of the outlet. The head is looked
  * for before the outlet, so that an element of the page (the `<title>` of an SVG) is never taken for one of the document,
  * its elements are read as the HTML parser reads them (see {@link scanElements}), and the HTML is inserted as it is,
  * whatever `$` patterns it holds. A template is read at its first page, and kept for the next ones. Throws when the
  * template holds no outlet, removed with its comments by an HTML minifier for example: the page would be written nowhere,
- * without notice.
+ * without notice. Throws for a name of `htmlAttributes` no attribute can have, too: a value is escaped, a name cannot be.
  *
  * @param template - The HTML of the template, `index.html` once built.
  * @param outlet - The comment the page is written in place of (`<!--xd-ssr-->`).
@@ -477,7 +489,7 @@ function findBodyEnd(template: string, elements: readonly ScannedElement[]): num
 }
 
 /**
- * Writes the title, the language, the links and the metas of a page into a template (see {@link fillPageTemplate}): the
+ * Writes the title, the language, the attributes, the links and the metas of a page into a template (see {@link fillPageTemplate}): the
  * elements of its head are the ones {@link readHead} gives. The title takes the place of the first `<title>`, each link
  * or meta the one of the first element of the template with its key not taken yet, the others with that key being
  * removed; the ones left are written at the end of the head, the title first.
@@ -485,18 +497,22 @@ function findBodyEnd(template: string, elements: readonly ScannedElement[]): num
  * @param template - The template.
  * @param page - The page.
  * @returns What the template holds before the outlet, with the head of the page.
+ * @throws An error for a name of `htmlAttributes` no attribute can have.
  */
 function writeHead(template: PageTemplate, page: RenderedPage): string {
   const { head, end: headEnd } = template;
   const edits = new Array<Edit>();
   const html = head.find(element => element.name === 'html');
-  for (const name of ['lang', 'dir'] as const) {
-    const value = page[name];
-    if (value != null && html) {
-      const attribute = `${name}="${escapeAttribute(value)}"`;
-      const current = html.attributes.get(name);
-      edits.push(current ? { start: current.start, end: current.end, text: attribute } : { start: html.start + '<html'.length, end: html.start + '<html'.length, text: ` ${attribute}` });
-    }
+  let missing = '';
+  for (const [name, value] of readHtmlAttributes(page)) {
+    const attribute = ` ${name}="${escapeAttribute(value)}"`;
+    const current = html?.attributes.get(name);
+    current ? edits.push({ start: current.start, end: current.end, text: attribute.slice(1) }) : missing += attribute;
+  }
+
+  if (html && missing) {
+    const start = html.start + '<html'.length;
+    edits.push({ start, end: start, text: missing });
   }
 
   const added = new Array<string>();
@@ -569,6 +585,29 @@ function writeHead(template: PageTemplate, page: RenderedPage): string {
   }
 
   return document;
+}
+
+/**
+ * Gives the attributes a page sets on the `<html>` of its template, each name once: its `htmlAttributes`, then its `lang` and its
+ * `dir`.
+ *
+ * @param page - The page.
+ * @returns Their values, by name, in lower case as {@link scanElements} gives the ones of the template.
+ * @throws An error for a name no attribute can have.
+ */
+function readHtmlAttributes({ dir, htmlAttributes, lang }: RenderedPage): Map<string, string> {
+  const attributes = new Map<string, string>();
+  for (const [name, value] of Object.entries({ ...htmlAttributes })) {
+    if (!name || INVALID_NAME.test(name)) {
+      throw new Error(`htmlAttributes of the page: "${name}" is not a valid attribute name`);
+    }
+
+    value != null && attributes.set(name.toLowerCase(), value);
+  }
+
+  lang != null && attributes.set('lang', lang);
+  dir != null && attributes.set('dir', dir);
+  return attributes;
 }
 
 /**

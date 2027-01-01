@@ -6,7 +6,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { THEME_SERVER, THEME_STORE } from './theming.snippets.ts'
+@import { THEME_ATTRIBUTE_SERVER, THEME_SERVER, THEME_STORE } from './theming.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.theming.eyebrow') }
@@ -47,6 +47,8 @@
 <p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p3") />
 <docs-code snippet="{THEME_SERVER}" />
 <p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p4") />
+<docs-code snippet="{THEME_ATTRIBUTE_SERVER}" />
+<p @@htmlTranslation(key="pages.patterns.theming.aThemeForThe.p5") />
 
 <section class="edge-cases">
   <h2>

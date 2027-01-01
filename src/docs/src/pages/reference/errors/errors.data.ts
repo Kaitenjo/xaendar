@@ -1395,6 +1395,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'htmlAttributes of the page: "x onload" is not a valid attribute name',
+    page: 'patterns/theming'
+  },
+  {
+    phase: 'Runtime',
     message: 'The template of the page holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified',
     page: 'tools/ssr/overview'
   },

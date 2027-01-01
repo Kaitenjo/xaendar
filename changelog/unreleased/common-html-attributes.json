@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "common"
+  ],
+  "en": "The server can set any attribute of the `<html>` of a page, before the first paint and without a script in `index.html`: `render` in `src/entry-server.ts` returns them in `htmlAttributes`, such as a theme the visitor chose, `{ ...page, htmlAttributes: { 'data-theme': readCookie('theme', request) } }`. Before it set `lang` and `dir` alone.",
+  "it": "Il server può impostare qualsiasi attributo dell'`<html>` di una pagina, prima del primo paint e senza uno script in `index.html`: `render` in `src/entry-server.ts` li restituisce in `htmlAttributes`, per esempio un tema scelto dal visitatore, `{ ...page, htmlAttributes: { 'data-theme': readCookie('theme', request) } }`. Prima impostava solo `lang` e `dir`."
+}

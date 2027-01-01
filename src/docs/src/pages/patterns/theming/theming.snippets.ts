@@ -58,3 +58,19 @@ export async function render(url: string, request?: Request): Promise<RenderedPa
   return theme ? { ...page, meta: [...page.meta ?? [], { name: 'color-scheme', content: theme }] } : page;
 }`
 };
+
+/**
+ * The snippet `entry-server.ts` writing the theme on the `<html>`, shown by the page patterns/theming.
+ */
+export const THEME_ATTRIBUTE_SERVER: SourceFile = {
+  name: 'entry-server.ts',
+  lang: 'ts',
+  code: `// In the file xd new --ssr wrote: this import, and the page changed before it is returned
+import { readCookie, type RenderedPage } from '@xaendar/common';
+
+export async function render(url: string, request?: Request): Promise<RenderedPage> {
+  const page = await (request ? renderToStream : renderPage)(AppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+  // <html data-theme="sepia">, or the one of index.html without the cookie
+  return { ...page, htmlAttributes: { 'data-theme': readCookie('theme', request) } };
+}`
+};

@@ -209,12 +209,13 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
   readonly title?: string;
   readonly lang?: string;
   readonly dir?: string;
+  readonly htmlAttributes?: Readonly<Record<string, string | undefined>>;
   readonly links?: readonly PageLink[];
   readonly meta?: readonly PageMeta[];
   readonly jsonLd?: readonly unknown[];
   readonly stream?: ReadableStream<string>;
 }`,
-      guides: ['tools/ssr/deployment', 'tools/ssr/streaming']
+      guides: ['tools/ssr/deployment', 'tools/ssr/streaming', 'patterns/theming']
     },
     {
       name: 'PageLink',

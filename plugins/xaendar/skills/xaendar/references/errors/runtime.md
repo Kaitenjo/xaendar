@@ -341,6 +341,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** The server starting on a build whose index.html lacks the outlet, removed after xd build, which reports it, by a step minifying the HTML: every page would be answered empty. With a build per language, the first request of the language throws it, answered with a 500.
 - **Fix:** Keep the comments of index.html in every step after the build, then build the project again.
 
+### `Error: htmlAttributes of the page: "x onload" is not a valid attribute name`
+
+- **Cause:** fillPageTemplate() or streamPageTemplate() given a page whose htmlAttributes hold a name no attribute can have: empty, or with a space, a slash, an equals sign or a > in it, which would write another attribute or end the tag. The server answers the page with a 500.
+- **Fix:** Write the names in the code, never from what the visitor sends, and the data in the values, which are escaped.
+
 ### `Error: The template of the page holds no <!--xd-ssr-->: write it where the page renders its root component, and keep the comments of the page if it is minified`
 
 - **Cause:** fillPageTemplate() or streamPageTemplate() given a template without the outlet they are given too: the page would be written nowhere. The dev server throws it for an index.html without <!--xd-ssr-->.
