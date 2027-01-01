@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { InputSignal, Output } from '@xaendar/core';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { DialogOptions } from '../../types/dialog-options.type';
 
 await vi.hoisted(async () => {
   const { loadSignals } = await import('@xaendar/signals');
@@ -144,6 +145,20 @@ describe('openDialog', () => {
     expect(dialog.open).toBe(true);
     dialog.close();
     await expect(answer).resolves.toBeUndefined();
+  });
+
+  it('gives the dialog the role and the description asked, before it is in the page, and neither without them', () => {
+    const inserted = new Array<(string | null)[]>();
+    vi.spyOn(document.body, 'append').mockImplementation(node => {
+      const { role, ariaDescription } = node as HTMLDialogElement;
+      inserted.push([role || null, ariaDescription ?? null]);
+      document.body.appendChild(node as Node);
+    });
+    void openDialog(ConfirmComponent, { role: 'alertdialog', description: 'Delete report.pdf?' });
+    void openDialog(ConfirmComponent, { label: 'Delete the file' });
+
+    expect(inserted).toEqual([['alertdialog', 'Delete report.pdf?'], [null, null]]);
+    expectTypeOf<DialogOptions<ConfirmComponent>['role']>().toEqualTypeOf<'dialog' | 'alertdialog' | undefined>();
   });
 
   it('gives the answer of a component dispatching it as it starts, without showing the dialog', async () => {

@@ -25,7 +25,9 @@ export class ConfirmDeleteComponent extends CustomElement {
   public async delete(file: string): Promise<void> {
     const confirmed = await openDialog(ConfirmDialogComponent, {
       owner: this,
+      role: 'alertdialog',
       label: 'Delete a file',
+      description: `Delete ${file}?`,
       closedBy: 'any',
       properties: [{ file: () => file }]
     });

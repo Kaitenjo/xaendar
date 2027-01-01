@@ -27,7 +27,9 @@ import { focusInitial } from '../initial-focus/initial-focus.utils';
  * // confirm-dialog.xd.component.ts: @Event() public accessor closed!: Output<boolean>;
  * const confirmed = await openDialog(ConfirmDialog, {
  *   owner: this,
+ *   role: 'alertdialog',
  *   label: 'Delete the file',
+ *   description: `${this.file()} will be deleted for good.`,
  *   properties: [{ file: () => this.file() }]
  * });
  * if (confirmed) { … }
@@ -43,7 +45,7 @@ import { focusInitial } from '../initial-focus/initial-focus.utils';
  *   be created (see `createComponent`).
  */
 export async function openDialog<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: DialogOptions<Component, Directives> = {}): Promise<DialogValue<Component> | undefined> {
-  const { label, dialogClass, closedBy, directives, ...creation } = options;
+  const { label, role, description, dialogClass, closedBy, directives, ...creation } = options;
   const { owner } = creation;
   const opener = owner instanceof HTMLElement ? owner : owner?.element;
   // Left during an `await` before the call, the page of the owner shows nothing over the one in its place
@@ -54,6 +56,14 @@ export async function openDialog<Component extends CustomElement, const Directiv
   const dialog = document.createElement('dialog');
   if (label) {
     dialog.ariaLabel = label;
+  }
+
+  if (role) {
+    dialog.role = role;
+  }
+
+  if (description) {
+    dialog.ariaDescription = description;
   }
 
   if (dialogClass) {

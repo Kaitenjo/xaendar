@@ -21,6 +21,17 @@ export type DialogOptions<Component extends CustomElement, Directives extends re
      */
     label?: string;
     /**
+     * The role of the dialog: `dialog` by default, `alertdialog` for what the user has to answer before going on, as the
+     * confirmation of a removal, whose question goes in `description`. Escape closes it all the same, unless `closedBy`
+     * is `none`.
+     */
+    role?: 'dialog' | 'alertdialog';
+    /**
+     * What the screen readers read after the name as the dialog opens (`aria-description`), such as the question it asks.
+     * A text, since the `<dialog>` cannot refer to an element in the shadow root of the component; read once, as it opens.
+     */
+    description?: string;
+    /**
      * The class of the `<dialog>`, for the stylesheet of the document: the one of the component does not reach it.
      */
     dialogClass?: string;

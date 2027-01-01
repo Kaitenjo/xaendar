@@ -16,7 +16,7 @@ describe('ConfirmDeleteComponent', () => {
     await fixture.whenStable();
 
     const dialog = document.querySelector('dialog')!;
-    expect(dialog.ariaLabel).toBe('Delete a file');
+    expect([dialog.role, dialog.ariaLabel, dialog.ariaDescription]).toEqual(['alertdialog', 'Delete a file', 'Delete report.pdf?']);
     expect((dialog.firstElementChild as ConfirmDialogComponent).shadowRoot!.querySelector('strong')!.textContent).toBe('report.pdf');
     close(dialog);
     await fixture.whenStable();
