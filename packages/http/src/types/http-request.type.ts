@@ -50,7 +50,7 @@ export type HttpRequest = {
   readonly credentials?: RequestCredentials;
   /**
    * How the request uses the HTTP cache of the browser, as for `fetch` (`default` by default; `no-cache` for a
-   * `reload()`, which asks the server whether the answer changed). As `keepalive` and `priority`, it does not
+   * `reload()`, which asks the server whether the answer changed). As `keepalive`, `priority` and `timeout`, it does not
    * change the answer: another one alone makes `request()` send nothing.
    */
   readonly cache?: RequestCache;
@@ -63,4 +63,10 @@ export type HttpRequest = {
    * How important the request is beside the others of the page, as for `fetch`: a hint the older browsers ignore.
    */
   readonly priority?: RequestPriority;
+  /**
+   * How many milliseconds to wait for the answer, none by default. Later the request is aborted and fails with a
+   * `DOMException` named `TimeoutError`. The time covers what the interceptors wait for and the reading of the body,
+   * but for `HttpClient.fetch`, which leaves the body to who reads it: there it ends when the response comes.
+   */
+  readonly timeout?: number;
 };

@@ -96,7 +96,7 @@
   },
   "HttpRequest": {
     "summary": "A request, described as data so that a resource compares it with the one it loaded.",
-    "description": "<p>What <code>request()</code> and the <code>HttpClient</code> take besides a URL. Two requests are the same when their method, URL, query, headers and body are: a body that is not JSON nor text (a <code>FormData</code>, a <code>Blob</code>) is compared by identity. The options that do not change the answer (<code>cache</code>, <code>keepalive</code>, <code>priority</code>) do not count: a request where they alone change is not sent again.</p>",
+    "description": "<p>What <code>request()</code> and the <code>HttpClient</code> take besides a URL. Two requests are the same when their method, URL, query, headers, body and <code>credentials</code> are: a body that is not JSON nor text (a <code>FormData</code>, a <code>Blob</code>) is compared by identity. The options that do not change the answer (<code>cache</code>, <code>keepalive</code>, <code>priority</code>, <code>timeout</code>) do not count: a request where they alone change is not sent again.</p>",
     "members": {
       "url": "<p>The URL, resolved against the base of the page; on the server against the origin of the site.</p>",
       "method": "<p>The method, <code>GET</code> by default.</p>",
@@ -106,7 +106,8 @@
       "credentials": "<p>Whether the browser sends its cookies, as for <code>fetch</code>: <code>same-origin</code> by default. <code>omit</code> also keeps the server from forwarding the cookies of the page, and the origins of <code>withForwardedCookies()</code> receive them with <code>include</code> only.</p>",
       "cache": "<p>How the request uses the HTTP cache of the browser, as for <code>fetch</code>: <code>default</code> by default. A <code>reload()</code> of <code>request()</code> sends <code>no-cache</code>, which asks the server whether the answer changed and takes the one kept when it did not (an <code>ETag</code>); give <code>cache: 'default'</code> to have it answered by the cache too.</p>",
       "keepalive": "<p>Whether the request goes on once the page is left, as for <code>fetch</code>: the last save, a measure. The browsers refuse a body over 64 KB, counted over all such requests, and Chromium refuses a stream; Firefox before 133 ignores it.</p>",
-      "priority": "<p>How important the request is beside the others of the page: <code>high</code>, <code>low</code> or <code>auto</code>, as for <code>fetch</code>. A hint, which Firefox before 132 ignores.</p>"
+      "priority": "<p>How important the request is beside the others of the page: <code>high</code>, <code>low</code> or <code>auto</code>, as for <code>fetch</code>. A hint, which Firefox before 132 ignores.</p>",
+      "timeout": "<p>How many milliseconds to wait for the answer, no limit by default. Once they end the request is aborted and fails with a <code>DOMException</code> whose <code>name</code> is <code>TimeoutError</code> in every browser, its message naming the address without the query. The time covers the work of the interceptors and the reading of the body; for <code>HttpClient.fetch()</code>, which leaves the body to you, it ends when the response comes.</p>"
     }
   },
   "HttpBody": {

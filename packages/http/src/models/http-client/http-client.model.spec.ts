@@ -84,7 +84,25 @@ function pageOf(options: { readonly base?: string, readonly cookie?: string, rea
  * Sends a request, then tells whether its value may be written into the page.
  */
 async function transferableOf(client: HttpClient, request: string | HttpRequest): Promise<boolean | undefined> {
-  return (await send(scopeOf(client), prepareRequest(request), undefined)).transferable?.();
+  return (await answerOf(client, request)).transferable?.();
+}
+
+/**
+ * Sends a request, giving its response and what tells whether its value may be written into the page.
+ */
+function answerOf(client: HttpClient, request: string | HttpRequest): Promise<{ readonly response: Response, readonly transferable: (() => boolean) | undefined }> {
+  return send(scopeOf(client), prepareRequest(request), undefined, (response, transferable) => ({ response, transferable }));
+}
+
+/**
+ * Answers as `fetch` does a request aborted: before its response, or while its body comes when a status is given.
+ */
+function hang({ signal }: Request, status?: number): Response | Promise<Response> {
+  if (status !== undefined) {
+    return new Response(new ReadableStream({ start: controller => signal.addEventListener('abort', () => controller.error(new DOMException('Aborted', 'AbortError'))) }), { status });
+  }
+
+  return new Promise((_, reject) => signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))));
 }
 
 beforeEach(() => {
@@ -176,6 +194,69 @@ describe('HttpClient in the browser', () => {
     await expect(client.fetch('https://')).rejects.toThrow(TypeError);
     expect(finished).toHaveBeenCalledTimes(3);
     expect(fetched).toEqual([]);
+  });
+
+  it('waits for the answer of a request whose timeout is longer than a timer, Infinity included', async () => {
+    const client = await clientOf({ baseURI: 'https://shop.example/' });
+    answer = () => new Promise(resolve => setTimeout(() => resolve(Response.json({ ok: true })), 20));
+    expect(await Promise.all([Infinity, 2 ** 32].map(timeout => client.json({ url: 'a', timeout })))).toEqual([{ ok: true }, { ok: true }]);
+  });
+
+  it('fails with a TimeoutError once the timeout of a request ends, before the response, while the body comes, or an error\'s', async () => {
+    const copied: HttpInterceptor = (request, next) => next(new Request(request, { headers: { 'X-Id': '7' } }));
+    const twice: HttpInterceptor = (request, next) => next(request.clone()).catch(() => next(request));
+    for (const features of [[], [withInterceptors([copied])], [withInterceptors([twice])]]) {
+      const client = await clientOf({ baseURI: 'https://shop.example/' }, ...features);
+      for (const status of [undefined, 200, 500]) {
+        answer = request => hang(request, status);
+        await expect(client.json({ url: 'api/slow?q=secret#top', timeout: 5 })).rejects.toMatchObject({ name: 'TimeoutError', message: 'No answer from api/slow in 5 ms' });
+      }
+    }
+
+    expect(fetched.every(({ signal }) => signal.aborted)).toBe(true);
+  });
+
+  it('ends at its timeout a request whose interceptor never hears of the abort, whose late answer nobody reads', async () => {
+    const late = Promise.withResolvers<Response>();
+    const client = await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([() => late.promise]));
+    await expect(client.text({ url: 'a', timeout: 5 })).rejects.toThrow('No answer from a in 5 ms');
+    const response = new Response('late');
+    late.resolve(response);
+    await new Promise(resolve => setTimeout(resolve));
+    expect(response.bodyUsed).toBe(false);
+  });
+
+  it('leaves the signal of the caller its own error, and no timer once answered', async () => {
+    vi.useFakeTimers();
+    try {
+      const client = await clientOf({ baseURI: 'https://shop.example/' });
+      expect(await client.json({ url: 'a', timeout: 1000 })).toEqual({ ok: true });
+      expect(vi.getTimerCount()).toBe(0);
+      answer = request => hang(request);
+      const left = new AbortController();
+      const request = client.json({ url: 'a', timeout: 1000 }, left.signal);
+      setTimeout(() => left.abort(), 10);
+      await Promise.all([expect(request).rejects.toThrow(new DOMException('Aborted', 'AbortError')), vi.advanceTimersByTimeAsync(10)]);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ends the timeout of fetch with its response, whose body goes on', async () => {
+    let end!: () => void;
+    answer = () => new Response(new ReadableStream({ start: controller => {
+      end = () => {
+        controller.enqueue(new TextEncoder().encode('later'));
+        controller.close();
+      };
+    } }));
+    const client = await clientOf({ baseURI: 'https://shop.example/' });
+    const response = await client.fetch({ url: 'events', timeout: 5 });
+    await new Promise(resolve => setTimeout(resolve, 15));
+    expect(fetched[0].signal.aborted).toBe(false);
+    end();
+    expect(await response.text()).toBe('later');
   });
 
   it('rejects the next of an interceptor with what the one after it throws, async or not', async () => {
@@ -332,7 +413,7 @@ describe('HttpClient in the browser', () => {
   it('tells nothing of the transfer and ignores a page, in the bundle of the browser', async () => {
     flags.server = false;
     const client = await clientOf({ baseURI: 'https://shop.example/', [PAGE]: pageOf({ cookie: 'session=1' }) }, withServerOrigin('http://internal:8080'));
-    const { response, transferable } = await send(scopeOf(client), prepareRequest({ url: 'api', headers: { authorization: 'x' } }), undefined);
+    const { response, transferable } = await answerOf(client, { url: 'api', headers: { authorization: 'x' } });
     expect(response.ok).toBe(true);
     expect(transferable).toBeUndefined();
     expect(fetched[0].url).toBe('https://shop.example/api');
@@ -744,7 +825,7 @@ describe('HttpClient on the server', () => {
     const headers: Record<string, string> = {};
     answer = () => new Response('{}', { headers: { Vary: 'Cookie' } });
     const client = await clientOf({ [PAGE]: { ...pageOf(), headers } }, withServerOrigin('http://internal:8080'), withInterceptors([(request, next) => request.url.endsWith('/kept') ? Promise.resolve(new Response()) : next(request)]));
-    const { transferable } = await send(scopeOf(client), prepareRequest('api'), undefined);
+    const { transferable } = await answerOf(client, 'api');
     expect(transferable?.()).toBe(true);
     headers['cache-control'] = 'max-age=60';
     expect(transferable?.()).toBe(false);

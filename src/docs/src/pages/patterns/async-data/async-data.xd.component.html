@@ -6,7 +6,7 @@
 @import { DocsCalloutComponent } from '../../../ui/docs-callout/docs-callout.xd.component.ts'
 @import { DocsCodeComponent } from '../../../ui/docs-code/docs-code.xd.component.ts'
 @import { DocsExampleComponent } from '../../../ui/docs-example/docs-example.xd.component.ts'
-@import { API_MESSAGE, API_MESSAGE_TEMPLATE, HTTP_INTERCEPTORS, KEEP_VALUE, KEEP_VALUE_TEMPLATE, LOAD_ON_INPUT, RELOAD_AND_SET, RESOURCE_SPEC, SERVER_RESOURCE } from './async-data.snippets.ts'
+@import { API_MESSAGE, API_MESSAGE_TEMPLATE, HTTP_INTERCEPTORS, KEEP_VALUE, KEEP_VALUE_TEMPLATE, LOAD_ON_INPUT, RELOAD_AND_SET, RESOURCE_SPEC, SERVER_RESOURCE, TIME_LIMIT } from './async-data.snippets.ts'
 
 <span class="eyebrow">
   { t(i18n.translations(), 'pages.patterns.asyncData.eyebrow') }
@@ -55,6 +55,8 @@
 <p @@htmlTranslation(key="pages.patterns.asyncData.request.p2") />
 <docs-code snippet="{HTTP_INTERCEPTORS}" />
 <p @@htmlTranslation(key="pages.patterns.asyncData.request.p3") />
+<p @@htmlTranslation(key="pages.patterns.asyncData.request.p5") />
+<docs-code snippet="{TIME_LIMIT}" />
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.asyncData.loadingWhenAnInput.title') }

@@ -231,3 +231,15 @@ export const API_MESSAGE_TEMPLATE: SourceFile = {
   <p role="alert">{ messageOf(error) }</p>
 }`
 };
+
+/**
+ * The snippet `time-limit.interceptor.ts`, shown by the page patterns/async-data.
+ */
+export const TIME_LIMIT: SourceFile = {
+  name: 'time-limit.interceptor.ts',
+  lang: 'ts',
+  code: `/**
+ * Gives up, after ten seconds, a request nothing answers: the signal of the caller still aborts it.
+ */
+export const timeLimit: HttpInterceptor = (request, next) => next(new Request(request, { signal: AbortSignal.timeout(10_000) }));`
+};

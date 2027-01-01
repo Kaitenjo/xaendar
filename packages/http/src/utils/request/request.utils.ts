@@ -93,21 +93,22 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
         page = pageOf(http.document);
       }
 
-      const { response, transferable } = await send(http, params, abortSignal, { json: !parse, fresh: reloading });
-      if (SERVER && transferable && transfer !== true) {
-        TRANSFERABLE.set(params, transferable);
-      }
+      return await send<Value>(http, params, abortSignal, async (response, transferable) => {
+        if (SERVER && transferable && transfer !== true) {
+          TRANSFERABLE.set(params, transferable);
+        }
 
-      if (!response.ok) {
-        throw await readError(response);
-      }
+        if (!response.ok) {
+          throw await readError(response);
+        }
 
-      if (parse) {
-        return await parse(response);
-      }
+        if (parse) {
+          return parse(response);
+        }
 
-      const value = await readJson(response);
-      return (value === undefined ? defaultValue : value) as Value;
+        const value = await readJson(response);
+        return (value === undefined ? defaultValue : value) as Value;
+      }, { json: !parse, fresh: reloading });
     } catch (error) {
       if (SERVER) {
         TRANSFERABLE.set(params, () => false);

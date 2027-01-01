@@ -5,7 +5,7 @@ import type { HttpRequest } from '../../types/http-request.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { prepareRequest } from '../../utils/prepare-request/prepare-request.utils';
 import { readJson, readText } from '../../utils/response/response.utils';
-import { send, type Sent, type SendOptions } from '../../utils/send/send.utils';
+import { send, type ReadAnswer, type SendOptions } from '../../utils/send/send.utils';
 import { pageOf } from '../../utils/server-page/server-page.utils';
 
 /**
@@ -57,34 +57,24 @@ class HttpClient implements RootHttpClient {
   }
 
   /**
-   * Sends a request and reads its response (see {@link _whilePage}).
+   * Prepares a request, sends it and reads its response (see {@link send}): in the promise, so that what cannot be written
+   * rejects it as any failure does, instead of throwing past the `catch` and the `finally` of the caller. The interceptors
+   * run untracked: an effect sending the request would send it again when a signal they read, as a token, changes.
    *
    * @template Value - The type of what is read.
    * @param request - The request, or the URL of a `GET`.
    * @param signal - Aborts the request.
    * @param read - Reads the response.
    * @param options - How the request is sent.
-   * @returns A promise of what is read.
+   * @returns A promise of what is read (see {@link _whilePage}).
    */
-  private _answer<Value>(request: string | HttpRequest, signal: AbortSignal | undefined, read: (response: Response) => Value | PromiseLike<Value>, options?: SendOptions): Promise<Value> {
-    return this._whilePage(this._prepared(request, signal, options).then(({ response }) => read(response)));
-  }
-
-  /**
-   * Prepares a request and sends it: in the promise, so that what cannot be written rejects it as any failure does,
-   * instead of throwing past the `catch` and the `finally` of the caller. The interceptors run untracked: an effect
-   * sending the request would send it again when a signal they read, as a token, changes.
-   *
-   * @param request - The request, or the URL of a `GET`.
-   * @param signal - Aborts the request.
-   * @param options - How it is sent.
-   * @returns What {@link send} gives.
-   */
-  private async _prepared(request: string | HttpRequest, signal: AbortSignal | undefined, options: SendOptions | undefined): Promise<Sent> {
-    const prepared = prepareRequest(request);
-    const sent = (): Promise<Sent> => send(this._scope, prepared, signal, options);
-    // The client needs no signals: without them loaded, nothing is tracked
-    return 'Signal' in globalThis ? untracked(sent) : sent();
+  private _answer<Value>(request: string | HttpRequest, signal: AbortSignal | undefined, read: ReadAnswer<Value>, options?: SendOptions): Promise<Value> {
+    return this._whilePage((async () => {
+      const prepared = prepareRequest(request);
+      const sent = (): Promise<Value> => send(this._scope, prepared, signal, read, options);
+      // The client needs no signals: without them loaded, nothing is tracked
+      return 'Signal' in globalThis ? untracked(sent) : sent();
+    })());
   }
 
   /**

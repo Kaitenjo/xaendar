@@ -116,8 +116,8 @@ describe('prepareRequest', () => {
 describe('sameRequest', () => {
   it('takes as the same the requests whose options alone differ, which the answer does not depend on', () => {
     const plain = prepareRequest('a');
-    const told = prepareRequest({ url: 'a', cache: 'no-store', keepalive: true, priority: 'high' });
-    expect(told).toMatchObject({ cache: 'no-store', keepalive: true, priority: 'high' });
+    const told = prepareRequest({ url: 'a', cache: 'no-store', keepalive: true, priority: 'high', timeout: 100 });
+    expect(told).toMatchObject({ cache: 'no-store', keepalive: true, priority: 'high', timeout: 100 });
     expect(sameRequest(plain, told)).toBe(true);
   });
 

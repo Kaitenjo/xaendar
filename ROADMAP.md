@@ -263,7 +263,8 @@ interceptors provided through DI.
    know the visitor's (a prerendered page, a link of another site) or on a language its request had not, one with an
    `Authorization` or a `Cookie` of its own (an interceptor's too) and one that failed (core's `key` may give
    `undefined`), and with `parse` transfers only with `transfer: true` or a `key` (its value may be what JSON cannot
-   carry).
+   carry). An `HttpError` holds its `body` read already; `reload()` goes past the HTTP cache; a request takes `cache`,
+   `keepalive`, `priority` and `timeout`. The progress of an upload waits for the standard of `fetch`.
 
 ## 3. Component testing utilities
 

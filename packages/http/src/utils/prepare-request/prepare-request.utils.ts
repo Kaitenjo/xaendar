@@ -36,6 +36,10 @@ export type PreparedRequest = {
    * How important it is.
    */
   readonly priority?: RequestPriority | undefined;
+  /**
+   * How many milliseconds to wait for the answer.
+   */
+  readonly timeout?: number | undefined;
 };
 
 /**
@@ -81,8 +85,8 @@ export function prepareRequest(request: string | HttpRequest): PreparedRequest {
   }
 
   headers.sort(byName);
-  const { credentials, cache, keepalive, priority } = request;
-  return { method, url, headers, body, credentials, cache, keepalive, priority };
+  const { credentials, cache, keepalive, priority, timeout } = request;
+  return { method, url, headers, body, credentials, cache, keepalive, priority, timeout };
 }
 
 /**
@@ -91,7 +95,7 @@ export function prepareRequest(request: string | HttpRequest): PreparedRequest {
  * @param a - A request.
  * @param b - Another request.
  * @returns `true` when they send the same, a body that is not text being the same object, whatever the options that do not
- *   change the answer (`cache`, `keepalive`, `priority`).
+ *   change the answer (`cache`, `keepalive`, `priority`, `timeout`).
  */
 export function sameRequest(a: PreparedRequest, b: PreparedRequest): boolean {
   return a.url === b.url && a.body === b.body && a.method === b.method && a.credentials === b.credentials && sameHeaders(a.headers, b.headers);

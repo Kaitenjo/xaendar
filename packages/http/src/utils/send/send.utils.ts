@@ -26,6 +26,11 @@ const DEV_SERVER = /* @__PURE__ */ Symbol.for('xaendar.devServer');
 const PAGE_REQUEST = 'x-xaendar-page';
 
 /**
+ * The longest time a timer waits, about 24 days: a longer one, `Infinity` included, would end at once.
+ */
+const LONGEST_TIMEOUT = 2 ** 31 - 1;
+
+/**
  * What the abort of a request goes through, held as long as the response, or the signal given to `fetch`, is.
  *
  * N.B. Deliberate: a request holds the signals it follows weakly, and nothing else holds the ones between the signal of
@@ -37,20 +42,13 @@ const PAGE_REQUEST = 'x-xaendar-page';
 const HELD = new WeakMap<object, readonly unknown[]>();
 
 /**
- * What {@link send} gives: the response, and on the server whether its value may be written into the
- * page.
+ * Reads the response of a request, before its `timeout` ends. `transferable` tells whether the value of the response may be
+ * written into the page for the browser, called once the page is rendered, whose code may set its `Cache-Control` until
+ * then; `undefined` in the browser.
+ *
+ * @template Value - The type of what is read.
  */
-export type Sent = {
-  /**
-   * The response.
-   */
-  readonly response: Response;
-  /**
-   * Tells whether the value of the response may be written into the page for the browser, called once the page is
-   * rendered, whose code may set its `Cache-Control` until then; `undefined` in the browser.
-   */
-  readonly transferable: (() => boolean) | undefined;
-};
+export type ReadAnswer<Value> = (response: Response, transferable: (() => boolean) | undefined) => Value | PromiseLike<Value>;
 
 /**
  * How {@link send} sends a request, by who reads its answer.
@@ -68,21 +66,29 @@ export type SendOptions = {
 };
 
 /**
- * Sends a prepared request through the interceptors of the document, then `fetch` (see `HttpClient`).
+ * Sends a prepared request through the interceptors of the document, then `fetch` (see `HttpClient`), and reads its
+ * answer.
  *
+ * @template Value - The type of what is read.
  * @param http - What the requests of the document are sent with.
  * @param request - The request.
  * @param signal - Aborts it.
+ * @param read - Reads the response.
  * @param options - How it is sent.
- * @returns A promise of the response and of what tells whether its value may be written into the page.
- * @throws When the server cannot resolve a relative URL.
+ * @returns A promise of what is read.
+ * @throws When the server cannot resolve a relative URL, and when the `timeout` of the request ends first.
  */
-export async function send(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined, { json, fresh }: SendOptions = {}): Promise<Sent> {
+export async function send<Value>(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined, read: ReadAnswer<Value>, { json, fresh }: SendOptions = {}): Promise<Value> {
   const { document, intercept } = http;
   const page = SERVER ? pageOf(document) : undefined;
   const { origin: serverOrigin, cookieOrigins } = http.options;
   let url: URL;
   const signals = signal ? [signal] : [];
+  const limit = request.timeout === undefined ? undefined : new AbortController();
+  if (limit) {
+    signals.push(limit.signal);
+  }
+
   // On the server: the origin the browser loads the page from, the one relative URLs are resolved against (the same
   // without withServerOrigin), the languages of the visitor of the page
   let loaded: string | undefined;
@@ -219,8 +225,43 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
       answered.push(one);
     }
   } : undefined;
-  const response = await (intercept ? intercept(last, held, intercepted) : last)(sent);
-  return { response, transferable: SERVER && page ? () => answered.every(one => isTransferable(page, response, one)) : undefined };
+  const answer = (async () => {
+    const response = await (intercept ? intercept(last, held, intercepted) : last)(sent);
+    // Late, from an interceptor which does not listen to the signal: the request failed already
+    limit?.signal.throwIfAborted();
+    return read(response, SERVER && page ? () => answered.every(one => isTransferable(page, response, one)) : undefined);
+  })();
+  return limit ? withinLimit(answer, limit, request) : answer;
+}
+
+/**
+ * Gives the answer of a request unless its `timeout` ends first, which aborts it.
+ *
+ * N.B. Deliberate: a race, and not the signal alone (`AbortSignal.timeout`): Safari calls the error of an aborted request
+ * `AbortError` whatever the reason, Firefox too while the body comes, and an interceptor waiting for something else, as a
+ * token, never hears the signal. The message names the address as the request writes it, without its query, which may
+ * hold what is of the visitor: a template may show it, and the whole URL may be the internal one of `withServerOrigin`.
+ *
+ * @template Value - The type of the answer.
+ * @param answer - The answer.
+ * @param limit - Aborts the request.
+ * @param request - The request, with a `timeout`.
+ * @returns The answer, or a rejection with a `TimeoutError`.
+ */
+async function withinLimit<Value>(answer: Promise<Value>, limit: AbortController, { url, timeout }: PreparedRequest): Promise<Value> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([answer, new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const reason = new DOMException(`No answer from ${url.replace(/[?#].*/s, '')} in ${timeout} ms`, 'TimeoutError');
+        // First: the abort rejects the answer too, under the name the browser gives it
+        reject(reason);
+        limit.abort(reason);
+      }, Math.min(timeout!, LONGEST_TIMEOUT));
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

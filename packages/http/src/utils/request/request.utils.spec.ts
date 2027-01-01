@@ -236,6 +236,18 @@ describe('request', () => {
     expect(fetched.map(({ cache }) => cache)).toEqual(['force-cache', 'force-cache']);
   });
 
+  it('fails at the timeout of its request on the server, which writes no value into the page and logs it', async () => {
+    const report = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    answer = () => new Response(new ReadableStream(), { status: 200 });
+    const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/users') };
+    const slow = request(() => ({ url: 'api/slow', timeout: 5 }), { owner: ownerOf(documentOf(page)) });
+    await vi.waitFor(() => expect(slow.status()).toBe('error'));
+    expect(slow.error()).toMatchObject({ name: 'TimeoutError' });
+    expect(keyOf(0)).toBeUndefined();
+    expect(report.mock.calls).toEqual([['%s', '@xaendar/http: GET api/slow failed while the server rendered /users:', slow.error()]]);
+    report.mockRestore();
+  });
+
   it('gives the default value for an empty body, undefined without one, and keeps a null of the API', async () => {
     answer = request => request.url.endsWith('/none') ? new Response(null, { status: 204 }) : new Response(request.url.endsWith('/empty') ? '' : 'null');
     const owner = ownerOf(documentOf());
