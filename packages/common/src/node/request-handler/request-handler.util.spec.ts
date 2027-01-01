@@ -294,6 +294,17 @@ describe('createRequestHandler()', () => {
       expect(console.error).toHaveBeenCalledTimes(2);
     });
 
+    it('ends the parts of a page answered with a 500, whose head cannot be written or whose status is refused', async () => {
+      const cancel = vi.fn();
+      render.mockImplementation(async url => ({ html: '<p></p>', stream: new ReadableStream({ cancel }), ...(url === '/head' ? { htmlAttributes: { 'x onload': '1' } } : { status: 1000 }) }));
+      const ask = await start(SINGLE_BUILD);
+
+      expect((await ask('/head')).status).toBe(500);
+      expect(cancel).toHaveBeenCalledTimes(1);
+      expect((await ask('/status')).status).toBe(500);
+      expect(cancel).toHaveBeenCalledTimes(2);
+    });
+
     it('writes no body for a HEAD request or a status without one, which a server may refuse, ending the parts of the page', async () => {
       const cancel = vi.fn(() => Promise.reject(new Error('cancelled')));
       render.mockImplementation(async url => ({
@@ -322,10 +333,11 @@ describe('createRequestHandler()', () => {
     it('leaves the answer to the code around the handler when it sent one while the page rendered', async () => {
       const handler = await createRequestHandler({ dist: await writeFiles(SINGLE_BUILD), fallback: '' });
       const handled = new Array<Promise<void>>();
+      const cancel = vi.fn();
       const port = await listen(async (request, response) => {
         render.mockImplementation(async () => {
           response.writeHead(503).end('late');
-          return { html: '<p></p>' };
+          return { html: '<p></p>', stream: new ReadableStream({ cancel }) };
         });
         handled.push(handler(request, response));
       });
@@ -333,6 +345,7 @@ describe('createRequestHandler()', () => {
       const answer = await fetch(`http://localhost:${port}/`);
       expect([answer.status, await answer.text()]).toEqual([503, 'late']);
       await expect(handled[0]).resolves.toBeUndefined();
+      expect(cancel).toHaveBeenCalledOnce();
       expect(console.error).not.toHaveBeenCalled();
     });
 

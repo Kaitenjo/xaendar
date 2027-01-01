@@ -27,6 +27,7 @@ export const OUTLET = '<!--xd-ssr-->';
  */
 export function answerPage(response: ServerResponse, target: PageTarget, page: RenderedPage, fallback: string, document?: string): void {
   if (response.headersSent) {
+    cancelParts(page.stream);
     return;
   }
 
@@ -34,6 +35,7 @@ export function answerPage(response: ServerResponse, target: PageTarget, page: R
     sendPage(response, target, page, document);
   } catch (error) {
     reportFailedPage(response.req, error);
+    cancelParts(page.stream);
     // The status refused left its reason phrase on the response, and the headers before the refused one, which the 500 would be sent with
     response.statusMessage = '';
     response.getHeaderNames().forEach(name => response.removeHeader(name));
@@ -106,11 +108,16 @@ function sendPage(response: ServerResponse, { template, vary }: PageTarget, page
 
   const body = document ?? (page.stream ? streamPageTemplate(template, OUTLET, page) : fillPageTemplate(template, OUTLET, page));
   const status = page.status ?? 200;
-  response.writeHead(status, { ...headersBut(page, 'content-type', vary), 'Content-Type': 'text/html; charset=utf-8' });
+  try {
+    response.writeHead(status, { ...headersBut(page, 'content-type', vary), 'Content-Type': 'text/html; charset=utf-8' });
+  } catch (error) {
+    typeof body === 'string' || cancelParts(body);
+    throw error;
+  }
+
   if (response.req.method === 'HEAD' || status < 200 || status === 204 || status === 304) {
     response.end();
-    // Its parts are rendered for nobody
-    typeof body === 'string' || body.cancel().catch(() => undefined);
+    typeof body === 'string' || cancelParts(body);
     return;
   }
 
@@ -123,6 +130,16 @@ function sendPage(response: ServerResponse, { template, vary }: PageTarget, page
   // error of the server
   const content = Readable.fromWeb(body as NodeReadableStream);
   pipeline(content, response).catch(() => content.destroy());
+}
+
+/**
+ * Ends the parts of a page nobody will read, which would be rendered to the end otherwise: nothing else tells it to a page rendered
+ * in a worker, or whose entry ignores the signal of its request. Does nothing for the ones a document reads already, which ends them.
+ *
+ * @param stream - The parts, if any, or the document they follow.
+ */
+function cancelParts(stream: ReadableStream | undefined): void {
+  stream?.cancel().catch(() => undefined);
 }
 
 /**
