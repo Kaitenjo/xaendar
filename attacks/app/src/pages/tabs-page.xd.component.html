@@ -1,5 +1,5 @@
 @import { RouterLinkDirective } from "@xaendar/router-directives"
 
 @for (tab of tabs; track tab) {
-  <a @@routerLink(to="?" query="{ ({ tab }) }" queryHandling="merge" matchQuery="{ true }")>{ tab }</a>
+  <a @@routerLink(to="?" query="{ { tab } }" queryHandling="merge" matchQuery="{ true }")>{ tab }</a>
 }
