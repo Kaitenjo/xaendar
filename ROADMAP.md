@@ -58,6 +58,10 @@ Item 8 (a global error handler) was dropped by the owner after an analysis found
 functions and a full-stack meta-framework) and 19 (a UI component library) by the owner's choice: do not propose them
 again. The other items keep their numbers.
 
+Left out on purpose too: a binding writing the property of a native field (`value`, `checked`), or the property of an
+element of another library. A standard syntax of the templates does what it does in HTML and nothing else; a directive
+writes the property.
+
 The backend of an application may be written in any language: Xaendar ties itself to no technology of the server, nor to
 a format describing its API (OpenAPI). Keeping the types of the two sides aligned is up to the project.
 

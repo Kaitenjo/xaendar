@@ -4,6 +4,10 @@ Xaendar builds Web Components from a template language extending HTML5. No virtu
 
 This monorepo holds the `@xaendar/*` packages, and `create-xaendar`, which `npm create xaendar` runs. They import each other through the path aliases of the root `tsconfig.json` (`@xaendar/<name>`, `@xaendar/cli/project`, `@xaendar/cli/xd`, `@xaendar/common/node`, `@xaendar/compiler/extension`, `@xaendar/compiler/extension/define`, `@xaendar/compiler/testing`, `@xaendar/core/apply-decorators`, `@xaendar/core/devtools`, `@xaendar/core/polyfills`, `@xaendar/core/testing`, `@xaendar/di/devtools`, `@xaendar/directives/sanitizer`, `@xaendar/directives/testing`, `@xaendar/forms/testing`, `@xaendar/i18n/compiler`, `@xaendar/internals/dom`, `@xaendar/pwa/vite`, `@xaendar/router/compiler`, `@xaendar/router/testing`, `@xaendar/ssr/dom`, `@xaendar/ssr/testing`), reused by `vitest.config.ts`: define aliases nowhere else.
 
+## Close to the DOM
+
+A standard syntax in a template does what it does in HTML and nothing else: `value="{ name() }"` writes the attribute, as `setAttribute` does, and a field the user edited keeps what it holds. Behaviour the platform does not give is never hidden behind such a syntax: it is an explicit directive (`@@innerHtml`, not `innerHTML`). Check every feature against this before proposing it.
+
 ## Roadmap
 
 `ROADMAP.md` lists the features still missing compared with other frameworks, by priority, with their steps: read it before designing a new feature, and tick or update its item in the branch implementing it.
