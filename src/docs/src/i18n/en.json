@@ -3832,7 +3832,7 @@
           },
           "callout3": {
             "heading": "An effect is not run again by its own writes",
-            "p1": "Writing signals inside an effect is allowed. When it writes one it also reads, its own write does not run it again, while any other write of that signal does: <code>total.set(total() + 1)</code> adds once more each time someone else changes <code>total</code>. The same holds when it reads that signal through a computed one: a value brought back into its limits is brought back again whenever the same wrong one is set. <code>update()</code> reads the previous value without depending on it. Two effects writing each the signal the other reads, with a new value every time, never stop: the page freezes."
+            "p1": "Writing signals inside an effect is allowed. When it writes one it also reads, its own write does not run it again, while any other write of that signal does: <code>total.set(total() + 1)</code> adds once more each time someone else changes <code>total</code>. The same holds when it reads that signal through a computed one: a value brought back into its limits is brought back again whenever the same wrong one is set. <code>update()</code> reads the previous value without depending on it. Two effects writing each the signal the other reads, with a new value every time, never stop: the error <code>Effects never settle</code> reports them once, listing their functions, and they go on a part at a time, so that the page can answer until a value stays the same. A circle passing through an <code>await</code> is not reported, since each turn is a run of its own."
           }
         },
         "summary": {
@@ -7357,6 +7357,10 @@
     "Circular dependency detected while computing a Computed signal": {
       "cause": "A computed signal reading itself, directly or through others.",
       "fix": "Break the cycle with a writable signal."
+    },
+    "Error: Effects never settle: each one writes a signal another one reads, always with a new value. The page keeps answering, and they go on until a value stays the same.": {
+      "cause": "Two effects, or more in a circle, write each a signal another one reads, with a new value every time. Reported after a hundred thousand runs, they go on for a few milliseconds at a time, so that the page can answer, but the effects created after them wait. The message, reported once per loop, lists the functions of the last effects run; in production it is effects: endless runs.",
+      "fix": "Derive one of the values from the other with computed(), or write a signal only when its value is wrong, so that the effects come to a value they all accept."
     },
     "Cannot set value while signals are frozen": {
       "cause": "A signal written, or read (Cannot get value…), inside watched, unwatched or Watcher.notify.",

@@ -3,6 +3,7 @@ import { effect } from '../effect/effect';
 import type { WatchCallback } from '../types/watch-callback.type';
 import type { WatchOptions } from '../types/watch-options.type';
 import type { WatchedValues } from '../types/watched-values.type';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { rethrowLater } from '../../utils/rethrow-later/rethrow-later.util';
 import { untracked } from '../untracked';
 
@@ -116,7 +117,8 @@ export function watch(source: NoArgsFunction<unknown> | readonly NoArgsFunction<
       throw error;
     }
   };
-  const hooks = { onCleanup: reset };
+  // The callback, for the messages of development showing the source of an effect (see `effectSource`)
+  const hooks = DEV_MODE ? { onCleanup: reset, callback } : { onCleanup: reset };
   return options.owner ? options.owner.effect(run, hooks) : effect(run, hooks);
 }
 

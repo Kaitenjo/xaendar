@@ -73,7 +73,7 @@
       },
       "loops": {
         "title": "Scrivere un signal che legge",
-        "body": "<p>Un effetto non riparte per le proprie scritture: se scrive un signal che legge anche viene eseguito una volta, e una in più ogni volta che qualcun altro cambia quel signal. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: la coda dei microtask non si svuota e la pagina si blocca. Deriva invece i valori con <a href=\"/it/reference/api/reactivity/computed\"><code>computed()</code></a>. <code>update()</code> legge il valore attuale senza tracciarlo, quindi è sicuro per i signal che l’effetto non legge altrimenti.</p>"
+        "body": "<p>Un effetto non riparte per le proprie scritture: se scrive un signal che legge anche viene eseguito una volta, e una in più ogni volta che qualcun altro cambia quel signal. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: l’errore <code>Effects never settle</code> li segnala una volta, e continuano un po’ alla volta, così la pagina può rispondere. Deriva invece i valori con <a href=\"/it/reference/api/reactivity/computed\"><code>computed()</code></a>. <code>update()</code> legge il valore attuale senza tracciarlo, quindi è sicuro per i signal che l’effetto non legge altrimenti.</p>"
       }
     }
   },

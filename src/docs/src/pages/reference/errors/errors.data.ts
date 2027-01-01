@@ -1500,6 +1500,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Signals',
+    message: 'Error: Effects never settle: each one writes a signal another one reads, always with a new value. The page keeps answering, and they go on until a value stays the same.',
+    page: 'signals/effects'
+  },
+  {
+    phase: 'Signals',
     message: 'Cannot set value while signals are frozen',
     page: 'signals/options'
   },

@@ -73,7 +73,7 @@
       },
       "loops": {
         "title": "Writing a signal it reads",
-        "body": "<p>An effect is not run again by its own writes: writing a signal it also reads runs once, and once more each time someone else changes that signal. Two effects writing each the signal the other one reads, a new value every time, never stop: the microtask queue never empties and the page freezes. Derive values with <a href=\"/en/reference/api/reactivity/computed\"><code>computed()</code></a> instead. <code>update()</code> reads the current value without tracking it, so it is safe for the signals the effect does not read otherwise.</p>"
+        "body": "<p>An effect is not run again by its own writes: writing a signal it also reads runs once, and once more each time someone else changes that signal. Two effects writing each the signal the other one reads, a new value every time, never stop: the error <code>Effects never settle</code> reports them once, and they go on a part at a time, so that the page can answer. Derive values with <a href=\"/en/reference/api/reactivity/computed\"><code>computed()</code></a> instead. <code>update()</code> reads the current value without tracking it, so it is safe for the signals the effect does not read otherwise.</p>"
       }
     }
   },

@@ -1,4 +1,7 @@
 import type { QueuedUpdate } from '../../types/queued-update.type';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
+import { effectSource } from '../effect-source/effect-source.util';
+import { rethrowLater } from '../rethrow-later/rethrow-later.util';
 
 /**
  * The watchers of the effects to run, in the order {@link queueWatcher} tells: shared by every effect, so that a round of
@@ -21,6 +24,21 @@ let sorted = 0;
  * Whether a microtask running the queue is scheduled.
  */
 let scheduled = false;
+
+/**
+ * Whether the error of a loop of effects was reported since the queue was last empty (see {@link runQueue}).
+ */
+let loopReported = false;
+
+/**
+ * How many entries a round runs, beyond one for each effect created so far, before it is taken for a loop.
+ */
+const MAX_EXTRA_RUNS = 100_000;
+
+/**
+ * How long the effects of a loop already reported run before the page may answer again, in milliseconds.
+ */
+const LOOP_TIME = 10;
 
 /**
  * The key of the creation number of the watcher of an effect (see {@link createEffectWatcher}).
@@ -175,11 +193,27 @@ export function effectsQueued(): boolean {
  * when each effect had a microtask of its own: the entries after it run in another microtask, scheduled before the
  * error is rethrown.
  *
+ * Effects writing each the signal another one reads, always a new value, would never end the microtask, and freeze the
+ * page: a round running more entries than a change can reach is reported as a loop, once until the queue is empty again,
+ * and goes on in tasks of a few milliseconds ({@link LOOP_TIME}), so that the page answers between them.
+ *
+ * N.B. Deliberate: the limit follows the number of effects created, since one signal may notify all of them, and is read once
+ * per round, or a loop creating effects would push it away. The entries left are run, never dropped: a watcher is
+ * armed again only by its run, so the effects of the ones dropped would be dead for good. The number of entries ends a task too:
+ * under the fake timers of a test the clock stands still.
+ *
  * @throws The error thrown by an effect or by an update.
  */
 function runQueue(): void {
+  const limit = created + MAX_EXTRA_RUNS;
+  const end = loopReported ? performance.now() + LOOP_TIME : 0;
   try {
     while (position < queue.length) {
+      if (position > limit || end && performance.now() > end) {
+        pauseLoop();
+        return;
+      }
+
       const entry = queue[position++];
       if (typeof entry === 'function') {
         // An update with no number is followed by its argument
@@ -191,11 +225,46 @@ function runQueue(): void {
       }
     }
   } catch (error) {
-    position < queue.length ? queueMicrotask(runQueue) : resetQueue();
+    // The page must answer between the errors of a loop too
+    position < queue.length ? loopReported ? setTimeout(runQueue) : queueMicrotask(runQueue) : resetQueue();
     throw error;
   }
 
   resetQueue();
+}
+
+/**
+ * Lets the page answer in the middle of a loop of effects: the entries already run leave the queue, the other ones run
+ * in a task, and the error is reported, once per loop.
+ */
+function pauseLoop(): void {
+  if (!loopReported) {
+    loopReported = true;
+    rethrowLater(new Error(DEV_MODE ? describeLoop() : 'effects: endless runs'));
+  }
+
+  queue.splice(0, position);
+  sorted = Math.max(sorted - position, 0);
+  position = 0;
+  setTimeout(runQueue);
+}
+
+/**
+ * Describes a loop of effects, with the sources of the last ones run.
+ *
+ * @returns The message of the error.
+ */
+function describeLoop(): string {
+  const sources = new Set<string>();
+  for (const entry of queue.slice(position - 50, position)) {
+    // Neither an update nor its argument. A disposed effect is no longer watched
+    const effect = entry instanceof Signal.subtle.Watcher && Signal.subtle.introspectSources(entry)[0];
+    if (effect) {
+      sources.add(effectSource(effect));
+    }
+  }
+
+  return `Effects never settle: each one writes a signal another one reads, always with a new value. The page keeps answering, and they go on until a value stays the same. The last ones run:\n${[...sources].slice(0, 5).join('\n')}`;
 }
 
 /**
@@ -232,5 +301,5 @@ function runWatcher(watcher: Signal.subtle.Watcher): void {
 function resetQueue(): void {
   queue.length = 0;
   position = sorted = 0;
-  scheduled = false;
+  scheduled = loopReported = false;
 }

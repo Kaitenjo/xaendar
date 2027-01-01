@@ -3832,7 +3832,7 @@
           },
           "callout3": {
             "heading": "Un effetto non riparte per le proprie scritture",
-            "p1": "Scrivere signal dentro un effetto è permesso. Quando ne scrive uno che legge, la sua scrittura non lo fa ripartire, mentre lo fa ogni altra scrittura di quel signal: <code>total.set(total() + 1)</code> aggiunge una volta in più ogni volta che qualcun altro cambia <code>total</code>. Vale anche se legge quel signal attraverso uno derivato: un valore riportato nei limiti viene riportato di nuovo ogni volta che arriva lo stesso valore sbagliato. <code>update()</code> legge il valore precedente senza dipenderne. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: la pagina si blocca."
+            "p1": "Scrivere signal dentro un effetto è permesso. Quando ne scrive uno che legge, la sua scrittura non lo fa ripartire, mentre lo fa ogni altra scrittura di quel signal: <code>total.set(total() + 1)</code> aggiunge una volta in più ogni volta che qualcun altro cambia <code>total</code>. Vale anche se legge quel signal attraverso uno derivato: un valore riportato nei limiti viene riportato di nuovo ogni volta che arriva lo stesso valore sbagliato. <code>update()</code> legge il valore precedente senza dipenderne. Due effetti che scrivono ciascuno il signal letto dall’altro, ogni volta con un valore nuovo, non si fermano mai: l’errore <code>Effects never settle</code> li segnala una volta, elencando le loro funzioni, e continuano un po’ alla volta, così la pagina può rispondere finché un valore non resta uguale. Un ciclo che passa per un <code>await</code> non viene segnalato, perché ogni giro è un’esecuzione a sé."
           }
         },
         "summary": {
@@ -7357,6 +7357,10 @@
     "Circular dependency detected while computing a Computed signal": {
       "cause": "Un computed che legge sé stesso, direttamente o attraverso altri.",
       "fix": "Spezza il ciclo con un signal scrivibile."
+    },
+    "Error: Effects never settle: each one writes a signal another one reads, always with a new value. The page keeps answering, and they go on until a value stays the same.": {
+      "cause": "Due effetti, o più in cerchio, scrivono ciascuno un signal letto da un altro, ogni volta con un valore nuovo. Segnalati dopo centomila esecuzioni, continuano per pochi millisecondi alla volta, così la pagina può rispondere, ma gli effetti creati dopo di loro aspettano. Il messaggio, segnalato una volta per ciclo, elenca le funzioni degli ultimi effetti eseguiti; in produzione è effects: endless runs.",
+      "fix": "Deriva uno dei valori dall'altro con computed(), o scrivi un signal solo quando il suo valore è sbagliato, così che gli effetti arrivino a un valore che va bene a tutti."
     },
     "Cannot set value while signals are frozen": {
       "cause": "Un signal scritto, o letto (Cannot get value…), dentro watched, unwatched o Watcher.notify.",

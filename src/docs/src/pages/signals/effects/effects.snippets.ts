@@ -29,7 +29,7 @@ export const INFINITE_LOOP: SourceFile = {
   name: 'infinite-loop.ts',
   lang: 'ts',
   code: `// ✗ Each effect writes the signal the other one reads, a new value every time: they run each other forever.
-//   The microtask queue never empties and the page freezes.
+//   "Effects never settle" is reported, and the page spends its time running them.
 this.effect(() => this.rows.set(this.columns() + 1));
 this.effect(() => this.columns.set(this.rows() + 1));
 

@@ -22,6 +22,33 @@ afterEach(() => {
 });
 
 describe('whenStable()', () => {
+  it('resolves during a loop of effects, which is reported', async () => {
+    const errors = new Array<string>();
+    const queue = globalThis.queueMicrotask;
+    const microtasks = vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => queue(() => {
+      try {
+        task();
+      } catch (error) {
+        errors.push((error as Error).message);
+      }
+    }));
+    const looping = signal(false);
+    const ping = signal(0);
+    const pong = signal(0);
+    const stops = [
+      effect(() => { looping() && pong.set(ping() + 1); }),
+      effect(() => { looping() && ping.set(pong() + 1); })
+    ];
+
+    looping.set(true);
+    await whenStable();
+
+    expect(errors).toEqual([expect.stringContaining('Effects never settle')]);
+    stops.forEach(stop => stop());
+    await whenStable();
+    microtasks.mockRestore();
+  });
+
   it('resolves once the effects a change scheduled ran, the ones they scheduled included', async () => {
     const count = signal(0);
     const double = signal(0);

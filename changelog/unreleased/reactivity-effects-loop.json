@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "reactivity"
+  ],
+  "en": "Effects writing each a signal another one reads, always with a new value, no longer freeze the page: the error `Effects never settle` reports them once, listing in development the functions of the effects, and the page can answer while they go on.",
+  "it": "Gli effetti che scrivono ciascuno un signal letto da un altro, ogni volta con un valore nuovo, non bloccano più la pagina: l'errore `Effects never settle` li segnala una volta, elencando in sviluppo le funzioni degli effetti, e la pagina può rispondere mentre continuano."
+}
