@@ -59,4 +59,19 @@ describe('checkLinks()', () => {
       { kind: 'redirect', target: '/loop', path: '/loop2', message: '"/loop": its redirects never end, the last one to "/loop2"' }
     ]);
   });
+
+  it('takes the paths left to the server as pages, through the redirects too, the others still told', () => {
+    const table: Route[] = [
+      { path: 'login', redirectTo: '/auth/login' },
+      { path: 'print/:id', redirectTo: '/reports/:id/export' },
+      { path: '**', component }
+    ];
+    const targets = ['/auth/login?next=%2F', 'logout', '/reports/7/export', '/login', '/print/7', '/reports/7', '/logout/now'];
+
+    expect(checkLinks(table, targets, { serverPaths: ['logout', 'auth/**', '/reports/:id/export'] }).map(({ kind, target }) => [kind, target])).toEqual([
+      ['not-found', '/reports/7'],
+      ['not-found', '/logout/now']
+    ]);
+    expect(checkLinks(table, targets, {}).map(({ target }) => target)).toEqual(targets);
+  });
 });

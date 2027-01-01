@@ -138,12 +138,21 @@ export const ROUTER_TESTING_API: ApiPackage = {
     {
       name: 'checkLinks',
       kind: 'function',
-      signature: 'function checkLinks(routes: readonly Route[], targets: readonly string[]): DeadLink[]',
+      signature: 'function checkLinks(routes: readonly Route[], targets: readonly string[], options?: CheckLinksOptions): DeadLink[]',
       members: [
         { name: 'routes', group: 'parameters', signature: 'routes: readonly Route[]' },
-        { name: 'targets', group: 'parameters', signature: 'targets: readonly string[]' }
+        { name: 'targets', group: 'parameters', signature: 'targets: readonly string[]' },
+        { name: 'options', group: 'parameters', signature: 'options?: CheckLinksOptions' }
       ],
       guides: ['patterns/router', 'tools/testing']
+    },
+    {
+      name: 'CheckLinksOptions',
+      kind: 'type',
+      signature: 'type CheckLinksOptions = {\n  readonly serverPaths?: readonly string[];\n};',
+      members: [
+        { name: 'serverPaths', group: 'properties', signature: 'readonly serverPaths?: readonly string[]' }
+      ]
     },
     {
       name: 'DeadLink',

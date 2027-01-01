@@ -121,7 +121,15 @@
     "description": "<p>Un path scritto male, o il link a una pagina nel frattempo rimossa, è un link che funziona: verso nulla, o verso la pagina non trovata. Riceve la tabella e i target a cui l’applicazione collega (le voci di un menu, di una sitemap, i link dei suoi testi), come li accettano <code>navigate</code>, <code>href</code> e <code>@@routerLink</code>: risponde quelli che non portano a nessuna pagina, nel loro ordine, un array vuoto quando ogni link ha la sua pagina.</p><p>La tabella viene letta come la confronta il router, senza chiamare alcuna guard (una route con <code>canMatch</code> corrisponde), e i suoi <code>redirectTo</code> vengono seguiti. La query e il frammento di un target sono ignorati; un target relativo alla pagina mostrata (<code>?…</code>, <code>#…</code>, <code>./…</code>, <code>../…</code>) e un URL di un altro sito non indicano una pagina propria e vengono saltati. Per una spec: <code>expect(checkLinks(routes, MENU.map(item =&gt; item.to))).toEqual([])</code>. Importata da <code>@xaendar/router/testing</code>, nulla di essa finisce nel bundle dell’applicazione.</p>",
     "members": {
       "routes": "<p>La tabella, come data a <code>provideRouter</code>.</p>",
-      "targets": "<p>I target dei link, dalla root dell’applicazione.</p>"
+      "targets": "<p>I target dei link, dalla root dell’applicazione.</p>",
+      "options": "<p>I path dell’applicazione lasciati al server.</p>"
+    }
+  },
+  "CheckLinksOptions": {
+    "summary": "Ciò che <code>checkLinks</code> sa dell’applicazione oltre alla sua tabella.",
+    "description": "<p>Un path a cui risponde il server non è nella tabella: senza questa opzione un link o un <code>redirectTo</code> che ci porta viene segnalato.</p>",
+    "members": {
+      "serverPaths": "<p>I path dati a <a href=\"/it/reference/api/router/withServerPaths\"><code>withServerPaths</code></a>, scritti allo stesso modo (<code>logout</code>, <code>auth/**</code>): tienili in una costante che entrambi leggono.</p>"
     }
   },
   "DeadLink": {

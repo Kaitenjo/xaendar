@@ -1,7 +1,7 @@
 import { compileRoutes, type RouteRecord } from '../models/route-record/route-record.model';
 import type { Route } from '../types/route.type';
 import type { RouteMatch } from '../types/route-match.type';
-import { DOT_SEGMENT, fromRoot, matchGuarded, Redirection } from '../utils/match/match.utils';
+import { DOT_SEGMENT, fromRoot, matchGuarded, matchRoutes, Redirection } from '../utils/match/match.utils';
 
 /**
  * A link {@link checkLinks} found leading to no page of a table of routes.
@@ -27,6 +27,17 @@ export type DeadLink = {
 };
 
 /**
+ * What {@link checkLinks} knows of the application beyond its table.
+ */
+export type CheckLinksOptions = {
+  /**
+   * The paths the server answers, as given to `withServerPaths()`: a target, or a redirect, leading to one of them has
+   * its page.
+   */
+  readonly serverPaths?: readonly string[];
+};
+
+/**
  * How many redirects a target follows, as the router.
  */
 const MAX_REDIRECTS = 10;
@@ -43,6 +54,7 @@ const MAX_REDIRECTS = 10;
  *
  * @param routes - The table, as given to `provideRouter`.
  * @param targets - The targets of the links: the ones of a menu, of a sitemap, of the texts of the application.
+ * @param options - The paths of the application left to the server.
  * @returns The targets leading to no page, in their order; empty when every link has its page.
  *
  * @example
@@ -52,8 +64,9 @@ const MAX_REDIRECTS = 10;
  * });
  * ```
  */
-export function checkLinks(routes: readonly Route[], targets: readonly string[]): DeadLink[] {
+export function checkLinks(routes: readonly Route[], targets: readonly string[], { serverPaths = [] }: CheckLinksOptions = {}): DeadLink[] {
   const records = compileRoutes(routes);
+  const served = compileRoutes(serverPaths.map(path => ({ path })));
   const dead = new Array<DeadLink>();
   for (const target of targets) {
     const first = target.charCodeAt(0);
@@ -62,7 +75,7 @@ export function checkLinks(routes: readonly Route[], targets: readonly string[])
       continue;
     }
 
-    const found = follow(records, pathOf(target, '/'));
+    const found = follow(records, served, pathOf(target, '/'));
     if (found.kind) {
       dead.push({ kind: found.kind, target, path: found.path, message: `"${target}": ${MESSAGES[found.kind](found.path)}` });
     }
@@ -97,11 +110,16 @@ function pathOf(target: string, from: string): string {
  * Matches a path, following the redirects of the table.
  *
  * @param records - The records of the table.
+ * @param served - The records of the paths left to the server, which the table is not asked about, as by the router.
  * @param path - The path.
  * @returns The path the redirects lead to, and what is wrong with it, if anything.
  */
-function follow(records: readonly RouteRecord[], path: string): { readonly path: string, readonly kind?: DeadLink['kind'] } {
+function follow(records: readonly RouteRecord[], served: readonly RouteRecord[], path: string): { readonly path: string, readonly kind?: DeadLink['kind'] } {
   for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+    if (matchRoutes(served, path).records.length) {
+      return { path };
+    }
+
     // without a visitor the walk answers at once
     const match = matchGuarded(records, path) as RouteMatch | Redirection;
     if (!(match instanceof Redirection)) {
