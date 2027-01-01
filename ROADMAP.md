@@ -22,7 +22,7 @@ So that no session proposes it again: components and directives (host directives
 registries, customized built-ins), signals (TC39 polyfill, `writableComputed`, `resource`, models, queries), a compiled
 template language (`@if`, `@for` with `track`, `@switch`, `@let`, `@await`, `@defer`, `@try`, reusable templates,
 `@import lazy`) and its extensions, DI (`@xaendar/di`), the router (`@xaendar/router`, `@@routerLink`, `@@prefetch`),
-HTTP (`@xaendar/http`: `request()`, `HttpClient` with interceptors), forms (`FormAssociatedDirective`,
+HTTP (`@xaendar/http`: `httpRequest()`, `HttpClient` with interceptors), forms (`FormAssociatedDirective`,
 `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
 `@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`),
 internationalization (`@xaendar/i18n`), offline applications (`@xaendar/pwa`), design tokens (`@xaendar/design-tokens`),
@@ -195,7 +195,7 @@ component and transferring them, `whenStable` waiting for them, and `@xaendar/ht
 previous request (`AbortSignal`), exposes `value`, `status`, `error`, `isLoading`, `reload()`, `set()` for optimistic
 updates. A template block waiting for pending resources (`@await`, or `@defer` with a `@loading` tied to resources),
 comparable to Suspense. On the server: `renderToString` awaiting the resources of the page and serializing them into
-the transfer state, so hydration does not fetch again. Optionally a thin fetch helper (`request()`) with
+the transfer state, so hydration does not fetch again. Optionally a thin fetch helper (`httpRequest()`) with
 interceptors provided through DI.
 
 **Design** (decided with the owner, 2026-12-20, from `audit-fixes` at `c61d5d25`).
@@ -241,7 +241,7 @@ interceptors provided through DI.
   refused at first. `@try` does not catch the errors of resources; without `@error`, `reportError`, as `@defer`.
 - `@xaendar/http` (peers `di` and `reactivity`; `core` at first, before the signals had their own package): `provideHttp(...features)`,
   `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
-  guards'), `request(source, options)` giving a `resource`. On the server it forwards the cookies and the language of
+  guards'), `httpRequest(source, options)` giving a `resource`. On the server it forwards the cookies and the language of
   the request to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
   aborts with the page, and transfers the responses keyed by method, URL, credentials, headers and body, the ones to
   a request carrying the cookies of the page only when no cache may give the page to others.
@@ -253,7 +253,7 @@ interceptors provided through DI.
 3. ☑ The server wait per component and the transfer state of resources (core, ssr).
 4. ☑ Testing: `whenStable` and `createFixture` waiting for the resources loading (a registry for the tests only).
 5. ☑ The `@await` block: compiler, ssr-compiler (`_ssrAwait`), core, the language service, the grammar, the plugin.
-6. ☑ `@xaendar/http`: `request()`, `HttpClient` (a root class, no provider needed), `provideHttp` with
+6. ☑ `@xaendar/http`: `httpRequest()`, `HttpClient` (a root class, no provider needed), `provideHttp` with
    `withInterceptors`, `withServerOrigin`, `withForwardedCookies`, `withSharedRequests`. N.B. Changed while implementing it: outside the
    development server the server resolves relative URLs against `ssr.origin` or `withServerOrigin()` only, never the
    origin of the request, which its `Host` header names (anyone writes it: the server would call that host with the
@@ -462,7 +462,7 @@ all its stages.
   **After (e), done:** extensions that add no syntax: `directives` (the arguments of the directives of a package: `check`,
   `editor`, on the TypeScript project of the host), `checkModule` (the scripts of the project) and the signals of a package
   (`signalModules`, or `xaendar.signals` of its `package.json`), with `checkWith` and `checkModuleWith` for their specs.
-  `@xaendar/router/compiler` uses the first two for its links and its table, `@xaendar/http` declares `request()`.
+  `@xaendar/router/compiler` uses the first two for its links and its table, `@xaendar/http` declares `httpRequest()`.
 
 **Step 6: done.** `xd extract-i18n [--format json|xliff] [--check] [--clean]` and `xd import-i18n <file.xlf>... [--locale <tag>]`
 in `@xaendar/cli`, and the `i18n` section of `xaendar.json`: `sourceLocale` (required), `locales` (language → catalog, a

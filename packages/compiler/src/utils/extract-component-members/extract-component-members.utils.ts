@@ -65,7 +65,7 @@ const FUNCTION_FINDER: DeclarationFinder<FunctionDeclaration> = {
  * @param classDeclaration - Declaration of the class to be compiled.
  * @param compilerOptions - Project compiler options, driving how the modules
  *   declaring the base classes are resolved (e.g. `paths` aliases).
- * @param registry - The compiler extensions of the project, which declare the signals of the other packages (`request()`
+ * @param registry - The compiler extensions of the project, which declare the signals of the other packages (`httpRequest()`
  *   of `@xaendar/http`): without it only the ones of core are read.
  * @returns The reactive members (signal members and reactive methods) and the members shadowing a global,
  *   each listed once, and the files read to resolve them.

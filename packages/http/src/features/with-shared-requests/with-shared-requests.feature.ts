@@ -29,10 +29,10 @@ type SharedRequest = {
  * On the server the answer serves the whole page; in the browser it is forgotten as it comes, so that a later request
  * asks again.
  *
- * It shares the requests of `request()` and the ones of `json()` and `text()` of the `HttpClient`, whose answer is given
+ * It shares the requests of `httpRequest()` and the ones of `json()` and `text()` of the `HttpClient`, whose answer is given
  * once its body is whole; never the ones of its `fetch()`, whose body may be a stream without an end, those with `cache:
  * 'no-store'`, nor another method than `GET`. A request that writes (any method but `GET` and `HEAD`, out of
- * `request()`, which only reads) is never answered by what was asked before it: the next ones are sent again.
+ * `httpRequest()`, which only reads) is never answered by what was asked before it: the next ones are sent again.
  *
  * @returns The feature.
  * @example

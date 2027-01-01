@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
-import { HttpClient, request } from '@xaendar/http';
+import { HttpClient, httpRequest } from '@xaendar/http';
 import { signal } from '@xaendar/reactivity';
 
 /**
@@ -25,7 +25,7 @@ export class ForgetfulPage extends CustomElement {
   /**
    * What the page waits for, meanwhile.
    */
-  public readonly answer = request<unknown>(() => 'api/me?ms=50', { owner: this });
+  public readonly answer = httpRequest<unknown>(() => 'api/me?ms=50', { owner: this });
 
   public override onInit(): void {
     void this.http.fetch('api/half').then(response => response.json()).then(() => this.count.set(1));

@@ -8,11 +8,11 @@ import { unwrap } from '../../utils/signal-types/signal-types.utils';
 /**
  * The functions asking for an owner, with the position of their options.
  */
-const OPTIONS_POSITIONS: ReadonlyMap<string | undefined, number> = new Map([['resource', 2], ['watch', 2], ['request', 1]]);
+const OPTIONS_POSITIONS: ReadonlyMap<string | undefined, number> = new Map([['resource', 2], ['watch', 2], ['httpRequest', 1]]);
 
 /**
  * Reports, in a component or in a directive, what its destruction does not stop: the imported `effect()`, which has no
- * owner, and a `resource()`, a `request()` or a `watch()` given `owner: null`. A missing owner is an error of TypeScript.
+ * owner, and a `resource()`, an `httpRequest()` or a `watch()` given `owner: null`. A missing owner is an error of TypeScript.
  */
 export const requireOwner = createRule({
   name: 'require-owner',

@@ -80,7 +80,7 @@ export type XaendarPackageJson = PackageJson & {
      */
     compilerExtension?: string;
     /**
-     * The exports of the package that make a class member a signal for the templates (`{ "functions": ["request"] }`),
+     * The exports of the package that make a class member a signal for the templates (`{ "functions": ["httpRequest"] }`),
      * and the types that do: the build copies them to the `package.json` it writes, where the compiler reads them.
      */
     signals?: { functions?: string[], types?: string[] };

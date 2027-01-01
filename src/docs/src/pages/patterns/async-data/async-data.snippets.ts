@@ -203,7 +203,7 @@ export const API_MESSAGE: SourceFile = {
   code: `/**
  * The order shown.
  */
-public readonly order = request<Order>(() => \`/api/orders/\${pathSegment(this.orderId())}\`, { owner: this });
+public readonly order = httpRequest<Order>(() => \`/api/orders/\${pathSegment(this.orderId())}\`, { owner: this });
 
 /**
  * Says why the order is not there, as the API says it: { "title": "This order was cancelled" }.

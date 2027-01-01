@@ -1,11 +1,11 @@
 import type { EffectOwner } from '@xaendar/reactivity';
 
 /**
- * The options of `request()`.
+ * The options of `httpRequest()`.
  *
  * @template Value - The type of the value.
  */
-export type RequestOptions<Value> = {
+export type HttpRequestOptions<Value> = {
   /**
    * The component or the directive the resource belongs to (`this` in a field initializer), as for `resource()`: it
    * loads once the owner is connected, as a request of its document, and the server waits for it before

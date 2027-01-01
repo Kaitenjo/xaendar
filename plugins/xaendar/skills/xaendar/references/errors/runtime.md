@@ -183,7 +183,7 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `Error: @xaendar/http: the server resolves the relative URL "api/users" against the origin of the site, which the project does not give: set "ssr.origin" in xaendar.json, or give provideHttp(withServerOrigin('https://…'))`
 
-- **Cause:** On the server, out of the development server, a `request()` or the `HttpClient` sends a request with a relative URL while neither `ssr.origin` of `xaendar.json` nor `withServerOrigin()` gives the origin to resolve it against. The origin of the request is never used: its `Host` header is written by whoever sends it (the development server uses the address it listens on). The resource is in `error` on the server, not transferred, and the browser loads it.
+- **Cause:** On the server, out of the development server, an `httpRequest()` or the `HttpClient` sends a request with a relative URL while neither `ssr.origin` of `xaendar.json` nor `withServerOrigin()` gives the origin to resolve it against. The origin of the request is never used: its `Host` header is written by whoever sends it (the development server uses the address it listens on). The resource is in `error` on the server, not transferred, and the browser loads it.
 - **Fix:** Set `"ssr": { "origin": "https://example.com" }` in `xaendar.json`, or give the address the server reaches its API by: `provideRoot([...provideHttp(withServerOrigin('http://localhost:3000'))])`. Or write an absolute URL.
 
 ### `TypeError: withServerOrigin(): "/api" is not an http: or https: origin`
@@ -238,7 +238,7 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `HttpError: HTTP 404 Not Found for /api/users/7`
 
-- **Cause:** The response of a request of `request()`, `HttpClient.json` or `HttpClient.text` has a status out of 200-299 (an `HttpError` in `error()` of the resource, a rejection of the client).
+- **Cause:** The response of a request of `httpRequest()`, `HttpClient.json` or `HttpClient.text` has a status out of 200-299 (an `HttpError` in `error()` of the resource, a rejection of the client).
 - **Fix:** Show it with `@error (error)` (`error instanceof HttpError && error.status === 404`), show the API's message from `error.body`, its JSON or text read already (`(error.body as Problem | undefined)?.title`), or call `HttpClient.fetch`, which gives the response whatever its status.
 
 ### `Error: A conditional binding applied 16 branches in a row: each branch changes the conditions selecting another one`
@@ -408,13 +408,13 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `Xaendar: a resource failed, and nothing reads its error() nor its status(): <error>` (development)
 
-- **Cause:** The loader of a `resource()`, its params or the request of a `request()` failed, and the page reads the value alone: it shows nothing, as for an empty one.
+- **Cause:** The loader of a `resource()`, its params or the request of an `httpRequest()` failed, and the page reads the value alone: it shows nothing, as for an empty one.
 - **Fix:** Correct what the error names, and show the failure: the `@error` of an `@await`, or `user.status()` and `user.error()`.
 
 ### `Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own` (warning)
 
 - **Cause:** Two resources of the page give the same key for different data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out of the page: every resource giving it loads again, showing `loading` over the server's HTML.
-- **Fix:** Build the key from the params (`` id => `user:${id}` ``), and give each kind of data a prefix of its own. For two `request()` reading one URL with two `parse`, give each a `key` (`key: 'count'`).
+- **Fix:** Build the key from the params (`` id => `user:${id}` ``), and give each kind of data a prefix of its own. For two `httpRequest()` reading one URL with two `parse`, give each a `key` (`key: 'count'`).
 
 ### `setLocale: "x y" is not a language tag`
 
@@ -433,7 +433,7 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `@xaendar/http: GET api/users/1 failed while the server rendered /users: HTTP 502 Bad Gateway for https://example.com/api/users/1`
 
-- **Cause:** A request() of the page failed on the server: its API is down, answers 5xx, or does not answer before the timeout of the request or before the page gives up, its answer is not the JSON expected, or a relative URL has no origin to be resolved against. The page is sent all the same, with what its template shows for an error, or with a 500 and no content when it gave up waiting, and the browser sends the request again. A status 4xx is not written, being the answer of an API that works.
+- **Cause:** An httpRequest() of the page failed on the server: its API is down, answers 5xx, or does not answer before the timeout of the request or before the page gives up, its answer is not the JSON expected, or a relative URL has no origin to be resolved against. The page is sent all the same, with what its template shows for an error, or with a 500 and no content when it gave up waiting, and the browser sends the request again. A status 4xx is not written, being the answer of an API that works.
 - **Fix:** Read the error after the path of the page. For an address the server cannot reach, set ssr.origin in xaendar.json, or give provideHttp(withServerOrigin('http://localhost:3000')) when the server reaches its API by another one.
 
 ### `@xaendar/http: withServerOrigin() is called in the browser, which ignores it, while its JavaScript may show everyone the address it is given: give it to provideHttp() in the entry of the server alone (entry-server.ts)`
@@ -443,12 +443,12 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 
 ### `TypeError: pathSegment(): ".." is not a segment of a path, whose URL would lead to another address`
 
-- **Cause:** A value written into the path of a URL is empty, `.` or `..`, which a URL drops (`..` with the segment before it): a link made on purpose, or data not there yet. Nothing is sent; in a `request()` the error is in `error()`.
-- **Fix:** Show it as any other error of the request. While the value is not there yet, return `undefined` from the function of the `request()`.
+- **Cause:** A value written into the path of a URL is empty, `.` or `..`, which a URL drops (`..` with the segment before it): a link made on purpose, or data not there yet. Nothing is sent; in an `httpRequest()` the error is in `error()`.
+- **Fix:** Show it as any other error of the request. While the value is not there yet, return `undefined` from the function of the `httpRequest()`.
 
 ### `@xaendar/common: a page requested /api/me, which no API answers: the request reached the server of the pages, which answered it with a 404. Check its URL, the proxy in front of the server, and the origin ssr.origin or withServerOrigin() gives`
 
-- **Cause:** A request() or the HttpClient of a page asked its site for a path the proxy does not send to an API, or misspelt, or ssr.origin or withServerOrigin() names the server of the pages. That server renders a page for any path it does not know, and the page would send the same request again, endlessly: it answers a 404 to a request marked with the header X-Xaendar-Page, which the HttpClient adds on the server.
+- **Cause:** An httpRequest() or the HttpClient of a page asked its site for a path the proxy does not send to an API, or misspelt, or ssr.origin or withServerOrigin() names the server of the pages. That server renders a page for any path it does not know, and the page would send the same request again, endlessly: it answers a 404 to a request marked with the header X-Xaendar-Page, which the HttpClient adds on the server.
 - **Fix:** Correct the URL, send the path of the API to it in the proxy, or give the address of the API: provideHttp(withServerOrigin('http://localhost:3001')). An API in server.ts answers before the handler is called.
 
 ### `@xaendar/http: http://localhost:3000/api/me is requested without the cookies of the visitor, since the Cache-Control of /article lets a cache give the page to others: it shows what a guest gets, and the browser sends the request again. Give the request credentials: 'omit' if its answer is the same for everyone, or the route a Cache-Control of private`
@@ -459,16 +459,16 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 ### `@xaendar/http: /article is sent with Cache-Control: no-store in place of cache-control: public, s-maxage=600, since a guard or an initializer requested http://localhost:3000/api/me for its visitor, whose answer a cache would give to others. Give the request credentials: 'omit' if its answer is the same for everyone, or send it from a component`
 
 - **Cause:** A guard, or an initializer of the root, asked the API with the cookies of the visitor, or was given one, or an answer in their language (`Vary: Accept-Language`), before the page had the headers of its route, which let a cache keep it. What they learnt may show anywhere in the page, so a CDN would give everyone what the first visitor sees: the page is sent with no-store. Written in development only.
-- **Fix:** Give credentials: 'omit' to a request whose answer is the same for everyone, and an Accept-Language header of its own to one answered in the language of the visitor. Ask for what is of the user with request() in a component, which shows a guest first and loads it in the browser. A route whose guard has to know the visitor gives the Cache-Control private.
+- **Fix:** Give credentials: 'omit' to a request whose answer is the same for everyone, and an Accept-Language header of its own to one answered in the language of the visitor. Ask for what is of the user with httpRequest() in a component, which shows a guest first and loads it in the browser. A route whose guard has to know the visitor gives the Cache-Control private.
 
-### `@xaendar/http: the cookies http://localhost:3000/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the request() waiting for it`
+### `@xaendar/http: the cookies http://localhost:3000/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpRequest() waiting for it`
 
-- **Cause:** A request() with stream: true asks for an answer holding a Set-Cookie. The headers of the page left without waiting for it, so the browser never receives the cookie: a session renewed at each use would be lost. The value is not written into the page, and the browser requests it again. Written in development only.
+- **Cause:** An httpRequest() with stream: true asks for an answer holding a Set-Cookie. The headers of the page left without waiting for it, so the browser never receives the cookie: a session renewed at each use would be lost. The value is not written into the page, and the browser requests it again. Written in development only.
 - **Fix:** Remove stream: true from that resource: the page then waits for its answer and sends its cookies.
 
 ### `@xaendar/http: the value of POST upload is not written into the page, and the browser loads it again: only a request whose body is text or JSON can be told from the others`
 
-- **Cause:** A request() with transfer: true sends a body that is neither text nor JSON: a FormData, a Blob, a stream. The values of the page are named by the request they answer, and two such bodies cannot be told apart. Written in development only.
+- **Cause:** An httpRequest() with transfer: true sends a body that is neither text nor JSON: a FormData, a Blob, a stream. The values of the page are named by the request they answer, and two such bodies cannot be told apart. Written in development only.
 - **Fix:** Send the query as JSON (a plain object) or as text, or remove transfer: true: the browser then loads the value again, with no warning.
 
 ### `@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base`

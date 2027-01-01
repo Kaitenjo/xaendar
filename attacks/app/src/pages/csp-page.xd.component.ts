@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { virtualRows } from '@xaendar/directives';
-import { request } from '@xaendar/http';
+import { httpRequest } from '@xaendar/http';
 import { computed, signal } from '@xaendar/reactivity';
 import { ChildBox } from './child-box.xd.component';
 
@@ -25,7 +25,7 @@ export class CspPage extends CustomElement {
   /**
    * The part of the page sent late.
    */
-  public readonly answer = request<unknown>(() => 'api/echo?ms=200', { owner: this });
+  public readonly answer = httpRequest<unknown>(() => 'api/echo?ms=200', { owner: this });
 
   /**
    * The component of the outlet.

@@ -3,7 +3,7 @@ import { resource, type EffectOwner, type Resource } from '@xaendar/reactivity';
 import { HttpError } from '../../models/http-error/http-error.model';
 import { HTTP_SCOPE } from '../../tokens/http-scope.token';
 import type { HttpRequest } from '../../types/http-request.type';
-import type { RequestOptions } from '../../types/request-options.type';
+import type { HttpRequestOptions } from '../../types/http-request-options.type';
 import type { HttpScope } from '../../types/http-scope.type';
 import type { ServerPage } from '../../types/server-page.type';
 import { DEV, HYDRATION, SERVER } from '../build-flags/build-flags.utils';
@@ -50,11 +50,11 @@ const FAILED_REQUESTS = /* @__PURE__ */ Symbol.for('xaendar.failedRequests');
  * ```ts
  * @Property.required()
  * accessor userId!: InputSignal<string>;
- * readonly user = request<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
- * readonly results = request<Product[]>(() => ({ url: 'api/search', params: { q: this.query() } }), { owner: this, defaultValue: [] });
+ * readonly user = httpRequest<User>(() => `api/users/${pathSegment(this.userId())}`, { owner: this });
+ * readonly results = httpRequest<Product[]>(() => ({ url: 'api/search', params: { q: this.query() } }), { owner: this, defaultValue: [] });
  * ```
  */
-export function request<Value = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
+export function httpRequest<Value = unknown>(source: () => string | HttpRequest | undefined, options: HttpRequestOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
 /**
  * Creates a resource loading a request whose value is `undefined` while it has none (see the first overload).
  *
@@ -63,7 +63,7 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
  * @param options - The owner, the reading of the response, the transfer.
  * @returns The resource.
  */
-export function request<Value = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<Value>): Resource<Value | undefined>;
+export function httpRequest<Value = unknown>(source: () => string | HttpRequest | undefined, options: HttpRequestOptions<Value>): Resource<Value | undefined>;
 /**
  * Creates a resource loading a request (see the overloads).
  *
@@ -72,7 +72,7 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
  * @param options - The options.
  * @returns The resource.
  */
-export function request<Value = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<Value>): Resource<Value | undefined> {
+export function httpRequest<Value = unknown>(source: () => string | HttpRequest | undefined, options: HttpRequestOptions<Value>): Resource<Value | undefined> {
   const owner = options.owner;
   const parse = options.parse;
   const transfer = options.transfer;

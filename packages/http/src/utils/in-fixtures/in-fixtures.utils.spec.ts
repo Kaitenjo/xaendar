@@ -7,7 +7,7 @@ import { withInterceptors } from '../../features/with-interceptors/with-intercep
 import { HttpClient } from '../../models/http-client/http-client.model';
 import type { HttpInterceptor } from '../../types/http-interceptor.type';
 import { provideHttp } from '../provide-http/provide-http.utils';
-import { request } from '../request/request.utils';
+import { httpRequest } from '../http-request/http-request.utils';
 import { inFixtures } from './in-fixtures.utils';
 
 const flags = vi.hoisted(() => ({ server: false, dev: true }));
@@ -48,13 +48,13 @@ function mount(providers?: readonly unknown[], parent: ParentNode & Node = docum
 }
 
 /**
- * Loads a `request()` of an element.
+ * Loads an `httpRequest()` of an element.
  */
 async function load(element: HTMLElement): Promise<unknown> {
   // An owner running its effects at once, as a component connected
   const { effect } = await import('@xaendar/reactivity');
   const owner = Object.assign(element, { effect, onDestroy: () => undefined }) as unknown as EffectOwner;
-  const loaded = request(() => 'api/a', { owner });
+  const loaded = httpRequest(() => 'api/a', { owner });
   resources.push(loaded);
   await vi.waitFor(() => expect(loaded.status()).toBe('resolved'));
   return loaded();
@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 describe('provideHttp among the providers of a fixture', () => {
-  it.each([false, true])('answers the client and the request() of its component and of the subtree, which find the services of the list (server: %s)', async server => {
+  it.each([false, true])('answers the client and the httpRequest() of its component and of the subtree, which find the services of the list (server: %s)', async server => {
     flags.server = server;
     await provideRoot([...provideHttp(withInterceptors([answering('root')]))]);
     const host = mount([...provideHttp(withInterceptors([answering('fixture')])), { token: USER, value: 'fake' }]);

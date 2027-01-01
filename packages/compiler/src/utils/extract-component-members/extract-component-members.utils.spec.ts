@@ -25,7 +25,7 @@ const SIGNALS_IMPORT = 'import { signal, computed } from \'@xaendar/reactivity\'
 /**
  * The extensions of a project whose `@xaendar/http` declares its signals.
  */
-const HTTP_REGISTRY = createRegistry([{ name: 'http', apiVersion: 1, signalModules: [{ module: '@xaendar/http', functions: ['request'], types: ['LoadedRequest'] }] }]);
+const HTTP_REGISTRY = createRegistry([{ name: 'http', apiVersion: 1, signalModules: [{ module: '@xaendar/http', functions: ['httpRequest'], types: ['LoadedRequest'] }] }]);
 
 /**
  * Source of a `.d.ts` file declaring a `Base` class with a signal-typed and a plain member.
@@ -226,12 +226,12 @@ describe('extractComponentMembers', () => {
 
     it('reads what an extension declares as signals of another package, not its other exports', () => {
       const source = `
-        import { request as fetchResource, HttpClient, type LoadedRequest } from '@xaendar/http';
+        import { httpRequest as fetchResource, HttpClient, type LoadedRequest } from '@xaendar/http';
         import * as http from '@xaendar/http';
         import { signal } from '@xaendar/reactivity';
         class Cmp {
           a = fetchResource(() => 'api/a', { owner: this });
-          b = http.request(() => 'api/b', { owner: this });
+          b = http.httpRequest(() => 'api/b', { owner: this });
           c = new HttpClient();
           d = http.provideHttp();
           e!: LoadedRequest<string>;
@@ -747,7 +747,7 @@ describe('isReactiveExport', () => {
 
   it('is true for a module signal of a package an extension declares, with that extension', () => {
     const file = join(root, 'http-store.ts');
-    write(file, 'import { request } from \'@xaendar/http\';\nexport const user = request(() => \'api/user\');');
+    write(file, 'import { httpRequest } from \'@xaendar/http\';\nexport const user = httpRequest(() => \'api/user\');');
 
     expect(isReactiveExport(file, 'user', undefined, HTTP_REGISTRY)).toBe(true);
     expect(isReactiveExport(file, 'user')).toBe(false);

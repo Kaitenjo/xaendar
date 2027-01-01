@@ -32,7 +32,7 @@ async function clientOf(page?: Partial<ServerPage>): Promise<HttpClient> {
 }
 
 /**
- * Sends a request as `request()` does.
+ * Sends a request as `httpRequest()` does.
  */
 function load(request: string | HttpRequest, signal?: AbortSignal): Promise<unknown> {
   return send(inject(document, HTTP_SCOPE), prepareRequest(request), signal, readJson, { json: true, whole: true, reads: true });

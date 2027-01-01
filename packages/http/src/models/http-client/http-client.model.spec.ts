@@ -725,7 +725,7 @@ describe('HttpClient on the server', () => {
     expect(warn).not.toHaveBeenCalled();
     const sent: ServerPage = { ...pageOf(), sent: true };
     expect(await transferableOf(await clientOf({ [PAGE]: sent }), 'api/basket')).toBe(false);
-    expect(warn.mock.calls).toEqual([['@xaendar/http: the cookies https://shop.example/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the request() waiting for it']]);
+    expect(warn.mock.calls).toEqual([['@xaendar/http: the cookies https://shop.example/api/basket sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpRequest() waiting for it']]);
     flags.dev = false;
     expect(await transferableOf(await clientOf({ [PAGE]: sent }), 'api/basket')).toBe(false);
     expect(warn).toHaveBeenCalledTimes(1);

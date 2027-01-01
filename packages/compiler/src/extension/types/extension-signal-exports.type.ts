@@ -5,7 +5,7 @@
  */
 export type ExtensionSignalExports = {
   /**
-   * The names of the functions returning a signal (`request()`), as the module exports them.
+   * The names of the functions returning a signal (`httpRequest()`), as the module exports them.
    */
   readonly functions?: readonly string[];
   /**

@@ -1,7 +1,7 @@
 {
   "name": "@xaendar/http",
   "version": "1.5.2",
-  "description": "HTTP requests as signals: request() and an HttpClient with interceptors, whose responses the server transfers to the browser",
+  "description": "HTTP requests as signals: httpRequest() and an HttpClient with interceptors, whose responses the server transfers to the browser",
   "keywords": [
     "xaendar",
     "web-components",
@@ -25,7 +25,7 @@
     "install": "npm install @xaendar/http @xaendar/di @xaendar/reactivity @xaendar/signals",
     "signals": {
       "functions": [
-        "request"
+        "httpRequest"
       ]
     }
   },

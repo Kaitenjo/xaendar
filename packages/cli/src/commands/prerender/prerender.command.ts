@@ -65,7 +65,7 @@ function exitWaiting(): void {
 const NOT_FOUND_PATH = '/__xd-not-found__';
 
 /**
- * The key of `globalThis` holding the requests of the page being rendered that failed, which `request()` of
+ * The key of `globalThis` holding the requests of the page being rendered that failed, which `httpRequest()` of
  * `@xaendar/http` adds: neither package depends on the other.
  */
 const FAILED_REQUESTS = Symbol.for('xaendar.failedRequests');
@@ -232,7 +232,7 @@ type PrerenderSite = {
  * Exits the process with code `1`, writing no `prerendered.json`, when the project does not render on the server, its
  * `index.html` holds no `<!--xd-ssr-->`, a route leads outside of the build of the browser or names one of its files
  * (`/index.html`, `/favicon.ico`), its entry does not export `render` (or `routes` with `"prerender": true`), a page answers
- * 5xx or throws, a `request()` of a page fails (no answer, or a 5xx), every route answers 404, a redirect `_redirects`
+ * 5xx or throws, an `httpRequest()` of a page fails (no answer, or a 5xx), every route answers 404, a redirect `_redirects`
  * cannot hold is met, or a route names a file the command writes; also when a page, or anything before it, waits for a
  * promise that never settles (see {@link exitWaiting}).
  *

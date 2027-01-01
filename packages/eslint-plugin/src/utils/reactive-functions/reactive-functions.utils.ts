@@ -20,7 +20,7 @@ const TRACKING_FUNCTIONS: Readonly<Record<string, ReactiveFunction['kind'] | und
   fromEvent: 'computed',
   fromObservable: 'computed',
   until: 'computed',
-  request: 'computed'
+  httpRequest: 'computed'
 });
 
 /**

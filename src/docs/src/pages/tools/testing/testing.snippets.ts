@@ -25,7 +25,7 @@ describe('UserCardComponent', () => {
 };
 
 /**
- * The snippet `user-card.xd.component.spec.ts` faking the server of a `request()` with an interceptor, shown by
+ * The snippet `user-card.xd.component.spec.ts` faking the server of an `httpRequest()` with an interceptor, shown by
  * the page tools/testing.
  */
 export const HTTP_FAKE_SPEC: SourceFile = {

@@ -1,7 +1,7 @@
 import type { HttpBody, HttpQueryValue, HttpRequest } from '../../types/http-request.type';
 
 /**
- * A request made comparable: what `request()` keeps as the params of its resource and the `HttpClient` sends.
+ * A request made comparable: what `httpRequest()` keeps as the params of its resource and the `HttpClient` sends.
  */
 export type PreparedRequest = {
   /**

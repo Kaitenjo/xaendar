@@ -22,7 +22,7 @@ export class UserCardComponent extends CustomElement {
   /**
    * The user: the request is sent again when \`userId\` changes, the previous one aborted.
    */
-  public readonly user = request<User>(() => \`/api/users/\${pathSegment(this.userId())}\`, { owner: this });
+  public readonly user = httpRequest<User>(() => \`/api/users/\${pathSegment(this.userId())}\`, { owner: this });
 
   /**
    * Describes what the request failed with.
@@ -67,7 +67,7 @@ public readonly query = signal('');
 /**
  * The results: nothing is sent for an empty query; \`params\` is encoded into the URL.
  */
-public readonly results = request<Product[]>(() => this.query() === '' ? undefined : {
+public readonly results = httpRequest<Product[]>(() => this.query() === '' ? undefined : {
   url: '/api/search',
   params: { q: this.query(), limit: 20 }
 }, { owner: this, defaultValue: [] });`

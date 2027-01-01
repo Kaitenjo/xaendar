@@ -47,14 +47,14 @@ describe('the signals package.json declares to the compiler', () => {
   it('are exports of the package', () => {
     const { functions } = packageJson.xaendar.signals;
 
-    expect(functions).toEqual(['request']);
+    expect(functions).toEqual(['httpRequest']);
     expect(Object.keys(publicApi)).toEqual(expect.arrayContaining(functions));
   });
 });
 
 describe('the bundle of @xaendar/http', () => {
-  const application = `import { request, provideHttp, withInterceptors, withServerOrigin } from '@xaendar/http';
-console.log(request, provideHttp(withInterceptors([]), withServerOrigin('http://localhost:3000')));`;
+  const application = `import { httpRequest, provideHttp, withInterceptors, withServerOrigin } from '@xaendar/http';
+console.log(httpRequest, provideHttp(withInterceptors([]), withServerOrigin('http://localhost:3000')));`;
 
   it('leaves the code of the server out of the bundle of the browser', async () => {
     const browser = await bundle(application);
@@ -72,12 +72,12 @@ console.log(request, provideHttp(withInterceptors([]), withServerOrigin('http://
   it('holds neither the client nor the resources for an application importing the features only', async () => {
     const code = await bundle(`import { provideHttp, withInterceptors } from '@xaendar/http'; console.log(provideHttp(withInterceptors([])));`);
     expect(found(code, CLIENT_CODE)).toEqual([]);
-    expect(found(await bundle(`import { HttpClient, request } from '@xaendar/http'; console.log(HttpClient, request);`), CLIENT_CODE)).toEqual(CLIENT_CODE);
+    expect(found(await bundle(`import { HttpClient, httpRequest } from '@xaendar/http'; console.log(HttpClient, httpRequest);`), CLIENT_CODE)).toEqual(CLIENT_CODE);
   });
 
   it('holds neither the client nor the injector for an application loading resources without provideHttp', async () => {
     const root = ['_whilePage', 'DIToken', 'rootScope', 'isCredentialed'];
-    expect(found(await bundle(`import { request } from '@xaendar/http'; console.log(request);`), root)).toEqual([]);
+    expect(found(await bundle(`import { httpRequest } from '@xaendar/http'; console.log(httpRequest);`), root)).toEqual([]);
     expect(found(await bundle(`${application} import { HttpClient } from '@xaendar/http'; console.log(HttpClient);`), root)).toEqual(root);
   });
 

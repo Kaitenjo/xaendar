@@ -31,7 +31,7 @@ export type FixtureOptions<Component extends CustomElement, Directives extends r
    * it injects is looked up from the component. It is disposed of with the fixture, and nobody outside finds it: a
    * service of the root (`provideRoot`, `@ProvideIn('root')`) or of a route still injects the real ones, unless the
    * list gives it too, `providers: [OrderService, { token: ApiClient, class: FakeApi }]`. With `provideHttp` of
-   * `@xaendar/http` in the list, `request()` and the `HttpClient` go through its interceptors here, and nowhere else:
+   * `@xaendar/http` in the list, `httpRequest()` and the `HttpClient` go through its interceptors here, and nowhere else:
    * `providers: [...provideHttp(withInterceptors([fakeServer]))]`. In development only.
    */
   providers?: FixtureProvidersOption<Values>,

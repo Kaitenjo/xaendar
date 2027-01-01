@@ -17,7 +17,7 @@ export type HttpQueryValue = string | number | boolean | null | undefined | read
 export type HttpBody = BodyInit | Readonly<Record<string, unknown>> | readonly unknown[] | object & { readonly [Symbol.hasInstance]?: never; readonly [Symbol.iterator]?: never; readonly then?: never } | number | boolean;
 
 /**
- * A request of `request()` and of the `HttpClient`, described as data so that a resource compares it with the one it
+ * A request of `httpRequest()` and of the `HttpClient`, described as data so that a resource compares it with the one it
  * loaded. A string is the URL of a `GET`.
  */
 export type HttpRequest = {
@@ -37,7 +37,7 @@ export type HttpRequest = {
   readonly params?: Readonly<Record<string, HttpQueryValue>>;
   /**
    * The headers of the request. `Accept` is `application/json` where the answer is read as JSON (`HttpClient.json`, and
-   * `request()` without `parse`) unless given here: an API with a type of its own (`application/vnd.api+json`) may need it.
+   * `httpRequest()` without `parse`) unless given here: an API with a type of its own (`application/vnd.api+json`) may need it.
    */
   readonly headers?: Readonly<Record<string, string>>;
   /**
@@ -51,7 +51,7 @@ export type HttpRequest = {
   /**
    * How the request uses the HTTP cache of the browser, as for `fetch` (`default` by default; `no-cache` for a
    * `reload()`, which asks the server whether the answer changed). As `keepalive`, `priority` and `timeout`, it does not
-   * change the answer: another one alone makes `request()` send nothing.
+   * change the answer: another one alone makes `httpRequest()` send nothing.
    */
   readonly cache?: RequestCache;
   /**

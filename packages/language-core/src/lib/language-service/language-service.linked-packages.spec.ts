@@ -29,11 +29,11 @@ beforeAll(() => {
   project.write(`${signals}/index.d.ts`, 'export declare class Resource<Type> { readonly value: Type; }\n');
   const http = 'node_modules/.pnpm/http@1.0.0/node_modules/http';
   project.write(`${http}/package.json`, JSON.stringify({ name: 'http', version: '1.0.0', types: './index.d.ts', dependencies: { signals: '1.0.0' } }));
-  project.write(`${http}/index.d.ts`, 'import type { Resource } from \'signals\';\nexport declare function request<Type>(url: string): Resource<Type>;\n');
+  project.write(`${http}/index.d.ts`, 'import type { Resource } from \'signals\';\nexport declare function httpRequest<Type>(url: string): Resource<Type>;\n');
   link('node_modules/.pnpm/http@1.0.0/node_modules/signals', signals);
   link('node_modules/signals', signals);
   link('node_modules/http', http);
-  project.write('src/users.ts', 'import { request } from \'http\';\nexport class Users { public readonly users = request<string[]>(\'/users\'); }\n');
+  project.write('src/users.ts', 'import { httpRequest } from \'http\';\nexport class Users { public readonly users = httpRequest<string[]>(\'/users\'); }\n');
 });
 
 afterAll(() => {

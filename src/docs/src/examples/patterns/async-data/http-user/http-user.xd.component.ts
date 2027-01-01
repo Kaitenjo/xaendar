@@ -1,5 +1,5 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
-import { HttpError, request } from '@xaendar/http';
+import { HttpError, httpRequest } from '@xaendar/http';
 import { signal } from '@xaendar/reactivity';
 
 /**
@@ -21,7 +21,7 @@ type User = {
 };
 
 /**
- * Fetches a user with request(), rendering it with @await.
+ * Fetches a user with httpRequest(), rendering it with @await.
  */
 @WebComponent({
   selector: 'ex-http-user',
@@ -40,7 +40,7 @@ export class HttpUserComponent extends CustomElement {
   /**
    * The user picked, fetched again whenever `selected` changes.
    */
-  public readonly user = request<User>(() => {
+  public readonly user = httpRequest<User>(() => {
     const id = this.selected();
     return id === undefined ? undefined : `/examples/users/${id}.json`;
   }, { owner: this });

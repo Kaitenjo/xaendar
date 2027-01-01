@@ -8,10 +8,10 @@ export const HTTP_API: ApiPackage = {
   name: '@xaendar/http',
   symbols: [
     {
-      name: 'request',
+      name: 'httpRequest',
       kind: 'function',
-      signature: `function request<Value = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
-function request<Value = unknown>(source: () => string | HttpRequest | undefined, options: RequestOptions<Value>): Resource<Value | undefined>;`,
+      signature: `function httpRequest<Value = unknown>(source: () => string | HttpRequest | undefined, options: HttpRequestOptions<Value> & { readonly defaultValue: NoInfer<Value> }): Resource<Value>;
+function httpRequest<Value = unknown>(source: () => string | HttpRequest | undefined, options: HttpRequestOptions<Value>): Resource<Value | undefined>;`,
       members: [
         { name: 'source', group: 'parameters', signature: 'source: () => string | HttpRequest | undefined', snippets: [SEARCH] },
         { name: 'owner', group: 'options', signature: 'readonly owner: EffectOwner | null' },
@@ -166,9 +166,9 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
       guides: ['patterns/async-data']
     },
     {
-      name: 'RequestOptions',
+      name: 'HttpRequestOptions',
       kind: 'type',
-      signature: `type RequestOptions<Value> = {
+      signature: `type HttpRequestOptions<Value> = {
   readonly owner: EffectOwner | null;
   readonly defaultValue?: NoInfer<Value>;
   readonly keepValue?: boolean;

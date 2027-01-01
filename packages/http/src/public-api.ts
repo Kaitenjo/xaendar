@@ -1,6 +1,6 @@
 export { HttpClient } from './models/http-client/http-client.model';
 export { HttpError } from './models/http-error/http-error.model';
-export { request } from './utils/request/request.utils';
+export { httpRequest } from './utils/http-request/http-request.utils';
 export { pathSegment } from './utils/path-segment/path-segment.utils';
 export { provideHttp } from './utils/provide-http/provide-http.utils';
 export { withForwardedCookies } from './features/with-forwarded-cookies/with-forwarded-cookies.feature';
@@ -10,4 +10,4 @@ export { withSharedRequests } from './features/with-shared-requests/with-shared-
 export type { HttpFeature } from './types/http-feature.type';
 export type { HttpContext, HttpInject, HttpInterceptor, HttpNext } from './types/http-interceptor.type';
 export type { HttpBody, HttpQueryValue, HttpRequest } from './types/http-request.type';
-export type { RequestOptions } from './types/request-options.type';
+export type { HttpRequestOptions } from './types/http-request-options.type';

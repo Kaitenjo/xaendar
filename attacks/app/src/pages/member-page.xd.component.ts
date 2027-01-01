@@ -1,6 +1,6 @@
 import { CustomElement, WebComponent } from '@xaendar/core';
 import { Inject } from '@xaendar/di';
-import { request, pathSegment } from '@xaendar/http';
+import { httpRequest, pathSegment } from '@xaendar/http';
 import { Router } from '@xaendar/router';
 
 /**
@@ -20,5 +20,5 @@ export class MemberPage extends CustomElement {
   /**
    * The answer of the API.
    */
-  public readonly profile = request<unknown>(() => `api/users/${pathSegment(this.router.query()['id'] ?? '')}/profile`, { owner: this });
+  public readonly profile = httpRequest<unknown>(() => `api/users/${pathSegment(this.router.query()['id'] ?? '')}/profile`, { owner: this });
 }

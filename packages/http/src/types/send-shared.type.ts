@@ -3,12 +3,12 @@
  */
 export type SharedReading = {
   /**
-   * Whether the caller reads the whole body, as `json()`, `text()` and `request()` do: it may receive the answer of
+   * Whether the caller reads the whole body, as `json()`, `text()` and `httpRequest()` do: it may receive the answer of
    * another request once its body is whole.
    */
   readonly whole?: boolean | undefined;
   /**
-   * Whether the request only reads, whatever its method: a `POST` of `request()` is a query.
+   * Whether the request only reads, whatever its method: a `POST` of `httpRequest()` is a query.
    */
   readonly reads?: boolean | undefined;
 };

@@ -23,7 +23,7 @@ describe('require-owner', () => {
     ['import { customElementOf } from \'@xaendar/core\'; class A extends customElementOf(HTMLInputElement) { onInit() { effect(() => {}); } }', ['effect']],
     ['import { FormAssociatedDirective } from \'@xaendar/forms\'; class A extends FormAssociatedDirective { onInit() { effect(() => {}); } }', ['effect']],
     ['class A extends CustomElement { user = resource(() => 1, load, { owner: null }); }', ['null']],
-    ['class A extends CustomElement { user = request(() => \'/user\', { \'owner\': null } as const); }', ['null']],
+    ['class A extends CustomElement { user = httpRequest(() => \'/user\', { \'owner\': null } as const); }', ['null']],
     ['class A extends CustomElement { onInit() { watch(count, () => {}, { ...options, owner: null, immediate: true }); } }', ['null']],
     ['import * as reactivity from \'@xaendar/reactivity\'; class A extends CustomElement { onInit() { reactivity.effect(() => {}); reactivity.watch(count, () => {}, { owner: null }); } }', ['reactivity.effect', 'null']]
   ])('reports what the destruction of the component does not stop: %s', (code, reported) => {

@@ -402,14 +402,14 @@ describe('findCompilerExtensionEntries()', () => {
 
   it('finds the signals a package.json declares, after the module of the extension, with the time of the package.json', () => {
     write({ 'sig/package.json': { name: 'sig', dependencies: { '@acme/http': '1', '@acme/both': '1' } } });
-    writeExtension('sig', '@acme/http', { xaendar: { signals: { functions: ['request'] } } }, false);
+    writeExtension('sig', '@acme/http', { xaendar: { signals: { functions: ['httpRequest'] } } }, false);
     writeExtension('sig', '@acme/both', { xaendar: { compilerExtension: './compiler.js', signals: { types: ['Store'] } } });
     const packageJson = `${root}/sig/node_modules/@acme/http/package.json`;
 
     expect(findCompilerExtensionEntries(`${root}/sig`, ['@acme/both']).entries).toEqual([
       { name: '@acme/both', version: '3.0.1', file: `${root}/sig/node_modules/@acme/both/compiler.js`, mtimeMs: expect.any(Number) },
       { name: '@acme/both', version: '3.0.1', file: `${root}/sig/node_modules/@acme/both/package.json`, mtimeMs: expect.any(Number), signals: { types: ['Store'] } },
-      { name: '@acme/http', version: '3.0.1', file: packageJson, mtimeMs: statSync(packageJson).mtimeMs, signals: { functions: ['request'] } }
+      { name: '@acme/http', version: '3.0.1', file: packageJson, mtimeMs: statSync(packageJson).mtimeMs, signals: { functions: ['httpRequest'] } }
     ]);
     expect(findPackageExtensionEntries(`${root}/sig`, '@acme/both')).toHaveLength(2);
     expect(findPackageExtensionEntries(`${root}/sig`, '@acme/none')).toEqual([]);
@@ -419,7 +419,7 @@ describe('findCompilerExtensionEntries()', () => {
 
   it('throws on signals that cannot be read, naming the package', () => {
     write({ 'bad-sig/package.json': { name: 'bad-sig', dependencies: { '@acme/http': '1' } } });
-    writeExtension('bad-sig', '@acme/http', { xaendar: { signals: ['request'] } }, false);
+    writeExtension('bad-sig', '@acme/http', { xaendar: { signals: ['httpRequest'] } }, false);
 
     expect(() => findCompilerExtensionEntries(`${root}/bad-sig`)).toThrow('The signals of @acme/http, xaendar.signals of its package.json, are not an object: write the names the module exports');
   });

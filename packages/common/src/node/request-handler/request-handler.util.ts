@@ -32,7 +32,7 @@ const PAGE_REQUEST = 'x-xaendar-page';
  * server (the `index.html` of the build of the browser without one, as in a build of Vite alone). `url` is the path of the
  * request with its query string, on the origin of any base it is resolved against. The pages are below the `<base href>` of the
  * template ({@link getBasePath}): with `/shop/`, `/shop` answers a redirect to `/shop/` (308) and the page of any other path is a
- * 404. The request of a page the server renders (`request()`), which reaches the pages when no API answers its path, gets a
+ * 404. The request of a page the server renders (`httpRequest()`), which reaches the pages when no API answers its path, gets a
  * 404 too, written on the console: its page would send it again, endlessly. A page failing to render gets `fallback` with a 500, and the cookies it had set.
  * A visitor leaving aborts the signal of their request. The requests of a connection are answered one at a time.
  *

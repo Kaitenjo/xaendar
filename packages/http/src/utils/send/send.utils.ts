@@ -217,7 +217,7 @@ export async function send<Value>(http: HttpScope, request: PreparedRequest, sig
         const added = exchanged && !signed && same && addCookies(page, response, from, site, loaded);
         one.unset = one.cookies && !added;
         if (DEV && page.sent && one.unset) {
-          console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the request() waiting for it`);
+          console.warn(`@xaendar/http: the cookies ${reaching.url} sets do not reach the browser, since the page was sent before the answer: remove stream: true from the httpRequest() waiting for it`);
         }
       }
 
