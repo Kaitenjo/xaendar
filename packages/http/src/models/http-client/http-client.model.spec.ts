@@ -144,6 +144,21 @@ describe('HttpClient in the browser', () => {
     await expect(client.text('missing')).rejects.toMatchObject({ status: 404, body: 'no' });
   });
 
+  it('asks for JSON where it reads it, unless the request says what it accepts', async () => {
+    const seen = new Array<string | null>();
+    const client = await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([(request, next) => {
+      seen.push(request.headers.get('accept'));
+      return next(request);
+    }]));
+    await client.json('a');
+    await client.json({ url: 'a', headers: { 'X-Id': '7', ACCEPT: 'application/vnd.api+json' } });
+    await client.text('a');
+    await client.fetch('a');
+    expect(seen).toEqual(['application/json', 'application/vnd.api+json', null, null]);
+    expect(fetched.map(request => request.headers.get('accept'))).toEqual(seen);
+    expect(fetched[1].headers.get('x-id')).toBe('7');
+  });
+
   it('rejects the promise for a request that cannot be sent, as for any other failure', async () => {
     const client = await clientOf({ baseURI: 'https://shop.example/' });
     const finished = vi.fn();

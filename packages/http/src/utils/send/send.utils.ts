@@ -53,15 +53,26 @@ export type Sent = {
 };
 
 /**
+ * How {@link send} sends a request, by who reads its answer.
+ */
+export type SendOptions = {
+  /**
+   * Whether the answer is read as JSON: the request asks for it, unless its headers say what it accepts.
+   */
+  readonly json?: boolean;
+};
+
+/**
  * Sends a prepared request through the interceptors of the document, then `fetch` (see `HttpClient`).
  *
  * @param http - What the requests of the document are sent with.
  * @param request - The request.
  * @param signal - Aborts it.
+ * @param options - How it is sent.
  * @returns A promise of the response and of what tells whether its value may be written into the page.
  * @throws When the server cannot resolve a relative URL.
  */
-export async function send(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined): Promise<Sent> {
+export async function send(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined, { json }: SendOptions = {}): Promise<Sent> {
   const { document, intercept } = http;
   const page = SERVER ? pageOf(document) : undefined;
   const { origin: serverOrigin, cookieOrigins } = http.options;
@@ -88,9 +99,12 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
     url = new URL(request.url, document.baseURI);
   }
 
+  // N.B. Deliberate: this type alone, without a `*/*` after it: an API rendering pages too takes an Accept holding one as
+  // the one of a browser, and answers HTML
+  const headers = json && !request.headers.some(([name]) => name === 'accept') ? [...request.headers, ['accept', 'application/json']] : request.headers;
   const joined = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
   // `duplex` required by fetch for a body that is a stream, ignored for any other
-  const sent = new Request(url, { method: request.method, headers: request.headers as [string, string][], body: request.body, credentials: request.credentials, signal: joined, duplex: 'half' } as RequestInit);
+  const sent = new Request(url, { method: request.method, headers: headers as [string, string][], body: request.body, credentials: request.credentials, signal: joined, duplex: 'half' } as RequestInit);
   // An interceptor may call `next` again: the answer it gives may hold what any of them received
   const answered: AnsweredRequest[] = [];
   const held: unknown[] = [signals, joined, sent];

@@ -25,7 +25,9 @@ export type RequestOptions<Value> = {
   readonly keepValue?: boolean;
   /**
    * Reads the value from a response whose status is in 200-299 (a status out of it is an `HttpError`): JSON by default,
-   * an empty body giving the `defaultValue`. Give it to read text, a `Blob`, or to check the JSON (a schema).
+   * an empty body giving the `defaultValue`. Give it to read text, a `Blob`, or to check the JSON (a schema). The request
+   * then asks for no type: one checking a JSON gives `headers: { Accept: 'application/json' }` when its API answers in
+   * more than one.
    */
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   /**

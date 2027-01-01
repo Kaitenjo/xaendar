@@ -90,7 +90,7 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
         page = pageOf(http.document);
       }
 
-      const { response, transferable } = await send(http, params, abortSignal);
+      const { response, transferable } = await send(http, params, abortSignal, { json: !parse });
       if (SERVER && transferable && transfer !== true) {
         TRANSFERABLE.set(params, transferable);
       }

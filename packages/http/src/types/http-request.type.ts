@@ -36,7 +36,8 @@ export type HttpRequest = {
    */
   readonly params?: Readonly<Record<string, HttpQueryValue>>;
   /**
-   * The headers of the request.
+   * The headers of the request. `Accept` is `application/json` where the answer is read as JSON (`HttpClient.json`, and
+   * `request()` without `parse`) unless given here: an API with a type of its own (`application/vnd.api+json`) may need it.
    */
   readonly headers?: Readonly<Record<string, string>>;
   /**

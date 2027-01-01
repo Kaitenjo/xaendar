@@ -202,6 +202,15 @@ describe('request', () => {
     expect(parsedMissing.error()).toMatchObject({ status: 404, body: { title: 'No such note' } });
   });
 
+  it('asks for the JSON it reads, for nothing with parse, in a header no key holds', async () => {
+    const owner = ownerOf(documentOf());
+    request(() => 'a', { owner });
+    request(() => 'a', { owner, parse: response => response.text() });
+    await settle();
+    expect(fetched.map(({ headers }) => headers.get('accept'))).toEqual(['application/json', null]);
+    expect(keyOf(0)).toBe('http:GET a');
+  });
+
   it('gives the default value for an empty body, undefined without one, and keeps a null of the API', async () => {
     answer = request => request.url.endsWith('/none') ? new Response(null, { status: 204 }) : new Response(request.url.endsWith('/empty') ? '' : 'null');
     const owner = ownerOf(documentOf());
