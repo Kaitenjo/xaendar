@@ -31409,12 +31409,18 @@ var CALL_HINT = 6212;
 var VALUE_ERRORS = /* @__PURE__ */ new Set([1360, 2352]);
 var ARGUMENT_ERROR = 2345;
 var CONSTRAINT_ERROR = 2344;
+var NAME_ERRORS = /* @__PURE__ */ new Set([2322, 2339, 2684]);
+var UNCALLED_PROPERTY = "call the signal to read its value";
 var INFERRED_TYPE = "unknown extends __Probed";
 var CHOICE_OPERATORS = /* @__PURE__ */ new Set([import_typescript25.SyntaxKind.BarBarToken, import_typescript25.SyntaxKind.QuestionQuestionToken, import_typescript25.SyntaxKind.AmpersandAmpersandToken]);
 function describeUncalledSignal(diagnostic, checker) {
+  const property = findUncalledProperty(diagnostic, checker);
+  if (property) {
+    return describeUncalledProperty(property);
+  }
   const hint = diagnostic.relatedInformation?.find(({ code }) => code === CALL_HINT);
   const value = findUncalledOperand(diagnostic, checker) ?? (hint?.file && findNode(hint.file, hint.start, hint.start + hint.length));
-  return value && describeUncalledValue(value, "not the value expected here");
+  return value && describeUncalledValue(value, "not the value expected here", checker);
 }
 function describeCalledSignal(diagnostic, checker) {
   const checked = findCheckedValue(diagnostic, checker);
@@ -31493,7 +31499,46 @@ function getOperands(expression) {
   }
   return (0, import_typescript25.isBinaryExpression)(expression) && CHOICE_OPERATORS.has(expression.operatorToken.kind) ? [...getOperands(expression.left), ...getOperands(expression.right)] : [expression];
 }
-function describeUncalledValue(expression, reason) {
+function findUncalledProperty(diagnostic, checker) {
+  const { code, file, start = 0, length = 0 } = diagnostic;
+  const node = findCheckedValue(diagnostic, checker)?.expression ?? (file && findNode(file, start, start + length));
+  if (!node) {
+    return void 0;
+  }
+  const { parent } = node;
+  return findPropertyOfSignal(NAME_ERRORS.has(code) ? parent : node, checker) ?? (parent && (0, import_typescript25.isCaseClause)(parent) ? findPropertyOfSignal(parent.parent.parent.expression, checker) : void 0);
+}
+function findPropertyOfSignal(node, checker) {
+  if ((0, import_typescript25.isPropertyAccessExpression)(node) && isUncalledProperty(node, checker)) {
+    return node;
+  }
+  if ((0, import_typescript25.isIdentifier)(node) && isUncalledProperty(node, checker)) {
+    const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+    if (!declaration || !(0, import_typescript25.isVariableDeclaration)(declaration)) {
+      return void 0;
+    }
+    const { initializer, type } = declaration;
+    const value = initializer ?? (type && (0, import_typescript25.isTypeQueryNode)(type) ? type.exprName : void 0);
+    return value && findPropertyOfSignal(value, checker);
+  }
+  return (0, import_typescript25.forEachChild)(node, (child) => findPropertyOfSignal(child, checker));
+}
+function isUncalledProperty(node, checker) {
+  return checker.getNonNullableType(checker.getTypeAtLocation(node)).getCallSignatures().some((signature) => {
+    const returned = signature.getReturnType();
+    return returned.isStringLiteral() && returned.value === UNCALLED_PROPERTY;
+  });
+}
+function describeUncalledProperty({ expression, questionDotToken, name }) {
+  const signal = (0, import_typescript25.isParenthesizedExpression)(expression) ? void 0 : toTemplateMessage(expression.getText());
+  const call = signal ? `, ${signal}${questionDotToken ? "?." : ""}().${name.text}` : "";
+  return `${signal ? `'${signal}'` : "This expression"} is a signal, whose ${name.text} is the one of a function: call it to read its value${call}.`;
+}
+function describeUncalledValue(expression, reason, checker) {
+  const property = findPropertyOfSignal(expression, checker);
+  if (property) {
+    return describeUncalledProperty(property);
+  }
   let value = expression;
   while ((0, import_typescript25.isParenthesizedExpression)(value)) {
     value = value.expression;
@@ -34567,8 +34612,8 @@ function check(expression, role, { file, checker, diagnostics }) {
     value = value.expression;
   }
   const types = getConstituents(checker.getTypeAtLocation(value));
-  const uncalled = role === "condition" ? types.every(isCallable2) : types.some(isCallable2);
-  const messageText = uncalled ? describeUncalledValue(value, role === "condition" ? "always true" : "not the value to write") : role === "condition" ? void 0 : describeWrittenObject(value, types, role, checker);
+  const uncalled = role === "condition" ? types.every(isCallable2) || isUncalledProperty(value, checker) : types.some(isCallable2);
+  const messageText = uncalled ? describeUncalledValue(value, role === "condition" ? "always true" : "not the value to write", checker) : role === "condition" ? void 0 : describeWrittenObject(value, types, role, checker);
   if (messageText) {
     diagnostics.push({
       file,
