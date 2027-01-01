@@ -23,7 +23,8 @@ export type PrefetchOptions = {
  * preloaded wait thirty seconds for a navigation to the same path and query from the page shown, which takes them
  * unless it carries `data`, is forced or matches other routes; a preload that failed is called again by the
  * navigation, which shows its error. Nothing is loaded for a path the server answers (`withServerPaths()`), on a server
- * nor before the router starts.
+ * nor before the router starts, nor while the reader asks to save data or the connection is as slow as 2G, where
+ * `navigator.connection` tells it (in Chromium).
  *
  * @param router - The router of the document.
  * @param target - Where the navigation would go: a target as `router.navigate` takes it, or an `URL` (the `href` of a
@@ -40,9 +41,24 @@ export type PrefetchOptions = {
  * ```
  */
 export function prefetch<const Target extends ProposedTarget>(router: Router, target: RouteTarget<Target> | URL, options?: PrefetchOptions): Promise<void> {
+  if (isConnectionSparing()) {
+    return Promise.resolve();
+  }
+
   // a target out of the application throws: a prefetch tells nothing, the navigation will
   // nor does it make what calls it (an effect) depend on what the router and the preloads read
   return new Promise<unknown>(resolve => resolve(Signal.subtle.untrack(() => router[PREFETCH](target, !!options?.preloads)))).then(nothing, nothing);
+}
+
+/**
+ * Tells whether the connection is better left to what the page needs now: the reader asks to save data, or it is measured
+ * as slow as 2G (a slow Wi-Fi too). Read at each call, since it changes.
+ *
+ * @returns Whether it is, `false` where the browser does not tell.
+ */
+function isConnectionSparing(): boolean {
+  const { connection } = navigator as { readonly connection?: { readonly effectiveType?: string; readonly saveData?: boolean } };
+  return !!connection?.saveData || /2g/.test(connection?.effectiveType ?? '');
 }
 
 /**

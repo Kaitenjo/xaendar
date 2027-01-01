@@ -122,14 +122,9 @@ export class PrefetchLink {
   }
 
   /**
-   * Loads what the link shows: the target given, else the `href` of the element. Nothing for a reader asking to save
-   * data, nor for an element without either.
+   * Loads what the link shows: the target given, else the `href` of the element. Nothing for an element without either.
    */
   public load(): void {
-    if ((navigator as { readonly connection?: { readonly saveData?: boolean } }).connection?.saveData) {
-      return;
-    }
-
     const target = this._target();
     if (target !== null) {
       void prefetch(this._router, target, { preloads: this._inputs.preloads() });

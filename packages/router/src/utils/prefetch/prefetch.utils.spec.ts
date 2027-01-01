@@ -17,6 +17,7 @@ beforeAll(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -54,6 +55,22 @@ describe('prefetch', () => {
     await expect(prefetch(app.router, '/lazy')).resolves.toBeUndefined();
     await expect(prefetch(app.router, '/nowhere')).resolves.toBeUndefined();
     expect(failing).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['for a reader saving data', { saveData: true, effectiveType: '4g' }, 0],
+    ['on 2G', { saveData: false, effectiveType: '2g' }, 0],
+    ['on a connection slower than 2G', { effectiveType: 'slow-2g' }, 0],
+    ['on 3G', { saveData: false, effectiveType: '3g' }, 1],
+    ['on 4G', { saveData: false, effectiveType: '4g' }, 1],
+    ['where the browser tells nothing of the connection', undefined, 1]
+  ])('loads ahead, or not, %s (%o): %i time(s)', async (_name, connection, times) => {
+    const load = vi.fn(() => Promise.resolve(Page));
+    using app = await startRouter([{ path: '', component: Page }, { path: 'lazy', load }]);
+    vi.stubGlobal('navigator', { connection });
+
+    await expect(prefetch(app.router, '/lazy')).resolves.toBeUndefined();
+    expect(load).toHaveBeenCalledTimes(times);
   });
 
   it('loads nothing once the router is stopped', async () => {

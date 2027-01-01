@@ -147,12 +147,10 @@ describe('PrefetchLink', () => {
     expect(user).toHaveBeenCalledTimes(1);
   });
 
-  it('loads nothing for an element without target, an href that is no URL, nor a reader saving data', () => {
+  it('loads nothing for an element without target, nor an href that is no URL', () => {
     const prefetched = vi.spyOn(router, 'href');
     link(anchor()).load();
     link(anchor('http://[')).load();
-    vi.stubGlobal('navigator', { connection: { saveData: true } });
-    link(anchor('/about')).load();
     expect(about).not.toHaveBeenCalled();
     expect(prefetched).not.toHaveBeenCalled();
   });

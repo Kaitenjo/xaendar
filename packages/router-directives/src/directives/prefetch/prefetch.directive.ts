@@ -8,6 +8,7 @@ import { PrefetchLink, type PrefetchTrigger } from '../../models/prefetch-link/p
  * Loads ahead what a link shows, so that following it shows the page at once: the classes of the lazy routes its URL
  * matches and, with `preloads`, the values they preload (`prefetch()` of `@xaendar/router`). On an `<a>`, next to
  * `@@routerLink` or with a plain `href`, it reads the `href` of the element; elsewhere give it the target with `to`.
+ * Nothing is loaded for a reader asking to save data, nor on a connection as slow as 2G.
  *
  * @example
  * ```html
