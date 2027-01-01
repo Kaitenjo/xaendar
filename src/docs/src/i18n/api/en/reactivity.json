@@ -189,7 +189,7 @@
   },
   "fromEvent": {
     "summary": "A signal of the last event of a target, or of a value its events tell the changes of.",
-    "description": "<p>It works only while something live reads it, a binding of a component in the page or an effect, starting in a microtask: it needs no owner, and does nothing on the server.</p><p>With <code>read</code>, reading the signal while it is not listening calls it, so the value is always the current one, on the server too. Without it the signal keeps the last event, <code>undefined</code> until the first one.</p>",
+    "description": "<p>It works only while something live reads it, a binding of a component in the page or an effect, starting in a microtask: it needs no owner, and does nothing on the server. For the window, the document, a <code>WebSocket</code> or a <code>MediaQueryList</code>: an event of an element of the template is bound in the template, <code>(scroll)=\"onScroll($event)\"</code>.</p><p>With <code>read</code>, reading the signal while it is not listening calls it, so the value is always the current one, on the server too. Without it the signal keeps the last event, <code>undefined</code> until the first one.</p>",
     "members": {
       "target": "<p>The target, or a function giving it, called only when the signal starts listening: never on the server, so <code>() =&gt; window</code> is safe there.</p>",
       "type": "<p>The name of the event, or several. The type of the event is read from the <code>on…</code> property of the target.</p>",

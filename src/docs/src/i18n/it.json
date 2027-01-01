@@ -3996,7 +3996,7 @@
         },
         "outside": {
           "title": "Eventi",
-          "p1": "<a href=\"/it/reference/api/reactivity/fromEvent\"><code>fromEvent</code></a> dà l’ultimo evento di un target oppure, con una funzione che lo legge, un valore di cui gli eventi annunciano i cambiamenti. Ascolta solo finché qualcosa nella pagina legge il signal: non c’è un listener da togliere, né un owner da indicare.",
+          "p1": "<a href=\"/it/reference/api/reactivity/fromEvent\"><code>fromEvent</code></a> dà l’ultimo evento di un target oppure, con una funzione che lo legge, un valore di cui gli eventi annunciano i cambiamenti. Ascolta solo finché qualcosa nella pagina legge il signal: non c’è un listener da togliere, né un owner da indicare. Serve per ciò che il template non ha: la finestra, il documento, un <code>WebSocket</code>, una <code>MediaQueryList</code>. L’evento di un elemento del template si lega lì, <code>(scroll)=\"onScroll($event)\"</code>.",
           "example1": "La finestra, seguita finché il componente è nella pagina",
           "p2": "Il target è una funzione, <code>() =&gt; window</code>, chiamata solo quando il signal comincia ad ascoltare: il server, che non ha una finestra, non la chiama mai. La funzione che legge il valore invece lì viene eseguita: falle restituire qualcosa."
         },

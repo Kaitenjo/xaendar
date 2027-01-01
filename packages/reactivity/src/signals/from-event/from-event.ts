@@ -10,6 +10,9 @@ import type { EventOf } from '../types/event-of.type';
  * It listens only while something live reads it, a binding of a component in the page or an effect, so that it needs no
  * owner. Until then, and on the server, which never listens, each read calls `read`.
  *
+ * It is for what a template does not have: the window, the document, a `WebSocket`, a `MediaQueryList`. An event of an
+ * element of the template is bound there, `(scroll)="onScroll($event)"`.
+ *
  * @example
  * ```ts
  * const online = fromEvent(() => window, ['online', 'offline'], () => globalThis.navigator?.onLine ?? true);
