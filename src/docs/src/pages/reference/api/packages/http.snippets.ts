@@ -190,7 +190,7 @@ export class HttpCache {
 }
 
 /**
- * Sends the GET of a URL once, then answers it itself, but for a request which wants the answer of now, as the one of a reload().
+ * Sends the GET of a URL once for each type asked (json() and text() differ), then answers it itself, but for a request which wants the answer of now, as the one of a reload().
  */
 export const cache: HttpInterceptor = async (request, next, { inject }) => {
   if (request.method !== 'GET') {
@@ -198,14 +198,15 @@ export const cache: HttpInterceptor = async (request, next, { inject }) => {
   }
 
   const { answers } = inject(HttpCache);
-  const kept = answers.get(request.url);
+  const key = \`\${request.headers.get('Accept')} \${request.url}\`;
+  const kept = answers.get(key);
   if (kept && !['no-cache', 'reload', 'no-store'].includes(request.cache)) {
     return kept.clone();
   }
 
   const response = await next(request);
   if (response.ok) {
-    answers.set(request.url, response.clone());
+    answers.set(key, response.clone());
   }
 
   return response;

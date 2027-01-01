@@ -157,14 +157,15 @@ export const cache: HttpInterceptor = async (request, next, { inject }) => {
     return next(request);
   }
   const { answers } = inject(HttpCache);
-  const kept = answers.get(request.url);
+  const key = `${request.headers.get('Accept')} ${request.url}`;
+  const kept = answers.get(key);
   // The request of a reload() is `no-cache`: it wants the answer of now
   if (kept && !['no-cache', 'reload', 'no-store'].includes(request.cache)) {
     return kept.clone();
   }
   const response = await next(request);
   if (response.ok) {
-    answers.set(request.url, response.clone());
+    answers.set(key, response.clone());
   }
   return response;
 };
