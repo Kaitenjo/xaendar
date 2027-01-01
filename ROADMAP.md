@@ -243,7 +243,7 @@ interceptors provided through DI.
   `withInterceptors([...])` (functions `(request, next, context)`, `context.inject` bound to the document as the
   guards'), `request(source, options)` giving a `resource`. On the server it forwards the cookies and the language of
   the request to its own origin only (or an explicit list), resolves relative URLs against the request's origin or `ssr.origin`,
-  aborts with the page, and transfers the GET responses keyed by method, URL, credentials and headers, the ones to
+  aborts with the page, and transfers the responses keyed by method, URL, credentials, headers and body, the ones to
   a request carrying the cookies of the page only when no cache may give the page to others.
 
 **Steps.** One commit each, on `audit-fixes`.

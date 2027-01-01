@@ -466,6 +466,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** A request() with stream: true asks for an answer holding a Set-Cookie. The headers of the page left without waiting for it, so the browser never receives the cookie: a session renewed at each use would be lost. The value is not written into the page, and the browser requests it again. Written in development only.
 - **Fix:** Remove stream: true from that resource: the page then waits for its answer and sends its cookies.
 
+### `@xaendar/http: the value of POST upload is not written into the page, and the browser loads it again: only a request whose body is text or JSON can be told from the others`
+
+- **Cause:** A request() with transfer: true sends a body that is neither text nor JSON: a FormData, a Blob, a stream. The values of the page are named by the request they answer, and two such bodies cannot be told apart. Written in development only.
+- **Fix:** Send the query as JSON (a plain object) or as text, or remove transfer: true: the browser then loads the value again, with no warning.
+
 ### `@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base`
 
 - **Cause:** Two keys of withBases() have the same path, so the router could not tell which one a URL shows.

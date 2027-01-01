@@ -64,7 +64,7 @@ console.log(request, provideHttp(withInterceptors([]), withServerOrigin('http://
   });
 
   it('names the values transferred by the server only for an application rendering there', async () => {
-    const transfer = ['http:GET ', 'digest', 'Math.imul'];
+    const transfer = ['`http:${', 'digest', 'Math.imul'];
     expect(found(await bundle(application, false, false), transfer)).toEqual([]);
     expect(found(await bundle(application), transfer)).toEqual(transfer);
   });

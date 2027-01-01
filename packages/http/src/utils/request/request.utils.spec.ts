@@ -27,7 +27,7 @@ vi.mock('@xaendar/reactivity', async importOriginal => {
 });
 
 // The flags of the build read through getters
-const flags = vi.hoisted(() => ({ server: true, hydration: true }));
+const flags = vi.hoisted(() => ({ server: true, hydration: true, dev: false }));
 vi.mock('../build-flags/build-flags.utils', () => ({
   get SERVER() {
     return flags.server;
@@ -35,7 +35,9 @@ vi.mock('../build-flags/build-flags.utils', () => ({
   get HYDRATION() {
     return flags.hydration;
   },
-  DEV: false,
+  get DEV() {
+    return flags.dev;
+  },
   SITE_ORIGIN: 'https://shop.example'
 }));
 
@@ -119,7 +121,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   fetched.length = 0;
   created.length = 0;
-  Object.assign(flags, { server: true, hydration: true });
+  Object.assign(flags, { server: true, hydration: true, dev: false });
 });
 
 describe('request', () => {
@@ -272,13 +274,38 @@ describe('request', () => {
     resolve(Response.json([]));
   });
 
-  it('transfers the value of a GET read as JSON, keyed by its method and URL, never the one of another method', async () => {
-    const document = documentOf();
-    request(() => ({ url: 'api/items', params: { page: 2 } }), { owner: ownerOf(document) });
-    request(() => ({ url: 'api/items', method: 'POST', body: { q: 1 } }), { owner: ownerOf(document) });
+  it('transfers the value of a request, keyed by its method and URL, and by a digest of its body', async () => {
+    const owner = ownerOf(documentOf());
+    const bodies = [undefined, { query: 'secret' }, { query: 'other' }, 'query { rows }'];
+    request(() => ({ url: 'api/items', params: { page: 2 } }), { owner });
+    bodies.forEach(body => request(() => ({ url: 'graphql', method: 'post', body }), { owner }));
+    request(() => ({ url: 'graphql', method: 'POST', body: bodies[1] }), { owner, transfer: false });
     await settle();
-    expect(keyOf(0)).toBe('http:GET api/items?page=2');
-    expect(keyOf(1)).toBeUndefined();
+    const keys = created.map((_, index) => keyOf(index));
+    expect(keys).toEqual(['http:GET api/items?page=2', 'http:POST graphql', ...Array.from({ length: 3 }, () => expect.stringMatching(/^http:POST graphql #[0-9a-z]+$/)), undefined]);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(keys.join()).not.toContain('secret');
+    flags.server = false;
+    request(() => ({ url: 'graphql', method: 'POST', body: { query: 'secret' } }), { owner: ownerOf(documentOf()) });
+    await settle();
+    expect(keyOf(6)).toBe(keys[2]);
+  });
+
+  it('transfers the value of no POST with an Authorization of its own, unless asked, nor of a body it cannot compare, telling who asks in development', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const owner = ownerOf(documentOf({ base: '/', signal: undefined, request: new Request('http://10.0.0.5/') }));
+    const headers = { Authorization: 'Bearer of-the-server' };
+    request(() => ({ url: 'graphql', method: 'POST', body: {}, headers }), { owner });
+    request(() => ({ url: 'graphql', method: 'POST', body: {}, headers }), { owner, transfer: true });
+    request(() => ({ url: 'upload', method: 'POST', body: new FormData() }), { owner });
+    request(() => ({ url: 'upload', method: 'POST', body: new FormData() }), { owner, transfer: true });
+    await settle();
+    expect(created.map((_, index) => keyOf(index))).toEqual([undefined, expect.stringMatching(/^http:POST graphql #/), undefined, undefined]);
+    expect(warn).not.toHaveBeenCalled();
+    flags.dev = true;
+    expect([keyOf(2), keyOf(3)]).toEqual([undefined, undefined]);
+    expect(warn.mock.calls).toEqual([['@xaendar/http: the value of POST upload is not written into the page, and the browser loads it again: only a request whose body is text or JSON can be told from the others']]);
+    warn.mockRestore();
   });
 
   it('names no value in an application that does not render on the server', () => {

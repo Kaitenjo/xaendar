@@ -2050,6 +2050,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: '@xaendar/http: the value of POST upload is not written into the page, and the browser loads it again: only a request whose body is text or JSON can be told from the others',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
     message: '@xaendar/router: withBases() is given the base /it/ twice, for "it" and "en": the URL tells the variant by its base',
     page: 'patterns/router'
   },

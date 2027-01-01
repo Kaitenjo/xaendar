@@ -6,7 +6,7 @@ import type { HttpRequest } from '../../types/http-request.type';
 import type { RequestOptions } from '../../types/request-options.type';
 import type { HttpScope } from '../../types/http-scope.type';
 import type { ServerPage } from '../../types/server-page.type';
-import { HYDRATION, SERVER } from '../build-flags/build-flags.utils';
+import { DEV, HYDRATION, SERVER } from '../build-flags/build-flags.utils';
 import { reportFailure } from '../report-failure/report-failure.utils';
 import { prepareRequest, sameRequest, type PreparedRequest } from '../prepare-request/prepare-request.utils';
 import { readError, readJson } from '../response/response.utils';
@@ -35,9 +35,9 @@ const FAILED_REQUESTS = /* @__PURE__ */ Symbol.for('xaendar.failedRequests');
  * The request is sent as the ones of the `HttpClient` of the document of the owner, through its interceptors. On the
  * server it is resolved against the origin of the site, carries the cookies of the request of the page as the browser
  * would send them (to the site, and with `credentials: 'include'` to the origins of `withForwardedCookies`, see
- * `HttpClient`), and the value of a `GET` is written into the page for the browser (see `transfer`), keyed by its
- * method and URL (with a digest of its credentials and headers when it gives some, and the `key` of the resource). A
- * failure there is written on the console, but for a status 4xx, the answer of an API that works.
+ * `HttpClient`), and its value is written into the page for the browser (see `transfer`), keyed by its method and
+ * URL (with a digest of its credentials, headers and body when it gives some, and the `key` of the resource). A failure
+ * there is written on the console, but for a status 4xx, the answer of an API that works.
  *
  * `reload()` asks the server whether the answer changed, whatever the HTTP cache holds (`cache: 'no-cache'`), unless the
  * request gives a `cache` of its own.
@@ -125,32 +125,41 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
 
       throw error;
     }
-  }, { owner, defaultValue, keepValue: options.keepValue, equals: sameRequest, stream: options.stream, key: HYDRATION && (transfer ?? (!parse || name !== undefined)) ? params => keyOf(params, mark) : undefined });
+  }, { owner, defaultValue, keepValue: options.keepValue, equals: sameRequest, stream: options.stream, key: HYDRATION && (transfer ?? (!parse || name !== undefined)) ? params => keyOf(params, mark, transfer) : undefined });
 }
 
 /**
  * Names the value of a request in the transfer state of the page.
  *
- * N.B. Deliberate: a digest of the credentials and the headers in the key when the request gives some, as they change
- * the response. Keyed by its URL alone, a request the server wrote nothing for (one carrying credentials of the user,
- * one that failed) would take in the browser the value of another one for the same URL (`credentials: 'omit'`, other
- * headers), a guest's for the user's. A digest, never the values: the key is written into the page and the warnings of
- * the server, and a header may hold a secret (an API key the server alone gives).
+ * N.B. Deliberate: a digest of the credentials, the headers and the body in the key when the request gives some, as they
+ * change the response. Keyed by its URL alone, a request the server wrote nothing for (one carrying credentials of the
+ * user, one that failed) would take in the browser the value of another one for the same URL (`credentials: 'omit'`, other
+ * headers, another query in a `POST`), a guest's for the user's. A digest, never the values: the key is written into the
+ * page and the warnings of the server, and a header may hold a secret (an API key the server alone gives).
  *
  * @param request - The request loaded.
  * @param mark - What tells its value from the others read from the same request, `undefined` for its JSON.
- * @returns `http:` with its method and URL for a `GET`, then `#` and the digest of its credentials and headers when it
- *   gives some, then the mark; `undefined` for any other method and for a request the server writes into no page.
+ * @param transfer - The option of the resource: when it asks for the transfer, a body no key can name is told.
+ * @returns `http:` with its method and URL, then `#` and the digest of its credentials, headers and body when it gives
+ *   some, then the mark; `undefined` for a body that is not text, and for a request the server writes into no page.
  */
-function keyOf(request: PreparedRequest, mark: string | undefined): string | undefined {
-  if (request.method !== 'GET' || SERVER && TRANSFERABLE.get(request)?.() === false) {
+function keyOf(request: PreparedRequest, mark: string | undefined, transfer: boolean | undefined): string | undefined {
+  const { method, url, credentials, headers, body } = request;
+  if (body !== undefined && typeof body !== 'string') {
+    if (SERVER && DEV && transfer) {
+      console.warn(`@xaendar/http: the value of ${method} ${url} is not written into the page, and the browser loads it again: only a request whose body is text or JSON can be told from the others`);
+    }
+
     return undefined;
   }
 
-  const { credentials, headers } = request;
-  let key = `http:GET ${request.url}`;
-  if (credentials !== undefined || headers.length > 0) {
-    key += ` #${digest(JSON.stringify([credentials ?? null, headers]))}`;
+  if (SERVER && TRANSFERABLE.get(request)?.() === false) {
+    return undefined;
+  }
+
+  let key = `http:${method} ${url}`;
+  if (credentials !== undefined || headers.length > 0 || body !== undefined) {
+    key += ` #${digest(JSON.stringify([credentials ?? null, headers, body]))}`;
   }
 
   return mark === undefined ? key : `${key} ${mark}`;
