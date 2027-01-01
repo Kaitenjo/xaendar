@@ -1440,6 +1440,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'Xaendar: a resource failed, and nothing reads its error() nor its status():',
+    page: 'patterns/async-data'
+  },
+  {
+    phase: 'Runtime',
     message: 'Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own',
     page: 'patterns/async-data'
   },

@@ -1,6 +1,7 @@
 import type { NoArgsVoidFunction } from '@xaendar/types';
 import type { _ReactivityHost } from '../../types/reactivity-host.type';
 import type { _ResourceEntry, _ServerResource } from '../../types/server-resource.type';
+import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { getReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
 import { trackResourceRun } from '../../utils/resource-testing/resource-testing.util';
@@ -19,6 +20,12 @@ const VERSION = { equals: (): boolean => false };
  * What runs a resource whose `owner` is `null`: the standalone `effect()`, which lives until it is disposed.
  */
 const STANDALONE: EffectOwner = { effect };
+
+/**
+ * The resources whose status or error was read, in development only: the failures of the others are written on the console
+ * (see {@link reportUnread}).
+ */
+const READ_RESOURCES = DEV_MODE ? /* @__PURE__ */ new WeakSet<ResourceNode>() : undefined;
 
 /**
  * The class of the resources, defined by the first resource created (see {@link defineResourceClass}).
@@ -150,6 +157,7 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
     value(): ResourceStatus {
       const node: ResourceNode = this(NODE);
       node.get();
+      READ_RESOURCES?.add(node);
       return node.status;
     }
   },
@@ -162,6 +170,7 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
     value(): unknown {
       const node: ResourceNode = this(NODE);
       node.get();
+      READ_RESOURCES?.add(node);
       return node.status === 'error' ? node.error : undefined;
     }
   },
@@ -507,6 +516,7 @@ function take(node: ResourceNode, params: unknown, entry: _ResourceEntry): void 
   if (entry.length > 1) {
     node.status = 'error';
     node.error = new Error(entry[1]);
+    DEV_MODE && reportUnread(node);
   } else {
     node.status = 'resolved';
     node.filled = true;
@@ -702,7 +712,31 @@ function empty(node: ResourceNode): void {
 function fail(node: ResourceNode, error: unknown): void {
   node.status = 'error';
   node.error = error;
+  DEV_MODE && reportUnread(node);
   node.set(undefined);
+}
+
+/**
+ * Writes on the console, in development, the error of a resource whose status and error nobody reads: read through its value
+ * alone, a loader with a mistake shows nothing on the page and nothing else tells it. In a task, once the effects told of
+ * the failure ran; not for a resource loading again, or disposed, by then.
+ *
+ * N.B. Deliberate: `isLoading()` and `hasValue()` are no reading of the failure, which looks like an empty value through them.
+ * Nothing for a resource the server runs: the browser, which takes its error or loads it again, tells it.
+ *
+ * @param node - The node of the resource, in error.
+ */
+function reportUnread(node: ResourceNode): void {
+  const { error } = node;
+  if (node.options.owner && getReactivityHost()?.resource) {
+    return;
+  }
+
+  setTimeout(() => {
+    if (node.live && node.status === 'error' && node.error === error && !READ_RESOURCES!.has(node)) {
+      console.error('Xaendar: a resource failed, and nothing reads its error() nor its status():', error);
+    }
+  });
 }
 
 /**

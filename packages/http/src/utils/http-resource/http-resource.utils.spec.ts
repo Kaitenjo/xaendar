@@ -351,8 +351,8 @@ describe('httpResource', () => {
     const page: ServerPage = { base: '/', signal: undefined, request: new Request('http://10.0.0.5/users') };
     const id = signals.signal(1);
     answer = request => request.url.endsWith('/1') ? new Promise((_, reject) => setTimeout(reject, 5, new Error('late'))) : new Response('<!doctype html>');
-    httpResource(() => `api/users/${id()}`, { owner: ownerOf(documentOf(page)) });
-    httpResource(() => 'api/users/2', { owner: ownerOf(documentOf()) });
+    httpResource(() => `api/users/${id()}`, { owner: ownerOf(documentOf(page)) }).status();
+    httpResource(() => 'api/users/2', { owner: ownerOf(documentOf()) }).status();
     id.set(2);
     await settle();
     expect(fetched).toHaveLength(3);

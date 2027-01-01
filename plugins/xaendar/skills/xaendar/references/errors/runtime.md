@@ -391,6 +391,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** A `resource()` with `stream: true` rendered by `renderToStream()` gives no `key`, or a key function returning `undefined` for its params. The browser could not tell which value of the page is its own, so the page waits for the resource as for any other.
 - **Fix:** Give it a `key` built from the params (`` id => `reviews:${id}` ``), or remove `stream`.
 
+### `Xaendar: a resource failed, and nothing reads its error() nor its status(): <error>` (development)
+
+- **Cause:** The loader of a `resource()`, its params or the request of an `httpResource()` failed, and the page reads the value alone: it shows nothing, as for an empty one.
+- **Fix:** Correct what the error names, and show the failure: the `@error` of an `@await`, or `user.status()` and `user.error()`.
+
 ### `Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own` (warning)
 
 - **Cause:** Two resources of the page give the same key for different data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out of the page: every resource giving it loads again, showing `loading` over the server's HTML.

@@ -1,6 +1,6 @@
 import { loadSignals } from '@xaendar/signals';
 import type { NoArgsVoidFunction } from '@xaendar/types';
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi, type MockInstance } from 'vitest';
 import type { _ResourceEntry, _ServerResource } from '../../types/server-resource.type';
 import { setReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
 import { effect } from '../effect/effect';
@@ -964,6 +964,102 @@ describe('resource adopting the value of a server', () => {
     await flush();
     expect([user.status(), user()]).toEqual(['reloading', 'Ada']);
     expect([streamed.status(), streamed()]).toEqual(['loading', undefined]);
+  });
+
+  describe('a failure nothing reads', () => {
+    const message = 'Xaendar: a resource failed, and nothing reads its error() nor its status():';
+    const down = new Error('down');
+    let written: MockInstance<typeof console.error>;
+
+    beforeEach(() => {
+      written = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => {
+      written.mockRestore();
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    });
+
+    /**
+     * Creates a resource whose loads fail, read by an effect as the given function does.
+     */
+    function failing(read: (user: Resource<string | undefined>) => unknown, options: Partial<ResourceOptions<number, string>> = {}) {
+      const user = standalone(resource(() => 1, () => Promise.reject<string>(down), { owner: null, ...options }));
+      disposers.push({ [Symbol.dispose]: effect(() => void read(user)) });
+      return user;
+    }
+
+    it('is written on the console once, for a resource read through its value', async () => {
+      failing(user => [user(), user.isLoading(), user.hasValue()], { owner });
+      await flush();
+      await flush();
+      expect(written.mock.calls).toEqual([[message, down]]);
+    });
+
+    it('is written for params that throw, and for the error the server gave', async () => {
+      standalone(resource(() => {
+        throw down;
+      }, () => 1, { owner: null }));
+      adopting({ user: [undefined, 'down'] }, () => resource(() => 1, () => 'Ada', { owner, key: 'user' }));
+      await flush();
+      expect(written.mock.calls).toEqual([[message, down], [message, new Error('down')]]);
+    });
+
+    it('is not written when something read the status or the error', async () => {
+      failing(user => user.status());
+      failing(user => user.error());
+      await flush();
+      await flush();
+      expect(written).not.toHaveBeenCalled();
+    });
+
+    it('is not written for a resource loading again, or disposed, meanwhile', async () => {
+      let fail = true;
+      const load = () => {
+        if (fail) {
+          throw down;
+        }
+
+        return 'Ada';
+      };
+      const user = standalone(resource(() => 1, load, { owner: null }));
+      resource(() => 1, load, { owner: null })[Symbol.dispose]();
+      fail = false;
+      user.reload();
+      await flush();
+      expect([user(), written.mock.calls]).toEqual(['Ada', []]);
+    });
+
+    it('is not written on a server, which hands its error to the browser', async () => {
+      let served!: _ServerResource;
+      setReactivityHost({ resource: given => {
+        served = given;
+        return () => undefined;
+      } });
+      try {
+        resource(() => 1, () => {
+          throw down;
+        }, { owner });
+        _serveResource(served);
+        await flush();
+        expect(written).not.toHaveBeenCalled();
+      } finally {
+        setReactivityHost(undefined);
+      }
+    });
+
+    it('is not written in production', async () => {
+      vi.stubGlobal('__XAENDAR_DEV__', false);
+      vi.resetModules();
+      const production = await import('./resource');
+      const user = production.resource(() => 1, () => {
+        throw down;
+      }, { owner: null });
+      await flush();
+      expect([written.mock.calls, user.status(), user.error()]).toEqual([[], 'error', down]);
+      user[Symbol.dispose]();
+    });
   });
 
   it('asks the host for a key and an owner only, and loads what it does not give', () => {

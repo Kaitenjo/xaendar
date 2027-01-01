@@ -88,4 +88,11 @@ describe('the bundle of @xaendar/reactivity', () => {
     expect(await bundle(['writableComputed'], true, true)).toContain('.writes = ');
     expect(await bundle(['writableComputed'], true)).not.toContain('.writes = ');
   });
+
+  it('holds the message of a resource failing unread in development only', async () => {
+    expect(await bundle(['resource'], true, true)).toContain('nothing reads its error()');
+    const production = await bundle(['resource'], true);
+    expect(production).not.toContain('nothing reads its error()');
+    expect(production).not.toContain('WeakSet');
+  });
 });

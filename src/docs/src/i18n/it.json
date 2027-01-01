@@ -2680,6 +2680,10 @@
           "callout3": {
             "heading": "Una risorsa dell'applicazione",
             "body": "<code>owner: null</code>, scritto di proposito, è per una risorsa che vive quanto l'applicazione, come quella esportata da un modulo: carica subito e vive finché non si chiama <code>[Symbol.dispose]()</code>, come un <code>effect()</code>. Mai in un componente o in una direttiva, a cui sopravvivrebbe: lì è <code>owner: this</code>."
+          },
+          "callout4": {
+            "heading": "Un errore che nessuno legge",
+            "body": "Una risorsa letta solo attraverso il suo valore non mostra niente quando fallisce, come se fosse vuota. In sviluppo il suo errore viene scritto sulla console quando niente ha letto <code>error()</code> né <code>status()</code>: mostralo, per esempio con l'<code>@error</code> di un <code>@await</code>."
           }
         },
         "summary": {
@@ -7807,6 +7811,10 @@
     "Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value": {
       "cause": "Una resource() con stream: true, in una pagina renderizzata da renderToStream(), non dà una key, o ha una funzione key che restituisce undefined per i suoi params. Il browser non potrebbe sapere quale valore della pagina è il suo, quindi la pagina attende la risorsa come ogni altra.",
       "fix": "Dalle una key costruita dai params (id => `reviews:${id}`), o togli stream."
+    },
+    "Xaendar: a resource failed, and nothing reads its error() nor its status():": {
+      "cause": "Il loader di una resource(), i suoi params o la richiesta di una httpResource() hanno fallito, e la pagina legge solo il valore: non mostra niente, come per uno vuoto. L'errore segue il messaggio, scritto solo in sviluppo.",
+      "fix": "Correggi ciò che l'errore indica, e mostra il fallimento: con l'@error di un @await, o con status() ed error()."
     },
     "Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own": {
       "cause": "Due risorse della pagina danno la stessa key per dati diversi: una key costante per params che variano, o una key condivisa da due loader. Il browser non confronta i params, quindi la key viene lasciata fuori: ogni risorsa che la dà carica di nuovo, mostrando il suo stato di caricamento sopra l’HTML del server.",

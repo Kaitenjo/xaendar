@@ -2680,6 +2680,10 @@
           "callout3": {
             "heading": "A resource of the application",
             "body": "<code>owner: null</code>, written on purpose, is for a resource that lives as long as the application, as one a module exports: it loads at once and lives until <code>[Symbol.dispose]()</code> is called, as an <code>effect()</code> does. Never in a component or a directive, which it would outlive: there it is <code>owner: this</code>."
+          },
+          "callout4": {
+            "heading": "An error nobody reads",
+            "body": "A resource read through its value alone shows nothing when it fails, as if it were empty. In development its error is written on the console when nothing read <code>error()</code> nor <code>status()</code>: show it, with the <code>@error</code> of an <code>@await</code> for example."
           }
         },
         "summary": {
@@ -7807,6 +7811,10 @@
     "Xaendar: a resource declaring `stream` has no `key`: the page waits for it, since the browser could not start from its value": {
       "cause": "A resource() with stream: true, in a page renderToStream() renders, gives no key, or a key function returning undefined for its params. The browser could not tell which value of the page is its own, so the page waits for the resource as for any other.",
       "fix": "Give it a key built from the params (id => `reviews:${id}`), or remove stream."
+    },
+    "Xaendar: a resource failed, and nothing reads its error() nor its status():": {
+      "cause": "The loader of a resource(), its params or the request of an httpResource() failed, and the page reads the value alone: it shows nothing, as for an empty one. The error follows the message, written in development only.",
+      "fix": "Correct what the error names, and show the failure: with the @error of an @await, or with status() and error()."
     },
     "Xaendar: two resources of the page give the key user:1 with other values: it is not transferred, the browser loads again every resource giving it. Give each data a key of its own": {
       "cause": "Two resources of the page give the same key for other data: a constant key for params that vary, or one key shared by two loaders. The browser compares no params, so the key is left out: every resource giving it loads again, showing its loading state over the HTML of the server.",

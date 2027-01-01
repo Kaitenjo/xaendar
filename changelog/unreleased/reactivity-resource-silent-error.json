@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "reactivity",
+    "http"
+  ],
+  "en": "In development, a `resource()` or an `httpResource()` that fails writes its error on the console when nothing reads its `error()` nor its `status()`: read through its value alone, it showed nothing, as an empty one.",
+  "it": "In sviluppo, una `resource()` o una `httpResource()` che fallisce scrive il suo errore sulla console quando niente legge il suo `error()` né il suo `status()`: letta solo attraverso il valore, non mostrava niente, come una vuota."
+}
