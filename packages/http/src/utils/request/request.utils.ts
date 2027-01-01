@@ -39,6 +39,9 @@ const FAILED_REQUESTS = /* @__PURE__ */ Symbol.for('xaendar.failedRequests');
  * method and URL (with a digest of its credentials and headers when it gives some, and the `key` of the resource). A
  * failure there is written on the console, but for a status 4xx, the answer of an API that works.
  *
+ * `reload()` asks the server whether the answer changed, whatever the HTTP cache holds (`cache: 'no-cache'`), unless the
+ * request gives a `cache` of its own.
+ *
  * @template Value - The type of the value, as the server answers it: nothing checks it but `parse`.
  * @param source - Gives the request, or the URL of a `GET`, `undefined` for none.
  * @param options - The owner, the default value, the reading of the response, the transfer.
@@ -82,7 +85,7 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
   return resource<Value, PreparedRequest>(() => {
     const given = source();
     return given === undefined ? undefined : prepareRequest(given);
-  }, async ({ params, abortSignal }) => {
+  }, async ({ params, abortSignal, reloading }) => {
     try {
       // In the browser read at each load, which costs less than what every resource would keep of it
       const http = SERVER ? scope ??= inject(nodeOf(owner), HTTP_SCOPE) : scopeOf(nodeOf(owner));
@@ -90,7 +93,7 @@ export function request<Value = unknown>(source: () => string | HttpRequest | un
         page = pageOf(http.document);
       }
 
-      const { response, transferable } = await send(http, params, abortSignal, { json: !parse });
+      const { response, transferable } = await send(http, params, abortSignal, { json: !parse, fresh: reloading });
       if (SERVER && transferable && transfer !== true) {
         TRANSFERABLE.set(params, transferable);
       }

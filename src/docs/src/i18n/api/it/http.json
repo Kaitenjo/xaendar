@@ -96,14 +96,17 @@
   },
   "HttpRequest": {
     "summary": "Una richiesta, descritta come dati perché una risorsa la confronti con quella caricata.",
-    "description": "<p>Ciò che <code>request()</code> e l'<code>HttpClient</code> accettano oltre a un URL. Due richieste sono uguali quando lo sono metodo, URL, query, header e body: un body che non è JSON né testo (un <code>FormData</code>, un <code>Blob</code>) è confrontato per identità.</p>",
+    "description": "<p>Ciò che <code>request()</code> e l'<code>HttpClient</code> accettano oltre a un URL. Due richieste sono uguali quando lo sono metodo, URL, query, header e body: un body che non è JSON né testo (un <code>FormData</code>, un <code>Blob</code>) è confrontato per identità. Le opzioni che non cambiano la risposta (<code>cache</code>, <code>keepalive</code>, <code>priority</code>) non contano: una richiesta in cui cambiano solo quelle non è inviata di nuovo.</p>",
     "members": {
       "url": "<p>L'URL, risolto rispetto alla base della pagina; sul server rispetto all'origine del sito.</p>",
       "method": "<p>Il metodo, <code>GET</code> per default.</p>",
       "params": "<p>Parametri aggiunti alla query dell'URL, codificati: <code>null</code> e <code>undefined</code> sono omessi, un array ripete il parametro. Un oggetto descritto da un'<code>interface</code>, che TypeScript non accetta come <code>Record</code>, si passa con lo spread: <code>params: { ...filters }</code>; lo stesso vale per gli header.</p>",
       "headers": "<p>Gli header della richiesta. Dove la risposta è letta come JSON (<code>HttpClient.json()</code>, e <code>request()</code> senza <code>parse</code>) la richiesta lo chiede con <code>Accept: application/json</code>, a meno che tu non dia qui un <code>Accept</code>, come può servire a un'API con un tipo suo: <code>application/vnd.api+json</code>.</p>",
       "body": "<p>Ciò che invia la richiesta: vedi <a href=\"/it/reference/api/http/HttpBody\"><code>HttpBody</code></a>.</p>",
-      "credentials": "<p>Se il browser invia i suoi cookie, come per <code>fetch</code>: <code>same-origin</code> per default. <code>omit</code> impedisce anche al server di inoltrare i cookie della pagina, e le origini di <code>withForwardedCookies()</code> li ricevono solo con <code>include</code>.</p>"
+      "credentials": "<p>Se il browser invia i suoi cookie, come per <code>fetch</code>: <code>same-origin</code> per default. <code>omit</code> impedisce anche al server di inoltrare i cookie della pagina, e le origini di <code>withForwardedCookies()</code> li ricevono solo con <code>include</code>.</p>",
+      "cache": "<p>Come la richiesta usa la cache HTTP del browser, come per <code>fetch</code>: <code>default</code> per default. Un <code>reload()</code> di <code>request()</code> invia <code>no-cache</code>, che chiede al server se la risposta è cambiata e, se non lo è, usa quella conservata (un <code>ETag</code>); dai <code>cache: 'default'</code> perché la cache risponda anche in quel caso.</p>",
+      "keepalive": "<p>Se la richiesta prosegue quando si lascia la pagina, come per <code>fetch</code>: l'ultimo salvataggio, una misura. I browser rifiutano un body oltre i 64 KB, contati su tutte le richieste di questo tipo, e Chromium rifiuta uno stream; Firefox prima della 133 la ignora.</p>",
+      "priority": "<p>Quanto è importante la richiesta rispetto alle altre della pagina: <code>high</code>, <code>low</code> o <code>auto</code>, come per <code>fetch</code>. Un suggerimento, che Firefox prima della 132 ignora.</p>"
     }
   },
   "HttpBody": {

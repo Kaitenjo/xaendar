@@ -32,6 +32,11 @@ export type ResourceLoaderContext<Params> = {
    * destroyed). Give it to `fetch` and to whatever the loader waits for.
    */
   readonly abortSignal: AbortSignal;
+  /**
+   * Whether `reload()` asked for the run, which wants the data anew: a loader reading a cache goes past it. `false` for
+   * new params, with `keepValue` too, whose status is `reloading` as well.
+   */
+  readonly reloading: boolean;
 };
 
 /**

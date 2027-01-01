@@ -34,7 +34,7 @@ A text in the path of a URL goes through `pathSegment()` (or in `params`): the p
 }
 ```
 
-The `httpResource` of Angular: a `resource()` (see [signals.md](signals.md)) whose params are the request. `source` runs tracked; another request (method, URL, query, headers or body) is sent again, the previous one aborted; an equal one is not (a body that is not text, a `FormData`, compared by identity); `undefined` loads nothing (`idle`). The value is the JSON of the response (an empty body gives the `defaultValue`, else `undefined`), or what `parse` reads; a status out of 200-299 is an `HttpError` in `error()`, before `parse` runs. Nothing checks the type `V` but `parse`. The request is sent as the ones of the `HttpClient` of the owner's document, through the same interceptors (a fake `HttpClient` given to the root does not answer it: fake the server with an interceptor). Recognized as a signal member by the template compiler (`@xaendar/http` is a signal module), so `@if (user())` narrows and `@await (user)` lists it.
+The `httpResource` of Angular: a `resource()` (see [signals.md](signals.md)) whose params are the request. `source` runs tracked; another request (method, URL, query, headers, body or `credentials`) is sent again, the previous one aborted; an equal one is not (a body that is not text, a `FormData`, compared by identity); `undefined` loads nothing (`idle`). `reload()` sends `cache: 'no-cache'`, so the server is asked even for an answer the HTTP cache holds, unless the request gives a `cache` (`'default'` for the cache). The value is the JSON of the response (an empty body gives the `defaultValue`, else `undefined`), or what `parse` reads; a status out of 200-299 is an `HttpError` in `error()`, before `parse` runs. Nothing checks the type `V` but `parse`. The request is sent as the ones of the `HttpClient` of the owner's document, through the same interceptors (a fake `HttpClient` given to the root does not answer it: fake the server with an interceptor). Recognized as a signal member by the template compiler (`@xaendar/http` is a signal module), so `@if (user())` narrows and `@await (user)` lists it.
 
 Options (`RequestOptions<V>`):
 - `owner` (required: `this` in a field initializer): as for `resource()`. The server waits for it before writing the component. With `null`, for a resource living as long as the application only, it loads at once with the client of `document`, in the browser only (on the server it stays `idle`).
@@ -48,12 +48,12 @@ Options (`RequestOptions<V>`):
 ### HttpRequest (type)
 
 ```ts
-type HttpRequest = { url: string; method?: string; params?: Record<string, HttpQueryValue>; headers?: Record<string, string>; body?: HttpBody; credentials?: RequestCredentials };
+type HttpRequest = { url: string; method?: string; params?: Record<string, HttpQueryValue>; headers?: Record<string, string>; body?: HttpBody; credentials?: RequestCredentials; cache?: RequestCache; keepalive?: boolean; priority?: RequestPriority };
 type HttpQueryValue = string | number | boolean | null | undefined | readonly (string | number | boolean)[];
 type HttpBody = BodyInit | Record<string, unknown> | readonly unknown[] | object & { readonly [Symbol.hasInstance]?: never; readonly [Symbol.iterator]?: never; readonly then?: never } | number | boolean;
 ```
 
-A request described as data (a string is the URL of a `GET`). `method` defaults to `GET`. `Accept: application/json` is sent where the answer is read as JSON (`json()`, `request()` without `parse`), unless `headers` give one (`application/vnd.api+json`). `params` are appended to the query, encoded, before the fragment: `null`/`undefined` left out, an array repeated. An object typed by an `interface` is no `Record`: spread it, `params: { ...filters }` (`headers` too). `body`: what `fetch` takes (a string, `FormData`, `URLSearchParams`, `Blob`, buffer, stream) is sent as it is (upload a file by giving the `File` itself: a stream needs HTTP/2 or later between the browser and the first server, while `xd start` without https and the generated `server.ts` speak HTTP/1.1, and Safari never sends one); any other object (an `interface`, an instance of a class), array, number or boolean as JSON with `Content-Type: application/json` unless `headers` give one. A signal is given by its value (`body: this.order()`), a collection as an array or an object (`[...ids]`, `Object.fromEntries(map)`), a promise awaited: the types refuse a function, a `Map`, a `Set` and a promise. Relative URLs are resolved against the `<base href>` of the page (on the server, see Server).
+A request described as data (a string is the URL of a `GET`). `method` defaults to `GET`. `Accept: application/json` is sent where the answer is read as JSON (`json()`, `request()` without `parse`), unless `headers` give one (`application/vnd.api+json`). `params` are appended to the query, encoded, before the fragment: `null`/`undefined` left out, an array repeated. An object typed by an `interface` is no `Record`: spread it, `params: { ...filters }` (`headers` too). `body`: what `fetch` takes (a string, `FormData`, `URLSearchParams`, `Blob`, buffer, stream) is sent as it is (upload a file by giving the `File` itself: a stream needs HTTP/2 or later between the browser and the first server, while `xd start` without https and the generated `server.ts` speak HTTP/1.1, and Safari never sends one); any other object (an `interface`, an instance of a class), array, number or boolean as JSON with `Content-Type: application/json` unless `headers` give one. `cache`, `keepalive` (the last save of a page being left: a body up to 64 KB, no stream) and `priority` are the ones of `fetch`, and no part of what tells two requests apart: another one alone sends nothing. A signal is given by its value (`body: this.order()`), a collection as an array or an object (`[...ids]`, `Object.fromEntries(map)`), a promise awaited: the types refuse a function, a `Map`, a `Set` and a promise. Relative URLs are resolved against the `<base href>` of the page (on the server, see Server).
 
 ### HttpClient (class)
 
@@ -158,7 +158,8 @@ export const cache: HttpInterceptor = async (request, next, { inject }) => {
   }
   const { answers } = inject(HttpCache);
   const kept = answers.get(request.url);
-  if (kept) {
+  // The request of a reload() is `no-cache`: it wants the answer of now
+  if (kept && !['no-cache', 'reload', 'no-store'].includes(request.cache)) {
     return kept.clone();
   }
   const response = await next(request);

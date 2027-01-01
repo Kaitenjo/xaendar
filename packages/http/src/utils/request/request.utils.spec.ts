@@ -211,6 +211,31 @@ describe('request', () => {
     expect(keyOf(0)).toBe('http:GET a');
   });
 
+  it('goes past the HTTP cache for a reload() alone, unless the request says how to use it', async () => {
+    const owner = ownerOf(documentOf());
+    const page = signals.signal(1);
+    answer = () => new Response('down', { status: 503 });
+    const rows = request(() => `rows/${page()}`, { owner, keepValue: true });
+    await settle();
+    rows.reload();
+    await settle();
+    answer = () => Response.json([]);
+    rows.reload();
+    await settle();
+    page.set(2);
+    await settle();
+    rows.reload();
+    rows.reload();
+    await settle();
+    expect(fetched.map(({ cache }) => cache)).toEqual(['default', 'no-cache', 'no-cache', 'default', 'no-cache', 'no-cache']);
+    fetched.length = 0;
+    const kept = request(() => ({ url: 'a', cache: 'force-cache' }), { owner });
+    await settle();
+    kept.reload();
+    await settle();
+    expect(fetched.map(({ cache }) => cache)).toEqual(['force-cache', 'force-cache']);
+  });
+
   it('gives the default value for an empty body, undefined without one, and keeps a null of the API', async () => {
     answer = request => request.url.endsWith('/none') ? new Response(null, { status: 204 }) : new Response(request.url.endsWith('/empty') ? '' : 'null');
     const owner = ownerOf(documentOf());

@@ -24,6 +24,18 @@ export type PreparedRequest = {
    * Whether the browser sends its cookies.
    */
   readonly credentials: RequestCredentials | undefined;
+  /**
+   * How it uses the HTTP cache. As what follows, no part of what tells two requests apart.
+   */
+  readonly cache?: RequestCache | undefined;
+  /**
+   * Whether it goes on once the page is left.
+   */
+  readonly keepalive?: boolean | undefined;
+  /**
+   * How important it is.
+   */
+  readonly priority?: RequestPriority | undefined;
 };
 
 /**
@@ -69,7 +81,8 @@ export function prepareRequest(request: string | HttpRequest): PreparedRequest {
   }
 
   headers.sort(byName);
-  return { method, url, headers, body, credentials: request.credentials };
+  const { credentials, cache, keepalive, priority } = request;
+  return { method, url, headers, body, credentials, cache, keepalive, priority };
 }
 
 /**
@@ -77,7 +90,8 @@ export function prepareRequest(request: string | HttpRequest): PreparedRequest {
  *
  * @param a - A request.
  * @param b - Another request.
- * @returns `true` when they send the same, a body that is not text being the same object.
+ * @returns `true` when they send the same, a body that is not text being the same object, whatever the options that do not
+ *   change the answer (`cache`, `keepalive`, `priority`).
  */
 export function sameRequest(a: PreparedRequest, b: PreparedRequest): boolean {
   return a.url === b.url && a.body === b.body && a.method === b.method && a.credentials === b.credentials && sameHeaders(a.headers, b.headers);

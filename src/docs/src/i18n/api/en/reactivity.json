@@ -333,7 +333,8 @@
     "description": "<p>A new object for each run. It holds no value of the resource, so that the type of the value comes from what the loader gives: during a <code>reload()</code> the resource keeps its value, which the loader may read from it, untracked as everything it reads; for new params it holds the default one.</p>",
     "members": {
       "params": "<p>The params the run loads, never <code>undefined</code>.</p>",
-      "abortSignal": "<p>Aborted when the run is no longer needed: new params, <code>reload()</code>, <code>set()</code>, the resource disposed or its owner destroyed. Named so to be told from a signal.</p>"
+      "abortSignal": "<p>Aborted when the run is no longer needed: new params, <code>reload()</code>, <code>set()</code>, the resource disposed or its owner destroyed. Named so to be told from a signal.</p>",
+      "reloading": "<p>Whether <code>reload()</code> asked for the run, which wants the data anew: a loader reading a cache goes past it, as <code>fetch(url, { cache: reloading ? 'no-cache' : 'default' })</code>. <code>false</code> for new params, with <code>keepValue</code> too, whose status is <code>reloading</code> as well.</p>"
     }
   },
   "ResourceOptions": {

@@ -89,7 +89,7 @@ describe('resource', () => {
 
     expect([doubled(), doubled.get(), doubled.status(), doubled.isLoading(), doubled.hasValue(), doubled.error()]).toEqual([42, 42, 'resolved', false, true, undefined]);
     expect(loader).toHaveBeenCalledTimes(1);
-    expect(loader.mock.calls[0][0]).toEqual({ params: 21, abortSignal: expect.any(AbortSignal) });
+    expect(loader.mock.calls[0][0]).toEqual({ params: 21, abortSignal: expect.any(AbortSignal), reloading: false });
     expect(loader.mock.calls[0][0].abortSignal).toBeInstanceOf(AbortSignal);
   });
 
@@ -295,6 +295,28 @@ describe('resource', () => {
     users.set(['Ada']);
     reload();
     expect(seen).toEqual([['loading', []], ['loading', []], ['reloading', []], ['reloading', []], ['loading', []], ['reloading', ['Ada']]]);
+  });
+
+  it('tells its loader of a reload() alone, whatever the status', async () => {
+    const id = signal(1);
+    const told = new Array<boolean>();
+    let fails = true;
+    const rows = standalone(resource(() => id(), ({ params, reloading }) => {
+      told.push(reloading);
+      return fails ? Promise.reject(new Error('down')) : Promise.resolve(params);
+    }, { owner: null, keepValue: true }));
+    await flush();
+    rows.reload();
+    await flush();
+    fails = false;
+    rows.reload();
+    rows.reload();
+    await flush();
+    id.set(2);
+    await flush();
+    rows.reload();
+    await flush();
+    expect(told).toEqual([false, true, true, true, false, true]);
   });
 
   it('runs the loader of reload() untracked', () => {

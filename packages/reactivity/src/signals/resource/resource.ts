@@ -621,7 +621,8 @@ function keyOf(key: string | ((params: never) => string | undefined), params: un
  * @param node - The node of the resource.
  * @param params - The params to load.
  * @param status - `loading` for new params, `reloading` for the ones loaded, or for new ones with `keepValue`.
- * @param fresh - Whether the params are new ones: interrupted, the run leaves the resource `idle`.
+ * @param fresh - Whether the params are new ones: interrupted, the run leaves the resource `idle`. The loader is told of a
+ *   `reload()` by it, never by the status, `loading` for a reload while no load succeeded.
  * @returns A promise settling once the run settles, never rejecting, for a loader giving a promise: the server waits for
  *   it (see {@link _serveResource}).
  */
@@ -649,7 +650,7 @@ function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloadin
 
   let result: unknown;
   try {
-    result = node.loader({ params, abortSignal: controller.signal });
+    result = node.loader({ params, abortSignal: controller.signal, reloading: !fresh });
   } catch (error) {
     settle(node, controller, 'error', error);
     return undefined;

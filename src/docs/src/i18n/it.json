@@ -2661,7 +2661,7 @@
         },
         "reloadAndLocal": {
           "title": "Ricaricare e aggiornamenti ottimistici",
-          "p1": "<code>set()</code> e <code>update()</code> scrivono subito il valore, con stato <code>'local'</code>, annullando l'esecuzione in corso; <code>reload()</code> richiama il loader con gli stessi params. Con <code>defaultValue</code> il valore non è mai <code>undefined</code>."
+          "p1": "<code>set()</code> e <code>update()</code> scrivono subito il valore, con stato <code>'local'</code>, annullando l'esecuzione in corso; <code>reload()</code> richiama il loader con gli stessi params. Il loader lo sa da <code>reloading</code>, per saltare una cache; <code>request()</code> lo fa da sé, chiedendo al server anche una risposta che la cache HTTP ha ancora. Con <code>defaultValue</code> il valore non è mai <code>undefined</code>."
         },
         "onTheServer": {
           "title": "Sul server",

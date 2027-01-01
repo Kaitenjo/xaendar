@@ -594,6 +594,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
       signature: `type ResourceLoaderContext<Params> = {
   readonly params: Params;
   readonly abortSignal: AbortSignal;
+  readonly reloading: boolean;
 }`,
       members: [
         {
@@ -605,6 +606,11 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
           name: 'abortSignal',
           group: 'properties',
           signature: 'readonly abortSignal: AbortSignal'
+        },
+        {
+          name: 'reloading',
+          group: 'properties',
+          signature: 'readonly reloading: boolean'
         }
       ],
       guides: ['patterns/async-data']

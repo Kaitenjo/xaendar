@@ -333,7 +333,8 @@
     "description": "<p>Un nuovo oggetto per ogni esecuzione. Non contiene il valore della risorsa, così che il tipo del valore venga da ciò che il loader restituisce: durante un <code>reload()</code> la risorsa tiene il suo valore, che il loader può leggere da essa, senza tracciamento come tutto ciò che legge; per params nuovi contiene quello di default.</p>",
     "members": {
       "params": "<p>I params che l'esecuzione carica, mai <code>undefined</code>.</p>",
-      "abortSignal": "<p>Annullato quando l'esecuzione non serve più: nuovi params, <code>reload()</code>, <code>set()</code>, la risorsa eliminata o il suo owner distrutto. Si chiama così per non confonderlo con un segnale.</p>"
+      "abortSignal": "<p>Annullato quando l'esecuzione non serve più: nuovi params, <code>reload()</code>, <code>set()</code>, la risorsa eliminata o il suo owner distrutto. Si chiama così per non confonderlo con un segnale.</p>",
+      "reloading": "<p>Se l'esecuzione è stata chiesta da <code>reload()</code>, che vuole dati aggiornati: un loader che legge una cache la salta, come <code>fetch(url, { cache: reloading ? 'no-cache' : 'default' })</code>. <code>false</code> per params nuovi, anche con <code>keepValue</code>, il cui stato è pure <code>reloading</code>.</p>"
     }
   },
   "ResourceOptions": {

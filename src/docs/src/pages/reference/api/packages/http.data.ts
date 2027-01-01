@@ -125,6 +125,9 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
   readonly headers?: Readonly<Record<string, string>>;
   readonly body?: HttpBody;
   readonly credentials?: RequestCredentials;
+  readonly cache?: RequestCache;
+  readonly keepalive?: boolean;
+  readonly priority?: RequestPriority;
 };`,
       members: [
         { name: 'url', group: 'properties', signature: 'readonly url: string' },
@@ -132,7 +135,10 @@ function request<Value = unknown>(source: () => string | HttpRequest | undefined
         { name: 'params', group: 'properties', signature: 'readonly params?: Readonly<Record<string, HttpQueryValue>>' },
         { name: 'headers', group: 'properties', signature: 'readonly headers?: Readonly<Record<string, string>>' },
         { name: 'body', group: 'properties', signature: 'readonly body?: HttpBody' },
-        { name: 'credentials', group: 'properties', signature: 'readonly credentials?: RequestCredentials' }
+        { name: 'credentials', group: 'properties', signature: 'readonly credentials?: RequestCredentials' },
+        { name: 'cache', group: 'properties', signature: 'readonly cache?: RequestCache' },
+        { name: 'keepalive', group: 'properties', signature: 'readonly keepalive?: boolean' },
+        { name: 'priority', group: 'properties', signature: 'readonly priority?: RequestPriority' }
       ],
       guides: ['patterns/async-data']
     },

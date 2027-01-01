@@ -60,6 +60,11 @@ export type SendOptions = {
    * Whether the answer is read as JSON: the request asks for it, unless its headers say what it accepts.
    */
   readonly json?: boolean;
+  /**
+   * Whether a `reload()` asks for it: the HTTP cache then asks the server before answering, unless the request says how
+   * to use it.
+   */
+  readonly fresh?: boolean;
 };
 
 /**
@@ -72,7 +77,7 @@ export type SendOptions = {
  * @returns A promise of the response and of what tells whether its value may be written into the page.
  * @throws When the server cannot resolve a relative URL.
  */
-export async function send(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined, { json }: SendOptions = {}): Promise<Sent> {
+export async function send(http: HttpScope, request: PreparedRequest, signal: AbortSignal | undefined, { json, fresh }: SendOptions = {}): Promise<Sent> {
   const { document, intercept } = http;
   const page = SERVER ? pageOf(document) : undefined;
   const { origin: serverOrigin, cookieOrigins } = http.options;
@@ -104,7 +109,7 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
   const headers = json && !request.headers.some(([name]) => name === 'accept') ? [...request.headers, ['accept', 'application/json']] : request.headers;
   const joined = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
   // `duplex` required by fetch for a body that is a stream, ignored for any other
-  const sent = new Request(url, { method: request.method, headers: headers as [string, string][], body: request.body, credentials: request.credentials, signal: joined, duplex: 'half' } as RequestInit);
+  const sent = new Request(url, { method: request.method, headers: headers as [string, string][], body: request.body, credentials: request.credentials, cache: request.cache ?? (fresh ? 'no-cache' : undefined), signal: joined, duplex: 'half' } as RequestInit);
   // An interceptor may call `next` again: the answer it gives may hold what any of them received
   const answered: AnsweredRequest[] = [];
   const held: unknown[] = [signals, joined, sent];
@@ -129,6 +134,8 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
    *
    * N.B. The referrer and its policy are given again: called with options, `fetch` takes the ones of the page in place of
    * the ones of the `Request`, and an interceptor asking for `no-referrer` would send the address of the page.
+   * `keepalive` and `priority` are given here, not to the first `Request`: Firefox drops them from the copy an interceptor
+   * makes, and `priority` cannot be read from one.
    */
   const fetchHeld = async (reaching: Request): Promise<Response> => {
     const following = signals.length > 0 ? AbortSignal.any([reaching.signal, ...signals]) : reaching.signal;
@@ -137,7 +144,7 @@ export async function send(http: HttpScope, request: PreparedRequest, signal: Ab
       HELD.set(following, held);
     }
 
-    const response = await fetch(reaching, { signal: following, referrer: reaching.referrer, referrerPolicy: reaching.referrerPolicy });
+    const response = await fetch(reaching, { signal: following, referrer: reaching.referrer, referrerPolicy: reaching.referrerPolicy, keepalive: request.keepalive, priority: request.priority });
     HELD.set(response, held);
     return response;
   };

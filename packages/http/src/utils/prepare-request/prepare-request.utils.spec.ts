@@ -114,6 +114,13 @@ describe('prepareRequest', () => {
 });
 
 describe('sameRequest', () => {
+  it('takes as the same the requests whose options alone differ, which the answer does not depend on', () => {
+    const plain = prepareRequest('a');
+    const told = prepareRequest({ url: 'a', cache: 'no-store', keepalive: true, priority: 'high' });
+    expect(told).toMatchObject({ cache: 'no-store', keepalive: true, priority: 'high' });
+    expect(sameRequest(plain, told)).toBe(true);
+  });
+
   it('compares the method, the URL, the credentials, the headers and a body written as text', () => {
     const request = { url: 'a', method: 'POST', headers: { a: '1' }, body: { x: 1 } };
     expect(sameRequest(prepareRequest(request), prepareRequest({ ...request, body: { x: 1 } }))).toBe(true);

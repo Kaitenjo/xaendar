@@ -48,4 +48,19 @@ export type HttpRequest = {
    * Whether the browser sends its cookies, as for `fetch` (`same-origin` by default).
    */
   readonly credentials?: RequestCredentials;
+  /**
+   * How the request uses the HTTP cache of the browser, as for `fetch` (`default` by default; `no-cache` for a
+   * `reload()`, which asks the server whether the answer changed). As `keepalive` and `priority`, it does not
+   * change the answer: another one alone makes `request()` send nothing.
+   */
+  readonly cache?: RequestCache;
+  /**
+   * Whether the request goes on once the page is left, as for `fetch`: the last save, a measure. The browsers refuse a
+   * body over 64 KB, all such requests together, and Chromium one that is a stream; the older ones ignore it.
+   */
+  readonly keepalive?: boolean;
+  /**
+   * How important the request is beside the others of the page, as for `fetch`: a hint the older browsers ignore.
+   */
+  readonly priority?: RequestPriority;
 };

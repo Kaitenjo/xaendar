@@ -159,6 +159,13 @@ describe('HttpClient in the browser', () => {
     expect(fetched[1].headers.get('x-id')).toBe('7');
   });
 
+  it('gives fetch the cache, the keepalive and the priority, past an interceptor copying the request', async () => {
+    const client = await clientOf({ baseURI: 'https://shop.example/' }, withInterceptors([(request, next) => next(new Request(request, { headers: { 'X-Id': '7' } }))]));
+    await client.fetch({ url: 'a', cache: 'no-store', keepalive: true, priority: 'low' });
+    expect(fetched[0].cache).toBe('no-store');
+    expect(vi.mocked(fetch).mock.calls[0][1]).toMatchObject({ keepalive: true, priority: 'low' });
+  });
+
   it('rejects the promise for a request that cannot be sent, as for any other failure', async () => {
     const client = await clientOf({ baseURI: 'https://shop.example/' });
     const finished = vi.fn();

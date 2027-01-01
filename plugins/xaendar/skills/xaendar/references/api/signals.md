@@ -49,7 +49,7 @@ Runs a function without tracking the signals it reads.
 ### resource (function)
 
 ```ts
-resource<V, P>(params: () => P | undefined, loader: ({ params, abortSignal }) => V | PromiseLike<V>, { owner, defaultValue?, keepValue?, equals?, key?, stream? }): Resource<V | undefined>
+resource<V, P>(params: () => P | undefined, loader: ({ params, abortSignal, reloading }) => V | PromiseLike<V>, { owner, defaultValue?, keepValue?, equals?, key?, stream? }): Resource<V | undefined>
 // with defaultValue: Resource<V>
 ```
 
@@ -63,7 +63,7 @@ interface Resource<V> extends ReadonlyResource<V> { reload(): boolean; set(value
 ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'
 ```
 
-`loading` resets the value to the default; `reloading` (`reload()`, or new params with `keepValue`) keeps the one loaded or set, and is `loading` while no load has succeeded; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code and in `@if`, the `@else` keeping the resource (`user.status()`, `user.error()`). Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `UntilOptions`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
+`loading` resets the value to the default; `reloading` (`reload()`, or new params with `keepValue`) keeps the one loaded or set, and is `loading` while no load has succeeded; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code and in `@if`, the `@else` keeping the resource (`user.status()`, `user.error()`). Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`, `reloading`: `true` for a `reload()` alone, whose loader goes past a cache; never for new params, with `keepValue` too), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `UntilOptions`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
 
 ### watch (function)
 
