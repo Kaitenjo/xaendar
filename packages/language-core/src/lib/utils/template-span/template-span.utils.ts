@@ -1,4 +1,4 @@
-import { type ASTNode, type ExtensionRegistry, findTemplateMapping, type Span, TemplateError, type TypeCheckResult, walkTemplate } from '@xaendar/compiler';
+import { type ASTNode, type ExtensionRegistry, findTemplateMapping, type Span, TemplateError, toMappedSpan, type TypeCheckResult, walkTemplate } from '@xaendar/compiler';
 import type { SourceFile } from 'typescript';
 
 /**
@@ -16,17 +16,7 @@ import type { SourceFile } from 'typescript';
 export function toTemplateSpan(typeCheck: TypeCheckResult, shimFile: SourceFile, bodyLineOffset: number, start: number, length: number): Span | undefined {
   const { line, character } = shimFile.getLineAndCharacterOfPosition(start);
   const mapping = findTemplateMapping(typeCheck.mappingTable, { line: line - bodyLineOffset, character }, length);
-  if (!mapping) {
-    return undefined;
-  }
-
-  const { original, columnStart, columnEnd } = mapping;
-  if (columnEnd - columnStart !== original.end - original.start) {
-    return original;
-  }
-
-  const templateStart = original.start + character - columnStart;
-  return { start: templateStart, end: Math.min(templateStart + length, original.end) };
+  return mapping && toMappedSpan(mapping, character, length);
 }
 
 /**

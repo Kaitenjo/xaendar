@@ -86,11 +86,31 @@ export function toTemplateMessage(message: string): string {
 }
 
 /**
+ * Converts a position of the shim, and the columns after it, through the mapping containing it: the exact characters
+ * when the mapping copies the template one to one (a member of an object literal), the whole span of the mapping
+ * otherwise.
+ *
+ * @param mapping - The mapping.
+ * @param character - The column of the shim the position is at.
+ * @param length - The number of columns starting at the position, e.g. the length of a diagnostic.
+ * @returns The span of the template.
+ */
+export function toMappedSpan(mapping: LineMapping, character: number, length: number): Span {
+  const { original, columnStart } = mapping;
+  if (width(mapping) !== original.end - original.start) {
+    return original;
+  }
+
+  const start = original.start + character - columnStart;
+  return { start, end: Math.min(start + length, original.end) };
+}
+
+/**
  * Given a {line, character} position in the generated shim (0-based, same
  * convention as `ts.getLineAndCharacterOfPosition`), resolves the
  * corresponding span in the original template: the one of the narrowest mapping containing the position, and the
- * columns after it if one can (see {@link findTemplateMapping}), or of the closest mapping of the line when none
- * contains it.
+ * columns after it if one can (see {@link findTemplateMapping}), only the part of it those columns copy when their length
+ * is given (see {@link toMappedSpan}), or the one of the closest mapping of the line when none contains it.
  *
  * Returns `undefined` if the line has no mapping at all (e.g. a purely
  * structural/boilerplate line: `function typeCheck() {`, `}`, the
@@ -102,7 +122,7 @@ export function resolveTemplateSpan(table: TypeCheckResult['mappingTable'], posi
   const mappings = table.get(position.line);
   if (mappings) {
     const narrowest = findTemplateMapping(table, position, length);
-    if (narrowest) return narrowest.original;
+    if (narrowest) return length ? toMappedSpan(narrowest, position.character, length) : narrowest.original;
 
     return mappings.reduce((closest, mapping) => {
       const dist = Math.min(Math.abs(position.character - mapping.columnStart), Math.abs(position.character - mapping.columnEnd));

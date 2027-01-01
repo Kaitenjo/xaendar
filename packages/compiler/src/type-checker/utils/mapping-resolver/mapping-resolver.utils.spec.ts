@@ -35,8 +35,13 @@ describe('resolveTemplateSpan', () => {
   });
 
   it('returns the span of the narrowest mapping containing the columns starting at the position', () => {
-    expect(resolveTemplateSpan(fineTable, { line: 1, character: 7 }, 3)).toBe(foo);
+    expect(resolveTemplateSpan(fineTable, { line: 1, character: 7 }, 3)).toEqual(foo);
     expect(resolveTemplateSpan(fineTable, { line: 1, character: 7 }, 8)).toBe(expression);
+  });
+
+  it('returns the part of a mapping copying the template the columns starting at the position cover', () => {
+    expect(resolveTemplateSpan(table, { line: 2, character: 12 }, 2)).toEqual({ start: 12, end: 14 });
+    expect(resolveTemplateSpan(table, { line: 2, character: 12 }, 20)).toEqual({ start: 12, end: 15 });
   });
 
   it('falls back to the closest mapping when the position is outside every range', () => {
