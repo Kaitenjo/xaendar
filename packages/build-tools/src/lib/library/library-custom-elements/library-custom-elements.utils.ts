@@ -271,7 +271,8 @@ function describeMethods({ base, checker, type: classType, klass }: ElementSourc
       continue;
     }
 
-    const signature = checker.getSignaturesOfType(checker.getTypeOfSymbol(symbol), SignatureKind.Call)[0];
+    // Without the `undefined` of an optional method
+    const signature = checker.getSignaturesOfType(checker.getNonNullableType(checker.getTypeOfSymbol(symbol)), SignatureKind.Call)[0];
     const parameters = signature.getParameters().map((parameter): CustomElementsManifestTyped => {
       const node = parameter.valueDeclaration;
       const optional = !!(node && 'questionToken' in node && node.questionToken) || !!(node && 'initializer' in node && node.initializer);

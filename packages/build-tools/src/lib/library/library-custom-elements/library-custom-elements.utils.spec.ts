@@ -177,6 +177,7 @@ describe('createCustomElementsManifest()', () => {
          * @param reason - Why.
          */
         public close(reason: string, delay?: number, force = false): Promise<void> { return Promise.resolve(); }
+        public refresh?(): void;
         public onInit(): void {}
         public _hidden(): void {}
         public ['quoted-name'](): void {}
@@ -209,6 +210,7 @@ describe('createCustomElementsManifest()', () => {
         ],
         return: { type: { text: 'Promise<void>' } }
       },
+      { kind: 'method', name: 'refresh', return: { type: { text: 'void' } } },
       { kind: 'method', name: 'reset', return: { type: { text: 'void' } } }
     ]);
   });
