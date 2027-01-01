@@ -224,6 +224,11 @@ describe('toRefMatcher', () => {
 });
 
 describe('createQuerySignal', () => {
+  it('is written by JSON.stringify as its result', () => {
+    const signals = { all: createQuerySignal(create(), define('span')), one: createQuerySignal(create(), define('span', false)) };
+    expect(JSON.stringify(signals)).toBe('{"all":[],"one":null}');
+  });
+
   const spans = define('span');
 
   it('holds null, or a list of its own, until the element is connected', () => {

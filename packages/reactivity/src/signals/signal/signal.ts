@@ -1,5 +1,6 @@
 import type { SignalOptions } from '@xaendar/signals';
 import { stateOptions } from '../../utils/state-options/state-options.util';
+import { toJson } from '../../utils/to-json/to-json.util';
 import { NODE } from '../node/node.symbol';
 import type { Signal as SignalType } from '../types/signal.type';
 import { untracked } from '../untracked';
@@ -33,6 +34,7 @@ const SIGNAL_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype
       return this();
     }
   },
+  toJSON: { value: toJson },
   asReadonly: {
     /**
      * Gives the signal itself, which the type of the result shows without its `set` and `update`.
@@ -70,6 +72,9 @@ const SIGNAL_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype
  * the array of its properties (20 bytes) on top of the context of the closure. The call without argument is told first,
  * so that reading the signal costs nothing more; any other argument reads the value, as a function ignoring its
  * arguments does (`items.map(count)`). Do not give the getter properties of its own.
+ *
+ * `JSON.stringify` writes the value of a signal, tracked as any read: the getters have a `toJSON`, which the types leave out,
+ * so that no editor suggests it at each signal.
  *
  * The options are in `NoInfer`, as the ones of every function creating a signal: `T` comes from the value alone, else
  * the options of a `SignalOptions<number>`, or a `watched` reading its `this`, would make `signal(1, options)` a signal of `1`.

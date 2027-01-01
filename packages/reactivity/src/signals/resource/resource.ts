@@ -5,6 +5,7 @@ import { DEV_MODE } from '../../utils/dev-mode/dev-mode.util';
 import { HYDRATION } from '../../utils/hydration-flag/hydration-flag.util';
 import { getReactivityHost } from '../../utils/reactivity-host/reactivity-host.util';
 import { trackResourceRun } from '../../utils/resource-testing/resource-testing.util';
+import { toJson } from '../../utils/to-json/to-json.util';
 import { effect } from '../effect/effect';
 import { NODE } from '../node/node.symbol';
 import type { EffectOwner } from '../types/effect-owner.type';
@@ -148,6 +149,7 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
       return this();
     }
   },
+  toJSON: { value: toJson },
   status: {
     /**
      * Reads where the resource stands.

@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "reactivity",
+    "core"
+  ],
+  "en": "`JSON.stringify` writes the value of the signals it finds in an object, the inputs, the models, the queries and the resources included, which it left out: an effect saving a store made of signals follows them all.",
+  "it": "`JSON.stringify` scrive il valore dei signal che trova in un oggetto, compresi input, model, query e resource, che prima ometteva: un effetto che salva uno store fatto di signal li segue tutti."
+}

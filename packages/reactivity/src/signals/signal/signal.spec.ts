@@ -11,6 +11,10 @@ await vi.hoisted(async () => {
   loadSignals();
 });
 
+const { computed } = await import('../computed/computed');
+const { effect } = await import('../effect/effect');
+const { resource } = await import('../resource/resource');
+const { writableComputed } = await import('../writable-computed/writable-computed');
 const { signal } = await import('./signal');
 
 describe('signal', () => {
@@ -108,5 +112,51 @@ describe('signal', () => {
     expectTypeOf<ExtractSignalType<Computed<number>>>().toEqualTypeOf<number>();
     expectTypeOf<ExtractSignalType<WritableComputed<number>>>().toEqualTypeOf<number>();
     expectTypeOf<ExtractSignalType<Resource<string>>>().toEqualTypeOf<string>();
+  });
+
+  describe('written by JSON.stringify', () => {
+    it('gives the values of the signals of an object, at any depth', () => {
+      const store = new class {
+        public readonly id = 7;
+        public readonly title = signal('Report');
+        public readonly length = computed(() => this.title().length);
+        public readonly choice = writableComputed(() => this.title());
+        public readonly rows = signal([signal(1), { done: signal(false) }]);
+      }();
+
+      expect(JSON.stringify(store)).toBe('{"id":7,"title":"Report","length":6,"choice":"Report","rows":[1,{"done":false}]}');
+      expect(JSON.stringify(store.title)).toBe('"Report"');
+    });
+
+    it('gives a value with a toJSON of its own as it is written outside of a signal', () => {
+      const date = new Date(0);
+      const keyed = { toJSON: (key: string) => `at ${key}` };
+      expect(JSON.stringify({ date: signal(date), nested: signal(signal(date)), keyed: computed(() => keyed), none: signal(null) }))
+        .toBe(JSON.stringify({ date, nested: date, keyed, none: null }));
+    });
+
+    it('leaves out a resource without a value, and gives the error of a computed', () => {
+      const owner = { effect: () => () => undefined };
+      const loaded = resource(() => 1, () => 'loaded', { owner });
+      expect(JSON.stringify({ loaded })).toBe('{}');
+      loaded.set('set');
+      expect(JSON.stringify({ loaded })).toBe('{"loaded":"set"}');
+
+      const failing = computed(() => {
+        throw new Error('boom');
+      });
+      expect(() => JSON.stringify({ failing })).toThrow('boom');
+    });
+
+    it('reads them tracked, so that an effect follows every one', async () => {
+      const store = { title: signal('a'), rows: signal([signal(1)]) };
+      const texts = new Array<string>();
+      const stop = effect(() => { texts.push(JSON.stringify(store)); });
+      store.rows()[0].set(2);
+      await Promise.resolve();
+      stop();
+
+      expect(texts).toEqual(['{"title":"a","rows":[1]}', '{"title":"a","rows":[2]}']);
+    });
   });
 });

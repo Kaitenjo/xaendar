@@ -1,4 +1,4 @@
-import { _NODE as NODE, _stateOptions as stateOptions } from '@xaendar/reactivity';
+import { _NODE as NODE, _stateOptions as stateOptions, _toJson as toJson } from '@xaendar/reactivity';
 import { InputSignalOptions } from '../types/input-signal.options.type';
 import { InputSignal } from '../types/input-signal.type';
 import { INITIAL_VALUE, INPUT_SIGNAL_INSTANCE_SYMBOL, TRANSFORM } from './input-instance.symbol';
@@ -51,6 +51,7 @@ export const INPUT_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.pro
       return this();
     }
   },
+  toJSON: { value: toJson },
   [INPUT_SIGNAL_INSTANCE_SYMBOL]: { value: true }
 }))();
 

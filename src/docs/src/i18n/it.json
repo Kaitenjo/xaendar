@@ -3961,6 +3961,10 @@
           "example1": "Lo stesso signal, letto in tre modi",
           "p2": "Aumenta il livello: i tre testi e le tre barre lo seguono. <code>fromHelper</code> contiene il signal restituito da una funzione dell’applicazione, <code>wrapped</code> un computed che lo legge: per i binding sono lo stesso signal dell’import."
         },
+        "json": {
+          "title": "Salvare lo stato in JSON",
+          "p1": "<code>JSON.stringify</code> scrive il valore di ogni signal che trova, compresi input, model e resource: <code>JSON.stringify(draft)</code> dà il testo da salvare o da inviare. Li legge come fa una chiamata, quindi un effetto che lo salva riparte quando ne cambia uno qualsiasi. Un signal che contiene <code>undefined</code>, come una resource ancora senza valore, viene omesso. <code>structuredClone()</code> e <code>postMessage()</code> invece rifiutano un signal, come ogni funzione: passa loro i valori."
+        },
         "edgeCases": {
           "title": "Casi limite",
           "callout1": {

@@ -189,4 +189,8 @@ describe('model', () => {
     expectTypeOf<ExtractSignalType<ModelSignal<number>>>().toEqualTypeOf<number>();
     expectTypeOf<ExtractSignalType<InputSignal<boolean, string>>>().toEqualTypeOf<boolean>();
   });
+
+  it('is written by JSON.stringify as its value', () => {
+    expect(JSON.stringify({ open: model(createPrototype(true), createHost(), undefined) })).toBe('{"open":true}');
+  });
 });

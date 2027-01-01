@@ -116,4 +116,8 @@ describe('input', () => {
     expect(State).toHaveBeenCalledExactlyOnceWith(1, expect.objectContaining({ [Signal.subtle.watched]: watched, [Signal.subtle.unwatched]: unwatched }));
     State.mockRestore();
   });
+
+  it('is written by JSON.stringify as its value', () => {
+    expect(JSON.stringify({ size: input(3), label: input<string>() })).toBe('{"size":3}');
+  });
 });

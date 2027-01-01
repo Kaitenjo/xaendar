@@ -60,3 +60,22 @@ export function add(item: string): void {
   items.update(list => [...list, item]);
 }`
 };
+
+/**
+ * The snippet `draft.store.ts`, a store written as JSON, shown by the page signals/shared-state.
+ */
+export const SAVED_DRAFT: SourceFile = {
+  name: 'draft.store.ts',
+  lang: 'ts',
+  code: `import { effect, signal } from '@xaendar/reactivity';
+
+export const draft = {
+  id: 7,
+  title: signal('Report'),
+  done: signal(false)
+};
+
+// {"id":7,"title":"Report","done":false}, written again when the title or the state changes,
+// as long as the application lives: nothing stops this effect
+effect(() => localStorage.setItem('draft', JSON.stringify(draft)));`
+};

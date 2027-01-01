@@ -1,4 +1,5 @@
 import { membersOf } from '@xaendar/internals/dom';
+import { _toJson as toJson } from '@xaendar/reactivity';
 import type { SignalOptions } from '@xaendar/signals';
 import type { Constructor } from '@xaendar/types';
 import { DIRECTIVE_CONNECT, IS_RENDERED, QUERIES } from '../../costants';
@@ -149,7 +150,8 @@ const QUERY_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.prototype,
     get(): unknown {
       return this;
     }
-  }
+  },
+  toJSON: { value: toJson }
 }))();
 
 /**

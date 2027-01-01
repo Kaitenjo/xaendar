@@ -1,5 +1,9 @@
+import { signal } from '@xaendar/reactivity';
+import { loadSignals } from '@xaendar/signals';
 import { describe, expect, it } from 'vitest';
 import { _parseState, _stringifyEntries, _stringifyState } from './state-serialization.util';
+
+loadSignals();
 
 /**
  * Writes a value and reads it back.
@@ -66,6 +70,10 @@ describe('_stringifyState() and _parseState()', () => {
     const shared = { id: 1 };
 
     expect(roundTrip({ first: shared, second: shared })).toEqual({ first: { id: 1 }, second: { id: 1 } });
+  });
+
+  it('throws for a signal, a function whose value JSON.stringify would write', () => {
+    expect(() => _stringifyState({ count: signal(1) }, 'inputs')).toThrow('inputs.count is a function');
   });
 
   it('throws for a function or a symbol, naming where it is', () => {

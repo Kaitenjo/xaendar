@@ -46,7 +46,6 @@ describe('no-uncalled-signal', () => {
     ['text = (count satisfies Writable<number>) + text;', 'text = ((count satisfies Writable<number>)()) + text;'],
     ['text += count;', 'text += count();'],
     ['String(count);', 'String(count());'],
-    ['JSON.stringify(count);', 'JSON.stringify(count());'],
     ['`${maybe}`;', '`${maybe}`;'],
     ['`${text ? count : count}`;', '`${text ? count : count}`;']
   ])('reports %s, fixed when one call is enough', (code, fixed) => {

@@ -1,4 +1,5 @@
 import { SignalOptions } from '@xaendar/signals';
+import { toJson } from '../../utils/to-json/to-json.util';
 import { NODE } from '../node/node.symbol';
 import { Computed } from '../types/computed.type';
 
@@ -17,7 +18,8 @@ export const COMPUTED_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
     value(): unknown {
       return this();
     }
-  }
+  },
+  toJSON: { value: toJson }
 }))();
 
 /**

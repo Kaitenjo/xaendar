@@ -7,9 +7,10 @@ import { createRule } from '../../utils/create-rule/create-rule.utils';
 import { getConstituents, isSignal, isSignalType, unwrap } from '../../utils/signal-types/signal-types.utils';
 
 /**
- * The global functions reading the value they are given, for which a signal is a function.
+ * The global functions reading the value they are given, for which a signal is a function: not `JSON.stringify`, which writes
+ * the value of a signal (its `toJSON`).
  */
-const CONVERSIONS = /^(?:Boolean|JSON\.stringify|Number|String)$/;
+const CONVERSIONS = /^(?:Boolean|Number|String)$/;
 
 /**
  * Reports a signal used as its value without the call reading it, where TypeScript accepts a function: in a text, which

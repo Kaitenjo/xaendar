@@ -3961,6 +3961,10 @@
           "example1": "The same signal, read three ways",
           "p2": "Raise the level: the three texts and the three progress bars follow it. <code>fromHelper</code> holds the signal returned by a function of the application, <code>wrapped</code> a computed signal reading it: for the bindings, they are the same signal as the import."
         },
+        "json": {
+          "title": "Saving the state as JSON",
+          "p1": "<code>JSON.stringify</code> writes the value of every signal it finds, the inputs, the models and the resources included: <code>JSON.stringify(draft)</code> gives the text to store or to send. It reads them as a call does, so an effect storing it runs again when any of them changes. A signal holding <code>undefined</code>, as a resource with no value yet, is left out. <code>structuredClone()</code> and <code>postMessage()</code> refuse a signal instead, as any function: pass them the values."
+        },
         "edgeCases": {
           "title": "Edge cases",
           "callout1": {

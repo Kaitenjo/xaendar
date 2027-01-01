@@ -124,6 +124,10 @@ describe('readPath()', () => {
 });
 
 describe('toJson()', () => {
+  it('gives nothing for a value holding a signal, which its text would replace with a value', () => {
+    expect(toJson(() => ({ count: signal(1) }))).toBeUndefined();
+  });
+
   it('gives the JSON of what goes through it unchanged alone', () => {
     const cycle: Record<string, unknown> = {};
     cycle['self'] = cycle;
