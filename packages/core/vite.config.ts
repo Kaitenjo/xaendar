@@ -10,5 +10,5 @@ export default defineConfig(getViteConfig('@xaendar/core', import.meta.dirname, 
   }, 
   removeGlobalDeclarations: true,
   // Referenced by the declarations of the main entry, which every application imports
-  ambientDeclarations: 'src/ungap-custom-elements.d.ts'
+  ambientDeclarations: ['src/ungap-custom-elements.d.ts', 'src/fixture-providers.d.ts']
 }));

@@ -56,11 +56,11 @@ export type ViteConfigOptions = {
    */
   preserveModules?: boolean,
   /**
-   * A declaration file of the package (path relative to its directory) declaring the modules an application imports without
-   * declarations of theirs, such as the ones a plugin writes: it is published as it is, next to the declarations of the main
-   * entry, which reference it.
+   * The declaration files of the package (paths relative to its directory) that no import reaches: scripts declaring the
+   * modules an application imports without declarations of theirs, such as the ones a plugin writes, or an interface two
+   * packages merge. They are published as they are, next to the declarations of the main entry, which reference them.
    */
-  ambientDeclarations?: string,
+  ambientDeclarations?: readonly string[],
 }
 
 /**
@@ -173,9 +173,12 @@ export default function getViteConfig(name: string, dirName: string, options?: V
         }
 
         if (options?.ambientDeclarations) {
-          const file = basename(options.ambientDeclarations);
-          copyFileSync(resolve(dirName, options.ambientDeclarations), join(distDir, file));
-          writeFileSync(mainPath, `/// <reference path="./${file}" />\n${readFileSync(mainPath, 'utf-8').replace(/^\/\/\/ <reference path=.*\r?\n/gm, '')}`);
+          for (const path of options.ambientDeclarations) {
+            copyFileSync(resolve(dirName, path), join(distDir, basename(path)));
+          }
+
+          const references = options.ambientDeclarations.map(path => `/// <reference path="./${basename(path)}" />\n`).join('');
+          writeFileSync(mainPath, `${references}${readFileSync(mainPath, 'utf-8').replace(/^\/\/\/ <reference path=.*\r?\n/gm, '')}`);
         }
       }
     })

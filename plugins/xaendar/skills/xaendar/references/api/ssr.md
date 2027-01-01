@@ -64,7 +64,7 @@ The helpers of the specs of a project with `ssr`, where `xd test` compiles every
 ### renderFixture (function)
 
 ```ts
-renderFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean }): Promise<ServerFixture>
+renderFixture<Component extends CustomElement, const Values extends readonly unknown[] = []>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean, readonly providers?: InjectorProvidersOf<Values> }): Promise<ServerFixture>
 // ServerFixture: { readonly html: string, readonly page: RenderedPage, readonly warnings: readonly string[], markup(): string }
 ```
 
@@ -81,7 +81,7 @@ Removes the comments of the blocks (`<!---->`, `<!--xd-if:0-->`, `<!--/xd-for-->
 ### hydrateFixture (function)
 
 ```ts
-hydrateFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly mismatches?: 'throw' | 'report' }): Promise<HydrationFixture<Component>>
+hydrateFixture<Component extends CustomElement, const Values extends readonly unknown[] = []>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly mismatches?: 'throw' | 'report', readonly providers?: InjectorProvidersOf<Values> }): Promise<HydrationFixture<Component>>
 // HydrationFixture<Component> = ComponentFixture<Component> & { readonly serverHtml: string, readonly report: HydrationReport }
 ```
 

@@ -1,6 +1,6 @@
 import { DEFER_TESTING } from '../../../templates/defer/defer.snippets';
 import type { ApiPackage } from '../api.data';
-import { COUNTER_SPEC, DIRECTIVE_SPEC, FAKE_INTERNALS_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
+import { COUNTER_SPEC, DIRECTIVE_SPEC, FAKE_INTERNALS_SPEC, FIXTURE_PROVIDERS_SPEC, KEYBOARD_SPEC, PROVIDERS_SPEC } from './core-testing.snippets';
 
 /**
  * The symbols of `@xaendar/core/testing`.
@@ -11,7 +11,7 @@ export const CORE_TESTING_API: ApiPackage = {
     {
       name: 'createFixture',
       kind: 'function',
-      signature: 'function createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: FixtureOptions<Component, Directives>): ComponentFixture<Component>',
+      signature: 'function createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = [], const Values extends readonly unknown[] = []>(component: Constructor<Component>, options?: FixtureOptions<Component, Directives, Values>): ComponentFixture<Component>',
       members: [
         {
           name: 'component',
@@ -21,12 +21,12 @@ export const CORE_TESTING_API: ApiPackage = {
         {
           name: 'options',
           group: 'parameters',
-          signature: 'options?: FixtureOptions<Component, Directives>'
+          signature: 'options?: FixtureOptions<Component, Directives, Values>'
         }
       ],
       usage: [
         { key: 'inputsAndEvents', snippets: [COUNTER_SPEC] },
-        { key: 'providers', snippets: [PROVIDERS_SPEC] }
+        { key: 'providers', snippets: [FIXTURE_PROVIDERS_SPEC, PROVIDERS_SPEC] }
       ],
       guides: ['components/dynamic-creation', 'tools/testing']
     },
@@ -107,12 +107,17 @@ export const CORE_TESTING_API: ApiPackage = {
     {
       name: 'FixtureOptions',
       kind: 'type',
-      signature: 'type FixtureOptions<Component extends CustomElement, Directives extends readonly CustomDirective[] = []> = Pick<CreateComponentOptions<Component, Directives>, \'directives\' | \'scope\' | \'content\'> & {\n  target?: Element;\n  inputs?: FixtureInputs<Component>;\n  events?: ExposableBindings<BindableEvents<Component>, ExposedEventListener>;\n};',
+      signature: 'type FixtureOptions<Component extends CustomElement, Directives extends readonly CustomDirective[] = [], Values extends readonly unknown[] = []> = Pick<CreateComponentOptions<Component, Directives>, \'directives\' | \'scope\' | \'content\'> & {\n  target?: Element;\n  providers?: InjectorProvidersOf<Values>;\n  inputs?: FixtureInputs<Component>;\n  events?: ExposableBindings<BindableEvents<Component>, ExposedEventListener>;\n};',
       members: [
         {
           name: 'target',
           group: 'options',
           signature: 'target?: Element'
+        },
+        {
+          name: 'providers',
+          group: 'options',
+          signature: 'providers?: InjectorProvidersOf<Values>'
         },
         {
           name: 'inputs',

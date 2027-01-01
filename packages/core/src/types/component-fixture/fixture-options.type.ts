@@ -5,21 +5,35 @@ import type { CreateComponentOptions } from '../create-component/create-componen
 import type { ExposableBindings } from '../create-component/exposable-bindings.type';
 import type { ExposedEventListener } from '../create-component/exposed-event-listener.type';
 import type { FixtureInputs } from './fixture-inputs.type';
+import type { FixtureProvidersOption } from './fixture-providers-option.type';
 
 /**
  * The options of `createFixture`: where the component is mounted, the first values of its inputs, the listeners of its
- * events, and, as for `createComponent`, the directives applied to it, its scope and its content.
+ * events, the providers of `@xaendar/di` it replaces, and, as for `createComponent`, the directives applied to it, its scope and its content.
  *
  * @template Component - The component the fixture mounts.
  * @template Directives - The custom directives applied to the component, one per item of `directives`.
+ * @template Values - The types of the values of `providers`, in their order.
  */
-export type FixtureOptions<Component extends CustomElement, Directives extends readonly CustomDirective[] = []> = Pick<CreateComponentOptions<Component, Directives>, 'directives' | 'scope' | 'content'> & {
+export type FixtureOptions<Component extends CustomElement, Directives extends readonly CustomDirective[] = [], Values extends readonly unknown[] = []> = Pick<CreateComponentOptions<Component, Directives>, 'directives' | 'scope' | 'content'> & {
   /**
-   * The element the component is appended to, which stays in the document once the fixture is destroyed: an element
-   * the test gave providers to (`provide` of `@xaendar/di`) before mounting the component. Left out, the fixture
-   * appends a `<div>` to `document.body`, removed along with the component.
+   * The element the component is appended to, which stays in the document once the fixture is destroyed, such as the
+   * one of a component it is meant to be in. Left out, the fixture appends a `<div>` to `document.body`, removed along
+   * with the component. To replace services of `@xaendar/di`, give {@link providers}.
    */
   target?: Element,
+  /**
+   * The providers of `@xaendar/di` the test replaces, as `createInjector` takes them, without initializers: the
+   * component and everything below it, the components it renders and its content included, find them in place of any
+   * provider of the same token, the ones they declare themselves included, or where nobody gives it.
+   *
+   * Each value is created once for the fixture, the first time it is injected, as by a provider of the component: what
+   * it injects is looked up from the component. It is disposed of with the fixture, and nobody outside finds it: a
+   * service of the root (`provideRoot`, `@ProvideIn('root')`) or of a route still injects the real ones, unless the
+   * list gives it too, `providers: [OrderService, { token: ApiClient, class: FakeApi }]`. The interceptors of
+   * `provideHttp` are read at the root alone: give them there. In development only.
+   */
+  providers?: FixtureProvidersOption<Values>,
   /**
    * The first values of the inputs to bind, set before the component is mounted, so that its `onInit` reads them: only
    * these inputs can be changed later, by `setInputs` of the fixture. A required input is given here, else the

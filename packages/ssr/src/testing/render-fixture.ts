@@ -1,11 +1,12 @@
 import { values, type RenderedPage } from '@xaendar/common';
 import { _SSR_MARKERS, type CustomElement } from '@xaendar/core';
+import { _createFixtureProviders, type _FixtureProvidersOption } from '@xaendar/core/testing';
 import type { Constructor } from '@xaendar/types';
-import { renderPage } from '../render-to-string/render-to-string';
 import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
 import type { ServerFixture } from '../types/server-fixture.type';
 import { _eventContractOf } from '../utils/event-contract/event-contract.util';
+import { renderInPageLocale } from '../utils/page-rendering/page-rendering.util';
 import { collectWarnings } from './global-collectors';
 
 /**
@@ -81,23 +82,28 @@ export function stripMarkers(html: string): string {
  * ```
  *
  * @template Component - The component to render.
+ * @template Values - The types of the values of `providers`, in their order.
  * @param component - The class of the component, decorated with `@WebComponent`.
  * @param inputs - The inputs to set, by the name the templates bind them with: their alias, when they declare one.
- * @param options - The options of `renderPage` (URL, base, transfer state, nonce, signal), and `contract`: whether the
- *   HTML keeps the script of the event contract, `false` by default.
+ * @param options - The options of `renderPage` (URL, base, transfer state, nonce, signal), `contract`: whether the HTML
+ *   keeps the script of the event contract, `false` by default, and `providers`: the providers of `@xaendar/di` replaced
+ *   for the component and everything below it, as `createFixture` takes them, disposed of once the page is written.
  * @returns A promise resolving to the fixture: the HTML, the page and the warnings.
  * @throws As `renderPage`: when the component has no template compiled for the server, a required input is missing, or
- *   its code throws while it is rendered.
+ *   its code throws while it is rendered. When `providers` is given in a build for production, or while `@xaendar/di` is
+ *   not loaded.
  */
-export async function renderFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean }): Promise<ServerFixture> {
-  const { contract, ...renderOptions } = options ?? {};
+export async function renderFixture<Component extends CustomElement, const Values extends readonly unknown[] = []>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean, readonly providers?: _FixtureProvidersOption<Values> }): Promise<ServerFixture> {
+  const { contract, providers: replaced, ...renderOptions } = options ?? {};
+  const providers = _createFixtureProviders(replaced);
   const warnings = new Array<string>();
   const stop = collectWarnings(args => warnings.push(args.map(String).join(' ')));
   let page: RenderedPage;
   try {
-    page = await renderPage(component, inputs, renderOptions);
+    page = await renderInPageLocale(component, inputs, renderOptions, false, element => providers?.give(element));
   } finally {
     stop();
+    providers?.dispose();
   }
 
   const script = contract ? undefined : _eventContractOf(page.html);

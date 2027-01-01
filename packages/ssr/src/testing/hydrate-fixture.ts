@@ -1,13 +1,13 @@
 import { _removeNode, type CustomElement } from '@xaendar/core';
-import { _registerFixture, whenStable } from '@xaendar/core/testing';
+import { _createFixtureProviders, _registerFixture, whenStable, type _FixtureProvidersOption } from '@xaendar/core/testing';
 import { membersOf } from '@xaendar/internals/dom';
 import type { Constructor } from '@xaendar/types';
-import { renderPage } from '../render-to-string/render-to-string';
 import type { HydrationFixture } from '../types/hydration-fixture.type';
 import type { HydrationMismatch } from '../types/hydration-mismatch.type';
 import type { HydrationReport } from '../types/hydration-report.type';
 import type { RenderInputs } from '../types/render-inputs.type';
 import type { RenderOptions } from '../types/render-options.type';
+import { renderInPageLocale } from '../utils/page-rendering/page-rendering.util';
 import { prepareServerHtml } from './load-server-html';
 import { observeHydration } from './observe-hydration';
 
@@ -21,7 +21,8 @@ import { observeHydration } from './observe-hydration';
  * Both renders run in the spec file, in the DOM of the test (happy-dom, or a browser): the class of the component holds
  * the render of the browser and the one of the server, which `xd test` compiles in the spec files of a project rendering
  * on the server. The page is rendered in a document of its own (the providers of `@xaendar/di` its components inject
- * are not the ones the hydration finds, which come from the root of the document of the test, as in a browser).
+ * are not the ones the hydration finds, which come from the root of the document of the test, as in a browser):
+ * `providers` replaces them on both sides, each side creating its own values, as the server and a browser do.
  *
  * Only the hydration at load is observed: a component or a `@hydrate` waiting for a trigger is left as the server
  * rendered it, and the events recorded before the hydration are not replayed. A `@client`, or a `@defer` whose trigger
@@ -46,18 +47,34 @@ import { observeHydration } from './observe-hydration';
  * ```
  *
  * @template Component - The component.
+ * @template Values - The types of the values of `providers`, in their order.
  * @param component - The class of the component, decorated with `@WebComponent`.
  * @param inputs - The inputs to set, by the name the templates bind them with: their alias, when they declare one.
- * @param options - The options of `renderPage` (URL, base, transfer state, nonce, signal), and `mismatches`: whether a
- *   difference rejects (`'throw'`, the default) or is only reported (`'report'`).
+ * @param options - The options of `renderPage` (URL, base, transfer state, nonce, signal), `mismatches`: whether a
+ *   difference rejects (`'throw'`, the default) or is only reported (`'report'`), and `providers`: the providers of
+ *   `@xaendar/di` replaced for the component and everything below it, as `createFixture` takes them.
  * @returns A promise resolving to the fixture of the component hydrated, which `destroyFixtures` destroys too.
  * @throws As `renderPage`; with `mismatches: 'throw'`, when the hydration differs from the HTML of the server or an error
- *   is reported meanwhile, the component destroyed first.
+ *   is reported meanwhile, the component destroyed first. When `providers` is given in a build for production, or while
+ *   `@xaendar/di` is not loaded.
  */
-export async function hydrateFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly mismatches?: 'throw' | 'report' }): Promise<HydrationFixture<Component>> {
-  const { mismatches, ...renderOptions } = options ?? {};
-  const { html } = await renderPage(component, inputs, renderOptions);
-  return hydrateHtml<Component>(html, { mismatches });
+export async function hydrateFixture<Component extends CustomElement, const Values extends readonly unknown[] = []>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly mismatches?: 'throw' | 'report', readonly providers?: _FixtureProvidersOption<Values> }): Promise<HydrationFixture<Component>> {
+  const { mismatches, providers, ...renderOptions } = options ?? {};
+  const onServer = _createFixtureProviders(providers);
+  let html: string;
+  try {
+    ({ html } = await renderInPageLocale(component, inputs, renderOptions, false, element => onServer?.give(element)));
+  } finally {
+    onServer?.dispose();
+  }
+
+  const inBrowser = _createFixtureProviders(providers);
+  try {
+    return await hydrate<Component>(html, { mismatches }, inBrowser);
+  } catch (error) {
+    inBrowser?.dispose();
+    throw error;
+  }
 }
 
 /**
@@ -94,6 +111,20 @@ export async function hydrateFixture<Component extends CustomElement>(component:
  *   hydration differs from the HTML or an error is reported meanwhile, the component destroyed first.
  */
 export async function hydrateHtml<Component extends CustomElement = CustomElement>(html: string, options?: { readonly mismatches?: 'throw' | 'report', readonly target?: Element }): Promise<HydrationFixture<Component>> {
+  return hydrate<Component>(html, options, undefined);
+}
+
+/**
+ * Hydrates HTML rendered on the server (see {@link hydrateHtml}), the providers of a test given to its component.
+ *
+ * @template Component - The component of the root of the HTML.
+ * @param html - The HTML.
+ * @param options - The options of {@link hydrateHtml}.
+ * @param providers - The providers, disposed of as the fixture is destroyed; `undefined` for none.
+ * @returns A promise resolving to the fixture.
+ * @throws As {@link hydrateHtml}.
+ */
+async function hydrate<Component extends CustomElement>(html: string, options: { readonly mismatches?: 'throw' | 'report', readonly target?: Element } | undefined, providers: ReturnType<typeof _createFixtureProviders>): Promise<HydrationFixture<Component>> {
   const target = options?.target;
   const { root, nodes, html: serverHtml } = prepareServerHtml(html);
   // Not defined, it would stay as the server rendered it, with no difference to tell
@@ -102,6 +133,7 @@ export async function hydrateHtml<Component extends CustomElement = CustomElemen
     throw new Error(`<${name}> is not defined, so nothing would hydrate it: import the class of its component in the spec, as a value`);
   }
 
+  providers?.give(root);
   const container = target ?? document.body.appendChild(document.createElement('div'));
   const stop = observeHydration(root);
   // happy-dom throws to the code inserting an element the error of its constructor
@@ -133,6 +165,8 @@ export async function hydrateHtml<Component extends CustomElement = CustomElemen
       if (!target) {
         container.remove();
       }
+
+      providers?.dispose();
     }
   });
 

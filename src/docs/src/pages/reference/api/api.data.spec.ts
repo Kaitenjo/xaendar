@@ -73,7 +73,7 @@ const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<s
     EventName: [],
     EventOf: []
   },
-  '@xaendar/core/testing': { FixtureInputs: [] },
+  '@xaendar/core/testing': { FixtureInputs: [], FixtureOptions: [] },
   '@xaendar/di': { Token: [], InitializerProvider: [], ValueProvider: [], ClassProvider: [], FactoryProvider: [], ExistingProvider: [], ProvidersOf: [], InjectorProvidersOf: [] },
   '@xaendar/router': {
     RouteTarget: [],

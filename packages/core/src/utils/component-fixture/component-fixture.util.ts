@@ -2,6 +2,7 @@ import { keys } from '@xaendar/common';
 import type { Signal } from '@xaendar/reactivity';
 import { signal } from '@xaendar/reactivity';
 import type { Constructor, NoArgsFunction, NoArgsVoidFunction } from '@xaendar/types';
+import { BEFORE_MOUNT } from '../../costants';
 import { ComponentFixture } from '../../models/component-fixture/component-fixture';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import type { CustomElement } from '../../models/custom-element/custom-element';
@@ -9,6 +10,7 @@ import type { FixtureOptions } from '../../types/component-fixture/fixture-optio
 import type { ComponentRef } from '../../types/create-component/component-ref.type';
 import type { CreateComponentOptions } from '../../types/create-component/create-component-options.type';
 import { createComponent } from '../component-creation/component-creation.util';
+import { _createFixtureProviders } from '../fixture-providers/fixture-providers.util';
 
 /**
  * The fixtures not destroyed yet, which {@link destroyFixtures} destroys.
@@ -37,18 +39,27 @@ const fixtures = new Set<ComponentFixture<CustomElement>>();
  * await fixture.whenStable();
  * ```
  *
+ * Services of `@xaendar/di` are replaced with `providers`, for the component and everything below it:
+ *
+ * ```ts
+ * const fixture = createFixture(ShopComponent, { providers: [{ token: CartService, class: FakeCart }] });
+ * ```
+ *
  * @template Component - The component to mount.
  * @template Directives - The custom directives applied to the component, one per item of `directives`.
+ * @template Values - The types of the values of `providers`, in their order.
  * @param component - The class of the component, decorated with `@WebComponent`, with its type arguments when it is
  *   generic: `PickerComponent<Row, number>`.
- * @param options - The target, the first values of the inputs, the listeners of the events, the directives applied to
- *   the component, its scope and its content.
+ * @param options - The target, the first values of the inputs, the listeners of the events, the providers
+ *   replaced, the directives applied to the component, its scope and its content.
  * @returns The fixture of the component.
  * @throws What `createComponent` throws: when the class is not a component, a required input is not given, or a name
- *   is not an input of the component nor one its host directives expose.
+ *   is not an input of the component nor one its host directives expose. When `providers` is given in a build for
+ *   production, or while `@xaendar/di` is not loaded.
  */
-export function createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options: FixtureOptions<Component, Directives> = {}): ComponentFixture<Component> {
+export function createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = [], const Values extends readonly unknown[] = []>(component: Constructor<Component>, options: FixtureOptions<Component, Directives, Values> = {}): ComponentFixture<Component> {
   const { target: givenTarget, inputs: values, events, directives, scope, content } = options;
+  const providers = _createFixtureProviders(options.providers);
   const target = givenTarget ?? document.body.appendChild(document.createElement('div'));
   const inputs = new Map<string, Signal<unknown>>();
   // Each input is bound to its signal, whose getter is the getter of the binding
@@ -65,19 +76,20 @@ export function createFixture<Component extends CustomElement, const Directives 
 
   let ref: ComponentRef<Component>;
   try {
-    ref = createComponent(component, {
+    ref = createComponent(component, Object.assign({
       target,
       properties: [properties],
       events: events ? [events] : undefined,
       directives,
       scope,
       content
-    } as CreateComponentOptions<Component, Directives>);
+    } as CreateComponentOptions<Component, Directives>, { [BEFORE_MOUNT]: (element: Element) => providers?.give(element) }));
   } catch (error) {
     if (!givenTarget) {
       target.remove();
     }
 
+    providers?.dispose();
     throw error;
   }
 
@@ -94,6 +106,9 @@ export function createFixture<Component extends CustomElement, const Directives 
       if (!givenTarget) {
         target.remove();
       }
+
+      // Last: the component may use them as it is destroyed
+      providers?.dispose();
     }
   });
 

@@ -2,7 +2,7 @@ import { keys } from '@xaendar/common';
 import { looksUpThrough, lookUpFrom, membersOf } from '@xaendar/internals/dom';
 import { untracked } from '@xaendar/reactivity';
 import type { Constructor, Function, NoArgsFunction } from '@xaendar/types';
-import { CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, IS_SUSPENDED } from '../../costants';
+import { BEFORE_MOUNT, CREATION, HEADER, INTERNAL_ALIAS_TO_ATTRIBUTE, INTERNAL_EVENTS, IS_SUSPENDED } from '../../costants';
 import { CreatedComponent } from '../../models/created-component/created-component';
 import type { CustomDirective } from '../../models/custom-directive/custom-directive';
 import { CustomElement } from '../../models/custom-element/custom-element';
@@ -121,6 +121,10 @@ export function _createComponent<
       // Held before it is mounted: the code its first render runs may destroy it
       _renderDirectiveElement(options.target, context, null, { tagName: extended ?? selector, is: extended && selector, scope, attributes, events, conditionalBindings, directives, slot: HEADER }, node => {
         created.hold(element = node as Component);
+        if (DEV_MODE) {
+          (options as { readonly [BEFORE_MOUNT]?: (element: Element) => void })[BEFORE_MOUNT]?.(element);
+        }
+
         // Elsewhere in the page, as a toast in the body, it finds the services of its owner, from its connection on. The
         // place of a target out of the document is not known yet: it is left to the tree it will be in
         if (host && membersOf(options.target).isConnected && !looksUpThrough(options.target, host)) {

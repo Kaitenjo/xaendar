@@ -10,11 +10,11 @@ export const SSR_TESTING_API: ApiPackage = {
     {
       name: 'renderFixture',
       kind: 'function',
-      signature: 'function renderFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean }): Promise<ServerFixture>',
+      signature: 'function renderFixture<Component extends CustomElement, const Values extends readonly unknown[] = []>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly contract?: boolean, readonly providers?: InjectorProvidersOf<Values> }): Promise<ServerFixture>',
       members: [
         { name: 'component', group: 'parameters', signature: 'component: Constructor<Component>' },
         { name: 'inputs', group: 'parameters', signature: 'inputs?: RenderInputs<Component>' },
-        { name: 'options', group: 'parameters', signature: 'options?: RenderOptions & { readonly contract?: boolean }' }
+        { name: 'options', group: 'parameters', signature: 'options?: RenderOptions & { readonly contract?: boolean, readonly providers?: InjectorProvidersOf<Values> }' }
       ],
       usage: [
         { key: 'spec', snippets: [SERVER_SPEC] }
@@ -45,11 +45,11 @@ export const SSR_TESTING_API: ApiPackage = {
     {
       name: 'hydrateFixture',
       kind: 'function',
-      signature: 'function hydrateFixture<Component extends CustomElement>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly mismatches?: \'throw\' | \'report\' }): Promise<HydrationFixture<Component>>',
+      signature: 'function hydrateFixture<Component extends CustomElement, const Values extends readonly unknown[] = []>(component: Constructor<Component>, inputs?: RenderInputs<Component>, options?: RenderOptions & { readonly mismatches?: \'throw\' | \'report\', readonly providers?: InjectorProvidersOf<Values> }): Promise<HydrationFixture<Component>>',
       members: [
         { name: 'component', group: 'parameters', signature: 'component: Constructor<Component>' },
         { name: 'inputs', group: 'parameters', signature: 'inputs?: RenderInputs<Component>' },
-        { name: 'options', group: 'parameters', signature: 'options?: RenderOptions & { readonly mismatches?: \'throw\' | \'report\' }' }
+        { name: 'options', group: 'parameters', signature: 'options?: RenderOptions & { readonly mismatches?: \'throw\' | \'report\', readonly providers?: InjectorProvidersOf<Values> }' }
       ],
       usage: [
         { key: 'spec', snippets: [HYDRATION_SPEC] },

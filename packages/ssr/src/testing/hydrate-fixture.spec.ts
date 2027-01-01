@@ -14,7 +14,7 @@ const core = await import('@xaendar/core');
 const ssr = await import('@xaendar/ssr');
 const di = await import('@xaendar/di');
 const { signal } = await import('@xaendar/reactivity');
-const { destroyFixtures } = await import('@xaendar/core/testing');
+const { createFixture, destroyFixtures } = await import('@xaendar/core/testing');
 const { compile } = await import('@xaendar/compiler');
 const { compileServer } = await import('@xaendar/ssr-compiler');
 const { hydrateFixture, hydrateHtml, renderFixture } = await import('@xaendar/ssr/testing');
@@ -416,6 +416,108 @@ describe('hydrateFixture', () => {
 
     expect(fixture.report.errors).toContain('not built');
     await expect(hydrateFixture(Class)).rejects.toThrow('- error: not built');
+  });
+});
+
+describe('the providers of a fixture', () => {
+  /**
+   * The service of the components.
+   */
+  class Cart {
+    public readonly total: number = 3;
+  }
+
+  /**
+   * The one of the tests.
+   */
+  class FakeCart extends Cart {
+    public static created = 0;
+    public static disposed = 0;
+    public override readonly total = 7;
+    constructor() {
+      super();
+      FakeCart.created++;
+    }
+
+    public [Symbol.dispose](): void {
+      FakeCart.disposed++;
+    }
+  }
+
+  /**
+   * Defines a component declaring its service, which shows its total.
+   */
+  async function defineShop() {
+    /**
+     * A shop.
+     */
+    class Shop extends CustomElement {
+      public total = 0;
+
+      public onInit(): void {
+        this.total = di.inject(this, Cart).total;
+      }
+    }
+    di.Provide([Cart])(Shop);
+    const shop = await define(Shop, '<b>{ total }</b>');
+    // As @WebComponent writes it, for createFixture
+    Object.defineProperty(Shop, Symbol.for('Symbol.metadata'), { value: { selector: shop.tag } });
+    return shop;
+  }
+
+  afterEach(() => {
+    FakeCart.created = FakeCart.disposed = 0;
+  });
+
+  it('are seen by the component createFixture mounts from its onInit, and disposed of with it', async () => {
+    const { Class } = await defineShop();
+    const fixture = createFixture(Class, { providers: [{ token: Cart, class: FakeCart }] });
+    expect(fixture.query('b')!.textContent).toBe('7');
+    expect(createFixture(Class).query('b')!.textContent).toBe('3');
+    fixture.destroy();
+    expect([FakeCart.created, FakeCart.disposed]).toEqual([1, 1]);
+  });
+
+  it('are seen on both sides by hydrateFixture, each with its own value, and by renderFixture', async () => {
+    const { Class } = await defineShop();
+    const providers = [{ token: Cart, class: FakeCart }] as const;
+    const fixture = await hydrateFixture(Class, undefined, { providers });
+    expect(fixture.serverHtml).toContain('7');
+    expect(fixture.query('b')!.textContent).toBe('7');
+    expect([FakeCart.created, FakeCart.disposed]).toEqual([2, 1]);
+    fixture.destroy();
+    expect(FakeCart.disposed).toBe(2);
+
+    expect((await renderFixture(Class, undefined, { providers })).markup()).toContain('<b>7</b>');
+    expect(FakeCart.disposed).toBe(3);
+    expect((await renderFixture(Class)).markup()).toContain('<b>3</b>');
+  });
+
+  it('are taken away when the hydration cannot start', async () => {
+    const { Class } = await defineShop();
+    vi.spyOn(customElements, 'get').mockReturnValue(undefined);
+    await expect(hydrateFixture(Class, undefined, { providers: [{ token: Cart, class: FakeCart }] })).rejects.toThrow('is not defined, so nothing would hydrate it');
+    expect((globalThis as unknown as Record<symbol, Map<object, unknown>>)[Symbol.for('xaendar.fixtureProviders')].size).toBe(0);
+  });
+
+  it('are checked against their tokens, as the ones of createInjector', async () => {
+    const { Class } = await defineShop();
+    const API_URL = new di.DIToken<string>('API_URL');
+    // Never called: what the types refuse
+    const refused = () => {
+      // @ts-expect-error: a number is no URL
+      createFixture(Class, { providers: [{ token: API_URL, value: 1 }] });
+      // @ts-expect-error: a class without the members of the service
+      createFixture(Class, { providers: [{ token: Cart, class: Map }] });
+      // @ts-expect-error: an initializer
+      createFixture(Class, { providers: [di.provideInitializer(() => undefined)] });
+      // @ts-expect-error: a number is no URL
+      void hydrateFixture(Class, undefined, { providers: [{ token: API_URL, value: 1 }] });
+      // @ts-expect-error: a number is no URL
+      void renderFixture(Class, undefined, { providers: [{ token: API_URL, value: 1 }] });
+    };
+    expect(refused).toBeTypeOf('function');
+    createFixture(Class, { providers: [Cart, { token: API_URL, factory: () => '/api' }] });
   });
 });
 

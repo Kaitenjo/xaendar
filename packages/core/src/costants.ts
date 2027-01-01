@@ -152,6 +152,11 @@ export const LEAVE_HANDLER = Symbol('LeaveHandler');
  */
 export const LEAVE_OWNER = Symbol('LeaveOwner');
 /**
+ * Key, in the options of `createComponent`, of the function `createFixture` gives to receive the element before it is
+ * mounted: read in development alone.
+ */
+export const BEFORE_MOUNT = Symbol('BeforeMount');
+/**
  * Key of the observer of the rows a node holds (see `_observeRows`), told before they change: a single read tells whether
  * there is one.
  */

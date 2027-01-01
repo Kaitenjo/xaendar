@@ -179,3 +179,45 @@ it('gives the form the rating chosen, and empties it when the form is reset', as
   expect(fake.formValue).toBeNull();
 });`
 };
+
+/**
+ * The snippet `shop.xd.component.spec.ts`, replacing the services a component and the ones below it find, shown by the
+ * API reference of core/testing and by the page tools/testing.
+ */
+export const FIXTURE_PROVIDERS_SPEC: SourceFile = {
+  name: 'shop.xd.component.spec.ts',
+  lang: 'ts',
+  code: `import { createFixture, destroyFixtures } from '@xaendar/core/testing';
+import { afterEach, expect, it, vi } from 'vitest';
+import { ApiClient } from './api-client';
+import { CartService } from './cart.service';
+import { OrderService } from './order.service';
+import { ShopComponent } from './shop.xd.component';
+
+/**
+ * A cart already holding three items.
+ */
+class FakeCart extends CartService {
+  public override count(): number {
+    return 3;
+  }
+}
+
+afterEach(() => destroyFixtures());
+
+it('shows the items of the cart', () => {
+  // ShopComponent declares CartService, and so may the components it renders: they all find the fake
+  const fixture = createFixture(ShopComponent, { providers: [{ token: CartService, class: FakeCart }] });
+
+  expect(fixture.query('output')!.textContent).toBe('3');
+});
+
+it('sends the order', () => {
+  const api = { send: vi.fn() };
+  // OrderService, of the root, injects ApiClient: listed too, the fixture creates it with the fake
+  const fixture = createFixture(ShopComponent, { providers: [OrderService, { token: ApiClient, value: api }] });
+
+  fixture.query('button')!.click();
+  expect(api.send).toHaveBeenCalledOnce();
+});`
+};

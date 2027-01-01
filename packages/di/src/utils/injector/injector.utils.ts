@@ -1,4 +1,5 @@
 import { DIToken } from '../../models/di-token/di-token.model';
+import type { FixtureProviders } from '../../types/fixture-providers.type';
 import type { GivenInitializer } from '../../types/given-initializer.type';
 import type { GivenProvider } from '../../types/given-provider.type';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
@@ -776,6 +777,18 @@ function installHook(key: symbol, hook: unknown): void {
 }
 
 /**
+ * The providers the tests give to their fixtures (`providers` of `createFixture` of `@xaendar/core/testing`), by the
+ * element of the component, `undefined` in a build for production. The map is on `globalThis`, under a key shared
+ * through the registry of the symbols: core writes it without depending on this package, and every copy of this one
+ * reads it. It is created as the module is evaluated, in development alone, so that core tells a test whose application
+ * does not load the package, where the providers would do nothing.
+ *
+ * N.B. Deliberate: the map alone is created then, never a function of the injector, which a bundle importing a token alone
+ * would keep. Empty, it costs a lookup the read of its size.
+ */
+const FIXTURE_PROVIDERS: Map<InjectionNode, FixtureProviders> | undefined = DEV_MODE ? (globalThis as Record<symbol, Map<InjectionNode, FixtureProviders> | undefined>)[Symbol.for('xaendar.fixtureProviders')] ??= new Map() : undefined;
+
+/**
  * The key, on `globalThis`, of how many times {@link resetRoot} was called. `@xaendar/http`, which leaves the injector out
  * of the bundle of an application needing it for nothing else, reads there whether what it recalls of the root still
  * holds.
@@ -1269,6 +1282,13 @@ function notConnected(name: string, token: Token<unknown>): Error {
  */
 function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unknown {
   checkOwners();
+  if (DEV_MODE && FIXTURE_PROVIDERS!.size > 0) {
+    const replaced = findInFixture(node, token, flags);
+    if (replaced !== NOT_FOUND) {
+      return replaced;
+    }
+  }
+
   if (flags & MERGE) {
     return lookupMerged(node, token, flags);
   }
@@ -1308,6 +1328,89 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
   }
 
   return value === NOT_FOUND ? notFound(node, token, flags) : value;
+}
+
+/**
+ * Gives the value of a token among the providers a test gave to the fixture a node is in (see
+ * {@link FIXTURE_PROVIDERS}), the closest fixture giving the token when one is inside another: the component of the
+ * fixture and everything below it find it in place of any other provider of the token, nearer ones included.
+ *
+ * `skipSelf` from the component of the fixture starts above it, out of the fixture. `self` still tells whether the node
+ * itself gives the token: the value is found where the node, or an injector given to it, has a provider of the token,
+ * and at the component of the fixture. `merge` gives the value of the fixture alone, every level being replaced.
+ *
+ * @param node - The node the value is injected into.
+ * @param token - The token.
+ * @param flags - How the value is looked up (see {@link toFlags}).
+ * @returns The value, {@link NOT_FOUND} when no fixture gives the token to the node.
+ * @throws When its value depends on itself, and what creating it throws. A `TypeError` when the providers of the fixture
+ *   hold an initializer, which the types refuse.
+ */
+function findInFixture(node: InjectionNode, token: Token<unknown>, flags: number): unknown {
+  const start = flags & SKIP_SELF ? parentOf(node) : node;
+  for (let current = start; current !== null; current = parentOf(current)) {
+    const injector = fixtureInjectorOf(current);
+    if (injector && givesToken(injector, token)) {
+      if (flags & SELF && current !== start && !givesToken(start!, token)) {
+        return NOT_FOUND;
+      }
+
+      const value = findIn(injector, token);
+      // A merge gives an array of its own, as `lookupMerged` does
+      return flags & MERGE ? Array.isArray(value) ? Array.from(value) : [value] : value;
+    }
+  }
+
+  return NOT_FOUND;
+}
+
+/**
+ * Gives the injector holding the values of the providers a test gave to the fixture of a component, creating it at the
+ * first lookup: an injector out of the DOM whose parent is the component, never given to it (see {@link provideOn}),
+ * since {@link findInFixture} reads it before any other provider.
+ *
+ * @param node - The node.
+ * @returns The injector, `undefined` when the node is not the component of a fixture given providers.
+ * @throws A `TypeError` when the providers hold an initializer.
+ */
+function fixtureInjectorOf(node: InjectionNode): InjectionNode | undefined {
+  const fixture = FIXTURE_PROVIDERS!.get(node);
+  if (!fixture) {
+    return undefined;
+  }
+
+  let injector = fixture.injectors.get(inject);
+  if (!injector) {
+    injector = new (injectorClassOf(fixture.providers as readonly GivenProvider[]))(node);
+    fixture.injectors.set(inject, injector);
+  }
+
+  return injector as unknown as InjectionNode;
+}
+
+/**
+ * Tells whether a node has a provider of a token, or an injector out of the DOM given to it that the lookups read there
+ * (see {@link findLinked}), without creating its value.
+ *
+ * @param node - The node.
+ * @param token - The token.
+ * @returns Whether one of them gives the token.
+ */
+function givesToken(node: InjectionNode, token: Token<unknown>): boolean {
+  let current: InjectionNode | null = node;
+  const first = node[LINKED]?.injector;
+  const end = first ? endOfChain(node, first) : null;
+  while (current) {
+    const providers = providersOf(current);
+    if (providers && indexOfToken(providers, token) !== -1) {
+      return true;
+    }
+
+    const next: InjectionNode | null | undefined = current === node ? first : current.parentNode;
+    current = next instanceof OutOfDomInjector && next !== end ? next : null;
+  }
+
+  return false;
 }
 
 /**
@@ -2150,6 +2253,11 @@ function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, 
   const record = provider as ProviderFields;
   if (typeof provider !== 'function' && !createsValue(provider) && record.existing === undefined) {
     return remember(record.value);
+  }
+
+  // The providers a test gives to a fixture create their values as the ones of its component do
+  if (DEV_MODE && owner.parentNode && FIXTURE_PROVIDERS!.get(owner.parentNode)?.injectors.get(inject) === owner as unknown) {
+    owner = owner.parentNode;
   }
 
   const previous = creator;

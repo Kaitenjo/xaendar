@@ -2353,6 +2353,22 @@ describe('a build for production', () => {
     expect(() => inject(child(pending), TOKEN)).toThrow(new Error('No provider of DIToken(TOKEN) for <div>'));
   });
 
+  it('reads no providers of a fixture, whose map it does not create', async () => {
+    const holder = globalThis as Record<symbol, unknown>;
+    const KEY = Symbol.for('xaendar.fixtureProviders');
+    const fixtures = holder[KEY];
+    delete holder[KEY];
+    devMode.value = false;
+    vi.resetModules();
+    const production = await import('./injector.utils');
+    expect(holder[KEY]).toBeUndefined();
+
+    const element = child(document.body);
+    holder[KEY] = new Map([[element, { providers: [{ token: API_URL, value: '/fake' }], injectors: new Map() }]]);
+    expect(production.injectInto(element, API_URL, OPTIONAL)).toBeUndefined();
+    holder[KEY] = fixtures;
+  });
+
   it('does not name the values that led to a token nobody gives', () => {
     devMode.value = false;
     const element = connect([{ token: API_URL, existing: new DIToken<string>('MISSING') }]);

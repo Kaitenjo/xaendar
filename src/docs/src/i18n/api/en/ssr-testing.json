@@ -5,7 +5,7 @@
     "members": {
       "component": "<p>The class of the component, imported as a value.</p>",
       "inputs": "<p>Its inputs, named as the templates bind them (the alias of an input declaring one), as <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> takes them.</p>",
-      "options": "<p>The <a href=\"/en/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> of <code>renderPage</code>, the URL and the transfer state included, plus <code>contract</code>, which keeps the event contract in the HTML.</p>"
+      "options": "<p>The <a href=\"/en/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> of <code>renderPage</code>, the URL and the transfer state included, plus <code>contract</code>, which keeps the event contract in the HTML, and <code>providers</code>, the services of <code>@xaendar/di</code> replaced for the component and everything below it, as in <a href=\"/en/reference/api/core/testing/FixtureOptions\"><code>FixtureOptions</code></a>.</p>"
     },
     "usage": {
       "spec": {
@@ -37,7 +37,7 @@
     "members": {
       "component": "<p>The class of the component, imported as a value.</p>",
       "inputs": "<p>Its inputs, named as the templates bind them (the alias of an input declaring one), as <a href=\"/en/reference/api/ssr/renderPage\"><code>renderPage</code></a> takes them: the browser reads them from the HTML.</p>",
-      "options": "<p>The <a href=\"/en/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> of the server render, the transfer state included, plus <code>mismatches</code>: <code>'throw'</code> (the default) destroys the component and rejects with an error listing every difference, <code>'report'</code> resolves and leaves them in <code>fixture.report</code>.</p>"
+      "options": "<p>The <a href=\"/en/reference/api/ssr/RenderOptions\"><code>RenderOptions</code></a> of the server render, the transfer state included, plus <code>mismatches</code>: <code>'throw'</code> (the default) destroys the component and rejects with an error listing every difference, <code>'report'</code> resolves and leaves them in <code>fixture.report</code>; and <code>providers</code>, the services of <code>@xaendar/di</code> replaced on both sides, as in <a href=\"/en/reference/api/core/testing/FixtureOptions\"><code>FixtureOptions</code></a>: the server and the browser each create their own values.</p>"
     },
     "usage": {
       "spec": {

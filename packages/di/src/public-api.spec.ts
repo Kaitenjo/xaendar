@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
  * The checks of the declarations and the explanations of the errors a build for development holds, which one for
  * production leaves out.
  */
-const DEV_CODE = ['checkMultiple', 'checkStarting', 'which an injector out of the DOM never starts', 'checkHeldCallbacks', 'findUndefinedAncestor', 'getName', 'is called while no provider creates a value', 'before being connected', 'is not defined yet', 'holds initializers or waits for them', 'give multi: true to all of them'];
+const DEV_CODE = ['xaendar.fixtureProviders', 'findInFixture', 'checkMultiple', 'checkStarting', 'which an injector out of the DOM never starts', 'checkHeldCallbacks', 'findUndefinedAncestor', 'getName', 'is called while no provider creates a value', 'before being connected', 'is not defined yet', 'holds initializers or waits for them', 'give multi: true to all of them'];
 
 /**
  * What a build for production still checks and tells: what protects the state of the injector.
@@ -68,6 +68,11 @@ describe('the bundle of @xaendar/di', () => {
     const code = await bundle(['DIToken'], { server: true });
     expect(found(code, ['disposeProviders', 'injectInto', 'WeakMap', 'globalThis', 'Symbol.for'])).toEqual([]);
     expect(code).toContain('DIToken=class');
+  });
+
+  it('holds the map of the providers of the tests alone with a token, in development', async () => {
+    const code = await bundle(['DIToken'], { dev: true, server: true });
+    expect(found(code, ['disposeProviders', 'injectInto', 'findInFixture', 'xaendar.fixtureProviders'])).toEqual(['xaendar.fixtureProviders']);
   });
 
   it('leaves the checks of the declarations and the explanations of the errors out of a build for production', async () => {

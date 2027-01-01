@@ -120,6 +120,11 @@ export type ServerRuntime = _ComponentRuntime & {
    */
   ended: boolean;
   /**
+   * Receives the element of the root component once it is created, before its injector starts: what a fixture of the
+   * tests gives its providers through, `undefined` for any other page.
+   */
+  created?: (element: object) => void;
+  /**
    * The parts of the page, for one `renderToStream` renders: `undefined` for any other, which waits for every resource.
    */
   stream?: ServerStream;

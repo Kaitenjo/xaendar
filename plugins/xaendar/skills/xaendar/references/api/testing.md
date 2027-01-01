@@ -7,7 +7,7 @@ Importing it makes the `@defer` blocks rendered from then on findable by the spe
 ### createFixture (function)
 
 ```ts
-createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = []>(component: Constructor<Component>, options?: FixtureOptions<Component, Directives>): ComponentFixture<Component>
+createFixture<Component extends CustomElement, const Directives extends readonly CustomDirective[] = [], const Values extends readonly unknown[] = []>(component: Constructor<Component>, options?: FixtureOptions<Component, Directives, Values>): ComponentFixture<Component>
 ```
 
 Mounts the component as a parent template would, through `createComponent`: `inputs` (values, not getters) are bound to signals and set before the mount, so `onInit` reads them; `events` listeners (a `vi.fn()`) receive what it dispatches. Appended to `target`, else to a `<div>` of its own in `document.body`, removed with it. The first render is synchronous; after a change `await fixture.whenStable()`. A required input left out throws, as in `createComponent`.
@@ -15,12 +15,15 @@ Mounts the component as a parent template would, through `createComponent`: `inp
 ### FixtureOptions (type)
 
 ```ts
-FixtureOptions<Component, Directives> = Pick<CreateComponentOptions<Component, Directives>, 'directives' | 'scope' | 'content'> & {
-  target?: Element;                  // stays once destroyed (fakes of services: provideRoot of @xaendar/di, resetRoot after each test)
+FixtureOptions<Component, Directives, Values> = Pick<CreateComponentOptions<Component, Directives>, 'directives' | 'scope' | 'content'> & {
+  target?: Element;                  // stays once destroyed
   inputs?: FixtureInputs<Component>; // by binding name (alias); only these can change later through setInputs
   events?: ExposableBindings<BindableEvents<Component>, ExposedEventListener>; // outputs, model change events, native events
+  providers?: InjectorProvidersOf<Values>; // services of @xaendar/di replaced, as createInjector takes them
 }
 ```
+
+`providers` (`{ providers: [{ token: CartService, class: FakeCart }] }`): the component and everything below it (shadow roots, content, nested components, injectors given with `provideOn`) find them in place of any provider of the same token, the ones a component declares with `@Provide` included, or where nobody gives it. One value per fixture, created at the first injection as by a provider of the component (its `inject()` reads the list, then from the component up), disposed of with the fixture, never seen outside. A service of the root, or of the `providers` of a route, still injects the real ones: list it too, `[OrderService, { token: ApiClient, class: FakeApi }]`. `provideHttp(…)` does nothing in the list (`httpResource` and `HttpClient` read it at the root): give it with `provideRoot`. `skipSelf` from the component finds the real provider above; `self` finds the fake on the component and where a node below gives the token itself; `merge` gives the fake alone; the elements of a multiple token replace all the real ones. No initializer in the list (type error); the component's own run and get the fakes. Throws in a build for production, and when nothing imports `@xaendar/di`. `renderFixture` and `hydrateFixture` of `@xaendar/ssr/testing` take it too.
 
 ### FixtureInputs (type)
 

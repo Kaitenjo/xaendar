@@ -29,10 +29,12 @@ import { _getExtendedTagName, _isClientComponent, _writeComponentElement } from 
  * @param inputs - The inputs to set.
  * @param options - The options of the page.
  * @param streamed - Whether the resources declaring `stream` are not waited for, their `@await` following the page.
+ * @param created - Receives the element of the component once it is created, before its injector starts: what a fixture
+ *   of the tests gives its providers through.
  * @returns A promise resolving to the page.
  * @throws As `renderPage`.
  */
-export async function renderInPageLocale<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, options: RenderOptions | undefined, streamed: boolean): Promise<RenderedPage> {
+export async function renderInPageLocale<Component extends CustomElement>(component: Constructor<Component>, inputs: RenderInputs<Component> | undefined, options: RenderOptions | undefined, streamed: boolean, created?: (element: object) => void): Promise<RenderedPage> {
   const locale = options?.locale === undefined ? undefined : toPageLocale(options.locale);
   const state = options?.state;
   const nonce = options?.nonce;
@@ -51,6 +53,7 @@ export async function renderInPageLocale<Component extends CustomElement>(compon
   const page: ServerPage = { url: options?.url, base: options?.base ?? built?.base ?? '/', signal, request: options?.request, state: {}, lang: locale ?? built?.locale, dir: locale === undefined ? built?.dir : getTextDirection(locale) };
   const runtime = _createServerRuntime(state, nonce, page);
   runtime.context.locale = locale;
+  runtime.created = created;
   if (streamed) {
     runtime.stream = { resources: new Map(), announced: [], parts: new Map(), count: 0 };
   }
@@ -165,6 +168,7 @@ async function writePage<Component extends CustomElement>(component: Constructor
       const transferred = joinState(state, page.state);
       const serializedState = transferred && isNonEmpty(transferred) ? _stringifyState(transferred, 'state') : undefined;
       _writeComponentElement<Component>(out, tagName, is, component, definition, clientOnly, serializedInputs, element => {
+        runtime.created?.(element);
         if (properties) {
           const _entries = entries(properties);
           for (let i = 0; i < _entries.length; i++) {

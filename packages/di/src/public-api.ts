@@ -1,3 +1,6 @@
+// The type of the option `providers` of the fixtures of `@xaendar/core/testing`: a script declares it, which no import reaches
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference
+/// <reference path="./fixture-providers.d.ts" />
 export * from './decorators/inject/inject.decorator';
 export * from './decorators/provide-in/provide-in.decorator';
 export * from './decorators/provide/provide.decorator';

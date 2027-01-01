@@ -211,6 +211,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** No provider gives the token from the node named. In parentheses, in development only, the values being created that led to it: here `OrderService` injects `ApiClient`, which injects `API_URL`. The node is the one providing the last of them, where the lookup of the token started: a service of the root does not see the providers of the elements.
 - **Fix:** Give the token on that node or above it (`provideRoot` for a service of the root), or declare the service on the element whose providers it needs.
 
+### `The option "providers" of a fixture replaces the providers of @xaendar/di, which is not loaded: …`, `The option "providers" of a fixture works in development only: …`
+
+- **Cause:** `createFixture`, `renderFixture` or `hydrateFixture` is given `providers` in a spec where neither the component nor the spec imports `@xaendar/di`, or with the packages in production mode: nothing would read them.
+- **Fix:** Import the token or the service from the module the component injects it with; run the specs without `NODE_ENV=production`.
+
 ### `No provider of Router for <xd-router-outlet>. Two copies of @xaendar/di run on this page, and neither sees the providers of the other: …`
 
 - **Cause:** In development, the values are given with one copy of `@xaendar/di` and injected with another: two versions installed, one of them inside the folder of another package, or a library with the package bundled in it. The same sentence ends `inject(Router) is called while no provider creates a value` and `provideRoot() is given an initializer nothing starts`. A build for production has the same problem and leaves the sentence out.
