@@ -1,6 +1,9 @@
-import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, installFakeElementInternals, whenStable } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TaskBoardComponent } from './task-board.xd.component';
+
+// happy-dom has no ElementInternals, where <ex-button> keeps its role
+installFakeElementInternals();
 
 /**
  * Mounts the example in the document.

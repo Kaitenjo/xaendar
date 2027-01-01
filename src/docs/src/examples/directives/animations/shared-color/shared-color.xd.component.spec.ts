@@ -1,6 +1,9 @@
-import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, installFakeElementInternals, whenStable } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SharedColorComponent } from './shared-color.xd.component';
+
+// happy-dom has no ElementInternals, where <ex-button> keeps its role
+installFakeElementInternals();
 
 /**
  * The names the document reads from the elements of the component, for its view transitions.

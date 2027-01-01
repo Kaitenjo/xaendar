@@ -140,6 +140,7 @@ describe('findComponentLogic', () => {
     ['a field reading a global guarded by typeof', 'public lang = typeof navigator === \'undefined\' ? \'en\' : navigator.language;', 'reads the global navigator'],
     ['a signal of a module', 'public a = count;', 'runs code to initialize a'],
     ['this.effect', 'public start(): void { this.effect(() => undefined); }', 'calls effect'],
+    ['this.attachInternals', 'public get name(): string { this.attachInternals().role = \'note\'; return \'a\'; }', 'calls attachInternals'],
     ['createComponent', 'public start(): void { createComponent(); }', 'calls createComponent'],
     ['effect', 'public start(): void { effect(() => undefined); }', 'calls effect'],
     ['watch', 'public start(): void { watch(this.label, () => undefined); }', 'calls watch'],

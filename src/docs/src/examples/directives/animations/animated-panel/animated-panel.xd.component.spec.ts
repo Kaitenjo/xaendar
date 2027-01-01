@@ -1,6 +1,9 @@
-import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, installFakeElementInternals, whenStable } from '@xaendar/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnimatedPanelComponent } from './animated-panel.xd.component';
+
+// happy-dom has no ElementInternals, where <ex-button> keeps its role
+installFakeElementInternals();
 
 /**
  * The animations started, in order, with the function finishing each one: happy-dom has no Web Animations.

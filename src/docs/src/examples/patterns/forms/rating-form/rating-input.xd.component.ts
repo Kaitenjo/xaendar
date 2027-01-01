@@ -42,7 +42,7 @@ export class RatingInputComponent extends CustomElement {
    * Gives the form the rating and its own constraint, following their signals.
    */
   public onInit(): void {
-    // The `<label>` of a component without a role names a generic element. A server has no `ElementInternals`
+    // The `<label>` of a component without a role names a generic element. happy-dom has no `ElementInternals`
     const { internals } = this.control;
     if (internals) {
       internals.role = 'group';

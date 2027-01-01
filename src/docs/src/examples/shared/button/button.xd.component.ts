@@ -17,19 +17,16 @@ export class ButtonComponent extends CustomElement {
    */
   public static readonly observedAttributes = ['disabled'];
   /**
-   * Exposes the host to assistive technologies as a button. The elements of the server have no `attachInternals`: the
-   * browser gives them to the button when it creates its element.
+   * Exposes the host to assistive technologies as a button.
    */
-  private readonly _internals: ElementInternals | undefined = this.attachInternals?.();
+  private readonly _internals: ElementInternals = this.attachInternals();
 
   /**
    * Gives the host the role of a button and listens to the clicks and to the keys that activate it.
    */
   public constructor() {
     super();
-    if (this._internals) {
-      this._internals.role = 'button';
-    }
+    this._internals.role = 'button';
   }
 
   /**
@@ -52,9 +49,7 @@ export class ButtonComponent extends CustomElement {
   private _updateDisabled(): void {
     const disabled = this.hasAttribute('disabled');
     this.tabIndex = disabled ? -1 : 0;
-    if (this._internals) {
-      this._internals.ariaDisabled = String(disabled);
-    }
+    this._internals.ariaDisabled = String(disabled);
   }
 
   /**

@@ -19,9 +19,10 @@ const LIFECYCLE_HOOKS: ReadonlySet<string> = new Set(['onInit', 'afterRender', '
 const SERVER_DECORATORS: ReadonlySet<string> = new Set(['Property', 'HostAttribute']);
 
 /**
- * The members of a component creating what lives in the browser.
+ * The members of a component creating what lives in the browser: the role and the states of the internals are not in the
+ * HTML of the server.
  */
-const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['effect']);
+const BROWSER_MEMBERS: ReadonlySet<string> = new Set(['attachInternals', 'effect']);
 
 /**
  * The functions of `@xaendar/core` and of `@xaendar/reactivity` creating what lives in the browser: a resource loads there

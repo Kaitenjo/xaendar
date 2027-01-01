@@ -1,5 +1,5 @@
 import type { CustomElement } from '@xaendar/core';
-import { destroyFixtures } from '@xaendar/core/testing';
+import { destroyFixtures, installFakeElementInternals } from '@xaendar/core/testing';
 import { hydrateFixture } from '@xaendar/ssr/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { QueryTimingComponent } from './components/queries/query-timing/query-timing.xd.component';
@@ -9,6 +9,9 @@ import { AdminPanelComponent } from './directives/structural/allowed-user/admin-
 import { TemperatureComponent } from './essentials/signals/temperature/temperature.xd.component';
 import { EffectBatchingComponent } from './signals/effects/batching/batching.xd.component';
 import { UntrackedReadComponent } from './signals/untracked/untracked-read/untracked-read.xd.component';
+
+// happy-dom has no ElementInternals, where <ex-button> keeps its role
+installFakeElementInternals();
 
 describe('the examples whose template shows what their effects write', () => {
   afterEach(() => destroyFixtures());

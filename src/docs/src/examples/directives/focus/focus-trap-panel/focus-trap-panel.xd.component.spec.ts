@@ -1,7 +1,10 @@
-import { activeElement, createFixture, destroyFixtures, focus, press, typeText } from '@xaendar/core/testing';
+import { activeElement, createFixture, destroyFixtures, focus, installFakeElementInternals, press, typeText } from '@xaendar/core/testing';
 import { focusTrapHarness } from '@xaendar/directives/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FocusTrapPanelComponent } from './focus-trap-panel.xd.component';
+
+// happy-dom has no ElementInternals, where <ex-button> keeps its role
+installFakeElementInternals();
 
 describe('FocusTrapPanelComponent', () => {
   afterEach(() => destroyFixtures());

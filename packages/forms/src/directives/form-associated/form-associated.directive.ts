@@ -21,7 +21,7 @@ import { findFocusable, findFormErrors, holdsElement, joinFormErrors, NO_FORM_ER
  * a native field has its `required` or `minlength`, and reads `disabled`. The field is not named `form`, which is the
  * property where a native field has its `<form>`. The states and the validators of the code using the component
  * (touched, dirty, the errors of a form) are `FormFieldDirective`'s, which that code applies, on the component as on a
- * native field. On the server there are no `ElementInternals` nor effects: it does nothing there.
+ * native field. On the server there are no effects nor events: it gives the form nothing there.
  *
  * @example
  * ```ts
@@ -143,7 +143,8 @@ export class FormAssociatedDirective extends CustomDirective<HTMLElement> {
   /**
    * The `ElementInternals` of the element, attached once by the directive: the object of the browser itself, for what
    * the directive does not cover (`form`, `labels`, `states`, `role` and the ARIA properties). The component does not call
-   * `attachInternals()`, which throws a second time. `null` on the server, whose DOM has none.
+   * `attachInternals()`, which throws a second time. On the server it writes nothing in the HTML: the role, the
+   * states and the rest come when the component hydrates. `null` in a DOM without `ElementInternals`, as happy-dom.
    *
    * @returns The `ElementInternals` of the element, or `null`.
    */

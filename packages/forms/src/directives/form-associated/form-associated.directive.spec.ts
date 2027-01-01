@@ -34,7 +34,7 @@ class Field extends CustomElement {
 
 /**
  * Defines a component declaring the bridge among its host directives, whose `onInit` runs the given code, with an
- * `ElementInternals` recording the calls, which happy-dom lacks (none when `internals` is `null`, as on the server).
+ * `ElementInternals` recording the calls, which happy-dom lacks (none when `internals` is `null`).
  */
 function createField(onInit: (field: Field) => void, internals: ElementInternals | null = fakeInternals()): { element: Field, internals: ElementInternals } {
   if (internals) {

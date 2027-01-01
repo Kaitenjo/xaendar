@@ -1,6 +1,9 @@
-import { createFixture, destroyFixtures, press } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, installFakeElementInternals, press } from '@xaendar/core/testing';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ShoppingListComponent } from '../../essentials/templates/shopping-list/shopping-list.xd.component';
+
+// happy-dom has no ElementInternals, where <ex-button> keeps its role
+installFakeElementInternals();
 
 /**
  * Mounts the shopping list, whose form holds a single field and an `<ex-button @@exSubmit>`, and counts the

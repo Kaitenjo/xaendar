@@ -47,6 +47,29 @@ describe('ServerHTMLElement', () => {
     expect(() => open.attachShadow({ mode: 'open' })).toThrow(expect.objectContaining({ name: 'NotSupportedError' }));
   });
 
+  it('attaches its internals once, which give its shadow root, a closed one included', () => {
+    const element = new PlainElement();
+    const internals = element.attachInternals();
+    expect(internals.shadowRoot).toBeNull();
+
+    const root = element.attachShadow({ mode: 'closed' });
+    expect(internals.shadowRoot).toBe(root);
+    expect(() => element.attachShadow({ mode: 'closed' })).toThrow(expect.objectContaining({ name: 'NotSupportedError' }));
+    expect(() => element.attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError', message: expect.stringContaining('already attached') }));
+  });
+
+  it('gives no internals to a customized built-in element, nor to a class refusing them, as in a browser', () => {
+    class LinkElement extends ServerHTMLElement { }
+    registry.define('link-element', LinkElement as unknown as CustomElementConstructor, { extends: 'a' });
+    class ClosedElement extends ServerHTMLElement {
+      public static disabledFeatures = ['internals'];
+    }
+    registry.define('closed-element', ClosedElement as unknown as CustomElementConstructor);
+
+    expect(() => new LinkElement().attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError', message: expect.stringContaining('customized built-in') }));
+    expect(() => new ClosedElement().attachInternals()).toThrow(expect.objectContaining({ name: 'NotSupportedError', message: expect.stringContaining('disabledFeatures') }));
+  });
+
   it('keeps the options of its shadow root', () => {
     const root = new CardElement().attachShadow({ mode: 'open', delegatesFocus: true, slotAssignment: 'manual', serializable: true, clonable: true });
 

@@ -1,6 +1,7 @@
 import type { Function } from '@xaendar/types';
 import { extendedTagOf } from '../server-custom-element-registry/server-custom-element-registry';
 import { ServerElement } from '../server-element/server-element';
+import { ServerElementInternals } from '../server-element-internals/server-element-internals';
 import type { ServerShadowRoot } from '../types/server-shadow-root.type';
 
 /**
@@ -23,9 +24,14 @@ export class ServerHTMLElement extends ServerElement {
    */
   public customElementRegistry?: CustomElementRegistry;
   /**
-   * Whether the element attached a shadow root.
+   * The shadow root the element attached, a closed one included, which {@link shadowRoot} does not give. Named apart, as
+   * the field below, from the fields the components declare.
    */
-  private _attached = false;
+  private _xdAttachedRoot: ServerShadowRoot | null = null;
+  /**
+   * Whether the element attached its internals.
+   */
+  private _xdHasInternals = false;
 
   /**
    * Creates the element of a custom element, with the tag name the registry defines its class with: the global one, or
@@ -57,11 +63,10 @@ export class ServerHTMLElement extends ServerElement {
    * @throws A `NotSupportedError` when the element already attached one.
    */
   public attachShadow(init: ShadowRootInit): ServerShadowRoot {
-    if (this._attached) {
+    if (this._xdAttachedRoot) {
       throw new DOMException(`<${this.localName}> already has a shadow root`, 'NotSupportedError');
     }
 
-    this._attached = true;
     const root: ServerShadowRoot = {
       nodeType: 11,
       parentNode: null,
@@ -73,12 +78,39 @@ export class ServerHTMLElement extends ServerElement {
       clonable: !!init.clonable,
       adoptedStyleSheets: []
     };
-    
+
+    this._xdAttachedRoot = root;
     if (init.mode === 'open') {
       this.shadowRoot = root;
     }
 
     return root;
+  }
+
+  /**
+   * Attaches its internals to the element, as in a browser: what the element writes in them is in no HTML (see
+   * {@link ServerElementInternals}).
+   *
+   * @returns The internals.
+   * @throws A `NotSupportedError` for a customized built-in element, a class whose `disabledFeatures` refuse the internals
+   *   and an element that already attached them.
+   */
+  public attachInternals(): ElementInternals {
+    const constructor = this.constructor as unknown as CustomElementConstructor & { disabledFeatures?: readonly string[] };
+    if (extendedTagOf(constructor) !== undefined) {
+      throw new DOMException(`attachInternals(): <${this.localName}> is a customized built-in element, which has no internals`, 'NotSupportedError');
+    }
+
+    if (constructor.disabledFeatures?.includes('internals')) {
+      throw new DOMException(`attachInternals(): the disabledFeatures of <${this.localName}> refuse the internals`, 'NotSupportedError');
+    }
+
+    if (this._xdHasInternals) {
+      throw new DOMException(`attachInternals(): <${this.localName}> already attached its internals`, 'NotSupportedError');
+    }
+
+    this._xdHasInternals = true;
+    return new ServerElementInternals(this, () => this._xdAttachedRoot) as unknown as ElementInternals;
   }
 
   /**

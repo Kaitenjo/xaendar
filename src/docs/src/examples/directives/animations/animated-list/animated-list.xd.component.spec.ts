@@ -1,6 +1,9 @@
-import { createFixture, destroyFixtures, whenStable } from '@xaendar/core/testing';
+import { createFixture, destroyFixtures, installFakeElementInternals, whenStable } from '@xaendar/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnimatedListComponent } from './animated-list.xd.component';
+
+// happy-dom has no ElementInternals, where <ex-button> keeps its role
+installFakeElementInternals();
 
 /*
   happy-dom has no moveBefore, which the @for uses to move its rows: it moves the node as insertBefore does, without

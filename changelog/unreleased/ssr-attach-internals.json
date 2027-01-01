@@ -1,0 +1,10 @@
+{
+  "type": "fix",
+  "packages": [
+    "ssr",
+    "compiler",
+    "forms"
+  ],
+  "en": "A component calling `this.attachInternals()`, to give itself a default role, ARIA properties or custom states (`:state()`), no longer makes the page fail on the server. What it writes there is not in the HTML: it comes when the component hydrates. `internals` of `FormAssociatedDirective` is no longer `null` there, and `ssr.staticComponents` keeps such a component in the browser build.",
+  "it": "Un componente che chiama `this.attachInternals()`, per darsi un ruolo predefinito, proprietà ARIA o stati custom (`:state()`), non fa più fallire la pagina sul server. Ciò che vi scrive non è nell'HTML: arriva quando il componente si idrata. `internals` di `FormAssociatedDirective` lì non è più `null`, e `ssr.staticComponents` tiene un componente che la chiama nella build del browser."
+}
