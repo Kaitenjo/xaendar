@@ -60,6 +60,7 @@ describe('chooseRequestLocale()', () => {
     const runtime = { ...RUNTIME, bases: undefined };
 
     expect(chooseRequestLocale(runtime, '/', { cookie: 'a=1; locale=it', 'accept-language': 'en' })).toEqual({ locale: 'it' });
+    expect(chooseRequestLocale(runtime, '/', { cookie: 'locale=%69t', 'accept-language': 'en' })).toEqual({ locale: 'it' });
     expect(chooseRequestLocale(runtime, '/', { cookie: 'locale=fr', 'accept-language': 'it' })).toEqual({ locale: 'it' });
     expect(chooseRequestLocale(runtime, '/', { cookie: 'locale=', 'accept-language': 'it' })).toEqual({ locale: 'it' });
     expect(chooseRequestLocale(runtime, '/', {})).toEqual({ locale: 'en' });

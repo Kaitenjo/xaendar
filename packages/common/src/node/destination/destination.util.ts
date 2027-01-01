@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import type { IncomingHttpHeaders } from 'node:http';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readCookie } from '../../utils/cookie/cookie.util';
 import { _readFailedPageCookies } from '../../utils/failed-page/failed-page.util';
 import { matchLocale, negotiateLocale } from '../../utils/locale/locale.util';
 import { type RenderedPage, toPageRequest } from '../../utils/rendered-page/rendered-page.util';
@@ -13,11 +14,6 @@ import type { Destination, PageRenderer, PageTarget, RenderLocale, Site } from '
 import type { LocaleManifest } from '../types/locale-manifest.type';
 import type { PrerenderManifest } from '../types/prerender-manifest.type';
 import { createWorkerRenderer } from '../worker-renderer/worker-renderer.util';
-
-/**
- * The cookie remembering the language the user chose, read when the URLs do not tell the one of a page.
- */
-const LOCALE_COOKIE = /(?:^|;)\s*locale=([^;\s]+)/;
 
 /**
  * Finds where a request leads, from its path, its query string and its headers.
@@ -88,7 +84,7 @@ async function createRuntimeFinder(dist: string, manifest: LocaleManifest): Prom
       return redirect ?? { site };
     }
 
-    const chosen = LOCALE_COOKIE.exec(headers.cookie ?? '')?.[1];
+    const chosen = readCookie('locale', headers.cookie);
     return { site, page: pages.get((chosen && matchLocale(chosen, locales)) || negotiateLocale(headers['accept-language'], locales, sourceLocale)) };
   };
 }

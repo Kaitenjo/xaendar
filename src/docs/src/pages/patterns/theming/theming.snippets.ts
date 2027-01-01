@@ -48,9 +48,12 @@ export function setTheme(value: Theme): void {
 export const THEME_SERVER: SourceFile = {
   name: 'entry-server.ts',
   lang: 'ts',
-  code: `export async function render(url: string, request?: Request): Promise<RenderedPage> {
-  const page = await renderPage(AppRootComponent, undefined, { url, request });
-  const theme = /(?:^|;\\s*)theme=(light|dark)(?:;|$)/.exec(request?.headers.get('cookie') ?? '')?.[1];
+  code: `// In the file xd new --ssr wrote: this import, and the page changed before it is returned
+import { readCookie, type RenderedPage } from '@xaendar/common';
+
+export async function render(url: string, request?: Request): Promise<RenderedPage> {
+  const page = await (request ? renderToStream : renderPage)(AppRootComponent, undefined, { url, request, signal: AbortSignal.timeout(RENDER_TIMEOUT) });
+  const theme = readCookie('theme', request);
   // It takes the place of the meta of index.html
   return theme ? { ...page, meta: [...page.meta ?? [], { name: 'color-scheme', content: theme }] } : page;
 }`

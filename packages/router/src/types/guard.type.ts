@@ -161,7 +161,7 @@ export type GuardContext<Path extends string = string, FromPath extends string =
    * @example
    * ```ts
    * const signedIn: CanActivate = async ({ request, inject, signal }) =>
-   *   (request ? /(^|; )session=/.test(request.headers.get('cookie') ?? '') : (await inject(HttpClient).fetch('/api/session', signal)).ok) || '/login';
+   *   (request ? readCookie('session', request) !== undefined : (await inject(HttpClient).fetch('/api/session', signal)).ok) || '/login';
    * ```
    */
   readonly request: Request | undefined;

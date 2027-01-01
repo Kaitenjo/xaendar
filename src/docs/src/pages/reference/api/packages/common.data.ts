@@ -1,7 +1,7 @@
 import { EARLY_HINTS } from '../../../tools/ssr/deployment/deployment.snippets';
 import { STREAM_FETCH, STREAM_SERVER } from '../../../tools/ssr/streaming/streaming.snippets';
 import type { ApiPackage } from '../api.data';
-import { ENTRIES, GET_OR_INSERT_COMPUTED, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
+import { ENTRIES, GET_OR_INSERT_COMPUTED, INDENT, IS_EMPTY, IS_NON_EMPTY, KEYS, MATCH_LOCALE, NEGOTIATE_LOCALE, READ_COOKIE, REMOVE_ITEM, SLICE, SMALL_SET, STACK, TO_KEBAB_CASE, TO_PASCAL_CASE, TO_SAME_ORIGIN_PATH, VALUES, FILL_PAGE_TEMPLATE } from './common.snippets';
 
 /**
  * The symbols of `@xaendar/common`.
@@ -179,6 +179,17 @@ function values<Obj extends object, Key extends keyof Obj, Value extends Obj[Key
       ],
       usage: [{ key: 'matching', snippets: [MATCH_LOCALE] }],
       guides: ['tools/internationalization']
+    },
+    {
+      name: 'readCookie',
+      kind: 'function',
+      signature: "function readCookie(name: string, source?: Pick<Request, 'headers'> | string | null): string | undefined",
+      members: [
+        { name: 'name', group: 'parameters', signature: 'name: string' },
+        { name: 'source', group: 'parameters', signature: "source?: Pick<Request, 'headers'> | string | null" }
+      ],
+      usage: [{ key: 'guarding', snippets: [READ_COOKIE] }],
+      guides: ['patterns/theming']
     },
     {
       name: 'toSameOriginPath',

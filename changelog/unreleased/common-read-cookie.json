@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "common"
+  ],
+  "en": "`readCookie(name, request)` reads a cookie on the server and in the browser with one call: the header of the `request` a guard, a preload or `render(url, request)` receives, or `document.cookie` when it is `undefined`, as in the browser. The value is decoded. For a server of Node it takes the text of the header too: `readCookie('theme', request.headers.cookie)`.",
+  "it": "`readCookie(name, request)` legge un cookie sul server e nel browser con una sola chiamata: l'header della `request` che riceve una guard, un preload o `render(url, request)`, oppure `document.cookie` quando è `undefined`, come nel browser. Il valore viene decodificato. Per un server di Node accetta anche il testo dell'header: `readCookie('theme', request.headers.cookie)`."
+}

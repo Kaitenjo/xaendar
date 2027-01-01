@@ -209,6 +209,20 @@
       }
     }
   },
+  "readCookie": {
+    "summary": "Reads a cookie, on the server and in the browser.",
+    "description": "<p>It gives the value of the first cookie with the name, or <code>undefined</code>. What <code>encodeURIComponent()</code> wrote is decoded, and a value that cannot be decoded is given as it is: write with it a value that may hold a <code>;</code>, a <code>%</code>, a comma or a space.</p><p>Two things to keep in mind:</p><ul><li>no script of the browser reads an <code>HttpOnly</code> cookie, as the one of a session usually is. The browser calls the guards of the first page again: one deciding on such a cookie with <code>readCookie()</code> alone lets the page in on the server, then refuses it, so ask the API there (see <a href=\"/en/reference/api/router/CanActivate\"><code>CanActivate</code></a>);</li><li>a component rendered on the server has no request to pass: <code>readCookie('theme')</code> gives <code>undefined</code> there and the value in the browser, where the hydration would find another page than the one it expects. Read the cookie in a guard, in a preload or in <code>render</code>, or show what depends on it in a <a href=\"/en/tools/ssr/client-only\"><code>@client</code></a> block.</li></ul><p>The value is what the visitor sends: check it before trusting it.</p>",
+    "members": {
+      "name": "<p>The name of the cookie. Its case counts.</p>",
+      "source": "<p>Where to read it: the <code>Request</code> of the page, as a guard, a preload and <code>render(url, request)</code> receive it, or the text of its <code>cookie</code> header (<code>request.headers.cookie</code> in a server of Node). With a request its header alone is read; left out or <code>undefined</code>, the cookies of the document in the browser, and none on a server.</p>"
+    },
+    "usage": {
+      "guarding": {
+        "title": "Reading a cookie in a guard",
+        "body": "<p>The guard runs on the server with the <code>request</code> of the page, and in the browser without one: the same call reads the cookie in both.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Returns the path of a URL, or of the target of an HTTP request, with its query string: resolved against any base, it stays on the origin of the base.",
     "description": "<p>A URL starting with slashes or backslashes is a path, whose first segment is never read as a host: <code>//evil.com/x</code> gives <code>/evil.com/x</code>. Any other URL is parsed as the browser parses it:</p><ul><li>the origin and the fragment are dropped;</li><li>the tabs and the line feeds are removed;</li><li>the backslashes are read as slashes;</li><li>the dot segments are resolved.</li></ul><p>The result always starts with a single slash, since a path starting with <code>//</code> would be read as a URL of another origin, and a URL that cannot be parsed gives <code>/</code>. The servers of the rendering on the server give <code>render(url)</code> the path of each request this way.</p>",

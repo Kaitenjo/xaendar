@@ -1,14 +1,8 @@
-import { matchLocale, negotiateLocale, toSameOriginPath } from '@xaendar/common';
+import { matchLocale, negotiateLocale, readCookie, toSameOriginPath } from '@xaendar/common';
 import type { IncomingMessage } from 'node:http';
 import type { Connect } from 'vite';
 import type { I18nRuntimeState } from '../../types/i18n-runtime-state.type';
 import { findPathLocale } from '../i18n-runtime/i18n-runtime.utils';
-
-/**
- * The cookie an application whose URLs do not tell the locale remembers the one of the user in, as the `server.ts` of
- * `xd new --i18n runtime` reads it.
- */
-const LOCALE_COOKIE = /(?:^|;)\s*locale=([^;]*)/;
 
 /**
  * Makes the middleware of the dev server leading the pages of an application holding every locale to the path of one, as its
@@ -61,7 +55,7 @@ export function chooseRequestLocale({ bases, locales, sourceLocale }: Pick<I18nR
     return { locale, base: bases[locale] };
   }
 
-  const cookie = LOCALE_COOKIE.exec(headers.cookie ?? '')?.[1];
+  const cookie = readCookie('locale', headers.cookie);
   return { locale: (cookie && matchLocale(cookie, locales)) || negotiateLocale(headers['accept-language'], locales, sourceLocale) };
 }
 

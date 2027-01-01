@@ -209,6 +209,20 @@
       }
     }
   },
+  "readCookie": {
+    "summary": "Legge un cookie, sul server e nel browser.",
+    "description": "<p>Dà il valore del primo cookie con quel nome, oppure <code>undefined</code>. Ciò che ha scritto <code>encodeURIComponent()</code> viene decodificato, e un valore che non si può decodificare resta com’è: scrivi con quella funzione un valore che può contenere un <code>;</code>, un <code>%</code>, una virgola o uno spazio.</p><p>Due cose da tenere presenti:</p><ul><li>nessuno script del browser legge un cookie <code>HttpOnly</code>, come di solito è quello di una sessione. Il browser richiama le guard della prima pagina: una guard che decide su un cookie del genere con il solo <code>readCookie()</code> fa entrare nella pagina sul server e poi la rifiuta, quindi lì chiedi all’API (vedi <a href=\"/it/reference/api/router/CanActivate\"><code>CanActivate</code></a>);</li><li>un componente renderizzato sul server non ha una richiesta da passare: <code>readCookie('theme')</code> dà <code>undefined</code> lì e il valore nel browser, dove l’idratazione troverebbe una pagina diversa da quella che si aspetta. Leggi il cookie in una guard, in un preload o in <code>render</code>, oppure mostra ciò che ne dipende in un blocco <a href=\"/it/tools/ssr/client-only\"><code>@client</code></a>.</li></ul><p>Il valore è ciò che manda il visitatore: controllalo prima di fidarti.</p>",
+    "members": {
+      "name": "<p>Il nome del cookie. Le maiuscole contano.</p>",
+      "source": "<p>Dove leggerlo: la <code>Request</code> della pagina, come la ricevono una guard, un preload e <code>render(url, request)</code>, oppure il testo del suo header <code>cookie</code> (<code>request.headers.cookie</code> in un server di Node). Con una richiesta viene letto solo il suo header; se manca o è <code>undefined</code>, i cookie del documento nel browser, e nessuno su un server.</p>"
+    },
+    "usage": {
+      "guarding": {
+        "title": "Leggere un cookie in una guard",
+        "body": "<p>La guard gira sul server con la <code>request</code> della pagina, e nel browser senza: la stessa chiamata legge il cookie in entrambi.</p>"
+      }
+    }
+  },
   "toSameOriginPath": {
     "summary": "Restituisce il percorso di un URL, o del target di una richiesta HTTP, con la sua query string: risolto rispetto a qualsiasi base, resta sull’origine della base.",
     "description": "<p>Un URL che inizia con barre o barre rovesciate è un percorso, il cui primo segmento non viene mai letto come host: <code>//evil.com/x</code> dà <code>/evil.com/x</code>. Ogni altro URL viene analizzato come lo analizza il browser:</p><ul><li>l’origine e il frammento vengono scartati;</li><li>le tabulazioni e gli a capo vengono rimossi;</li><li>le barre rovesciate vengono lette come barre;</li><li>i segmenti con i punti vengono risolti.</li></ul><p>Il risultato inizia sempre con una sola barra, perché un percorso che inizia con <code>//</code> verrebbe letto come un URL di un’altra origine, e un URL che non si può analizzare dà <code>/</code>. I server del rendering lato server danno così a <code>render(url)</code> il percorso di ogni richiesta.</p>",

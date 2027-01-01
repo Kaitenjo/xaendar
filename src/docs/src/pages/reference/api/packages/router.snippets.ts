@@ -296,7 +296,8 @@ customElements.define('ex-home-link', HomeLink);`
 export const EXTERNAL_REDIRECT: SourceFile = {
   name: 'session.guard.ts',
   lang: 'ts',
-  code: `import type { CanActivate } from '@xaendar/router';
+  code: `import { readCookie } from '@xaendar/common';
+import type { CanActivate } from '@xaendar/router';
 
 /**
  * Lets in the requests carrying a session, else sends the document to the identity provider.
@@ -307,8 +308,7 @@ export const EXTERNAL_REDIRECT: SourceFile = {
 export const hasSession: CanActivate = ({ request, url }) => {
   // On the server, the request being rendered: its cookies and headers. undefined in the browser, which reads its own
   // cookies, and on a server whose entry gives no request
-  const cookie = request ? request.headers.get('cookie') ?? '' : typeof document === 'undefined' ? '' : document.cookie;
-  if (/(^|; )session=/.test(cookie)) {
+  if (readCookie('session', request) !== undefined) {
     return true;
   }
   // Out of the application: only a command a guard writes, never a string, which stays a path of the application
@@ -398,6 +398,7 @@ export const renewSession: CanActivate = async ({ inject, request, response, sig
     return answer.ok || '/login';
   }
 
+  // As it came, never decoded: it is sent back the same
   const session = /(?:^|; )session=([^;]+)/.exec(request.headers.get('cookie') ?? '')?.[1];
   if (!session) {
     // The headers are sent with a redirect too

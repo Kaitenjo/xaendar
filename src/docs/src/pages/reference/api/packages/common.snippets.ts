@@ -394,3 +394,19 @@ matchLocale('fr', ['en', 'it']); // undefined
 getTextDirection('ar-EG'); // 'rtl'
 getTextDirection('pt-BR'); // 'ltr'`
 };
+
+/**
+ * The snippet `onboarding.guard.ts`, shown by the API reference of common.
+ */
+export const READ_COOKIE: SourceFile = {
+  name: 'onboarding.guard.ts',
+  lang: 'ts',
+  code: `import { readCookie } from '@xaendar/common';
+import type { CanActivate } from '@xaendar/router';
+
+/**
+ * Shows the tour to who has not seen it. The page ending it writes the cookie:
+ * document.cookie = 'tour=seen; path=/; max-age=31536000; samesite=lax';
+ */
+export const afterTour: CanActivate = ({ request }) => readCookie('tour', request) === 'seen' || '/tour';`
+};
