@@ -14,6 +14,7 @@ import type { RouteMatch } from '../../types/route-match.type';
 import type { ActiveTarget, ProposedTarget, RouteTarget } from '../../types/route-path.type';
 import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
+import type { RouteTitle } from '../../types/title-context.type';
 import type { Untracked } from '../../types/untracked.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
 import { DEV, warnIgnored, warnUnmatched } from '../../utils/dev/dev.utils';
@@ -257,6 +258,10 @@ export class ErrorView {
    * What the guard, the preload or the loading threw.
    */
   public readonly error: unknown;
+  /**
+   * The title of the page while it is shown, `undefined` for none.
+   */
+  public readonly title: string | RouteTitle | undefined;
 
   /**
    * Creates the error page of a failure.
@@ -264,11 +269,13 @@ export class ErrorView {
    * @param record - The record of the route declaring the `errorComponent`, `undefined` for the options'.
    * @param component - The class of the element shown.
    * @param error - What was thrown.
+   * @param title - The title of the page while it is shown, `undefined` for none.
    */
-  constructor(record: RouteRecord | undefined, component: CustomElementConstructor, error: unknown) {
+  constructor(record: RouteRecord | undefined, component: CustomElementConstructor, error: unknown, title: string | RouteTitle | undefined) {
     this.record = record;
     this.component = component;
     this.error = error;
+    this.title = title;
   }
 }
 
@@ -868,9 +875,9 @@ export class Router {
    */
   public readonly error: Getter<unknown>;
   /**
-   * The title of the page shown: the `title` of the innermost route matched declaring one, `undefined` when none does
-   * and while an error page is shown (the error page writes its own). The `title` option of `provideRouter` makes the
-   * `document.title` of it.
+   * The title of the page shown: the `title` of the innermost route matched declaring one or, for an error page, the
+   * `errorTitle` of the route showing it, else the title given to `withErrorComponent()`; `undefined` for none. The
+   * template of `withTitle()` makes the `document.title` of it.
    */
   public readonly title: Getter<string | undefined>;
   /**
@@ -1105,10 +1112,16 @@ export class Router {
     this.navigating = computed(() => this._navigating.get(), samePending);
     this.title = computed(() => {
       const { failure, match } = state();
-      const index = failure ? -1 : records().findLastIndex(({ route }) => route.title !== undefined);
-      const given = records()[index]?.route.title;
+      const index = records().findLastIndex(({ route }) => route.title !== undefined);
+      const given = failure ? failure.title : records()[index]?.route.title;
+      if (typeof given !== 'function') {
+        return given;
+      }
+
+      // an error page reads the parameters of the whole route failing, which may be below the one showing it
+      const params = failure ? match.params : match.levels[index];
       // A function reading data may give null all the same: no title
-      return typeof given === 'function' ? given({ params: match.levels[index], query: this.query(), preloaded: this.preloaded() }) ?? undefined : given;
+      return given({ params, query: this.query(), preloaded: this.preloaded(), error: failure?.error }) ?? undefined;
     });
   }
 
@@ -2325,7 +2338,7 @@ export class Router {
     }
 
     const { levels } = blamed;
-    return { match: { records, levels, params: levels.at(-1) ?? {} }, preloads: kept, failure: new ErrorView(boundary, component, blamed.error) };
+    return { match: { records, levels, params: levels.at(-1) ?? {} }, preloads: kept, failure: new ErrorView(boundary, component, blamed.error, boundary?.route.errorTitle ?? this._options.errorTitle) };
   }
 
   /**
@@ -2467,7 +2480,7 @@ export class Router {
       if (text !== undefined) {
         this._written = document.title = text;
       } else if (this._written !== undefined && document.title === this._written) {
-        // a route without title, an error page: never the title of the page left, unless the page set its own
+        // a page without title: never the title of the page left, unless the page set its own
         document.title = this._untitled;
         this._written = undefined;
       }

@@ -63,7 +63,7 @@
 | `withComponentInputBinding()`, route values as inputs | none: the router writes no input (it cannot tell the inputs of any custom element); read `router.params()`, `query()`, `preloaded()` from an `@Inject(Router)` accessor, in the template or a `computed` |
 | `NavigationCancel`/`NavigationError` events of a guarded navigation | the outcome of `router.navigate`: `'blocked'`, `'redirected'`, `'cancelled'`, `'error'` (an error page shown), or a rejection with what the guard threw |
 | `router.currentNavigation()`, `NavigationStart`/`NavigationEnd` for a spinner | `router.navigating()`: a `PendingNavigation` or `null` |
-| `withNavigationErrorHandler`, a redirect to an error route on `NavigationError` | `errorComponent` on the route (the innermost wins) or `provideRouter(routes, withErrorComponent(ErrorPage))`; the page reads `router.error()`; `notFound()`/`isNotFound()` for a resource missing |
+| `withNavigationErrorHandler`, a redirect to an error route on `NavigationError` | `errorComponent` on the route (the innermost wins) or `provideRouter(routes, withErrorComponent(ErrorPage, { title }))`; the page reads `router.error()`; `notFound()`/`isNotFound()` for a resource missing |
 | `title: 'Users'` / `ResolveFn<string>` title, `TitleStrategy` | `title: 'Users'` or `title: ({ preloaded }) => …`; `` provideRouter(routes, withTitle(title => `${title} · Shop`)) `` for the strategy; `router.title()` |
 | static `data` of a route (breadcrumbs, roles) | `meta: { … }`, typed by completing `RouteMeta`, read from `router.matches()` |
 | `withInMemoryScrolling({ scrollPositionRestoration, anchorScrolling })` | built in: restored on back/forward, fragments found in shadow roots too, top otherwise |

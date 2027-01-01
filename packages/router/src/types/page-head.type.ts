@@ -140,8 +140,7 @@ export type HeadContext = TitleContext & {
    */
   readonly matches: readonly Route[];
   /**
-   * The title of the routes, as `router.title()` gives it, before the template of `withTitle()`: `undefined` without one and
-   * while an error page is shown.
+   * The title of the routes, as `router.title()` gives it, before the template of `withTitle()`: `undefined` without one.
    */
   readonly title: string | undefined;
   /**

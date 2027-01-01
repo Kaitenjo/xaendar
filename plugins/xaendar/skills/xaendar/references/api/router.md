@@ -22,7 +22,8 @@ type ViewRoute = {
   readonly preloadKeep?: number | true;                    // with withPreloadCache(): its values reused by back/forward to their entry, for ms since loaded or (true) while the entry is in the history
   readonly keepAlive?: true;                               // with withKeepAlive(): the page left is set aside with its state and shown again (see Preloads)
   readonly errorComponent?: CustomElementConstructor;      // shown in place of the route when it fails
-  readonly title?: string | RouteTitle;                    // RouteTitle<Path>: (context: TitleContext<Path>) => string; TitleContext: { params, query, preloaded }
+  readonly errorTitle?: string | RouteTitle;               // the title while that errorComponent is shown, else the one of withErrorComponent(); never read without errorComponent
+  readonly title?: string | RouteTitle;                    // RouteTitle<Path>: (context: TitleContext<Path>) => string; TitleContext: { params, query, preloaded, error? }
   readonly status?: number;                                 // the HTTP status on the server (404 on a ** route), 200 by default
   readonly headers?: RouteHeaders;                         // response headers on the server ('Cache-Control'), the innermost route winning; never Content-Type nor Location (a type error)
   readonly meta?: RouteMeta;                               // never read by the router; complete RouteMeta
@@ -31,7 +32,7 @@ type ViewRoute = {
 type RedirectRoute = {
   readonly path: string;
   readonly redirectTo: string;                             // '/users/:id', absolute from the root of the application
-  readonly canMatch?: readonly CanMatch[];                 // component, load, children, providers, canActivate, canDeactivate, preload, preloadOn, preloadKeep, errorComponent, title, meta: never
+  readonly canMatch?: readonly CanMatch[];                 // component, load, children, providers, canActivate, canDeactivate, preload, preloadOn, preloadKeep, errorComponent, errorTitle, title, meta: never
 };
 defineRoutes<const Routes extends readonly Route[]>(routes: Routes): Routes
 ```
@@ -200,7 +201,7 @@ withGuards(): RouterFeature                                   // canMatch/canAct
 withPreloads(): RouterFeature                                 // preload, router.refresh(), the preloads of prefetch(); it includes withGuards()
 withAnnouncer(): RouterFeature                                // live region announcing the pages
 withFocus(target?: string | (() => Element | null | undefined)): RouterFeature   // the focus to an element of the page shown ('h1' by default) instead of the body
-withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature // the error page of the routes declaring none
+withErrorComponent(errorComponent: CustomElementConstructor, options?: { title?: string | RouteTitle }): RouterFeature // the error page of the routes declaring none, and the title of the error pages without errorTitle
 withTitle(title: (title: string) => string): RouterFeature    // document.title of the routes' title: title => `${title} · Shop`
 withGuardTrace(report?: (trace: GuardTrace) => void): RouterFeature // development: what each guard and preload answers ({ kind, route, path, name, url, result, error, duration }), console.debug by default; give it under import.meta.env.DEV
 withHead(head: (context: HeadContext) => PageHead | undefined, options?: { origin?: string }): RouterFeature // lang, links, metas, JSON-LD of each page (below)
@@ -379,7 +380,7 @@ isNotFound(error: unknown): error is NotFoundError
 ```ts
 const throwNotFound = (): never => { throw notFound(); };
 const user: Preload<User, 'users/:id'> = async ({ params, inject, signal }) => (await inject(UserApi).get(params.id, { signal })) ?? throwNotFound();
-{ path: 'users/:id', component: UserPage, errorComponent: UserErrorPage, preload: { user } }
+{ path: 'users/:id', component: UserPage, errorComponent: UserErrorPage, errorTitle: 'User not available', preload: { user } }
 ```
 
 ### Scroll, focus, announcements
@@ -390,7 +391,7 @@ Focus: by default the first `autofocus` element, else the `body`, after a naviga
 
 ### Titles and meta
 
-`title` of the innermost route matched declaring one, a string or a `RouteTitle` (`({ params, query, preloaded }) => string`, typed by its path as `RouteTitle<'users/:id'>`), written to `document.title` after the page's state is set, through the template of `withTitle()`; a route without one, and an error page, get back the title the document had before the router wrote any (`index.html`'s; empty, the browser showing the URL, when the server wrote the first page's title into it), never the title of the page left, unless the page set `document.title` itself. Give every route a title, an error page setting its own. `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
+`title` of the innermost route matched declaring one, a string or a `RouteTitle` (`({ params, query, preloaded }) => string`, typed by its path as `RouteTitle<'users/:id'>`), written to `document.title` after the page's state is set, through the template of `withTitle()`; an error page takes the `errorTitle` of the route declaring its `errorComponent`, else the `title` of `withErrorComponent()`, whose function also reads `error` (unknown: `({ error }) => isNotFound(error) ? 'Not found' : 'Something went wrong'`) and every parameter of the route that failed; a page without one gets back the title the document had before the router wrote any (`index.html`'s; empty, the browser showing the URL, when the server wrote the first page's title into it), never the title of the page left, unless the page set `document.title` itself. Give every route and error page a title. `router.title()` gives it untemplated (breadcrumbs). `meta` is the application's data on a route, typed by declaration merging:
 
 ```ts
 declare module '@xaendar/router' {
@@ -399,7 +400,7 @@ declare module '@xaendar/router' {
 // router.matches().map(route => route.meta?.breadcrumb)
 ```
 
-The function of `withHead()` gives the rest of the head after each navigation, once the title is written: `HeadContext` is the `TitleContext` plus `path`, `matches`, `origin` and `url` (the whole URL of the page without query nor fragment, for the canonical link and `og:url`; made with the `origin` option of `withHead`, else the `ssr.origin` of `xaendar.json`, else the document's in the browser and the request's on the server, which the `Host` header decides, with `http:` as its scheme in the generated servers: always declare `"origin": "https://…"` in the `ssr` of `xaendar.json` in production), `error` (the error of the error page shown, `undefined` else: give `{ name: 'robots', content: 'noindex' }` and no canonical then) and `title` (the routes' title, before the template of `withTitle()`; `undefined` on an error page); it returns `PageHead` (`{ lang?, dir? /* 'ltr' | 'rtl' | 'auto', the dir of <html> */, links?: HeadLink[] /* { rel, href, hreflang?, as?, type?, media?, sizes?, crossorigin?, fetchpriority?, imagesrcset?, imagesizes?, integrity?, referrerpolicy?, title? } */, meta?: HeadMeta[] /* { name? | property?, content } */, jsonLd?: unknown[] /* each a <script type="application/ld+json">; list the policy xaendar#json-ld in the trusted-types of a CSP requiring Trusted Types */ }`) or `undefined` (nothing changes). In the browser `lang` goes on `<html>`, each link replaces the `<link>` of `document.head` with the same `rel` + `hreflang` (+ `href` for `preload`, `modulepreload`, `prefetch`, `preconnect`, `dns-prefetch`, `stylesheet`, which a head holds several of), the `jsonLd` values replace the JSON-LD scripts of the head, each meta the `<meta>` with the same `name` (else `property`), else it is appended; the ones written for the previous page and not given again are removed, the rest of the head (icon, charset) stays; a reused element keeps only the attributes given, as on the server, and one already holding them is not rewritten. On the server they go into the page (`ServerPage.lang/links/meta`), which `fillPageTemplate` writes into `index.html`: canonical URLs, `hreflang` alternates and Open Graph metas are then in the prerendered HTML.
+The function of `withHead()` gives the rest of the head after each navigation, once the title is written: `HeadContext` is the `TitleContext` plus `path`, `matches`, `origin` and `url` (the whole URL of the page without query nor fragment, for the canonical link and `og:url`; made with the `origin` option of `withHead`, else the `ssr.origin` of `xaendar.json`, else the document's in the browser and the request's on the server, which the `Host` header decides, with `http:` as its scheme in the generated servers: always declare `"origin": "https://…"` in the `ssr` of `xaendar.json` in production), `error` (the error of the error page shown, `undefined` else: give `{ name: 'robots', content: 'noindex' }` and no canonical then) and `title` (the page's title, before the template of `withTitle()`); it returns `PageHead` (`{ lang?, dir? /* 'ltr' | 'rtl' | 'auto', the dir of <html> */, links?: HeadLink[] /* { rel, href, hreflang?, as?, type?, media?, sizes?, crossorigin?, fetchpriority?, imagesrcset?, imagesizes?, integrity?, referrerpolicy?, title? } */, meta?: HeadMeta[] /* { name? | property?, content } */, jsonLd?: unknown[] /* each a <script type="application/ld+json">; list the policy xaendar#json-ld in the trusted-types of a CSP requiring Trusted Types */ }`) or `undefined` (nothing changes). In the browser `lang` goes on `<html>`, each link replaces the `<link>` of `document.head` with the same `rel` + `hreflang` (+ `href` for `preload`, `modulepreload`, `prefetch`, `preconnect`, `dns-prefetch`, `stylesheet`, which a head holds several of), the `jsonLd` values replace the JSON-LD scripts of the head, each meta the `<meta>` with the same `name` (else `property`), else it is appended; the ones written for the previous page and not given again are removed, the rest of the head (icon, charset) stays; a reused element keeps only the attributes given, as on the server, and one already holding them is not rewritten. On the server they go into the page (`ServerPage.lang/links/meta`), which `fillPageTemplate` writes into `index.html`: canonical URLs, `hreflang` alternates and Open Graph metas are then in the prerendered HTML.
 
 ```ts
 provideRouter(routes, withHead(({ url, title }) => ({ lang: 'en', links: [{ rel: 'canonical', href: url }], meta: [{ property: 'og:title', content: title ?? 'Shop' }], jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebPage', url }] }), { origin: 'https://shop.example' }))

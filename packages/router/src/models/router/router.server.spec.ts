@@ -4,7 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { GuardContext } from '../../types/guard.type';
 import type { Route } from '../../types/route.type';
 import type { ServerPage } from '../../types/server-page.type';
-import { notFound } from '../../utils/not-found/not-found.utils';
+import { isNotFound, notFound } from '../../utils/not-found/not-found.utils';
 import { withErrorComponent } from '../../features/error-component/error-component.feature';
 import { withGuardTrace } from '../../features/guard-trace/guard-trace.feature';
 import { withHead } from '../../features/head/head.feature';
@@ -266,6 +266,26 @@ describe('Router on the server', () => {
     expect(written).not.toHaveBeenCalled();
     expect((await render('/broken')).page.status).toBe(500);
     expect(written).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+    written.mockRestore();
+  });
+
+  it('writes the title of an error page into the response: its own, the one of withErrorComponent(), the one of the route above', async () => {
+    const written = vi.spyOn(console, 'error').mockReturnValue();
+    const features = [withTitle(title => `${title} · Shop`), withErrorComponent(Failed, { title: ({ error }) => isNotFound(error) ? 'Not found' : 'Failed' })];
+    const orders: Route = { path: 'orders', component: User, errorComponent: Failed, errorTitle: 'No orders', children: [
+      { path: ':id', component: User, errorTitle: 'Never read', preload: { order: () => Promise.reject(notFound()) } }
+    ] };
+    const answers = new Array<unknown>();
+    for (const url of ['/orders/7', '/gone', '/crash']) {
+      const { page: { status, title }, router } = await render(url, { features, routes: [orders, ...ROUTES] });
+      answers.push([status, title, router.title()]);
+    }
+
+    expect(answers).toEqual([
+      [404, 'No orders · Shop', 'No orders'],
+      [404, 'Not found · Shop', 'Not found'],
+      [500, 'Failed · Shop', 'Failed']
+    ]);
     written.mockRestore();
   });
 

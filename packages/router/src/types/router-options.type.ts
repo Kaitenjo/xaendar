@@ -1,6 +1,7 @@
 import type { Bases } from '../utils/bases/bases.utils';
 import type { HeadContext, PageHead } from './page-head.type';
 import type { GuardTrace } from './guard-trace.type';
+import type { RouteTitle } from './title-context.type';
 
 /**
  * What the features of `provideRouter` give the router, merged: each field is the value of one of them.
@@ -10,6 +11,10 @@ export type RouterOptions = {
    * The error page of the routes declaring none (`withErrorComponent`).
    */
   readonly errorComponent?: CustomElementConstructor;
+  /**
+   * The title of the error pages whose route declares none (`withErrorComponent`).
+   */
+  readonly errorTitle?: string | RouteTitle;
   /**
    * Makes the title of the document from the one of a route (`withTitle`).
    */

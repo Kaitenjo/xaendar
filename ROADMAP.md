@@ -184,6 +184,8 @@ the Navigation API when present (History API fallback), base href, SSR (the serv
      `withPreloadCache()` keeps the values of the routes declaring `preloadKeep` (milliseconds since loaded, or `true`
      while the entry is in the history) by history entry; the guards still run, a new entry and `refresh()`
      preload again, `refresh()` forgetting every entry.
+   - ☑ The title of the error pages: `errorTitle` of a route, `title` of `withErrorComponent()`, whose function reads the
+     error too, through `withTitle()` on the server and in the browser.
    - ☑ The generated `server.ts` serving the pages `xd prerender` wrote before rendering the others: `xd build` keeps
      the template apart (`dist/server/index.html`), `xd prerender` lists the pages it wrote with their status and
      headers (`dist/server/prerendered.json`, `Set-Cookie` left out), and the server answers those at their exact path.

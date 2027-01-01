@@ -788,7 +788,7 @@ export class AppComponent extends CustomElement {
 export const ERROR_PAGES: SourceFile = {
   name: 'user.routes.ts',
   lang: 'ts',
-  code: `import { defineRoutes, notFound, type Preload } from '@xaendar/router';
+  code: `import { defineRoutes, isNotFound, notFound, type Preload } from '@xaendar/router';
 import { UserErrorPageComponent } from './users/user-error-page.xd.component';
 import { UserApi, type User } from './users/user.api';
 
@@ -807,6 +807,7 @@ export const routes = defineRoutes([
     load: () => import('./users/user-page.xd.component').then(module => module.UserPageComponent),
     // Shown in place of the page, at its URL, when a guard, a preload or the loading of the route throws
     errorComponent: UserErrorPageComponent,
+    errorTitle: ({ params, error }) => isNotFound(error) ? \`No user \${params.id}\` : 'Something went wrong',
     preload: { user }
   }
 ]);
@@ -936,7 +937,7 @@ await provideRoot(provideRouter(
   routes,
   withGuards(),
   withAnnouncer(),
-  withErrorComponent(AppErrorPageComponent),
+  withErrorComponent(AppErrorPageComponent, { title: 'Something went wrong' }),
   withTitle(title => \`\${title} · Shop\`)
 ));
 defineRouterOutlet();`

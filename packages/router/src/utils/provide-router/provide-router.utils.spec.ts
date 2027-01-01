@@ -109,8 +109,8 @@ describe('provideRouter', () => {
   it('merges the values of the features, the last one given winning', () => {
     const first = (): undefined => undefined;
     const last = (): undefined => undefined;
-    const [, options] = provideRouter([], withHead(first), withViewTransitions({ onDemand: true }), withHead(last), withErrorComponent(ErrorPage));
-    expect(options.value).toEqual({ head: last, viewTransitions: false, errorComponent: ErrorPage });
+    const [, options] = provideRouter([], withHead(first), withViewTransitions({ onDemand: true }), withHead(last), withErrorComponent(ErrorPage, { title: 'Failed' }));
+    expect(options.value).toEqual({ head: last, viewTransitions: false, errorComponent: ErrorPage, errorTitle: 'Failed' });
     expect(provideRouter([], withViewTransitions())[1].value).toEqual({ viewTransitions: true });
   });
 

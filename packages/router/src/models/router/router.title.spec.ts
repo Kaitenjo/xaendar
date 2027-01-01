@@ -6,9 +6,11 @@ import { FakeNavigation } from '../../testing';
 import type { Route } from '../../types/route.type';
 import { withHead } from '../../features/head/head.feature';
 import { withPreloads } from '../../features/preloads/preloads.feature';
+import { withErrorComponent } from '../../features/error-component/error-component.feature';
 import { withTitle } from '../../features/title/title.feature';
 import type { RouterFeature } from '../../types/router-feature.type';
 import { withAnnouncer } from '../../features/announcer/announcer.feature';
+import { isNotFound, notFound } from '../../utils/not-found/not-found.utils';
 import { provideRouter } from '../../utils/provide-router/provide-router.utils';
 import { Router } from './router.model';
 
@@ -44,7 +46,14 @@ const ROUTES: readonly Route[] = [
   ] },
   { path: 'untitled', component: UserPage },
   { path: 'nameless', component: UserPage, title: () => null as unknown as string },
-  { path: 'broken', component: UserPage, title: 'Broken', errorComponent: ErrorPage, canActivate: [() => { throw new Error('down'); }] }
+  { path: 'broken', component: UserPage, title: 'Broken', errorComponent: ErrorPage, canActivate: [() => { throw new Error('down'); }] },
+  { path: 'orders/:id', component: UserPage, errorComponent: ErrorPage, errorTitle: 'No order', preload: { order: () => Promise.reject(notFound('order')) } },
+  { path: 'teams/:team', component: UserPage, preload: { team: () => 'Blue' }, children: [
+    { path: 'members', component: UserPage, errorComponent: ErrorPage,
+      errorTitle: ({ params, query, preloaded, error }) => `${(error as Error).message} ${params.team} ${params.id} ${query.tab} ${String(preloaded.team)}`,
+      children: [{ path: ':id', component: UserPage, title: 'Member', preload: { member: () => Promise.reject(notFound('gone')) } }] }
+  ] },
+  { path: 'lost', component: UserPage, errorTitle: 'Never read', preload: { lost: () => Promise.reject(notFound('lost')) } }
 ];
 
 let navigation: FakeNavigation;
@@ -103,7 +112,7 @@ describe('Router titles', () => {
     expect(document.title).toBe('User 42 (42) posts');
   });
 
-  it('gives back the title of the document, never the one of the page left, for a route without title and for an error page', async () => {
+  it('gives back the title of the document, never the one of the page left, for a route and an error page without title', async () => {
     document.title = 'Shop';
     const router = await start();
     expect(document.title).toBe('Home');
@@ -120,9 +129,65 @@ describe('Router titles', () => {
     expect(document.title).toBe('Shop');
   });
 
+  it('writes the title of an error page, through the template, then gives back the one of the document', async () => {
+    document.title = 'Shop';
+    const router = await start('/orders/7', withTitle(title => `${title} · Shop`), withAnnouncer());
+    expect(router.title()).toBe('No order');
+    expect(document.title).toBe('No order · Shop');
+    await router.navigate('/untitled');
+    expect(document.title).toBe('Shop');
+    await router.navigate('/orders/8');
+    expect(document.title).toBe('No order · Shop');
+    expect(document.body.querySelector('[aria-live]')?.textContent).toBe('No order · Shop');
+  });
+
+  it('calls the title function of an error page with the error and the parameters of the whole route failing', async () => {
+    const router = await start('/teams/3/members/9?tab=posts');
+    expect(router.title()).toBe('gone 3 9 posts Blue');
+    expect(document.title).toBe('gone 3 9 posts Blue');
+  });
+
+  it('gives the title of withErrorComponent() to its page and to the error pages of the routes without errorTitle', async () => {
+    const written = vi.spyOn(console, 'error').mockReturnValue();
+    const router = await start('/lost', withErrorComponent(ErrorPage, { title: ({ error }) => isNotFound(error) ? 'Not found' : 'Failed' }));
+    expect(document.title).toBe('Not found');
+    await router.navigate('/broken');
+    expect(document.title).toBe('Failed');
+    await router.navigate('/orders/7');
+    expect(document.title).toBe('No order');
+    written.mockRestore();
+  });
+
+  it('fails the navigation when the title function of an error page throws, the error shown already written to the console', async () => {
+    const written = vi.spyOn(console, 'error').mockReturnValue();
+    const router = await start('/', withErrorComponent(ErrorPage, { title: () => { throw new Error('title'); } }));
+    await expect(router.navigate('/broken')).rejects.toThrow('title');
+    expect((router.error() as Error).message).toBe('down');
+    expect(written).toHaveBeenCalledWith(expect.objectContaining({ message: 'down' }));
+    await router.navigate('/');
+    expect(document.title).toBe('Home');
+    written.mockRestore();
+  });
+
+  it('gives no error to the title function of a route', async () => {
+    const title = vi.fn(() => 'Plain');
+    navigation = new FakeNavigation(`${ORIGIN}/`);
+    (globalThis as { navigation?: unknown }).navigation = navigation;
+    await provideRoot(provideRouter([{ path: '', component: HomePage, title }]));
+    expect(title).toHaveBeenLastCalledWith({ params: {}, query: {}, preloaded: {}, error: undefined });
+  });
+
   it('leaves no title, the browser then showing the URL, when the server wrote the title of the first page into the document', async () => {
     document.title = 'Home';
     const router = await start();
+    await router.navigate('/untitled');
+    expect(document.title).toBe('');
+  });
+
+  it('leaves no title after an error page the server wrote the title of', async () => {
+    document.title = 'No order';
+    const router = await start('/orders/7');
+    expect(document.title).toBe('No order');
     await router.navigate('/untitled');
     expect(document.title).toBe('');
   });
@@ -379,10 +444,12 @@ describe('Router head', () => {
     }
   });
 
-  it('gives no title to the head while an error page is shown', async () => {
+  it('gives the head the title of the error page shown, none without one', async () => {
     const router = await start('/', withHead(head));
     await router.navigate('/broken');
     expect(document.head.querySelector('meta[name=description]')?.getAttribute('content')).toBe('none   1');
+    await router.navigate('/orders/7');
+    expect(document.head.querySelector('meta[name=description]')?.getAttribute('content')).toBe('No order  7 1');
   });
 
   it('gives the head the error of the error page shown, none for another page', async () => {

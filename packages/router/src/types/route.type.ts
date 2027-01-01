@@ -147,6 +147,12 @@ export type ViewRoute = RouteBase & {
    */
   readonly errorComponent?: CustomElementConstructor;
   /**
+   * The title of the page while the `errorComponent` of this route is shown, else the one given to
+   * `withErrorComponent()`. A function reads what was thrown too (`({ error }) => isNotFound(error) ? …`). Never read on
+   * a route without `errorComponent`: the error page is then of a route above, with the title of that route.
+   */
+  readonly errorTitle?: string | RouteTitle;
+  /**
    * The title of the page, written to `document.title` once shown (through the `title` option of `provideRouter`): the
    * one of the innermost route matched declaring one wins. A function reads the parameters, the query and the values
    * preloaded (`({ preloaded }) => preloaded.user.name`).
@@ -201,6 +207,7 @@ export type RedirectRoute = RouteBase & {
   readonly preloadKeep?: never;
   readonly keepAlive?: never;
   readonly errorComponent?: never;
+  readonly errorTitle?: never;
   readonly title?: never;
   /**
    * The status of the response redirecting, on the server: `302` by default, `301` or `308` for a page moved for good.

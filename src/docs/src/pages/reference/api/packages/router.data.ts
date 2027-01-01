@@ -274,6 +274,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preloadKeep?: number | true;',
         '  readonly keepAlive?: true;',
         '  readonly errorComponent?: CustomElementConstructor;',
+        '  readonly errorTitle?: string | RouteTitle;',
         '  readonly title?: string | RouteTitle;',
         '  readonly status?: number;',
         '  readonly headers?: RouteHeaders;',
@@ -353,6 +354,11 @@ export const ROUTER_API: ApiPackage = {
           signature: 'readonly errorComponent?: CustomElementConstructor'
         },
         {
+          name: 'errorTitle',
+          group: 'properties',
+          signature: 'readonly errorTitle?: string | RouteTitle'
+        },
+        {
           name: 'title',
           group: 'properties',
           signature: 'readonly title?: string | RouteTitle'
@@ -402,6 +408,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly preloadKeep?: never;',
         '  readonly keepAlive?: never;',
         '  readonly errorComponent?: never;',
+        '  readonly errorTitle?: never;',
         '  readonly status?: RedirectStatus;',
         '  readonly title?: never;',
         '  readonly headers?: never;',
@@ -982,12 +989,17 @@ export const ROUTER_API: ApiPackage = {
     {
       name: 'withErrorComponent',
       kind: 'function',
-      signature: 'function withErrorComponent(errorComponent: CustomElementConstructor): RouterFeature',
+      signature: 'function withErrorComponent(errorComponent: CustomElementConstructor, options?: { readonly title?: string | RouteTitle }): RouterFeature',
       members: [
         {
           name: 'errorComponent',
           group: 'parameters',
           signature: 'errorComponent: CustomElementConstructor'
+        },
+        {
+          name: 'options',
+          group: 'parameters',
+          signature: 'options?: { readonly title?: string | RouteTitle }'
         }
       ],
       guides: ['patterns/router']
@@ -1103,6 +1115,7 @@ export const ROUTER_API: ApiPackage = {
         '  readonly params: RouteParams<Path>;',
         '  readonly query: Readonly<Record<string, string>>;',
         '  readonly preloaded: Readonly<Record<string, unknown>>;',
+        '  readonly error?: unknown;',
         '};'
       ].join('\n'),
       members: [
@@ -1120,6 +1133,11 @@ export const ROUTER_API: ApiPackage = {
           name: 'preloaded',
           group: 'properties',
           signature: 'readonly preloaded: Readonly<Record<string, unknown>>'
+        },
+        {
+          name: 'error',
+          group: 'properties',
+          signature: 'readonly error?: unknown'
         }
       ],
       usage: [
