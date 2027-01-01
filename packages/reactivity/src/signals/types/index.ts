@@ -10,6 +10,7 @@ export * from './readonly-signal.type';
 export * from './resource.type';
 export * from './signal.type';
 export * from './source-options.type';
+export * from './until-options.type';
 export * from './watch-callback.type';
 export * from './watch-options.type';
 export * from './watched-values.type';

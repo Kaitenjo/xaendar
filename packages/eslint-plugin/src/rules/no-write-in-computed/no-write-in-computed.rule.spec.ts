@@ -14,6 +14,7 @@ describe('no-write-in-computed', () => {
     ['computed(() => { a.set(1); return b(); });', ['a.set(1)']],
     ['writableComputed(() => { a.set(1); return b(); });', ['a.set(1)']],
     ['computed(() => untracked(() => a.update(value => value + 1)));', ['a.update(value => value + 1)']],
+    ['until(() => { a.set(1); return b(); });', ['a.set(1)']],
     ['watch([b, () => { a.set(1); return 1; }], () => b.set(1));', ['a.set(1)']],
     ['resource(() => a.set(1), () => b.set(1));', ['a.set(1)']],
     ['fromAsyncIterable(() => { a.set(1); return stream(b()); });', ['a.set(1)']],

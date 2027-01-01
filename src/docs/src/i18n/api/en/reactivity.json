@@ -173,6 +173,20 @@
       "interval": "<p>The least time between two changes, in milliseconds.</p>"
     }
   },
+  "until": {
+    "summary": "A promise of the value a signal or a resource comes to.",
+    "description": "<p>Of a signal, or of a function reading signals, the promise gives the first truthy value, the one there is already included, and rejects with what the source throws. Of a <a href=\"/en/reference/api/reactivity/resource\"><code>resource</code></a> it gives the value the load ends with, whatever it is (an empty list, <code>undefined</code>), or the one set, and rejects with its error: a <code>reload()</code> and new params are waited for, even the ones changed on the line before, and so is a resource without params yet.</p><p>It follows the source only until the promise settles, so it needs no owner. A resource nothing will ever load rejects at once: one disposed, or one with <code>owner: null</code> on the server. A plain signal that never changes is waited for, on the server too: give an <code>abortSignal</code>.</p>",
+    "members": {
+      "source": "<p>The resource, the signal, or a function reading signals. Of a resource it waits for the end of the load, never for a truthy value.</p>",
+      "abortSignal": "<p>Gives up the wait once aborted: the promise rejects with its <code>reason</code>.</p>"
+    },
+    "usage": {
+      "guard": {
+        "title": "In a guard",
+        "body": "<p>A guard of the router waits for the user a resource loads, and gives its <code>signal</code>, aborted when another navigation takes its place.</p>"
+      }
+    }
+  },
   "fromEvent": {
     "summary": "A signal of the last event of a target, or of a value its events tell the changes of.",
     "description": "<p>It works only while something live reads it, a binding of a component in the page or an effect, starting in a microtask: it needs no owner, and does nothing on the server.</p><p>With <code>read</code>, reading the signal while it is not listening calls it, so the value is always the current one, on the server too. Without it the signal keeps the last event, <code>undefined</code> until the first one.</p>",
@@ -366,6 +380,13 @@
       "owner": "<p>The component or the directive it belongs to (<code>this</code>), required: <code>null</code> is for a watch that lives as long as the application, or that your code stops.</p>",
       "immediate": "<p>Calls the callback with the first value too, the previous one being <code>undefined</code>. <code>false</code> by default.</p>",
       "equals": "<p>Tells whether a value, the second argument, is the previous one, the first. <code>Object.is</code> by default, on each value of an array of sources.</p>"
+    }
+  },
+  "UntilOptions": {
+    "summary": "The options of <code>until</code>.",
+    "description": "<p>The second argument of <a href=\"/en/reference/api/reactivity/until\"><code>until</code></a>.</p>",
+    "members": {
+      "abortSignal": "<p>Gives up the wait once aborted: the promise rejects with its <code>reason</code>.</p>"
     }
   },
   "WatchedValues": {

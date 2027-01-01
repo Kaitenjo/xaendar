@@ -716,6 +716,7 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 **Done, in `@xaendar/reactivity`**, so that they serve without components:
 
 - ☑ `watch(source | sources, callback, { owner, immediate, equals })`: explicit sources, the previous value, `onCleanup`.
+- ☑ `until(source, { abortSignal })`: a promise of the first truthy value of a signal, or of what a resource loads.
 - ☑ `debounced` and `throttled` signals.
 - ☑ Conversions: `fromEvent` (`EventTarget`), `fromObservable` (RxJS or the native ones, without a dependency),
   `fromAsyncIterable` (generators, streams), `fromExternal` (the stores of other libraries, `ResizeObserver`).

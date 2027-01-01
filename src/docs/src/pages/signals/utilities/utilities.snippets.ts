@@ -38,6 +38,46 @@ public readonly results = resource(
 };
 
 /**
+ * The snippet `until.ts`, shown by the page signals/utilities.
+ */
+export const UNTIL: SourceFile = {
+  name: 'until.ts',
+  lang: 'ts',
+  code: `/**
+ * Publishes the article, once the draft being saved is on the server.
+ */
+public async publish(): Promise<void> {
+  await until(() => !this.saving());
+  await publishArticle(this.articleId());
+}`
+};
+
+/**
+ * The snippet `signed-in.guard.ts`, shown by the pages signals/utilities and patterns/router and the API reference of reactivity.
+ */
+export const UNTIL_GUARD: SourceFile = {
+  name: 'signed-in.guard.ts',
+  lang: 'ts',
+  code: `import { readCookie } from '@xaendar/common';
+import { resource, until } from '@xaendar/reactivity';
+import type { CanActivate } from '@xaendar/router';
+import { fetchUser } from './users';
+
+/**
+ * Who is signed in, undefined for a guest: loaded once, for the whole application.
+ */
+export const user = resource(() => 'me', ({ abortSignal }) => fetchUser(abortSignal), { owner: null });
+
+/**
+ * Lets in who is signed in: the browser waits for the user, the server reads the request.
+ */
+export const signedIn: CanActivate = async ({ request, signal }) => {
+  const known = request ? readCookie('session', request) : await until(user, { abortSignal: signal });
+  return known !== undefined || '/login';
+};`
+};
+
+/**
  * The snippet `chat.ts`, shown by the page signals/utilities and the API reference of reactivity.
  */
 export const RXJS: SourceFile = {

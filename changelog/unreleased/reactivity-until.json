@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["reactivity", "eslint-plugin"],
+  "en": "`until(source, { abortSignal })` of `@xaendar/reactivity` gives a promise of the first truthy value of a signal, or of what a `resource()` loads, whatever it is, rejected with its error: a guard of the router waits for the user with `await until(user, { abortSignal: signal })`. It follows its source only until then, so there is no owner to give.",
+  "it": "`until(source, { abortSignal })` di `@xaendar/reactivity` dà una promise del primo valore truthy di un signal, o di ciò che carica una `resource()`, qualunque sia, rifiutata con il suo errore: una guard del router attende l'utente con `await until(user, { abortSignal: signal })`. Segue la sua sorgente solo fino a quel momento, quindi non c'è un owner da indicare."
+}

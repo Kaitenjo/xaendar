@@ -19,6 +19,7 @@ describe('no-read-after-await', () => {
     ['effect(async () => { rows[0](); await 1; rows[0](); });', ['rows[0]()']],
     ['computed(async () => { await 1; return a(); });', ['a()']],
     ['resource(async () => { await 1; return a(); }, async () => { await 1; return b(); });', ['a()']],
+    ['until(async () => { await 1; return b(); });', ['b()']],
     ['watch([a, async () => { await 1; return b(); }], () => undefined);', ['b()']],
     ['fromAsyncIterable(async function* () { yield a(); yield b(); });', ['b()']],
     ['fromAsyncIterable(async function* () { yield* [1]; a(); });', ['a()']],

@@ -6,9 +6,9 @@ import { getWrite } from '../../utils/signal-types/signal-types.utils';
 import { visitSynchronousCode } from '../../utils/synchronous-code/synchronous-code.utils';
 
 /**
- * Reports a signal written by the function of a `computed`, or by any other giving a value (the source of a `watch`, the
- * parameters of a `resource`): it runs when the value is read, as many times as it takes, or never. The body of a generator
- * (`fromAsyncIterable(async function* () { … })`) runs apart, for each value it gives.
+ * Reports a signal written by the function of a `computed`, or by any other giving a value (the source of a `watch` or
+ * of an `until`, the parameters of a `resource`): it runs when the value is read, as many times as it takes, or never. The
+ * body of a generator (`fromAsyncIterable(async function* () { … })`) runs apart, for each value it gives.
  */
 export const noWriteInComputed = createRule({
   name: 'no-write-in-computed',

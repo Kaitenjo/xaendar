@@ -391,6 +391,11 @@ A build for production (`xd build`, one of Vite or webpack without the plugin, `
 - **Cause:** A `resource()` with `stream: true` rendered by `renderToStream()` gives no `key`, or a key function returning `undefined` for its params. The browser could not tell which value of the page is its own, so the page waits for the resource as for any other.
 - **Fix:** Give it a `key` built from the params (`` id => `reviews:${id}` ``), or remove `stream`.
 
+### `until(): this resource never loads: it was disposed, or its owner is null on a server, where only the resources of the components load`
+
+- **Cause:** `until()` waits for a resource nothing will load any more: its `[Symbol.dispose]()` was called, or its `owner` is `null` and the code runs on the server. In production the message is `until: never loads`.
+- **Fix:** On the server decide from the request (a guard receives `request`); elsewhere wait for the resource before it is disposed.
+
 ### `Xaendar: a resource failed, and nothing reads its error() nor its status(): <error>` (development)
 
 - **Cause:** The loader of a `resource()`, its params or the request of an `httpResource()` failed, and the page reads the value alone: it shows nothing, as for an empty one.

@@ -2,7 +2,7 @@ import { COMPUTED_THIS } from '../../../signals/computed/computed.snippets';
 import { INFINITE_LOOP } from '../../../signals/effects/effects.snippets';
 import { SIGNAL_API } from '../../../signals/overview/overview.snippets';
 import { MEMBERS, STORE } from '../../../signals/shared-state/shared-state.snippets';
-import { EXTERNAL, ITERABLE, RXJS, SEARCH, WATCH_CLEANUP } from '../../../signals/utilities/utilities.snippets';
+import { EXTERNAL, ITERABLE, RXJS, SEARCH, UNTIL_GUARD, WATCH_CLEANUP } from '../../../signals/utilities/utilities.snippets';
 import type { ApiPackage } from '../api.data';
 import { API_FROM_EVENT, COMPUTED_EQUALS, COMPUTED_MEMBER, COMPUTED_WRITABLE, EFFECT_BATCHING, EFFECT_CLEANUP, EFFECT_COMPONENT, RESOURCE_COMPONENT, RESOURCE_STANDALONE, RESOURCE_TEMPLATE, SIGNAL_COMPONENT, SIGNAL_EQUALS, SIGNAL_IDENTITY, SIGNAL_WATCHED, UNTRACKED_CALL, UNTRACKED_READ } from './reactivity.snippets';
 
@@ -275,6 +275,28 @@ function watch<const Sources extends readonly (() => unknown)[], Immediate exten
         }
       ],
       guides: ['signals/utilities']
+    },
+    {
+      name: 'until',
+      kind: 'function',
+      signature: `function until<Value>(source: ReadonlyResource<Value>, options?: UntilOptions): Promise<Value>;
+function until<Value>(source: () => Value, options?: UntilOptions): Promise<Exclude<Value, false | 0 | 0n | '' | null | undefined>>;`,
+      members: [
+        {
+          name: 'source',
+          group: 'parameters',
+          signature: 'source: ReadonlyResource<Value> | (() => Value)'
+        },
+        {
+          name: 'abortSignal',
+          group: 'options',
+          signature: 'readonly abortSignal?: AbortSignal'
+        }
+      ],
+      usage: [
+        { key: 'guard', snippets: [UNTIL_GUARD] }
+      ],
+      guides: ['signals/utilities', 'patterns/router']
     },
     {
       name: 'fromEvent',
@@ -693,6 +715,21 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
           name: 'onCleanup',
           group: 'parameters',
           signature: 'onCleanup: (cleanup: () => void) => void'
+        }
+      ],
+      guides: ['signals/utilities']
+    },
+    {
+      name: 'UntilOptions',
+      kind: 'type',
+      signature: `type UntilOptions = {
+  readonly abortSignal?: AbortSignal;
+};`,
+      members: [
+        {
+          name: 'abortSignal',
+          group: 'properties',
+          signature: 'readonly abortSignal?: AbortSignal'
         }
       ],
       guides: ['signals/utilities']

@@ -2,7 +2,7 @@
 
 ## `@xaendar/reactivity`
 
-`signal`, `computed`, `writableComputed`, `effect`, `watch`, `untracked`, `resource`, `debounced`, `throttled`, the `from…` functions, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) come from `@xaendar/reactivity`, with the components of Xaendar and without. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) come from `@xaendar/core`; `@xaendar/core/signals` does not exist any more. Without components (a page without a framework, a custom element written by hand, a package for any framework): `npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal (a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`), keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`. Keep every `@xaendar/*` package at one version, two copies do not work together. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
+`signal`, `computed`, `writableComputed`, `effect`, `watch`, `untracked`, `resource`, `until`, `debounced`, `throttled`, the `from…` functions, `EffectOptions` and their types (`Signal`, `ReadonlySignal`, `Computed`, `WritableComputed`, `Resource…`) come from `@xaendar/reactivity`, with the components of Xaendar and without. The types of inputs, models and queries (`InputSignal`, `ModelSignal`, `QuerySignal`, `QueryOptions`…) come from `@xaendar/core`; `@xaendar/core/signals` does not exist any more. Without components (a page without a framework, a custom element written by hand, a package for any framework): `npm install @xaendar/reactivity @xaendar/signals`, `loadSignals()` once before the first signal (a module creating one as it is imported, a store or `@xaendar/i18n`, is loaded after it with `await import()`), keep what `effect()` returns and call it in `disconnectedCallback`, dispose of a resource with `[Symbol.dispose]()`. Keep every `@xaendar/*` package at one version, two copies do not work together. `@xaendar/di`, `@xaendar/router`, `@xaendar/http` and `@xaendar/i18n` need no components either.
 
 ### signal (function)
 
@@ -63,7 +63,7 @@ interface Resource<V> extends ReadonlyResource<V> { reload(): boolean; set(value
 ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local'
 ```
 
-`loading` resets the value to the default; `reloading` (`reload()`, or new params with `keepValue`) keeps the one loaded or set, and is `loading` while no load has succeeded; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code and in `@if`, the `@else` keeping the resource (`user.status()`, `user.error()`). Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
+`loading` resets the value to the default; `reloading` (`reload()`, or new params with `keepValue`) keeps the one loaded or set, and is `loading` while no load has succeeded; `error` keeps the last value, the error in `error()`; `local` after `set`/`update` (an optimistic update, aborting the run). `reload()` returns `false` when idle, not started (owner not connected), disposed or after params threw. `asReadonly()` returns the same resource typed read-only. Recognized as signal members by the template compiler (`resource`, `Resource`, `ReadonlyResource`), so `@if (user())` narrows; `hasValue()` narrows in code and in `@if`, the `@else` keeping the resource (`user.status()`, `user.error()`). Also `ResourceLoader`, `ResourceLoaderContext` (`params`, `abortSignal`), `ResourceOptions`, `EffectOwner` (`{ effect(fn, options?) }`, the owner of a `resource` or a `watch`). Types of the functions above: `WatchCallback`, `WatchOptions`, `WatchedValues`, `UntilOptions`, `SourceOptions`, `IterableContext`, `ObservableLike`, `ObservedValue`, `EventName`, `EventOf`.
 
 ### watch (function)
 
@@ -73,6 +73,15 @@ watch([a, b], ([a, b], [previousA, previousB], onCleanup) => …, options): () =
 ```
 
 An effect with explicit sources: only the source is tracked, the callback reads any signal without depending on it. It runs in a microtask after a change (not when the value is back to the previous one), with the first value too when `immediate: true` (`previous` is then `T | undefined`). `onCleanup` runs before the next call and when the watch stops. `owner` is required: `this` in a component or directive, `null` in a module (it lives until what it returns is called). Nothing on the server. To derive a state use `computed`, not a `watch` writing a signal.
+
+### until (function)
+
+```ts
+until<T>(source: ReadonlyResource<T>, { abortSignal? }?): Promise<T>
+until<T>(source: () => T, { abortSignal? }?): Promise<Exclude<T, false | 0 | 0n | '' | null | undefined>>
+```
+
+A promise of a value to come, for code going on once (a guard, a save), never for a template (`@await`). Of a signal or a function reading signals: the first truthy value, the one there already included; rejects with what it throws. Of a resource: the value its load ends with, whatever it is (`[]`, `undefined`), a `reload()` and new params waited for, even the ones changed on the line before; rejects with its `error()`, and at once for a resource that never loads (disposed, or `owner: null` on the server). No owner: it stops following the source once settled. `abortSignal` rejects with its `reason`: pass the `signal` of a guard. `!!await until(user, { abortSignal: signal }) || '/login'` with `user` a resource (on a plain signal the wait never ends for a guest); on the server decide from `request`.
 
 ### debounced, throttled (function)
 

@@ -173,6 +173,20 @@
       "interval": "<p>Il tempo minimo tra due cambiamenti, in millisecondi.</p>"
     }
   },
+  "until": {
+    "summary": "Una promise del valore a cui arriva un signal o una risorsa.",
+    "description": "<p>Di un signal, o di una funzione che legge dei signal, la promise dà il primo valore truthy, compreso quello che c’è già, e viene rifiutata con ciò che la sorgente lancia. Di una <a href=\"/it/reference/api/reactivity/resource\"><code>resource</code></a> dà il valore con cui finisce il caricamento, qualunque sia (un elenco vuoto, <code>undefined</code>), o quello impostato, e viene rifiutata con il suo errore: un <code>reload()</code> e i nuovi params vengono attesi, anche quelli cambiati nella riga prima, e così una risorsa ancora senza params.</p><p>Segue la sorgente solo finché la promise non si conclude, quindi non ha bisogno di un owner. Una risorsa che niente caricherà mai la rifiuta subito: una eliminata, o una con <code>owner: null</code> sul server. Un semplice signal che non cambia mai viene atteso, anche sul server: passa un <code>abortSignal</code>.</p>",
+    "members": {
+      "source": "<p>La risorsa, il signal, o una funzione che legge dei signal. Di una risorsa attende la fine del caricamento, mai un valore truthy.</p>",
+      "abortSignal": "<p>Interrompe l’attesa quando viene annullato: la promise viene rifiutata con il suo <code>reason</code>.</p>"
+    },
+    "usage": {
+      "guard": {
+        "title": "In una guard",
+        "body": "<p>Una guard del router attende l’utente caricato da una risorsa, e passa il suo <code>signal</code>, annullato quando un’altra navigazione prende il suo posto.</p>"
+      }
+    }
+  },
   "fromEvent": {
     "summary": "Un signal dell’ultimo evento di un target, o di un valore di cui i suoi eventi annunciano i cambiamenti.",
     "description": "<p>Lavora solo finché lo legge qualcosa di vivo, un binding di un componente nella pagina o un effetto, partendo in un microtask: non ha bisogno di un owner, e sul server non fa nulla.</p><p>Con <code>read</code>, leggere il signal mentre non ascolta la chiama, così il valore è sempre quello attuale, anche sul server. Senza, il signal conserva l’ultimo evento, <code>undefined</code> fino al primo.</p>",
@@ -366,6 +380,13 @@
       "owner": "<p>Il componente o la direttiva a cui appartiene (<code>this</code>), obbligatorio: <code>null</code> è per un <code>watch</code> che vive quanto l’applicazione, o che ferma il tuo codice.</p>",
       "immediate": "<p>Chiama la callback anche con il primo valore, con il precedente <code>undefined</code>. <code>false</code> per impostazione predefinita.</p>",
       "equals": "<p>Dice se un valore, il secondo argomento, è quello precedente, il primo. Per impostazione predefinita <code>Object.is</code>, su ogni valore di un array di sorgenti.</p>"
+    }
+  },
+  "UntilOptions": {
+    "summary": "Le opzioni di <code>until</code>.",
+    "description": "<p>Il secondo argomento di <a href=\"/it/reference/api/reactivity/until\"><code>until</code></a>.</p>",
+    "members": {
+      "abortSignal": "<p>Interrompe l’attesa quando viene annullato: la promise viene rifiutata con il suo <code>reason</code>.</p>"
     }
   },
   "WatchedValues": {

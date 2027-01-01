@@ -100,9 +100,9 @@ function defineResourceClass() {
     public controller: AbortController | undefined;
     /**
      * Whether the effect of the resource runs: from its first run (once the owner is connected) until it is disposed;
-     * `undefined` until its first run.
+     * `undefined` until its first run, `null` once `[Symbol.dispose]()` ended it for good, which no owner starts again.
      */
-    public live: boolean | undefined;
+    public live: boolean | null | undefined;
     /**
      * Disposes the effect of the resource ahead of its owner, set by {@link resource} once the effect is created (on the
      * server, what the runtime gave: see `_ReactivityHost.resource`).
@@ -255,10 +255,14 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
   },
   [Symbol.dispose]: {
     /**
-     * Disposes the effect of the resource, which aborts the run in progress.
+     * Disposes the effect of the resource, which aborts the run in progress, and tells who waits for a load that none will
+     * come (see `until`).
      */
     value(): void {
-      (this(NODE) as ResourceNode).dispose();
+      const node: ResourceNode = this(NODE);
+      node.dispose();
+      node.live = null;
+      node.set(undefined);
     }
   }
 }))();

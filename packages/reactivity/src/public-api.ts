@@ -11,6 +11,7 @@ export { RESOURCE_PROTOTYPE as _RESOURCE_PROTOTYPE, _serveResource, _streamedKey
 export { signal } from './signals/signal/signal';
 export type * from './signals/types';
 export { throttled } from './signals/throttled/throttled';
+export { until } from './signals/until/until';
 export { untracked } from './signals/untracked';
 export { watch } from './signals/watch/watch';
 export { writableComputed } from './signals/writable-computed/writable-computed';

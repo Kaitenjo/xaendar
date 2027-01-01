@@ -51,6 +51,7 @@ describe('the bundle of @xaendar/reactivity', () => {
     expect(found(await bundle(['signal', 'untracked']), code)).toEqual([]);
     expect(found(await bundle(['signal', 'computed', 'effect']), code)).toEqual(['EffectNode', 'COMPUTED_PROTOTYPE']);
     expect(found(await bundle(['resource']), code)).toEqual(['EffectNode', 'RESOURCE_PROTOTYPE', 'ResourceNode']);
+    expect(found(await bundle(['until']), code)).toEqual(['EffectNode']);
   });
 
   it('leaves the signals and the resources an application does not create out of a bundle of esbuild', async () => {

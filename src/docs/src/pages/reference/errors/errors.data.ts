@@ -1440,6 +1440,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Runtime',
+    message: 'until(): this resource never loads: it was disposed, or its owner is null on a server, where only the resources of the components load',
+    page: 'signals/utilities'
+  },
+  {
+    phase: 'Runtime',
     message: 'Xaendar: a resource failed, and nothing reads its error() nor its status():',
     page: 'patterns/async-data'
   },
