@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "eslint-plugin",
+    "claude-plugin"
+  ],
+  "en": "New rule `no-nested-effect` of `@xaendar/eslint-plugin`, on in the recommended configuration: it reports an effect or a `watch` created in an effect, or in the callback of a `watch`, and never stopped, since each run adds another one beside those of the earlier runs.",
+  "it": "Nuova regola `no-nested-effect` di `@xaendar/eslint-plugin`, attiva nella configurazione consigliata: segnala un effetto o un `watch` creato in un effetto, o nella callback di un `watch`, e mai fermato, perché ogni esecuzione ne aggiunge un altro accanto a quelli delle precedenti."
+}

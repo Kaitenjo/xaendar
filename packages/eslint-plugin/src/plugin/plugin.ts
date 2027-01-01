@@ -1,5 +1,6 @@
 import * as parser from '@typescript-eslint/parser';
 import type { ESLint, Linter } from 'eslint';
+import { noNestedEffect } from '../rules/no-nested-effect/no-nested-effect.rule';
 import { noReadAfterAwait } from '../rules/no-read-after-await/no-read-after-await.rule';
 import { noReadInField } from '../rules/no-read-in-field/no-read-in-field.rule';
 import { noSelfWrite } from '../rules/no-self-write/no-self-write.rule';
@@ -15,6 +16,7 @@ import { VERSION } from '../version';
  * The rules, by name.
  */
 const rules = {
+  'no-nested-effect': noNestedEffect,
   'no-read-after-await': noReadAfterAwait,
   'no-read-in-field': noReadInField,
   'no-self-write': noSelfWrite,

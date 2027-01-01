@@ -3,7 +3,7 @@ import { findVariable } from '@typescript-eslint/utils/ast-utils';
 import type { Type } from 'typescript';
 import type { ReactiveFunction } from '../../types/reactive-function.type';
 import type { RuleServices } from '../../types/rule-services.type';
-import { getPropertyName } from '../signal-types/signal-types.utils';
+import { getConstituents, getPropertyName } from '../signal-types/signal-types.utils';
 
 /**
  * The functions of the packages whose first argument is tracked, with what it is for.
@@ -85,6 +85,17 @@ export function getReactiveFunctions(call: TSESTree.CallExpression, services: Ru
 }
 
 /**
+ * Tells whether a call creates an effect, the one of an owner included.
+ *
+ * @param call - The call.
+ * @param services - The source and the types.
+ * @returns `true` for `effect(…)` and `this.effect(…)`.
+ */
+export function isEffect(call: TSESTree.CallExpression, services: RuleServices): boolean {
+  return getKind(call.callee, services) === 'effect';
+}
+
+/**
  * Tells whether a type is the one of a component or of a directive, whatever class of the project or of a package it
  * extends. What declares its `effect()` tells it, as no name of a class would.
  *
@@ -122,7 +133,7 @@ function getKind(callee: TSESTree.Expression, services: RuleServices): ReactiveF
     return undefined;
   }
 
-  return EFFECT_OWNERS.has(getEffectOwner(services.types.getTypeAtLocation(callee.object))) ? 'effect' : undefined;
+  return getConstituents(services.types.getTypeAtLocation(callee.object)).some(type => EFFECT_OWNERS.has(getEffectOwner(type))) ? 'effect' : undefined;
 }
 
 /**

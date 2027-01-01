@@ -128,6 +128,27 @@ export const OWNER: SourceFile = {
 };
 
 /**
+ * What the rule `no-nested-effect` reports, and what to write, shown by the page tools/eslint.
+ */
+export const NESTED: SourceFile = {
+  name: 'no-nested-effect.ts',
+  lang: 'ts',
+  code: `// ✗ each change of the chat adds an effect, and the earlier ones still run
+this.effect(() => {
+  const chat = this.chat();
+  this.effect(() => this._show(chat, this.filter()));
+});
+
+// ✓ one effect reading both
+this.effect(() => this._show(this.chat(), this.filter()));
+
+// ✓ an inner effect, stopped before the next one is created
+watch(this.chat, (chat, _previous, onCleanup) => {
+  onCleanup(this.effect(() => this._show(chat, this.filter())));
+}, { owner: this, immediate: true });`
+};
+
+/**
  * What the rule `no-read-in-field` reports, and what to write, shown by the page tools/eslint.
  */
 export const READ_IN_FIELD: SourceFile = {
