@@ -19,6 +19,11 @@ export type HttpResourceOptions<Value> = {
    */
   readonly defaultValue?: NoInfer<Value>;
   /**
+   * Whether the resource keeps its value while another request loads, as for `resource()`: the results of a search, or the
+   * page of a list, stay until the next ones take their place. By default `false`.
+   */
+  readonly keepValue?: boolean;
+  /**
    * Reads the value from a response whose status is in 200-299 (a status out of it is an `HttpError`): JSON by default,
    * an empty body giving the `defaultValue`. Give it to read text, a `Blob`, or to check the JSON (a schema).
    */

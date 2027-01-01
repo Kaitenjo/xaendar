@@ -202,7 +202,7 @@ interceptors provided through DI.
 - Today the server awaits only the root initializers, the components waiting for their injectors and the async
   structural directives; effects never run there (components are never connected), and the transfer state is
   serialized before any component code runs. `core` does not depend on `di`.
-- `resource(params, loader, { owner, key, equals, defaultValue })` in `@xaendar/reactivity`: a callable getter as
+- `resource(params, loader, { owner, key, equals, defaultValue, keepValue })` in `@xaendar/reactivity`: a callable getter as
   `signal` (`user()` is the value, `T | undefined`), its methods on one shared prototype (`status()`, `error()`,
   `isLoading()`, `hasValue()`, `reload()`, `set()`, `update()`, `asReadonly()`, `[Symbol.dispose]()`), one node per
   resource (a version `Signal.State` with plain fields beside it). `resource` and `Resource` join the compiler's

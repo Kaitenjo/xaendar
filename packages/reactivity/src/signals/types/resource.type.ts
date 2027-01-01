@@ -5,9 +5,11 @@ import type { EffectOwner } from './effect-owner.type';
  * - `idle`: its params are `undefined`, so nothing is loaded and its value is the default one;
  * - `loading`: the loader runs for new params, or again for the same ones while none of its runs has succeeded, its value
  *   the default one meanwhile;
- * - `reloading`: the loader runs again for the same params (`reload()`), its value the one loaded or set before meanwhile;
+ * - `reloading`: the loader runs again for the same params (`reload()`), or for new ones with `keepValue`, its value the
+ *   one loaded or set before meanwhile;
  * - `resolved`: the loader gave its value;
- * - `error`: the loader threw or rejected, its value the last one it gave (or the default one), the error in `error()`;
+ * - `error`: the loader threw or rejected, its value the last one it gave for these params (or the default one), the error
+ *   in `error()`;
  * - `local`: the value was set by `set()` or `update()`.
  */
 export type ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'error' | 'local';
@@ -15,7 +17,7 @@ export type ResourceStatus = 'idle' | 'loading' | 'reloading' | 'resolved' | 'er
 /**
  * What the loader of a {@link Resource} receives at each run. It holds no value of the resource, whose type comes from
  * what the loader gives: during a `reload()` the resource keeps its value, which the loader may read from it
- * (untracked); for new params it holds the default one.
+ * (untracked); for new params it holds the default one, or the one of the params before with `keepValue`.
  *
  * @template Params - The type of the params.
  */
@@ -59,6 +61,14 @@ export type ResourceOptions<Params, Value> = {
    * The type of the value comes from the loader, never from it: `[]` is not a `never[]`.
    */
   readonly defaultValue?: NoInfer<Value>;
+  /**
+   * Whether the resource keeps its value while new params load, its status `reloading` instead of `loading`, `false` by
+   * default: the results of a search, or the page of a list, stay until the next ones take their place. Only a value
+   * loaded or set is kept, and only until the load ends: new params which fail go back to the `defaultValue`, and so do
+   * `undefined` ones. What is shown meanwhile belongs to other params: not for a page about one thing (a user, an order),
+   * which would show one under the name of another.
+   */
+  readonly keepValue?: boolean;
   /**
    * Tells whether new params are the ones loaded already, so that the loader is not called again for them. Defaults to
    * `Object.is`.

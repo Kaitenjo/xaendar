@@ -137,6 +137,18 @@ describe('httpResource', () => {
     expect(fetched).toHaveLength(2);
   });
 
+  it('keeps its value while another request loads with `keepValue`', async () => {
+    const document = documentOf();
+    const page = signals.signal(1);
+    const rows = httpResource<{ url: string }>(() => `api/rows/${page()}`, { owner: ownerOf(document), keepValue: true });
+    await settle();
+    page.set(2);
+    await Promise.resolve();
+    expect([rows.status(), rows()]).toEqual(['reloading', { url: 'https://shop.example/api/rows/1' }]);
+    await settle();
+    expect([rows.status(), rows()]).toEqual(['resolved', { url: 'https://shop.example/api/rows/2' }]);
+  });
+
   it('uses the element of a directive, and the document of the browser without owner', async () => {
     const document = documentOf();
     const viaDirective = httpResource(() => 'a', { owner: ownerOf(document, 'directive') });

@@ -121,7 +121,7 @@ export function httpResource<Value = unknown>(request: () => string | HttpReques
 
       throw error;
     }
-  }, { owner, defaultValue, equals: sameRequest, stream: options.stream, key: HYDRATION && (transfer ?? (!parse || name !== undefined)) ? params => keyOf(params, mark) : undefined });
+  }, { owner, defaultValue, keepValue: options.keepValue, equals: sameRequest, stream: options.stream, key: HYDRATION && (transfer ?? (!parse || name !== undefined)) ? params => keyOf(params, mark) : undefined });
 }
 
 /**

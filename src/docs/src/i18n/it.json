@@ -2653,6 +2653,11 @@
           "title": "Caricare quando cambia un input",
           "p1": "Un componente che carica dati per uno dei suoi input legge l'input in <code>params</code>. Il posto giusto è l'inizializzatore di un campo: la risorsa di un componente parte quando il componente viene connesso, con gli input già impostati, prima di <code>onInit</code>, quindi legge l'input passato dal genitore."
         },
+        "keepingTheValue": {
+          "title": "Tenere ciò che si vede mentre carica il prossimo",
+          "p1": "Con nuovi params la risorsa si svuota mentre carica, e la pagina mostra di nuovo il suo stato di caricamento. Per le pagine di un elenco, o i risultati di una ricerca, passa <code>keepValue: true</code>: il valore resta, con stato <code>'reloading'</code>, finché il prossimo non prende il suo posto. Un <a href=\"/it/templates/await\"><code>@await</code></a> tiene gli elementi del suo contenuto, e <code>isLoading()</code> permette di mostrarli come non aggiornati:",
+          "p2": "Viene tenuto solo un valore caricato, o impostato: il primo caricamento mostra comunque <code>@loading</code>, e una pagina che fallisce mostra il suo errore, mai le righe di quella prima. Ciò che si vede nel frattempo è dei params di prima: non usare l'opzione per la pagina di una cosa sola, un utente o un ordine, che mostrerebbe uno sotto il nome di un altro."
+        },
         "reloadAndLocal": {
           "title": "Ricaricare e aggiornamenti ottimistici",
           "p1": "<code>set()</code> e <code>update()</code> scrivono subito il valore, con stato <code>'local'</code>, annullando l'esecuzione in corso; <code>reload()</code> richiama il loader con gli stessi params. Con <code>defaultValue</code> il valore non è mai <code>undefined</code>."
@@ -2696,7 +2701,9 @@
           "td13": "In una spec",
           "td14": "<code>await fixture.whenStable()</code> aspetta i caricamenti; <code>{ resources: false }</code> per leggere lo stato di caricamento",
           "td15": "Dati di un'API",
-          "td16": "<code>httpResource()</code> di <code>@xaendar/http</code>: la richiesta come params, il suo JSON come valore, trasferito dal server"
+          "td16": "<code>httpResource()</code> di <code>@xaendar/http</code>: la richiesta come params, il suo JSON come valore, trasferito dal server",
+          "td17": "Pagine di un elenco, risultati di una ricerca",
+          "td18": "<code>keepValue: true</code>: il valore resta mentre carica il prossimo"
         }
       },
       "forms": {
@@ -5012,7 +5019,7 @@
           "li2": "<code>@loading</code>, quando una di esse è <code>'loading'</code>, o <code>'reloading'</code> senza un valore;",
           "li3": "il contenuto, quando ognuna ha un valore (<code>hasValue()</code>), anche una <code>'idle'</code> che ha il suo <code>defaultValue</code>;",
           "li4": "niente altrimenti: una resource il cui valore è <code>undefined</code>, come una <code>'idle'</code> senza <code>defaultValue</code>, i cui params hanno dato <code>undefined</code>.",
-          "p2": "Una resource ricaricata con <code>reload()</code> è <code>'reloading'</code> con il suo valore, e tiene il contenuto: i suoi elementi restano, legati al valore mostrato, e il nuovo valore lo sostituisce quando arriva. Leggi <code>isLoading()</code> nel contenuto per mostrare l'aggiornamento. Nuovi params caricano da capo, mostrando di nuovo il <code>@loading</code>:"
+          "p2": "Una resource ricaricata con <code>reload()</code> è <code>'reloading'</code> con il suo valore, e tiene il contenuto: i suoi elementi restano, legati al valore mostrato, e il nuovo valore lo sostituisce quando arriva. Leggi <code>isLoading()</code> nel contenuto per mostrare l'aggiornamento. Nuovi params caricano da capo, mostrando di nuovo il <code>@loading</code>, a meno che la resource non abbia <code>keepValue: true</code>, che tiene il contenuto anche per loro:"
         },
         "failure": {
           "title": "Errori delle resource",

@@ -28,12 +28,12 @@ public readonly text = signal('');
  */
 private readonly _query = debounced(this.text, 300);
 /**
- * The results, requested once per pause in the typing.
+ * The results, requested once per pause in the typing, the last ones shown until the next ones arrive.
  */
 public readonly results = resource(
   () => this._query() || undefined,
   ({ params, abortSignal }) => search(params, abortSignal),
-  { owner: this }
+  { owner: this, keepValue: true }
 );`
 };
 

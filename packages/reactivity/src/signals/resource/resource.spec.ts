@@ -589,6 +589,143 @@ describe('resource', () => {
     owner.stop();
   });
 
+  describe('keepValue', () => {
+    /**
+     * Creates a resource with `keepValue` whose loads the spec settles, and the journal of what its readers see.
+     */
+    function keeping(first: number | undefined, options: Partial<ResourceOptions<number, string[]>> = {}) {
+      const id = signal(first);
+      const loads = new Array<ReturnType<typeof deferred<string[]>>>();
+      const rows = standalone(resource(() => id(), () => {
+        const load = deferred<string[]>();
+        loads.push(load);
+        return load.promise;
+      }, { owner: null, keepValue: true, ...options }));
+      const seen: string[] = [];
+      disposers.push({ [Symbol.dispose]: effect(() => void seen.push(`${rows.status()} ${rows()?.join() ?? '-'}`)) });
+      return {
+        id,
+        rows,
+        seen,
+        loads,
+        async settle(load: number, value: string[] | Error): Promise<void> {
+          value instanceof Error ? loads[load].reject(value) : loads[load].resolve(value);
+          await flush();
+        },
+        async open(next: number | undefined): Promise<void> {
+          id.set(next);
+          await flush();
+        }
+      };
+    }
+
+    it('keeps the value of the params before while new ones load', async () => {
+      const { rows, seen, settle, open } = keeping(1);
+      await settle(0, ['a']);
+      await open(2);
+      expect([rows.isLoading(), rows.hasValue()]).toEqual([true, true]);
+      await settle(1, ['b']);
+      expect(seen).toEqual(['loading -', 'resolved a', 'reloading a', 'resolved b']);
+    });
+
+    it('is loading with its default value until a load succeeds, however many params come first', async () => {
+      const { seen, settle, open } = keeping(1, { defaultValue: [] });
+      await open(2);
+      await open(3);
+      await settle(2, ['c']);
+      expect([...new Set(seen)]).toEqual(['loading ', 'resolved c']);
+    });
+
+    it('leaves no value of other params with the ones which fail, nor with the next ones', async () => {
+      const { seen, settle, open } = keeping(1, { defaultValue: ['none'] });
+      await settle(0, ['a']);
+      await open(2);
+      await settle(1, new Error('down'));
+      await open(3);
+      await settle(2, ['c']);
+      expect(seen).toEqual(['loading none', 'resolved a', 'reloading a', 'error none', 'loading none', 'resolved c']);
+    });
+
+    it('goes back to its default value without params', async () => {
+      const { seen, settle, open } = keeping(1);
+      await settle(0, ['a']);
+      await open(undefined);
+      await open(2);
+      expect(seen).toEqual(['loading -', 'resolved a', 'idle -', 'loading -']);
+    });
+
+    it('keeps a value set, and the one of the same params when their reload() fails', async () => {
+      const { rows, seen, settle, open } = keeping(1);
+      rows.set(['mine']);
+      await open(2);
+      await settle(1, ['b']);
+      rows.reload();
+      await settle(2, new Error('down'));
+      expect(seen).toEqual(['loading -', 'reloading mine', 'resolved b', 'reloading b', 'error b']);
+    });
+
+    it('takes a reload() of params loading as their load, leaving no value of others when it fails', async () => {
+      const { rows, seen, settle, open } = keeping(1);
+      await settle(0, ['a']);
+      await open(2);
+      rows.reload();
+      await settle(2, new Error('down'));
+      expect(seen.slice(-2)).toEqual(['reloading a', 'error -']);
+    });
+
+    it('calls no loader for params equal to the ones loaded', async () => {
+      const { rows, loads, settle, open } = keeping(1, { equals: (a, b) => a % 10 === b % 10 });
+      await settle(0, ['a']);
+      await open(11);
+      expect([rows.status(), loads.length]).toEqual(['resolved', 1]);
+    });
+
+    it('tells no reloading for a loader giving its value at once', async () => {
+      const id = signal(1);
+      const rows = standalone(resource(() => id(), ({ params }) => params, { owner: null, keepValue: true }));
+      const seen: string[] = [];
+      const stop = effect(() => void seen.push(`${rows.status()} ${rows()}`));
+      id.set(2);
+      await flush();
+      expect(seen).toEqual(['resolved 1', 'resolved 2']);
+      stop();
+    });
+
+    it('keeps its value while its params throw, as without the option, and when they come back', async () => {
+      const id = signal(1);
+      const load = deferred<string>();
+      const rows = standalone(resource(() => {
+        if (id() === 0) {
+          throw new Error('params');
+        }
+
+        return id();
+      }, ({ params }) => params === 1 ? 'a' : load.promise, { owner: null, keepValue: true }));
+      id.set(0);
+      await flush();
+      expect([rows.status(), rows()]).toEqual(['error', 'a']);
+      id.set(2);
+      await flush();
+      expect([rows.status(), rows()]).toEqual(['reloading', 'a']);
+    });
+
+    it('is idle with its default value once its owner is destroyed while new params load, which load again', async () => {
+      const owner = laterOwner();
+      const { id, rows, settle } = keeping(1, { owner });
+      owner.start();
+      await settle(0, ['a']);
+      id.set(2);
+      await flush();
+      owner.stop();
+      expect([rows.status(), rows()]).toEqual(['idle', undefined]);
+      owner.start();
+      expect([rows.status(), rows()]).toEqual(['loading', undefined]);
+      await settle(2, ['b']);
+      expect([rows.status(), rows()]).toEqual(['resolved', ['b']]);
+      owner.stop();
+    });
+  });
+
   it('is disposed ahead of its owner by [Symbol.dispose]()', () => {
     const owner = laterOwner();
     let aborted: AbortSignal | undefined;
@@ -816,6 +953,17 @@ describe('resource adopting the value of a server', () => {
     // Retried as any error, by reload()
     failed.reload();
     expect(failed()).toBe('loaded');
+  });
+
+  it('keeps with `keepValue` the value the server loaded, and shows a loading for params coming before it arrived', async () => {
+    const id = signal(1);
+    const create = () => resource(() => id(), () => new Promise<string>(() => undefined), { owner, key: params => `user:${params}`, keepValue: true });
+    const { user } = adopting({ 'user:1': ['Ada'] }, create);
+    const { user: streamed } = adopting({ 'user:1': 'pending' }, create);
+    id.set(2);
+    await flush();
+    expect([user.status(), user()]).toEqual(['reloading', 'Ada']);
+    expect([streamed.status(), streamed()]).toEqual(['loading', undefined]);
   });
 
   it('asks the host for a key and an owner only, and loads what it does not give', () => {

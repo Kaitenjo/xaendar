@@ -68,8 +68,8 @@ function defineResourceClass() {
      */
     public value: unknown;
     /**
-     * Whether {@link value} was loaded or set, instead of being the default one: a `reload()` keeps it only then, being
-     * `loading` as the first load until one succeeds.
+     * Whether {@link value} was loaded or set, instead of being the default one: a `reload()`, or new params with
+     * `keepValue`, keep it only then, being `loading` as the first load until one succeeds.
      */
     public filled = false;
     /**
@@ -273,7 +273,8 @@ export const RESOURCE_PROTOTYPE = /* @__PURE__ */ (() => Object.create(Function.
  * server (see {@link adopt}).
  *
  * The loader receives the params and an `AbortSignal` aborted when the run is no longer needed. During a `reload()`
- * the resource keeps its value, which the loader may read from it (untracked); for new params it holds the default one.
+ * the resource keeps its value, which the loader may read from it (untracked); for new params it holds the default one,
+ * or the one of the params before with `keepValue`.
  * A run interrupted without a result (the owner destroyed, the resource disposed) gives the resource back the status
  * it had before. A result coming from a run aborted, superseded or disposed is dropped; a loader throwing or rejecting
  * sets the status `error`, the last value kept, retried by `reload()` or other params only.
@@ -375,8 +376,9 @@ function step(node: ResourceNode): void {
     if (aborted) {
       node.status = node.interrupted;
       if (node.status === 'idle') {
-        // Loaded again by the next run, the value being the default one already
+        // Loaded again by the next run, the value of other params `keepValue` kept left with them
         node.loaded = undefined;
+        empty(node);
       }
 
       node.set(undefined);
@@ -426,8 +428,7 @@ function start(node: ResourceNode, params: unknown): PromiseLike<void> | undefin
     if (node.status !== 'idle' && (node.status !== 'local' || node.loaded !== undefined)) {
       const aborted = detach(node);
       node.status = 'idle';
-      node.value = node.options.defaultValue;
-      node.filled = false;
+      empty(node);
       node.error = undefined;
       node.loaded = undefined;
       node.set(undefined);
@@ -453,7 +454,7 @@ function start(node: ResourceNode, params: unknown): PromiseLike<void> | undefin
     }
   }
 
-  return load(node, params, 'loading');
+  return load(node, params, node.options.keepValue ? 'reloading' : 'loading', true);
 }
 
 /**
@@ -599,19 +600,22 @@ function keyOf(key: string | ((params: never) => string | undefined), params: un
 
 /**
  * Calls the loader, aborting the run in progress: `loading` resets the value to the default one, `reloading` keeps it, or
- * is a `loading` too while no load has succeeded and no value was set, the default one being no data to show meanwhile.
+ * is a `loading` too while the resource holds no value loaded or set, the default one being no data to show meanwhile.
  *
  * @param node - The node of the resource.
  * @param params - The params to load.
- * @param status - `loading` for new params, `reloading` for the ones loaded.
+ * @param status - `loading` for new params, `reloading` for the ones loaded, or for new ones with `keepValue`.
+ * @param fresh - Whether the params are new ones: interrupted, the run leaves the resource `idle`.
  * @returns A promise settling once the run settles, never rejecting, for a loader giving a promise: the server waits for
  *   it (see {@link _serveResource}).
  */
-function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloading'): PromiseLike<void> | undefined {
+function load(node: ResourceNode, params: unknown, status: 'loading' | 'reloading', fresh = status === 'loading'): PromiseLike<void> | undefined {
   const aborted = detach(node);
   if (status === 'loading') {
-    node.value = node.options.defaultValue;
-    node.filled = false;
+    empty(node);
+  }
+
+  if (fresh) {
     node.interrupted = 'idle';
   } else if (node.status !== 'reloading' && node.status !== 'loading') {
     // A reload of a run in progress goes back where that one would
@@ -664,6 +668,11 @@ function settle(node: ResourceNode, controller: AbortController, status: 'resolv
 
   node.controller = undefined;
   if (status === 'error') {
+    if (node.interrupted === 'idle') {
+      // New params: the value `keepValue` kept is of other ones, and would pass for theirs
+      empty(node);
+    }
+
     fail(node, result);
   } else {
     node.status = 'resolved';
@@ -672,6 +681,16 @@ function settle(node: ResourceNode, controller: AbortController, status: 'resolv
     node.error = undefined;
     node.set(undefined);
   }
+}
+
+/**
+ * Gives a resource its default value back, as one that loaded nothing.
+ *
+ * @param node - The node of the resource.
+ */
+function empty(node: ResourceNode): void {
+  node.value = node.options.defaultValue;
+  node.filled = false;
 }
 
 /**

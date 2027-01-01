@@ -16,6 +16,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
         { name: 'request', group: 'parameters', signature: 'request: () => string | HttpRequest | undefined', snippets: [SEARCH] },
         { name: 'owner', group: 'options', signature: 'readonly owner: EffectOwner | null' },
         { name: 'defaultValue', group: 'options', signature: 'readonly defaultValue?: NoInfer<Value>' },
+        { name: 'keepValue', group: 'options', signature: 'readonly keepValue?: boolean' },
         { name: 'parse', group: 'options', signature: 'readonly parse?: (response: Response) => Value | PromiseLike<Value>' },
         { name: 'transfer', group: 'options', signature: 'readonly transfer?: boolean' },
         { name: 'key', group: 'options', signature: 'readonly key?: string' },
@@ -151,6 +152,7 @@ function httpResource<Value = unknown>(request: () => string | HttpRequest | und
       signature: `type HttpResourceOptions<Value> = {
   readonly owner: EffectOwner | null;
   readonly defaultValue?: NoInfer<Value>;
+  readonly keepValue?: boolean;
   readonly parse?: (response: Response) => Value | PromiseLike<Value>;
   readonly transfer?: boolean;
   readonly key?: string;

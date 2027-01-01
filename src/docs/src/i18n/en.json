@@ -2653,6 +2653,11 @@
           "title": "Loading when an input changes",
           "p1": "A component loading data for one of its inputs reads the input in <code>params</code>. A field initializer is the place: the resource of a component starts when the component is connected, once its inputs are set, before <code>onInit</code>, so it reads the input the parent gave."
         },
+        "keepingTheValue": {
+          "title": "Keeping what is shown while the next one loads",
+          "p1": "New params empty the resource while they load, and the page shows its loading state again. For the pages of a list, or the results of a search, give <code>keepValue: true</code>: the value stays, its status <code>'reloading'</code>, until the next one takes its place. An <a href=\"/en/templates/await\"><code>@await</code></a> keeps the elements of its content, and <code>isLoading()</code> tells them to look out of date:",
+          "p2": "Only a value that was loaded, or set, is kept: the first load still shows <code>@loading</code>, and a page that fails shows its error, never the rows of the one before. What is on screen meanwhile belongs to the params before: leave the option out of a page about one thing, a user or an order, which would show one under the name of another."
+        },
         "reloadAndLocal": {
           "title": "Reloading and optimistic updates",
           "p1": "<code>set()</code> and <code>update()</code> write the value at once, its status <code>'local'</code>, aborting the run in progress; <code>reload()</code> calls the loader again for the same params. With <code>defaultValue</code> the value is never <code>undefined</code>."
@@ -2696,7 +2701,9 @@
           "td13": "In a spec",
           "td14": "<code>await fixture.whenStable()</code> waits for the loads; <code>{ resources: false }</code> to read the loading state",
           "td15": "Data of an API",
-          "td16": "<code>httpResource()</code> of <code>@xaendar/http</code>: the request as params, its JSON as the value, transferred by the server"
+          "td16": "<code>httpResource()</code> of <code>@xaendar/http</code>: the request as params, its JSON as the value, transferred by the server",
+          "td17": "Pages of a list, results of a search",
+          "td18": "<code>keepValue: true</code>: the value stays while the next one loads"
         }
       },
       "forms": {
@@ -5012,7 +5019,7 @@
           "li2": "<code>@loading</code>, when one of them is <code>'loading'</code>, or <code>'reloading'</code> without a value;",
           "li3": "the content, when every one holds a value (<code>hasValue()</code>), an <code>'idle'</code> one holding its <code>defaultValue</code> too;",
           "li4": "nothing otherwise: a resource whose value is <code>undefined</code>, as one <code>'idle'</code> without a <code>defaultValue</code>, whose params gave <code>undefined</code>.",
-          "p2": "A resource reloaded by <code>reload()</code> is <code>'reloading'</code> with its value, and keeps the content: its elements stay, bound to the value shown, and the new value replaces it once it arrives. Read <code>isLoading()</code> in the content to show the refresh. New params load from scratch, the <code>@loading</code> shown again:"
+          "p2": "A resource reloaded by <code>reload()</code> is <code>'reloading'</code> with its value, and keeps the content: its elements stay, bound to the value shown, and the new value replaces it once it arrives. Read <code>isLoading()</code> in the content to show the refresh. New params load from scratch, the <code>@loading</code> shown again, unless the resource has <code>keepValue: true</code>, which keeps the content for them too:"
         },
         "failure": {
           "title": "Errors of the resources",

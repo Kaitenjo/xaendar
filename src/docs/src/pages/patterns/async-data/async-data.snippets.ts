@@ -59,6 +59,46 @@ public async add(title: string): Promise<void> {
 };
 
 /**
+ * The snippet `orders.ts`, shown by the page patterns/async-data.
+ */
+export const KEEP_VALUE: SourceFile = {
+  name: 'orders.ts',
+  lang: 'ts',
+  code: `/**
+ * The page shown.
+ */
+public readonly page = signal(1);
+/**
+ * The orders of the page, the ones of the page before shown while they load.
+ */
+public readonly orders = resource(
+  () => this.page(),
+  ({ params, abortSignal }) => fetchOrders(params, abortSignal),
+  { owner: this, keepValue: true }
+);`
+};
+
+/**
+ * The snippet `orders.html`, shown by the page patterns/async-data.
+ */
+export const KEEP_VALUE_TEMPLATE: SourceFile = {
+  name: 'orders.html',
+  lang: 'html',
+  code: `@await (orders) {
+  <ul class.stale="{orders.isLoading()}">
+    @for (order of orders(); track order.id) {
+      <li>{ order.title }</li>
+    }
+  </ul>
+} @loading {
+  <p>Loading…</p>
+} @error {
+  <p>This page is not available.</p>
+}
+<button (click)="page.set(page() + 1)">Next</button>`
+};
+
+/**
  * The snippet `server-resource.ts`, shown by the page patterns/async-data.
  */
 export const SERVER_RESOURCE: SourceFile = {

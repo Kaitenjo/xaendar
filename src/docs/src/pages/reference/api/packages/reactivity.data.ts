@@ -172,6 +172,11 @@ function resource<Value, Params>(params: () => Params | undefined, loader: Resou
           signature: 'readonly defaultValue?: NoInfer<Value>'
         },
         {
+          name: 'keepValue',
+          group: 'options',
+          signature: 'readonly keepValue?: boolean'
+        },
+        {
           name: 'equals',
           group: 'options',
           signature: 'readonly equals?: (a: Params, b: Params) => boolean'
@@ -588,6 +593,7 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
       signature: `type ResourceOptions<Params, Value> = {
   readonly owner: EffectOwner | null;
   readonly defaultValue?: NoInfer<Value>;
+  readonly keepValue?: boolean;
   readonly equals?: (a: Params, b: Params) => boolean;
   readonly key?: string | ((params: Params) => string | undefined);
   readonly stream?: boolean;
@@ -602,6 +608,11 @@ function fromEvent<Target extends EventTarget, Type extends EventName<Target>>(t
           name: 'defaultValue',
           group: 'properties',
           signature: 'readonly defaultValue?: NoInfer<Value>'
+        },
+        {
+          name: 'keepValue',
+          group: 'properties',
+          signature: 'readonly keepValue?: boolean'
         },
         {
           name: 'equals',

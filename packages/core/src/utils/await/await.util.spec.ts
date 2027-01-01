@@ -26,7 +26,7 @@ const { _scope, STRUCTURAL_LAYOUT, ELEMENT_LAYOUT, clear, mountNode, refresh, up
 const { _await, _selectAwaited } = await import('./await.util');
 const { CREATE_NODES } = await import('../create-nodes/create-nodes.util');
 const { _SSR_MARKERS, MAX_BLOCK_RENDERS } = await import('../../costants');
-const { signal } = await import('@xaendar/reactivity');
+const { resource, signal } = await import('@xaendar/reactivity');
 const { reportError } = await import('../report-error/report-error.util');
 const { _try } = await import('../try/try.util');
 
@@ -143,6 +143,27 @@ describe('_await', () => {
     posts.state.set({ status: 'error', value: [], error: new Error('down') });
     await flush();
     expect(text(parent)).toEqual(['error']);
+  });
+
+  it('keeps the nodes of its content while the next page of a resource with `keepValue` loads', async () => {
+    const page = signal(1);
+    const answers = new Array<(rows: string[]) => void>();
+    const rows = resource(() => page(), () => new Promise<string[]>(resolve => answers.push(resolve)), { owner: null, keepValue: true });
+    const parent = document.createElement('div');
+    _await(parent, createRoot(), null, awaitOf([rows], all()));
+    expect(text(parent)).toEqual(['loading']);
+    answers[0](['a']);
+    await vi.waitFor(() => expect(text(parent)).toEqual(['content']));
+
+    const content = parent.querySelector('span');
+    page.set(2);
+    await vi.waitFor(() => expect(rows.status()).toBe('reloading'));
+    expect(parent.querySelector('span')).toBe(content);
+    answers[1](['b']);
+    await vi.waitFor(() => expect(rows()).toEqual(['b']));
+    await flush();
+    expect(parent.querySelector('span')).toBe(content);
+    rows[Symbol.dispose]();
   });
 
   it('gets its block with the marker of an @await', () => {

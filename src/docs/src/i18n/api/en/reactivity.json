@@ -110,6 +110,7 @@
       "loader": "<p>Loads the value, called with a <a href=\"/en/reference/api/reactivity/ResourceLoaderContext\"><code>ResourceLoaderContext</code></a>: give its <code>abortSignal</code> to <code>fetch</code> and to whatever it waits for. It runs untracked, before and after its <code>await</code>s: the signals it reads never make it run again.</p>",
       "owner": "<p>The component or the directive the resource belongs to, <code>this</code> in a field initializer. The resource runs through its <code>effect</code>: it loads once the owner is connected, its inputs set, before <code>onInit</code> (an element never connected loads nothing); it is aborted and disposed when the owner is destroyed; removed with the DOM APIs, it keeps loading and loads again at its return only if the params changed. Inserted again after being destroyed, the owner starts it again, which loads nothing for the params resolved already.</p><p>It is required, so that no resource is left loading by mistake after its component: <code>null</code> is for one that lives as long as the application, as one a module exports.</p>",
       "defaultValue": "<p>The value while the resource has none: <code>idle</code>, <code>loading</code>, <code>error</code> before any value. With it, the type of the value leaves out <code>undefined</code>.</p>",
+      "keepValue": "<p>Keeps the value while new params load, the status <code>reloading</code> instead of <code>loading</code>: an <code>@await</code> keeps showing its content, the results of a search or the page of a list. Only a value loaded or set is kept, and only until the load ends: new params which fail go back to the default value, as <code>undefined</code> ones do. What is shown meanwhile belongs to other params: leave it out for a page about one thing, a user or an order. Defaults to <code>false</code>.</p>",
       "equals": "<p>Tells whether new params are the ones loaded already, so that the loader is not called for them: for params made of a new object at each run. Defaults to <code>Object.is</code>.</p>",
       "key": "<p>Names the data the params load, given as a text or computed from the params (<code>id =&gt; `user:${id}`</code>). On the server, the resource of a component holding a key writes its value into the page once loaded (or its error, as its message), and in the browser its first params take it while the component hydrates, without calling the loader, so the component hydrates on the data the server rendered; a component created in the browser loads its own. The browser compares no params: give each data a key of its own (a key two resources of the page give with other values is not transferred, with a warning). Without key the browser loads again. The value must be one the transfer state can carry. A function giving <code>undefined</code> transfers nothing for those params: the server calls it once they are loaded, so the loader may tell which data not to share (a response to a request authenticated by cookies), and the browser loads them again.</p>",
       "stream": "<p>Whether a page <a href=\"/en/reference/api/ssr/renderToStream\"><code>renderToStream()</code></a> renders is sent without waiting for the first load: the <code>@await</code> blocks listing the resource show their <code>@loading</code>, then their content, which the page brings later. In the browser the resource is <code>loading</code> until the value arrives, without calling its loader, which runs only if the page ends without it. It needs a <code>key</code>: without one the page waits, with a warning. Every other rendering waits for it as for any resource. Defaults to <code>false</code>. See <a href=\"/en/tools/ssr/streaming\">Streaming</a>.</p>"
@@ -121,7 +122,7 @@
       },
       "lifecycle": {
         "title": "Values and statuses",
-        "body": "<p>New params reset the value to the default one while they load (<code>loading</code>); <code>reload()</code> keeps the one loaded or set (<code>reloading</code>), and is a <code>loading</code> again while no load has succeeded. An error keeps the last value. <code>set()</code> and <code>update()</code> write a value at once (<code>local</code>) and abort the run in progress.</p>"
+        "body": "<p>New params reset the value to the default one while they load (<code>loading</code>), unless <code>keepValue</code> keeps the one there is (<code>reloading</code>); <code>reload()</code> keeps the one loaded or set (<code>reloading</code>), and is a <code>loading</code> again while no load has succeeded. An error keeps the last value. <code>set()</code> and <code>update()</code> write a value at once (<code>local</code>) and abort the run in progress.</p>"
       },
       "server": {
         "title": "On the server",
@@ -303,7 +304,7 @@
     "members": {
       "idle": "<p>The params are <code>undefined</code>, or the owner did not start the resource yet: nothing loads, the value is the default one.</p>",
       "loading": "<p>The loader runs for new params, or again for the same ones while no load has succeeded, the value the default one meanwhile.</p>",
-      "reloading": "<p>The loader runs again for the same params (<code>reload()</code>), the value loaded or set before kept.</p>",
+      "reloading": "<p>The loader runs again for the same params (<code>reload()</code>), or for new ones with <code>keepValue</code>, the value loaded or set before kept.</p>",
       "resolved": "<p>The loader gave the value.</p>",
       "error": "<p>The loader or the params threw or rejected: the last value is kept, the error read with <code>error()</code>.</p>",
       "local": "<p>The value was written by <code>set()</code> or <code>update()</code>.</p>"
@@ -327,6 +328,7 @@
     "members": {
       "owner": "<p>The component or the directive the resource belongs to, required: <code>null</code> for one that lives as long as the application.</p>",
       "defaultValue": "<p>The value while the resource has none.</p>",
+      "keepValue": "<p>Whether the value stays while new params load.</p>",
       "equals": "<p>Tells whether new params are the ones loaded already.</p>",
       "key": "<p>Names the data the params load, so that the server transfers the value to the browser.</p>",
       "stream": "<p>Whether a page rendered with <code>renderToStream()</code> is sent without waiting for the first load.</p>"

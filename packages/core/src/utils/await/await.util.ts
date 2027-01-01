@@ -42,7 +42,7 @@ let failure: unknown;
  * content when every resource holds a value (`hasValue()`, whatever its status: an `idle` one holding its
  * `defaultValue` too), the type-check narrowing each one in it, else nothing: a resource holding `undefined` (`idle`
  * without a `defaultValue`) keeps the content from rendering. A `reload()` keeps the content shown, with the value it
- * had; new params load from the `defaultValue`, the `@loading` shown.
+ * had; new params load from the `defaultValue`, the `@loading` shown, or keep the content too with `keepValue`.
  *
  * The block is a constant of the module of the template (see `AwaitBlock`), rendered as an `@if`: its binding selects
  * the branch from the statuses of the resources, every one read, so that it follows each of them, and renders it,

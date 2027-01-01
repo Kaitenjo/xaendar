@@ -1,0 +1,6 @@
+{
+  "type": "feature",
+  "packages": ["reactivity", "http"],
+  "en": "`keepValue: true` of a `resource()` or an `httpResource()` keeps its value while new params load: the pages of a list, or the results of a search, stay on screen, in an `@await` too, until the next ones take their place. The status is then `reloading`, and `isLoading()` tells them to look out of date.",
+  "it": "`keepValue: true` di una `resource()` o di una `httpResource()` tiene il suo valore mentre si caricano nuovi params: le pagine di un elenco, o i risultati di una ricerca, restano sullo schermo, anche in un `@await`, finché i prossimi non prendono il loro posto. Lo stato è allora `reloading`, e `isLoading()` permette di mostrarli come non aggiornati."
+}
