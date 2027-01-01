@@ -1,0 +1,14 @@
+{
+  "type": "breaking",
+  "packages": [
+    "core",
+    "reactivity",
+    "compiler",
+    "build-tools",
+    "language-core",
+    "vscode-client",
+    "claude-plugin"
+  ],
+  "en": "`length` and `name` of a signal read without its call (`items.length > 0`), which are the ones of a function, are a type error telling to call the signal, for the inputs, the queries and the resources too. In a template the build and the editor say what to write, `items().length`, also in a text and in an `@if`, where the mistake went unnoticed.",
+  "it": "`length` e `name` di un signal letti senza la chiamata (`items.length > 0`), che sono quelli di una funzione, sono un errore di tipo che dice di chiamare il signal, anche per gli input, le query e le risorse. In un template la build e l’editor dicono che cosa scrivere, `items().length`, anche in un testo e in un `@if`, dove l’errore passava inosservato."
+}

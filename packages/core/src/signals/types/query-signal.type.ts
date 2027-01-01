@@ -1,3 +1,5 @@
+import type { _Uncalled } from '@xaendar/reactivity';
+
 /**
  * A read-only reactive value holding the result of a query on the Shadow DOM of a component.
  *
@@ -7,7 +9,7 @@
  *
  * @template Value - The type of the queried value (e.g. `HTMLElement | null` or `HTMLElement[]`). Defaults to `unknown`.
  */
-export type QuerySignal<Value = unknown> = Pick<Signal.State<Value>, 'get'> & {
+export type QuerySignal<Value = unknown> = Pick<Signal.State<Value>, 'get'> & _Uncalled & {
   /**
    * Reads the current result of the query.
    *

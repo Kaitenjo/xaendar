@@ -10,7 +10,7 @@
 signal<T>(value: T, { equals? }?): Signal<T>
 ```
 
-A writable signal: read it by calling it, write it with set or update. `JSON.stringify` writes the value of every signal it finds, inputs, models, queries and resources included, reading them as a call does (an effect storing `JSON.stringify(store)` follows them all; one holding `undefined` is left out); `structuredClone` and `postMessage` throw on a signal.
+A writable signal: read it by calling it, write it with set or update. `JSON.stringify` writes the value of every signal it finds, inputs, models, queries and resources included, reading them as a call does (an effect storing `JSON.stringify(store)` follows them all; one holding `undefined` is left out); `structuredClone` and `postMessage` throw on a signal. `length` and `name` of a signal not called are a type error (`items().length`, never `items.length`), as on every signal: inputs, queries, resources.
 
 ### computed (function)
 

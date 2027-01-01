@@ -3926,6 +3926,10 @@
           "callout4": {
             "heading": "Letture fuori da un contesto reattivo",
             "body": "Leggere un signal in un gestore di eventi o in un metodo qualsiasi restituisce solo il valore: nessuno si sottoscrive. Vengono tracciate solo le letture fatte mentre è in esecuzione un signal derivato, un effetto o un binding del template."
+          },
+          "callout5": {
+            "heading": "length e name di un signal non sono quelli del suo valore",
+            "body": "Un signal è una funzione, e una funzione ha <code>length</code> e <code>name</code> propri. I tipi rendono <code>items.length &gt; 0</code> un errore che dice di chiamare il signal, e nei template lo dice la build: scrivi <code>items().length</code>. In una stringa e in quasi tutte le condizioni TypeScript li accetta, e li segnala <a href=\"/it/tools/eslint\">la regola <code>no-uncalled-signal</code></a>."
           }
         },
         "summary": {
@@ -6752,7 +6756,7 @@
           "requireOwner": "In un componente o in una direttiva, <code>effect()</code> importata da <code>@xaendar/reactivity</code>, anche quando il suo risultato viene usato, e una <code>resource</code>, una <code>httpResource</code> o un <code>watch</code> con <code>owner: null</code>. La distruzione del componente non li ferma: continuano a reagire, e lo tengono in memoria. L’editor propone <code>this.effect()</code> e <code>owner: this</code>. Fuori dai componenti, e nei loro membri statici, non vengono segnalati: lì conserva la funzione che <code>effect()</code> restituisce, e chiamala quando i signal non vanno più osservati; <code>owner: null</code> è per ciò che vive quanto l’applicazione.",
           "noNestedEffect": "Un effetto o un <code>watch</code> creato da un effetto, o dalla callback di un <code>watch</code>, che nulla ferma: ogni esecuzione ne crea un altro, e quelli delle esecuzioni precedenti restano attivi. Un solo effetto può leggere tutti i signal; quando quello interno serve, crealo in un <code>watch</code> e passa a <code>onCleanup</code> la funzione che lo ferma. Se il codice usa quella funzione, o crea l’effetto più tardi, in un listener o in un <code>then</code>, non viene segnalato nulla.",
           "noReadInField": "Un campo il cui valore legge un signal. Il valore viene calcolato una volta, quando l’oggetto viene creato: in un componente gli input non sono ancora arrivati. Quando al campo serve proprio il primo valore, <code>untracked(() =&gt; …)</code> lo dichiara.",
-          "noUncalledSignal": "Un signal senza la chiamata in una stringa, o in una condizione, dove è sempre vero. In una stringa la chiamata la aggiunge <code>--fix</code>; in una condizione la propone l’editor. Una condizione su un signal che può non esserci ancora, come una variabile <code>let</code> o un campo dichiarato con <code>!</code> e creato al primo uso, non viene segnalata. Nei template lo stesso controllo lo fa la build.",
+          "noUncalledSignal": "Un signal senza la chiamata in una stringa, o in una condizione, dove è sempre vero. In una stringa la chiamata la aggiunge <code>--fix</code>; in una condizione la propone l’editor. Una condizione su un signal che può non esserci ancora, come una variabile <code>let</code> o un campo dichiarato con <code>!</code> e creato al primo uso, non viene segnalata. Negli stessi punti vengono segnalati <code>length</code> e <code>name</code> di un signal, che lì TypeScript accetta. Nei template lo stesso controllo lo fa la build.",
           "requireUntracked": "Un effetto che crea un custom element con <code>document.createElement</code> o scrivendo HTML, o chiama <code>dispatchEvent</code>, fuori da <code>untracked</code>. I listener aggiunti con <code>addEventListener</code> e il codice dell’elemento girano subito, dentro l’effetto, che dipenderebbe da ogni signal che leggono. <code>createComponent</code>, il <code>dispatch</code> di un output e il <code>set</code> di un model girano già senza tracciamento, e non vengono segnalati; nemmeno ciò che segue un <code>await</code>, dove niente è più tracciato.",
           "noUnsafeHtml": "Un testo che diventa HTML e che non è né una costante del codice né il risultato di una funzione il cui nome dice che lo ripulisce (<code>sanitizeHtml</code>, <code>DOMPurify.sanitize</code>, non <code>unescapeHtml</code> né <code>sanitizeUrl</code>): <code>innerHTML</code>, <code>outerHTML</code>, <code>srcdoc</code>, <code>insertAdjacentHTML</code> e simili, <code>document.write</code>, l’attributo <code>srcdoc</code> passato a <code>setAttribute</code> e <code>trustHtml()</code>."
         }
@@ -7061,6 +7065,10 @@
     "'count' is a signal or a function, not the value expected here: call it to read its value, count().": {
       "cause": "Un signal, o un metodo, senza le parentesi dove è atteso il suo valore: un input di un componente o di una direttiva, una proprietà di stile, la lista di un @for, un argomento di una chiamata.",
       "fix": "Chiamalo: quantity=\"{ count() }\"."
+    },
+    "'items' is a signal, whose length is the one of a function: call it to read its value, items().length.": {
+      "cause": "La lunghezza, o il nome, di un signal senza le parentesi: un signal è una funzione, quindi sono quelli della funzione, non del suo valore.",
+      "fix": "Chiamalo: @if (items().length), { user().name }."
     },
     "'user()' is a value, not the signal or the function expected here: give it without calling it, user.": {
       "cause": "Il valore di un signal, o di una risorsa, dove viene letto il signal stesso: le risorse elencate da un @await, le righe di @@virtualRows, un input che accetta un signal.",

@@ -38,6 +38,15 @@ export type QueryParam<Value> = {
    */
   (): Value;
   /**
+   * The parameters of the function, never the length of the value: `search().length`. An error as the one of any signal
+   * (see `Uncalled` of `@xaendar/reactivity`, which this package does not depend on).
+   */
+  readonly length: (this: never) => 'call the signal to read its value';
+  /**
+   * The name of the function, never the one of the value: `filter().name`.
+   */
+  readonly name: (this: never) => 'call the signal to read its value';
+  /**
    * Writes the value into the URL, in one navigation with the other parameters set in the same task, and with the ones
    * a navigation in progress still carries, which then answers `cancelled`. The writes replacing the entry navigate at
    * most once every 60 ms, with the last values.

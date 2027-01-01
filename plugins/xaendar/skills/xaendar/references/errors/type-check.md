@@ -119,6 +119,11 @@ Messages prefixed `[TypeChecker]`.
 - **Cause:** A signal, or a method, without its parentheses where its value is expected: an input of a component or of a directive, a style property, the list of a @for, an argument of a call.
 - **Fix:** Call it: quantity="{ count() }".
 
+### `'items' is a signal, whose length is the one of a function: call it to read its value, items().length.`
+
+- **Cause:** The length, or the name, of a signal without its parentheses: a signal is a function, so they are the ones of the function, not of its value.
+- **Fix:** Call it: @if (items().length), { user().name }.
+
 ### `'user()' is a value, not the signal or the function expected here: give it without calling it, user.`
 
 - **Cause:** The value of a signal, or of a resource, where the signal itself is read: the resources an @await lists, the rows of @@virtualRows, an input taking a signal.

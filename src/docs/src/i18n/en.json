@@ -3926,6 +3926,10 @@
           "callout4": {
             "heading": "Reading outside a reactive context",
             "body": "Reading a signal in an event handler or in a plain method just returns the value: nothing subscribes. Only reads made while a computed signal, an effect or a template binding runs are tracked."
+          },
+          "callout5": {
+            "heading": "length and name of a signal are not the ones of its value",
+            "body": "A signal is a function, and a function has a <code>length</code> and a <code>name</code> of its own. The types make <code>items.length &gt; 0</code> an error telling to call the signal, and the build tells it in the templates: write <code>items().length</code>. TypeScript accepts them in a string and in most conditions, where <a href=\"/en/tools/eslint\">the rule <code>no-uncalled-signal</code></a> reports them."
           }
         },
         "summary": {
@@ -6752,7 +6756,7 @@
           "requireOwner": "In a component or a directive, the <code>effect()</code> imported from <code>@xaendar/reactivity</code>, also when its result is used, and a <code>resource</code>, an <code>httpResource</code> or a <code>watch</code> given <code>owner: null</code>. The destruction of the component does not stop them: they go on reacting, and keep it in memory. The editor offers <code>this.effect()</code> and <code>owner: this</code>. Outside the components, and in their static members, neither is reported: keep there the function <code>effect()</code> returns, and call it when the signals need no longer be observed; <code>owner: null</code> is for what lives as long as the application.",
           "noNestedEffect": "An effect or a <code>watch</code> created by an effect, or by the callback of a <code>watch</code>, that nothing stops: each run creates another one, and the ones of the earlier runs still run. One effect can read all the signals; when the inner one is needed, create it in a <code>watch</code> and give the function that stops it to <code>onCleanup</code>. When the code uses that function, or creates the effect later, in a listener or in a <code>then</code>, nothing is reported.",
           "noReadInField": "A field whose value reads a signal. The value is computed once, when the object is created: in a component the inputs have not been given yet. When the first value is what the field needs, <code>untracked(() =&gt; …)</code> says so.",
-          "noUncalledSignal": "A signal without its call in a string, or in a condition, where it is always true. In a string <code>--fix</code> adds the call; in a condition the editor offers it. A condition on a signal that may not be there yet, such as a <code>let</code> or a field declared with <code>!</code> and created at its first use, is not reported. In the templates the build does the same check.",
+          "noUncalledSignal": "A signal without its call in a string, or in a condition, where it is always true. In a string <code>--fix</code> adds the call; in a condition the editor offers it. A condition on a signal that may not be there yet, such as a <code>let</code> or a field declared with <code>!</code> and created at its first use, is not reported. <code>length</code> and <code>name</code> of a signal are reported in the same places, where TypeScript accepts them. In the templates the build does the same check.",
           "requireUntracked": "An effect that creates a custom element with <code>document.createElement</code> or by writing HTML, or calls <code>dispatchEvent</code>, outside <code>untracked</code>. The listeners added with <code>addEventListener</code> and the code of the element run at once, inside the effect, which would depend on every signal they read. <code>createComponent</code>, the <code>dispatch</code> of an output and the <code>set</code> of a model already run untracked, and are not reported; nor is what follows an <code>await</code>, where nothing is tracked.",
           "noUnsafeHtml": "A text that becomes HTML and is neither a constant of the code nor the result of a function whose name says it cleans it (<code>sanitizeHtml</code>, <code>DOMPurify.sanitize</code>, not <code>unescapeHtml</code> nor <code>sanitizeUrl</code>): <code>innerHTML</code>, <code>outerHTML</code>, <code>srcdoc</code>, <code>insertAdjacentHTML</code> and the like, <code>document.write</code>, the attribute <code>srcdoc</code> given to <code>setAttribute</code>, and <code>trustHtml()</code>."
         }
@@ -7061,6 +7065,10 @@
     "'count' is a signal or a function, not the value expected here: call it to read its value, count().": {
       "cause": "A signal, or a method, without its parentheses where its value is expected: an input of a component or of a directive, a style property, the list of a @for, an argument of a call.",
       "fix": "Call it: quantity=\"{ count() }\"."
+    },
+    "'items' is a signal, whose length is the one of a function: call it to read its value, items().length.": {
+      "cause": "The length, or the name, of a signal without its parentheses: a signal is a function, so they are the ones of the function, not of its value.",
+      "fix": "Call it: @if (items().length), { user().name }."
     },
     "'user()' is a value, not the signal or the function expected here: give it without calling it, user.": {
       "cause": "The value of a signal, or of a resource, where the signal itself is read: the resources an @await lists, the rows of @@virtualRows, an input taking a signal.",

@@ -69,6 +69,39 @@ describe('getBindingDiagnostics', () => {
     expect(await diagnose('<p>{ loading() ? label : \'\' }</p>')).toEqual([unnamed('loading() ? label : \'\'')]);
   });
 
+  it('names the signal whose length, or name, is read without its call, wherever the template reads it', async () => {
+    const uncalled = '(this: never) => \'call the signal to read its value\'';
+    project.write('src/app.ts', APP.replace('  label!', `  items!: (() => string[]) & { get(): string[]; readonly length: ${uncalled}; readonly name: ${uncalled} };\n  user$!: (() => { name: string }) & { readonly name: ${uncalled} };\n  add1(count: number): void { }\n  label!`).replace('maybe?: Signal<string>;', `maybe?: (() => string[]) & { readonly length: ${uncalled} };`));
+    const messages = async (source: string): Promise<string[]> => getTemplateDiagnostics(await project.analyze(source)).filter(({ category }) => category === DiagnosticCategory.Error).map(({ message }) => message);
+    const length = '\'items\' is a signal, whose length is the one of a function: call it to read its value, items().length.';
+    const sources = [
+      '{ items.length }',
+      '{ `${items.length} rows` }',
+      '{ items.length * 2 }',
+      '<p title="{ items.length }" class.on="{ items.length }" class.off="{ !items.length }"></p>',
+      '@if (items.length) { a }',
+      '@if (!items.length) { a }',
+      '@if (items.length > 0) { a }',
+      '@for (index of items.length; track index) { a }',
+      '@import { Child } from \'./child\';\n<my-child label="a" size="{ items.length }"></my-child>',
+      '<p (click)="add1(items.length)"></p>',
+      '@let count = items.length;\n@if (count > 0) { a }',
+      '@let count = items.length;\n{ count }'
+    ];
+    const found = new Array<string[]>();
+    for (const source of sources) {
+      found.push(await messages(source));
+    }
+
+    expect(found).toEqual(sources.map((_, index) => index === 3 ? [length, length, length] : [length]));
+    expect(await messages('{ user$.name }')).toEqual(['\'user$\' is a signal, whose name is the one of a function: call it to read its value, user$().name.']);
+    const maybe = '\'maybe\' is a signal, whose length is the one of a function: call it to read its value, maybe?.().length.';
+    expect(await messages('<p class.on="{ maybe?.length }" class.off="{ !maybe?.length }">{ maybe?.length }</p>')).toEqual([maybe, maybe, maybe]);
+    expect(await messages('{ items.length() }')).toEqual([length]);
+    expect(await messages('@switch (items.length) { @case (0) { a } @default { b } }')).toEqual([length]);
+    project.write('src/app.ts', APP);
+  });
+
   it('reports what a string holds, in the inputs and in the event handlers too', async () => {
     expect(await diagnose('@import { Child } from \'./child\';\n<my-child label="{ `n: ${label}` }" />\n<p title="{ \'n: \' + label }">{ label + \'!\' }</p>')).toEqual([
       written('label'), written('label'), written('label')

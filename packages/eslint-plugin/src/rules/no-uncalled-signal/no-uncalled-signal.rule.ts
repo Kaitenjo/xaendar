@@ -4,7 +4,7 @@ import { getParserServices } from '@typescript-eslint/utils/eslint-utils';
 import { getDecorators, isPropertyDeclaration } from 'typescript';
 import type { RuleServices } from '../../types/rule-services.type';
 import { createRule } from '../../utils/create-rule/create-rule.utils';
-import { getConstituents, isSignal, isSignalType, unwrap } from '../../utils/signal-types/signal-types.utils';
+import { getConstituents, getPropertyName, isSignal, isSignalType, unwrap } from '../../utils/signal-types/signal-types.utils';
 
 /**
  * The global functions reading the value they are given, for which a signal is a function: not `JSON.stringify`, which writes
@@ -13,11 +13,17 @@ import { getConstituents, isSignal, isSignalType, unwrap } from '../../utils/sig
 const CONVERSIONS = /^(?:Boolean|Number|String)$/;
 
 /**
+ * The properties of the value a signal seems to have without its call, which are the ones of a function.
+ */
+const FUNCTION_PROPERTIES = /^(?:length|name)$/;
+
+/**
  * Reports a signal used as its value without the call reading it, where TypeScript accepts a function: in a text, which
- * holds its code, and in a condition, always true.
+ * holds its code, and in a condition, always true. So it does the `length` and the `name` of a signal, the ones of a
+ * function: in a comparison or a calculation the types of the signals make them an error already.
  *
  * N.B. Deliberate: a condition on a signal the types give for sure, while it may not be there yet, is not reported
- * (`mayBeMissing`). `--fix` adds the call in the texts alone: in a condition it is a suggestion, as the code may ask
+ * (`mayBeMissing`), while its `length` is, which never tells whether there is one. `--fix` adds the call in the texts alone: in a condition it is a suggestion, as the code may ask
  * whether there is a signal, and calling the one that is missing throws.
  */
 export const noUncalledSignal = createRule({
@@ -28,6 +34,7 @@ export const noUncalledSignal = createRule({
     messages: {
       text: '{{signal}} is a signal, whose text is the code of a function: call it to read its value, {{call}}.',
       condition: '{{signal}} is a signal, always true: call it to read its value, {{call}}.',
+      property: '{{signal}} is a signal, whose {{property}} is the one of a function: call it to read its value, {{call}}.',
       call: 'Read its value.'
     },
     fixable: 'code',
@@ -43,31 +50,35 @@ export const noUncalledSignal = createRule({
     const checksConditions = !checker.isTypeAssignableTo(checker.getUndefinedType(), checker.getStringType());
 
     /**
-     * Reports an expression giving a signal.
+     * Reports an expression giving a signal, or its `length` or `name`.
      *
      * @param node - The expression.
      * @param messageId - What the expression is used for.
      */
     const check = (node: TSESTree.Node, messageId: 'text' | 'condition'): void => {
       const value = unwrap(node);
-      const types = getConstituents(services.types.getTypeAtLocation(node));
+      const access = getFunctionProperty(value, services);
+      const target = access?.object ?? node;
+      const types = getConstituents(services.types.getTypeAtLocation(target));
       const always = types.every(isSignalType);
       const isCondition = messageId === 'condition';
-      // A signal that may be missing says something in a condition
-      if (isCondition ? !checksConditions || !always || mayBeMissing(value, services) : !isSignal(node, services)) {
+      // A signal that may be missing says something in a condition, its `length` does not
+      if (isCondition && !access ? !checksConditions || !always || mayBeMissing(value, services) : !isSignal(target, services)) {
         return;
       }
 
-      const named = value.type === AST_NODE_TYPES.Identifier || value.type === AST_NODE_TYPES.MemberExpression;
-      const signal = context.sourceCode.getText(node);
+      const { type } = unwrap(target);
+      const named = type === AST_NODE_TYPES.Identifier || type === AST_NODE_TYPES.MemberExpression;
+      const signal = context.sourceCode.getText(target);
       // The call after an assertion would be a part of its type
-      const call = node.type === AST_NODE_TYPES.TSAsExpression || node.type === AST_NODE_TYPES.TSSatisfiesExpression ? `(${signal})()` : `${signal}()`;
-      const fix = always && named ? (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => fixer.replaceText(node, call) : null;
-      const automatic = !isCondition && !mayBeMissing(value, services);
+      const call = target.type === AST_NODE_TYPES.TSAsExpression || target.type === AST_NODE_TYPES.TSSatisfiesExpression ? `(${signal})()` : `${signal}()`;
+      const fix = always && named ? (fixer: TSESLint.RuleFixer): TSESLint.RuleFix => fixer.replaceText(target, call) : null;
+      const automatic = !isCondition && !mayBeMissing(target, services);
+      const property = access && getPropertyName(access);
       context.report({
         node,
-        messageId,
-        data: { signal, call },
+        messageId: property ? 'property' : messageId,
+        data: { signal, property, call: property ? `${access.optional ? `${signal}?.()` : call}.${property}` : call },
         fix: automatic ? fix : null,
         suggest: !automatic && fix ? [{ messageId: 'call', fix }] : []
       });
@@ -111,6 +122,19 @@ export const noUncalledSignal = createRule({
     };
   }
 });
+
+/**
+ * Gives an expression reading the `length` or the `name` of a signal.
+ *
+ * @param node - The expression.
+ * @param services - The source and the types.
+ * @returns The expression, `undefined` for any other, and when the property is a signal itself.
+ */
+function getFunctionProperty(node: TSESTree.Node, services: RuleServices): TSESTree.MemberExpression | undefined {
+  return node.type === AST_NODE_TYPES.MemberExpression && FUNCTION_PROPERTIES.test(getPropertyName(node) ?? '') && isSignal(node.object, services) && !isSignal(node, services)
+    ? node
+    : undefined;
+}
 
 /**
  * Tells whether a signal the types give for sure may not be there: a variable written again after its declaration, a value

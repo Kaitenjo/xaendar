@@ -740,6 +740,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
+    message: '\'items\' is a signal, whose length is the one of a function: call it to read its value, items().length.',
+    page: 'signals/overview'
+  },
+  {
+    phase: 'TypeChecker',
     message: '\'user()\' is a value, not the signal or the function expected here: give it without calling it, user.',
     page: 'templates/await'
   },

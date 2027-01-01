@@ -1,3 +1,4 @@
+import type { Uncalled } from '../../types/uncalled.type';
 import type { EffectOwner } from './effect-owner.type';
 
 /**
@@ -101,7 +102,7 @@ export type ResourceOptions<Params, Value> = {
  *
  * @template Value - The type of the value, `undefined` included without a default value.
  */
-export interface ReadonlyResource<Value> {
+export interface ReadonlyResource<Value> extends Uncalled {
   /**
    * Reads the value of the resource: the one its loader gave, the one set, or the default one.
    *

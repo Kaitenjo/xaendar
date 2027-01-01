@@ -1,3 +1,5 @@
+import type { Uncalled } from '../../types/uncalled.type';
+
 /**
  * A read-only reactive value derived from other signals.
  *
@@ -6,7 +8,7 @@
  *
  * @template Value - The type of the computed value. Defaults to `unknown`.
  */
-export type Computed<Value = unknown> = Pick<Signal.Computed<Value>, 'get'> & {
+export type Computed<Value = unknown> = Pick<Signal.Computed<Value>, 'get'> & Uncalled & {
   /**
    * Reads the current computed value, recomputing it if any dependency changed.
    *

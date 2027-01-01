@@ -27,7 +27,7 @@ vi.mock('typescript', async importOriginal => {
 /**
  * The signals the code of the specs reads.
  */
-const PREAMBLE = 'const count = signal(1), maybe = count as Writable<number> | undefined; let text = \'\'; ';
+const PREAMBLE = 'const count = signal(1), maybe = count as Writable<number> | undefined, items = signal([1]), maybeItems = items as Writable<number[]> | undefined, user = signal({ name: \'a\' }); let text = \'\'; ';
 
 /**
  * Gives the code the rule reports.
@@ -46,6 +46,11 @@ describe('no-uncalled-signal', () => {
     ['text = (count satisfies Writable<number>) + text;', 'text = ((count satisfies Writable<number>)()) + text;'],
     ['text += count;', 'text += count();'],
     ['String(count);', 'String(count());'],
+    ['`${items.length} rows`;', '`${items().length} rows`;'],
+    ['text = \'\' + user.name;', 'text = \'\' + user().name;'],
+    ['String(items![\'length\']);', 'String(items!()[\'length\']);'],
+    ['`${(items as Writable<number[]>).length}`;', '`${((items as Writable<number[]>)()).length}`;'],
+    ['`${maybeItems?.length}`;', '`${maybeItems?.length}`;'],
     ['`${maybe}`;', '`${maybe}`;'],
     ['`${text ? count : count}`;', '`${text ? count : count}`;']
   ])('reports %s, fixed when one call is enough', (code, fixed) => {
@@ -61,6 +66,8 @@ describe('no-uncalled-signal', () => {
     ['for (; count;) { /**/ }', 'for (; count();) { /**/ }'],
     ['text = count ? \'a\' : \'b\';', 'text = count() ? \'a\' : \'b\';'],
     ['!count;', '!count();'],
+    ['!items.length;', '!items().length;'],
+    ['text = user.name ? \'a\' : \'b\';', 'text = user().name ? \'a\' : \'b\';'],
     ['count && text;', 'count() && text;'],
     ['class Panel extends CustomElement { @Property(0) public accessor open!: InputSignal<number>; public read() { return this.open ? 1 : 2; } }', 'class Panel extends CustomElement { @Property(0) public accessor open!: InputSignal<number>; public read() { return this.open() ? 1 : 2; } }'],
     ['const record: Record<\'a\', Writable<number>> = { a: count }; if (record.a) { /**/ }', 'const record: Record<\'a\', Writable<number>> = { a: count }; if (record.a()) { /**/ }'],
@@ -102,6 +109,14 @@ describe('no-uncalled-signal', () => {
     expect(lint('no-uncalled-signal', PREAMBLE + code, { noUncheckedIndexedAccess: false }).messages).toEqual([]);
   });
 
+  it('names the signal whose length, or name, is read, and what to write', () => {
+    expect(lint('no-uncalled-signal', `${PREAMBLE}\`\${items.length}\`; !user.name; if (maybeItems?.length) { /**/ }`).messages).toEqual([
+      ['items.length', 'items is a signal, whose length is the one of a function: call it to read its value, items().length.'],
+      ['user.name', 'user is a signal, whose name is the one of a function: call it to read its value, user().name.'],
+      ['maybeItems?.length', 'maybeItems is a signal, whose length is the one of a function: call it to read its value, maybeItems?.().length.']
+    ]);
+  });
+
   it('follows a constant naming itself once', () => {
     expect(report('const same: Writable<number> = same; if (same) { /**/ }')).toEqual(['same']);
   });
@@ -109,6 +124,8 @@ describe('no-uncalled-signal', () => {
   it.each<[code: string, reported: readonly string[]]>([
     ['`${count()}`;', []],
     ['if (maybe) { /**/ }', []],
+    ['const own = { name: count }; `${items().length}${text.length}${own.name()}`;', []],
+    ['declare const store: Writable<number> & { name: Writable<string> }; `${store.name()}`;', []],
     ['for (;;) { break; }', []],
     ['maybe ?? count;', []],
     ['String.raw`${count}`;', []],

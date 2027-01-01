@@ -1,3 +1,5 @@
+import type { Uncalled } from '../../types/uncalled.type';
+
 /**
  * A reactive value that can only be read: a {@link Signal} seen without its `set` and `update`, as `asReadonly()` of a
  * signal gives it.
@@ -8,7 +10,7 @@
  *
  * @template Value - The type of the stored value. Defaults to `unknown`.
  */
-export type ReadonlySignal<Value = unknown> = Pick<Signal.State<Value>, 'get'> & {
+export type ReadonlySignal<Value = unknown> = Pick<Signal.State<Value>, 'get'> & Uncalled & {
   /**
    * Get the current value of the signal.
    *

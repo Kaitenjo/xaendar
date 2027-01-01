@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createCompilerHost, createProgram, createSourceFile, type Diagnostic, ScriptTarget, type SourceFile, type TypeChecker } from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { describeCalledSignal, describeUncalledSignal, locateConstraintError } from './uncalled-values.utils';
@@ -6,6 +8,12 @@ import { describeCalledSignal, describeUncalledSignal, locateConstraintError } f
  * The libraries of TypeScript, read once for all the programs.
  */
 const libraries = new Map<string, SourceFile | undefined>();
+
+/**
+ * What `length` and `name` of a signal are, as `@xaendar/reactivity` declares it: the sentence they return is how the
+ * compiler tells them.
+ */
+const UNCALLED = readFileSync(resolve(import.meta.dirname, '../../../../../reactivity/src/types/uncalled.type.ts'), 'utf8').replace('export type', 'type');
 
 /**
  * What the errors TypeScript reports on a file as the type-check code of a template are described as.
@@ -109,6 +117,66 @@ describe('describeUncalledSignal', () => {
 
   it('describes nothing for a hint on no file', () => {
     expect(describeUncalledSignal({ relatedInformation: [{ code: 6212, category: 3, messageText: '', file: undefined, start: undefined, length: undefined }], code: 1360, file: undefined, start: undefined, length: undefined }, {} as TypeChecker)).toBeUndefined();
+  });
+});
+
+describe('describeUncalledSignal, for the length and the name of a signal', () => {
+  /**
+   * What the errors on a code reading two signals, `items` and `user`, are described as.
+   */
+  const describeProperties = (...code: readonly string[]): Array<string | undefined> => describeErrors(
+    `${UNCALLED}\ndeclare const own: { items: Uncalled & (() => string[]), maybe?: Uncalled & (() => string[]), user: Uncalled & (() => { name: string }), total: number, nope: { length: () => 'other' } };\n${code.join('\n')}`
+  );
+  const property = (name: string, member: string, call = `${name}().${member}`): string => `'${name}' is a signal, whose ${member} is the one of a function: call it to read its value, ${call}.`;
+  const length = property('own.items', 'length');
+  const name = property('own.user', 'name');
+
+  it('names the signal to call, wherever TypeScript puts the error', () => {
+    expect(describeProperties(
+      'own.items.length > 0;',
+      'own.items.length === 0;',
+      '2 * own.items.length;',
+      'if (own.items.length) { }',
+      'root.each(own.items.length);',
+      'root.twice(own.items.length);',
+      '(own.items.length) satisfies number;',
+      '(root.on() ? own.items.length : 0) satisfies number;',
+      '({ size: own.items.length }) satisfies { size: number };',
+      'own.total = own.items.length;',
+      'own.user.name.toUpperCase();',
+      '(own.user.name) satisfies string;',
+      'own.user.name();'
+    )).toEqual([...new Array<string>(10).fill(length), name, name, name]);
+  });
+
+  it('keeps the optional chain, and names no signal an expression chooses', () => {
+    expect(describeProperties('own.maybe?.length === 0;', '(root.on() ? own.items : own.items).length > 0;')).toEqual([
+      property('own.maybe', 'length', 'own.maybe?.().length'),
+      'This expression is a signal, whose length is the one of a function: call it to read its value.'
+    ]);
+  });
+
+  it('follows the variables of the template, as far as the signal is told', () => {
+    expect(describeProperties(
+      'let size!: typeof __let0;',
+      'size > 0;',
+      'const __let0 = own.items.length;',
+      'declare const given: Uncalled[\'length\'];',
+      'given > 0;',
+      '((given: Uncalled[\'length\']) => given > 0);'
+    )).toEqual([length, undefined, undefined]);
+  });
+
+  it('names it on each case of a switch on it, and in the case itself', () => {
+    expect(describeProperties(
+      'const __switch0 = own.items.length;',
+      'switch (__switch0) { case 0: case (1): }',
+      'switch (own.total) { case own.items.length: case \'a\': }'
+    )).toEqual([length, length, length, undefined]);
+  });
+
+  it('describes nothing for the same members of any other value', () => {
+    expect(describeProperties('own.nope.length > 0;', 'root.num.length === \'\';', 'own.items().length === \'\';', 'own.items.size;')).toEqual([undefined, undefined, undefined, undefined]);
   });
 });
 

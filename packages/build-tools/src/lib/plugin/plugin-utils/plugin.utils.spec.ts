@@ -741,7 +741,7 @@ describe('describeDiagnostic()', () => {
   it('returns the raw message when the diagnostic has no start position', () => {
     const diagnostic = {
       messageText: 'Something went wrong',
-      file: { getLineAndCharacterOfPosition: vi.fn() },
+      file: { end: 0, getLineAndCharacterOfPosition: vi.fn() },
       start: undefined
     } as unknown as Diagnostic;
 
@@ -761,7 +761,7 @@ describe('describeDiagnostic()', () => {
   it('returns the raw message when the mapped body line is negative', () => {
     const diagnostic = {
       messageText: 'Something went wrong',
-      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 1, character: 3 }) },
+      file: { end: 0, getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 1, character: 3 }) },
       start: 10
     } as unknown as Diagnostic;
 
@@ -772,7 +772,7 @@ describe('describeDiagnostic()', () => {
     vi.mocked(resolveTemplateSpan).mockReturnValue(undefined);
     const diagnostic = {
       messageText: 'Something went wrong',
-      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
+      file: { end: 0, getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
       start: 10
     } as unknown as Diagnostic;
 
@@ -783,7 +783,7 @@ describe('describeDiagnostic()', () => {
     vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
     const diagnostic = {
       messageText: 'Something went wrong',
-      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
+      file: { end: 0, getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
       start: 10
     } as unknown as Diagnostic;
 
@@ -796,7 +796,7 @@ describe('describeDiagnostic()', () => {
     vi.mocked(resolveTemplateSpan).mockReturnValue({ start: 0, end: 4 } as unknown as Span);
     const diagnostic = {
       messageText: '\'root.line\' is possibly \'null\'.',
-      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
+      file: { end: 0, getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
       start: 10,
       length: 9
     } as unknown as Diagnostic;
@@ -812,7 +812,7 @@ describe('describeDiagnostic()', () => {
     const diagnostic = {
       code: 2349,
       messageText: 'This expression is not callable.',
-      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
+      file: { end: 0, getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
       start: 10
     } as unknown as Diagnostic;
 
@@ -833,7 +833,9 @@ describe('describeDiagnostic()', () => {
       relatedInformation: [{ code: 6212, messageText: 'Did you mean to call this expression?', file, start: 0, length: 11 }]
     } as unknown as Diagnostic;
 
-    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck, checker)).toBe('[Ln 1, Col 1] - \'line\' is a signal or a function, not the value expected here: call it to read its value, line().\n ---> line');
+    const untyped = { getTypeAtLocation: () => ({}), getNonNullableType: () => ({ getCallSignatures: () => [] }) } as unknown as TypeChecker;
+
+    expect(describeDiagnostic(templateSource, diagnostic, 0, typeCheck, untyped)).toBe('[Ln 1, Col 1] - \'line\' is a signal or a function, not the value expected here: call it to read its value, line().\n ---> line');
   });
 
   it('names the values the cases of a @switch ending with @default never; leave uncovered', () => {
@@ -841,7 +843,7 @@ describe('describeDiagnostic()', () => {
     const diagnostic = {
       code: 1360,
       messageText: 'Type \'"error"\' does not satisfy the expected type \'never\'.',
-      file: { getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
+      file: { end: 0, getLineAndCharacterOfPosition: vi.fn().mockReturnValue({ line: 3, character: 3 }) },
       start: 10
     } as unknown as Diagnostic;
 

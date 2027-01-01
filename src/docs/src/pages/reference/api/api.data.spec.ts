@@ -49,8 +49,9 @@ const INTERNAL_EXPORTS: ReadonlySet<string> = new Set([
 /**
  * The types whose signature is not the one of the sources, by package: it writes out what a type no package exports
  * stands for, or leaves out what only TypeScript or the CLI needs (a `never` telling the shapes of a union apart, the
- * key of a brand). Each one with the names of the members its signature leaves out on purpose: the members of the feature
- * of a router, which an application never reads, and what `buildLibrary` alone gives the plugin.
+ * key of a brand). Each one with the names of the members its signature leaves out on purpose: the `length` and the `name`
+ * of a signal, there only to be an error, the members of the feature of a router, which an application never reads, and what
+ * `buildLibrary` alone gives the plugin.
  */
 const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<string, readonly string[]>>>>> = {
   '@xaendar/core': {
@@ -59,9 +60,19 @@ const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<s
     CreateComponentOptionsWithOptionalTarget: [],
     ElementEventMap: [],
     ElementProperties: [],
-    InputSignal: []
+    InputSignal: [],
+    QuerySignal: []
   },
-  '@xaendar/reactivity': { Computed: [], WatchedValues: [], ObservedValue: [], EventName: [], EventOf: [] },
+  '@xaendar/reactivity': {
+    Signal: ['length', 'name'],
+    ReadonlySignal: ['length', 'name'],
+    Computed: ['length', 'name'],
+    ReadonlyResource: [],
+    WatchedValues: [],
+    ObservedValue: [],
+    EventName: [],
+    EventOf: []
+  },
   '@xaendar/core/testing': { FixtureInputs: [] },
   '@xaendar/di': { Token: [], InitializerProvider: [], ValueProvider: [], ClassProvider: [], FactoryProvider: [], ExistingProvider: [], ProvidersOf: [], InjectorProvidersOf: [] },
   '@xaendar/router': {
@@ -74,7 +85,8 @@ const REWRITTEN_TYPES: Readonly<Partial<Record<ApiPackageName, Readonly<Record<s
     RedirectCommand: [],
     ExternalRedirect: [],
     RouterFeature: ['extend', 'options', 'order'],
-    RouteHeaders: []
+    RouteHeaders: [],
+    QueryParam: ['length', 'name']
   },
   '@xaendar/build-tools': { XaendarPluginOptions: ['library'], I18nRuntimeOptions: [] },
   '@xaendar/ssr': { RenderInputs: [] }

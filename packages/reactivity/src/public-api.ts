@@ -19,6 +19,7 @@ export type { EffectCallback as _EffectCallback } from './types/effect-callback.
 export type { Effect as _Effect } from './types/effect.type';
 export type { _ReactivityHost } from './types/reactivity-host.type';
 export type { _ResourceEntry, _ServerResource } from './types/server-resource.type';
+export type { Uncalled as _Uncalled } from './types/uncalled.type';
 export { DEVTOOLS as _DEVTOOLS } from './utils/devtools-hook/devtools-hook.util';
 export { effectsQueued as _effectsQueued, nextEffectOrder as _nextEffectOrder, queueUpdate as _queueUpdate } from './utils/effect-queue/effect-queue.util';
 export { setReactivityHost as _setReactivityHost } from './utils/reactivity-host/reactivity-host.util';

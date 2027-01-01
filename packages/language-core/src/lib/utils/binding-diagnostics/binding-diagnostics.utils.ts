@@ -1,4 +1,4 @@
-import { describeDoubleBraces, describeUncalledValue, type RenderedValue, toTemplateMessage, type TypeCheckResult } from '@xaendar/compiler';
+import { describeDoubleBraces, describeUncalledValue, isUncalledProperty, type RenderedValue, toTemplateMessage, type TypeCheckResult } from '@xaendar/compiler';
 import { type Diagnostic, DiagnosticCategory, type Expression, forEachChild, isBinaryExpression, isCallExpression, isExpressionStatement, isObjectLiteralExpression, isParenthesizedExpression, isPrefixUnaryExpression, isPropertyAssignment, isShorthandPropertyAssignment, isTemplateExpression, type LanguageService, type Node, type SourceFile, SyntaxKind, type Type, type TypeChecker, TypeFlags } from 'typescript';
 
 /**
@@ -152,8 +152,9 @@ function check(expression: Expression, role: WrittenRole | 'condition', { file, 
   }
 
   const types = getConstituents(checker.getTypeAtLocation(value));
-  const uncalled = role === 'condition' ? types.every(isCallable) : types.some(isCallable);
-  const messageText = uncalled ? describeUncalledValue(value, role === 'condition' ? 'always true' : 'not the value to write')
+  // The `length` of a signal that may be missing (`maybe?.length`) never tells whether there is one
+  const uncalled = role === 'condition' ? types.every(isCallable) || isUncalledProperty(value, checker) : types.some(isCallable);
+  const messageText = uncalled ? describeUncalledValue(value, role === 'condition' ? 'always true' : 'not the value to write', checker)
     : role === 'condition' ? undefined
     : describeWrittenObject(value, types, role, checker);
   if (messageText) {

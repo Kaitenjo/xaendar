@@ -434,7 +434,7 @@ Forbidden    assignments, new, arrow and function expressions, this, a cast of a
   | a member holding a plain value | `x` |
   | a signal passed as an argument, `[(x)]` | `x`, without the call |
 
-  The compiler reports a signal read without `()` where its type does not fit (a typed input, a text, a style property: `'label' is a signal or a function, …: call it to read its value, label()`) and as the condition of an `@if`, which it makes always true; a `@let` and an input taking any value hold the signal itself.
+  The compiler reports a signal read without `()` where its type does not fit (a typed input, a text, a style property: `'label' is a signal or a function, …: call it to read its value, label()`), its `length` or `name` (`items.length` is the one of a function: `items().length`) and as the condition of an `@if`, which it makes always true; a `@let` and an input taking any value hold the signal itself.
 - A member named like a global (`name`, `location`, `history`), inherited ones included, hides the global in the template, the ones of the element and of `Object` too: `(click)="focus()"` calls the component's `focus()`, not `window.focus()` (same for `scrollTo`, `dispatchEvent`, the `on…` handlers, `toString`). Read the global as `window.location` or `globalThis.location`. A listener never calls a global: `(click)="alert(x)"` is an error, call a method of the component.
 
 ## What does not exist

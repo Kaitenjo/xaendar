@@ -1,5 +1,5 @@
-import type { AsExpression, CallExpression, ConditionalTypeNode, Diagnostic, Expression, IndexedAccessTypeNode, Node, NodeWithTypeArguments, SatisfiesExpression, Type, TypeAliasDeclaration, TypeChecker, TypeNode, TypeQueryNode, TypeReference, TypeReferenceNode, VariableDeclaration } from 'typescript';
-import { forEachChild, isAsExpression, isBinaryExpression, isCallExpression, isConditionalExpression, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, isSatisfiesExpression, SyntaxKind } from 'typescript';
+import type { AsExpression, CallExpression, ConditionalTypeNode, Diagnostic, Expression, IndexedAccessTypeNode, Node, NodeWithTypeArguments, PropertyAccessExpression, SatisfiesExpression, Type, TypeAliasDeclaration, TypeChecker, TypeNode, TypeQueryNode, TypeReference, TypeReferenceNode, VariableDeclaration } from 'typescript';
+import { forEachChild, isAsExpression, isBinaryExpression, isCallExpression, isCaseClause, isConditionalExpression, isIdentifier, isParenthesizedExpression, isPropertyAccessExpression, isSatisfiesExpression, isTypeQueryNode, isVariableDeclaration, SyntaxKind } from 'typescript';
 import { toTemplateMessage } from '../mapping-resolver/mapping-resolver.utils';
 
 /**
@@ -24,6 +24,19 @@ const ARGUMENT_ERROR = 2345;
  * The code of the error about a type argument: "Type … does not satisfy the constraint …".
  */
 const CONSTRAINT_ERROR = 2344;
+
+/**
+ * The codes of the errors reported on a name while the value at fault is beside it, in the parent: "Type … is not
+ * assignable to type …", on the variable or the member written, "Property … does not exist on type …", on the property, and
+ * "The 'this' context of type … is not assignable…", on the object whose method is called.
+ */
+const NAME_ERRORS: ReadonlySet<number> = new Set([2322, 2339, 2684]);
+
+/**
+ * What `length` and `name` of a signal return in the types of `@xaendar/reactivity` (`Uncalled`), which tells them from
+ * the ones of any other value.
+ */
+const UNCALLED_PROPERTY = 'call the signal to read its value';
 
 /**
  * How the type-check code writes a type argument inferred from the values bound to the inputs: `unknown extends
@@ -62,7 +75,8 @@ type CheckedValue = {
  * argument of a call. The error alone names the types of the signals, not what to write.
  *
  * TypeScript hints at the call only for a whole value, not for the ones an expression chooses between (`on() ? num : 0`,
- * `num || 1`), nor for the one of a cast (`num as number`): they are looked for here.
+ * `num || 1`), nor for the one of a cast (`num as number`): they are looked for here. So are `length` and `name` of a
+ * signal (`items.length > 0`), which are the ones of a function.
  *
  * Shared by the editor and the build, so that both tell the same.
  *
@@ -75,9 +89,14 @@ type CheckedValue = {
  * @returns The message, `undefined` when calling the value would not solve the error.
  */
 export function describeUncalledSignal(diagnostic: ErrorLocation & Pick<Diagnostic, 'relatedInformation'>, checker: TypeChecker): string | undefined {
+  const property = findUncalledProperty(diagnostic, checker);
+  if (property) {
+    return describeUncalledProperty(property);
+  }
+
   const hint = diagnostic.relatedInformation?.find(({ code }) => code === CALL_HINT);
   const value = findUncalledOperand(diagnostic, checker) ?? (hint?.file && findNode(hint.file, hint.start!, hint.start! + hint.length!));
-  return value && describeUncalledValue(value, 'not the value expected here');
+  return value && describeUncalledValue(value, 'not the value expected here', checker);
 }
 
 /**
@@ -250,13 +269,93 @@ function getOperands(expression: Expression): Expression[] {
 }
 
 /**
- * Writes the message about a signal, or a function, a template reads without calling it, naming it as the template does.
+ * Finds the `length` or the `name` of a signal an error is about.
+ *
+ * @param diagnostic - The error.
+ * @param checker - The type checker of the program the error is of.
+ * @returns The expression reading it, `undefined` when the error is about anything else.
+ */
+function findUncalledProperty(diagnostic: ErrorLocation, checker: TypeChecker): PropertyAccessExpression | undefined {
+  const { code, file, start = 0, length = 0 } = diagnostic;
+  const node = findCheckedValue(diagnostic, checker)?.expression ?? (file && findNode(file, start, start + length));
+  if (!node) {
+    return undefined;
+  }
+
+  const { parent } = node;
+  return findPropertyOfSignal(NAME_ERRORS.has(code) ? parent : node, checker)
+    // The value of a `switch` of another type is an error on each `case`
+    ?? (parent && isCaseClause(parent) ? findPropertyOfSignal(parent.parent.parent.expression, checker) : undefined);
+}
+
+/**
+ * Finds the first `length` or `name` of a signal an expression reads, or the one a `@let` it reads holds.
+ *
+ * @param node - The expression.
+ * @param checker - The type checker of its program.
+ * @returns The expression reading it, `undefined` when there is none.
+ */
+function findPropertyOfSignal(node: Node, checker: TypeChecker): PropertyAccessExpression | undefined {
+  if (isPropertyAccessExpression(node) && isUncalledProperty(node, checker)) {
+    return node;
+  }
+
+  if (isIdentifier(node) && isUncalledProperty(node, checker)) {
+    const declaration = checker.getSymbolAtLocation(node)?.valueDeclaration;
+    if (!declaration || !isVariableDeclaration(declaration)) {
+      return undefined;
+    }
+
+    // A `@let` is a variable typed as the constant holding its value (see `getLetValue`)
+    const { initializer, type } = declaration;
+    const value = initializer ?? (type && isTypeQueryNode(type) ? type.exprName : undefined);
+    return value && findPropertyOfSignal(value, checker);
+  }
+
+  return forEachChild(node, child => findPropertyOfSignal(child, checker));
+}
+
+/**
+ * Tells whether the value of an expression is the `length` or the `name` of a signal.
+ *
+ * @param node - The expression.
+ * @param checker - The type checker of its program.
+ * @returns `true` when its type is the one the signals give them.
+ */
+export function isUncalledProperty(node: Expression, checker: TypeChecker): boolean {
+  return checker.getNonNullableType(checker.getTypeAtLocation(node)).getCallSignatures().some(signature => {
+    const returned = signature.getReturnType();
+    return returned.isStringLiteral() && returned.value === UNCALLED_PROPERTY;
+  });
+}
+
+/**
+ * Writes the message about the `length` or the `name` of a signal, naming the signal as the template does.
+ *
+ * @param access - The expression reading it.
+ * @returns The message.
+ */
+function describeUncalledProperty({ expression, questionDotToken, name }: PropertyAccessExpression): string {
+  const signal = isParenthesizedExpression(expression) ? undefined : toTemplateMessage(expression.getText());
+  const call = signal ? `, ${signal}${questionDotToken ? '?.' : ''}().${name.text}` : '';
+  return `${signal ? `'${signal}'` : 'This expression'} is a signal, whose ${name.text} is the one of a function: call it to read its value${call}.`;
+}
+
+/**
+ * Writes the message about a signal, or a function, a template reads without calling it, naming it as the template does;
+ * about the signal, when the value is its `length` or its `name`.
  *
  * @param expression - The expression of the type-check code, between parentheses or not.
  * @param reason - What is wrong with the value left uncalled there.
+ * @param checker - The type checker of its program.
  * @returns The message.
  */
-export function describeUncalledValue(expression: Node, reason: 'always true' | 'not the value expected here' | 'not the value to write'): string {
+export function describeUncalledValue(expression: Node, reason: 'always true' | 'not the value expected here' | 'not the value to write', checker: TypeChecker): string {
+  const property = findPropertyOfSignal(expression, checker);
+  if (property) {
+    return describeUncalledProperty(property);
+  }
+
   let value = expression;
   while (isParenthesizedExpression(value)) {
     value = value.expression;

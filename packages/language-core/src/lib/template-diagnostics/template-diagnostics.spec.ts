@@ -692,7 +692,7 @@ describe('getTemplateDiagnostics', () => {
   it('reports the diagnostics of the unmapped lines on the element enclosing them, and the others at the start', async () => {
     const source = '<ul>\n  @for (item of items; track item.id) { <li>{ item.name }</li> }\n</ul>';
     const { analysis } = await project.analyze(source);
-    const shimFile = createSourceFile(analysis!.shimPath, analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)!.text, ScriptTarget.Latest);
+    const shimFile = createSourceFile(analysis!.shimPath, analysis!.languageService.getProgram()!.getSourceFile(analysis!.shimPath)!.text, ScriptTarget.Latest, true);
     // `let $index!: Signal<number>;`, declared by the shim only
     const unmapped = shimFile.text.indexOf('let $index');
     const diagnostic = (file: Diagnostic['file'], start?: number): Diagnostic => ({ file, start, length: 1, messageText: { messageText: 'chain', category: DiagnosticCategory.Warning, code: 1, next: [{ messageText: 'next', category: DiagnosticCategory.Warning, code: 2 }] }, category: DiagnosticCategory.Warning, code: 1 });

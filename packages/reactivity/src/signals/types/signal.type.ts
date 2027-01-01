@@ -1,3 +1,4 @@
+import type { Uncalled } from '../../types/uncalled.type';
 import type { ReadonlySignal } from './readonly-signal.type';
 
 /**
@@ -9,7 +10,7 @@ import type { ReadonlySignal } from './readonly-signal.type';
  *
  * @template Value - The type of the stored value. Defaults to `unknown`.
  */
-export type Signal<Value = unknown> = Pick<Signal.State<Value>, 'get' | 'set'> & {
+export type Signal<Value = unknown> = Pick<Signal.State<Value>, 'get' | 'set'> & Uncalled & {
   /**
    * Get the current value of the signal.
    *

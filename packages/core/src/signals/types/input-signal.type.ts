@@ -1,3 +1,4 @@
+import type { _Uncalled } from '@xaendar/reactivity';
 import { INPUT_SIGNAL_INSTANCE_SYMBOL } from '../input/input-instance.symbol';
 
 /**
@@ -19,7 +20,7 @@ declare const INCOMING_VALUE: unique symbol;
  *   `createComponent`, `renderToString` and the assignments to the property of the element, before its `transform`.
  *   Defaults to `ActualValue`: an input with a `transform` taking another type declares it (`InputSignal<number, string>`).
  */
-export type InputSignal<ActualValue = unknown, IncomingValue = ActualValue> = Pick<Signal.State<ActualValue>, 'get'> & {
+export type InputSignal<ActualValue = unknown, IncomingValue = ActualValue> = Pick<Signal.State<ActualValue>, 'get'> & _Uncalled & {
   /**
    * Marks the signal as an input, telling it apart from a computed or a query signal, which have the same shape.
    */
