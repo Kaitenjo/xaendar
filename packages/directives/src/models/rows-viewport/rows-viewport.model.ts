@@ -1,3 +1,4 @@
+import { _DEV_MODE } from '@xaendar/core';
 import { membersOf, readActiveElement } from '@xaendar/internals/dom';
 import type { RowList } from '../../types/row-list.type';
 import type { RowScrollOptions } from '../../types/row-scroll-options.type';
@@ -67,6 +68,11 @@ type LeftElement = {
    */
   readonly isReplaced?: boolean;
 };
+
+/**
+ * The lists already reported for having no `text` to search.
+ */
+const REPORTED = new WeakSet<Element>();
 
 /**
  * Follows the scroll of a long list, rendering the rows in view (see `VirtualRowsDirective`), and keeps them where they
@@ -335,6 +341,69 @@ export class RowsViewport implements RowScroller, RowList {
         group.move(event, item);
       }
     });
+  }
+
+  /**
+   * Moves the focus to the first item whose text, given by the option `text` of `virtualRows`, is the one searched, going
+   * round all the items, rendered or not.
+   *
+   * @param group - The group whose focus moves.
+   * @param target - The item holding the focus, or the list, which took it from a row gone out of view.
+   * @param skip - `1` to start from the item after it, `0` from the item itself.
+   * @param isMatch - Tells whether a text is the one searched.
+   * @returns `false` when the list has no `text`, or is not laid out (a DOM of tests), which never renders other rows.
+   */
+  public search(group: RovingFocus, target: HTMLElement, skip: number, isMatch: (text: string) => boolean): boolean {
+    if (!this._height) {
+      return false;
+    }
+
+    if (!this._window!.text) {
+      if (_DEV_MODE && !REPORTED.has(this._element) && (this._beyond(1) >= 0 || this._beyond(-1) >= 0)) {
+        REPORTED.add(this._element);
+        console.warn('@@typeahead finds only the rows rendered of this list: give virtualRows the text of an item, as "text: user => user.name"', this._element);
+      }
+
+      return false;
+    }
+
+    this._searchFrom(group, target === this._element ? this._left : { element: target, row: this._rowOf(target) }, skip, isMatch);
+    return true;
+  }
+
+  /**
+   * Gives the focus to the first item whose text is the one searched, passing over the ones not available: only their row,
+   * once rendered, tells it.
+   *
+   * @param group - The group whose focus moves.
+   * @param origin - The item the search starts from, `undefined` for the first one of the list.
+   * @param offset - How many rows after it to start from.
+   * @param isMatch - Tells whether a text is the one searched.
+   */
+  private _searchFrom(group: RovingFocus, origin: LeftElement | undefined, offset: number, isMatch: (text: string) => boolean): void {
+    const { items: read, text } = this._window!;
+    const items = read();
+    const column = origin && group.columnOf(origin.element);
+    // The item it starts from comes last too: the only one with its text keeps the focus
+    for (let i = offset; items.length && i <= items.length; i++) {
+      const row = ((origin?.row ?? 0) + i) % items.length;
+      if (isMatch(text!(items[row]))) {
+        this._reveal(row, () => {
+          const item = this._itemFrom(group, row, 1, column);
+          if (item && this._rowOf(item) === row) {
+            group.focus(item);
+          } else {
+            this._searchFrom(group, origin, i + 1, isMatch);
+          }
+        });
+        return;
+      }
+    }
+
+    // Rows were scrolled to, and none took the focus
+    if (origin && offset > 1) {
+      this._seek(group, origin.row, 1, column, -1);
+    }
   }
 
   /**

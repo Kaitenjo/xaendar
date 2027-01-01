@@ -41,6 +41,10 @@ export class VirtualWindow<Item = unknown> {
    */
   public readonly measure: boolean;
   /**
+   * Gives the text of an item, which `@@typeahead` searches, `undefined` when the list was given none.
+   */
+  public readonly text: ((item: Item) => string) | undefined;
+  /**
    * How many rows are rendered around the ones in view.
    */
   public readonly overscan: number;
@@ -80,13 +84,14 @@ export class VirtualWindow<Item = unknown> {
    * @param options - How the rows are laid out.
    * @throws When the size is not a positive number.
    */
-  public constructor(items: () => readonly Item[], { size, measure = false, track = item => item, overscan = 5, initial = 20 }: VirtualRowsOptions<Item>) {
+  public constructor(items: () => readonly Item[], { size, measure = false, track = item => item, overscan = 5, initial = 20, text }: VirtualRowsOptions<Item>) {
     if (!(size > 0 && Number.isFinite(size))) {
       throw new RangeError(`virtualRows needs the height of a row in pixels as "size", greater than 0: it is ${size}`);
     }
 
     this.items = computed(items);
     this.measure = measure;
+    this.text = text;
     this.overscan = overscan;
     this.end = signal(initial);
     this.rows = computed(() => this.items().slice(this.start(), this.end()));

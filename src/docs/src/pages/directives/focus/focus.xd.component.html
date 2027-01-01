@@ -1,5 +1,6 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
+@import { EditMenuComponent } from '../../../examples/directives/focus/edit-menu/edit-menu.xd.component.ts'
 @import { FocusTabsComponent } from '../../../examples/directives/focus/focus-tabs/focus-tabs.xd.component.ts'
 @import { FocusTrapPanelComponent } from '../../../examples/directives/focus/focus-trap-panel/focus-trap-panel.xd.component.ts'
 @import { DocsCalloutItemComponent } from '../../../ui/docs-callout-item/docs-callout-item.xd.component.ts'
@@ -39,6 +40,21 @@
 <p @@htmlTranslation(key="pages.directives.focus.roving.p2End") />
 <p @@htmlTranslation(key="pages.directives.focus.roving.p3") />
 <p @@htmlTranslation(key="pages.directives.focus.roving.p4") />
+
+<h2>
+  { t(i18n.translations(), 'pages.directives.focus.typeahead.title') }
+</h2>
+<p @@htmlTranslation(key="pages.directives.focus.typeahead.p1") />
+<ul>
+  <li @@htmlTranslation(key="pages.directives.focus.typeahead.p1Li1") />
+  <li @@htmlTranslation(key="pages.directives.focus.typeahead.p1Li2") />
+  <li @@htmlTranslation(key="pages.directives.focus.typeahead.p1Li3") />
+</ul>
+<docs-example name="directives/focus/edit-menu" heading="{i18n.translations().pages.directives.focus.typeahead.example1}">
+  <ex-edit-menu />
+</docs-example>
+<p @@htmlTranslation(key="pages.directives.focus.typeahead.p2") />
+<p @@htmlTranslation(key="pages.directives.focus.typeahead.p3") />
 
 <h2>
   { t(i18n.translations(), 'pages.directives.focus.trap.title') }
@@ -105,6 +121,10 @@
       <tr>
         <td @@htmlTranslation(key="pages.directives.focus.summary.td7") />
         <td @@htmlTranslation(key="pages.directives.focus.summary.td8") />
+      </tr>
+      <tr>
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td9") />
+        <td @@htmlTranslation(key="pages.directives.focus.summary.td10") />
       </tr>
     </tbody>
   </table>

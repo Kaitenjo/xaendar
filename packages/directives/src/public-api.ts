@@ -7,6 +7,7 @@ export { PortalDirective } from './directives/portal/portal.directive';
 export { RovingFocusDirective } from './directives/roving-focus/roving-focus.directive';
 export { SharedElementDirective } from './directives/shared-element/shared-element.directive';
 export { StyleDirective } from './directives/style/style.directive';
+export { TypeaheadDirective } from './directives/typeahead/typeahead.directive';
 export { VirtualRowsDirective } from './directives/virtual-rows/virtual-rows.directive';
 export type { DialogOptions } from './types/dialog-options.type';
 export type { DialogValue } from './types/dialog-value.type';

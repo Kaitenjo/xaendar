@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "directives"
+  ],
+  "en": "`@@typeahead`, beside `@@rovingFocus`, moves the focus to the item whose text starts with the letters typed, whatever the case and the accents: the same letter again goes to the next one. With the option `text` of `virtualRows` it finds the rows not rendered of a long list too.",
+  "it": "`@@typeahead`, accanto a `@@rovingFocus`, sposta il focus sulla voce il cui testo comincia con le lettere digitate, senza badare a maiuscole e accenti: la stessa lettera ripetuta passa alla successiva. Con l'opzione `text` di `virtualRows` trova anche le righe non renderizzate di una lista lunga."
+}

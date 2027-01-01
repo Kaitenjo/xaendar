@@ -857,7 +857,7 @@ describe('RovingFocus', () => {
      * Gives a list its place among the long ones, moving the focus by itself when `reaches` tells so.
      */
     function longList(element: Element, reaches = false) {
-      const list = { keep: vi.fn(), reach: vi.fn(() => reaches), resume: vi.fn() };
+      const list = { keep: vi.fn(), reach: vi.fn(() => reaches), resume: vi.fn(), search: vi.fn(() => false) };
       ROW_LISTS.set(element, list);
       return list;
     }

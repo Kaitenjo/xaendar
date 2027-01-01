@@ -658,6 +658,126 @@ describe('RowsViewport', () => {
     expect(focus()).toBe('90');
   });
 
+  describe('search', () => {
+    /**
+     * Searches a list as `@@typeahead` does, from the item holding the focus: the items are named by their number.
+     */
+    const searcher = (list: HTMLElement, viewport: InstanceType<typeof RowsViewport>, options = {}, container = list) => {
+      const group = new RovingFocus(container, { items: 'li', orientation: 'vertical', wrap: true, ...options });
+      stops.push(() => group.destroy());
+      return async (start: string, skip = 1) => {
+        const isSearched = viewport.search(group, document.activeElement as HTMLElement, skip, text => text.startsWith(start));
+        for (let i = 0; i < 20; i++) {
+          await settle();
+        }
+
+        return isSearched;
+      };
+    };
+    const options = { text: (item: number) => `n${item}` };
+
+    it('gives the focus to the first item with the text, rendered or not, going round', async () => {
+      const { list, viewport } = await setup({ options });
+      const search = searcher(list, viewport);
+      (list.children[0] as HTMLElement).focus();
+
+      expect(await search('n70')).toBe(true);
+      expect(focus()).toBe('70');
+      await search('n70');
+      expect(focus()).toBe('700');
+      await search('n70', 0);
+      expect(focus()).toBe('700');
+      await search('n1');
+      expect(focus()).toBe('1');
+      // Nothing to find, or nothing else
+      await search('n1000');
+      expect(focus()).toBe('1');
+      await search('n999');
+      await search('n999');
+      expect(focus()).toBe('999');
+    });
+
+    it('passes over the items disabled, going back to the one it left when all are', async () => {
+      const { list, viewport, shown } = await setup({ options, disabled: item => (item >= 50 && item < 60) || item === 500 || item >= 800 });
+      const search = searcher(list, viewport);
+      (list.children[2] as HTMLElement).focus();
+
+      await search('n5');
+      expect(focus()).toBe('5');
+      await search('n5');
+      expect(focus()).toBe('501');
+      await search('n8');
+      expect(focus()).toBe('8');
+      await search('n99');
+      expect(focus()).toBe('99');
+      await search('n999');
+      expect(focus()).toBe('99');
+      expect(shown()).toContain(99);
+    });
+
+    it('goes on from the row that left the focus to the list, and from the first one without it', async () => {
+      const { list, scroll, viewport, items } = await setup({ options });
+      const search = searcher(list, viewport);
+      list.tabIndex = -1;
+      list.focus();
+      await search('n2', 0);
+      expect(focus()).toBe('2');
+
+      (list.children[2] as HTMLElement).focus();
+      await scroll(5000);
+      expect(focus()).toBe('UL');
+      await search('n2');
+      expect(focus()).toBe('20');
+
+      await scroll(5000);
+      items.set([]);
+      await settle();
+      expect(await search('n2')).toBe(true);
+      expect(focus()).toBe('UL');
+    });
+
+    it('keeps the column of a grid', async () => {
+      const { list, viewport } = await setup({ options, cells: 3 });
+      const search = searcher(list, viewport, { items: 'i', orientation: 'both' });
+      (list.children[0].children[1] as HTMLElement).focus();
+
+      await search('n600');
+      expect(focus()).toBe('600:1');
+      await search('n600', 0);
+      expect(focus()).toBe('600:1');
+    });
+
+    it('is left to the group without a text, telling it once in development when rows are missing, and without a layout', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      const short = await setup({ count: 2 });
+      (short.list.children[0] as HTMLElement).focus();
+      expect(await searcher(short.list, short.viewport)('n1')).toBe(false);
+      expect(warn).not.toHaveBeenCalled();
+
+      const { list, scroll, viewport } = await setup();
+      const search = searcher(list, viewport);
+      (list.children[0] as HTMLElement).focus();
+      expect(await search('n1')).toBe(false);
+      expect(await search('n1')).toBe(false);
+      expect(warn.mock.calls).toEqual([[expect.stringContaining('give virtualRows the text of an item'), list]]);
+
+      const last = await setup();
+      await last.scroll(1e6);
+      (last.list.lastElementChild as HTMLElement).focus();
+      await searcher(last.list, last.viewport)('n1');
+      expect(warn).toHaveBeenCalledTimes(2);
+      warn.mockRestore();
+      await scroll(0);
+
+      const hidden = await setup({ options });
+      hidden.state.shown = false;
+      await resize();
+      await frame();
+      (hidden.list.children[0] as HTMLElement).focus();
+      expect(await searcher(hidden.list, hidden.viewport)('n1')).toBe(false);
+    });
+  });
+
   it('goes back to the row it left when the ones after it are all disabled, without wrap', async () => {
     const { list } = await setup({ count: 200, disabled: item => item > 5 });
     const press = rove(list, { wrap: false });

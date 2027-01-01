@@ -1,7 +1,7 @@
-@import { FocusTrapDirective, RovingFocusDirective } from '@xaendar/directives'
+@import { FocusTrapDirective, RovingFocusDirective, TypeaheadDirective } from '@xaendar/directives'
 
-<!-- A menu: up and down move the focus, Tab leaves it -->
-<ul role="menu" @@rovingFocus>
+<!-- A menu: up and down move the focus, a letter goes to the item starting with it, Tab leaves it -->
+<ul role="menu" @@rovingFocus @@typeahead>
   <li role="menuitem">Copy</li>
   <li role="menuitem">Paste</li>
 </ul>

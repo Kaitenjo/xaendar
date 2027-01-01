@@ -1890,7 +1890,7 @@
       "focus": {
         "eyebrow": "Direttive",
         "title": "Gestione del focus",
-        "lead": "I widget composti e i dialog devono spostare il focus da tastiera come si aspettano gli utenti degli screen reader e della tastiera. <code>@@rovingFocus</code> e <code>@@focusTrap</code> di <code>@xaendar/directives</code> lo fanno una volta, per tutti i componenti: sono il <code>FocusKeyManager</code> e il <code>cdkTrapFocus</code> di Angular, la gestione del focus di React Aria.",
+        "lead": "I widget composti e i dialog devono spostare il focus da tastiera come si aspettano gli utenti degli screen reader e della tastiera. <code>@@rovingFocus</code>, <code>@@typeahead</code> e <code>@@focusTrap</code> di <code>@xaendar/directives</code> lo fanno una volta, per tutti i componenti: sono il <code>FocusKeyManager</code> e il <code>cdkTrapFocus</code> di Angular, la gestione del focus di React Aria.",
         "roving": {
           "title": "Roving tabindex: @@rovingFocus",
           "p1": "In una barra di tab, un menu, una lista di opzioni o una toolbar, i pattern WAI-ARIA fanno dell'intero gruppo una sola fermata del tasto Tab:",
@@ -1907,6 +1907,16 @@
           "p3": "Tab entra sulla voce selezionata o spuntata (<code>aria-selected</code>, <code>aria-checked</code>), altrimenti su quella corrente (<code>aria-current</code>), anche se è stata scelta nel frattempo; se non ce n'è una, sull'ultima voce che ha ricevuto il focus dai tasti, dal mouse o dal codice, all'inizio sulla prima. Le voci vengono lette quando servono: quelle che un <code>@for</code> o un <code>@if</code> aggiunge o toglie seguono, e le voci disabilitate, nascoste o inerti vengono saltate (i tasti si spostano dal posto di una voce disabilitata mentre ha il focus), come quelle di un gruppo con un suo <code>@@rovingFocus</code> al suo interno (un menu in una toolbar), che gestisce quel gruppo. In una <a href=\"/it/directives/virtual-rows\">lista lunga</a> i tasti raggiungono anche le righe non renderizzate. Un elemento che non è più una voce, con un altro <code>items</code> o quando la direttiva non è più applicata, riprende il <code>tabindex</code> che aveva. Qui il focus su una tab la seleziona anche, come suggerisce il pattern delle tab: la direttiva sposta il focus, il componente decide cosa significa.",
           "p4": "In una toolbar con un campo di testo, o un elemento con <code>contenteditable</code>, i tasti che ne muovono il cursore restano al campo, e una freccia, <code>Home</code> o <code>End</code> sposta il focus quando il cursore è già a quell'estremità del testo. Le frecce del gruppo spostano sempre il focus da un campo di cui il browser non dice dov'è il cursore (<code>type=\"number\"</code>, <code>type=\"email\"</code>), da un <code>type=\"range\"</code> e da una <code>&lt;select&gt;</code>. Una voce con frecce sue, come un <code>role=\"slider\"</code>, le tiene chiamando <code>preventDefault()</code>."
         },
+        "typeahead": {
+          "title": "Digitare le prime lettere: @@typeahead",
+          "p1": "In un menu o in un elenco di molte voci chi usa la tastiera digita una lettera per andare alla voce che comincia così, come nei menu del desktop e in una <code>&lt;select&gt;</code>. <code>@@typeahead</code>, sullo stesso elemento di <code>@@rovingFocus</code>, cerca tra le sue voci:",
+          "p1Li1": "la stessa lettera ripetuta passa alla voce successiva che comincia così, e poi ricomincia il giro;",
+          "p1Li2": "le lettere digitate a meno di mezzo secondo l'una dall'altra vengono cercate insieme, spazi compresi, senza badare a maiuscole e accenti;",
+          "p1Li3": "il testo di una voce è il suo <code>aria-label</code>, altrimenti il suo contenuto, senza ciò che è <code>aria-hidden</code>.",
+          "example1": "Un menu: la lettera c va su Cut, poi su Copy",
+          "p2": "Uno spazio digitato da solo continua a scegliere la voce, e i tasti premuti in un campo di testo o con <code>Ctrl</code>, <code>Alt</code> o <code>Meta</code> non vengono toccati. In una lista lunga dai a <code>virtualRows</code> l'<a href=\"/it/directives/virtual-rows\">opzione <code>text</code></a>, perché vengano trovate anche le righe non renderizzate.",
+          "p3": "Metti <code>aria-hidden=\"true\"</code> su un'icona scritta come testo prima dell'etichetta (un'emoji, una legatura, un SVG con un <code>&lt;title&gt;</code>), che anche gli screen reader leggerebbero. Dai un <code>aria-label</code> a una voce che mostra la sua etichetta nella propria shadow root, che non ha contenuto in cui cercare."
+        },
         "trap": {
           "title": "Trappola del focus: @@focusTrap",
           "p1": "Un pannello mostrato sopra la pagina deve tenere il focus: Tab non deve arrivare ai controlli della pagina sotto, e alla chiusura il focus deve tornare dov'era, altrimenti chi usa la tastiera riparte dall'inizio della pagina. Finché <code>active</code> (<code>true</code> di default), <code>@@focusTrap</code> fa girare Tab e Shift+Tab tra gli elementi del suo elemento e riporta dentro un focus che ne esce.",
@@ -1916,7 +1926,7 @@
         },
         "testing": {
           "title": "Test",
-          "p1": "<code>@xaendar/directives/testing</code> dà un harness per ogni direttiva, costruito sugli helper di <code>@xaendar/core/testing</code> (vedi la <a href=\"/it/tools/testing\">guida ai test</a>). <code>rovingFocusHarness(container)</code> prende l'elemento a cui è applicata <code>@@rovingFocus</code>, e lancia un errore quando non lo è: <code>items()</code> dà le voci, <code>active()</code> quella con <code>tabindex=\"0\"</code>, <code>tabStops()</code> quelle a cui si ferma Tab, una sola finché il gruppo funziona; <code>focusItem(item)</code> mette il focus su una voce, per indice o per elemento, e <code>press(keys)</code> preme tasti sulla voce che ha il focus, mettendolo prima su quella attiva quando il focus è fuori dal gruppo, come farebbe Tab. La spec delle tab qui sopra:",
+          "p1": "<code>@xaendar/directives/testing</code> dà un harness per ogni direttiva, costruito sugli helper di <code>@xaendar/core/testing</code> (vedi la <a href=\"/it/tools/testing\">guida ai test</a>). <code>rovingFocusHarness(container)</code> prende l'elemento a cui è applicata <code>@@rovingFocus</code>, e lancia un errore quando non lo è: <code>items()</code> dà le voci, <code>active()</code> quella con <code>tabindex=\"0\"</code>, <code>tabStops()</code> quelle a cui si ferma Tab, una sola finché il gruppo funziona; <code>focusItem(item)</code> mette il focus su una voce, per indice o per elemento, e <code>press(keys)</code> preme tasti sulla voce che ha il focus, mettendolo prima su quella attiva quando il focus è fuori dal gruppo, come farebbe Tab: <code>press('u')</code> digita una lettera per <code>@@typeahead</code>. La spec delle tab qui sopra:",
           "p2": "<code>focusTrapHarness(container)</code> si risolve quando la trappola ha messo il focus sul suo primo elemento, cosa che fa un microtask dopo essere partita: <code>tab()</code>, <code>shiftTab()</code> e <code>focusOutside(element)</code> danno l'elemento che ha il focus dopo, <code>tabbables()</code> gli elementi tra cui la trappola gira, compresi quelli delle shadow root, <code>holdsFocus()</code> se il focus è dentro, <code>isActive()</code> l'input <code>active</code>. La spec del pannello qui sopra, il cui campo rende il suo <code>&lt;input&gt;</code> nella sua shadow root:",
           "p3": "I loro metodi agiscono come l'utente, poi attendono <code>whenStable()</code>; ciò che leggono viene dal DOM (il <code>tabindex</code> scritto, l'elemento che ha il focus), come lo legge un test in un browser con <code>toHaveAttribute('tabindex', '0')</code> o <code>toBeFocused()</code>. Le voci di <code>@@rovingFocus</code> stanno nell'albero del suo elemento, mai nelle shadow root dei suoi componenti. In happy-dom <code>dir=\"rtl\"</code> non cambia la <code>direction</code> che il gruppo legge per invertire le frecce: scrivi <code>style.direction = 'rtl'</code> sull'elemento nella spec."
         },
@@ -1924,7 +1934,7 @@
           "title": "Casi limite",
           "callout1": {
             "heading": "Niente sul server",
-            "body": "Entrambe le direttive lavorano solo nel browser: il server non scrive alcun <code>tabindex</code>, che <code>@@rovingFocus</code> scrive quando l'elemento viene renderizzato o idratato. Scrivi <code>tabindex=\"-1\"</code> sulle voci nel template se non devono essere raggiunte prima."
+            "body": "Le direttive di questa pagina lavorano solo nel browser: il server non scrive alcun <code>tabindex</code>, che <code>@@rovingFocus</code> scrive quando l'elemento viene renderizzato o idratato. Scrivi <code>tabindex=\"-1\"</code> sulle voci nel template se non devono essere raggiunte prima."
           },
           "callout2": {
             "heading": "Trappole annidate",
@@ -1941,12 +1951,14 @@
           "th2": "Scopo",
           "td1": "<code>@@rovingFocus</code>, <code>@@rovingFocus(orientation=\"{ 'horizontal' }\")</code>",
           "td2": "Un gruppo raggiunto con una sola fermata di Tab, con frecce, <code>Home</code> e <code>End</code> che spostano il focus tra le voci.",
-          "td3": "<code>@@focusTrap</code>, <code>@@focusTrap(active=\"{ open() }\")</code>",
-          "td4": "Tiene il focus dentro l'elemento finché è attiva, e lo restituisce quando viene disattivata.",
-          "td5": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
-          "td6": "Un modale nativo: tiene il focus e rende inerte il resto della pagina.",
-          "td7": "<code>rovingFocusHarness</code>, <code>focusTrapHarness</code> di <code>@xaendar/directives/testing</code>",
-          "td8": "Leggere e pilotare il gruppo o la trappola in una spec, come fa l'utente."
+          "td3": "<code>@@rovingFocus @@typeahead</code>",
+          "td4": "Digitare le prime lettere sposta il focus sulla voce che comincia così.",
+          "td5": "<code>@@focusTrap</code>, <code>@@focusTrap(active=\"{ open() }\")</code>",
+          "td6": "Tiene il focus dentro l'elemento finché è attiva, e lo restituisce quando viene disattivata.",
+          "td7": "<code>&lt;dialog&gt;</code>, <code>showModal()</code>",
+          "td8": "Un modale nativo: tiene il focus e rende inerte il resto della pagina.",
+          "td9": "<code>rovingFocusHarness</code>, <code>focusTrapHarness</code> di <code>@xaendar/directives/testing</code>",
+          "td10": "Leggere e pilotare il gruppo o la trappola in una spec, come fa l'utente."
         }
       },
       "virtualRows": {
@@ -1976,14 +1988,16 @@
           "li2": "<code>measure</code>: se le righe hanno altezze diverse. <code>false</code> se non indicato, e allora non si misura niente.",
           "li3": "<code>track</code>: la chiave di un elemento, se non indicata l’elemento stesso.",
           "li4": "<code>overscan</code>: le righe renderizzate sopra e sotto quelle in vista, 5 se non indicato. Con più righe si vede meno vuoto scorrendo in fretta.",
-          "li5": "<code>initial</code>: le righe renderizzate prima che la lista abbia un layout, 20 se non indicato. Sono quelle che scrive il server."
+          "li5": "<code>initial</code>: le righe renderizzate prima che la lista abbia un layout, 20 se non indicato. Sono quelle che scrive il server.",
+          "li6": "<code>text</code>: dà il testo di un elemento, come lo mostra la sua riga, in cui cerca <code>@@typeahead</code>."
         },
         "keyboard": {
           "title": "Da tastiera",
           "p1": "<a href=\"/it/directives/focus\"><code>@@rovingFocus</code></a> sulla stessa lista, o sulla tabella intorno al suo <code>&lt;tbody&gt;</code>, raggiunge ogni riga, renderizzata o no: <code>Home</code> e <code>End</code> vanno al primo e all’ultimo elemento, le frecce oltre quelli in vista e, con <code>wrap</code>, da un estremo all’altro. In una griglia il focus resta nella sua colonna.",
           "example1": "Diecimila opzioni",
           "p2": "Se l’utente scorre lontano dalla riga che ha il focus, con la rotella o con <code>PagGiù</code>, la freccia successiva riparte da quella riga, come in una <code>&lt;select&gt;</code> che mostra le sue opzioni: la lista torna lì.",
-          "p3": "Tab entra sull’opzione selezionata se è renderizzata, altrimenti sulla prima renderizzata: apri la lista su quella selezionata con <code>rows.scrollTo(index)</code>."
+          "p3": "Tab entra sull’opzione selezionata se è renderizzata, altrimenti sulla prima renderizzata: apri la lista su quella selezionata con <code>rows.scrollTo(index)</code>.",
+          "p4": "<a href=\"/it/directives/focus\"><code>@@typeahead</code></a> accanto a <code>@@rovingFocus</code> va sull’opzione il cui testo comincia con le lettere digitate. Il testo di una riga non renderizzata non è nella pagina: daglielo con l’opzione <code>text</code>, <code>virtualRows(() =&gt; this.users(), { size: 36, text: user =&gt; user.name })</code>. Senza, la ricerca si ferma alle righe renderizzate, e in sviluppo lo dice la console."
         },
         "table": {
           "title": "Tabelle",

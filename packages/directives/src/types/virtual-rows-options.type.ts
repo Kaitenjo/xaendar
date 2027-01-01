@@ -27,4 +27,9 @@ export type VirtualRowsOptions<Item> = {
    * How many rows are rendered before the list is laid out, 20 by default: the ones the server writes.
    */
   initial?: number;
+  /**
+   * Gives the text of an item, as its row shows it: `@@typeahead` finds with it the rows not rendered too. Without it, it
+   * searches only the rows rendered.
+   */
+  text?: (item: Item) => string;
 };

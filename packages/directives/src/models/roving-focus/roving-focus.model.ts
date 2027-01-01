@@ -17,9 +17,9 @@ const WATCHED_ATTRIBUTES = ['disabled', 'aria-disabled', 'hidden', 'inert', 'cla
 
 /**
  * The groups started, by their container: a group leaves out the items of the groups it holds (a toolbar holding a
- * menu, a tree holding a group of its own), which their own group manages.
+ * menu, a tree holding a group of its own), which their own group manages. `@@typeahead` finds here the one of its element.
  */
-const GROUPS = new WeakMap<Element, RovingFocus>();
+export const GROUPS = new WeakMap<Element, RovingFocus>();
 
 /**
  * The group that wrote the `tabindex` of each element and keeps the one it had (`_original`). An element moved by
@@ -121,7 +121,49 @@ export class RovingFocus implements EventListenerObject {
    * @returns The items, in the order of the document.
    */
   public items(): HTMLElement[] {
-    return this._found().filter(item => isAvailable(item, this._container));
+    return this.found().filter(item => isAvailable(item, this._container));
+  }
+
+  /**
+   * Gives the descendants of the container matching the selector, outside the groups it holds.
+   *
+   * @returns The elements, in the order of the document.
+   */
+  public found(): HTMLElement[] {
+    const found = membersOf(this._container).querySelectorAll<HTMLElement>(this._options.items);
+    const owned = new Array<HTMLElement>();
+    for (let i = 0; i < found.length; i++) {
+      if (this._owns(found[i])) {
+        owned.push(found[i]);
+      }
+    }
+
+    return owned;
+  }
+
+  /**
+   * Gives the long list an item is a row of, or is in a row of: the container itself or an element inside it.
+   *
+   * @param item - The item.
+   * @returns The list, `undefined` for an item in none.
+   */
+  public listOf(item: HTMLElement): RowList | undefined {
+    let element = item;
+    while (element !== this._container && !ROW_LISTS.has(element)) {
+      element = membersOf(element).parentElement!;
+    }
+
+    return ROW_LISTS.get(element);
+  }
+
+  /**
+   * Tells whether a long list holds items of this group: it is the container, or inside it and outside the groups it holds.
+   *
+   * @param list - The container or a descendant.
+   * @returns `true` when the keys pressed on it are for this group.
+   */
+  public holds(list: HTMLElement): boolean {
+    return list === this._container || (!GROUPS.has(list) && this._owns(list));
   }
 
   /**
@@ -156,9 +198,9 @@ export class RovingFocus implements EventListenerObject {
     }
 
     const target = event.target as HTMLElement;
-    const found = this._found();
+    const found = this.found();
     if (!found.includes(target)) {
-      if (event.type === 'keydown' && !event.defaultPrevented && this._holds(target)) {
+      if (event.type === 'keydown' && !event.defaultPrevented && this.holds(target)) {
         ROW_LISTS.get(target)?.resume(this, event as KeyboardEvent);
       }
 
@@ -184,8 +226,8 @@ export class RovingFocus implements EventListenerObject {
    * @param item - The item.
    */
   public focus(item: HTMLElement): void {
-    this._activate(this._found(), item);
-    this._listOf(item)?.keep(item);
+    this._activate(this.found(), item);
+    this.listOf(item)?.keep(item);
     item.focus();
   }
 
@@ -203,7 +245,7 @@ export class RovingFocus implements EventListenerObject {
       return;
     }
 
-    const found = this._found();
+    const found = this.found();
     const { key, ctrlKey } = event;
     const { orientation, wrap } = this._options;
     const isItem = (item: HTMLElement) => isAvailable(item, this._container);
@@ -295,7 +337,7 @@ export class RovingFocus implements EventListenerObject {
    * @param focused - The element holding the focus, `null` for none.
    */
   private _sync(focused: Element | null): void {
-    const found = this._found();
+    const found = this.found();
     const hasFocus = membersOf(this._container).contains(focused);
     const active = hasFocus && found.find(item => item === focused && isAvailable(item, this._container)) || this._active;
     const isChosen = found.some(isSelected) ? isSelected : isCurrent;
@@ -312,23 +354,6 @@ export class RovingFocus implements EventListenerObject {
   }
 
   /**
-   * Gives the descendants of the container matching the selector, outside the groups it holds.
-   *
-   * @returns The elements, in the order of the document.
-   */
-  private _found(): HTMLElement[] {
-    const found = membersOf(this._container).querySelectorAll<HTMLElement>(this._options.items);
-    const owned = new Array<HTMLElement>();
-    for (let i = 0; i < found.length; i++) {
-      if (this._owns(found[i])) {
-        owned.push(found[i]);
-      }
-    }
-
-    return owned;
-  }
-
-  /**
    * Tells whether an element of the container belongs to this group: no group started between them.
    *
    * @param element - A descendant of the container.
@@ -342,16 +367,6 @@ export class RovingFocus implements EventListenerObject {
     }
 
     return true;
-  }
-
-  /**
-   * Tells whether a long list holds items of this group: it is the container, or inside it and outside the groups it holds.
-   *
-   * @param list - The container or a descendant.
-   * @returns `true` when the keys pressed on it are for this group.
-   */
-  private _holds(list: HTMLElement): boolean {
-    return list === this._container || (!GROUPS.has(list) && this._owns(list));
   }
 
   /**
@@ -422,7 +437,7 @@ export class RovingFocus implements EventListenerObject {
    * @param isColumn - Whether it stays in the column.
    */
   private _reach(event: KeyboardEvent, target: HTMLElement | undefined, next: HTMLElement | undefined, step: number, isInRow: boolean, isColumn: boolean): void {
-    const isReached = (item: HTMLElement | undefined) => !!item && this._listOf(item)?.reach(this, target, next, step, isColumn);
+    const isReached = (item: HTMLElement | undefined) => !!item && this.listOf(item)?.reach(this, target, next, step, isColumn);
     if (isInRow || !(isReached(target) || isReached(next))) {
       const item = next ?? target;
       if (!item || !isAvailable(item, this._container)) {
@@ -433,21 +448,6 @@ export class RovingFocus implements EventListenerObject {
     }
 
     event.preventDefault();
-  }
-
-  /**
-   * Gives the long list an item is a row of, or is in a row of: the container itself or an element inside it.
-   *
-   * @param item - The item.
-   * @returns The list, `undefined` for an item in none.
-   */
-  private _listOf(item: HTMLElement): RowList | undefined {
-    let element = item;
-    while (element !== this._container && !ROW_LISTS.has(element)) {
-      element = membersOf(element).parentElement!;
-    }
-
-    return ROW_LISTS.get(element);
   }
 
   /**

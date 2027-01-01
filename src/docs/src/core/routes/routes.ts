@@ -223,7 +223,7 @@ export const NAV: readonly NavSection[] = [
         page('directives/component-outlet', 'componentOutlet ComponentOutlet ngComponentOutlet dynamic create component class outlet host target createComponent keepAlive tabs'),
         page('directives/portal', 'portal PortalDirective teleport createPortal overlay popover dialog openDialog confirm modal service showModal top layer anchor positioning modal tooltip dropdown body'),
         page('directives/virtual-rows', 'virtualRows VirtualRowsDirective virtual scroll scrolling virtualizer windowing long list thousands rows table infinite scrollTo measure overscan cdkVirtualFor content-visibility'),
-        page('directives/focus', 'focus keyboard accessibility a11y rovingFocus RovingFocusDirective roving tabindex arrow keys tabs menu listbox toolbar focusTrap FocusTrapDirective trap dialog modal drawer cdkTrapFocus FocusKeyManager')
+        page('directives/focus', 'focus keyboard accessibility a11y rovingFocus RovingFocusDirective roving tabindex arrow keys typeahead TypeaheadDirective type first letter search tabs menu listbox toolbar focusTrap FocusTrapDirective trap dialog modal drawer cdkTrapFocus FocusKeyManager')
       ]),
       group('dependencyInjection', [
         page('dependency-injection/overview', 'dependency injection di Provide ProvideIn provideRoot root injector lookup service server test resetRoot disposeProviders dispose memory'),

@@ -24,7 +24,7 @@ template language (`@if`, `@for` with `track`, `@switch`, `@let`, `@await`, `@de
 `@import lazy`) and its extensions, DI (`@xaendar/di`), the router (`@xaendar/router`, `@@routerLink`, `@@prefetch`),
 HTTP (`@xaendar/http`: `httpRequest()`, `HttpClient` with interceptors), forms (`FormAssociatedDirective`,
 `FormFieldDirective`, validators), directives (`@@animation`, `@@sharedElement`, `@@virtualRows`, `openDialog`,
-`@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@focusTrap`),
+`@@class`, `@@style`, `@@innerHtml`, `@@componentOutlet`, `@@portal`, `@@rovingFocus`, `@@typeahead`, `@@focusTrap`),
 internationalization (`@xaendar/i18n`), offline applications (`@xaendar/pwa`), design tokens (`@xaendar/design-tokens`),
 SSR with hydration (delayed, progressive, islands, event replay, transfer state, `@client`, static components),
 prerendering, the Vite plugin, whose dev server reloads the page when a component changes, `buildLibrary` (with JSX/Vue
@@ -750,9 +750,9 @@ real browsers (Chrome; Firefox only through the linter of its add-ons).
 ## 11. Component dev kit: overlays and virtual lists
 
 **Done.** `virtualRows` with `@@virtualRows` (fixed and measured rows, tables, `scrollTo`, every row
-reached by the keys of `@@rovingFocus`, the first rows from the server)
+reached by the keys of `@@rovingFocus` and by the letters of `@@typeahead`, the first rows from the server)
 and `openDialog` (a component in a modal `<dialog>`, answering with its `closed` event), in `@xaendar/directives` beside
-`@@portal`, `@@focusTrap` and `@@rovingFocus`: no package of its own. Menus and tooltips are the platform's, `popover` with
+`@@portal`, `@@focusTrap`, `@@rovingFocus` and `@@typeahead`: no package of its own. Menus and tooltips are the platform's, `popover` with
 CSS anchor positioning: the Portals and overlays page explains it.
 
 **Left out.** Drag and drop, dropped by the owner. A directive placing overlays and `@@clickOutside`, which the platform

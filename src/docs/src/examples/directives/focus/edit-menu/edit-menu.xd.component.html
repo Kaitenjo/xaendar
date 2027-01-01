@@ -1,0 +1,8 @@
+@import { RovingFocusDirective, TypeaheadDirective } from '@xaendar/directives'
+
+<div role="menu" aria-label="Edit" @@rovingFocus @@typeahead>
+  @for (command of commands; track command) {
+    <button role="menuitem" (click)="chosen.set(command)">{ command }</button>
+  }
+</div>
+<p>Command chosen: { chosen() }</p>

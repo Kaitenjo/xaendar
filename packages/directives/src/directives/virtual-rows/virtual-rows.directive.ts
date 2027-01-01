@@ -13,9 +13,10 @@ import { toSpacerStyle } from '../../utils/rows-spacer/rows-spacer.utils';
  * `::after` keep the room of the others.
  *
  * A row holding the focus that goes out of view gives it to the element, instead of losing it. With `@@rovingFocus` the keys
- * go on from that row, and reach the ones not rendered as well: `Home` and `End` are the first and the last item. The rows out of view are
- * not in the page: the search of the browser does not find them, and a screen reader knows them from `aria-setsize` and
- * `aria-posinset` (`aria-rowcount` and `aria-rowindex` in a table), written with `rows.total()` and `rows.start()`.
+ * go on from that row, and reach the ones not rendered as well: `Home` and `End` are the first and the last item. So does
+ * `@@typeahead`, with the option `text` of `virtualRows`. The rows out of view are not in the page: the search of the
+ * browser does not find them, and a screen reader knows them from `aria-setsize` and `aria-posinset` (`aria-rowcount` and
+ * `aria-rowindex` in a table), written with `rows.total()` and `rows.start()`.
  *
  * The server renders the first rows: the room of the others comes with the hydration.
  *

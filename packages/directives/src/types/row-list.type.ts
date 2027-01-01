@@ -30,4 +30,15 @@ export type RowList = {
    * @param event - The `keydown`.
    */
   resume(group: RovingFocus, event: KeyboardEvent): void;
+  /**
+   * Moves the focus to the first item whose text is the one searched, going round the list from an item.
+   *
+   * @param group - The group whose focus moves.
+   * @param target - The item holding the focus, or the list, which took it from a row gone out of view.
+   * @param skip - `1` to start from the item after it, `0` from the item itself.
+   * @param isMatch - Tells whether a text is the one searched.
+   * @returns `true` when the list did the search, whether or not it found an item, `false` when it is for the group to
+   *   search the items rendered.
+   */
+  search(group: RovingFocus, target: HTMLElement, skip: number, isMatch: (text: string) => boolean): boolean;
 };
