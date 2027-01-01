@@ -789,6 +789,13 @@ function installHook(key: symbol, hook: unknown): void {
 const FIXTURE_PROVIDERS: Map<InjectionNode, FixtureProviders> | undefined = DEV_MODE ? (globalThis as Record<symbol, Map<InjectionNode, FixtureProviders> | undefined>)[Symbol.for('xaendar.fixtureProviders')] ??= new Map() : undefined;
 
 /**
+ * The key of the member by which a token the root creates by itself names the token it reads its options from: in a
+ * fixture giving those options, it has a value of its own, made from them (see {@link findInFixture}). `@xaendar/http`
+ * writes it on the `HttpClient`, whose options `provideHttp` gives, in development alone.
+ */
+const FIXTURE_SOURCE = /* @__PURE__ */ Symbol.for('xaendar.fixtureSource');
+
+/**
  * The key, on `globalThis`, of how many times {@link resetRoot} was called. `@xaendar/http`, which leaves the injector out
  * of the bundle of an application needing it for nothing else, reads there whether what it recalls of the root still
  * holds.
@@ -1339,6 +1346,8 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
  * itself gives the token: the value is found where the node, or an injector given to it, has a provider of the token,
  * and at the component of the fixture. `merge` gives the value of the fixture alone, every level being replaced.
  *
+ * A token the root creates from another one (see {@link FIXTURE_SOURCE}) is created again for a fixture giving that one.
+ *
  * @param node - The node the value is injected into.
  * @param token - The token.
  * @param flags - How the value is looked up (see {@link toFlags}).
@@ -1348,8 +1357,10 @@ function lookup(node: InjectionNode, token: Token<unknown>, flags: number): unkn
  */
 function findInFixture(node: InjectionNode, token: Token<unknown>, flags: number): unknown {
   const start = flags & SKIP_SELF ? parentOf(node) : node;
+  const source = (token as { readonly [FIXTURE_SOURCE]?: Token<unknown> })[FIXTURE_SOURCE];
   for (let current = start; current !== null; current = parentOf(current)) {
-    const injector = fixtureInjectorOf(current);
+    const given = fixtureInjectorOf(current);
+    const injector = given && source && !givesToken(given, token) && givesToken(given, source) ? sourcedInjectorOf(current, token) : given;
     if (injector && givesToken(injector, token)) {
       if (flags & SELF && current !== start && !givesToken(start!, token)) {
         return NOT_FOUND;
@@ -1383,6 +1394,25 @@ function fixtureInjectorOf(node: InjectionNode): InjectionNode | undefined {
   if (!injector) {
     injector = new (injectorClassOf(fixture.providers as readonly GivenProvider[]))(node);
     fixture.injectors.set(inject, injector);
+  }
+
+  return injector as unknown as InjectionNode;
+}
+
+/**
+ * Gives the injector holding the value of a token the root creates by itself, created again for a fixture from the options
+ * its providers hold (see {@link FIXTURE_SOURCE}): disposed of with the others of the fixture.
+ *
+ * @param node - The component of the fixture.
+ * @param token - The token: a class of the root, or a token with a factory.
+ * @returns The injector.
+ */
+function sourcedInjectorOf(node: InjectionNode, token: Token<unknown>): InjectionNode {
+  const { injectors } = FIXTURE_PROVIDERS!.get(node)!;
+  let injector = injectors.get(token);
+  if (!injector) {
+    injector = new (injectorClassOf([typeof token === 'function' ? token : { token, factory: (token as DIToken<unknown>).factory! }] as readonly GivenProvider[]))(node);
+    injectors.set(token, injector);
   }
 
   return injector as unknown as InjectionNode;
@@ -2240,6 +2270,17 @@ function isAlias(provider: GivenProvider | ProviderRecord): boolean {
 }
 
 /**
+ * Tells whether an injector holds values of a fixture: the ones of its providers, or the ones created from them.
+ *
+ * @param injector - The injector.
+ * @returns Whether the fixture of its parent holds it.
+ */
+function isOfFixture(injector: InjectionNode): boolean {
+  const fixture = FIXTURE_PROVIDERS!.get(injector.parentNode!);
+  return fixture !== undefined && Array.from<unknown>(fixture.injectors.values()).includes(injector);
+}
+
+/**
  * Creates the value of a provider: a value received as it is; any other one with the node as the one {@link inject}
  * looks from, and untracked: the value is created once, for all, whichever effect asks for it first.
  *
@@ -2256,7 +2297,7 @@ function create(owner: InjectionNode, provider: GivenProvider | ProviderRecord, 
   }
 
   // The providers a test gives to a fixture create their values as the ones of its component do
-  if (DEV_MODE && owner.parentNode && FIXTURE_PROVIDERS!.get(owner.parentNode)?.injectors.get(inject) === owner as unknown) {
+  if (DEV_MODE && owner.parentNode && isOfFixture(owner)) {
     owner = owner.parentNode;
   }
 

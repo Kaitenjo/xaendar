@@ -10,7 +10,7 @@ export type FixtureProviders = {
   /**
    * The injectors holding their values, which the fixture disposes of with it: the one each copy of the package created
    * at its first lookup, by the `inject` of the copy, since a test evaluating the modules again (`vi.resetModules()`)
-   * runs more than one.
+   * runs more than one, and, by their token, the ones of the values created again from these providers.
    */
   readonly injectors: Map<unknown, Disposable>;
 };

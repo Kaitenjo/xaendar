@@ -3,6 +3,7 @@ import { untracked } from '@xaendar/reactivity';
 import { HTTP_SCOPE } from '../../tokens/http-scope.token';
 import type { HttpRequest } from '../../types/http-request.type';
 import { SERVER } from '../../utils/build-flags/build-flags.utils';
+import { inFixtures } from '../../utils/in-fixtures/in-fixtures.utils';
 import { prepareRequest } from '../../utils/prepare-request/prepare-request.utils';
 import { readJson, readText } from '../../utils/response/response.utils';
 import { send, type ReadAnswer, type SendOptions } from '../../utils/send/send.utils';
@@ -188,7 +189,7 @@ export { RootHttpClient as HttpClient };
  */
 function rootClass<Target extends new () => unknown>(target: Target): Target {
   ProvideIn('root')(target);
-  return target;
+  return inFixtures(target);
 }
 
 /**

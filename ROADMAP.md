@@ -269,7 +269,7 @@ interceptors provided through DI.
 ## 3. Component testing utilities
 
 **Done.** `@xaendar/core/testing` exports `createFixture` (inputs bound to signals and changed by `setInputs`,
-events listened to, `providers` replacing the services of `@xaendar/di` for the component and its subtree,
+events listened to, `providers` replacing the services of `@xaendar/di` for the component and its subtree, `provideHttp` included,
 `query`/`queryAll` in the shadow root, `destroy` and `using`),
 `destroyFixtures` for an `afterEach`, `whenStable` (immune to fake timers); `xd generate component` writes a spec
 using it; the API pages, the CLI page, the plugin's `test` skill and the docs-demo spec of the site use it. The

@@ -17,7 +17,7 @@ import { readRootWith } from '../scope/scope.utils';
  * await provideRoot([...provideHttp(withInterceptors([auth]), withServerOrigin('http://localhost:3000')), ...providers]);
  */
 export function provideHttp(...features: readonly HttpFeature[]): readonly [ValueProvider<HttpOptions>] {
-  readRootWith(document => inject(document, HTTP_SCOPE));
+  readRootWith(node => inject(node, HTTP_SCOPE));
   let interceptors: readonly HttpInterceptor[] = [];
   let origin: string | undefined;
   let cookieOrigins: readonly string[] = [];

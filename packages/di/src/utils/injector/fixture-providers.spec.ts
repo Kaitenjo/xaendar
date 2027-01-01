@@ -6,7 +6,7 @@ import type { FixtureProviders } from '../../types/fixture-providers.type';
 import type { InitializerProvider } from '../../types/initializer-provider.type';
 import type { InjectorProvidersOf } from '../../types/injector-providers-of.type';
 import type { Provider } from '../../types/provider.type';
-import { createInjector, defineClassProviders, inject, OWNER, provideInitializer, provideOn, provideRoot, resetRoot } from './injector.utils';
+import { createInjector, defineClassProviders, defineRootClass, inject, OWNER, provideInitializer, provideOn, provideRoot, resetRoot } from './injector.utils';
 
 /**
  * The map core writes the providers of a fixture in.
@@ -243,5 +243,36 @@ describe('the providers of a fixture', () => {
     expect(other.inject(component, LATE)).not.toBe(inject(component, LATE));
     expect(fixtures.get(component)!.injectors.size).toBe(2);
     expect(first).toBeInstanceOf(Cart);
+  });
+
+  it('create again a value of the root made from a token they give, one for the fixture, disposed of with it', () => {
+    const SOURCE = Symbol.for('xaendar.fixtureSource');
+    const CLIENT = Object.assign(new DIToken<{ readonly node: Node, readonly url: string }>('CLIENT', { factory: node => ({ node, url: inject(node, API_URL, { optional: true }) ?? 'none' }) }), { [SOURCE]: API_URL });
+    const disposed = vi.fn();
+    class Client {
+      public static readonly [SOURCE] = API_URL;
+      public readonly client = inject(CLIENT);
+
+      public [Symbol.dispose](): void {
+        disposed();
+      }
+    }
+
+    defineRootClass(Client);
+    const element = mount([], [{ token: API_URL, value: 'fake' }]);
+    const child = mount([], undefined, element);
+    const other = mount([], [{ token: PLUGINS, value: 'a' }]);
+    expect(inject(child, CLIENT)).toEqual({ node: element, url: 'fake' });
+    expect(inject(child, Client).client).toBe(inject(element, CLIENT));
+    expect(inject(element, Client)).toBe(inject(child, Client));
+    expect(inject(element, Client, { self: true })).toBe(inject(child, Client));
+    for (const outside of [other, document]) {
+      expect(inject(outside, Client).client).toEqual({ node: document, url: 'none' });
+    }
+
+    const real = inject(document, Client);
+    destroy(element);
+    expect(disposed).toHaveBeenCalledOnce();
+    expect(inject(child, Client)).toBe(real);
   });
 });

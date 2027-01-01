@@ -1,5 +1,6 @@
 import type { HttpOptions } from '../../types/http-options.type';
 import type { HttpScope } from '../../types/http-scope.type';
+import { DEV_MODE } from '../dev-mode/dev-mode.util';
 
 /**
  * The options without `provideHttp`: no interceptor, the origins of `ssr.origin`.
@@ -7,9 +8,9 @@ import type { HttpScope } from '../../types/http-scope.type';
 export const DEFAULT_OPTIONS: HttpOptions = { interceptors: [], origin: undefined, cookieOrigins: [] };
 
 /**
- * Reads the options in the root of a document, `undefined` until {@link readRootWith} gives it.
+ * Reads the options in the root of a document, from it or from a node in development, `undefined` until {@link readRootWith} gives it.
  */
-let readRoot: ((document: Document) => HttpScope) | undefined;
+let readRoot: ((node: Node) => HttpScope) | undefined;
 
 /**
  * The key, on `globalThis`, of how many times `resetRoot` of `@xaendar/di` was called, which forgets what the root was
@@ -36,7 +37,8 @@ let sentWithoutRoot: number | undefined;
 export function scopeOf(node: Node): HttpScope {
   const owner = (node.ownerDocument ?? node) as Document;
   if (readRoot) {
-    return readRoot(owner);
+    // From the node, a test finds the options given to its fixture
+    return readRoot(DEV_MODE && node.isConnected ? node : owner);
   }
 
   if (owner === document) {
@@ -50,9 +52,9 @@ export function scopeOf(node: Node): HttpScope {
  * Has {@link scopeOf} read the options in the root of the documents. After a request of the document of the page, its
  * root is read at once, as that request would have: `provideRoot` then refuses the options, which came too late for it.
  *
- * @param reader - Reads the root of a document.
+ * @param reader - Reads the root of a document, from it or from a node in development.
  */
-export function readRootWith(reader: (document: Document) => HttpScope): void {
+export function readRootWith(reader: (node: Node) => HttpScope): void {
   readRoot = reader;
   const sent = sentWithoutRoot;
   sentWithoutRoot = undefined;
