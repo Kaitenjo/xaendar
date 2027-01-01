@@ -202,6 +202,23 @@
     "summary": "Un tipo funzione che prende gli argomenti di una tupla e non restituisce nulla.",
     "description": "<p><code>VoidFunction&lt;[event: MouseEvent]&gt;</code> è <code>(event: MouseEvent) =&gt; void</code>: un listener, o una callback eseguita per i suoi effetti. Senza argomento di tipo accetta qualsiasi argomento. Poiché il tipo di ritorno è <code>void</code>, va bene anche una funzione che restituisce un valore.</p><p>Anche la libreria DOM di TypeScript dichiara un <code>VoidFunction</code> globale, senza argomenti: l’import lo nasconde nel modulo.</p>"
   },
+  "LiteralUnion": {
+    "summary": "Qualsiasi stringa, con alcuni valori suggeriti dall’editor.",
+    "description": "<p>TypeScript riduce <code>'primary' | 'danger' | string</code> a <code>string</code>, e l’editor non suggerisce più niente. Questo tipo accetta gli stessi valori e mantiene i suggerimenti, in TypeScript e nelle espressioni dei template (<code>color=\"{ 'primary' }\"</code>).</p><p>Usalo solo quando ogni stringa è valida: anche uno dei valori suggeriti scritto male è una stringa, e nessun errore lo segnala. Per lo stesso motivo <code>if (color === 'primary')</code> non restringe il tipo.</p>",
+    "members": {
+      "Literal": "<p>I valori da suggerire, come unione di stringhe letterali.</p>"
+    },
+    "usage": {
+      "suggesting": {
+        "title": "Suggerire i valori di un input",
+        "body": "<p>L’input accetta i nomi del tema, che l’editor suggerisce, o qualsiasi colore CSS.</p>"
+      },
+      "choosing": {
+        "title": "Segnalare gli errori di battitura",
+        "body": "<p>Quando i valori accettati si possono elencare o hanno una forma loro, scrivili: TypeScript segnala allora gli altri. <code>LiteralUnion</code> serve per i valori che nessun tipo può descrivere.</p>"
+      }
+    }
+  },
   "Mutable": {
     "summary": "Toglie <code>readonly</code> da ogni proprietà di un tipo oggetto.",
     "description": "<p>L’opposto di <code>Readonly&lt;T&gt;</code>: le stesse proprietà, con gli stessi tipi e gli stessi modificatori opzionali, tutte scrivibili. Cambia solo il primo livello: le proprietà di un oggetto annidato restano <code>readonly</code>. Un tipo array o tupla readonly diventa modificabile.</p>",

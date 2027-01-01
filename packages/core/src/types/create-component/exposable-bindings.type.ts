@@ -1,9 +1,10 @@
+import type { LiteralUnion } from '@xaendar/types';
+
 /**
  * The bindings of a component created by `createComponent`, opened to the inputs and the events its host directives
  * expose: TypeScript cannot read them, since the exposures live in the options of `@WebComponent` and not in the type
  * of the class. Every name is accepted, with the type of `Exposed`, while the names the class declares keep their own
- * type and stay the ones the editor suggests: `string & Record<never, never>`, any string, does not absorb them as
- * `string` alone would.
+ * type and stay the ones the editor suggests (see {@link LiteralUnion}).
  *
  * Written as a mapped type over the names, not as an intersection with an index signature, which would check the
  * declared names against it too (a native listener would have to take any event).
@@ -12,5 +13,5 @@
  * @template Exposed - The type of a binding of a name the class does not declare.
  */
 export type ExposableBindings<Bindings, Exposed> = {
-  [Name in (keyof Bindings & string) | (string & Record<never, never>)]?: Name extends keyof Bindings ? Bindings[Name] : Exposed
+  [Name in LiteralUnion<keyof Bindings & string>]?: Name extends keyof Bindings ? Bindings[Name] : Exposed
 };

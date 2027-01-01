@@ -160,6 +160,36 @@ describe('createCustomElementsManifest()', () => {
     expect(element).not.toHaveProperty('description');
   });
 
+  it('writes the values of a union of literals instead of the name of its alias, also when it accepts any other string', async () => {
+    const element = await describeClass(`
+      type Union<Literal extends string> = Literal | (string & {});
+      type Color = Union<'primary' | 'danger'>;
+      type Width = 'auto' | \`\${number}px\`;
+      type Id = 'none' | (string & { readonly brand: 'id' });
+      ${DECORATOR}
+      export class Card extends CustomElement {
+        @Property('primary')
+        public accessor color!: InputSignal<Color>;
+        @Property('auto')
+        public accessor width!: InputSignal<Width>;
+        @Property('none')
+        public accessor userId!: InputSignal<Id>;
+        @Property()
+        public accessor shade!: InputSignal<Color | undefined>;
+        @Event()
+        public accessor picked!: Output<Color>;
+      }
+    `);
+
+    expect(element.members).toMatchObject([
+      { name: 'color', type: { text: '\'primary\' | \'danger\' | string' } },
+      { name: 'width', type: { text: '\'auto\' | `${number}px`' } },
+      { name: 'userId', type: { text: 'Id' } },
+      { name: 'shade', type: { text: 'Color | undefined' } }
+    ]);
+    expect(element.events).toMatchObject([{ name: 'picked', type: { text: 'CustomEvent<\'primary\' | \'danger\' | string>' } }]);
+  });
+
   it('describes the events, the change event of an aliased model included, and the public methods the library declares', async () => {
     const element = await describeClass(`
       ${DECORATOR}

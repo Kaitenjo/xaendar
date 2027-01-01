@@ -202,6 +202,23 @@
     "summary": "A function type taking the arguments of a tuple and returning nothing.",
     "description": "<p><code>VoidFunction&lt;[event: MouseEvent]&gt;</code> is <code>(event: MouseEvent) =&gt; void</code>: a listener, or a callback run for its effects. Without a type argument it takes any arguments. Since the return type is <code>void</code>, a function returning a value fits too.</p><p>The DOM library of TypeScript declares a global <code>VoidFunction</code> too, taking no arguments: the import shadows it in the module.</p>"
   },
+  "LiteralUnion": {
+    "summary": "Any string, with some values the editor suggests.",
+    "description": "<p>TypeScript reduces <code>'primary' | 'danger' | string</code> to <code>string</code>, and the editor then suggests nothing. This type accepts the same values and keeps the suggestions, in TypeScript and in the expressions of the templates (<code>color=\"{ 'primary' }\"</code>).</p><p>Use it only when every string is valid: one of the suggested values spelled wrong is a string too, and no error tells it. For the same reason <code>if (color === 'primary')</code> does not narrow the type.</p>",
+    "members": {
+      "Literal": "<p>The values to suggest, as a union of string literals.</p>"
+    },
+    "usage": {
+      "suggesting": {
+        "title": "Suggesting the values of an input",
+        "body": "<p>The input takes the names of the theme, which the editor suggests, or any CSS color.</p>"
+      },
+      "choosing": {
+        "title": "Reporting the spelling mistakes",
+        "body": "<p>When the accepted values can be listed or have a form of their own, write them: TypeScript then reports the others. <code>LiteralUnion</code> is for the values no type can describe.</p>"
+      }
+    }
+  },
   "Mutable": {
     "summary": "Removes <code>readonly</code> from every property of an object type.",
     "description": "<p>The opposite of <code>Readonly&lt;T&gt;</code>: the same properties, with the same types and the same optional modifiers, all writable. Only the first level changes: the properties of a nested object stay <code>readonly</code>. A readonly array or tuple type becomes a mutable one.</p>",

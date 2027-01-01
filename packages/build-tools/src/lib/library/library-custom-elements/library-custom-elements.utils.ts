@@ -3,7 +3,7 @@ import { type ComponentMetadata, type ComponentEventMetadata, type ExtensionRegi
 import { getComponentParts } from '@xaendar/language-core';
 import { toModelName } from '@xaendar/internals';
 import { dirname } from 'node:path';
-import { type ClassDeclaration, displayPartsToString, type Expression, findAncestor, forEachChild, getCombinedModifierFlags, getDecorators, isArrayLiteralExpression, isCallExpression, isClassDeclaration, isIdentifier, isImportDeclaration, isMethodDeclaration, isNoSubstitutionTemplateLiteral, isNumericLiteral, isObjectLiteralExpression, isPrefixUnaryExpression, isPropertyDeclaration, isStringLiteral, type InterfaceType, type JSDocTagInfo, ModifierFlags, type Node, type Program, SignatureKind, type StringLiteral, type Symbol as TypeScriptSymbol, SymbolFlags, SyntaxKind, sys, type Type, type TypeChecker, TypeFormatFlags, type TypeReference } from 'typescript';
+import { type ClassDeclaration, displayPartsToString, type Expression, findAncestor, forEachChild, getCombinedModifierFlags, getDecorators, isArrayLiteralExpression, isCallExpression, isClassDeclaration, isIdentifier, isImportDeclaration, isMethodDeclaration, isNoSubstitutionTemplateLiteral, isNumericLiteral, isObjectLiteralExpression, isPrefixUnaryExpression, isPropertyDeclaration, isStringLiteral, type InterfaceType, type JSDocTagInfo, ModifierFlags, type Node, type Program, SignatureKind, type StringLiteral, type Symbol as TypeScriptSymbol, SymbolFlags, SyntaxKind, sys, type Type, type TypeChecker, TypeFlags, TypeFormatFlags, type TypeReference } from 'typescript';
 import type { CustomElementsManifestAttribute } from '../../types/custom-elements-manifest/custom-elements-manifest-attribute.type';
 import type { CustomElementsManifestCssProperty } from '../../types/custom-elements-manifest/custom-elements-manifest-css-property.type';
 import type { CustomElementsManifestDeclaration } from '../../types/custom-elements-manifest/custom-elements-manifest-declaration.type';
@@ -491,13 +491,21 @@ export function findValueType(type: Type, checker: TypeChecker, ...names: string
 
 /**
  * Writes a type, whole and by the names of its aliases, but the ones of a union of literals (`'small' | 'large'`), whose
- * values the tools offer.
+ * values the tools offer, also when it accepts any other string (`LiteralUnion` of `@xaendar/types`).
  *
  * @param type - The type.
  * @param checker - The type checker of the library.
  * @returns The type.
  */
 function writeType(type: Type, checker: TypeChecker): string {
-  const literals = type.isUnion() && type.types.every(member => member.isLiteral());
-  return checker.typeToString(type, undefined, TypeFormatFlags.NoTruncation | TypeFormatFlags.UseSingleQuotesForStringLiteralType | (literals ? TypeFormatFlags.InTypeAlias : 0));
+  const flags = TypeFormatFlags.NoTruncation | TypeFormatFlags.UseSingleQuotesForStringLiteralType;
+  const members = type.isUnion() ? type.types : [];
+  const literals = members.filter(member => member.isLiteral() || member.flags & TypeFlags.TemplateLiteral);
+  const others = members.filter(member => !literals.includes(member));
+  // `string & {}`, which takes any string while `string & { brand: 'id' }` does not
+  if (literals.length && others.length === 1 && others[0].isIntersection() && checker.isTypeAssignableTo(checker.getStringType(), others[0])) {
+    return [...literals.map(literal => checker.typeToString(literal, undefined, flags)), 'string'].join(' | ');
+  }
+
+  return checker.typeToString(type, undefined, flags | (literals.length && !others.length ? TypeFormatFlags.InTypeAlias : 0));
 }

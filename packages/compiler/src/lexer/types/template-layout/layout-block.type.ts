@@ -1,3 +1,4 @@
+import type { LiteralUnion } from '@xaendar/types';
 import type { LayoutBranch } from './layout-branch.type';
 import type { LayoutComment } from './layout-comment.type';
 
@@ -15,7 +16,7 @@ export type LayoutBlock<Body> = {
    * The keyword opening the block: `if`, `for`, `switch`, `hydrate`, `client`, `try`, `defer`, `await` or the one of a
    * block of an extension.
    */
-  readonly keyword: 'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer' | 'await' | (string & {});
+  readonly keyword: LiteralUnion<'if' | 'for' | 'switch' | 'hydrate' | 'client' | 'try' | 'defer' | 'await'>;
   /**
    * The expression a `@switch` is on, or what is written between the parentheses of a block of an extension holding only
    * its branches, `undefined` for the other blocks.

@@ -202,7 +202,7 @@ describe('createComponentDescriber()', () => {
       { name: 'mixed', type: '(string | number)[]', kind: 'array', default: '[]' },
       { name: 'ids', type: '(string & { readonly brand: \'id\'; })[]', kind: 'array', texts: ['string'], default: '[]' },
       { name: 'all', type: 'any[]', kind: 'array', default: '[]' },
-      { name: 'width', type: '\'small\' | \'large\' | (string & {})', kind: 'string', default: '\'small\'' },
+      { name: 'width', type: '\'small\' | \'large\' | string', kind: 'string', default: '\'small\'' },
       { name: 'pair', type: 'readonly string[] | [number, number] | undefined', kind: 'array' },
       { name: 'row', type: 'string[] | { id: number; }', kind: 'object' },
       { name: 'anything', type: 'any', kind: 'object' },

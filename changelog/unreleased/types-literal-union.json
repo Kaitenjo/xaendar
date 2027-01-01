@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "types"
+  ],
+  "en": "`LiteralUnion` is a string type with some values the editor suggests: an input typed `InputSignal<LiteralUnion<'primary' | 'danger'>>` suggests the two names in TypeScript and in the expressions of the templates, and accepts any other string, such as `#0a84ff`. With `'primary' | 'danger' | string` nothing is suggested.",
+  "it": "`LiteralUnion` è un tipo stringa con alcuni valori suggeriti dall'editor: un input di tipo `InputSignal<LiteralUnion<'primary' | 'danger'>>` suggerisce i due nomi in TypeScript e nelle espressioni dei template, e accetta qualsiasi altra stringa, come `#0a84ff`. Con `'primary' | 'danger' | string` non viene suggerito niente."
+}

@@ -4,6 +4,7 @@ export * from './contains-char.type';
 export * from './decorators';
 export * from './dictionary.type';
 export * from './functions';
+export * from './literal-union.type';
 export * from './mutable.type';
 export * from './positive-integer.type';
 export * from './require-one.type';

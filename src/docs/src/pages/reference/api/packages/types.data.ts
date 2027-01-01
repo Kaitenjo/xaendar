@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { ABSTRACT_CONSTRUCTOR, ACCESSOR_DECORATOR, ASYNC_FUNCTION, BEAUTIFY, CLASS_DECORATOR, CONSTRUCTOR, CONTAINS_CHAR, DECORATOR_METADATA_CONTEXT, DICTIONARY, FIELD_DECORATOR, FUNCTION, GETTER_DECORATOR, METHOD_DECORATOR, MUTABLE, POSITIVE_INTEGER, REQUIRE_ONE, TUPLE_OF_LENGTH } from './types.snippets';
+import { ABSTRACT_CONSTRUCTOR, ACCESSOR_DECORATOR, ASYNC_FUNCTION, BEAUTIFY, CLASS_DECORATOR, CONSTRUCTOR, CONTAINS_CHAR, DECORATOR_METADATA_CONTEXT, DICTIONARY, FIELD_DECORATOR, FUNCTION, GETTER_DECORATOR, LITERAL_UNION, LITERAL_UNION_ALTERNATIVES, METHOD_DECORATOR, MUTABLE, POSITIVE_INTEGER, REQUIRE_ONE, TUPLE_OF_LENGTH } from './types.snippets';
 
 /**
  * The symbols of `@xaendar/types`.
@@ -221,6 +221,18 @@ export const TYPES_API: ApiPackage = {
       name: 'VoidFunction',
       kind: 'type',
       signature: 'type VoidFunction<Arguments extends any[] = any[]> = (...args: Arguments) => void;'
+    },
+    {
+      name: 'LiteralUnion',
+      kind: 'type',
+      signature: 'type LiteralUnion<Literal extends string> = Literal | (string & {});',
+      members: [
+        { name: 'Literal', group: 'parameters', signature: 'Literal extends string' }
+      ],
+      usage: [
+        { key: 'suggesting', snippets: [LITERAL_UNION] },
+        { key: 'choosing', snippets: [LITERAL_UNION_ALTERNATIVES] }
+      ]
     },
     {
       name: 'Mutable',

@@ -53,7 +53,7 @@ const isSerializable = async (type: string): Promise<boolean> => {
 
 describe('isSerializableInput', () => {
   it.each([
-    'string', 'number', 'boolean', 'bigint', 'undefined', 'null', '\'a\' | \'b\'', '1', 'true', 'string | undefined', 'Size',
+    'string', 'number', 'boolean', 'bigint', 'undefined', 'null', '\'a\' | \'b\'', '\'a\' | (string & {})', '1', 'true', 'string | undefined', 'Size',
     'string[]', 'readonly string[]', '[number, string]', 'Date', 'Map<string, number>', 'Set<number>', 'Date[]',
     '{ id: number }', 'Point', 'Row', 'Row[]', 'Tree', 'Record<string, number>', '{ a: { b: string[] } }', 'Point & Row', '{ }'
   ])('accepts %s', async type => {

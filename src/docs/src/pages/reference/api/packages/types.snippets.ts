@@ -433,6 +433,60 @@ new Circle().area;   // 13, not 12.566…`
 };
 
 /**
+ * The snippet `badge.xd.component.ts`, shown by the API reference of types.
+ */
+export const LITERAL_UNION: SourceFile = {
+  name: 'badge.xd.component.ts',
+  lang: 'ts',
+  code: `import { CustomElement, Property, WebComponent, type InputSignal } from '@xaendar/core';
+import type { LiteralUnion } from '@xaendar/types';
+
+/**
+ * A badge, in a color of the theme or in any CSS color.
+ */
+@WebComponent({
+  selector: 'ex-badge',
+  templateUrl: './badge.xd.component.html'
+})
+export class BadgeComponent extends CustomElement {
+  /**
+   * The color: the editor suggests 'primary' and 'danger', and '#0a84ff' is accepted too.
+   */
+  @Property('primary')
+  public accessor color!: InputSignal<LiteralUnion<'primary' | 'danger'>>;
+}`
+};
+
+/**
+ * The snippet `colors.ts`, shown by the API reference of types.
+ */
+export const LITERAL_UNION_ALTERNATIVES: SourceFile = {
+  name: 'colors.ts',
+  lang: 'ts',
+  code: `import type { LiteralUnion } from '@xaendar/types';
+
+/**
+ * These two names only.
+ */
+type ThemeColor = 'primary' | 'danger';
+
+/**
+ * These two names, or a color starting with #.
+ */
+type HexColor = 'primary' | 'danger' | \`#\${string}\`;
+
+/**
+ * These two names, or any other string.
+ */
+type AnyColor = LiteralUnion<'primary' | 'danger'>;
+
+const theme: ThemeColor = 'primry'; // ✗ Type '"primry"' is not assignable to type 'ThemeColor'.
+const hex: HexColor = 'primry';     // ✗ Type '"primry"' is not assignable to type 'HexColor'.
+const blue: HexColor = '#0a84ff';   // ✓
+const any: AnyColor = 'primry';     // ✓ a string like any other: the mistake is not reported`
+};
+
+/**
  * The snippet `method-decorator.ts`, shown by the API reference of types.
  */
 export const METHOD_DECORATOR: SourceFile = {
