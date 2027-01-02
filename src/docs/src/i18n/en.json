@@ -5748,7 +5748,7 @@
             "title": "Edge cases",
             "callout1": {
               "heading": "Elements the parser moves",
-              "body": "<p>The parser of HTML does not build every tree the DOM accepts: a <code>&lt;div&gt;</code> inside a <code>&lt;p&gt;</code> closes the paragraph, and a <code>&lt;tr&gt;</code> right inside a <code>&lt;table&gt;</code> gets a <code>&lt;tbody&gt;</code> around it. A template nesting elements this way shows another tree in the HTML of the server than the one the browser renders: the hydration creates the elements the browser renders and removes, with a warning, what the server rendered in their place, so write the tree the parser builds (the <code>&lt;tbody&gt;</code> of a table) to have it adopted. A static component the browser has to create this way stays empty, since it has no class there.</p>"
+              "body": "<p>The parser of HTML does not build every tree the DOM accepts: a <code>&lt;div&gt;</code> inside a <code>&lt;p&gt;</code> closes the paragraph, and a <code>&lt;tr&gt;</code> right inside a <code>&lt;table&gt;</code> gets a <code>&lt;tbody&gt;</code> around it. In a project with <code>ssr</code> the compiler refuses a template nesting elements this way, through its blocks and the content given to its components, and says what to write. It does not check what only the browser renders, nor where a <code>&lt;template&gt;</code> is rendered: there the hydration creates the elements the browser renders and removes, with a warning, what the server rendered in their place. A static component the browser has to create this way stays empty, since it has no class there.</p>"
             },
             "callout2": {
               "heading": "What the event contract cannot do",
@@ -7789,6 +7789,14 @@
     "'document' exists only in the browser: on the server it is undefined. Read it in a @client block, or check it with typeof.": {
       "cause": "A warning of a project rendering on the server: an expression the server renders reads a global only the browser has.",
       "fix": "Move the expression to a @client block, or check the name with typeof in the same expression: typeof document !== 'undefined' && document.title."
+    },
+    "[TypeChecker] <tr> cannot be written right inside <table>: the browser moves it. Write it inside a <tbody>": {
+      "cause": "In a project with ssr. What the server renders is HTML, where a table holds only its parts, each one in its place: the browser adds a <tbody> around the <tr>, and moves out of the table a text, an element or a component written between its parts. The component would hydrate against other nodes.",
+      "fix": "Write the parts the message names: a <tbody> around the rows, a <td> around what a row shows."
+    },
+    "[TypeChecker] <div> cannot be written inside <p>: the browser closes the <p> before it. Write a <div> in place of the <p>": {
+      "cause": "In a project with ssr. The start tag of some elements closes one they are written in: a block (<div>, <ul>, <table>, a heading…) closes a <p>, an <a> an <a>, a <button> a <button>, an <li> an <li>. The blocks and the components between the two change nothing.",
+      "fix": "Write the element the message names, or the two one after the other. What only the browser renders (the content of a @client, the template of a component with render: false) is not checked."
     },
     "[TypeChecker] @client is only for a project rendering on the server: declare \"ssr\" in its xaendar.json, or remove the block": {
       "cause": "A @client or a @hydrate in a project without ssr in xaendar.json: they only mean something for a page rendered on the server.",

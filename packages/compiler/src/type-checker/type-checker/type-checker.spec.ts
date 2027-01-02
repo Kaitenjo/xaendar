@@ -167,6 +167,14 @@ describe('TypeChecker', () => {
     await expect(new TypeChecker(template, parse(template)).generate([], [], [], [], [], ssr)).resolves.toBeDefined();
   });
 
+  it('refuses the HTML the browser moves only when the server renders it', async () => {
+    const template = '<p><div></div></p>';
+
+    await expect(new TypeChecker(template, parse(template)).generate([], [], [], [], [], true)).rejects.toThrow('[TypeChecker] <div> cannot be written inside <p>');
+    await expect(new TypeChecker(template, parse(template)).generate([], [], [], [], [], false)).resolves.toBeDefined();
+    await expect(new TypeChecker(template, parse(template)).generate([])).resolves.toBeDefined();
+  });
+
   it.each([
     ['the MathML <annotation-xml>', '<math><semantics><mi>x</mi><annotation-xml encoding="text/html"><b>x</b></annotation-xml></semantics></math>'],
     ['the SVG <font-face>', '<svg><defs><font-face font-family="x"></font-face></defs></svg>']

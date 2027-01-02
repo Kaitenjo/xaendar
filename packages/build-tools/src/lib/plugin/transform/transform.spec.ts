@@ -750,6 +750,16 @@ describe('createTransformHook()', () => {
     expect(findWebComponentErrors).toHaveBeenCalledWith(expect.anything(), true, true, expect.anything());
   });
 
+  it('does not tell the type-check that the server renders the template of a component left to the browser', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', { ...createMetadata(), clientOnly: {} }]]));
+    const hook = createTransformHook({ ...createState(), ssr: { entry: '/src/entry-server.ts' } });
+
+    await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+
+    expect(compile).toHaveBeenCalledWith('template source', expect.objectContaining({ ssr: undefined }));
+  });
+
   it('compiles a component of a library of the workspace with the options of the library', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));

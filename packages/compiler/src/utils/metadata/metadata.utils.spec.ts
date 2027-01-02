@@ -5,7 +5,7 @@ import { createSourceFile, ModuleKind, ModuleResolutionKind, ScriptTarget, Sourc
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ComponentOrDirectiveMetadata } from '../../types/component-or-directive-metadata.type';
 import type { WebComponentDecorator } from '../../types/typescript-decorator-nodes/web-component-decorator.type';
-import { declaresHydrateTrigger, describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentWarnings, findWebComponentErrors, getDirectiveDeclarations, getOwnerType, getWebComponentDecorators } from './metadata.utils';
+import { declaresHydrateTrigger, describeSelectorConflict, extractComponentsMetadataFromSourceFile, extractDirectivesMetadataFromSourceFile, findHostDirectiveErrors, findReflectedInputs, findWebComponentWarnings, findWebComponentErrors, getDirectiveDeclarations, getOwnerType, getWebComponentDecorators, rendersOnServer } from './metadata.utils';
 
 const sourceFileOf = (code: string): SourceFile => createSourceFile('component.ts', code, ScriptTarget.Latest, true);
 const extract = (code: string) => extractComponentsMetadataFromSourceFile(sourceFileOf(code));
@@ -43,6 +43,17 @@ describe('declaresHydrateTrigger()', () => {
     const [klass] = sourceFileOf(`@WebComponent(${options}) class A {}`).statements;
 
     expect(declaresHydrateTrigger((klass as ClassDeclaration).modifiers![0] as WebComponentDecorator)).toBe(expected);
+  });
+});
+
+describe('rendersOnServer()', () => {
+  it.each([
+    ['{ ssr: { render: false, hydrate: \'idle\' } }', false],
+    ['{ ssr: { hydrate: \'idle\' } }', true],
+    ['{ ssr: OPTIONS }', true],
+    ['{ selector: \'a-a\' }', true]
+  ])('tells whether the server renders the component the options %s declare', (options, expected) => {
+    expect(rendersOnServer(getWebComponentDecorators(sourceFileOf(`@WebComponent(${options}) class A {}`))[0])).toBe(expected);
   });
 });
 

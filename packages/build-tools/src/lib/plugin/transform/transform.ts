@@ -350,7 +350,8 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
             shadowingMembers: componentMembers.shadowingMembers,
             reactiveMembers: componentMembers.reactiveMembers,
             customElements: library ? library.customElements : state.customElements,
-            ssr,
+            // Nothing of a component left to the browser is HTML the parser reads
+            ssr: ssr && metadata.clientOnly ? undefined : ssr,
             strictEvents: library?.strictEvents ?? state.strictEvents,
             // A library declares no security: its templates must work in any project, so they are checked with the defaults
             security: library ? undefined : state.security,

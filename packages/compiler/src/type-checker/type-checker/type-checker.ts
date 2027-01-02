@@ -27,6 +27,7 @@ import type { TypeCheckTolerantResult } from '../types/type-checker-tolerant-res
 import { hoistImportTypes } from '../utils/import-hoisting/import-hoisting.utils.js';
 import { indentLines, plain } from '../utils/line-builder/line-builder.utils.js';
 import { typeCheckScope } from '../utils/scope/scope.utils.js';
+import { checkNesting } from '../utils/nesting/nesting.utils.js';
 import { checkServerBlocks } from '../utils/server-blocks/server-blocks.utils.js';
 import { getContentFunction, getTemplateHelpers } from '../utils/template-types/template-types.utils.js';
 import { checkTriggerTargets } from '../utils/trigger-targets/trigger-targets.utils.js';
@@ -119,7 +120,7 @@ export class TypeChecker {
    * @param customElements - Patterns of the tag names of the custom elements of other libraries, checked like native elements.
    * @param symbols - The symbols the template imports from modules, which its expressions and type arguments read.
    * @param reactiveMembers - Class members that can read a signal, which the conditions of an `@if` narrow (see `narrowSignals`).
-   * @param ssr - Whether the project renders on the server: `false` rejects the `@hydrate` and `@client` blocks, `undefined` when it is not known.
+   * @param ssr - Whether the server renders the template: `true` rejects the HTML the browser moves (see `checkNesting`), `false` the `@hydrate` and `@client` blocks; `undefined` when it is not known, or the component of the template renders only in the browser, and both pass.
    * @param strictEvents - Whether the names of the events the elements do not declare are checked, warning about them (see `findEventCheck`).
    * @param rejectUnsafeBindings - Whether binding a value to an attribute the browser runs, or lifting a restriction (`on*`, `srcdoc`, `sandbox`…) is an error (see `SecurityOptions`).
    * @returns The text of the shim, together with the table mapping its lines to the spans of the template they come from.
@@ -143,7 +144,7 @@ export class TypeChecker {
    * @param customElements - Patterns of the tag names of the custom elements of other libraries, checked like native elements.
    * @param symbols - The symbols the template imports from modules, which its expressions and type arguments read.
    * @param reactiveMembers - Class members that can read a signal, which the conditions of an `@if` narrow (see `narrowSignals`).
-   * @param ssr - Whether the project renders on the server: `false` rejects the `@hydrate` and `@client` blocks, `undefined` when it is not known.
+   * @param ssr - Whether the server renders the template: `true` rejects the HTML the browser moves (see `checkNesting`), `false` the `@hydrate` and `@client` blocks; `undefined` when it is not known, or the component of the template renders only in the browser, and both pass.
    * @param strictEvents - Whether the names of the events the elements do not declare are checked, warning about them (see `findEventCheck`).
    * @param rejectUnsafeBindings - Whether binding a value to an attribute the browser runs, or lifting a restriction (`on*`, `srcdoc`, `sandbox`…) is an error (see `SecurityOptions`).
    * @returns The text of the shim and its mapping table, together with the errors of the nodes that failed, formatted like the ones thrown by {@link generate}.
@@ -197,6 +198,8 @@ export class TypeChecker {
     this._report(checkTriggerTargets(this._ast, this._registry));
     if (ssr === false) {
       this._report(checkServerBlocks(this._ast, this._registry));
+    } else if (ssr) {
+      this._report(checkNesting(this._ast, this._registry));
     }
 
     const imports = this._context.importNodes.flatMap(node => this._processNode(node, this._context));

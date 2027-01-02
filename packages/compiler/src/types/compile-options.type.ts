@@ -83,8 +83,10 @@ export type CompileOptions = {
    */
   customElements?: readonly string[];
   /**
-   * Whether the project renders on the server. `false` makes the type-check reject the `@hydrate` and `@client` blocks,
-   * which only mean something for the HTML of the server. Defaults to `undefined`, when it is not known, and they pass.
+   * Whether the server renders the template. `true` makes the type-check reject the HTML the browser moves while it reads
+   * the page (see `checkNesting`), `false`, for a project without `ssr`, the `@hydrate` and `@client` blocks, which only
+   * mean something for the HTML of the server. Defaults to `undefined`, and both pass: when it is not known, or the
+   * component of the template renders only in the browser (`ssr: { render: false }`).
    */
   ssr?: boolean;
   /**

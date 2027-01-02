@@ -1314,9 +1314,7 @@ function extractMetadaFromDecorator(decorator: ClassDecoratorNode): Pick<Compone
  * @returns `true` when it does.
  */
 export function declaresHydrateTrigger(decorator: WebComponentDecorator): boolean {
-  const argument = decorator.expression.arguments[0];
-  const options = argument && unwrapOption(argument);
-  const ssr = options && isObjectLiteralExpression(options) ? getOptionValue(findOption(options, 'ssr')) : undefined;
+  const ssr = getSsrOption(decorator);
   const hydrate = ssr && isObjectLiteralExpression(ssr) ? getOptionValue(findOption(ssr, 'hydrate')) : undefined;
   if (!hydrate) {
     return false;
@@ -1327,12 +1325,35 @@ export function declaresHydrateTrigger(decorator: WebComponentDecorator): boolea
 }
 
 /**
+ * Tells whether the server renders the component a `@WebComponent` declares, in a project rendering on the server.
+ *
+ * @param decorator - The `@WebComponent` decorator to read.
+ * @returns `false` when it declares `ssr: { render: false }`.
+ */
+export function rendersOnServer(decorator: WebComponentDecorator): boolean {
+  const ssr = getSsrOption(decorator);
+  return !ssr || !extractClientOnly(ssr);
+}
+
+/**
+ * Returns the value of the `ssr` option of a `@WebComponent`.
+ *
+ * @param decorator - The `@WebComponent` decorator to read.
+ * @returns The value, `undefined` when the decorator does not declare it.
+ */
+function getSsrOption(decorator: WebComponentDecorator): Node | undefined {
+  const argument = decorator.expression.arguments[0];
+  const options = argument && unwrapOption(argument);
+  return options && isObjectLiteralExpression(options) ? getOptionValue(findOption(options, 'ssr')) : undefined;
+}
+
+/**
  * Reads whether the `ssr` option of a `@WebComponent` renders the component only in the browser.
  *
  * @param ssr - The value of the option.
  * @returns The trigger next to `render: false`, if any, `undefined` when the server renders the component.
  */
-function extractClientOnly(ssr: Expression): ComponentMetadata['clientOnly'] {
+function extractClientOnly(ssr: Node): ComponentMetadata['clientOnly'] {
   if (!isObjectLiteralExpression(ssr)) {
     return undefined;
   }

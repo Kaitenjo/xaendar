@@ -896,6 +896,16 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** A warning of a project rendering on the server: an expression the server renders reads a global only the browser has.
 - **Fix:** Move the expression to a @client block, or check the name with typeof in the same expression: typeof document !== 'undefined' && document.title.
 
+### `[TypeChecker] <tr> cannot be written right inside <table>: the browser moves it. Write it inside a <tbody>`
+
+- **Cause:** In a project with ssr. What the server renders is HTML, where a table holds only its parts, each one in its place: the browser adds a <tbody> around the <tr>, and moves out of the table a text, an element or a component written between its parts. The component would hydrate against other nodes.
+- **Fix:** Write the parts the message names: a <tbody> around the rows, a <td> around what a row shows.
+
+### `[TypeChecker] <div> cannot be written inside <p>: the browser closes the <p> before it. Write a <div> in place of the <p>`
+
+- **Cause:** In a project with ssr. The start tag of some elements closes one they are written in: a block (<div>, <ul>, <table>, a heading…) closes a <p>, an <a> an <a>, a <button> a <button>, an <li> an <li>. The blocks and the components between the two change nothing.
+- **Fix:** Write the element the message names, or the two one after the other. What only the browser renders (the content of a @client, the template of a component with render: false) is not checked.
+
 ### `[TypeChecker] @client is only for a project rendering on the server: declare "ssr" in its xaendar.json, or remove the block`
 
 - **Cause:** A @client or a @hydrate in a project without ssr in xaendar.json: they only mean something for a page rendered on the server.

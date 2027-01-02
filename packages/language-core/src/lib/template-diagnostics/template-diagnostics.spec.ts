@@ -372,6 +372,21 @@ describe('getTemplateDiagnostics', () => {
       ]);
     });
 
+    it('rejects the HTML the browser moves in a project rendering on the server, unless only the browser renders the component', async () => {
+      const source = '<p><div></div></p>';
+      project.write('src/moved/xaendar.json', JSON.stringify({ ssr: { entry: 'src/entry-server' } }));
+      project.write('src/moved/classes.ts', `
+        import { WebComponent, Component } from '@xaendar/core';
+        @WebComponent({ selector: 'x-browser', templateUrl: './app.html', ssr: { render: false } }) export class Browser extends Component {}
+        @WebComponent({ selector: 'x-server', templateUrl: './app.html' }) export class Server extends Component {}`);
+      const messagesOf = async (...classes: string[]) => getTemplateDiagnostics(await analyzeTemplate(project.path('src/moved/app.html'), source, new Map([[project.path('src/moved/classes.ts'), classes]])))
+        .map(({ message }) => message).filter(message => message.includes('<p>'));
+
+      expect(await messagesOf('Server')).toEqual(['<div> cannot be written inside <p>: the browser closes the <p> before it. Write a <div> in place of the <p>']);
+      expect(await messagesOf('Browser', 'Server')).toHaveLength(1);
+      expect(await messagesOf('Browser')).toEqual([]);
+    });
+
     it('rejects the blocks in a project rendering in the browser only, on their keyword, checking their content too', async () => {
       expect(await diagnoseIn('without-ssr', '@hydrate (idle) { <x-unknown></x-unknown> @client { a } }', {})).toEqual([
         ['@hydrate', '@hydrate is only for a project rendering on the server: declare "ssr" in its xaendar.json, or remove the block', DiagnosticCategory.Error],

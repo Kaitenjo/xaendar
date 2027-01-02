@@ -1,4 +1,4 @@
-import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, createExtensionProject, type DirectiveMetadata, type ExtensionProject, type ExtensionRegistry, extractComponentMembers, type ImportNode, parseImportStatements, parseTemplate, resolveScopeMetadatas, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
+import { type ASTNode, ASTNodeType, type ClassDeclarationWithName, type ComponentMetadata, type ComponentOrDirectiveMetadata, createExtensionProject, type DirectiveMetadata, type ExtensionProject, type ExtensionRegistry, extractComponentMembers, getWebComponentDeclarations, type ImportNode, parseImportStatements, parseTemplate, rendersOnServer, resolveScopeMetadatas, type SymbolImport, TemplateError, typeCheckTemplateTolerant } from '@xaendar/compiler';
 import { dirname, resolve } from 'node:path';
 import * as typescript from 'typescript';
 import { type CompilerOptions, createSourceFile, isClassDeclaration, type Program, ScriptTarget } from 'typescript';
@@ -103,12 +103,12 @@ async function analyze(templatePath: string, source: string, components: Readonl
 
   try {
     ast = parseTemplate(source, registry);
-    const { shadowingMembers, reactiveMembers, dependencies, classes } = extractMembers(componentFiles, project, options, registry);
+    const { shadowingMembers, reactiveMembers, dependencies, classes, clientOnly } = extractMembers(componentFiles, project, options, registry);
     const { imports, symbols, scoped, errors: importErrors } = await resolveImports(ast, templateDir, cache, options, registry);
     // The components and the directives of the scopes are found by their qualified selector (`legacy:acme-button`)
     const metadatas = imports.map(({ metadata }) => metadata).concat(scoped);
     const ssr = readSsr(templateDir);
-    const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings, registry);
+    const { errors: typeCheckErrors, ...typeCheck } = await typeCheckTemplateTolerant(source, ast, metadatas, shadowingMembers, readCustomElements(templateDir), symbols, reactiveMembers, ssr && clientOnly ? undefined : ssr, readStrictEvents(templateDir), readSecurity(templateDir)?.rejectUnsafeBindings, registry);
     const shim = createShim(classes, typeCheck, project, shimName);
     keepTemplateShim(templatePath, shimName, { project, path: shim.path });
 
@@ -452,13 +452,16 @@ function listExports(program: Program, fileName: string): ExportCandidate[] | un
  * @param compilerOptions - The options of the project.
  * @param registry - The compiler extensions of the project, which declare the signals of the other packages.
  * @returns The members named like a global identifier, the members that can read a signal, the files read to resolve
- *   them, components included, and the classes of each file with the names it exports them as, for the shim.
+ *   them, components included, the classes of each file with the names it exports them as, for the shim, and whether the
+ *   server renders none of them (`ssr: { render: false }`).
  */
-function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions, registry: ExtensionRegistry | undefined): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[], classes: Map<string, ShimClass[]> } {
+function extractMembers(components: ReadonlyMap<string, readonly string[]>, project: ProjectLanguageService, compilerOptions: CompilerOptions, registry: ExtensionRegistry | undefined): { shadowingMembers: string[], reactiveMembers: string[], dependencies: string[], classes: Map<string, ShimClass[]>, clientOnly: boolean } {
   const classesOfFiles = new Map<string, ShimClass[]>();
   const shadowingMembers = new Set<string>();
   const reactiveMembers = new Set<string>();
   const dependencies = new Set<string>();
+  let declared = false;
+  let clientOnly = true;
 
   for (const [fileName, classNames] of components) {
     project.registerRealFile(fileName);
@@ -466,6 +469,15 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
 
     const sourceFile = createSourceFile(fileName, readDocument(fileName) ?? '', ScriptTarget.Latest, true);
     const classes = sourceFile.statements.filter((statement): statement is ClassDeclarationWithName => isClassDeclaration(statement) && !!statement.name && classNames.includes(statement.name.text));
+    const declarations = getWebComponentDeclarations(sourceFile);
+    for (let i = 0; i < declarations.length; i++) {
+      const { klass, decorator } = declarations[i];
+      if (classNames.includes(klass.name.text)) {
+        declared = true;
+        clientOnly &&= !rendersOnServer(decorator);
+      }
+    }
+
     // A class the file no longer declares is imported by its name, which TypeScript reports
     classesOfFiles.set(fileName, classNames.map(name => {
       const klass = classes.find(declaration => declaration.name.text === name);
@@ -487,7 +499,7 @@ function extractMembers(components: ReadonlyMap<string, readonly string[]>, proj
     }
   }
 
-  return { shadowingMembers: [...shadowingMembers], reactiveMembers: [...reactiveMembers], dependencies: [...dependencies], classes: classesOfFiles };
+  return { shadowingMembers: [...shadowingMembers], reactiveMembers: [...reactiveMembers], dependencies: [...dependencies], classes: classesOfFiles, clientOnly: declared && clientOnly };
 }
 
 /**

@@ -211,7 +211,7 @@ async function generateJavascriptCode(input: string, nodes: ASTNode[], signals: 
  * @param customElements - Patterns of the tag names of the custom elements of other libraries.
  * @param symbols - The symbols the template imports from modules, which are neither components nor directives.
  * @param reactiveMembers - Class members that can read a signal, which the conditions of an `@if` narrow (see `narrowSignals`).
- * @param ssr - Whether the project renders on the server: `false` rejects the `@hydrate` and `@client` blocks, `undefined` when it is not known.
+ * @param ssr - Whether the server renders the template: `true` rejects the HTML the browser moves (see `checkNesting`), `false` the `@hydrate` and `@client` blocks; `undefined` when it is not known, or the component of the template renders only in the browser, and both pass.
  * @param strictEvents - Whether the names of the events the elements do not declare are checked, warning about them (see `findEventCheck`).
  * @param rejectUnsafeBindings - Whether binding a value to an attribute the browser runs, or lifting a restriction (`on*`, `srcdoc`, `sandbox`…) is an error (see `SecurityOptions`).
  * @param registry - The extensions, whose nodes their own functions type-check.
@@ -233,7 +233,7 @@ export async function typeCheckTemplate(input: string, nodes: ASTNode[], metadat
  * @param customElements - Patterns of the tag names of the custom elements of other libraries.
  * @param symbols - The symbols the template imports from modules, which are neither components nor directives.
  * @param reactiveMembers - Class members that can read a signal, which the conditions of an `@if` narrow (see `narrowSignals`).
- * @param ssr - Whether the project renders on the server: `false` rejects the `@hydrate` and `@client` blocks, `undefined` when it is not known.
+ * @param ssr - Whether the server renders the template: `true` rejects the HTML the browser moves (see `checkNesting`), `false` the `@hydrate` and `@client` blocks; `undefined` when it is not known, or the component of the template renders only in the browser, and both pass.
  * @param strictEvents - Whether the names of the events the elements do not declare are checked, warning about them (see `findEventCheck`).
  * @param rejectUnsafeBindings - Whether binding a value to an attribute the browser runs, or lifting a restriction (`on*`, `srcdoc`, `sandbox`…) is an error (see `SecurityOptions`).
  * @param registry - The extensions, whose nodes their own functions type-check.

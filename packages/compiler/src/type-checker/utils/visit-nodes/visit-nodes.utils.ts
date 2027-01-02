@@ -33,7 +33,7 @@ export function visitNodes(nodes: readonly ASTNode[], visit: (node: ASTNode) => 
  * @param registry - The extensions.
  * @returns The lists, `undefined` when it holds none.
  */
-function getNestedNodes(node: ASTNode, registry?: ExtensionRegistry): Array<readonly ASTNode[]> | undefined {
+export function getNestedNodes(node: ASTNode, registry?: ExtensionRegistry): Array<readonly ASTNode[]> | undefined {
   switch (node.type) {
     case ASTNodeType.Client:
       return node.placeholder ? [node.children, node.placeholder.children] : [node.children];

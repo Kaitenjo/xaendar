@@ -5748,7 +5748,7 @@
             "title": "Casi limite",
             "callout1": {
               "heading": "Elementi che il parser sposta",
-              "body": "<p>Il parser HTML non costruisce ogni albero che il DOM accetta: un <code>&lt;div&gt;</code> dentro un <code>&lt;p&gt;</code> chiude il paragrafo, e un <code>&lt;tr&gt;</code> direttamente dentro una <code>&lt;table&gt;</code> viene racchiuso in un <code>&lt;tbody&gt;</code>. Un template che annida elementi così mostra nell’HTML del server un albero diverso da quello che renderizza il browser: l’hydration crea gli elementi che renderizza il browser e rimuove, con un avviso, ciò che il server aveva renderizzato al loro posto; scrivi quindi l’albero che costruisce il parser (il <code>&lt;tbody&gt;</code> di una tabella) perché venga adottato. Un componente statico che il browser deve creare in questo modo resta vuoto, perché lì non ha una classe.</p>"
+              "body": "<p>Il parser HTML non costruisce ogni albero che il DOM accetta: un <code>&lt;div&gt;</code> dentro un <code>&lt;p&gt;</code> chiude il paragrafo, e un <code>&lt;tr&gt;</code> direttamente dentro una <code>&lt;table&gt;</code> viene racchiuso in un <code>&lt;tbody&gt;</code>. In un progetto con <code>ssr</code> il compilatore rifiuta un template che annida elementi così, anche attraverso i blocchi e il contenuto dato ai componenti, e dice cosa scrivere. Non controlla ciò che renderizza solo il browser, né il punto in cui viene renderizzato un <code>&lt;template&gt;</code>: lì l’hydration crea gli elementi che renderizza il browser e rimuove, con un avviso, ciò che il server aveva renderizzato al loro posto. Un componente statico che il browser deve creare in questo modo resta vuoto, perché lì non ha una classe.</p>"
             },
             "callout2": {
               "heading": "Cosa non può fare l’event contract",
@@ -7789,6 +7789,14 @@
     "'document' exists only in the browser: on the server it is undefined. Read it in a @client block, or check it with typeof.": {
       "cause": "Un warning di un progetto che renderizza sul server: un’espressione renderizzata dal server legge un globale che ha solo il browser.",
       "fix": "Sposta l’espressione in un blocco @client, o controlla il nome con typeof nella stessa espressione: typeof document !== 'undefined' && document.title."
+    },
+    "[TypeChecker] <tr> cannot be written right inside <table>: the browser moves it. Write it inside a <tbody>": {
+      "cause": "In un progetto con ssr. Ciò che il server renderizza è HTML, dove una tabella contiene solo le sue parti, ognuna al suo posto: il browser aggiunge un <tbody> intorno al <tr>, e porta fuori dalla tabella un testo, un elemento o un componente scritto fra le sue parti. Il componente farebbe l’hydration su altri nodi.",
+      "fix": "Scrivi le parti indicate dal messaggio: un <tbody> intorno alle righe, un <td> intorno a ciò che mostra una riga."
+    },
+    "[TypeChecker] <div> cannot be written inside <p>: the browser closes the <p> before it. Write a <div> in place of the <p>": {
+      "cause": "In un progetto con ssr. Il tag di apertura di alcuni elementi chiude quello in cui sono scritti: un blocco (<div>, <ul>, <table>, un titolo…) chiude un <p>, un <a> un <a>, un <button> un <button>, un <li> un <li>. I blocchi e i componenti fra i due non cambiano nulla.",
+      "fix": "Scrivi l’elemento indicato dal messaggio, o i due uno dopo l’altro. Ciò che renderizza solo il browser (il contenuto di un @client, il template di un componente con render: false) non è controllato."
     },
     "[TypeChecker] @client is only for a project rendering on the server: declare \"ssr\" in its xaendar.json, or remove the block": {
       "cause": "Un @client o un @hydrate in un progetto senza ssr in xaendar.json: hanno senso solo per una pagina renderizzata sul server.",

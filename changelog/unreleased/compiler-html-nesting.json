@@ -1,0 +1,10 @@
+{
+  "type": "breaking",
+  "packages": [
+    "compiler",
+    "build-tools",
+    "language-core"
+  ],
+  "en": "In a project with `ssr`, a template nesting elements in a way the browser does not keep is a compile error saying what to write: a `<tr>` right inside a `<table>`, a component right inside a `<tr>`, a `<div>` inside a `<p>`, an `<a>` inside an `<a>`. The browser moved them while reading the page, and the hydration rendered that part again, losing what the user had typed there. Nothing changes without `ssr`, nor in what only the browser renders.",
+  "it": "In un progetto con `ssr`, un template che annida elementi in un modo che il browser non mantiene è un errore di compilazione che dice cosa scrivere: un `<tr>` direttamente dentro una `<table>`, un componente direttamente dentro un `<tr>`, un `<div>` dentro un `<p>`, un `<a>` dentro un `<a>`. Il browser li spostava leggendo la pagina, e l'idratazione renderizzava di nuovo quella parte, perdendo ciò che l'utente vi aveva scritto. Senza `ssr`, e in ciò che renderizza solo il browser, non cambia nulla."
+}

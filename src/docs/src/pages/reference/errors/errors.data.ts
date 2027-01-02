@@ -1015,6 +1015,16 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'TypeChecker',
+    message: '[TypeChecker] <tr> cannot be written right inside <table>: the browser moves it. Write it inside a <tbody>',
+    page: 'tools/ssr/hydration'
+  },
+  {
+    phase: 'TypeChecker',
+    message: '[TypeChecker] <div> cannot be written inside <p>: the browser closes the <p> before it. Write a <div> in place of the <p>',
+    page: 'tools/ssr/hydration'
+  },
+  {
+    phase: 'TypeChecker',
     message: '[TypeChecker] @client is only for a project rendering on the server: declare "ssr" in its xaendar.json, or remove the block',
     page: 'tools/ssr/client-only'
   },
