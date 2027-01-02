@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "i18n",
+    "cli",
+    "claude-plugin"
+  ],
+  "en": "`msgPlural(count, { 0: 'No files', one: '1 file', other: 'Many files' })` of `@xaendar/i18n` is a plural in the code: one message, as a `@plural`, whose forms (texts or template literals with values) each language writes in its catalog, so Russian has its `few` and `many` though the code has `one` and `other`. A third argument takes the options of `msg`.",
+  "it": "`msgPlural(count, { 0: 'No files', one: '1 file', other: 'Many files' })` di `@xaendar/i18n` è un plurale nel codice: un solo messaggio, come un `@plural`, le cui forme (testi o template literal con valori) ogni lingua scrive nel suo catalogo, così il russo ha le sue `few` e `many` anche se il codice ha `one` e `other`. Un terzo argomento prende le opzioni di `msg`."
+}

@@ -635,7 +635,8 @@ catalog: a template literal when the placeholders keep the order of the source, 
 every expression is evaluated once, in the order written; a source map by `magic-string`. A missing translation follows
 `missing`. `build-tools` runs the module transforms of the extensions given options on the `.ts`/`.js` modules of the
 project (the warnings from the browser's environment only), composing the map with the one of the component transform
-(`@jridgewell/remapping`). Plurals and selects in code are not messages: code writes `pluralCategory`. Left to the steps
+(`@jridgewell/remapping`). A plural in code is one message too, `msgPlural`,
+with the text and the id of a `@plural` of the same forms; a select is a `msg` for each case. Left to the steps
 after: `xd extract-i18n` (6, which reads the code with `extractCodeMessages` and reports its errors with the file and the
 line), the builds per locale (7).
 

@@ -3,7 +3,7 @@ import type { I18nPlaceholder } from './i18n-placeholder.type';
 
 /**
  * A message a template marks with `i18n` or `i18n.<attribute>`, or writes as a `@plural` or a `@select` (see
- * `extractMessages`), or a module writes with `msg` (see `extractCodeMessages`).
+ * `extractMessages`), or a module writes with `msg` or `msgPlural` (see `extractCodeMessages`).
  */
 export type I18nMessage = {
   /**
@@ -14,7 +14,7 @@ export type I18nMessage = {
   /**
    * What the message is: the content of an element (`text`), the value of one of its attributes (`attribute`), or a
    * `@plural` (`plural`) or a `@select` (`select`), whose text is written in ICU MessageFormat, or the text a module writes
-   * with `msg` (`code`).
+   * with `msg` (`code`); a `msgPlural` is a `plural` too.
    */
   readonly kind: 'text' | 'attribute' | 'plural' | 'select' | 'code';
   /**
@@ -47,8 +47,8 @@ export type I18nMessage = {
   readonly placeholders: readonly I18nPlaceholder[];
   /**
    * Span of the attribute marking the message: of the second parameter of a `@plural` or a `@select` that gives its i18n
-   * value, else of the start of the block up to its selector. For a message of code, the one of the `msg` expression in
-   * the code of its module, the tag and its template.
+   * value, else of the start of the block up to its selector. For a message of code, the one of the expression in
+   * the code of its module, the tag and its template or the call of `msgPlural`.
    */
   readonly span: Span;
 };

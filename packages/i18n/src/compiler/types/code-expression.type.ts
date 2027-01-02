@@ -1,5 +1,6 @@
 /**
- * An interpolation of a message of code, `${expression}` in the template literal of a `msg`.
+ * An interpolation of a message of code, `${expression}` in the template literal of a `msg` or in a form of a
+ * `msgPlural`, whose number is one too.
  */
 export type CodeExpression = {
   /**

@@ -35,6 +35,13 @@ describe('findTemplateMsg', () => {
     expect(found('@import { * as i18n } from \'@xaendar/i18n\'\n<h1>{ i18n.msg`Hello` }</h1>')).toEqual(['i18n.msg']);
   });
 
+  it('finds msgPlural too, and tells to write a @plural', () => {
+    const template = '@import { msgPlural as p } from \'@xaendar/i18n\'\n@import { * as i18n } from \'@xaendar/i18n\'\n<h1 title="{ p(1, { other: `x` }) }">{ i18n.msgPlural(1, { other: `x` }) }</h1>';
+
+    expect(found(template)).toEqual(['p', 'i18n.msgPlural']);
+    expect(findTemplateMsg(parseTemplate(template, registry), registry)[0].message).toContain('msgPlural marks a plural of the code, and the ones a template writes are neither extracted nor translated. Write a @plural block');
+  });
+
   it('leaves out a variable of the template with the name of the import', () => {
     expect(found('@import { msg } from \'@xaendar/i18n\'\n@for (msg of messages(); track msg) { <p>{ msg }</p> }\n<p>{ msg`Hello` }</p>')).toEqual(['msg']);
     expect(found('@import { * as i18n } from \'@xaendar/i18n\'\n@for (i18n of messages(); track i18n) { <p>{ i18n.msg }</p> }')).toEqual([]);

@@ -126,7 +126,7 @@
   },
   "msg": {
     "summary": "Marks a message of the code: the text of a template literal, which the build of a locale replaces with its translation.",
-    "description": "<p>Written as the tag of a template literal, <code>msg`Hello, ${name}!`</code> is the text with the values written in (<code>null</code> and <code>undefined</code> as an empty text, any other value with <code>String</code>), so a program works without any build step. With the <code>i18n</code> option of the Vite plugin and a catalog, the build replaces the whole expression with the translation, a template literal of the language of the build: the bundle holds that language and no call of <code>msg</code>. With <code>mode: 'runtime'</code> it becomes a call reading the text of the language shown, so a binding evaluating it follows <a href=\"/en/reference/api/i18n/setLocale\"><code>setLocale()</code></a>; evaluated once, in a field or a constant, it keeps the text of that moment.</p><p>The text is exact: its whitespace is not collapsed or trimmed, as the one of a template is. A message is only a text with its interpolations: a plural is written with <a href=\"/en/reference/api/i18n/pluralCategory\"><code>pluralCategory</code></a>, each form a message with its own <code>id</code>, one for each category the languages of the project need. It is for the code: in an expression of a template it is an error, write it in a getter or a method the template reads. Called with an object, <code>msg</code> returns the tag with the options of the message.</p>",
+    "description": "<p>Written as the tag of a template literal, <code>msg`Hello, ${name}!`</code> is the text with the values written in (<code>null</code> and <code>undefined</code> as an empty text, any other value with <code>String</code>), so a program works without any build step. With the <code>i18n</code> option of the Vite plugin and a catalog, the build replaces the whole expression with the translation, a template literal of the language of the build: the bundle holds that language and no call of <code>msg</code>. With <code>mode: 'runtime'</code> it becomes a call reading the text of the language shown, so a binding evaluating it follows <a href=\"/en/reference/api/i18n/setLocale\"><code>setLocale()</code></a>; evaluated once, in a field or a constant, it keeps the text of that moment.</p><p>The text is exact: its whitespace is not collapsed or trimmed, as the one of a template is. A message is only a text with its interpolations: a plural is written with <a href=\"/en/reference/api/i18n/msgPlural\"><code>msgPlural()</code></a>, a choice between texts with a <code>msg</code> for each one. It is for the code: in an expression of a template it is an error, write it in a getter or a method the template reads. Called with an object, <code>msg</code> returns the tag with the options of the message.</p>",
     "members": {
       "strings": "<p>The texts of the template literal.</p>",
       "values": "<p>Its interpolations.</p>",
@@ -139,14 +139,33 @@
       }
     }
   },
+  "msgPlural": {
+    "summary": "Marks a plural in the code, one message whose forms each language writes in its own way.",
+    "description": "<p>It gives the form of the number itself (<code>0</code>, <code>1.5</code>), else the one of its category in the <a href=\"/en/reference/api/i18n/locale\"><code>locale</code></a>, else <code>other</code>; an empty text for <code>null</code> and <code>undefined</code>. The catalogs hold one message with every form, as for a <code>@plural</code>, and a language writes the ones it has: <code>few</code> and <code>many</code> for Russian, though the code writes <code>one</code> and <code>other</code>.</p><p>The forms are texts written in the call, without <code>msg</code>, and <code>other</code> is required. The values of every form are read, whichever is shown: <code>files[0].name</code> throws with an empty list, <code>files[0]?.name</code> does not. Write a value that may be missing as <code>${name ?? ''}</code>: unlike <code>msg</code>, a form is a plain template literal, which writes the word <code>null</code>. In a template write <code>@plural</code>: an expression reading <code>msgPlural</code> is an error.</p>",
+    "members": {
+      "count": "<p>The number.</p>",
+      "forms": "<p>The text of each form.</p>",
+      "options": "<p>The id, the meaning and the description of the message: texts written in the code, never variables.</p>"
+    },
+    "usage": {
+      "plural": {
+        "title": "A plural in code",
+        "body": "<p>The catalog holds <code>{count, plural, =0 {No files deleted} one {{count} file deleted} other {{count} files deleted}}</code>.</p>"
+      }
+    }
+  },
   "MsgOptions": {
     "summary": "The options of a message of the code: its id, its meaning and its description.",
-    "description": "<p>The object <code>msg</code> is called with. The build reads the options from the code, so each is a text written there, never a variable or an expression.</p>",
+    "description": "<p>The object <code>msg</code> is called with, and the third argument of <code>msgPlural</code>. The build reads the options from the code, so each is a text written there, never a variable or an expression.</p>",
     "members": {
       "id": "<p>The id of the message in the catalogs (letters, digits, <code>_</code>, <code>.</code>, <code>:</code> and <code>-</code>). Without it the id is a digest of the text and the meaning, which changes with them.</p>",
       "meaning": "<p>What the text means where it is used: it enters the id, so that the same text meaning different things is translated apart.</p>",
       "description": "<p>A note for the translators, such as where the message is shown. It does not enter the id.</p>"
     }
+  },
+  "PluralForms": {
+    "summary": "The forms of a plural of the code.",
+    "description": "<p>A text for an exact number, for a category (<code>zero</code>, <code>one</code>, <code>two</code>, <code>few</code>, <code>many</code>) and for <code>other</code>, which is required. The build reads them from the code: each is a text written in the call of <code>msgPlural</code>.</p>"
   },
   "FormatOptions": {
     "summary": "The options of a formatter: the ones of its Intl formatter and a locale.",

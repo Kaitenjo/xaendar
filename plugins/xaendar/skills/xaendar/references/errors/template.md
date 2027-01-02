@@ -955,6 +955,11 @@ Messages prefixed `[Lexer]`, `[Parser]` and `[Transform]`.
 - **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. An expression of the template reads `msg`, which the template imports from `@xaendar/i18n` (under any name, or as `ns.msg`): `title="{ msg`Remove ${name}` }"`. The formatters of the package are for the templates, `msg` is for the code. `xd extract-i18n` and the editor report it too.
 - **Fix:** Write it in the class, `get removeLabel() { return msg`Remove ${this.name}`; }`, and read it in the template, `title="{ removeLabel }"`. A text with no value in an attribute is marked with `i18n.title`, the content of an element with `i18n`.
 
+### `[Transform] msgPlural marks a plural of the code, and the ones a template writes are neither extracted nor translated. Write a @plural block, or write it in a getter or a method of the component and read that in the template`
+
+- **Cause:** With `@xaendar/i18n` installed and the `i18n` option of the plugin. An expression of the template reads `msgPlural`, which the template imports from `@xaendar/i18n` (under any name, or as `ns.msgPlural`). `xd extract-i18n` and the editor report it too.
+- **Fix:** Write `@plural (count()) { @one { … } @other { … } }`, or call `msgPlural` in a getter or a method and read it in the template.
+
 ### `[Transform] The element ref #terms is declared by an element of a message, which a build holding every locale renders again when the language needs it: only the element and what it holds can read terms. Write the element out of the message to read it elsewhere`
 
 - **Cause:** With "mode": "runtime". A ref (#terms) on an element inside an i18n element is read outside of that element: the build in one language writes the element once, the runtime mode may create it again when the language changes.

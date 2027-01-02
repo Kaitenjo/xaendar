@@ -389,9 +389,24 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 - **Cause:** A `msg` inside the `${…}` of another `msg`.
 - **Fix:** Write the inner message in a variable first, as the error says.
 
+### `<file>.ts [Ln 3, Col 14] - msgPlural is called with the number, the text of each form and the options, and is never used as a value: write msgPlural(count, { one: `${count} file`, other: `${count} files` })`
+
+- **Cause:** A module uses `msgPlural` of `@xaendar/i18n` as a value, or calls it with no forms or with a spread. The build reads the plural without running the code.
+- **Fix:** Call it with the number and an object literal: `msgPlural(count, { one: …, other: … }, { id: 'files' })`.
+
+### `<file>.ts [Ln 3, Col 14] - The form other of msgPlural is a text written there, 'like this' or `like ${this}`, not a variable, an expression or a msg (the forms are one message, which msgPlural marks), as in { 0: 'No files', one: `${count} file`, other: `${count} files` }`
+
+- **Cause:** The forms of `msgPlural` are an object literal whose values are texts written in the call. Other errors of the same kind: `The forms of msgPlural are an object literal written in the call`, `The forms of msgPlural are written as name: text, with no spread, shorthand, method or computed name`, `"others" is no form of a plural: a form is for a number (0, 1, 1.5) or for a category`, `The form one of msgPlural is written more than once`, `msgPlural has no form other`, `A msgPlural has no text to translate`.
+- **Fix:** Write each text in its form, a string or a template literal, without `msg`, and an `other`.
+
+### `<file>.ts [Ln 3, Col 14] - A msgPlural is written inside another message, and a language may need the whole sentence to change with the number. Write the sentence in each form: msgPlural(count, { one: `Delete ${count} file?`, other: `Delete ${count} files?` })`
+
+- **Cause:** A `msgPlural` inside the `${…}` of a `msg` or of another `msgPlural`.
+- **Fix:** Write the whole sentence in each form.
+
 ### `<file>.ts [Ln 3, Col 14] - The option id of msg is a text written in the code, 'like this', not a variable or an expression: the build reads it without running the code, as in msg({ id: 'greeting' })`Hello`
 
-- **Cause:** The options of `msg` (`id`, `meaning`, `description`) are read without running the code: each is a string literal, in an object literal with no spread, shorthand, method or computed name. Other errors of the same kind: `msg reads no option "x": its options are id, meaning, description`, `The option id of msg is written more than once`, `The option id of msg is an empty text: give it one, or leave it out`, `"a b" is not a valid id of a message: write it with letters, digits and _ . : - only`.
+- **Cause:** The options of `msg` and `msgPlural` (`id`, `meaning`, `description`) are read without running the code: each is a string literal, in an object literal with no spread, shorthand, method or computed name. Other errors of the same kind: `msg reads no option "x": its options are id, meaning, description`, `The option id of msg is written more than once`, `The option id of msg is an empty text: give it one, or leave it out`, `"a b" is not a valid id of a message: write it with letters, digits and _ . : - only`.
 - **Fix:** Write the option as a text in the code.
 
 ### `<file>.ts [Ln 3, Col 14] - No translation of the message "greeting" in the catalog of "it": its text stays the one of the code. Add "greeting": "Hello" to it, translated`
@@ -401,7 +416,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `` This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…` ``
 
-- **Cause:** With "mode": "runtime". A warning: a msg in a constant of a module, or in a static field, keeps the text of the language the module was loaded in. A msg in a field of an instance has the same problem and is not reported.
+- **Cause:** With "mode": "runtime". A warning: a msg or a msgPlural in a constant of a module, or in a static field, keeps the text of the language the module was loaded in. A msg in a field of an instance has the same problem and is not reported.
 - **Fix:** Write a function, a getter or a computed evaluating the msg, and read it in the template.
 
 ### `Cannot read locale/messages.it.json: The message "greeting" is not valid at column 27: …`

@@ -58,8 +58,8 @@ function tag(strings: TemplateStringsArray, ...values: unknown[]): string {
  *
  * `null` and `undefined` are written as an empty text, any other value as `String(value)`. The text is exact: no whitespace
  * is collapsed or trimmed, as a template of a component does (a code string is exactly what is written). A message is only
- * its text with its interpolations: a plural is written with `pluralCategory`, a message for each category the languages of
- * the project need, each with its own id, since forms with the same text would otherwise be one message.
+ * its text with its interpolations: a plural is written with `msgPlural`, and a choice between texts with a `msg` for each
+ * one (two with the same text are one message: a `meaning` tells them apart).
  *
  * Called with an object instead of a template literal it gives the tag, with the options of the message: an id, a meaning
  * (which enters the id, to tell apart what the same text means) and a description for the translators. The options are read

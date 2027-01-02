@@ -2,10 +2,20 @@ import { ASTNodeType, collectReads, getTemplateSpan, walkTemplate, type ASTNode,
 import type { PropertyAccessExpression } from 'typescript';
 import { I18N_PACKAGE_NAME } from '../../constants/i18n-package-name.constant';
 import type { MsgBindings } from '../../types/msg-bindings.type';
+import type { MsgFunction } from '../../types/msg-function.type';
+import { isMsgFunction } from '../msg-function/msg-function.utils';
 
 /**
- * Finds the `msg` of `@xaendar/i18n` the expressions of a template read, imported by name, under another one or with the
- * whole package. The formatters of the package are for the templates, `msg` is for the code: the extraction and the build
+ * What is wrong with each function in a template, and what to write.
+ */
+const MESSAGES: Readonly<Record<MsgFunction, string>> = {
+  msg: 'msg marks a message of the code, and the ones a template writes are neither extracted nor translated. Write it in a getter or a method of the component and read that in the template, or mark the text with i18n',
+  msgPlural: 'msgPlural marks a plural of the code, and the ones a template writes are neither extracted nor translated. Write a @plural block, or write it in a getter or a method of the component and read that in the template'
+};
+
+/**
+ * Finds the `msg` and the `msgPlural` of `@xaendar/i18n` the expressions of a template read, imported by name, under another one or with the
+ * whole package. The formatters of the package are for the templates, these are for the code: the extraction and the build
  * read the ones of the modules, so one written in a template would stay in the source language, and nothing would tell.
  *
  * @param ast - The top-level nodes of the template, as the parser gives them.
@@ -13,10 +23,10 @@ import type { MsgBindings } from '../../types/msg-bindings.type';
  * @returns An error for each one, on what reads it.
  */
 export function findTemplateMsg(ast: readonly ASTNode[], registry?: ExtensionRegistry): ExtensionDiagnostic[] {
-  const { tags, namespaces } = findImportedMsg(ast);
+  const { functions, namespaces } = findImportedMsg(ast);
   const problems = new Array<ExtensionDiagnostic>();
   // Nearly every template
-  if (!tags.size && !namespaces.size) {
+  if (!functions.size && !namespaces.size) {
     return problems;
   }
 
@@ -26,12 +36,13 @@ export function findTemplateMsg(ast: readonly ASTNode[], registry?: ExtensionReg
       for (let i = 0; i < reads.length; i++) {
         const read = reads[i];
         const parent = read.parent as Partial<PropertyAccessExpression>;
-        const isMember = namespaces.has(read.text) && parent.expression === read && parent.name?.text === 'msg';
-        if ((isMember || tags.has(read.text)) && !variables.has(read.text)) {
+        const member = namespaces.has(read.text) && parent.expression === read ? parent.name?.text : undefined;
+        const name = isMsgFunction(member) ? member : functions.get(read.text);
+        if (name && !variables.has(read.text)) {
           problems.push({
-            span: getTemplateSpan(isMember ? read.parent : read)!,
+            span: getTemplateSpan(name === member ? read.parent : read)!,
             severity: 'error',
-            message: 'msg marks a message of the code, and the ones a template writes are neither extracted nor translated. Write it in a getter or a method of the component and read that in the template, or mark the text with i18n'
+            message: MESSAGES[name]
           });
         }
       }
@@ -41,7 +52,7 @@ export function findTemplateMsg(ast: readonly ASTNode[], registry?: ExtensionReg
 }
 
 /**
- * Ensures the expressions of a template read no `msg` (see {@link findTemplateMsg}), for who reads its messages.
+ * Ensures the expressions of a template read no `msg` and no `msgPlural` (see {@link findTemplateMsg}), for who reads its messages.
  *
  * @param ast - The top-level nodes of the template, as the parser gives them.
  * @param registry - The extensions the template was parsed with.
@@ -55,13 +66,13 @@ export function assertNoTemplateMsg(ast: readonly ASTNode[], registry?: Extensio
 }
 
 /**
- * Finds the names a template imports `msg` of `@xaendar/i18n` under, as `findMsgBindings` does for a module.
+ * Finds the names a template imports `msg` and `msgPlural` of `@xaendar/i18n` under, as `findMsgBindings` does for a module.
  *
  * @param ast - The top-level nodes of the template, the only ones an `@import` is among.
  * @returns The names.
  */
 function findImportedMsg(ast: readonly ASTNode[]): MsgBindings {
-  const tags = new Set<string>();
+  const functions = new Map<string, MsgFunction>();
   const namespaces = new Set<string>();
   for (let i = 0; i < ast.length; i++) {
     const node = ast[i];
@@ -71,13 +82,13 @@ function findImportedMsg(ast: readonly ASTNode[]): MsgBindings {
 
     for (let j = 0; j < node.specifiers.length; j++) {
       const { imported, local } = node.specifiers[j];
-      if (imported === 'msg') {
-        tags.add(local);
+      if (isMsgFunction(imported)) {
+        functions.set(local, imported);
       } else if (imported === '*') {
         namespaces.add(local);
       }
     }
   }
 
-  return { tags, namespaces };
+  return { functions, namespaces };
 }

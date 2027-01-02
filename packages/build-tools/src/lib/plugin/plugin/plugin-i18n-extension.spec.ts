@@ -245,7 +245,7 @@ describe('the i18n option of the plugin for the messages in code', () => {
     const { result } = await transform('app', MODULE, consumer, { locale: 'it', catalog: { ...catalog, close: 'Chiudi' } });
     const { code, map } = result as { code: string, map: { sources: string[], mappings: string } };
 
-    expect(code).toContain('export const title = `Ciao, ${name}!`;');
+    expect(code).toContain('export const title = `Ciao, ${(name) ?? \'\'}!`;');
     expect(code).toContain('export const close = `Chiudi`;');
     expect(map.sources).toEqual([`${root}/app/src/util.ts`]);
     expect(map.mappings).not.toBe('');
@@ -293,7 +293,7 @@ describe('the i18n option of the plugin for the messages in code', () => {
       build: { write: false, minify: false, sourcemap: true, lib: { entry: `${root}/enum/src/main.ts`, formats: ['es'] }, rolldownOptions: { external: [/^@xaendar\//] } }
     }) as RolldownOutput[];
 
-    expect(code).toMatch(/\$\{_1\}: stato \$\{_0\}`\)\("open", count\)/);
+    expect(code).toMatch(/\$\{_1 \?\? (?:''|\"\")\}: stato \$\{_0 \?\? (?:''|\"\")\}`\)\("open", count\)/);
     // The map goes back to the source, through the plugins leaving the module as it is
     expect(map!.sourcesContent).toEqual([source]);
   });

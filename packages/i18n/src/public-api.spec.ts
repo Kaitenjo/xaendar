@@ -44,6 +44,13 @@ describe('the bundle of @xaendar/i18n', () => {
     expect(used).not.toContain('Intl.');
   });
 
+  it('holds the categories of the numbers with a msgPlural, never with a msg', async () => {
+    const plural = await bundle(`import { msgPlural } from '@xaendar/i18n'; console.log(msgPlural(1, { other: 'x' }));`);
+
+    expect(plural).toContain('Intl.PluralRules');
+    expect(plural).not.toMatch(/strings\.raw|LOADED_CATALOGS/);
+  });
+
   it('holds no locale until a formatter or the signal is used', async () => {
     const code = await bundle(`import {} from '@xaendar/i18n'; console.log(1);`);
 

@@ -15,10 +15,16 @@ import { checkTranslations, findTranslation, parseTranslation } from '../utils/t
 const LOOKUP = '_translate';
 
 /**
+ * The function of the main entry giving the form of a plural of code in the locale of the application.
+ */
+const CHOICE_LOOKUP = '_translateChoice';
+
+/**
  * Writes the messages of a module as a catalog translates them (the `transformModule` function of the extension, which runs
  * for a build that gives the extension its options, see `I18nCatalogOptions`): each ``msg`…` `` or ``msg({ … })`…` `` of the
  * module becomes the template literal of its translation, the interpolations of the code written where the translation puts
- * them, so that the bundle holds the text of the language of the build and no runtime of `msg` (see `writeCodeTranslation`).
+ * them, so that the bundle holds the text of the language of the build and no runtime of `msg`, and each `msgPlural` a call
+ * with the forms of its translation (see `writeCodeTranslation`).
  *
  * A module that does not mention `@xaendar/i18n` is left alone without being read, and so is one without `msg` or a catalog
  * (the source build). The `msg` of another module, or declared by the module itself, is not the one of the package and is
@@ -90,26 +96,36 @@ function lookUpMessages(sites: readonly CodeMessageSite[], code: string, fileNam
     return undefined;
   }
 
-  // A name the module writes nowhere, so that nothing in it hides the import
-  let name = LOOKUP;
-  while (code.includes(name)) {
-    name = `_${name}`;
-  }
-
+  const imports = new Map<string, string>();
   const result = new MagicString(code);
   for (let i = 0; i < sites.length; i++) {
     const site = sites[i];
-    const { message, span, runsAtLoad } = site;
+    const { message, span, runsAtLoad, callee } = site;
     checkTranslations(message, options, 'code', report);
     if (runsAtLoad) {
-      report({ message: 'This msg is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => msg`…`', span });
+      const [name, example] = callee ? ['msgPlural', 'msgPlural(count, { … })'] : ['msg', 'msg`…`'];
+      report({ message: `This ${name} is evaluated once, when its module is loaded: its text stays in the locale of that moment when the locale changes. Evaluate it where the text is read, in a function, a getter or a computed: const title = () => ${example}`, span });
     }
 
-    result.overwrite(span.start, span.end, writeCodeLookup(site, name, options.names));
+    const lookup = callee ? CHOICE_LOOKUP : LOOKUP;
+    const name = imports.get(lookup) ?? findFreeName(lookup, code);
+    imports.set(lookup, name);
+    result.overwrite(span.start, span.end, `${callee && site.startsStatement ? ';' : ''}${writeCodeLookup(site, name, options.names)}`);
   }
 
-  result.append(`\nimport { ${name === LOOKUP ? LOOKUP : `${LOOKUP} as ${name}`} } from ${JSON.stringify(I18N_PACKAGE_NAME)};\n`);
+  result.append(`\nimport { ${[...imports].map(([lookup, name]) => name === lookup ? name : `${lookup} as ${name}`).join(', ')} } from ${JSON.stringify(I18N_PACKAGE_NAME)};\n`);
   return toResult(result, fileName);
+}
+
+/**
+ * Finds a name the module writes nowhere for a function of the package, so that nothing in it hides the import.
+ *
+ * @param name - The name of the function.
+ * @param code - The code of the module.
+ * @returns The name, with more `_` when the module writes it.
+ */
+function findFreeName(name: string, code: string): string {
+  return code.includes(name) ? findFreeName(`_${name}`, code) : name;
 }
 
 /**

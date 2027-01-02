@@ -1,16 +1,19 @@
 import type { ExtensionTypescript, Span } from '@xaendar/compiler/extension';
-import type { CallExpression, Expression, Identifier, Node, SourceFile, TaggedTemplateExpression, TemplateLiteral } from 'typescript';
-import { PlaceholderNames } from '../../models/placeholder-names/placeholder-names.model';
+import type { CallExpression, Expression, Identifier, Node, SourceFile, TaggedTemplateExpression } from 'typescript';
+import { CodeMessageBuilder, readLiteral } from '../../models/code-message-builder/code-message-builder.model';
 import type { CodeExpression } from '../../types/code-expression.type';
 import type { CodeMessageSite } from '../../types/code-message-site.type';
 import type { I18nMessage } from '../../types/i18n-message.type';
 import type { I18nPlaceholder } from '../../types/i18n-placeholder.type';
+import type { MsgBindings } from '../../types/msg-bindings.type';
+import type { MsgFunction } from '../../types/msg-function.type';
 import type { MsgOptionsRead } from '../../types/msg-options.type';
 import { getDeclaredNames } from '../code-scope/code-scope.utils';
 import { getMessageId } from '../message-id/message-id.utils';
-import { escapeMessageText } from '../message-text/message-text.utils';
 import { findMsgBindings } from '../msg-bindings/msg-bindings.utils';
+import { isMsgFunction } from '../msg-function/msg-function.utils';
 import { readMsgOptions } from '../msg-options/msg-options.utils';
+import { orderPluralForms, readPluralForms } from '../plural-forms/plural-forms.utils';
 
 /**
  * An example of how `msg` is written, which the errors give.
@@ -23,9 +26,17 @@ const EXAMPLE = 'msg`Hello, ${name}!`';
 const OPTIONS_EXAMPLE = "msg({ id: 'greeting' })`Hello, ${name}!`";
 
 /**
- * Extracts the messages a module writes with `msg` of `@xaendar/i18n`, in the order they are written: ``msg`Hello, ${name}!` ``
+ * An example of a plural, which the errors give.
+ */
+const PLURAL_EXAMPLE = 'msgPlural(count, { one: `${count} file`, other: `${count} files` })';
+
+/**
+ * Extracts the messages a module writes with `msg` and `msgPlural` of `@xaendar/i18n`, in the order they are written: ``msg`Hello, ${name}!` ``
  * and ``msg({ id, meaning, description })`Hello, ${name}!` ``, whatever the name the module imports `msg` under (`import { msg as t }`,
  * or `i18n.msg` of `import * as i18n`).
+ *
+ * A `msgPlural` is one message with its forms, `{count, plural, =0 {…} one {…} other {…}}`, whose `kind` is `plural`, as the
+ * one of a `@plural` block: the forms are in the order of the catalogs, whatever the one of the code.
  *
  * The text is the one of the template literal as it is written, whitespace and line breaks included (a string of code is
  * exact), in the format of the catalogs: the characters `\`, `{`, `}` and `<` are written `\\`, `\{`, `\}` and `\<`, each
@@ -39,9 +50,8 @@ const OPTIONS_EXAMPLE = "msg({ id: 'greeting' })`Hello, ${name}!`";
  * @param code - The code of the module, TypeScript or JavaScript.
  * @param fileName - The name of its file, whose extension tells how to read the code (`.ts`, `.tsx`, `.js`…).
  * @param typescript - TypeScript, the module.
- * @returns The messages, none for a module that does not import `msg`; `kind` is `code` and `span` the offsets of the
- *   `msg` expression in `code`.
- * @throws If `msg` is used other than as a tag, its options are not a static object literal, a message has no text but
+ * @returns The messages, none for a module that imports neither; `span` is the offsets of the expression in `code`.
+ * @throws If `msg` is used other than as a tag or `msgPlural` than as a call, its forms or its options are not a static object literal, a message has no text but
  *   interpolations, or one is inside the interpolation of another (the span of what is wrong is the `cause`).
  */
 export function extractCodeMessages(code: string, fileName: string, typescript: ExtensionTypescript): I18nMessage[] {
@@ -60,13 +70,14 @@ export function extractCodeMessages(code: string, fileName: string, typescript: 
  */
 export function findCodeMessages(code: string, fileName: string, typescript: ExtensionTypescript): CodeMessageSite[] {
   const source = typescript.createSourceFile(fileName, code, typescript.ScriptTarget.Latest, true);
-  const { tags, namespaces } = findMsgBindings(source, typescript);
+  const bindings = findMsgBindings(source, typescript);
+  const { functions, namespaces } = bindings;
   const sites = new Array<CodeMessageSite>();
-  if (!tags.size && !namespaces.size) {
+  if (!functions.size && !namespaces.size) {
     return sites;
   }
 
-  const bound = new Set([...tags, ...namespaces]);
+  const bound = new Set([...functions.keys(), ...namespaces]);
   const visit = (node: Node, shadowed: ReadonlySet<string>, atLoad: boolean): void => {
     // The imports and the re-exports of the package name `msg`, and a type never runs, whatever its members are called
     if (typescript.isImportDeclaration(node) || (typescript.isExportDeclaration(node) && node.moduleSpecifier) || isType(node, typescript)) {
@@ -80,9 +91,9 @@ export function findCodeMessages(code: string, fileName: string, typescript: Ext
     }
 
     if (typescript.isIdentifier(node) && bound.has(node.text) && !scope.has(node.text) && isReference(node, typescript)) {
-      const tag = getTag(node, tags, typescript);
-      if (tag) {
-        sites.push(readSite(tag, atLoad, source, typescript));
+      const marker = getMarker(node, bindings, typescript);
+      if (marker) {
+        sites.push((marker.name === 'msg' ? readSite : readPluralSite)(marker.expression, atLoad, source, typescript));
       }
     }
 
@@ -92,8 +103,12 @@ export function findCodeMessages(code: string, fileName: string, typescript: Ext
   visit(source, new Set(), true);
   let end = 0;
   for (let i = 0; i < sites.length; i++) {
-    const { span } = sites[i];
+    const { span, message } = sites[i];
     if (span.start < end) {
+      if (message.kind === 'plural') {
+        throw new Error('A msgPlural is written inside another message, and a language may need the whole sentence to change with the number. Write the sentence in each form: msgPlural(count, { one: `Delete ${count} file?`, other: `Delete ${count} files?` })', { cause: span });
+      }
+
       throw new Error('A msg is written inside the interpolation of another: its text is part of the message of the outer one. Write the inner message in a variable first: const unit = msg`km`; msg`${unit}`', { cause: span });
     }
 
@@ -132,21 +147,22 @@ function isDeferred(node: Node, parent: Node, typescript: ExtensionTypescript): 
 }
 
 /**
- * Finds the expression naming `msg` an identifier of the module is part of: the identifier of an import, or `ns.msg` for
- * the one of a namespace import.
+ * Finds the function marking a message an identifier of the module names: the identifier of an import, or `ns.msg` for the
+ * one of a namespace import.
  *
  * @param identifier - An identifier of the module naming an import of the package.
- * @param tags - The names `msg` is imported under.
+ * @param bindings - The names of the imports.
  * @param typescript - TypeScript.
- * @returns The expression, `undefined` for a use of the package that is not `msg`.
+ * @returns The function and the expression naming it, `undefined` for another use of the package.
  */
-function getTag(identifier: Identifier, tags: ReadonlySet<string>, typescript: ExtensionTypescript): Expression | undefined {
-  if (tags.has(identifier.text)) {
-    return identifier;
+function getMarker(identifier: Identifier, { functions }: MsgBindings, typescript: ExtensionTypescript): { readonly name: MsgFunction, readonly expression: Expression } | undefined {
+  const name = functions.get(identifier.text);
+  if (name) {
+    return { name, expression: identifier };
   }
 
   const { parent } = identifier;
-  return typescript.isPropertyAccessExpression(parent) && parent.expression === identifier && parent.name.text === 'msg' ? parent : undefined;
+  return typescript.isPropertyAccessExpression(parent) && parent.expression === identifier && isMsgFunction(parent.name.text) ? { name: parent.name.text, expression: parent } : undefined;
 }
 
 /**
@@ -173,7 +189,8 @@ function readSite(tag: Expression, runsAtLoad: boolean, source: SourceFile, type
     throw new Error(`msg marks the text of a template literal, as a tag: write ${EXAMPLE} or ${OPTIONS_EXAMPLE}, never call it with a string nor use it as a value`, { cause: span });
   }
 
-  return toSite(tagged, runsAtLoad, call && readMsgOptions(call, source, typescript), source, typescript);
+  const options = call && readMsgOptions(call.arguments.length === 1 ? call.arguments[0] : undefined, { start: call.getStart(source), end: call.end }, 'msg', source, typescript);
+  return toSite(tagged, runsAtLoad, options, source, typescript);
 }
 
 /**
@@ -189,34 +206,79 @@ function readSite(tag: Expression, runsAtLoad: boolean, source: SourceFile, type
  */
 function toSite(tagged: TaggedTemplateExpression, runsAtLoad: boolean, options: MsgOptionsRead | undefined, source: SourceFile, typescript: ExtensionTypescript): CodeMessageSite {
   const span: Span = { start: tagged.getStart(source), end: tagged.end };
-  const { parts, expressions } = readTemplate(tagged.template);
+  const { parts, expressions } = readLiteral(tagged.template);
   if (!parts.join('')) {
     throw new Error('A msg has no text to translate: write the words of the message in its template literal, e.g. msg`Hello, ${name}!`; a template literal of an interpolation only is the value itself', { cause: span });
   }
 
-  const names = new PlaceholderNames();
-  const placeholders = new Array<I18nPlaceholder>();
-  const written = new Array<CodeExpression>();
-  let text = '';
-  for (let i = 0; i < parts.length; i++) {
-    text += escapeMessageText(parts[i]);
-    if (i < expressions.length) {
-      const expression = expressions[i];
-      const base = getSource(expression, source, typescript);
-      const { name, added } = names.nameOf(base);
-      if (added) {
-        placeholders.push({ name, kind: 'interpolation', expression: base });
-      }
+  const builder = new CodeMessageBuilder(source, typescript);
+  const text = builder.write(tagged.template);
+  return {
+    message: toMessage('code', text, options, builder.placeholders, span),
+    span,
+    expressions: expressions.map(expression => builder.describe(expression)),
+    startsStatement: startsStatement(tagged, source, typescript),
+    ...(runsAtLoad && { runsAtLoad })
+  };
+}
 
-      written.push({ name, source: expression.getText(source), ...(isSequence(expression, typescript) && { isSequence: true }) });
-      text += `{${name}}`;
-    }
+/**
+ * Reads the plural a `msgPlural` marks: one message holding every form, as the one of a `@plural` block, so that a block and a
+ * call with the same forms have the same id.
+ *
+ * @param callee - The expression naming `msgPlural`.
+ * @param runsAtLoad - Whether it runs once, when the module is loaded.
+ * @param source - The module.
+ * @param typescript - TypeScript.
+ * @returns The message with its site.
+ * @throws If `msgPlural` is not called with a count and its forms, or these are not what `readPluralForms` reads.
+ */
+function readPluralSite(callee: Expression, runsAtLoad: boolean, source: SourceFile, typescript: ExtensionTypescript): CodeMessageSite {
+  const { parent } = callee;
+  const call = typescript.isCallExpression(parent) && parent.expression === callee ? parent : undefined;
+  const span: Span = { start: callee.getStart(source), end: (call ?? callee).end };
+  const args = call?.arguments ?? [];
+  if (args.length < 2 || args.length > 3 || args.some(argument => typescript.isSpreadElement(argument))) {
+    throw new Error(`msgPlural is called with the number, the text of each form and the options, and is never used as a value: write ${PLURAL_EXAMPLE}`, { cause: span });
   }
 
-  const { id, meaning, description } = options ?? {};
-  const message: I18nMessage = {
+  const [count, argument, optionsArgument] = args;
+  const forms = readPluralForms(argument, source, typescript);
+  const options = optionsArgument && readMsgOptions(optionsArgument, span, 'msgPlural', source, typescript);
+  const builder = new CodeMessageBuilder(source, typescript);
+  // The names follow the text, which writes the forms in the order of the catalogs; the values are read as the code writes them
+  const selector = builder.nameOf(count);
+  const text = `{${selector}, plural, ${orderPluralForms(forms).map(({ label, text }) => `${label} {${builder.write(text)}}`).join(' ')}}`;
+  const expressions = new Map<string, CodeExpression>();
+  for (const expression of [count, ...forms.flatMap(({ text }) => readLiteral(text).expressions)]) {
+    const described = builder.describe(expression);
+    expressions.set(described.name, expressions.get(described.name) ?? described);
+  }
+
+  return {
+    message: toMessage('plural', text, options, builder.placeholders, span),
+    span,
+    callee: callee.getText(source),
+    expressions: [...expressions.values()],
+    startsStatement: startsStatement(parent, source, typescript),
+    ...(runsAtLoad && { runsAtLoad })
+  };
+}
+
+/**
+ * Puts together the parts of a message.
+ *
+ * @param kind - What the message is.
+ * @param text - Its text.
+ * @param options - What its options give, if any.
+ * @param placeholders - Its placeholders.
+ * @param span - The span of its expression.
+ * @returns The message.
+ */
+function toMessage(kind: 'code' | 'plural', text: string, { id, meaning, description }: MsgOptionsRead = {}, placeholders: readonly I18nPlaceholder[], span: Span): I18nMessage {
+  return {
     id: getMessageId(text, meaning, id),
-    kind: 'code',
+    kind,
     text,
     ...(meaning !== undefined && { meaning }),
     ...(description !== undefined && { description }),
@@ -224,108 +286,26 @@ function toSite(tagged: TaggedTemplateExpression, runsAtLoad: boolean, options: 
     placeholders,
     span
   };
-  let first: Node = tagged;
-  while (!typescript.isExpressionStatement(first) && first.parent.getStart(source) === span.start) {
+}
+
+/**
+ * Tells whether an expression is the first thing a statement of a list writes: the one of an `if`, of an `else` or of a loop
+ * goes on from nothing, and a `;` before it would take its place.
+ *
+ * @param expression - The expression of a message.
+ * @param source - The module.
+ * @param typescript - TypeScript.
+ * @returns `true` for an expression statement starting with it, which may follow another one.
+ */
+function startsStatement(expression: Node, source: SourceFile, typescript: ExtensionTypescript): boolean {
+  const start = expression.getStart(source);
+  let first = expression;
+  while (!typescript.isExpressionStatement(first) && first.parent.getStart(source) === start) {
     first = first.parent;
   }
 
-  return { message, span, expressions: written, startsStatement: typescript.isExpressionStatement(first), ...(runsAtLoad && { runsAtLoad }) };
-}
-
-/**
- * Tells whether an expression is a list of them parted by commas, `a, b`, whose value is the last one.
- *
- * @param expression - The expression.
- * @param typescript - TypeScript.
- * @returns `true` when it is.
- */
-function isSequence(expression: Expression, typescript: ExtensionTypescript): boolean {
-  return typescript.isBinaryExpression(expression) && expression.operatorToken.kind === typescript.SyntaxKind.CommaToken;
-}
-
-/**
- * Reads the texts and the interpolations of a template literal.
- *
- * A text with an escape the language does not read (`\\u` with no digits, which only a tag may hold) is its raw text, as
- * `msg` writes it when it runs.
- *
- * @param template - The template literal.
- * @returns The texts, as the code writes them, with an interpolation between two of them.
- */
-function readTemplate(template: TemplateLiteral): { parts: string[]; expressions: Expression[] } {
-  if ('text' in template) {
-    return { parts: [template.text], expressions: [] };
-  }
-
-  const parts = [template.head.text];
-  const expressions = new Array<Expression>();
-  for (let i = 0; i < template.templateSpans.length; i++) {
-    const { expression, literal } = template.templateSpans[i];
-    expressions.push(expression);
-    parts.push(literal.text);
-  }
-
-  return { parts, expressions };
-}
-
-/**
- * Gives the source an interpolation is named after: a chain of members, `a.b.c`, or the call with no arguments of one,
- * `a.b()`, written without the parentheses and the types in it (`as`, `satisfies`, `<T>` and `!`), which say nothing of the
- * value a translator reads the name of; any other expression as it is written, but for what wraps it.
- *
- * @param expression - The expression of an interpolation.
- * @param source - The module.
- * @param typescript - TypeScript.
- * @returns The source.
- */
-function getSource(expression: Expression, source: SourceFile, typescript: ExtensionTypescript): string {
-  return getChain(expression, typescript) ?? unwrap(expression, typescript).getText(source);
-}
-
-/**
- * Writes an expression that is a chain of members, or the call with no arguments of one, as `a.b.c` or `a.b()`.
- *
- * @param expression - The expression.
- * @param typescript - TypeScript.
- * @returns The chain, `undefined` for any other expression.
- */
-function getChain(expression: Expression, typescript: ExtensionTypescript): string | undefined {
-  const node = unwrap(expression, typescript);
-  if (typescript.isIdentifier(node)) {
-    return node.text;
-  }
-
-  if (node.kind === typescript.SyntaxKind.ThisKeyword) {
-    return 'this';
-  }
-
-  if (typescript.isPropertyAccessExpression(node) && !node.questionDotToken && typescript.isIdentifier(node.name)) {
-    const object = getChain(node.expression, typescript);
-    return object && `${object}.${node.name.text}`;
-  }
-
-  if (typescript.isCallExpression(node) && !node.arguments.length && !node.typeArguments && !node.questionDotToken) {
-    const callee = getChain(node.expression, typescript);
-    return callee && `${callee}()`;
-  }
-
-  return undefined;
-}
-
-/**
- * Takes the expression out of the parentheses and the types around it: `as`, `satisfies`, `<T>` and `!`.
- *
- * @param expression - The expression of an interpolation.
- * @param typescript - TypeScript.
- * @returns The expression they are around.
- */
-function unwrap(expression: Expression, typescript: ExtensionTypescript): Expression {
-  let current = expression;
-  while (typescript.isParenthesizedExpression(current) || typescript.isAsExpression(current) || typescript.isSatisfiesExpression(current) || typescript.isTypeAssertionExpression(current) || typescript.isNonNullExpression(current)) {
-    current = current.expression;
-  }
-
-  return current;
+  const { parent } = first;
+  return typescript.isExpressionStatement(first) && (typescript.isSourceFile(parent) || typescript.isBlock(parent) || typescript.isModuleBlock(parent) || typescript.isCaseOrDefaultClause(parent));
 }
 
 /**

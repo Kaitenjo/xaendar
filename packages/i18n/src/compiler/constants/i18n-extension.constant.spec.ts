@@ -129,7 +129,7 @@ describe('the module transform of i18nExtension', () => {
     const [{ transformModule }] = registry.moduleTransforms;
     const result = transformModule({ code: 'import { msg } from \'@xaendar/i18n\';\nexport const a = msg({ id: \'a\' })`Hello, ${name}!`;', fileName: 'a.ts' }, { options: { locale: 'it', catalog: { a: 'Ciao, {name}!' } }, typescript, report: vi.fn() });
 
-    expect(result?.code).toBe('import { msg } from \'@xaendar/i18n\';\nexport const a = `Ciao, ${name}!`;');
+    expect(result?.code).toBe('import { msg } from \'@xaendar/i18n\';\nexport const a = `Ciao, ${(name) ?? \'\'}!`;');
     expect(result?.map).toMatchObject({ version: 3, sources: ['a.ts'] });
   });
 });

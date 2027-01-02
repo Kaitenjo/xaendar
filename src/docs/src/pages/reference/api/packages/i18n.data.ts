@@ -1,5 +1,5 @@
 import type { ApiPackage } from '../api.data';
-import { LANGUAGE_SWITCH, MESSAGES, ORDER_SUMMARY, PLURAL, START_I18N } from './i18n.snippets';
+import { CODE_PLURAL, LANGUAGE_SWITCH, MESSAGES, ORDER_SUMMARY, PLURAL, START_I18N } from './i18n.snippets';
 
 /**
  * The symbols of `@xaendar/i18n`.
@@ -126,6 +126,18 @@ function msg(options: MsgOptions): (strings: TemplateStringsArray, ...values: un
       guides: ['tools/internationalization']
     },
     {
+      name: 'msgPlural',
+      kind: 'function',
+      signature: 'function msgPlural(count: number | null | undefined, forms: PluralForms, options?: MsgOptions): string',
+      members: [
+        { name: 'count', group: 'parameters', signature: 'count: number | null | undefined' },
+        { name: 'forms', group: 'parameters', signature: 'forms: PluralForms' },
+        { name: 'options', group: 'parameters', signature: 'options?: MsgOptions' }
+      ],
+      usage: [{ key: 'plural', snippets: [CODE_PLURAL] }],
+      guides: ['tools/internationalization']
+    },
+    {
       name: 'MsgOptions',
       kind: 'type',
       signature: `type MsgOptions = {
@@ -138,6 +150,15 @@ function msg(options: MsgOptions): (strings: TemplateStringsArray, ...values: un
         { name: 'meaning', group: 'options', signature: 'meaning?: string' },
         { name: 'description', group: 'options', signature: 'description?: string' }
       ],
+      guides: ['tools/internationalization']
+    },
+    {
+      name: 'PluralForms',
+      kind: 'type',
+      signature: `type PluralForms =
+  & { readonly [Exact in number]: string }
+  & { readonly [Category in Exclude<Intl.LDMLPluralRule, 'other'>]?: string }
+  & { readonly other: string };`,
       guides: ['tools/internationalization']
     },
     {

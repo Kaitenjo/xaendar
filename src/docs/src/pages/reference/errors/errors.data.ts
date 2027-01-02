@@ -1955,6 +1955,11 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Build',
+    message: '[Transform] msgPlural marks a plural of the code, and the ones a template writes are neither extracted nor translated. Write a @plural block, or write it in a getter or a method of the component and read that in the template',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
     message: 'msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: \'greeting\' })`Hello, ${name}!`, never call it with a string nor use it as a value',
     page: 'tools/internationalization'
   },
@@ -1966,6 +1971,21 @@ export const ERRORS: readonly ErrorEntry[] = [
   {
     phase: 'Build',
     message: 'A msg is written inside the interpolation of another: its text is part of the message of the outer one. Write the inner message in a variable first: const unit = msg`km`; msg`${unit}`',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'msgPlural is called with the number, the text of each form and the options, and is never used as a value: write msgPlural(count, { one: `${count} file`, other: `${count} files` })',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'The form other of msgPlural is a text written there, \'like this\' or `like ${this}`, not a variable, an expression or a msg (the forms are one message, which msgPlural marks), as in { 0: \'No files\', one: `${count} file`, other: `${count} files` }',
+    page: 'tools/internationalization'
+  },
+  {
+    phase: 'Build',
+    message: 'A msgPlural is written inside another message, and a language may need the whole sentence to change with the number. Write the sentence in each form: msgPlural(count, { one: `Delete ${count} file?`, other: `Delete ${count} files?` })',
     page: 'tools/internationalization'
   },
   {

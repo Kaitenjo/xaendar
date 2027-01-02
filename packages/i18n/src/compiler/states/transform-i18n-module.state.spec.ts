@@ -1,6 +1,11 @@
 import type { ExtensionModuleMap, ExtensionModuleResult, ExtensionWarning } from '@xaendar/compiler/extension';
 import * as typescript from 'typescript';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+await vi.hoisted(async () => (await import('@xaendar/signals')).loadSignals());
+
+import { _translate, _translateChoice, msgPlural, setLocale, startI18n } from '../../public-api';
+import { compileCatalog } from '../utils/compiled-catalog/compiled-catalog.utils';
 import { getMessageId } from '../utils/message-id/message-id.utils';
 import { transformI18nModule } from './transform-i18n-module.state';
 
@@ -124,7 +129,7 @@ describe('transformI18nModule', () => {
       const code = `${IMPORT}const result = msg({ id: 'greeting' })\`Hello, \${user.name}! You have \${count + 1} messages.\`;`;
       const output = translate(code, { greeting: 'Ciao, {user_name}! Hai {INTERPOLATION} messaggi.' });
 
-      expect(output).toBe(`${IMPORT}const result = \`Ciao, \${user.name}! Hai \${count + 1} messaggi.\`;`);
+      expect(output).toBe(`${IMPORT}const result = \`Ciao, \${(user.name) ?? ''}! Hai \${(count + 1) ?? ''} messaggi.\`;`);
       expect(run(output, { user: { name: 'Ann' }, count: 2 })).toBe('Ciao, Ann! Hai 3 messaggi.');
     });
 
@@ -142,7 +147,7 @@ describe('transformI18nModule', () => {
       const code = `${IMPORT}const result = msg(greeting)\`\${first()} and \${second()} and \${third()}\`;`.replace('greeting', '{ id: \'greeting\' }');
       const output = translate(code, { greeting: '{third}, {first}, {second}' });
 
-      expect(output).toBe(`${IMPORT}const result = ((_0, _1, _2) => \`\${_2}, \${_0}, \${_1}\`)(first(), second(), third());`);
+      expect(output).toBe(`${IMPORT}const result = ((_0, _1, _2) => \`\${_2 ?? ''}, \${_0 ?? ''}, \${_1 ?? ''}\`)(first(), second(), third());`);
       const calls = new Array<string>();
       const value = (name: string) => () => { calls.push(name); return name.toUpperCase(); };
 
@@ -156,7 +161,7 @@ describe('transformI18nModule', () => {
       const calls = new Array<string>();
       const value = (name: string) => () => { calls.push(name); return name; };
 
-      expect(twice).toBe(`${IMPORT}const result = ((_0, _1) => \`\${_1} \${_1} \${_0}\`)(first(), second());`);
+      expect(twice).toBe(`${IMPORT}const result = ((_0, _1) => \`\${_1 ?? ''} \${_1 ?? ''} \${_0 ?? ''}\`)(first(), second());`);
       expect(run(twice, { first: value('first'), second: value('second') })).toBe('second second first');
       expect(calls).toEqual(['first', 'second']);
     });
@@ -167,24 +172,31 @@ describe('transformI18nModule', () => {
       const moved = translate(code, { a: 'poi {next}' });
 
       // Both written in the order of the code: no function is needed
-      expect(same).toContain('const result = `${next()}, poi ${next()}`;');
+      expect(same).toContain('const result = `${(next()) ?? \'\'}, poi ${(next()) ?? \'\'}`;');
       expect(run(same)).toBe('1, poi 2');
       // The translation writes it once: the second is evaluated all the same, as the code does
-      expect(moved).toContain('const result = ((_0, _1) => `poi ${_0}`)(next(), next());');
+      expect(moved).toContain('const result = ((_0, _1) => `poi ${_0 ?? \'\'}`)(next(), next());');
       expect(run(moved)).toBe('poi 1');
+    });
+
+    it('writes null and undefined as an empty text, as msg does, in the order of the code and in another one', () => {
+      const code = `${IMPORT}const result = msg({ id: 'a' })\`\${a || b} x \${c}\`;`;
+
+      expect(run(translate(code, { a: '[{INTERPOLATION}] x [{c}]' }), { a: null, b: undefined, c: 0 })).toBe('[] x [0]');
+      expect(run(translate(code, { a: '[{c}] x [{INTERPOLATION}]' }), { a: null, b: null, c: null })).toBe('[] x []');
     });
 
     it('keeps the order of the code for a translation that writes a repeated expression as often', () => {
       const code = `${IMPORT}const result = msg({ id: 'a' })\`\${a} \${b} \${a}\`;`;
 
-      expect(translate(code, { a: '{a} / {b} / {a}' })).toBe(`${IMPORT}const result = \`\${a} / \${b} / \${a}\`;`);
-      expect(translate(code, { a: '{b} / {a} / {a}' })).toBe(`${IMPORT}const result = ((_0, _1, _2) => \`\${_1} / \${_0} / \${_0}\`)(a, b, a);`);
+      expect(translate(code, { a: '{a} / {b} / {a}' })).toBe(`${IMPORT}const result = \`\${(a) ?? ''} / \${(b) ?? ''} / \${(a) ?? ''}\`;`);
+      expect(translate(code, { a: '{b} / {a} / {a}' })).toBe(`${IMPORT}const result = ((_0, _1, _2) => \`\${_1 ?? ''} / \${_0 ?? ''} / \${_0 ?? ''}\`)(a, b, a);`);
     });
 
     it('writes the expressions of the code as they are, a cast and a comment included', () => {
       const code = `${IMPORT}const result = msg({ id: 'a' })\`\${(user as User).name} \${/* total */ count!}\`;`;
 
-      expect(translate(code, { a: '{count} / {user_name}' }).split('\n')[1]).toBe('const result = ((_0, _1) => `${_1} / ${_0}`)((user as User).name, count!);');
+      expect(translate(code, { a: '{count} / {user_name}' }).split('\n')[1]).toBe('const result = ((_0, _1) => `${_1 ?? \'\'} / ${_0 ?? \'\'}`)((user as User).name, count!);');
     });
 
     it('writes the characters a template literal cannot hold as they are', () => {
@@ -209,20 +221,20 @@ describe('transformI18nModule', () => {
       const code = `${IMPORT}let result = 1\nmsg({ id: 'a' })\`Hi \${x}\`.trim()\nmsg({ id: 'b' })\`\${y} Hello \${x}\`.trim()\nresult = x + y`;
       const output = translate(code, { a: 'Ciao {x}', b: '{x} Ciao {y}' });
 
-      expect(output).toBe(`${IMPORT}let result = 1\n;\`Ciao \${x}\`.trim()\n;((_0, _1) => \`\${_1} Ciao \${_0}\`)(y, x).trim()\nresult = x + y`);
+      expect(output).toBe(`${IMPORT}let result = 1\n;\`Ciao \${(x) ?? ''}\`.trim()\n;((_0, _1) => \`\${_1 ?? ''} Ciao \${_0 ?? ''}\`)(y, x).trim()\nresult = x + y`);
       expect(run(output, { x: 'X', y: 'Y' })).toBe('XY');
     });
 
     it('is the one of the module, whatever the name msg is imported under', () => {
-      expect(translate('import { msg as t } from \'@xaendar/i18n\';\nconst result = t({ id: \'a\' })`Hello ${n}`;', { a: 'Ciao {n}' })).toBe('import { msg as t } from \'@xaendar/i18n\';\nconst result = `Ciao ${n}`;');
-      expect(translate('import * as i18n from \'@xaendar/i18n\';\nconst result = i18n.msg({ id: \'a\' })`Hello ${n}` + i18n.msg({ id: \'b\' })`Bye`;', { a: 'Ciao {n}', b: 'Addio' })).toBe('import * as i18n from \'@xaendar/i18n\';\nconst result = `Ciao ${n}` + `Addio`;');
+      expect(translate('import { msg as t } from \'@xaendar/i18n\';\nconst result = t({ id: \'a\' })`Hello ${n}`;', { a: 'Ciao {n}' })).toBe('import { msg as t } from \'@xaendar/i18n\';\nconst result = `Ciao ${(n) ?? \'\'}`;');
+      expect(translate('import * as i18n from \'@xaendar/i18n\';\nconst result = i18n.msg({ id: \'a\' })`Hello ${n}` + i18n.msg({ id: \'b\' })`Bye`;', { a: 'Ciao {n}', b: 'Addio' })).toBe('import * as i18n from \'@xaendar/i18n\';\nconst result = `Ciao ${(n) ?? \'\'}` + `Addio`;');
     });
 
     it('is the one of a module of any kind, as a transpiler writes it', () => {
       const code = 'import { msg } from "@xaendar/i18n";\nexport const hello = (name) => msg({ id: "hello" })`Hello, ${name}!`;\n';
 
       for (const fileName of ['a.ts', 'a.mts', 'a.cts', 'a.tsx', 'a.js', 'a.mjs', 'a.cjs', 'a.jsx']) {
-        expect(transform(code, { locale: 'it', catalog: { hello: 'Ciao, {name}!' } }, fileName).result!.code).toBe('import { msg } from "@xaendar/i18n";\nexport const hello = (name) => `Ciao, ${name}!`;\n');
+        expect(transform(code, { locale: 'it', catalog: { hello: 'Ciao, {name}!' } }, fileName).result!.code).toBe('import { msg } from "@xaendar/i18n";\nexport const hello = (name) => `Ciao, ${(name) ?? \'\'}!`;\n');
       }
     });
 
@@ -348,5 +360,70 @@ describe('the transform of the messages of code for a build holding every locale
   it('leaves a module without messages alone', () => {
     expect(transform(`${IMPORT}const a = 1;`, RUNTIME).result).toBeUndefined();
     expect(transform('const a = 1;', RUNTIME).result).toBeUndefined();
+  });
+});
+
+describe('the plurals of the code', () => {
+  const HEADER = 'import { msgPlural } from \'@xaendar/i18n\';\n';
+  const SOURCE = '{count, plural, =0 {No files} one {{INTERPOLATION}: {count} file} other {{INTERPOLATION}: {count} files}}';
+  const CATALOG = { files: '{count, plural, =0 {нет} one {{INTERPOLATION}: {count} файл} few {{INTERPOLATION}: {count} файла} many {{INTERPOLATION}: {count} файлов} other {{count} файла у {INTERPOLATION}}}' };
+  const CODE = `${HEADER}const read = async count => msgPlural(count, { 0: 'No files', one: \`\${await name()}: \${count} file\`, other: \`\${await name()}: \${count} files\` }, { id: 'files' });`;
+
+  /**
+   * Runs the module for each number, and counts the reads of the name.
+   */
+  async function read(code: string): Promise<{ texts: string[]; reads: number }> {
+    const body = code.replace(/^import .*$/gm, '');
+    let reads = 0;
+    const name = () => Promise.resolve(++reads && 'Ann');
+    const run = new Function('msgPlural', '_translate', '_translateChoice', 'name', `${body}\nreturn read;`)(msgPlural, _translate, _translateChoice, name) as (count: number | null) => Promise<string>;
+    const texts = new Array<string>();
+    for (const count of [0, 1, 3, 5, 1.5, null]) {
+      texts.push(await run(count));
+    }
+
+    return { texts, reads };
+  }
+
+  beforeAll(() => startI18n({ sourceLocale: 'en', locales: { ru: () => Promise.resolve({ default: compileCatalog(CATALOG) }) } }, { locale: 'en' }));
+
+  it('writes the forms of the language in the call, each value read once', async () => {
+    const { result } = transform(CODE, { locale: 'ru', catalog: CATALOG });
+
+    expect(result!.code).toContain('((_0, _1) => msgPlural(_0, { 0: `нет`, one: `${_1 ?? \'\'}: ${_0 ?? \'\'} файл`, few: `${_1 ?? \'\'}: ${_0 ?? \'\'} файла`, many: `${_1 ?? \'\'}: ${_0 ?? \'\'} файлов`, other: `${_0 ?? \'\'} файла у ${_1 ?? \'\'}` }))(count, await name())');
+    await setLocale('ru');
+    expect(await read(result!.code)).toEqual({ texts: ['нет', 'Ann: 1 файл', 'Ann: 3 файла', 'Ann: 5 файлов', '1.5 файла у Ann', ''], reads: 6 });
+  });
+
+  it('gives with a build holding every locale what the code and a build in each one give', async () => {
+    const { result, warnings } = transform(CODE, { mode: 'runtime', sourceLocale: 'en', catalogs: { ru: CATALOG } });
+
+    expect(warnings).toEqual([]);
+    expect(result!.code.endsWith('\nimport { _translateChoice } from "@xaendar/i18n";\n')).toBe(true);
+    await setLocale('en');
+    const english = await read(result!.code);
+    expect(english).toEqual({ texts: ['No files', 'Ann: 1 file', 'Ann: 3 files', 'Ann: 5 files', 'Ann: 1.5 files', ''], reads: 6 });
+    expect((await read(CODE)).texts).toEqual(english.texts);
+    await setLocale('ru');
+    expect((await read(result!.code)).texts).toEqual((await read(transform(CODE, { locale: 'ru', catalog: CATALOG }).result!.code)).texts);
+  });
+
+  it('keeps the call of a plural with no translation, and refuses one that is not valid', () => {
+    const { result, warnings } = transform(CODE, { locale: 'ru', catalog: {} });
+
+    expect(result).toBeUndefined();
+    expect(warnings).toEqual([expect.objectContaining({ message: expect.stringContaining(`Add "files": "${SOURCE}" to it`) as string })]);
+    expect(() => transform(CODE, { locale: 'ru', catalog: { files: '{count, plural, one {x}}' } })).toThrow('is not valid');
+  });
+
+  it('imports both lookups with names the module has not, starts a statement apart, and warns of one evaluated once', () => {
+    const code = 'import { msg, msgPlural } from \'@xaendar/i18n\';\nconst _translateChoice = 1\nmsgPlural(n, { other: \'x\' }, { id: \'a\' })\nconst f = () => msg({ id: \'b\' })`y`;\nconst g = () => msgPlural(n, { other: \'z\' }, { id: \'c\' });';
+    const { result, warnings } = transform(code, { mode: 'runtime', sourceLocale: 'en' });
+
+    expect(result!.code).toContain('= 1\n;((_0) => __translateChoice("a", ');
+    expect(result!.code).toContain('() => __translate("b", "y")');
+    expect(result!.code).toContain('() => ((_0) => __translateChoice("c", ');
+    expect(result!.code).toContain('import { _translateChoice as __translateChoice, _translate as __translate } from "@xaendar/i18n";');
+    expect(warnings.map(({ message }) => message)).toEqual([expect.stringMatching(/^This msgPlural is evaluated once.*const title = \(\) => msgPlural\(count, \{ … \}\)$/)]);
   });
 });

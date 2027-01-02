@@ -22,7 +22,7 @@
     }
   },
   "extractCodeMessages": {
-    "summary": "Elenca i messaggi di un modulo: i <code>msg</code> di <code>@xaendar/i18n</code> che usa.",
+    "summary": "Elenca i messaggi di un modulo: i <code>msg</code> e i <code>msgPlural</code> di <code>@xaendar/i18n</code> che usa.",
     "description": "<p>Legge il codice senza eseguirlo: <code>msg</code> importato per nome, alias o namespace, non oscurato da una dichiarazione. Il testo è preso come scritto, spazi compresi, nel formato dei cataloghi, così template e codice condividono un catalogo. Un <code>msg</code> usato male (non un tag, un’opzione che non è una stringa letterale, senza testo, dentro un altro) lancia un <code>Error</code> la cui <code>cause</code> è il suo span. <code>typescript</code> è il namespace di TypeScript che l’host fornisce, mai importato da un’estensione.</p>",
     "members": {
       "code": "<p>Il sorgente del modulo.</p>",
@@ -120,7 +120,7 @@
   },
   "I18nMessage": {
     "summary": "Un messaggio di un template o del codice, come lo contengono i cataloghi.",
-    "description": "<p>Il <code>kind</code> è <code>text</code> per il contenuto di un elemento, <code>attribute</code> per un <code>i18n.&lt;attributo&gt;</code> (nominato da <code>attribute</code>), <code>plural</code> o <code>select</code> per un blocco e <code>code</code> per un <code>msg</code>. <code>text</code> è nel formato dei cataloghi; <code>explicitId</code> dice se l’id è stato scritto (<code>@@id</code>, o l’opzione <code>id</code> di <code>msg</code>) o è un hash; <code>span</code> è il marcatore nel sorgente.</p>"
+    "description": "<p>Il <code>kind</code> è <code>text</code> per il contenuto di un elemento, <code>attribute</code> per un <code>i18n.&lt;attributo&gt;</code> (nominato da <code>attribute</code>), <code>plural</code> o <code>select</code> per un blocco, <code>plural</code> anche per un <code>msgPlural</code>, e <code>code</code> per un <code>msg</code>. <code>text</code> è nel formato dei cataloghi; <code>explicitId</code> dice se l’id è stato scritto (<code>@@id</code>, o l’opzione <code>id</code> di <code>msg</code>) o è un hash; <code>span</code> è il marcatore nel sorgente.</p>"
   },
   "I18nPlaceholder": {
     "summary": "Ciò che una traduzione deve conservare di un messaggio: un’interpolazione o un elemento.",

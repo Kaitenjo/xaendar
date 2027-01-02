@@ -1,5 +1,6 @@
 /**
- * The options of a message of code, the object `msg` is called with: ``msg({ id: 'greeting', meaning: 'title' })`Hello` ``.
+ * The options of a message of code, the object `msg` is called with, ``msg({ id: 'greeting', meaning: 'title' })`Hello` ``, and the
+ * third argument of `msgPlural`.
  * The build reads them from the code, so each is a text written there, `'like this'`, never a variable or an expression.
  */
 export type MsgOptions = {

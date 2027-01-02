@@ -54,19 +54,29 @@ pluralCategory(2, { locale: 'en', type: 'ordinal' }); // 'two': 2nd`
 export const MESSAGES: SourceFile = {
   name: 'messages.ts',
   lang: 'ts',
-  code: `import { msg, pluralCategory } from '@xaendar/i18n';
+  code: `import { msg } from '@xaendar/i18n';
 
 const title = msg\`Welcome back, \${user.name}!\`;
 
 // The id, the meaning and the description are texts written in the code
-const close = msg({ id: 'dialog.close', meaning: 'verb', description: 'Button closing the dialog' })\`Close\`;
+const close = msg({ id: 'dialog.close', meaning: 'verb', description: 'Button closing the dialog' })\`Close\`;`
+};
 
-// Each form of a plural is a message with its own id: English needs two, Russian and Polish few and many too
-const category = pluralCategory(count);
-const items = category === 'one' ? msg({ id: 'items.one' })\`\${count} item\`
-  : category === 'few' ? msg({ id: 'items.few' })\`\${count} items\`
-    : category === 'many' ? msg({ id: 'items.many' })\`\${count} items\`
-      : msg({ id: 'items.other' })\`\${count} items\`;`
+/**
+ * The snippet `messages.ts` with a plural, shown by the API reference of i18n.
+ */
+export const CODE_PLURAL: SourceFile = {
+  name: 'messages.ts',
+  lang: 'ts',
+  code: `import { msgPlural } from '@xaendar/i18n';
+
+export function deleted(count: number): string {
+  return msgPlural(count, {
+    0: 'No files deleted',
+    one: \`\${count} file deleted\`,
+    other: \`\${count} files deleted\`
+  }, { description: 'In a notification' });
+}`
 };
 
 /**

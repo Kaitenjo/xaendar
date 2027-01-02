@@ -279,7 +279,89 @@ describe('extractCodeMessages', () => {
   });
 });
 
+describe('the plurals of extractCodeMessages', () => {
+  const PLURAL = 'import { msg, msgPlural } from \'@xaendar/i18n\';\n';
+
+  it('gives one message with every form, in the order of the catalogs, its texts as they are written', () => {
+    const code = `${PLURAL}msgPlural(files().length, { other: \`\${files().length} {files} of \${user.name} \`, 'one': 'One file', 1.0: "Just <one>", 0: \`No files\` }, { id: 'f', meaning: 'm', description: 'd' });`;
+
+    expect(extract(code)).toEqual([{
+      id: 'f',
+      kind: 'plural',
+      text: '{files_length, plural, =1 {Just \\<one>} =0 {No files} one {One file} other {{files_length} \\{files\\} of {user_name} }}',
+      meaning: 'm',
+      description: 'd',
+      explicitId: true,
+      placeholders: [
+        { name: 'files_length', kind: 'interpolation', expression: 'files().length' },
+        { name: 'user_name', kind: 'interpolation', expression: 'user.name' }
+      ],
+      span: { start: PLURAL.length, end: code.length - 1 }
+    }]);
+  });
+
+  it('is the message of a @plural with the same forms', () => {
+    const [block] = extractMessages(parseTemplate('@plural (count()) { @other { { count() } files of { user.name } } @case (0) { No files } @one { One file } }', createRegistry([i18nExtension])));
+    const [call] = extract(`${PLURAL}msgPlural(count(), { one: 'One file', 0: 'No files', other: \`\${count()} files of \${user.name}\` });`);
+
+    expect(call.text).toBe(block.text);
+    expect(call.id).toBe(block.id);
+    expect(call.placeholders).toEqual(block.placeholders);
+  });
+
+  it('follows the names of the imports', () => {
+    expect(texts('p(a, { other: \'x\' });', 'import { msgPlural as p } from \'@xaendar/i18n\';\n')).toEqual(['{a, plural, other {x}}']);
+    expect(texts('i18n.msgPlural(a, { other: \'x\' }); i18n.pluralCategory(1);', 'import * as i18n from \'@xaendar/i18n\';\n')).toEqual(['{a, plural, other {x}}']);
+    expect(texts('const f = msgPlural => msgPlural(a);', PLURAL)).toEqual([]);
+  });
+
+  it('gives the number, then the values of the forms in the order the code writes them, one for each placeholder', () => {
+    const [site] = findCodeMessages(`${PLURAL}const f = () => msgPlural((n as number), { other: \`\${n} \${b()} \${a}\`, one: \`\${a} \${n}\` });`, 'a.ts', typescript);
+
+    expect(site.message.text).toBe('{n, plural, one {{a} {n}} other {{n} {b} {a}}}');
+    expect(site.expressions).toEqual([{ name: 'n', source: '(n as number)' }, { name: 'b', source: 'b()' }, { name: 'a', source: 'a' }]);
+    expect(site.callee).toBe('msgPlural');
+    expect(site.runsAtLoad).toBeUndefined();
+    expect(findCodeMessages(`${PLURAL}msgPlural(n, { other: 'x' }).trim();`, 'a.ts', typescript)[0]).toMatchObject({ startsStatement: true, runsAtLoad: true });
+  });
+
+  it.each([
+    ['msgPlural', 'msgPlural is called with the number, the text of each form', 'msgPlural'],
+    ['msgPlural(n)', 'msgPlural is called with', 'msgPlural(n)'],
+    ['msgPlural(n, {}, {}, 1)', 'msgPlural is called with', 'msgPlural(n, {}, {}, 1)'],
+    ['msgPlural(...args, {})', 'msgPlural is called with', 'msgPlural(...args, {})'],
+    ['msgPlural(n, forms)', 'The forms of msgPlural are an object literal', 'forms'],
+    ['msgPlural(n, { ...forms })', 'The forms of msgPlural are written as name: text', '...forms'],
+    ['msgPlural(n, { other })', 'The forms of msgPlural are written as name: text', 'other'],
+    ['msgPlural(n, { other() {} })', 'The forms of msgPlural are written as name: text', 'other() {}'],
+    ['msgPlural(n, { [-1]: \'x\' })', 'The forms of msgPlural are written as name: text', '[-1]: \'x\''],
+    ['msgPlural(n, { others: \'x\' })', '"others" is no form of a plural', 'others: \'x\''],
+    ['msgPlural(n, { \'1.0\': \'x\' })', '"1.0" is no form of a plural', '\'1.0\': \'x\''],
+    ['msgPlural(n, { other: text })', 'The form other of msgPlural is a text written there', 'other: text'],
+    ['msgPlural(n, { other: msg`x` })', 'not a variable, an expression or a msg', 'other: msg`x`'],
+    ['msgPlural(n, { 1: \'a\', 1.0: \'b\', other: \'x\' })', 'The form 1 of msgPlural is written more than once', '1.0: \'b\''],
+    ['msgPlural(n, { one: \'x\' })', 'msgPlural has no form other', '{ one: \'x\' }'],
+    ['msgPlural(n, { one: \'\', other: `${n}` })', 'A msgPlural has no text to translate', '{ one: \'\', other: `${n}` }'],
+    ['msgPlural(n, { other: \'x\' }, options)', 'msgPlural takes the options of the message as one object literal', 'msgPlural(n, { other: \'x\' }, options)'],
+    ['msgPlural(n, { other: \'x\' }, { key: \'a\' })', 'msgPlural reads no option "key"', 'key: \'a\''],
+    ['msgPlural(n, { other: \'x\' }, { id })', 'The options of msgPlural are written as name: \'text\'', 'id'],
+    ['msg`You have ${msgPlural(n, { other: \'x\' })}`', 'Write the sentence in each form', 'msgPlural(n, { other: \'x\' })'],
+    ['msgPlural(n, { other: `x ${msg`km`}` })', 'A msg is written inside the interpolation of another', 'msg`km`']
+  ])('refuses %s', (body, message, at) => {
+    const found = failure(`${PLURAL}${body};`);
+
+    expect(found.message).toContain(message);
+    expect(found.at).toBe(at);
+  });
+});
+
 describe('findCodeMessages', () => {
+  it('names a private member by its name, apart from the public one', () => {
+    const [{ expressions }] = findCodeMessages(`${IMPORT}class A { b() { return msg\`\${this.#name()}, \${this.name()} x\`; } }`, 'a.ts', typescript);
+
+    expect(expressions).toEqual([{ name: 'name', source: 'this.#name()' }, { name: 'name_1', source: 'this.name()' }]);
+  });
+
   it('gives each message the expressions of its interpolations as the code writes them, in order, with the names of their placeholders', () => {
     const [site] = findCodeMessages(`${IMPORT}msg\`\${ (a as A).b } and \${ c(1,\n 2) } and \${a.b}\`;`, 'a.ts', typescript);
 
@@ -288,9 +370,9 @@ describe('findCodeMessages', () => {
   });
 
   it('tells a message that starts a statement, which a replacement starting with ( or a backtick would go on from the one before', () => {
-    const code = `${IMPORT}msg\`a\`;\nmsg\`b\`.trim();\nconst c = msg\`c\`;\nfoo(msg\`d\`);\n(msg\`e\`);\nif (x) msg\`f\`;\nreturn msg\`g\`;`;
+    const code = `${IMPORT}msg\`a\`;\nmsg\`b\`.trim();\nconst c = msg\`c\`;\nfoo(msg\`d\`);\n(msg\`e\`);\nif (x) msg\`f\`; else msg\`g\`;\nfunction h() { msg\`h\`; return msg\`i\`; }\nswitch (x) { case 1: msg\`j\` }\nnamespace N { msg\`k\`; }`;
 
-    expect(findCodeMessages(code, 'a.ts', typescript).map(({ message, startsStatement }) => [message.text, startsStatement])).toEqual([['a', true], ['b', true], ['c', false], ['d', false], ['e', false], ['f', true], ['g', false]]);
+    expect(findCodeMessages(code, 'a.ts', typescript).map(({ message, startsStatement }) => [message.text, startsStatement])).toEqual([['a', true], ['b', true], ['c', false], ['d', false], ['e', false], ['f', false], ['g', false], ['h', true], ['i', false], ['j', true], ['k', true]]);
   });
 });
 
