@@ -514,8 +514,8 @@ export async function toolsAttacks({ seed, rounds }) {
         'the server': template => compileServer(template, options),
         // What the editor shows, on a template that is not finished too
         'the editor': async template => {
-          const { ast } = await analyzeTemplate(file, template, new Map(), registry);
-          const warnings = ast ? getTemplateLintWarnings(ast, registry) : [];
+          const { ast, analysis } = await analyzeTemplate(file, template, new Map(), registry);
+          const warnings = ast ? getTemplateLintWarnings(ast, analysis?.metadatas ?? [], registry) : [];
           await getTemplateContentTemplateCompletions(file, template, template.length, registry);
           return warnings.reduce((size, { message }) => size + message.length, 0);
         }
