@@ -65,6 +65,7 @@ afterEach(() => {
 describe('installFakeElementInternals()', () => {
   it('installs attachInternals and the methods of the forms, putting back what was there once disposed of', () => {
     const { reset, checkValidity } = HTMLFormElement.prototype;
+    const elements = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements');
     const { attachShadow } = Element.prototype;
     expect('attachInternals' in HTMLElement.prototype).toBe(false);
 
@@ -77,6 +78,7 @@ describe('installFakeElementInternals()', () => {
     expect('attachInternals' in HTMLElement.prototype).toBe(false);
     expect(HTMLFormElement.prototype.reset).toBe(reset);
     expect(HTMLFormElement.prototype.checkValidity).toBe(checkValidity);
+    expect(Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements')).toEqual(elements);
     expect(Element.prototype.attachShadow).toBe(attachShadow);
     // Disposed of twice, it changes nothing
     disposable[Symbol.dispose]();
@@ -521,6 +523,29 @@ describe('installFakeElementInternals()', () => {
     await flush();
 
     expect([detached.disabledStates, contained.disabledStates]).toEqual([[true, false], [true]]);
+  });
+
+  it('gives the elements of a form with the form-associated ones it owns, in the order of the document', () => {
+    install();
+    const form = document.body.appendChild(document.createElement('form'));
+    form.innerHTML = '<input name="first"><input name="last">';
+    const [first, last] = form.querySelectorAll('input');
+    expect(Array.from(form.elements)).toEqual([first, last]);
+
+    const { host } = field(form);
+    host.setAttribute('name', 'field');
+    last.before(host);
+    const { host: outside } = field();
+    const { elements } = form;
+    expect(Array.from(elements)).toEqual([first, host, last]);
+    expect([elements.length, elements[1], elements.item(1), elements.item(3)]).toEqual([3, host, host, null]);
+    expect([elements.namedItem('field'), elements.namedItem('last'), elements.namedItem('none')]).toEqual([host, last, null]);
+    const named = elements as unknown as Record<string, Element | undefined>;
+    expect([named['field'], named['first'], named['none']]).toEqual([host, first, undefined]);
+
+    outside.id = 'outside';
+    form.append(outside);
+    expect(form.elements.namedItem('outside')).toBe(outside);
   });
 
   it('checks the disabled states once however many elements attach, and no longer once disposed of', async () => {

@@ -44,9 +44,9 @@ let installation: Installation | null = null;
  *
  * It also gives the forms what happy-dom leaves out for form-associated elements: `form.reset()` calls the
  * `formResetCallback` of the ones the form owns once its `reset` event is not cancelled, `form.checkValidity()`,
- * `reportValidity()` and `requestSubmit()` check them too, after the native fields, and a `disabled` attribute or a
- * `<fieldset disabled>` calls their `formDisabledCallback`, in a microtask (`await whenStable()` before reading what it
- * changed). `FormData` and `form.elements` still leave them out: read `formValue`.
+ * `reportValidity()` and `requestSubmit()` check them too, after the native fields, `form.elements` has them in the order
+ * of the document, and a `disabled` attribute or a `<fieldset disabled>` calls their `formDisabledCallback`, in a
+ * microtask (`await whenStable()` before reading what it changed). `FormData` still leaves them out: read `formValue`.
  *
  * Install it before the components attach their internals (`FormAssociatedDirective` attaches them in its first update,
  * after the render), and dispose of it after the test (`using`, or `[Symbol.dispose]()` in an `afterEach`): disposing
@@ -114,6 +114,10 @@ class Installation {
    */
   private readonly _checkValidity = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'checkValidity')!;
   /**
+   * The `elements` of the forms, where happy-dom leaves the form-associated elements out.
+   */
+  private readonly _elements = Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, 'elements')!;
+  /**
    * The `attachShadow` of the elements, wrapped to follow each new shadow root.
    */
   private readonly _attachShadow = Object.getOwnPropertyDescriptor(Element.prototype, 'attachShadow')!;
@@ -147,6 +151,14 @@ class Installation {
     });
     define(HTMLFormElement.prototype, 'checkValidity', function (this: HTMLFormElement): boolean {
       return self.checkForm(this, checkValidity);
+    });
+    const elements = this._elements.get as () => HTMLFormControlsCollection;
+    Object.defineProperty(HTMLFormElement.prototype, 'elements', {
+      configurable: true,
+      enumerable: true,
+      get(this: HTMLFormElement) {
+        return self.elementsOf(this, elements.call(this));
+      }
     });
   }
 
@@ -235,6 +247,37 @@ class Installation {
   }
 
   /**
+   * Gives the elements of a form as the browser does: its native ones and the form-associated elements it owns, in the
+   * order of the document.
+   *
+   * @param form - The form.
+   * @param native - The elements happy-dom gives.
+   * @returns The collection, the one of happy-dom when the form owns no form-associated element.
+   */
+  public elementsOf(form: HTMLFormElement, native: HTMLFormControlsCollection): HTMLFormControlsCollection {
+    const owned = Array.from(this.hosts).filter(([host, internals]) => isFormAssociated(host) && owns(internals, form)).map(([host]) => host as Element);
+    if (!owned.length) {
+      return native;
+    }
+
+    const elements = Array.from(native).concat(owned).sort((first, second) => first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    const named = (name: string) => native.namedItem(name) ?? owned.find(element => element.id === name || element.getAttribute('name') === name) ?? null;
+    return new Proxy(native, {
+      get: (_, name) => {
+        switch (name) {
+          case 'item':
+            return (index: number) => elements[index] ?? null;
+          case 'namedItem':
+            return named;
+          default:
+            // The indexes, the length and the iterator are the ones of the array, any other name the one of a field
+            return typeof name === 'symbol' || name === 'length' || /^\d+$/.test(name) ? Reflect.get(elements, name) : named(name) ?? undefined;
+        }
+      }
+    });
+  }
+
+  /**
    * Calls the `formDisabledCallback` of the form-associated hosts whose disabled state changed, and follows the roots
    * holding them now.
    */
@@ -273,6 +316,7 @@ class Installation {
     delete (HTMLElement.prototype as Partial<HTMLElement>).attachInternals;
     Object.defineProperty(HTMLFormElement.prototype, 'reset', this._reset);
     Object.defineProperty(HTMLFormElement.prototype, 'checkValidity', this._checkValidity);
+    Object.defineProperty(HTMLFormElement.prototype, 'elements', this._elements);
     Object.defineProperty(Element.prototype, 'attachShadow', this._attachShadow);
   }
 
