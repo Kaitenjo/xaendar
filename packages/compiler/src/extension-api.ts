@@ -115,6 +115,7 @@ export type * from './lexer/types/token.type';
 export type * from './lexer/types/tokens/extension-token.type';
 export type * from './lexer/types/transition-function/transition-function-context.type';
 export type * from './lexer/types/transition-function/transition-function-return-type.type';
+export { findClosing, splitTopLevel } from './lexer/utils/balanced-text/balanced-text.utils';
 export * from './parser/models/parser-cursor/parser-cursor.model';
 export * from './parser/states/parse-block-children/parse-block-children.state';
 export * from './parser/states/parse-extension/parse-extension.state';

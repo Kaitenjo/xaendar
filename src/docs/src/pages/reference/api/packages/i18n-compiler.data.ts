@@ -291,6 +291,7 @@ export const I18N_COMPILER_API: ApiPackage = {
   readonly meaning?: string;
   readonly description?: string;
   readonly locations?: readonly string[];
+  readonly placeholders?: readonly I18nPlaceholder[];
 };`,
       guides: ['tools/internationalization']
     },

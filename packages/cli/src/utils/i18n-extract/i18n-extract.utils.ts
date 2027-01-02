@@ -110,7 +110,7 @@ export async function extractI18n(config: I18nConfig, project: Pick<XaendarConfi
         const units: XliffUnit[] = [...source].map(([id, entry]) => {
           const translation = entries.get(id);
           const valid = !!translation && !tools.checkTranslation(entry.text, translation).length;
-          return { id, source: entry.text, target: valid ? translation : undefined, meaning: entry.meaning, description: entry.description, locations: entry.locations };
+          return { id, source: entry.text, target: valid ? translation : undefined, meaning: entry.meaning, description: entry.description, locations: entry.locations, placeholders: entry.placeholders };
         });
         report(toXliffPath(path), tools.toXliff(units, { sourceLocale: config.sourceLocale, targetLocale: locale, original: sourceFile }), 'run xd extract-i18n --format xliff to update it');
       }

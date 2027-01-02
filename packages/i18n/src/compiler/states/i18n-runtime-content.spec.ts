@@ -238,7 +238,7 @@ describe('the content of a message, when the locale changes', () => {
   it('imports the names only a message reads, on both sides, and renders each element once', async () => {
     const template = '@import { format } from \'./format\';<p i18n="@@form">Your name <x-field label="{ format(count()) }"></x-field> and <button>{ format(1) }</button></p>';
     const symbols = { ...cache, getImport: () => Promise.resolve({ type: 'symbol', modulePath: '/format.ts', reactive: false }) } as unknown as ContextCache;
-    const compiled = { templateDir: '/', signals, cache: symbols, extensions, extensionOptions: { '@xaendar/i18n': { ...runtime, catalogs: { it: { form: '<2>{INTERPOLATION}</2> <1/>' } } } } };
+    const compiled = { templateDir: '/', signals, cache: symbols, extensions, extensionOptions: { '@xaendar/i18n': { ...runtime, catalogs: { it: { form: '<2>{format}</2> <1/>' } } } } };
 
     for (const code of [String(await compile(template, compiled)), await compileServer(template, compiled)]) {
       expect(code).toContain('import { format as __import_format } from \'/format.ts\';');

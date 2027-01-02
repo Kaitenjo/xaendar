@@ -1,10 +1,35 @@
-import { IDENTIFIER, trimAsciiWhitespace } from '@xaendar/compiler/extension';
+import { findClosing, IDENTIFIER, splitTopLevel, trimAsciiWhitespace } from '@xaendar/compiler/extension';
 
 /**
- * A chain of members, `a.b.c`, or the call with no arguments of one, `a.b()`, whitespace removed: the expressions a
- * placeholder is named after.
+ * The members read from a value, whitespace removed, each of which a call with no arguments may follow: `.b.#c()`.
  */
-const MEMBER_CHAIN = new RegExp(`^${IDENTIFIER}(?:\\.${IDENTIFIER})*(?:\\(\\))?$`, 'u');
+const MEMBERS = `(?:\\.#?${IDENTIFIER}(?:\\(\\))?)*`;
+
+/**
+ * A chain of members, `a.b().c`, whitespace removed: the expressions a placeholder is named after. `null` and the like are
+ * values of their own, whose name says nothing to who translates.
+ */
+const MEMBER_CHAIN = new RegExp(`^(?!(?:null|undefined|true|false)$)${IDENTIFIER}(?:\\(\\))?${MEMBERS}$`, 'u');
+
+/**
+ * What a call with arguments calls: the chain before its `(`.
+ */
+const CALLEE = new RegExp(`^${IDENTIFIER}(?:\\(\\))?${MEMBERS}(?=\\()`, 'u');
+
+/**
+ * What may follow the parentheses around a value: the members read from it, or nothing.
+ */
+const MEMBERS_ONLY = new RegExp(`^${MEMBERS}$`, 'u');
+
+/**
+ * The casts an expression ends with, ` as Date`: the space before one is compacted after a bracket or a `!`.
+ */
+const CASTS = /(?:(?: |(?<=[)\]!>]))(?:as|satisfies) [$\p{ID_Continue}.<>[\]|&]+)+$/u;
+
+/**
+ * A `!` of TypeScript, and the `?` of a `?.` before the name of a member.
+ */
+const ASSERTIONS = /!(?=[.?]|$)|\?(?=\.[#$_\p{ID_Start}])/gu;
 
 /**
  * The characters of a text that the catalog format writes with a `\` before them.
@@ -54,16 +79,77 @@ export function collapseMessageWhitespace(text: string): string {
 }
 
 /**
- * Gives the name a placeholder takes from the source of its expression: `a_b_c` for a chain of members `a.b.c`, `a_b`
- * for the call with no arguments of one, `a.b()`, whatever the whitespace in it, and `INTERPOLATION` for any other
- * expression.
+ * Gives the name a placeholder takes from the source of its expression, whatever the whitespace in it:
+ * - `a_b_c` for a chain of members, `a.b.c` or `a.b().c()`, without the `this.` the code writes before it, nor the `#` of a
+ *   private member;
+ * - for a call with arguments, `formatDate(order.date, …)`, the name of the first one, `order_date`, or the one of the
+ *   function when that has none;
+ * - the one of `a` for `a ?? b`; a `!`, the `?` of `a?.b`, a cast and parentheses are no part of a name;
+ * - `INTERPOLATION` for any other expression.
  *
  * @param source - The source of the expression.
  * @returns The name, before it is made unique among the placeholders of the message.
  */
 export function getPlaceholderBase(source: string): string {
-  const compact = compactWhitespace(source);
-  return MEMBER_CHAIN.test(compact) ? compact.replace(/\(\)$/, '').replaceAll('.', '_') : 'INTERPOLATION';
+  return nameExpression(compactWhitespace(source)) ?? 'INTERPOLATION';
+}
+
+/**
+ * Names an expression as {@link getPlaceholderBase} says.
+ *
+ * @param text - The source of the expression, compacted.
+ * @returns The name, `undefined` for an expression that has none.
+ */
+function nameExpression(text: string): string | undefined {
+  const source = dropFallback(text).replace(CASTS, '').replace(ASSERTIONS, '');
+  if (MEMBER_CHAIN.test(source)) {
+    return nameMembers(source.replace(/^this\./, ''));
+  }
+
+  if (source.startsWith('(')) {
+    // The source is an expression the compiler accepted: its groups are closed
+    const end = findClosing(source, 0)!;
+    const members = source.slice(end + 1);
+    const name = MEMBERS_ONLY.test(members) ? nameExpression(source.slice(1, end)) : undefined;
+    return name && name + nameMembers(members);
+  }
+
+  const callee = CALLEE.exec(source)?.[0];
+  if (!callee || findClosing(source, callee.length) !== source.length - 1) {
+    return undefined;
+  }
+
+  const [argument] = splitTopLevel(source.slice(callee.length + 1, -1));
+  return nameExpression(argument.text) ?? nameExpression(callee);
+}
+
+/**
+ * Writes a chain of members as a name.
+ *
+ * @param chain - The chain.
+ * @returns The name.
+ */
+function nameMembers(chain: string): string {
+  return chain.replace(/\(\)|#/g, '').replaceAll('.', '_');
+}
+
+/**
+ * Takes from an expression what it falls back to: `a` of `a ?? b`.
+ *
+ * @param text - The source of the expression, compacted.
+ * @returns What is before its first `??`, the whole text when it has none or when a conditional comes first
+ *   (`a ? b ?? c : d`).
+ */
+function dropFallback(text: string): string {
+  const parts = splitTopLevel(text, '?');
+  for (let i = 0; i < parts.length - 1; i++) {
+    const at = parts[i].start + parts[i].text.length;
+    if (text[at + 1] !== '.') {
+      return text[at + 1] === '?' ? text.slice(0, at) : text;
+    }
+  }
+
+  return text;
 }
 
 /**

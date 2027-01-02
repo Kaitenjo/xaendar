@@ -95,7 +95,7 @@
   },
   "toXliff": {
     "summary": "Scrive i messaggi come file XLIFF 2.0 per i traduttori di una lingua.",
-    "description": "<p>Un’unità per messaggio, con significato, descrizione e posizioni come note. Un messaggio di testo, interpolazioni ed elementi usa codici inline (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), così uno strumento di traduzione li sposta come ogni segnaposto; un plurale o un select è il testo di un’unità di tipo <code>xd:icu</code>, scritto con le regole di ICU (<code>l''uso</code>, <code>'{'</code>) e non con gli escape dei cataloghi, la cui validità la mantiene <code>checkTranslation</code>. Un’unità con target è <code>translated</code>, altrimenti <code>initial</code>.</p>",
+    "description": "<p>Un’unità per messaggio, con significato, descrizione e posizioni come note. I <code>placeholders</code> di un’unità, se ci sono, mostrano a chi traduce l’espressione e il tag dietro ogni codice, in una nota per un plurale o un select. Un messaggio di testo, interpolazioni ed elementi usa codici inline (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), così uno strumento di traduzione li sposta come ogni segnaposto; un plurale o un select è il testo di un’unità di tipo <code>xd:icu</code>, scritto con le regole di ICU (<code>l''uso</code>, <code>'{'</code>) e non con gli escape dei cataloghi, la cui validità la mantiene <code>checkTranslation</code>. Un’unità con target è <code>translated</code>, altrimenti <code>initial</code>.</p>",
     "members": {
       "units": "<p>I messaggi e le loro traduzioni.</p>",
       "options": "<p>Le lingue di partenza e di arrivo, e il file da cui provengono i messaggi.</p>"
@@ -184,7 +184,7 @@
   },
   "XliffUnit": {
     "summary": "Un messaggio di un file XLIFF: il sorgente, la traduzione e le note.",
-    "description": "<p><code>source</code> e <code>target</code> sono nel formato dei cataloghi; <code>locations</code> sono posizioni come <code>src/home.xd.component.html:3</code>.</p>"
+    "description": "<p><code>source</code> e <code>target</code> sono nel formato dei cataloghi; <code>locations</code> sono posizioni come <code>src/home.xd.component.html:3</code>. <code>placeholders</code>, quelli del messaggio come li dà <code>extractMessages</code>, permette al file di mostrare l’espressione o il tag dietro ognuno.</p>"
   },
   "XliffOptions": {
     "summary": "Le lingue e l’origine di un file XLIFF.",

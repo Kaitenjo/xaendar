@@ -1,3 +1,4 @@
+import type { I18nPlaceholder } from '../../types/i18n-placeholder.type';
 import type { MessageNode } from '../../types/message-node.type';
 import type { XliffDocument } from '../../types/xliff-document.type';
 import type { XliffOptions } from '../../types/xliff-options.type';
@@ -5,7 +6,7 @@ import type { XliffUnit } from '../../types/xliff-unit.type';
 import type { XmlElement } from '../../types/xml-element.type';
 import { fromIcuMessage, toIcuMessage } from '../icu-message/icu-message.utils';
 import { parseMessage } from '../message-parser/message-parser.utils';
-import { escapeMessageText } from '../message-text/message-text.utils';
+import { collapseMessageWhitespace, escapeMessageText } from '../message-text/message-text.utils';
 import { escapeXmlAttribute, escapeXmlText, parseXml } from '../xml/xml.utils';
 
 /**
@@ -56,7 +57,9 @@ const NOTE_CATEGORIES = ['description', 'meaning', 'location'] as const;
  * and `<1/>` is a `<ph>` of the sub type `xd:element`; a placeholder written again in the message is a `<ph copyOf="…"/>`, and
  * a character of a name an `id` cannot hold is encoded in it, `_x24_index` for `$index`.
  * A message with a plural or a select is written as the text of an ICU message, with the apostrophes ICU asks for and the tools
- * expect (`l''uso`, `'{'`), XML-escaped, and its unit is of the type `xd:icu`. The meaning, the description and the places of a
+ * expect (`l''uso`, `'{'`), XML-escaped, and its unit is of the type `xd:icu`.
+ * Given the `placeholders` of the message, what the codes show (`disp`, `dispStart`, `dispEnd`) is the expression and the tag
+ * of the template, `{formatDate(day)}` and `<a>`; a message written as text lists them in a note of category `placeholders`. The meaning, the description and the places of a
  * message are the notes of its unit. `fromXliff` reads it all back: the file round-trips every message, escapes included.
  *
  * @example
@@ -139,26 +142,51 @@ export function fromXliff(xml: string): XliffDocument {
  * @param unit - The message.
  * @returns Its lines.
  */
-function writeUnit({ id, source, target, meaning, description, locations = [] }: XliffUnit): string[] {
+function writeUnit({ id, source, target, meaning, description, locations = [], placeholders = [] }: XliffUnit): string[] {
   const raw = isIcuText(source);
   const lines = [`    <unit id="${escapeXmlAttribute(id)}"${raw ? ` type="${ICU_UNIT_TYPE}"` : ''}>`];
   const notes = [
     ...(description === undefined ? [] : [['description', description]]),
     ...(meaning === undefined ? [] : [['meaning', meaning]]),
+    ...(raw && placeholders.length ? [['placeholders', placeholders.map(describePlaceholder).join('\n')]] : []),
     ...locations.map(location => ['location', location])
   ];
   if (notes.length) {
     lines.push('      <notes>', ...notes.map(([category, text]) => `        <note category="${category}">${escapeXmlText(text, false)}</note>`), '      </notes>');
   }
 
+  const shown = new Map(placeholders.map(placeholder => [placeholder.name, showPlaceholder(placeholder)]));
   const translated = target !== undefined && target !== '';
-  lines.push(`      <segment state="${translated ? 'translated' : 'initial'}">`, `        <source xml:space="preserve">${writeContent(id, source, raw)}</source>`);
+  lines.push(`      <segment state="${translated ? 'translated' : 'initial'}">`, `        <source xml:space="preserve">${writeContent(id, source, raw, shown)}</source>`);
   if (translated) {
-    lines.push(`        <target xml:space="preserve">${writeContent(id, target, raw)}</target>`);
+    lines.push(`        <target xml:space="preserve">${writeContent(id, target, raw, shown)}</target>`);
   }
 
   lines.push('      </segment>', '    </unit>');
   return lines;
+}
+
+/**
+ * Writes what a placeholder stands for, as the tools of translation show it: the expression on one line, or the name of the
+ * tag.
+ *
+ * @param placeholder - The placeholder.
+ * @returns The expression or the tag.
+ */
+function showPlaceholder(placeholder: I18nPlaceholder): string {
+  return placeholder.kind === 'element' ? placeholder.tag : collapseMessageWhitespace(placeholder.expression);
+}
+
+/**
+ * Writes what a placeholder of an ICU message stands for, `{day}: formatDate(day)` or `<e1>: <a>`, the element named as
+ * `toIcuMessage` does.
+ *
+ * @param placeholder - The placeholder.
+ * @returns The line of the note of the unit.
+ */
+function describePlaceholder(placeholder: I18nPlaceholder): string {
+  const shown = showPlaceholder(placeholder);
+  return placeholder.kind === 'element' ? `<e${placeholder.name}>: <${shown}>` : `{${placeholder.name}}: ${shown}`;
 }
 
 /**
@@ -182,10 +210,11 @@ function isIcuText(text: string): boolean {
  * @param id - The id of the unit, which the errors name.
  * @param text - The message.
  * @param raw - Whether the unit holds its messages as ICU messages.
+ * @param shown - What each placeholder stands for, by name.
  * @returns The content, escaped.
  */
-function writeContent(id: string, text: string, raw: boolean): string {
-  return raw ? escapeXmlText(toIcuMessage(text), true) : writeNodes(id, parseMessage(text, id), new Map());
+function writeContent(id: string, text: string, raw: boolean, shown: ReadonlyMap<string, string>): string {
+  return raw ? escapeXmlText(toIcuMessage(text), true) : writeNodes(id, parseMessage(text, id), new Map(), shown);
 }
 
 /**
@@ -194,22 +223,29 @@ function writeContent(id: string, text: string, raw: boolean): string {
  * @param id - The id of the unit, which the errors name.
  * @param nodes - The nodes.
  * @param written - How many times each placeholder was written so far, shared by the whole content.
+ * @param shown - What each placeholder stands for, by name: the name itself is shown for one that is not there.
  * @returns The content, escaped.
  */
-function writeNodes(id: string, nodes: readonly MessageNode[], written: Map<string, number>): string {
+function writeNodes(id: string, nodes: readonly MessageNode[], written: Map<string, number>, shown: ReadonlyMap<string, string>): string {
   let content = '';
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i];
     if (node.kind === 'text') {
       content += escapeXmlText(node.value, true);
-    } else if (node.kind === 'argument') {
-      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`{${node.name}}`)}"/>`;
-    } else if (node.kind === 'element' && node.empty) {
-      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`<${node.name}/>`)}" type="${ELEMENT_TYPE}" subType="${ELEMENT_SUB_TYPE}"/>`;
-    } else if (node.kind === 'element') {
-      content += `<pc${writeCode(node.name, written)} dispStart="${escapeXmlAttribute(`<${node.name}>`)}" dispEnd="${escapeXmlAttribute(`</${node.name}>`)}">${writeNodes(id, node.children, written)}</pc>`;
-    } else {
+      continue;
+    }
+
+    if (node.kind !== 'argument' && node.kind !== 'element') {
       throw new Error(`The target of "${id}" holds a ${node.kind} its source has not: a translation keeps the form of its message`);
+    }
+
+    const name = shown.get(node.name) ?? node.name;
+    if (node.kind === 'argument') {
+      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`{${name}}`)}"/>`;
+    } else if (node.empty) {
+      content += `<ph${writeCode(node.name, written)} equiv="${escapeXmlAttribute(node.name)}" disp="${escapeXmlAttribute(`<${name}/>`)}" type="${ELEMENT_TYPE}" subType="${ELEMENT_SUB_TYPE}"/>`;
+    } else {
+      content += `<pc${writeCode(node.name, written)} dispStart="${escapeXmlAttribute(`<${name}>`)}" dispEnd="${escapeXmlAttribute(`</${name}>`)}">${writeNodes(id, node.children, written, shown)}</pc>`;
     }
   }
 

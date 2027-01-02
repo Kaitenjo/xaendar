@@ -41,10 +41,10 @@ export function toProjectPath(dir: string, path: string): string {
  * @returns The entries by id.
  */
 export function buildSourceCatalog(messages: readonly LocatedMessage[]): Map<string, CatalogEntry> {
-  const entries = new Map<string, { text: string, meaning?: string, description?: string, locations: string[] }>();
+  const entries = new Map<string, CatalogEntry & { description?: string, locations: string[] }>();
   for (let i = 0; i < messages.length; i++) {
     const { message, file, line } = messages[i];
-    const entry = entries.get(message.id) ?? { text: message.text, meaning: message.meaning, description: message.description, locations: [] };
+    const entry = entries.get(message.id) ?? { text: message.text, meaning: message.meaning, description: message.description, placeholders: message.placeholders, locations: [] };
     entry.description ??= message.description;
     const location = `${file}:${line}`;
     if (!entry.locations.includes(location)) {

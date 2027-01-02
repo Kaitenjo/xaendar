@@ -2,7 +2,7 @@ import { getExpressionKey, getPlaceholderBase } from '../../utils/message-text/m
 
 /**
  * The names a message gives the interpolations of its text (`{name}`): the one of an expression is made from its source
- * (`a.b.c` is `a_b_c`, any other expression `INTERPOLATION`), a number appended when the message gives it to another
+ * (see `getPlaceholderBase`), a number appended when the message gives it to another
  * expression (`INTERPOLATION_1`), and the same expression is one name wherever it is written. The messages of templates
  * and the ones of code name their placeholders alike, so that a catalog holds both.
  */

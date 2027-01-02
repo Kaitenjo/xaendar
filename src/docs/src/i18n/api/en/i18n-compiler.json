@@ -95,7 +95,7 @@
   },
   "toXliff": {
     "summary": "Writes the messages as an XLIFF 2.0 file for the translators of a language.",
-    "description": "<p>A unit for each message, with the meaning, the description and the places as notes. A message of text, interpolations and elements uses inline codes (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), so a translation tool moves them as it does any placeholder; a plural or a select is the text of a unit of type <code>xd:icu</code>, by the rules of ICU (<code>l''uso</code>, <code>'{'</code>) and not with the escapes of the catalogs, whose validity <code>checkTranslation</code> keeps. A unit with a target is <code>translated</code>, else <code>initial</code>.</p>",
+    "description": "<p>A unit for each message, with the meaning, the description and the places as notes. The <code>placeholders</code> of a unit, when given, show the translators the expression and the tag behind each code, in a note for a plural or a select. A message of text, interpolations and elements uses inline codes (<code>&lt;ph&gt;</code>, <code>&lt;pc&gt;</code>), so a translation tool moves them as it does any placeholder; a plural or a select is the text of a unit of type <code>xd:icu</code>, by the rules of ICU (<code>l''uso</code>, <code>'{'</code>) and not with the escapes of the catalogs, whose validity <code>checkTranslation</code> keeps. A unit with a target is <code>translated</code>, else <code>initial</code>.</p>",
     "members": {
       "units": "<p>The messages and their translations.</p>",
       "options": "<p>The source and target languages, and the file the messages come from.</p>"
@@ -184,7 +184,7 @@
   },
   "XliffUnit": {
     "summary": "A message of an XLIFF file: its source, its translation and its notes.",
-    "description": "<p><code>source</code> and <code>target</code> are in the format of the catalogs; <code>locations</code> are places like <code>src/home.xd.component.html:3</code>.</p>"
+    "description": "<p><code>source</code> and <code>target</code> are in the format of the catalogs; <code>locations</code> are places like <code>src/home.xd.component.html:3</code>. <code>placeholders</code>, the ones of the message as <code>extractMessages</code> gives them, lets the file show the expression or the tag behind each one.</p>"
   },
   "XliffOptions": {
     "summary": "The languages and the origin of an XLIFF file.",

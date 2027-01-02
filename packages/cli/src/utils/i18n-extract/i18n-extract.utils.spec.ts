@@ -197,6 +197,7 @@ describe('extractI18n()', () => {
       { id: 'home.title', source: 'Hello, {user_name}!', target: undefined, meaning: 'Greeting', description: 'Shown first', locations: ['src/home.xd.component.html:1'] },
       expect.objectContaining({ source: '{count, plural, one {One item} other {{count} items}}', target: undefined })
     ]);
+    expect(read(dir, 'locale/messages.it.xlf')).toContain('disp="{user.name}"');
     expect(read(dir, 'locale/messages.it.xlf')).toContain('<file id="f1" original="locale/messages.en.json">');
     expect(tools.fromXliff(read(dir, 'locale/fr/messages.fr.xlf')).targetLocale).toBe('fr');
     expect(existsSync(`${dir}/locale/fr/messages.fr.json`)).toBe(false);

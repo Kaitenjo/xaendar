@@ -1,0 +1,6 @@
+{
+  "type": "breaking",
+  "packages": ["i18n", "cli", "claude-plugin"],
+  "en": "The placeholders of more messages have a name: a call takes the one of its first argument (`formatCurrency(paid, 'EUR')` is `{paid}`), `files().length` is `{files_length}` and `user()?.name ?? 'guest'` is `{user_name}`, where the catalog had `{INTERPOLATION}`; in the code `this.name` is `{name}`, as in a template. The automatic id of these messages changes: move their translations under the new one, which `xd extract-i18n` lists as missing beside the unused one; of a message with an `@@id`, correct the name in the translation. An XLIFF file shows the expression or the tag behind each placeholder.",
+  "it": "I segnaposto di più messaggi hanno un nome: una chiamata prende quello del primo argomento (`formatCurrency(paid, 'EUR')` è `{paid}`), `files().length` è `{files_length}` e `user()?.name ?? 'guest'` è `{user_name}`, dove il catalogo aveva `{INTERPOLATION}`; nel codice `this.name` è `{name}`, come in un template. L'id automatico di questi messaggi cambia: sposta le loro traduzioni sotto quello nuovo, che `xd extract-i18n` elenca come mancante accanto a quello inutilizzato; in un messaggio con un `@@id` correggi il nome nella traduzione. Un file XLIFF mostra l'espressione o il tag dietro ogni segnaposto."
+}

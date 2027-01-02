@@ -43,8 +43,8 @@ describe('buildSourceCatalog()', () => {
     ]);
 
     expect([...catalog.keys()]).toEqual(['B', 'a', 'b', 'c']);
-    expect(catalog.get('b')).toEqual({ text: 'B', meaning: undefined, description: 'The B', locations: ['src/x.html:3', 'src/y.html:5'] });
-    expect(catalog.get('a')).toEqual({ text: 'A', meaning: 'Letter', description: undefined, locations: ['src/x.html:1'] });
+    expect(catalog.get('b')).toEqual({ text: 'B', meaning: undefined, description: 'The B', placeholders: [], locations: ['src/x.html:3', 'src/y.html:5'] });
+    expect(catalog.get('a')).toEqual({ text: 'A', meaning: 'Letter', description: undefined, placeholders: [], locations: ['src/x.html:1'] });
     expect(catalog.get('c')?.description).toBe('First');
   });
 
@@ -118,10 +118,10 @@ describe('findKeyLine()', () => {
 
 describe('checkLocale()', () => {
   const source = new Map([
-    ['hello', { text: 'Hello, {name}!', locations: [] }],
-    ['plain', { text: 'Plain', locations: [] }],
-    ['empty', { text: 'Empty', locations: [] }],
-    ['gone', { text: 'Gone', locations: [] }]
+    ['hello', { text: 'Hello, {name}!', locations: [], placeholders: [] }],
+    ['plain', { text: 'Plain', locations: [], placeholders: [] }],
+    ['empty', { text: 'Empty', locations: [], placeholders: [] }],
+    ['gone', { text: 'Gone', locations: [], placeholders: [] }]
   ]);
   const catalog = new Map([['hello', 'Ciao, {nome}!'], ['plain', 'Semplice'], ['empty', ''], ['old', 'Vecchio']]);
   const text = '{\n  "hello": "Ciao, {nome}!",\n  "old": "Vecchio"\n}';
@@ -154,7 +154,7 @@ describe('checkLocale()', () => {
   });
 
   it('tells the column of a problem of syntax', () => {
-    const report = checkLocale(new Map([['a', { text: 'A', locations: [] }]]), new Set(), new Map([['a', 'B {']]), 'it.json', '', 'warning', tools);
+    const report = checkLocale(new Map([['a', { text: 'A', locations: [], placeholders: [] }]]), new Set(), new Map([['a', 'B {']]), 'it.json', '', 'warning', tools);
 
     expect(report.problems[0].message).toMatch(/^The translation of "a" is not valid \(syntax, column \d+\): /);
   });

@@ -1,5 +1,9 @@
+import { parseTemplate } from '@xaendar/compiler';
+import { createRegistry } from '@xaendar/compiler/extension';
 import * as typescript from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { i18nExtension } from '../../constants/i18n-extension.constant';
+import { extractMessages } from '../message-extraction/message-extraction.utils';
 import { getMessageId } from '../message-id/message-id.utils';
 import { extractCodeMessages, findCodeMessages } from './code-messages.utils';
 
@@ -78,7 +82,22 @@ describe('extractCodeMessages', () => {
     });
 
     it('names a chain of members after its members whatever TypeScript writes inside it, and this', () => {
-      expect(texts('msg`${(a as A)!.b} ${<A>a.c()} ${this.d} ${a?.e} ${a.f(1)} ${a.g<T>()}`;')).toEqual(['{a_b} {a_c} {this_d} {INTERPOLATION} {INTERPOLATION_1} {INTERPOLATION_2}']);
+      expect(texts('msg`${(a as A)!.b} ${<A>a.c()} ${this.d} ${a?.e} ${a.f(1)} ${a.g<T>()} ${(order() as Order)?.total}`;')).toEqual(['{a_b} {a_c} {d} {a_e} {a_f} {INTERPOLATION} {order_total}']);
+    });
+
+    it.each([
+      ['a formatter', 'Paid { formatCurrency(paid, \'EUR\') } of { formatCurrency(order()?.total, \'EUR\') }', 'Paid {paid} of {order_total}'],
+      ['a fallback', 'Hello { user()?.name ?? \'guest\' }, { formatDate(post.date ?? now(), { dateStyle: \'long\' }) }', 'Hello {user_name}, {post_date}'],
+      ['what only TypeScript reads', 'On { formatDate(day as Date) } { formatDate(order()?.date as Date) } { user!.name } { formatDate(order!.date!) }', 'On {day} {order_date} {user_name} {order_date_1}'],
+      ['a count', '{ files().length } files, { total() * 2 } more', '{files_length} files, {INTERPOLATION} more'],
+      ['a callee', 'Done { formatPercent(done() / total()) } { names.join(\', \') } { f(a) + g(b) }', 'Done {formatPercent} {names_join} {INTERPOLATION}']
+    ])('gives %s the names, and so the id, a template gives it', (_, content, text) => {
+      const [written] = extractMessages(parseTemplate(`<p i18n>${content}</p>`, createRegistry([i18nExtension])));
+      const [message] = extract(`${IMPORT}msg\`${content.replace(/\{ (?!dateStyle)/g, '${ ')}\`;`);
+
+      expect(message.text).toBe(text);
+      expect(written.text).toBe(text);
+      expect(message.id).toBe(written.id);
     });
 
     it('gives the same message the transpiled code and the source give', () => {
@@ -264,8 +283,8 @@ describe('findCodeMessages', () => {
   it('gives each message the expressions of its interpolations as the code writes them, in order, with the names of their placeholders', () => {
     const [site] = findCodeMessages(`${IMPORT}msg\`\${ (a as A).b } and \${ c(1,\n 2) } and \${a.b}\`;`, 'a.ts', typescript);
 
-    expect(site.expressions).toEqual([{ name: 'a_b', source: '(a as A).b' }, { name: 'INTERPOLATION', source: 'c(1,\n 2)' }, { name: 'a_b', source: 'a.b' }]);
-    expect(site.message.placeholders.map(({ name }) => name)).toEqual(['a_b', 'INTERPOLATION']);
+    expect(site.expressions).toEqual([{ name: 'a_b', source: '(a as A).b' }, { name: 'c', source: 'c(1,\n 2)' }, { name: 'a_b', source: 'a.b' }]);
+    expect(site.message.placeholders.map(({ name }) => name)).toEqual(['a_b', 'c']);
   });
 
   it('tells a message that starts a statement, which a replacement starting with ( or a backtick would go on from the one before', () => {

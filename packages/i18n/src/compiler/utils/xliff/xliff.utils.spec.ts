@@ -49,6 +49,37 @@ describe('toXliff', () => {
     ].join('\n'));
   });
 
+  it('shows the expression and the tag behind each placeholder, whose names it reads back', () => {
+    const unit: XliffUnit = { id: 'paid', source: 'Paid {paid} {paid}<1/> <2>invoice</2> {other}', target: '<2>fattura</2><1/> {paid} {other}' };
+    const xml = toXliff([{
+      ...unit,
+      placeholders: [
+        { name: 'paid', kind: 'interpolation', expression: 'formatCurrency(\n  paid, \'EUR\')' },
+        { name: '1', kind: 'element', tag: 'br', empty: true },
+        { name: '2', kind: 'element', tag: 'a', empty: false }
+      ]
+    }], OPTIONS);
+
+    expect(xml).toContain('Paid <ph id="paid" equiv="paid" disp="{formatCurrency( paid, \'EUR\')}"/> <ph id="paid.copy2" copyOf="paid" equiv="paid" disp="{formatCurrency( paid, \'EUR\')}"/><ph id="1" equiv="1" disp="&lt;br/>" type="other" subType="xd:element"/> <pc id="2" dispStart="&lt;a>" dispEnd="&lt;/a>">invoice</pc> <ph id="other" equiv="other" disp="{other}"/>');
+    expect(xml).toContain('<pc id="2" dispStart="&lt;a>" dispEnd="&lt;/a>">fattura</pc>');
+    expect(xml).not.toContain('<notes>');
+    expect(fromXliff(xml).units).toEqual([unit]);
+  });
+
+  it('lists in a note what the placeholders of a plural or a select stand for', () => {
+    const unit: XliffUnit = { id: 'cart', source: '{count, plural, one {<1>One</1>} other {{count} items}}', description: 'The cart' };
+    const xml = toXliff([{
+      ...unit,
+      placeholders: [
+        { name: 'count', kind: 'interpolation', expression: 'items().length < 9' },
+        { name: '1', kind: 'element', tag: 'b', empty: false }
+      ]
+    }], OPTIONS);
+
+    expect(xml).toContain('<note category="placeholders">{count}: items().length &lt; 9\n&lt;e1&gt;: &lt;b&gt;</note>');
+    expect(fromXliff(xml).units).toEqual([unit]);
+  });
+
   it('writes a message with no translation as initial, with no target and no notes', () => {
     const xml = toXliff([{ id: 'a', source: 'A' }, { id: 'b', source: 'B', target: '' }], OPTIONS);
 

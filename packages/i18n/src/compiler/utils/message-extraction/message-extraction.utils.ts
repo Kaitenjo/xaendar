@@ -22,8 +22,9 @@ import { assertNoTemplateMsg } from '../template-msg/template-msg.utils';
  * - the runs of ASCII whitespace of the texts are a single space, and the whole text is trimmed of it, but for the ones a
  *   `<pre>`, a `<listing>`, an `<xmp>` or a `<textarea>` holds, whose whitespace is content: it is kept as it is written;
  * - the characters `\`, `{`, `}` and `<` of the texts are written `\\`, `\{`, `\}` and `\<`;
- * - an interpolation is `{name}`: its name is `a_b_c` for a chain of members `a.b.c`, `a_b` for the call with no
- *   arguments of one, `a.b()`, and `INTERPOLATION` for any other expression, a number appended to the names the message
+ * - an interpolation is `{name}`: its name is `a_b_c` for a chain of members `a.b.c` or `a.b().c()`, the one of the first
+ *   argument for a call, `paid` for `formatCurrency(paid, 'EUR')`, the one of `a` for `a ?? b`, and `INTERPOLATION` for an
+ *   expression that gives none, a number appended to the names the message
  *   gives to different expressions (`a_b_1`, `INTERPOLATION_1`…); the same expression is one placeholder, and a cast
  *   (`as Type`) is ignored;
  * - an element nested in the content is `<N>…</N>`, or `<N/>` when it holds nothing, N its number among the elements

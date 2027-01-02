@@ -29,8 +29,8 @@ const OPTIONS_EXAMPLE = "msg({ id: 'greeting' })`Hello, ${name}!`";
  *
  * The text is the one of the template literal as it is written, whitespace and line breaks included (a string of code is
  * exact), in the format of the catalogs: the characters `\`, `{`, `}` and `<` are written `\\`, `\{`, `\}` and `\<`, each
- * interpolation `{name}`, named like the one of a template (`a.b.c` is `a_b_c`, any other expression `INTERPOLATION`, a
- * number appended to the names the message gives to different expressions; a cast, `!` and parentheses around an expression
+ * interpolation `{name}`, named like the one of a template (`user.name` and `this.user.name`
+ * are `user_name`, `formatDate(day)` is `day`, an expression that gives no name `INTERPOLATION`, a number appended to the names the message gives to different expressions; a cast, `!` and parentheses around an expression
  * are no part of its name). The id is the `id` option, else
  * the digest of the text, preceded by the `meaning` and a separator when there is one.
  *

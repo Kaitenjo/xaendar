@@ -341,7 +341,7 @@ describe('the transform of the i18n extension for a build holding every locale',
 
   it('writes a message without elements as one binding, its values in the order of the template', async () => {
     const { client, server, diagnostics } = await build('<h1 i18n="@@a">Hello,  { name() }!\n { a().b } it\'s { name() }</h1><p i18n="@@b">It\'s "on"</p>', RUNTIME);
-    const call = '_translate(\'a\', ["Hello,  ",["name"],"!\\n ",["INTERPOLATION"]," it\'s ",["name"]], [this.name(), this.a().b, this.name()])';
+    const call = '_translate(\'a\', ["Hello,  ",["name"],"!\\n ",["a_b"]," it\'s ",["name"]], [this.name(), this.a().b, this.name()])';
 
     expect(diagnostics).toEqual([]);
     expect(client!.match(/_translate\('a'.*\)/g)).toEqual([call]);

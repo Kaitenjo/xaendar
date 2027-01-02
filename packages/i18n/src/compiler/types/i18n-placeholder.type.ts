@@ -6,7 +6,7 @@ export type I18nPlaceholder =
   | {
     /**
      * The name of the placeholder in the text of the message, derived from the expression (`user_name` of
-     * `{ user.name }`, `INTERPOLATION` for any other expression).
+     * `{ user.name }`, `paid` of `{ formatCurrency(paid, 'EUR') }`, `INTERPOLATION` for one that gives no name).
      */
     readonly name: string;
     /**

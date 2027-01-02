@@ -7,16 +7,19 @@
         <note category="location">src/home.xd.component.html:1</note>
       </notes>
       <segment state="translated">
-        <source xml:space="preserve">Hello, <ph id="user_name" equiv="user_name" disp="{user_name}"/>!</source>
-        <target xml:space="preserve">Ciao, <ph id="user_name" equiv="user_name" disp="{user_name}"/>!</target>
+        <source xml:space="preserve">Hello, <ph id="user_name" equiv="user_name" disp="{user.name}"/>!</source>
+        <target xml:space="preserve">Ciao, <ph id="user_name" equiv="user_name" disp="{user.name}"/>!</target>
       </segment>
     </unit>
     <unit id="cart.total" type="xd:icu">
       <notes>
+        <note category="placeholders">{count}: count()
+{total}: formatCurrency(total(), 'EUR')
+&lt;e1&gt;: &lt;strong&gt;</note>
         <note category="location">src/cart.xd.component.html:4</note>
       </notes>
       <segment state="initial">
-        <source xml:space="preserve">{count, plural, one {One item, &lt;1&gt;{total}&lt;/1&gt;} other {{count} items, &lt;1&gt;{total}&lt;/1&gt;}}</source>
+        <source xml:space="preserve">{count, plural, one {One item, &lt;e1&gt;{total}&lt;/e1&gt;} other {{count} items, &lt;e1&gt;{total}&lt;/e1&gt;}}</source>
       </segment>
     </unit>
   </file>
