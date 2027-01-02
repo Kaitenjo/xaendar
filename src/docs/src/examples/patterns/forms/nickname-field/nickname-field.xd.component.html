@@ -1,0 +1,21 @@
+@import { FormFieldDirective } from '@xaendar/forms'
+
+<form (submit)="submit($event)">
+  <label>
+    Nickname
+    <input #nickname @@formField(validators="{checks}") name="nickname" autocomplete="off" required />
+  </label>
+  <div role="status">
+    @if (!nicknameField()?.pristine()) {
+      @for (error of nicknameField()?.errors() ?? []; track error.name) {
+        <p class="{ error.name === 'pending' ? 'pending' : 'error' }">{ error.message }</p>
+      } @empty {
+        <p>This nickname is free.</p>
+      }
+    }
+  </div>
+  <button>Choose</button>
+</form>
+@if (chosen()) {
+  <p class="chosen">You are { chosen() }.</p>
+}

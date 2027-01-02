@@ -24,7 +24,7 @@ function read<Value>(value: ValueOrGetter<Value>): Value {
  * @param value - The value.
  * @returns `true` when it is empty.
  */
-function isEmpty(value: unknown): boolean {
+export function isEmpty(value: unknown): boolean {
   if (value === null || value === undefined) {
     return true;
   }

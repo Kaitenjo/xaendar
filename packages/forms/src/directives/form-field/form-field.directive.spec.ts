@@ -446,11 +446,11 @@ describe('FormFieldDirective', () => {
     validator.mockClear();
     input.value = 'a';
     dispatch(control, 'input');
-    expect(validator.mock.calls).toEqual([['a']]);
+    expect(validator.mock.calls).toEqual([['a', true]]);
     await flush();
     dispatch(control, 'change');
     await flush();
-    expect(validator.mock.calls).toEqual([['a'], ['a']]);
+    expect(validator.mock.calls).toEqual([['a', true], ['a', true]]);
 
     const own = vi.fn(() => undefined);
     const selector = `x-validated-once-${counter++}`;
@@ -474,7 +474,7 @@ describe('FormFieldDirective', () => {
     element.value.set('b');
     dispatch(component, 'input');
     await flush();
-    expect([own.mock.calls, validator.mock.calls]).toEqual([[['b']], [['b']]]);
+    expect([own.mock.calls, validator.mock.calls]).toEqual([[['b', true]], [['b', true]]]);
   });
 
   it('validates again at each event and update() of a component what no signal tells, as a list changed in place', async () => {

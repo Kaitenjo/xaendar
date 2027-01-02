@@ -90,7 +90,24 @@ required(message?), requiredTrue(message?), minLength(length, message?), maxLeng
 // length, limit, expected: ValueOrGetter<number> (RegExp | string for pattern), the value or a function giving it, a signal
 ```
 
-Angular's validators, exported one by one (no namespace): each returns a `FormValidator`, `(value) => FormValidityErrors | undefined`, errors by name with their message. The value of a native field: `checked` (checkbox), the `value` of the radio chosen in the group, `null` for none (radio: put the directive on each one, so that `required()` marks them all and a choice made by code is followed), a number or `null` (`number`, `range`), the `FileList` of a file field (`maxLength(3)`: three files at most; size and type read from it), the values chosen in a multiple select, else the text. Names: the `ValidityState` flags (`valueMissing`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `patternMismatch`, `typeMismatch`) or your own (`{ noSundays: '…' }`, `customError` for the browser). Limits and patterns are a value or a getter followed reactively; empty values (`null`, `undefined`, an empty text, array, `FileList`, `Set` or `Map`, read by their kind: any other object is a value, a zero-byte `File` too; `minLength`/`maxLength` read the length of a text, an array or a `FileList` only) pass all but `required`; text patterns are anchored and compiled with the v flag, as the pattern attribute (an invalid one lets any value pass); `required` treats `0` and `false` as present (a rating from 0 uses `min(1)`); default messages in English, the last argument replaces them.
+Angular's validators, exported one by one (no namespace): each returns a `FormValidator`, `(value, passes?) => FormValidityErrors | undefined`, errors by name with their message. The value of a native field: `checked` (checkbox), the `value` of the radio chosen in the group, `null` for none (radio: put the directive on each one, so that `required()` marks them all and a choice made by code is followed), a number or `null` (`number`, `range`), the `FileList` of a file field (`maxLength(3)`: three files at most; size and type read from it), the values chosen in a multiple select, else the text. Names: the `ValidityState` flags (`valueMissing`, `tooShort`, `tooLong`, `rangeUnderflow`, `rangeOverflow`, `patternMismatch`, `typeMismatch`) or your own (`{ noSundays: '…' }`, `customError` for the browser). Limits and patterns are a value or a getter followed reactively; empty values (`null`, `undefined`, an empty text, array, `FileList`, `Set` or `Map`, read by their kind: any other object is a value, a zero-byte `File` too; `minLength`/`maxLength` read the length of a text, an array or a `FileList` only) pass all but `required`; text patterns are anchored and compiled with the v flag, as the pattern attribute (an invalid one lets any value pass); `required` treats `0` and `false` as present (a rating from 0 uses `min(1)`); default messages in English, the last argument replaces them.
+
+### asyncValidator (function)
+
+```ts
+asyncValidator(check: AsyncCheck, options?: AsyncValidatorOptions): FormValidator
+// AsyncCheck: (value: unknown, signal: AbortSignal) => Promise<FormValidityErrors | undefined>; options: { delay = 300, message = 'Checking…' }
+
+public readonly checks = [   // a field of the class; validators="{checks}"
+  minLength(3),
+  asyncValidator(async (value, signal) => {
+    const response = await fetch(`/api/nicknames/${encodeURIComponent(String(value))}`, { signal });
+    return response.ok ? { taken: 'This nickname is taken.' } : undefined;
+  })
+];
+```
+
+A validator whose answer comes later: until then the field has the error `pending` (`message`), so it is not valid and the form is not submitted; style it apart by its name. Asked once the value stays the same for `delay` ms, the value the field starts with too; another value, the field disabled or out of the page abort `signal`; an answer is kept until another value is asked, so a `<fieldset>` disabled while the form is sent asks nothing again. Last in the list: an empty value is not asked, nor one in which the field or a validator before it finds an error (the second parameter of a `FormValidator`, `passes`, is `false` then). Several fields can share it. The signals `check` reads are not followed. `check` throwing lets the value pass, as an unhandled rejection: the server checks again once the form is sent (`@@formState`). To ask once, when the user leaves the field: `setErrors()` at `(change)`. In a spec: `vi.useFakeTimers()`, type, `vi.advanceTimersByTimeAsync(300)`.
 
 ### formFieldHarness, formHarness (`@xaendar/forms/testing`)
 

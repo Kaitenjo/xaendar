@@ -2,6 +2,8 @@ export { FieldValueDirective } from './directives/field-value/field-value.direct
 export { FormAssociatedDirective } from './directives/form-associated/form-associated.directive';
 export { FormFieldDirective } from './directives/form-field/form-field.directive';
 export { FormStateDirective } from './directives/form-state/form-state.directive';
+export type { AsyncCheck } from './types/async-check.type';
+export type { AsyncValidatorOptions } from './types/async-validator-options.type';
 export type { FormError } from './types/form-error.type';
 export type { FormSendErrors } from './types/form-send-errors.type';
 export type { FormSend } from './types/form-send.type';
@@ -11,4 +13,5 @@ export type { FormValueSource } from './types/form-value-source.type';
 export type { FormValue } from './types/form-value.type';
 export type { NativeFormField } from './types/native-form-field.type';
 export type { ValueOrGetter } from './types/value-or-getter.type';
+export { asyncValidator } from './utils/async-validator/async-validator.utils';
 export { email, max, maxLength, min, minLength, pattern, required, requiredTrue } from './utils/validators/validators.utils';

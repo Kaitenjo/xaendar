@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "forms"
+  ],
+  "en": "`asyncValidator(check, { delay, message })` checks a value with a request while the user types, as a nickname the server may know to be taken: `check` receives the value and an `AbortSignal`, and answers with the errors or `undefined`. It is asked once the user stops typing, and only for a value the other validators accept; until the answer the field has the error `pending`, and the form is not submitted. Your own validators receive a second parameter, `false` when an error was already found in the value.",
+  "it": "`asyncValidator(check, { delay, message })` controlla un valore con una richiesta mentre l'utente scrive, come un nickname che il server può sapere già preso: `check` riceve il valore e un `AbortSignal`, e risponde con gli errori o `undefined`. Viene chiamata quando l'utente smette di scrivere, e solo per un valore che gli altri validatori accettano; fino alla risposta il campo ha l'errore `pending`, e il form non viene inviato. I tuoi validatori ricevono un secondo parametro, `false` quando nel valore è già stato trovato un errore."
+}

@@ -47,12 +47,13 @@ const VISIBILITY_CHECK: CheckVisibilityOptions = { visibilityProperty: true, che
  *
  * @param validators - The validators.
  * @param value - The value they check.
+ * @param passes - Whether the field itself finds no error in it, told to the validators (see `FormValidator`).
  * @returns The errors, {@link NO_FORM_ERRORS} when none of the validators finds one.
  */
-export function findFormErrors(validators: readonly FormValidator[], value: unknown): readonly FormError[] {
+export function findFormErrors(validators: readonly FormValidator[], value: unknown, passes = true): readonly FormError[] {
   const found = new Array<FormError>();
   for (let i = 0; i < validators.length; i++) {
-    const errors = validators[i](value);
+    const errors = validators[i](value, passes && !found.length);
     if (!errors) {
       continue;
     }

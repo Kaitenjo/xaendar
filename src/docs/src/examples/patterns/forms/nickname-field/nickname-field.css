@@ -1,0 +1,24 @@
+:host {
+  display: block;
+  max-width: 22rem;
+}
+
+form,
+label {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+
+input {
+  font: inherit;
+}
+
+p {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.error {
+  color: #c2410c;
+}

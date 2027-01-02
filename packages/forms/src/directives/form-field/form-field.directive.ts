@@ -126,7 +126,7 @@ export class FormFieldDirective extends CustomDirective<HTMLElement> {
     const validated = target.willValidate();
     const own = validated ? target.ownErrors() : NO_FORM_ERRORS;
     const validators = this.validators();
-    const custom = validated ? joinFormErrors(validators.length ? findFormErrors(validators, target.value()) : NO_FORM_ERRORS, this._given()) : NO_FORM_ERRORS;
+    const custom = validated ? joinFormErrors(validators.length ? findFormErrors(validators, target.value(), !own.length) : NO_FORM_ERRORS, this._given()) : NO_FORM_ERRORS;
     return { custom, errors: joinFormErrors(own, custom) };
   });
   /**
