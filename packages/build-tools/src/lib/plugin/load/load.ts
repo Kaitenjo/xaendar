@@ -229,6 +229,23 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
       }
     }
 
+    /**
+     * Writes the module of a template with errors, which are told already: failing here would stop the build before the
+     * ones of the other components are known. No build writes it: it only imports what the template does, whose errors are
+     * told too.
+     *
+     * @returns The module, rendering nothing.
+     */
+    const createEmptyModule = (): ReturnType<LoadHook> => ({
+      code: strategy.generateTemplateModule('function render() { }', importedPaths.filter(path => state.host.fileExists(path))),
+      map: { mappings: '' },
+      moduleType: 'js'
+    });
+
+    if (state.failedTemplates?.has(templatePath)) {
+      return createEmptyModule();
+    }
+
     // Without extensions no registry is given, as when the plugin is not configured yet: the compilation is the one of a project without any
     const extensions = state.extensions?.registry;
     const cache: ContextCache = {
@@ -266,7 +283,16 @@ async function loadTemplateModule(context: ThisParameterType<LoadHook>, id: stri
         dependencies = await strategy.filterDependencies(templateSource, dependencies, { templateDir, extensions, cache });
       }
     } catch (err) {
-      return context.error(escapeControls(`Failed to compile template - ${templatePath}\n${err}`));
+      const message = `Failed to compile template - ${templatePath}\n${err}`;
+      // An error only writing the code finds, as the one of an extension transforming the template: the `buildEnd` hook fails the build
+      if (state.isBuild && strategy.typeCheck) {
+        state.logError('', message);
+        (state.failedComponents ??= new Set()).add(templatePath);
+        (state.failedTemplates ??= new Set()).add(templatePath);
+        return createEmptyModule();
+      }
+
+      return context.error(escapeControls(message));
     }
 
     if (strategy.server) {

@@ -42,6 +42,12 @@ export type CompileOptions = {
    */
   baseDir?: string;
   /**
+   * Whether the type-check goes on after an error, returning every error of the template in `errors` instead of throwing
+   * the first (see `typeCheckTemplateTolerant`). A template that cannot be parsed, or an import that cannot be resolved,
+   * throws all the same. Read only when the template is type-checked alone (`baseDir` without `signals`). Defaults to `false`.
+   */
+  tolerant?: boolean;
+  /**
    * Directory of the template, the paths of its `@import` statements are relative to, when only the JavaScript code is
    * generated (`baseDir` is used otherwise): the symbols the template imports are then imported by the render code.
    * Without it, the imports are not resolved, and the expressions read every name from the component.

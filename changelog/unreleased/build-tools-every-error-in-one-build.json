@@ -1,0 +1,10 @@
+{
+  "type": "feature",
+  "packages": [
+    "build-tools",
+    "compiler",
+    "cli"
+  ],
+  "en": "`xd build` prints every error of every template before it fails, with their positions: a missing input, an unknown tag and a wrong type show together, with the type errors of the other components and of the TypeScript files. It stopped at the first. So do the dev server and its overlay.",
+  "it": "`xd build` stampa tutti gli errori di tutti i template prima di fallire, con la loro posizione: un input mancante, un tag sconosciuto e un tipo sbagliato si vedono insieme, con gli errori di tipo degli altri componenti e dei file TypeScript. Prima si fermava al primo. Lo stesso fanno il dev server e il suo overlay."
+}

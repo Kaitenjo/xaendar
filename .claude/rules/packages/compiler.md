@@ -9,7 +9,7 @@ Turns a template into a JS render-function body plus a type-check result. **Not*
 
 ## Pipeline
 
-`lexer` → `parser` → `type-checker` (metadata of `@import`s via a caller-supplied `ContextCache`) → `generator`, each a subfolder with the same layout. `compile()` is overloaded on `CompileOptions`: `baseDir` → only `TypeCheckResult` (editor); `signals` → only JS; both → `{ javascript, typescript }`.
+`lexer` → `parser` → `type-checker` (metadata of `@import`s via a caller-supplied `ContextCache`) → `generator`, each a subfolder with the same layout. `compile()` is overloaded on `CompileOptions`: `baseDir` → only `TypeCheckResult` (the build, which asks for every error with `tolerant`: `TypeCheckTolerantResult`); `signals` → only JS; both → `{ javascript, typescript }`.
 
 `public-api.ts` exports the generator internals `ssr-compiler` builds on and the helpers both generators must apply alike (`getTextSeparators`, `isLastRenderedChild`, `getReadForVariables`, `readsName`, `resolveCaseValues`, `mapContentTemplates`, the styling utils, the URL checks): change them with both generators in mind and run the `ssr-compiler` specs.
 

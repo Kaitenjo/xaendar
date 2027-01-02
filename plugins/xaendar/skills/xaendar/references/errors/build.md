@@ -141,7 +141,7 @@ Messages of `xd build`/`start`/`test`, the Vite plugin and the `xd` commands.
 
 ### `Failed to compile component - <path>`
 
-- **Cause:** In a build, a component that cannot be compiled: its errors are printed before this message.
+- **Cause:** In a build, a component or a template that cannot be compiled, or several (Failed to compile components): their errors are printed before this message.
 - **Fix:** Fix the errors printed before it.
 
 ### `Error: Unable to resolve module path "./nope" for "Nope".`

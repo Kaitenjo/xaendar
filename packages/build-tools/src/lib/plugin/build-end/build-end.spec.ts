@@ -152,16 +152,33 @@ describe('createBuildEndHook()', () => {
       vi.mocked(reportTemplateDiagnostics).mockReturnValueOnce(failures[0]).mockReturnValueOnce(failures[1]);
 
       expect(() => createBuildEndHook(state).call(createPluginContext(), undefined)).toThrow(message);
-      expect(collectProjectDiagnostics).not.toHaveBeenCalled();
     });
 
-    it('drops them when the build failed, checking nothing', () => {
+    it('names once, with them, the components the transform hook could not compile, and tells the errors of the program too', () => {
       const state = createState(true);
+      state.failedComponents = new Set(['/src/c.ts', '/src/a.ts']);
+      state.failedTemplates = new Set(['/src/c.html']);
+      state.pendingTypeChecks = [check('/src/a.ts'), check('/src/b.ts')];
+      vi.mocked(reportTemplateDiagnostics).mockReturnValue(['error']);
+      vi.mocked(collectProjectDiagnostics).mockReturnValue(['first'] as unknown as ReturnType<typeof collectProjectDiagnostics>);
+
+      expect(() => createBuildEndHook(state).call(createPluginContext(), undefined)).toThrow('Failed to compile components - /src/c.ts, /src/a.ts, /src/b.ts');
+      expect(state.logError).toHaveBeenCalledExactlyOnceWith('', expect.stringContaining('[TypeChecker] Type check failed'));
+      // Nothing is left for the next build of the watch mode
+      expect(state).toMatchObject({ failedComponents: undefined, failedTemplates: undefined, pendingTypeChecks: undefined });
+    });
+
+    it('tells their errors when the build failed for another reason, leaving it its error', () => {
+      const state = createState(true);
+      const context = createPluginContext();
       state.pendingTypeChecks = [check('/src/a.ts')];
+      vi.mocked(reportTemplateDiagnostics).mockReturnValue(['error']);
 
-      createBuildEndHook(state).call(createPluginContext(), new Error('boom'));
+      createBuildEndHook(state).call(context, new Error('boom'));
 
-      expect(reportTemplateDiagnostics).not.toHaveBeenCalled();
+      expect(reportTemplateDiagnostics).toHaveBeenCalledOnce();
+      expect(collectProjectDiagnostics).not.toHaveBeenCalled();
+      expect(context.error).not.toHaveBeenCalled();
       expect(state.pendingTypeChecks).toBeUndefined();
     });
 

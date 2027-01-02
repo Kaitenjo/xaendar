@@ -110,6 +110,17 @@ export type XaendarPluginState = {
    */
   pendingTypeChecks?: TemplateTypeCheck[];
   /**
+   * The files of the components a build could not compile, or their templates when only writing their code found the error,
+   * whose errors are logged: the `buildEnd` hook fails the build on them, once the errors of the others are known too.
+   * `undefined` when there is none.
+   */
+  failedComponents?: Set<string>;
+  /**
+   * The templates a build could not compile: the `load` hook compiles none of them again, which would stop the build before
+   * its end. `undefined` when there is none.
+   */
+  failedTemplates?: Set<string>;
+  /**
    * The rendering on the server, when the plugin is configured with it.
    */
   ssr?: XaendarPluginOptions['ssr'];

@@ -7,10 +7,10 @@ import { collectProjectDiagnostics, formatTypeDiagnostics } from '../../utils/ty
 
 /**
  * Vite plugin `buildEnd` hook: in a build, type-checks the templates the `transform` hook left to it, all on one
- * program, reporting their diagnostics as the hook does and failing the build on the components whose templates have
- * errors; then type-checks the whole program as `tsc --noEmit` does, and fails the build when it finds errors. Vite
- * only strips the types. A build that already failed is not checked, nor the build of the server, since the one of the
- * browser checks the same program.
+ * program, reporting their diagnostics as the hook does, then the whole program as `tsc --noEmit` does, since Vite only
+ * strips the types. The build fails once every error is logged, the ones of the components the `transform` hook could not
+ * compile included. In a build that already failed, because of an import that does not resolve for instance, only the
+ * templates left are checked. The build of the server checks nothing, since the one of the browser checks the same program.
  *
  * Then it finds the modules the application always loads as it starts, which its page preloads (see `findStartModules`).
  *
@@ -24,29 +24,36 @@ export function createBuildEndHook(state: XaendarPluginState): NonNullable<HookH
     }
 
     // Taken by the environment checking them, also when the build failed, so that no later build checks them
-    const pending = state.pendingTypeChecks;
+    const { pendingTypeChecks: pending = [], failedComponents: failed = new Set<string>() } = state;
     state.pendingTypeChecks = undefined;
-    if (!state.isBuild || error) {
+    state.failedComponents = undefined;
+    state.failedTemplates = undefined;
+    if (!state.isBuild || error && !pending.length) {
       return;
     }
 
     const languageService = getLanguageService(state.compilerOptions, state.projectFileNames);
-    if (pending?.length) {
-      const failed = new Array<string>();
-      for (let i = 0; i < pending.length; i++) {
-        if (reportTemplateDiagnostics(message => this.warn(message), state, languageService, pending[i])?.length) {
-          failed.push(pending[i].componentPath);
-        }
+    for (let i = 0; i < pending.length; i++) {
+      if (reportTemplateDiagnostics(message => this.warn(message), state, languageService, pending[i])) {
+        failed.add(pending[i].componentPath);
       }
+    }
 
-      if (failed.length) {
-        this.error(`Failed to compile ${failed.length === 1 ? 'component' : 'components'} - ${failed.join(', ')}`);
-      }
+    // The build fails with the error it has
+    if (error) {
+      return;
     }
 
     const diagnostics = collectProjectDiagnostics(languageService);
     if (diagnostics.length) {
       state.logError('', `[TypeChecker] Type check failed\n${formatTypeDiagnostics(diagnostics)}`);
+    }
+
+    if (failed.size) {
+      this.error(`Failed to compile ${failed.size === 1 ? 'component' : 'components'} - ${[...failed].join(', ')}`);
+    }
+
+    if (diagnostics.length) {
       this.error(`Type check failed - ${diagnostics.length} error(s)`);
     }
 

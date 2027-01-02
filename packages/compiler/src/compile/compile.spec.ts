@@ -109,6 +109,15 @@ describe('compile', () => {
     await expect(compile(template, { signals: [], ssr: false, cache: createCache() })).resolves.toContain('_client');
   });
 
+  it('returns every error of the template with the tolerant option, and throws the one of a template that cannot be parsed', async () => {
+    const options = { baseDir: '/base', tolerant: true, cache: createCache() } as const;
+    const { text, errors } = await compile('<x-one></x-one>\n<x-two></x-two>\n<p>{ heading }</p>', options);
+
+    expect(errors.map(({ message }) => message)).toEqual([expect.stringContaining('x-one'), expect.stringContaining('x-two')]);
+    expect(text).toContain('heading');
+    await expect(compile('<p>', options)).rejects.toThrow();
+  });
+
   it('rejects the bindings of the attributes the browser runs in the type-check, unless security allows them', async () => {
     const template = '<div onclick="{ code }"></div>';
     const message = 'Binding onclick writes code the browser runs';

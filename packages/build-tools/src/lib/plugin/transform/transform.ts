@@ -1,4 +1,4 @@
-import { compile, ComponentMembers, type ComponentMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getDirectiveDeclarations, getWebComponentDecorators, TypeCheckResult, type WebComponentError } from '@xaendar/compiler';
+import { compile, ComponentMembers, type ComponentMetadata, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, findWebComponentWarnings, getDirectiveDeclarations, getWebComponentDecorators, TemplateError, TypeCheckResult, type WebComponentError } from '@xaendar/compiler';
 import { createShim, findExportName, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import MagicString from 'magic-string';
 import { readFile } from 'node:fs/promises';
@@ -27,7 +27,7 @@ import { collectProjectDependencies } from '../../utils/project-dependencies/pro
 import { removeTemplateOptions } from '../../utils/template-options/template-options.utils';
 import { reportTemplateDiagnostics } from '../../utils/template-type-check/template-type-check.utils';
 import { findWorkspaceLibrary } from '../../utils/workspace-libraries/workspace-libraries.utils';
-import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
+import { claimSelectors, createStyleModuleSpecifier, createTemplateModuleSpecifier, describeTemplateWarning, extractImportedComponentPaths, generateStaticModule, getImportOrExtract, getMetadataOrExtract, injectDevSource, injectTemplate } from '../plugin-utils/plugin.utils';
 
 /**
  * Vite plugin `transform` hook: the modules go through {@link createComponentTransformHook}; with the `devtools` option the
@@ -65,8 +65,9 @@ export function createTransformHook(state: XaendarPluginState): NonNullable<Hook
  * In the dev server, the class of every component and directive is also given the path of its file (see
  * `injectDevSource`), so that the class its file creates when evaluated again replaces the one registered before.
  *
- * A component that cannot be compiled is left without its render function: its errors are logged and,
- * in a build, the build fails; the dev server shows them in the overlay of Vite until they are corrected.
+ * A component that cannot be compiled is left without its render function: its errors are logged, all the ones of its
+ * template, and the other components are compiled too, so that a build tells the errors of every one before it fails (see
+ * the `buildEnd` hook); the dev server shows them in the overlay of Vite until they are corrected.
  * So is a component declared in a TypeScript file not following the convention, or whose `@WebComponent` options
  * are not string literals, as they are read from the source code.
  *
@@ -142,19 +143,26 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       queue?.addFailure(componentPath, error ? `${message}\n${error}` : message);
     };
 
+    // Whether a component of the file has errors: the others are checked too
+    let failed = false;
     /**
-     * Leaves the component without its render function, once its errors are reported, failing the build
-     * when the plugin runs in one. The dev server compiles it again once a TypeScript file changes, which
-     * may correct it (see the `hotUpdate` hook).
+     * Leaves the component without its render function, once its errors are reported: a build fails at its end, once
+     * the errors of the other components are known too, and at once in the environment of the server, which checks
+     * nothing there. The dev server compiles it again once a TypeScript file changes, which may correct it (see the
+     * `hotUpdate` hook).
      *
      * @returns `null`, leaving the code untouched.
      */
     const fail = (): null => {
-      if (state.isBuild) {
+      failed = true;
+      if (!state.isBuild) {
+        setFailedComponent(this.environment.name, componentPath, true);
+      } else if (strategy.typeCheck) {
+        (state.failedComponents ??= new Set()).add(componentPath);
+      } else {
         this.error(`Failed to compile component - ${componentPath}`);
       }
 
-      setFailedComponent(this.environment.name, componentPath, true);
       return null;
     };
 
@@ -241,7 +249,8 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       const selectorConflict = await claimSelectors(metadata);
       if (selectorConflict) {
         report('', selectorConflict);
-        return fail();
+        fail();
+        continue;
       }
 
       // TODO className is not unique, we can't use it as a key for the metadata cache
@@ -275,7 +284,8 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
       allowModuleFile(state, templatePath);
       if (!state.host.fileExists(templatePath)) {
         report('', `Could not find template at ${templatePath}`);
-        return fail();
+        fail();
+        continue;
       }
 
       this.addWatchFile(templatePath);
@@ -302,7 +312,7 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
         }
       }
 
-      const styleModuleSpecifiers = new Array<string>(stylePaths.length);
+      const styleModuleSpecifiers = new Array<string>();
       for (let j = 0; j < stylePaths.length; j++) {
         const stylePath = stylePaths[j];
         // Registered even when missing, like the template, so that the hotUpdate hook compiles the component once it is created
@@ -310,24 +320,33 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
         allowModuleFile(state, stylePath);
         if (!state.host.fileExists(stylePath)) {
           report('', `Could not find style at ${stylePath}`);
-          return fail();
+          fail();
+          continue;
         }
 
-        styleModuleSpecifiers[j] = createStyleModuleSpecifier(toModulePath(state, stylePath));
+        styleModuleSpecifiers.push(createStyleModuleSpecifier(toModulePath(state, stylePath)));
       }
 
       let componentMembers: ComponentMembers;
-      let typecheckBody: TypeCheckResult | undefined;
-
       try {
         componentMembers = extractComponentMembers(tsSource, metadata.typescriptNodes.klass, state.compilerOptions, state.extensions?.registry);
+      } catch (err) {
+        report(err, `Failed to compile template - ${templatePath}`);
+        fail();
+        continue;
+      }
+
+      let typecheckBody: TypeCheckResult | undefined;
+      let templateFailed = false;
+      try {
         /*
           Only the type-check is performed here, as it depends on the component class.
           The render function is compiled once per template in its own module (see the load hook).
         */
         if (strategy.typeCheck) {
-          typecheckBody = await compile(templateSource, {
+          const { errors: templateErrors, ...typeCheck } = await compile(templateSource, {
             baseDir: dirname(templatePath),
+            tolerant: true,
             shadowingMembers: componentMembers.shadowingMembers,
             reactiveMembers: componentMembers.reactiveMembers,
             customElements: library ? library.customElements : state.customElements,
@@ -342,10 +361,23 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
               set: registerMetadata
             }
           });
+          typecheckBody = typeCheck;
+          for (let j = 0; j < templateErrors.length; j++) {
+            const error = templateErrors[j];
+            report('', `[TypeChecker] Failed to compile template - ${templatePath}\n${error instanceof TemplateError ? describeTemplateWarning(templateSource, { span: error.span, message: error.detail }) : error.message}`);
+          }
+          templateFailed = templateErrors.length > 0;
         }
       } catch (err) {
         report(err, `Failed to compile template - ${templatePath}`);
-        return fail();
+        templateFailed = true;
+      }
+
+      if (templateFailed) {
+        fail();
+        if (state.isBuild) {
+          (state.failedTemplates ??= new Set()).add(templatePath);
+        }
       }
 
       /*
@@ -416,9 +448,14 @@ function createComponentTransformHook(state: XaendarPluginState): (this: ThisPar
         }
       }
 
-      if (errors?.length) {
-        return fail();
+      if (errors) {
+        fail();
       }
+    }
+
+    // A build goes on with the modules the component imports, whose errors it tells too
+    if (failed && !state.isBuild) {
+      return null;
     }
 
     // The directives a component file declares too

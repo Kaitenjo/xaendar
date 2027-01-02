@@ -50,11 +50,12 @@ const KEY_SEPARATOR = '\0';
  * @param options - The compilation options, selecting which outputs are produced.
  * @returns The compiled Javascript render functions, the type-check result, or both.
  */
+export async function compile(input: string, options: Pick<CompileOptions, 'baseDir' | 'shadowingMembers' | 'reactiveMembers' | 'customElements' | 'ssr' | 'strictEvents' | 'security' | 'extensions' | 'cache'> & { tolerant: true }): Promise<TypeCheckTolerantResult>
 export async function compile(input: string, options: Pick<CompileOptions, 'baseDir' | 'shadowingMembers' | 'reactiveMembers' | 'customElements' | 'ssr' | 'strictEvents' | 'security' | 'extensions' | 'cache'>): Promise<TypeCheckResult>
 export async function compile(input: string, options: Omit<CompileOptions, 'baseDir'>): Promise<string>
 export async function compile(input: string, options: CompileOptions): Promise<{ javascript: string; typescript: TypeCheckResult }>
 export async function compile(input: string, options: CompileOptions): Promise<string | TypeCheckResult | { javascript: string; typescript: TypeCheckResult }> {
-  const { baseDir, templateDir, signals, shadowingMembers = [], reactiveMembers = signals, customElements = [], ssr, strictEvents, security, extensions, cache } = options;
+  const { baseDir, tolerant, templateDir, signals, shadowingMembers = [], reactiveMembers = signals, customElements = [], ssr, strictEvents, security, extensions, cache } = options;
   const nodes = parseTemplate(input, extensions);
   const importNodes = nodes.filter((node): node is ImportNode => node.type === ASTNodeType.Import);
   if (baseDir && signals) {
@@ -70,7 +71,7 @@ export async function compile(input: string, options: CompileOptions): Promise<s
     }
   } else if (baseDir) {
     const { metadatas, symbols } = await resolveTemplateImports(importNodes, baseDir, cache);
-    return await typeCheckTemplate(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings, extensions);
+    return await (tolerant ? typeCheckTemplateTolerant : typeCheckTemplate)(input, nodes, metadatas, shadowingMembers, customElements, symbols, reactiveMembers, ssr, strictEvents, security?.rejectUnsafeBindings, extensions);
   } else {
     const imports = templateDir ? await resolveTemplateImports(importNodes, templateDir, cache) : undefined;
     // Safe assertion! Overloads permit baseDir and signals not to be nullable simultaneously

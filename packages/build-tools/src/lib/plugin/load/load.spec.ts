@@ -171,6 +171,36 @@ describe('createLoadHook()', () => {
     expect(ctx.addWatchFile).toHaveBeenCalledWith(TEMPLATE_PATH);
   });
 
+  it('leaves out of the compilation a template with errors, importing what it imports all the same', async () => {
+    const ctx = createPluginContext();
+    const state = { ...createState({ [TEMPLATE_PATH]: '@import { Bar, Missing } from \'./bar\';\n@import { Missing } from \'./missing\';\n<p>', '/src/foo/bar': '' }), isBuild: true, failedTemplates: new Set([TEMPLATE_PATH]) };
+
+    const result = await load(state, ctx, TEMPLATE_MODULE_ID) as { code: string };
+
+    expect(result.code).toContain('import "/src/foo/bar";');
+    expect(result.code).not.toContain('missing');
+    expect(result.code).toContain('function render() { }\n\nexport { render };');
+    expect(compile).not.toHaveBeenCalled();
+    expect(ctx.error).not.toHaveBeenCalled();
+  });
+
+  it('tells the error only writing the code of a template finds, for the buildEnd hook to fail the build, and fails at once on the server', async () => {
+    vi.mocked(compile).mockRejectedValue(new Error('boom'));
+    vi.mocked(compileServer).mockRejectedValue(new Error('boom'));
+    const ctx = createPluginContext();
+    const state = { ...createState({ [TEMPLATE_PATH]: '@import { Bar } from \'./bar\';\n<p></p>', '/src/foo/bar': '' }), isBuild: true };
+
+    await expect(load(state, createPluginContext('server'), TEMPLATE_MODULE_ID)).rejects.toThrow('boom');
+    expect(state).not.toHaveProperty('failedComponents');
+
+    const result = await load(state, ctx, TEMPLATE_MODULE_ID) as { code: string };
+    expect(result.code).toContain('import "/src/foo/bar";');
+    expect(result.code).toContain('function render() { }');
+    expect(state).toMatchObject({ failedComponents: new Set([TEMPLATE_PATH]), failedTemplates: new Set([TEMPLATE_PATH]) });
+    expect(state.logError).toHaveBeenCalledExactlyOnceWith('', `Failed to compile template - ${TEMPLATE_PATH}\nError: boom`);
+    expect(ctx.error).not.toHaveBeenCalled();
+  });
+
   it('compiles the template with the registry of the compiler extensions of the project, on the browser and on the server', async () => {
     const registry = createRegistry([fakeExtension]);
     const state = { ...createState({ [TEMPLATE_PATH]: '@shout (name()) { <b>x</b> } @other { y }' }), extensions: { extensions: [fakeExtension], registry, fingerprint: 'x', sources: [], unlisted: [] } as LoadedCompilerExtensions };

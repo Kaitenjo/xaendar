@@ -5339,7 +5339,7 @@
         },
         "errors": {
           "title": "Errors",
-          "p1": "Errors in a template are printed by the dev server and by the build, with the position in the template and the excerpt involved. They fail the build. In the dev server, the component they belong to is left without its render function, and throws when it is connected. The <a href=\"/en/reference/errors\">Error encyclopedia</a> lists the messages.",
+          "p1": "Errors in a template are printed by the dev server and by the build, with the position in the template and the excerpt involved. The build prints the ones of every template before it fails, so you see them all at once; only a syntax error, as a tag left open, or an <code>@import</code> that does not resolve hides the others of its template. In the dev server, the component they belong to is left without its render function, and throws when it is connected. The <a href=\"/en/reference/errors\">Error encyclopedia</a> lists the messages.",
           "p2": "Vite only strips the types of TypeScript. The plugin checks them: once the build ends, it type-checks the whole application, the files of <code>tsconfig.app.json</code> in a project of <code>xd new</code>, as <code>tsc --noEmit</code> does, and fails if it finds errors. The dev server serves each file at once and checks it in the background, with the templates, once the browser has the files of the page: its type errors show in the terminal and in the Vite overlay a moment later, and stay over every page, even loaded again, until they are corrected."
         },
         "devServer": {
@@ -7466,7 +7466,7 @@
       "fix": "Put the Babel plugin before xaendarPlugin()."
     },
     "Failed to compile component - <path>": {
-      "cause": "In a build, a component that cannot be compiled: its errors are printed before this message.",
+      "cause": "In a build, a component or a template that cannot be compiled, or several (Failed to compile components): their errors are printed before this message.",
       "fix": "Fix the errors printed before it."
     },
     "Error: Unable to resolve module path \"./nope\" for \"Nope\".": {

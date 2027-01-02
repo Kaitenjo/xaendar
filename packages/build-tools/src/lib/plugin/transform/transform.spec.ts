@@ -1,4 +1,4 @@
-import type { CompileOptions, ComponentMetadata, TypeCheckResult } from '@xaendar/compiler';
+import type { CompileOptions, ComponentMetadata, TypeCheckTolerantResult } from '@xaendar/compiler';
 import { readFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { createSourceFile, ScriptTarget, type ClassDeclaration } from 'typescript';
@@ -89,6 +89,7 @@ vi.mock('../plugin-utils/plugin.utils', () => ({
   createTemplateModuleSpecifier: vi.fn(),
   describeDiagnostic: vi.fn(),
   describeEventCheckDiagnostic: vi.fn(),
+  describeTemplateWarning: vi.fn((_source: string, { message }: { message: string }) => `[Ln 1, Col 1] - ${message}`),
   extractImportedComponentPaths: vi.fn(),
   generateServerStyleModule: vi.fn(),
   generateServerTemplateModule: vi.fn(),
@@ -101,7 +102,7 @@ vi.mock('../plugin-utils/plugin.utils', () => ({
   injectTemplate: vi.fn()
 }));
 
-import { compile, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors } from '@xaendar/compiler';
+import { compile, extractComponentMembers, extractComponentsMetadataFromSourceFile, findHostDirectiveErrors, findWebComponentErrors, TemplateError } from '@xaendar/compiler';
 import { createShim, getImportConflictDiagnostics, getLanguageService, registerRealFile } from '@xaendar/language-core';
 import { TransformPluginContext } from 'rolldown';
 import { CLIENT_STRATEGY, SERVER_STRATEGY } from '../../costants/plugin-strategies';
@@ -123,7 +124,7 @@ import { createTransformHook } from './transform';
 /**
  * `compile` as the transform hook calls it: the overload type-checking the template only.
  */
-const compileTypeCheck: (input: string, options: Pick<CompileOptions, 'baseDir' | 'shadowingMembers' | 'reactiveMembers' | 'customElements' | 'ssr' | 'cache'>) => Promise<TypeCheckResult> = compile;
+const compileTypeCheck: (input: string, options: Pick<CompileOptions, 'baseDir' | 'shadowingMembers' | 'reactiveMembers' | 'customElements' | 'ssr' | 'cache'> & { tolerant: true }) => Promise<TypeCheckTolerantResult> = compile;
 
 /**
  * Path of the component file the tests transform.
@@ -219,12 +220,12 @@ function watchState(): XaendarPluginState {
 }
 
 /**
- * Mocks a successful `compile()` call resolving to a `TypeCheckResult`.
+ * Mocks a `compile()` call resolving to a `TypeCheckTolerantResult`, without errors unless given.
  *
  * @param typecheckBody - Fields to override on the default resolved result.
  */
-function mockSuccessfulCompile(typecheckBody: Partial<TypeCheckResult> = {}) {
-  vi.mocked(compileTypeCheck).mockResolvedValue({ mappingTable: new Map(), ...typecheckBody } as TypeCheckResult);
+function mockSuccessfulCompile(typecheckBody: Partial<TypeCheckTolerantResult> = {}) {
+  vi.mocked(compileTypeCheck).mockResolvedValue({ mappingTable: new Map(), errors: [], ...typecheckBody } as TypeCheckTolerantResult);
 }
 
 /**
@@ -732,9 +733,9 @@ describe('createTransformHook()', () => {
     await hook.call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
 
     const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
-    expect(compile).toHaveBeenCalledWith('template source', { baseDir: dirname(templatePath), shadowingMembers: ['name'], reactiveMembers: ['count'], customElements: [], ssr: false, strictEvents: true, security: { urls: 'warn' }, cache: expect.any(Object) });
+    expect(compile).toHaveBeenCalledWith('template source', { baseDir: dirname(templatePath), tolerant: true, shadowingMembers: ['name'], reactiveMembers: ['count'], customElements: [], ssr: false, strictEvents: true, security: { urls: 'warn' }, cache: expect.any(Object) });
     // The baseDir resolves the @import paths used as metadata owner file keys, which are posix
-    expect(compile).toHaveBeenCalledWith('template source', { baseDir: expect.not.stringContaining('\\'), shadowingMembers: ['name'], reactiveMembers: ['count'], customElements: [], ssr: false, strictEvents: true, security: { urls: 'warn' }, cache: expect.any(Object) });
+    expect(compile).toHaveBeenCalledWith('template source', { baseDir: expect.not.stringContaining('\\'), tolerant: true, shadowingMembers: ['name'], reactiveMembers: ['count'], customElements: [], ssr: false, strictEvents: true, security: { urls: 'warn' }, cache: expect.any(Object) });
     expect(createTemplateModuleSpecifier).toHaveBeenCalledWith(templatePath, ['count'], ['name']);
   });
 
@@ -939,6 +940,19 @@ describe('createTransformHook()', () => {
     expect(state.logError).toHaveBeenCalledWith(expect.any(Error), expect.stringContaining('Failed to compile template'));
   });
 
+  it('shows every error of a template in the dev server, checking its types too, and returns null', async () => {
+    vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+    vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+    mockSuccessfulCompile({ errors: [new Error('first'), new Error('second')] });
+    const state = createState();
+
+    expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toBeNull();
+    expect(state.typeCheckQueue!.addFailure).toHaveBeenCalledTimes(2);
+    expect(state.typeCheckQueue!.queueTemplate).toHaveBeenCalledOnce();
+    expect(findFailedComponents()).toEqual(new Set([COMPONENT_PATH]));
+    expect(state.failedTemplates).toBeUndefined();
+  });
+
   it('logs an error and returns null when injecting the template throws', async () => {
     vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
     const metadata = createMetadata();
@@ -1121,7 +1135,8 @@ describe('createTransformHook()', () => {
     const state = watchState();
     const hook = createTransformHook(state);
 
-    await expect(hook.call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+    await hook.call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    expect(state.failedComponents).toEqual(new Set([COMPONENT_PATH]));
     expect(state.logError).toHaveBeenCalledWith('', expect.stringContaining('first problem'));
     expect(state.logError).toHaveBeenCalledWith('', expect.stringContaining('second problem'));
   });
@@ -1154,7 +1169,8 @@ describe('createTransformHook()', () => {
     vi.mocked(describeDiagnostic).mockReturnValueOnce('conflict problem');
     const state = watchState();
 
-    await expect(createTransformHook(state).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+    await createTransformHook(state).call(createPluginContext('client', true), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+    expect(state.failedComponents).toEqual(new Set([COMPONENT_PATH]));
     expect(getImportConflictDiagnostics).toHaveBeenCalledWith(languageService, '/virtual/foo.__typecheck__.ts', 2);
     expect(state.logError).toHaveBeenCalledWith('', expect.stringContaining('conflict problem'));
   });
@@ -1239,17 +1255,71 @@ describe('createTransformHook()', () => {
       ['an option of the decorator is not a string literal', () => vi.mocked(findWebComponentErrors).mockReturnValue([{ message: 'The templateUrl option of FooComponent must be a string literal', span: SPAN }])],
       ['the selector is already used by another component', () => vi.mocked(claimSelectors).mockResolvedValue('selector conflict')],
       ['the template cannot be found', () => undefined, () => false],
-      ['the template compilation throws', () => vi.mocked(compile).mockRejectedValue(new Error('boom'))],
+      ['the members of the component cannot be read', () => vi.mocked(extractComponentMembers).mockImplementation(() => { throw new Error('boom'); })],
       ['injecting the template throws', () => vi.mocked(injectTemplate).mockImplementation(() => { throw new Error('inject failed'); })]
-    ])('fails when %s', async (_name, arrange, fileExists = () => true) => {
+    ])('leaves the component as it is, for the buildEnd hook to fail the build, and fails at once on the server, which checks nothing there, when %s', async (_name, arrange, fileExists = () => true) => {
       vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
       vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
       arrange();
       const ctx = createPluginContext();
-      const hook = createTransformHook({ ...createState({ fileExists }), isBuild: true });
+      const state: XaendarPluginState = { ...createState({ fileExists }), isBuild: true };
+      const hook = createTransformHook(state);
 
-      await expect(hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
-      expect(ctx.error).toHaveBeenCalledOnce();
+      expect([null, { code: 'original code', map: expect.anything() }]).toContainEqual(await hook.call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS));
+      expect(ctx.error).not.toHaveBeenCalled();
+      expect(state.logError).toHaveBeenCalledOnce();
+      expect(state.failedComponents).toEqual(new Set([COMPONENT_PATH]));
+
+      await expect(hook.call(createPluginContext('server'), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+    });
+
+    it('tells every error of a template and leaves the ones of type to the buildEnd hook, importing its module all the same, which reaches the components it imports', async () => {
+      vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+      mockSuccessfulCompile({ errors: [new TemplateError('[TypeChecker] first\n----> <a>', SPAN, 'first'), new Error('[TypeChecker] second')] });
+      const state: XaendarPluginState = { ...createState(), isBuild: true };
+
+      expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'original code', map: expect.anything() });
+      const templatePath = resolvePosixPath(dirname(COMPONENT_PATH), './foo.xd.component.html');
+      expect(vi.mocked(state.logError).mock.calls).toEqual([
+        ['', `[TypeChecker] Failed to compile template - ${templatePath}\n[Ln 1, Col 1] - first`],
+        ['', `[TypeChecker] Failed to compile template - ${templatePath}\n[TypeChecker] second`]
+      ]);
+      expect(injectTemplate).toHaveBeenCalledOnce();
+      expect(state.failedComponents).toEqual(new Set([COMPONENT_PATH]));
+      expect(state.failedTemplates).toEqual(new Set([templatePath]));
+      expect(state.pendingTypeChecks).toEqual([expect.objectContaining({ typeCheck: { mappingTable: new Map() } })]);
+    });
+
+    it('checks the template of a component whose style cannot be found, and the other components of the file', async () => {
+      vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([
+        ['FooComponent', createMetadata({ templateUrl: './gone.html' })],
+        ['BarComponent', createMetadata({ styleUrls: ['./gone.css', './bar.css'] })]
+      ]));
+      const state: XaendarPluginState = { ...createState({ fileExists: path => !path.includes('gone') }), isBuild: true };
+
+      expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'original code', map: expect.anything() });
+      const folder = dirname(COMPONENT_PATH);
+      expect(vi.mocked(state.logError).mock.calls).toEqual([
+        ['', `Could not find template at ${resolvePosixPath(folder, './gone.html')}`],
+        ['', `Could not find style at ${resolvePosixPath(folder, './gone.css')}`]
+      ]);
+      expect(createStyleModuleSpecifier).toHaveBeenCalledExactlyOnceWith('../src/foo/bar.css');
+      expect(state.pendingTypeChecks).toHaveLength(1);
+      expect(state.failedComponents).toEqual(new Set([COMPONENT_PATH]));
+    });
+
+    it('tells the only error of a template that cannot be read, with nothing else to check', async () => {
+      vi.mocked(readFile).mockResolvedValue('class FooComponent {}');
+      vi.mocked(extractComponentsMetadataFromSourceFile).mockResolvedValue(new Map([['FooComponent', createMetadata()]]));
+      vi.mocked(compile).mockRejectedValue(new Error('boom'));
+      const state: XaendarPluginState = { ...createState(), isBuild: true };
+
+      expect(await createTransformHook(state).call(createPluginContext(), 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).not.toBeNull();
+      expect(state.logError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), expect.stringContaining('Failed to compile template'));
+      expect(state.failedTemplates?.size).toBe(1);
+      expect(state.pendingTypeChecks).toBeUndefined();
     });
 
     it('leaves the type-check of the template to the buildEnd hook, checking nothing and watching nothing', async () => {
@@ -1259,7 +1329,7 @@ describe('createTransformHook()', () => {
       const languageService = { getSemanticDiagnostics: vi.fn().mockReturnValue(['diag-1']), getProgram: vi.fn().mockReturnValue(PROGRAM) };
       vi.mocked(getLanguageService).mockReturnValue(languageService as unknown as ReturnType<typeof getLanguageService>);
       const ctx = createPluginContext();
-      const state = { ...createState(), isBuild: true };
+      const state: XaendarPluginState = { ...createState(), isBuild: true };
 
       expect(await createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).toEqual({ code: 'original code', map: expect.anything() });
       expect(state.pendingTypeChecks).toEqual([{
@@ -1284,9 +1354,11 @@ describe('createTransformHook()', () => {
       } as unknown as ReturnType<typeof getLanguageService>);
       vi.mocked(collectProjectDependencies).mockReturnValue(['/src/foo/value.type.ts']);
       const ctx = createPluginContext('client', true);
-      const state = { ...createState(), isBuild: true };
+      const state: XaendarPluginState = { ...createState(), isBuild: true };
 
-      await expect(createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS)).rejects.toThrow(`Failed to compile component - ${COMPONENT_PATH}`);
+      await createTransformHook(state).call(ctx, 'original code', COMPONENT_PATH, TRANSFORM_OPTIONS);
+      expect(state.failedComponents).toEqual(new Set([COMPONENT_PATH]));
+      expect(state.failedTemplates).toBeUndefined();
       expect(state.pendingTypeChecks).toBeUndefined();
       expect(ctx.addWatchFile).toHaveBeenCalledWith('/src/foo/value.type.ts');
     });
