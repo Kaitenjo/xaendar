@@ -2801,6 +2801,18 @@
           "p5": "Gli attributi del form e dei suoi pulsanti mantengono il loro significato. Con <code>novalidate</code> sul form il browser non mostra messaggi: un campo non valido ferma comunque l’invio e prende il focus. Un pulsante con <code>formnovalidate</code>, come <em>Salva bozza</em>, invia il form senza validarlo né toccarne i campi, e il suo <code>name</code> e il suo <code>value</code> sono nel <code>FormData</code>. Uno con <code>formmethod=\"dialog\"</code>, come l’<em>Annulla</em> di una finestra di dialogo, la chiude e non invia nulla.",
           "p6": "Ciò che la direttiva fa sui campi può farlo anche il tuo codice, su <code>FormFieldDirective</code>: <code>markAsTouched()</code>, <code>markAsPristine()</code> e <code>setErrors(errors)</code>, i cui errori bloccano l’invio finché l’utente non cambia il campo. È il modo di chiedere al server una volta sola, quando l’utente lascia il campo, invece che mentre scrive come fa <code>asyncValidator</code>:"
         },
+        "onServer": {
+          "title": "Sul server",
+          "p1": "Chiunque può inviare dati senza passare dalla pagina, quindi il server che riceve un form li ricontrolla. <code>@xaendar/forms/validators</code> esporta solo i validatori e i loro tipi, e un programma Node può importarlo: il resto del package ha bisogno del DOM. Scrivi i validatori di un form in un file a parte, che il suo template importa per <code>@@formField</code> e il server per i dati:",
+          "p2": "L’handler dà ai validatori il valore di ogni campo e risponde con gli errori, ognuno sotto il nome del suo campo:",
+          "p3": "Il server riceve quello che il form invia, che non è sempre il valore che i validatori hanno nella pagina:",
+          "p3Li1": "un numero è un testo: <code>min</code> e <code>max</code> leggono il numero con cui inizia, 12 in <code>12abc</code>, e accettano un testo che non ne ha, quindi controllane anche il formato, per esempio con <code>pattern('[0-9]+')</code>;",
+          "p3Li2": "una checkbox spuntata è <code>'on'</code>, o il suo <code>value</code>, e una non spuntata manca: controllala con <code>required()</code>, non con <code>requiredTrue()</code>;",
+          "p3Li3": "i valori di una <code>&lt;select multiple&gt;</code>, o più file, si leggono con <code>data.getAll(name)</code>;",
+          "p3Li4": "un campo file lasciato vuoto invia un <code>File</code> senza nome, che <code>required()</code> accetta;",
+          "p3Li5": "ogni a capo di una <code>&lt;textarea&gt;</code> arriva come due caratteri, che <code>maxLength</code> conta;",
+          "p3Li6": "una richiesta non inviata dalla pagina può contenere un <code>File</code> al posto di un testo, e <code>required</code>, <code>minLength</code> e <code>maxLength</code> lo accettano: l’handler qui sopra lo considera mancante."
+        },
         "testing": {
           "title": "Test",
           "p1": "<code>@xaendar/forms/testing</code> dà gli harness dei campi a cui è applicata <code>@@formField</code>, costruiti sugli helper di <code>@xaendar/core/testing</code> (vedi la <a href=\"/it/tools/testing\">guida ai test</a>). <code>formHarness(form)</code> prende un form nativo: <code>field(name)</code> dà l’harness del suo campo con quel <code>name</code>, altrimenti del primo che un selettore trova; <code>submit()</code> lo invia come l’utente e dà l’evento <code>submit</code>, o <code>null</code> quando un campo non valido lo ha bloccato; <code>reset()</code> lo reimposta; <code>valid()</code> dice se il browser lo invierebbe. La spec del form di valutazione qui sopra:",

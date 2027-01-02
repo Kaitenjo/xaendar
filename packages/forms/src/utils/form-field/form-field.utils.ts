@@ -2,6 +2,7 @@ import { membersOf } from '@xaendar/internals/dom';
 import type { FormError } from '../../types/form-error.type';
 import type { FormValidator } from '../../types/form-validator.type';
 import type { NativeFormField } from '../../types/native-form-field.type';
+import type { ValidityFlag } from '../../types/validity-flag.type';
 
 /**
  * The errors of a value that passes, shared so that a validity computed again with no error is not a change.
@@ -23,7 +24,7 @@ const NATIVE_FIELD_TAGS: ReadonlySet<string> = new Set(['input', 'select', 'text
  * The flags of `ValidityState` an error can set by its name on a component, in the order the browser checks them on a
  * native field; an error of another name sets `customError`.
  */
-const VALIDITY_FLAGS: ReadonlyArray<keyof ValidityStateFlags> = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput', 'customError'];
+const VALIDITY_FLAGS: readonly ValidityFlag[] = ['valueMissing', 'typeMismatch', 'patternMismatch', 'tooLong', 'tooShort', 'rangeUnderflow', 'rangeOverflow', 'stepMismatch', 'badInput', 'customError'];
 
 /**
  * The message the browser shows for errors whose messages are all empty, since it takes no empty message for an error.
@@ -102,7 +103,7 @@ export function writeFormValidity(internals: ElementInternals, errors: readonly 
 
   const flags: ValidityStateFlags = {};
   for (let i = 0; i < errors.length; i++) {
-    const name = errors[i].name as keyof ValidityStateFlags;
+    const name = errors[i].name as ValidityFlag;
     flags[VALIDITY_FLAGS.includes(name) ? name : 'customError'] = true;
   }
 

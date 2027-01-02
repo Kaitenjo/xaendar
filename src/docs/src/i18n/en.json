@@ -2801,6 +2801,18 @@
           "p5": "The attributes of the form and of its buttons keep their meaning. With <code>novalidate</code> on the form the browser shows no message: an invalid field still stops the submission and takes the focus. A button with <code>formnovalidate</code>, as <em>Save draft</em>, sends the form without validating it nor touching its fields, and its <code>name</code> and <code>value</code> are in the <code>FormData</code>. One with <code>formmethod=\"dialog\"</code>, as the <em>Cancel</em> of a dialog, closes it and sends nothing.",
           "p6": "What the directive does on the fields is open to your code as well, on <code>FormFieldDirective</code>: <code>markAsTouched()</code>, <code>markAsPristine()</code> and <code>setErrors(errors)</code>, whose errors block the submission until the user changes the field. It is the way to ask the server once, when the user leaves the field, instead of while they type as <code>asyncValidator</code> does:"
         },
+        "onServer": {
+          "title": "On the server",
+          "p1": "Anyone can send data without going through the page, so the server receiving a form checks them again. <code>@xaendar/forms/validators</code> exports the validators and their types alone, and a Node program can import it: the rest of the package needs the DOM. Write the validators of a form in a file of their own, which its template imports for <code>@@formField</code> and the server for the data:",
+          "p2": "The handler gives the validators the value of each field and answers with the errors, each under the name of its field:",
+          "p3": "The server receives what the form sends, which is not always the value the validators have in the page:",
+          "p3Li1": "a number is a text: <code>min</code> and <code>max</code> read the number it starts with, 12 in <code>12abc</code>, and accept a text with none, so check its format too, as with <code>pattern('[0-9]+')</code>;",
+          "p3Li2": "a ticked checkbox is <code>'on'</code>, or its <code>value</code>, and an unticked one is missing: check it with <code>required()</code>, not with <code>requiredTrue()</code>;",
+          "p3Li3": "the values of a <code>&lt;select multiple&gt;</code>, or several files, are read with <code>data.getAll(name)</code>;",
+          "p3Li4": "a file field left empty sends a <code>File</code> with no name, which <code>required()</code> accepts;",
+          "p3Li5": "each line break of a <code>&lt;textarea&gt;</code> arrives as two characters, which <code>maxLength</code> counts;",
+          "p3Li6": "a request not sent by the page can hold a <code>File</code> in place of a text, which <code>required</code>, <code>minLength</code> and <code>maxLength</code> accept: the handler above takes it as missing."
+        },
         "testing": {
           "title": "Testing",
           "p1": "<code>@xaendar/forms/testing</code> gives the harnesses of the fields <code>@@formField</code> is applied to, built on the helpers of <code>@xaendar/core/testing</code> (see the <a href=\"/en/tools/testing\">Testing guide</a>). <code>formHarness(form)</code> takes a native form: <code>field(name)</code> gives the harness of its field of that <code>name</code>, else of the first one a selector matches; <code>submit()</code> submits it as the user does and gives the <code>submit</code> event, or <code>null</code> when an invalid field blocked it; <code>reset()</code> resets it; <code>valid()</code> tells whether the browser would submit it. The spec of the rating form above:",

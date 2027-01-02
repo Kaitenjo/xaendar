@@ -1,6 +1,6 @@
 @import { translate as t } from '../../../core/i18n/i18n.utils.ts'
 @import { HtmlTranslationDirective } from '../../../directives/html-translation.directive.ts'
-@import { FORM_HARNESS_SPEC } from './forms.snippets.ts'
+@import { FORM_HARNESS_SPEC, SIGNUP_CHECKS, SIGNUP_HANDLER } from './forms.snippets.ts'
 @import { AccountFormComponent } from '../../../examples/patterns/forms/account-form/account-form.xd.component.ts'
 @import { FieldValueDemoComponent } from '../../../examples/patterns/forms/field-value/field-value-demo.xd.component.ts'
 @import { NicknameFieldComponent } from '../../../examples/patterns/forms/nickname-field/nickname-field.xd.component.ts'
@@ -113,6 +113,25 @@
 <p @@htmlTranslation(key="pages.patterns.forms.submitting.p5") />
 <p @@htmlTranslation(key="pages.patterns.forms.submitting.p6") />
 <docs-code snippet="patterns/form-set-errors.ts" />
+
+<h2>
+  { t(i18n.translations(), 'pages.patterns.forms.onServer.title') }
+</h2>
+<p @@htmlTranslation(key="pages.patterns.forms.onServer.p1") />
+<docs-code snippet="{SIGNUP_CHECKS}" />
+<p @@htmlTranslation(key="pages.patterns.forms.onServer.p2") />
+<docs-code snippet="{SIGNUP_HANDLER}" />
+<p>
+  { t(i18n.translations(), 'pages.patterns.forms.onServer.p3') }
+</p>
+<ul>
+  <li @@htmlTranslation(key="pages.patterns.forms.onServer.p3Li1") />
+  <li @@htmlTranslation(key="pages.patterns.forms.onServer.p3Li2") />
+  <li @@htmlTranslation(key="pages.patterns.forms.onServer.p3Li3") />
+  <li @@htmlTranslation(key="pages.patterns.forms.onServer.p3Li4") />
+  <li @@htmlTranslation(key="pages.patterns.forms.onServer.p3Li5") />
+  <li @@htmlTranslation(key="pages.patterns.forms.onServer.p3Li6") />
+</ul>
 
 <h2>
   { t(i18n.translations(), 'pages.patterns.forms.testing.title') }

@@ -80,6 +80,7 @@ export default defineConfig({
       { find: /^@xaendar\/directives\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/directives/src/testing/index.ts') },
       { find: /^@xaendar\/forms$/, replacement: path.resolve(monorepoRoot, 'packages/forms/src/public-api.ts') },
       { find: /^@xaendar\/forms\/testing$/, replacement: path.resolve(monorepoRoot, 'packages/forms/src/testing/index.ts') },
+      { find: /^@xaendar\/forms\/validators$/, replacement: path.resolve(monorepoRoot, 'packages/forms/src/validators/index.ts') },
       { find: /^@xaendar\/http$/, replacement: path.resolve(monorepoRoot, 'packages/http/src/public-api.ts') },
       { find: /^@xaendar\/i18n$/, replacement: path.resolve(monorepoRoot, 'packages/i18n/src/public-api.ts') },
       { find: /^@xaendar\/reactivity$/, replacement: path.resolve(monorepoRoot, 'packages/reactivity/src/public-api.ts') },

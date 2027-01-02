@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { ValidityFlag } from '../../types/validity-flag.type';
 import { findFocusable, findFormErrors, holdsElement, isNativeFormField, isSameRadioGroup, joinFormErrors, NO_FORM_ERRORS, NO_FORM_VALIDATORS, readNativeErrors, readNativeValue, validityMessage, writeFormValidity, writeState } from './form-field.utils';
 import { maxLength, required } from '../validators/validators.utils';
 
@@ -42,6 +43,10 @@ describe('form control', () => {
     expect(joinFormErrors(first, second)).toEqual([...first, ...second]);
     expect(joinFormErrors(NO_FORM_ERRORS, second)).toBe(second);
     expect(joinFormErrors(first, NO_FORM_ERRORS)).toBe(first);
+  });
+
+  it('names every flag of ValidityState', () => {
+    expectTypeOf<ValidityFlag>().toEqualTypeOf<keyof ValidityStateFlags>();
   });
 
   it('gives the form the validity: the native flag of each native name, customError for the others, and the first message', () => {

@@ -1,0 +1,8 @@
+{
+  "type": "feature",
+  "packages": [
+    "forms"
+  ],
+  "en": "`@xaendar/forms/validators` exports the validators and their types alone, which a Node program can import: the server receiving a form checks its data with the validators of the page, `email()(data.get('email'))`. `@xaendar/forms` still exports them.",
+  "it": "`@xaendar/forms/validators` esporta solo i validatori e i loro tipi, e un programma Node può importarlo: il server che riceve un form ne controlla i dati con i validatori della pagina, `email()(data.get('email'))`. `@xaendar/forms` li esporta ancora."
+}

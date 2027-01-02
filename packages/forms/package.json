@@ -23,7 +23,8 @@
     "target": "browser",
     "library": true,
     "entries": {
-      "./testing": "src/testing/index.ts"
+      "./testing": "src/testing/index.ts",
+      "./validators": "src/validators/index.ts"
     }
   },
   "dependencies": {
