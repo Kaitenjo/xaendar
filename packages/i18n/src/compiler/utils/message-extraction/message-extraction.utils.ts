@@ -10,6 +10,7 @@ import { getBlockMarker, orderBranches } from '../i18n-block/i18n-block.utils';
 import { getI18nData } from '../i18n-data/i18n-data.utils';
 import { getMessageId } from '../message-id/message-id.utils';
 import { collapseMessageWhitespace, escapeMessageText, tidyMessageText } from '../message-text/message-text.utils';
+import { readTemplateLiteral } from '../template-literal/template-literal.utils';
 import { assertNoTemplateMsg } from '../template-msg/template-msg.utils';
 
 /**
@@ -29,7 +30,8 @@ import { assertNoTemplateMsg } from '../template-msg/template-msg.utils';
  *   (`as Type`) is ignored;
  * - an element nested in the content is `<N>…</N>`, or `<N/>` when it holds nothing, N its number among the elements
  *   of the message, from 1, in the order they open;
- * - the message of an attribute is its static value, tidied and escaped the same way, with no placeholder;
+ * - the message of an attribute is its static value, tidied and escaped the same way, or the template literal it is bound to,
+ *   each value a placeholder; the one of an element inside a message is a message of its own;
  * - the message of a `@plural` or a `@select` is one text in ICU MessageFormat: `{count, plural, =0 {…} one {…} other {…}}`
  *   or `{user_gender, select, female {…} other {…}}`, the selector named as an interpolation of its expression, the
  *   branches written in canonical order (the `@case`s in the order they are written, then `zero`, `one`, `two`, `few`,
@@ -80,7 +82,7 @@ export function collectMessageSites(ast: readonly ASTNode[], registry?: Extensio
 }
 
 /**
- * Finds the static attribute an `i18n.<attribute>` marker marks.
+ * Finds the attribute an `i18n.<attribute>` marker marks.
  *
  * @param element - The element holding the attribute.
  * @param name - The name the marker writes after `i18n.`.
@@ -161,16 +163,19 @@ function extractTextMessage(element: ElementNode, marker: I18nMarker, preformatt
 }
 
 /**
- * Builds the message of an attribute marked with `i18n.<attribute>`: its static value.
+ * Builds the message of an attribute marked with `i18n.<attribute>`: its static value, or the template literal it is bound to.
  *
  * @param element - The element holding the attribute.
  * @param marker - Its `i18n.<attribute>` marker.
  * @returns The message with its site.
  */
 function extractAttributeMessage(element: ElementNode, marker: I18nAttributeMarker): MessageSite {
-  // The parser ensured it: the element writes a static attribute with a value
-  const source = escapeMessageText(findMarkedAttribute(element, marker.attribute).value as string);
-  return { message: { ...toMessage('attribute', tidyMessageText(source), marker, []), attribute: marker.attribute }, source, owner: element, nodes: new Map() };
+  const { value } = findMarkedAttribute(element, marker.attribute);
+  // The parser ensured it: an expression is a template literal with texts
+  const { texts, values } = typeof value === 'string' ? { texts: [value], values: [] } : readTemplateLiteral(value)!;
+  const builder = new MessageBuilder(false);
+  const source = texts.map((text, index) => `${index ? `{${builder.nameOf(values[index - 1].expression.getText(), values[index - 1])}}` : ''}${escapeMessageText(text)}`).join('');
+  return { message: { ...toMessage('attribute', tidyMessageText(source), marker, builder.placeholders), attribute: marker.attribute }, source, owner: element, nodes: builder.nodes };
 }
 
 /**

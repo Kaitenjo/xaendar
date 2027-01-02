@@ -170,7 +170,7 @@ function getContentSpan({ children }: ElementNode): Span | undefined {
  * @param span - What the interpolation takes the place of.
  * @returns The interpolation.
  */
-function translateText(id: string, compiled: CompiledMessage, parsed: readonly MessageNode[], nodes: MessageSite['nodes'], span: Span): InterpolationNode {
+export function translateText(id: string, compiled: CompiledMessage, parsed: readonly MessageNode[], nodes: MessageSite['nodes'], span: Span): InterpolationNode {
   const args = [toStringLiteral(id), writeMessage(compiled)];
   const values: Record<string, ExtensionRuntimeExpression> = {};
   const written = parsed.filter(node => node.kind === 'argument');

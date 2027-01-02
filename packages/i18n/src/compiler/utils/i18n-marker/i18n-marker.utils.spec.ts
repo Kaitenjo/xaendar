@@ -76,6 +76,11 @@ describe('takeI18n', () => {
     expect(getI18nData(parseElement('<x-toggle i18n.on-label on-label="On" />'))?.i18nAttributes).toHaveLength(1);
   });
 
+  it('marks an attribute bound to a template literal with words and values', () => {
+    expect(getI18nData(parseElement('<button i18n.title title="{ `Remove ${ name() }` }">x</button>'))?.i18nAttributes).toHaveLength(1);
+    expect(getI18nData(parseElement('<button i18n.title attr.title="{ `${ count() } left` }">x</button>'))?.i18nAttributes).toHaveLength(1);
+  });
+
   it('marks the content and the attributes of an element together', () => {
     const node = parseElement('<a i18n i18n.title="d" title="Go">Home</a>');
     expect(getI18nData(node)?.i18n).toBeDefined();
@@ -120,9 +125,14 @@ describe('takeI18n', () => {
     ['on a <template>', '<template i18n><p>x</p></template>', 'A <template> cannot be marked with i18n'],
     ['on a <template> declaring a template', '<template row() i18n.title>x</template>', 'A <template> cannot be marked with i18n'],
     ['i18n. without a name', '<a i18n. title="x">Hi</a>', 'i18n. names no attribute: write i18n. followed by the name of the attribute holding the message'],
-    ['i18n.x without x', '<a i18n.title>Hi</a>', 'i18n.title marks the attribute title, which <a> does not write: add a static title="…"'],
+    ['i18n.x without x', '<a i18n.title>Hi</a>', 'i18n.title marks the attribute title, which <a> does not write: add title="…"'],
     ['i18n.x with x written by a branch', '<a i18n.title @if (a()) { title="x" }>Hi</a>', 'which <a> does not write'],
-    ['i18n.x with x bound', '<a i18n.title title="{ text() }">Hi</a>', 'i18n.title marks the attribute title of <a>, whose value is bound to an expression'],
+    ['i18n.x with x bound', '<a i18n.title title="{ text() }">Hi</a>', 'i18n.title marks the attribute title of <a>, whose value is an expression: write the message in it as a template literal with its words and its values, e.g. title="{ `Remove ${ name() }` }"'],
+    ['i18n.x with x a concatenation', '<a i18n.title title="{ \'Remove \' + name() }">Hi</a>', 'whose value is an expression: write the message in it as a template literal'],
+    ['i18n.x with x a template literal without values', '<a i18n.title title="{ `Close` }">Hi</a>', 'or as static text, e.g. title="Close"'],
+    ['i18n.x with x a template literal without words', '<a i18n.title title="{ `${ a() } ${ b() }` }">Hi</a>', 'a template literal with its words'],
+    ['i18n.x with x a URL with values', '<a i18n.href href="{ `/en/${ id() }` }">Hi</a>', 'i18n.href marks the attribute href of <a>, whose value is a URL bound to an expression'],
+    ['i18n.x with x a resource with values', '<iframe i18n.src src="{ `/en/${ id() }` }"></iframe>', 'whose value is a URL bound to an expression'],
     ['i18n.x with x bare', '<a i18n.title title>Hi</a>', 'i18n.title marks the attribute title of <a>, whose value is missing'],
     ['i18n.x marking another marker', '<a i18n.i18n.x i18n.x="d">Hi</a>', 'which <a> does not write'],
     ['an invalid id', '<h1 i18n="d@@a b">Hi</h1>', '"a b" is not a valid id of a message']
@@ -171,7 +181,6 @@ describe('assertI18nMessage', () => {
     ['a @render', '<template t()>x</template><h1 i18n>a @render t()</h1>', 'A message holds only text, interpolations and elements'],
     ['a template', '<h1 i18n>a <template t()>x</template></h1>', 'A message holds only text, interpolations and elements'],
     ['a nested marked element', '<h1 i18n>a <b i18n>b</b></h1>', '<b> cannot be marked with i18n inside the message of <h1>'],
-    ['a nested element with a marked attribute', '<h1 i18n>a <b>c <i i18n.title="t" title="x">b</i></b></h1>', '<i> cannot be marked with i18n inside the message of <h1>'],
     ['a nested element with a structural directive', '<h1 i18n>a <b *hasRole>b</b></h1>', '<b> cannot apply a structural directive inside the message of <h1>'],
     ['a nested element with a structural conditional binding', '<h1 i18n>a <b @if (x()) { *hasRole }>b</b></h1>', 'cannot apply a structural directive']
   ])('throws for %s', (_description, template, message) => {

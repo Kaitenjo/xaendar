@@ -64,6 +64,16 @@ describe('the editor of the messages of a template', () => {
     expect(getTemplateHover(analysis!, source.indexOf('Hello'))).toBeUndefined();
   });
 
+  it('shows the message of an attribute inside another message, its values placeholders', async () => {
+    const nested = '<label i18n="@@home.title">Hello <input i18n.placeholder="@@hint" placeholder="{ `At ${ title }` }" /></label>';
+    const { analysis } = await project.analyze(nested, registry);
+    const marker = nested.indexOf('i18n.placeholder');
+
+    expect(getTemplateHover(analysis!, marker)).toEqual({ contents: expect.stringContaining('At {title}') as string, span: { start: marker, end: marker + 'i18n.placeholder="@@hint"'.length } });
+    expect(getTemplateHover(analysis!, nested.indexOf('@@home'))?.contents).toContain('Hello <1/>');
+    expect(getTemplateSemanticTokens(analysis!).map(({ span }) => nested.slice(span.start, span.end))).toEqual(expect.arrayContaining(['i18n.placeholder']));
+  });
+
   it('leads from a message to its key in the catalogs', async () => {
     const { analysis } = await project.analyze(source, registry);
 

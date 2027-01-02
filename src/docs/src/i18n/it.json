@@ -6593,9 +6593,9 @@
           "title": "Marcare i messaggi nei template",
           "p1": "Un messaggio è il testo di un elemento con l’attributo <code>i18n</code>, oppure il valore di un attributo marcato con <code>i18n.&lt;attributo&gt;</code>. Il testo del template è il messaggio, scritto nella lingua di partenza:",
           "p2": "Il valore di <code>i18n</code> è <code>significato|descrizione@@id</code>, ogni parte è facoltativa. Il <strong>significato</strong> distingue due messaggi con le stesse parole (<code>Open</code> un file, <code>Open</code> come stato), la <strong>descrizione</strong> è una nota per il traduttore e l’<strong>id</strong> è il nome del messaggio nei cataloghi. Senza <code>@@id</code> l’id è un hash di significato e testo, quindi cambiare il testo crea un nuovo messaggio da tradurre; scrivi un id (lettere, cifre e <code>_ . : -</code>) per i messaggi il cui testo può cambiare o a cui il codice si riferisce.",
-          "p3": "<code>i18n.title</code> marca l’attributo <code>title</code>, che l’elemento deve scrivere come testo statico: <code>&lt;button i18n.title title=\"Close\"&gt;</code>. Un elemento può avere <code>i18n</code> e quanti <code>i18n.&lt;attributo&gt;</code> vuole, ciascuno una volta, con un valore statico, tra gli attributi del tag (mai dentro un binding condizionale) e in minuscolo.",
+          "p3": "<code>i18n.title</code> marca l’attributo <code>title</code>, che l’elemento scrive come testo statico, <code>&lt;button i18n.title title=\"Close\"&gt;</code>, oppure, quando contiene valori, come template literal, <code>title=\"{ `Remove ${ name() }` }\"</code>: <code>'Remove ' + name()</code> è un errore, e lo è anche un URL con un valore (<code>href</code>, <code>src</code>), la cui traduzione la build non potrebbe controllare. Un elemento dentro un messaggio può avere un attributo marcato, un messaggio a sé che va dove la traduzione sposta l’elemento: <code>&lt;label i18n&gt;Name &lt;input i18n.placeholder placeholder=\"Ann Smith\" /&gt;&lt;/label&gt;</code>. In un attributo marcato <code>null</code> e <code>undefined</code> sono un testo vuoto. Un elemento può avere <code>i18n</code> e quanti <code>i18n.&lt;attributo&gt;</code> vuole, ciascuno una volta, con il valore del marcatore statico, tra gli attributi del tag (mai dentro un binding condizionale) e in minuscolo.",
           "p4": "Un’interpolazione è un <strong>segnaposto</strong> che il traduttore conserva e può spostare: <code>{ user.name }</code> è <code>{user_name}</code> nel catalogo, nominato dalla sua espressione: <code>a.b().c</code> è <code>{a_b_c}</code>, una chiamata prende il nome dal primo argomento (<code>formatCurrency(paid, 'EUR')</code> è <code>{paid}</code>), <code>name() ?? 'guest'</code> è <code>{name}</code>, e un’espressione che non dà un nome, come <code>total() * 2</code>, è <code>INTERPOLATION</code>, poi <code>INTERPOLATION_1</code>… Un elemento dentro il messaggio è una coppia di segnaposto numerati da 1, <code>&lt;1&gt;termini&lt;/1&gt;</code>: la traduzione può spostarlo e cambiarne il contenuto, mai aggiungerne o toglierne uno.",
-          "p5": "Un messaggio contiene testo, interpolazioni ed elementi non marcati, e almeno un po’ di testo. Un blocco (<code>@if</code>, <code>@for</code>…), <code>@let</code>, <code>@render</code>, un <code>&lt;template&gt;</code>, un <code>i18n</code> annidato e un elemento con una direttiva strutturale sono errori al suo interno: marca a parte il contenuto di ogni ramo. Gli spazi del testo vengono compattati e quelli ai bordi eliminati, come li mostra la pagina; quelli di un <code>&lt;pre&gt;</code> o di una <code>&lt;textarea&gt;</code>, dove contano, vanno nel catalogo come li scrive il template. Una traduzione viene mostrata come la scrive il suo catalogo: in un <code>&lt;pre&gt;</code> gli spazi e gli a capo (<code>\\n</code>) del traduttore sono quelli della pagina."
+          "p5": "Un messaggio contiene testo, interpolazioni ed elementi senza <code>i18n</code>, e almeno un po’ di testo. Un blocco (<code>@if</code>, <code>@for</code>…), <code>@let</code>, <code>@render</code>, un <code>&lt;template&gt;</code>, un <code>i18n</code> annidato e un elemento con una direttiva strutturale sono errori al suo interno: marca a parte il contenuto di ogni ramo. Gli spazi del testo vengono compattati e quelli ai bordi eliminati, come li mostra la pagina; quelli di un <code>&lt;pre&gt;</code> o di una <code>&lt;textarea&gt;</code>, dove contano, vanno nel catalogo come li scrive il template. Una traduzione viene mostrata come la scrive il suo catalogo: in un <code>&lt;pre&gt;</code> gli spazi e gli a capo (<code>\\n</code>) del traduttore sono quelli della pagina."
         },
         "plural": {
           "title": "Plurali e select",
@@ -6675,7 +6675,7 @@
         "editor": {
           "title": "Nell’editor",
           "p1": "Con l’estensione installata, il language service conosce i messaggi. I cataloghi sono letti dalla sezione <code>i18n</code> del <code>xaendar.json</code> più vicino quando un template viene validato, in cache per l’ora del file, e una sezione o un catalogo che non riesce a leggere vengono ignorati senza errori (i comandi dicono cosa non va):",
-          "li1": "<strong>Completamenti</strong>: <code>i18n</code> e <code>i18n.&lt;attributo&gt;</code> per gli attributi statici che l’elemento scrive, la sintassi del valore <code>significato|descrizione@@id</code> e i rami di <code>@plural</code> e <code>@select</code>.",
+          "li1": "<strong>Completamenti</strong>: <code>i18n</code> e <code>i18n.&lt;attributo&gt;</code> per gli attributi che l’elemento scrive, la sintassi del valore <code>significato|descrizione@@id</code> e i rami di <code>@plural</code> e <code>@select</code>.",
           "li2": "<strong>Hover</strong> su un marcatore o un blocco: l’id, il messaggio nel formato del catalogo, significato e descrizione, la tabella dei segnaposto e la traduzione in ogni lingua del progetto, oppure che manca.",
           "li3": "<strong>Vai alla definizione</strong> su un messaggio: la riga del suo id nel catalogo di ogni lingua.",
           "li4": "<strong>Diagnostica</strong>: un messaggio senza traduzione come dice <code>missing</code>, una traduzione non valida con il suo problema e la lingua, un id usato da due messaggi del template, un <code>msg</code> in una sua espressione e un avviso per un messaggio con id esplicito il cui testo differisce da quello del catalogo di partenza. Guardano il template aperto e i cataloghi, non gli altri template del progetto: i conflitti tra file li segnala <code>xd extract-i18n</code>.",
@@ -6690,8 +6690,7 @@
           "li3": "Senza la modalità runtime ogni lingua scrive la propria sitemap e il proprio <code>_redirects</code>; con essa uno solo elenca ogni lingua.",
           "li4": "Il pacchetto di una libreria non è compilato in nessuna lingua: i suoi testi restano come sono stati scritti, quindi ricevili come input. L’applicazione traduce invece i messaggi delle librerie del suo workspace, ma <code>xd extract-i18n</code> non li scrive nei cataloghi: aggiungi a mano gli id indicati dagli avvisi della build, che <code>--clean</code> lascia al loro posto.",
           "li5": "Un plurale o un select è un messaggio a sé: non dentro un elemento <code>i18n</code>, un ramo o un altro blocco. Nel codice <code>msgPlural</code> ha la frase intera in ogni forma, mai dentro un <code>msg</code>.",
-          "li6": "<code>msg</code> e <code>msgPlural</code> importati tramite il re-export di un altro modulo, o chiamati come <code>ns['msg']</code>, l’estrazione non li trova.",
-          "li7": "Un attributo legato, come <code>title=\"{ `Rimuovi ${name()}` }\"</code>, non si può marcare con <code>i18n.title</code>: scrivi il suo testo con <code>msg</code> in un getter o in un metodo del componente, e lega l’attributo a quello."
+          "li6": "<code>msg</code> e <code>msgPlural</code> importati tramite il re-export di un altro modulo, o chiamati come <code>ns['msg']</code>, l’estrazione non li trova."
         },
         "extensions": {
           "title": "Per chi scrive estensioni del compilatore",
@@ -8429,13 +8428,13 @@
       "cause": "Con @xaendar/i18n installato. Un elemento con i18n che contiene, a qualunque profondità, un blocco (@if, @for, @switch, @defer…), un @let, un @render o un <template>: la traduzione del messaggio non potrebbe spostarlo.",
       "fix": "Marca a parte il contenuto di ogni ramo con i18n, oppure scrivi il testo nel messaggio e il blocco attorno all’elemento."
     },
-    "[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only": {
-      "cause": "Con @xaendar/i18n installato. Un elemento annidato in un messaggio con i18n o i18n.<attributo> ha un marcatore proprio, oppure applica una direttiva strutturale.",
-      "fix": "Marca solo l’elemento esterno, oppure marca ogni elemento a parte."
+    "[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only (an attribute of one can be marked, with i18n.title)": {
+      "cause": "Con @xaendar/i18n installato. Un elemento annidato in un messaggio ha i18n, oppure applica una direttiva strutturale. I suoi attributi si possono marcare, ognuno un messaggio a sé.",
+      "fix": "Marca solo l’elemento esterno, oppure marca ogni elemento a parte; per un attributo scrivi i18n.<attributo>."
     },
-    "[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title=\"…\", the text of the message, e.g. <button i18n.title title=\"Close\">": {
-      "cause": "Con @xaendar/i18n installato. i18n.<attributo> su un elemento che non scrive alcun attributo statico con quel nome, oppure lo scrive legato a un’espressione o senza valore. Un ramo di un binding condizionale non conta.",
-      "fix": "Scrivi l’attributo in modo statico con il suo testo, title=\"Close\"."
+    "[Parser] i18n.title marks the attribute title, which <button> does not write: add title=\"…\", the text of the message, e.g. <button i18n.title title=\"Close\">": {
+      "cause": "Con @xaendar/i18n installato. i18n.<attributo> su un elemento che non scrive alcun attributo con quel nome, oppure lo scrive senza valore, legato a un’espressione che non è un template literal con parole e valori, o come URL con valori, la cui traduzione la build non potrebbe controllare. Un ramo di un binding condizionale non conta.",
+      "fix": "Scrivi l’attributo con il suo testo, title=\"Close\", oppure title=\"{ `Remove ${ name() }` }\" con un valore; un URL sceglilo nel componente."
     },
     "[Parser] i18n.onclick marks the attribute onclick of <button>, which is not a text for a page to show: its translation would be code or a restriction the browser applies, which a catalog must not write. Write it in the template alone": {
       "cause": "Con @xaendar/i18n installato. L’attributo marcato è uno che il browser esegue o applica: un gestore di eventi (onclick), srcdoc, il sandbox o l’allow di un <iframe>, il content di un <meta http-equiv=\"refresh\">. Su un custom element si può marcare qualsiasi nome, come quello di un input.",
@@ -8457,7 +8456,7 @@
       "cause": "Con @xaendar/i18n installato. i18n o i18n.<attributo> dentro un binding condizionale del tag, anche annidato.",
       "fix": "Scrivilo tra gli attributi del tag, fuori dai binding condizionali."
     },
-    "[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>": {
+    "[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>": {
       "cause": "Con @xaendar/i18n installato. i18n o i18n.<attributo> su un <template>, standard o che dichiara un template.",
       "fix": "Marca gli elementi del suo contenuto."
     },
@@ -8519,7 +8518,7 @@
     },
     "[Transform] msg marks a message of the code, and the ones a template writes are neither extracted nor translated. Write it in a getter or a method of the component and read that in the template, or mark the text with i18n": {
       "cause": "Con @xaendar/i18n installato. Un’espressione di un template legge msg, importato con @import da @xaendar/i18n con qualunque nome. Lo segnala anche xd extract-i18n.",
-      "fix": "Sposta il msg nella classe, get removeLabel() { return msg`Remove ${this.name}`; }, e leggi il getter nel template, title=\"{ removeLabel }\". Il contenuto di un elemento, con le sue interpolazioni, si marca con i18n, un attributo che non ne ha con i18n.title."
+      "fix": "Sposta il msg nella classe, get removeLabel() { return msg`Remove ${this.name}`; }, e leggi il getter nel template, title=\"{ removeLabel }\". Il contenuto di un elemento, con le sue interpolazioni, si marca con i18n, un attributo con i18n.title, title=\"{ `Remove ${ name() }` }\" quando contiene un valore."
     },
     "msg marks the text of a template literal, as a tag: write msg`Hello, ${name}!` or msg({ id: 'greeting' })`Hello, ${name}!`, never call it with a string nor use it as a value": {
       "cause": "Con @xaendar/i18n installato. Un modulo importa msg e lo usa come funzione di una stringa (msg('Hello')), come valore (const t = msg) o senza testo. La build legge i messaggi del codice senza eseguirlo.",

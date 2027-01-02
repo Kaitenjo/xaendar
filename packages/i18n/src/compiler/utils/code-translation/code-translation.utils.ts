@@ -84,7 +84,7 @@ export function writeExpressions(expressions: readonly CodeExpression[]): string
  * @param interpolate - Gives the code of the interpolation of a placeholder, by the name in the translation: an operand of `??`.
  * @returns The template literal.
  */
-function toTemplate(translation: readonly MessageNode[], interpolate: (name: string) => string): string {
+export function toTemplate(translation: readonly MessageNode[], interpolate: (name: string) => string): string {
   let text = '`';
   for (let i = 0; i < translation.length; i++) {
     const node = translation[i] as Extract<MessageNode, { kind: 'text' | 'argument' }>;

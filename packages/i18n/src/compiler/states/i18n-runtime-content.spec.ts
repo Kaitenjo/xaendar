@@ -32,6 +32,12 @@ const extensions = createRegistry([i18nExtension]);
  */
 const CATALOGS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   it: {
+    field: 'Nome <1/> bene',
+    hint: 'Anna "Rossi"',
+    links: '<2>paga</2> o leggi i <1>termini</1>',
+    about: 'Termini \\{ x \\}',
+    pay: 'A {name} `paga` ${count}, {count}',
+    counted: '{count, plural, one {Un <1>a</1>} other {<2>b</2> {count}}}',
     plain: '  Ciao   a tutti ',
     receipt: '\nCaffè   <1>2,50</1>\nTè      <2>{count}</2>\n',
     files: '{count, plural, one { 1   file} other {{count}   file }}',
@@ -190,12 +196,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/**
+ * The value of an attribute holding values.
+ */
+const PAY = '{ `Pay ${ count() } to ${ name() }` }';
+
 const RICH = '<p>@plural (count(), \'@@rich\') { @one { <i>One</i> item } @other { <b>{ count() }</b> items, <u>{ total() }</u> dollars } }</p>';
 const ITEMS = '@plural (count(), \'@@items\') { @case (0) { none } @one { { count() } item } @other { { count() } items } }';
 
 describe('a build holding every locale renders what a build in each locale does', () => {
   it.each<[string, string]>([
     ['a text', '<p i18n="@@plain">Hello\n      everyone</p>'],
+    ['an attribute inside a message, its element in the same place', '<p i18n="@@field">Name <input i18n.placeholder="@@hint" placeholder="Ann Smith" /> ok</p>'],
+    ['attributes inside a message, their elements moved', `<p i18n="@@links">Read the <a href="/t" i18n.title="@@about" title="Terms of { x }">terms</a> or <b i18n.title="@@pay" title="${PAY}">pay</b></p>`],
+    ['an attribute with values', `<button i18n.aria-label="@@pay" aria-label="${PAY}">x</button>`],
+    ['an attribute writing a value twice', '<button i18n.title="@@twice" title="{ `Total ${ count() } and ${ count() }` }">x</button>'],
+    ['an attribute writing a value twice, with no translation', '<button i18n.title="@@untranslated" title="{ `${ name() } and ${ name() } of ${ count() }` }">x</button>'],
+    ['an attribute with values and no translation', `<button i18n.title="@@untranslated" title="{ \`  At  \${ count() } \\\`x\\\` \` }">x</button>`],
+    ['attributes inside a @plural', '@plural (count(), \'@@counted\') { @one { One <a href="/" i18n.title="@@hint" title="Ann Smith">x</a> } @other { { count() } <a href="/" i18n.title="@@hint" title="Ann Smith">y</a> } }'],
     ['a text with whitespace at its ends', '<p>a<span i18n="@@plain"> Hello  everyone </span>b</p>'],
     ['interpolations', '<p i18n="@@hello">Hello, { name() }! You have { count() } items</p>'],
     ['an interpolation written twice', '<p i18n="@@twice">Total { count() } and { count() }</p>'],
@@ -545,5 +563,31 @@ describe('the hydration', () => {
     element.count.set(1);
     await flush();
     expect(root.querySelector('.rich')!.textContent).toBe(locale === 'it' ? 'One item' : 'un articolo');
+  });
+});
+
+describe('the attributes of a message, hydrated in a build holding every locale', () => {
+  const template = `<p i18n="@@links">Read the <a href="/t" i18n.title="@@about" title="Terms of { x }">terms</a> or <b i18n.title="@@pay" title="${PAY}">pay</b></p><button i18n.title="@@pay" title="${PAY}">x</button>`;
+  const ENGLISH = ['terms: Terms of { x }', 'pay: Pay 5 to Ada <b>', 'x: Pay 5 to Ada <b>'];
+  const ITALIAN = ['paga: A Ada <b> `paga` $5, 5', 'termini: Termini { x }', 'x: A Ada <b> `paga` $5, 5'];
+
+  it.each([['en', 'it', ENGLISH, ITALIAN], ['it', 'en', ITALIAN, ENGLISH]])('follow the locale from %s, and the values, in the elements of the server', async (from, to, before, after) => {
+    initial.count = 5;
+    const Class = await define(template);
+    await i18n.setLocale(from);
+    const { element, report } = await hydrateFixture(Class, undefined, { locale: from });
+    const root = element.shadowRoot!;
+    const elements = ['a', 'b', 'button'].map(selector => root.querySelector(selector));
+    const read = () => [...root.querySelectorAll<HTMLElement>('a, b, button')].map(({ textContent, title }) => `${textContent}: ${title}`);
+
+    expect(read()).toEqual(before);
+    await i18n.setLocale(to);
+    await flush();
+    expect(read()).toEqual(after);
+    element.count.set(1);
+    await flush();
+    expect(read()).toEqual(after.map(text => text.replaceAll('5', '1')));
+    expect(['a', 'b', 'button'].map(selector => root.querySelector(selector))).toEqual(elements);
+    expect(report).toEqual({ mismatches: [], errors: [] });
   });
 });

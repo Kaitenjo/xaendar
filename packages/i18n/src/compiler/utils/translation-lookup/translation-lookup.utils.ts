@@ -67,7 +67,8 @@ export function parseTranslation(message: I18nMessage, translation: string, loca
   }
 
   const parts = parseMessage(translation, message.id);
-  if (tagName !== undefined && isUnsafeTranslatedUrl(tagName.toLowerCase(), message.attribute!.toLowerCase(), readText(parseMessage(message.text)), readText(parts))) {
+  // An attribute holding values holds no URL (see `takeI18n`)
+  if (tagName !== undefined && !message.placeholders.length && isUnsafeTranslatedUrl(tagName.toLowerCase(), message.attribute!.toLowerCase(), readText(parseMessage(message.text)), readText(parts))) {
     throw new Error(`The translation of the message "${message.id}" in the catalog of "${locale}" gives the attribute ${message.attribute} of <${tagName}> a URL running code, or loading a resource from an origin the message does not: ${translation}`, { cause: message.span });
   }
 
@@ -101,7 +102,7 @@ function isUnsafeTranslatedUrl(tagName: string, name: string, source: string, va
 }
 
 /**
- * Reads the text of an attribute, whose message holds no placeholder.
+ * Reads the text of a static attribute, whose message holds no placeholder.
  *
  * @param parts - The parts of the message.
  * @returns The text.

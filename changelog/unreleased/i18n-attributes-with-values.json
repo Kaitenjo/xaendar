@@ -1,0 +1,9 @@
+{
+  "type": "feature",
+  "packages": [
+    "i18n",
+    "claude-plugin"
+  ],
+  "en": "`i18n.<attribute>` marks an attribute holding values too, when it is bound to a template literal (`'Remove ' + name()` is an error showing how to write it), and an attribute of an element inside a message: `<label i18n>Name <input i18n.placeholder placeholder=\"Ann Smith\" /></label>` is two messages.",
+  "it": "`i18n.<attributo>` marca anche un attributo che contiene valori, quando è legato a un template literal (`'Remove ' + name()` è un errore che mostra come scriverlo), e un attributo di un elemento dentro un messaggio: `<label i18n>Name <input i18n.placeholder placeholder=\"Ann Smith\" /></label>` sono due messaggi."
+}

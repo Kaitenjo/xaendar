@@ -53,6 +53,7 @@ describe('getTemplateDiagnostics of the i18n markers', () => {
     const source = '@import { Child } from \'./child\';\n<my-child label="a" i18n.title="The title" title="x" i18n="d@@id">Hello, { title }!</my-child>\n<button i18n.title title="Close" i18n>Go <b>on</b></button>';
 
     expect(await diagnoseWith(source, registry)).toEqual([]);
+    expect(await diagnoseWith('<label i18n>Hello <input i18n.placeholder placeholder="{ `At ${ title }` }" /></label>', registry)).toEqual([]);
   });
 
   it('reports a marker the extension rejects on the marker', async () => {

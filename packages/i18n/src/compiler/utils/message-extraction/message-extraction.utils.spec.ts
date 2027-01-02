@@ -11,6 +11,22 @@ const extract = (template: string) => extractMessages(parseTemplate(template, re
 const texts = (template: string) => extract(template).map(({ text }) => text);
 
 describe('extractMessages', () => {
+  it('reads the message of an attribute bound to a template literal, its values placeholders', () => {
+    const [message] = extract('<button i18n.title="d@@remove" title="{ `  Remove  {${ user()?.name ?? \'you\' }} on ${ formatDate(day()) }, ${ user()?.name ?? \'you\' }` }">x</button>');
+
+    expect(message).toMatchObject({ id: 'remove', kind: 'attribute', attribute: 'title', text: 'Remove \\{{user_name}\\} on {day}, {user_name}' });
+    expect(message.placeholders).toEqual([
+      { name: 'user_name', kind: 'interpolation', expression: 'user()?.name ?? \'you\'' },
+      { name: 'day', kind: 'interpolation', expression: 'formatDate(day())' }
+    ]);
+  });
+
+  it('reads the marked attribute of an element inside a message as a message after it', () => {
+    expect(extract('<label i18n>Name <input i18n.placeholder placeholder="Ann" /></label>@plural (n()) { @other { { n() } <a i18n.title title="Go">x</a> } }').map(({ kind, text }) => [kind, text])).toEqual([
+      ['text', 'Name <1/>'], ['attribute', 'Ann'], ['plural', '{n, plural, other {{n} <1>x</1>}}'], ['attribute', 'Go']
+    ]);
+  });
+
   it('extracts nothing from a template with no marker', () => {
     expect(extract('<h1>Hello</h1> @if (a()) { <p title="x">b</p> }')).toEqual([]);
   });

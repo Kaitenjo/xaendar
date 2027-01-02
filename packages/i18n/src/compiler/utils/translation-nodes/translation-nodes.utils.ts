@@ -12,7 +12,8 @@ import type { MessageNode } from '../../types/message-node.type';
  *   translation writes between the tags; `<N/>` is a copy of the element, which holds nothing.
  *
  * A copy is made every time a node is placed: the translation of a plural may write an element in several branches, which
- * only one renders.
+ * only one renders. N.B. Deliberate: the copies of an element share its attributes, so that the message of one of them
+ * (`i18n.title`), which is translated once in the `AttributeNode`, is translated in every copy.
  *
  * @param nodes - The nodes of the translation, as `parseMessage` reads them: no plural or select, which the caller splits.
  * @param placeholders - The node of each placeholder, by name (see `MessageSite.nodes`).

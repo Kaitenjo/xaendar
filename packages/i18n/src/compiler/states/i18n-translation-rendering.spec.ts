@@ -108,6 +108,25 @@ afterEach(() => {
 });
 
 describe('a template compiled with a catalog', () => {
+  it('translates the attributes of the elements of a message and the values they hold, null an empty text, without a catalog entry too, in the browser alone, on the server and hydrated', async () => {
+    const attributes = '<p i18n="@@links">Read <a href="/t" i18n.title="@@about" title="Terms">terms</a> or <b i18n.title="@@pay" title="{ `Pay ${ count() } to ${ name() }` }">pay</b></p><i i18n.title="@@left" title="{ `${ count() } left` }"></i>';
+    const translated = { links: '<2>paga</2> o <1>termini</1>', about: 'Termini', pay: '{name}: `{count}` \\\\ ${count}' };
+    const alone = await mount(attributes, 'it', translated);
+    const served = await serve(attributes, 'it', translated);
+    const report = observeHydration(served.root);
+    served.define();
+    await flush();
+    expect(report()).toEqual({ mismatches: [], errors: [] });
+
+    for (const page of [alone, served.host]) {
+      const read = () => [...page.shadowRoot!.querySelectorAll<HTMLElement>('a, b, i')].map(({ title }) => title);
+      expect(read()).toEqual(['Ada: `1` \\ $1', 'Termini', '1 left']);
+      page.count.set(null);
+      await flush();
+      expect(read()).toEqual(['Ada: `` \\ $', 'Termini', ' left']);
+    }
+  });
+
   const template = '<h1 i18n="@@title" i18n.title="@@hint" title="Welcome">Hello, { name() }! Open <a href="/x" (click)="go()">the page</a> or <b>{ total() }</b></h1>';
   const catalog = { title: '<2>{total}</2> o <1>{name}, apri la pagina</1>: ciao!', hint: 'Benvenuto' };
   const html = '<b>10</b> o <a href="/x">Ada, apri la pagina</a>: ciao!';

@@ -10,13 +10,13 @@ const owner: MessageOwner = { name: 'the owner', place: 'a place', advice: 'Do i
 const nodes = (template: string) => parseTemplate(template, registry);
 
 describe('assertMessageNodes', () => {
-  it('accepts text, interpolations and nested unmarked elements', () => {
+  it('accepts text, interpolations and nested elements, an attribute of theirs marked', () => {
+    expect(() => assertMessageNodes(owner, nodes('<b i18n.title title="x">y</b>'))).not.toThrow();
     expect(() => assertMessageNodes(owner, nodes('a { b() } <b>c <i>{ d }</i></b>'))).not.toThrow();
   });
 
   it('names the owner of the message in what it rejects, with its place and its advice', () => {
     expect(() => assertMessageNodes(owner, nodes('<b><i i18n>x</i></b>'))).toThrow('<i> cannot be marked with i18n inside the message of the owner');
-    expect(() => assertMessageNodes(owner, nodes('<b i18n.title title="x">y</b>'))).toThrow('<b> cannot be marked with i18n inside the message of the owner');
     expect(() => assertMessageNodes(owner, nodes('<b><i *hasRole>x</i></b>'))).toThrow('<i> cannot apply a structural directive inside the message of the owner');
     expect(() => assertMessageNodes(owner, nodes('@if (a) { b }'))).toThrow('cannot be written inside a place. Do it apart.');
   });

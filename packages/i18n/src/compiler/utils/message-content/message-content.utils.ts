@@ -10,12 +10,12 @@ const MESSAGE_BLOCKS: ReadonlySet<string> = new Set(['plural', 'select']);
 
 /**
  * Ensures the nodes of a message, and the ones of the elements nested in it, are allowed in one: text, interpolations and
- * elements, the elements unmarked and applying no structural directive, so that the message holds them in every
- * translation.
+ * elements, the content of the elements unmarked and none applying a structural directive, so that the message holds them in
+ * every translation. An attribute of one may be marked: it is a message of its own, which goes where the element goes.
  *
  * @param owner - What holds the message, which the errors name.
  * @param nodes - The nodes of the message, or of an element nested in it.
- * @throws If a node is not a text, an interpolation or an element, or is an element marked or applying a structural
+ * @throws If a node is not a text, an interpolation or an element, or is an element marked with `i18n` or applying a structural
  *   directive.
  */
 export function assertMessageNodes(owner: MessageOwner, nodes: readonly ASTNode[]): void {
@@ -27,10 +27,9 @@ export function assertMessageNodes(owner: MessageOwner, nodes: readonly ASTNode[
         break;
 
       case ASTNodeType.Element: {
-        const data = getI18nData(node);
-        const marker = data?.i18n ?? data?.i18nAttributes?.[0];
+        const marker = getI18nData(node)?.i18n;
         if (marker) {
-          throw new Error(`<${node.tagName}> cannot be marked with i18n inside the message of ${owner.name}: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only`, { cause: marker.span });
+          throw new Error(`<${node.tagName}> cannot be marked with i18n inside the message of ${owner.name}: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only (an attribute of one can be marked, with i18n.title)`, { cause: marker.span });
         }
 
         if (isStructuralElement(node)) {

@@ -1,11 +1,13 @@
-import { createRuntimeCall, toStringLiteral, type ASTNode, type ElementNode, type ExtensionNode, type ExtensionRegistry, type ExtensionWarning } from '@xaendar/compiler/extension';
+import { createRuntimeCall, toStringLiteral, type ASTNode, type ElementNode, type ExtensionNode, type ExtensionRegistry, type ExtensionWarning, type Span } from '@xaendar/compiler/extension';
 import { I18N_PACKAGE_NAME } from '../../constants/i18n-package-name.constant';
 import type { I18nRuntimeModeOptions } from '../../types/i18n-runtime-mode-options.type';
 import type { MessageSite } from '../../types/message-site.type';
+import { compileMessage } from '../compiled-catalog/compiled-catalog.utils';
 import { findMarkedAttribute } from '../message-extraction/message-extraction.utils';
 import { getMessageName } from '../message-names/message-names.utils';
+import { parseMessage } from '../message-parser/message-parser.utils';
 import { trackMessageRefs } from '../message-refs/message-refs.utils';
-import { buildRuntimeNode, buildStaticNodes } from '../runtime-nodes/runtime-nodes.utils';
+import { buildRuntimeNode, buildStaticNodes, translateText } from '../runtime-nodes/runtime-nodes.utils';
 import { checkTranslations } from '../translation-lookup/translation-lookup.utils';
 
 /**
@@ -19,7 +21,7 @@ const TRANSLATE = { module: I18N_PACKAGE_NAME, name: '_translate' } as const;
  *
  * - the static value of an attribute marked with `i18n.<attribute>` becomes the call of `_translate`, which gives the text
  *   of the catalog of the `locale` signal, or the one the template writes: a binding, on both sides, which changes the
- *   attribute in place when the locale changes. Its URL, checked here, is written as a build in one locale does, whatever
+ *   attribute in place when the locale changes, and so does the template literal one is bound to, given its values. A URL, checked here, is written as a build in one locale does, whatever
  *   the origins the application trusts;
  * - the content of an element marked with `i18n`, a `@plural` and a `@select` become a node following the `locale` signal
  *   (see `buildRuntimeNode`): an interpolation for a text, else a `@for` over the parts of the message, which keeps the
@@ -45,8 +47,15 @@ export function translateAtRuntime(ast: readonly ASTNode[], sites: readonly Mess
     const site = { ...sites[i], message: { ...message, id } };
     if (message.kind === 'attribute') {
       const attribute = findMarkedAttribute(owner as ElementNode, message.attribute!);
+      if (typeof attribute.value !== 'string') {
+        // The value an application binds, not the static text of the attribute: the call stands for no text an input converts
+        const parsed = parseMessage(site.source);
+        attribute.value = translateText(id, compileMessage(parsed, id), parsed, site.nodes, attribute.span);
+        continue;
+      }
+
       // The text as the template writes it, which the page shows without a translation
-      const call = createRuntimeCall(TRANSLATE, [toStringLiteral(id), toStringLiteral(attribute.value as string)], attribute.span);
+      const call = createRuntimeCall(TRANSLATE, [toStringLiteral(id), toStringLiteral(attribute.value)], attribute.span);
       // The URLs of the catalogs are checked above, against the one of the template: only the ones of catalogs the build does not know are left to the runtime
       attribute.value = { ...call, replacesText: true, ...options.catalogs && { checkedUrl: true } };
     } else if (message.kind === 'text') {

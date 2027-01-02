@@ -1840,12 +1840,12 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only',
+    message: '[Parser] <b> cannot be marked with i18n inside the message of <p>: the message holds it, which a translation moves as it is. Mark the elements apart, or the one holding them only (an attribute of one can be marked, with i18n.title)',
     page: 'tools/internationalization'
   },
   {
     phase: 'Parser',
-    message: '[Parser] i18n.title marks the attribute title, which <button> does not write: add a static title="…", the text of the message, e.g. <button i18n.title title="Close">',
+    message: '[Parser] i18n.title marks the attribute title, which <button> does not write: add title="…", the text of the message, e.g. <button i18n.title title="Close">',
     page: 'tools/internationalization'
   },
   {
@@ -1875,7 +1875,7 @@ export const ERRORS: readonly ErrorEntry[] = [
   },
   {
     phase: 'Parser',
-    message: '[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its static attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>',
+    message: '[Parser] A <template> cannot be marked with i18n: a message is the content of an element, or one of its attributes. Mark the elements inside the template, e.g. <h1 i18n>…</h1>',
     page: 'tools/internationalization'
   },
   {

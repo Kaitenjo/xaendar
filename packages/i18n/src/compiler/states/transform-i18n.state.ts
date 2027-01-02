@@ -1,10 +1,13 @@
 import type { ElementNode, ExtensionBranchNode, ExtensionNode, ExtensionTransformFunction, Span } from '@xaendar/compiler/extension';
 import type { MessageChoice } from '../types/message-choice.type';
+import type { MessageNode } from '../types/message-node.type';
 import type { MessageSite } from '../types/message-site.type';
 import { readCatalogOptions } from '../utils/catalog-options/catalog-options.utils';
 import { orderBranches } from '../utils/i18n-block/i18n-block.utils';
 import { collectMessageSites, findMarkedAttribute } from '../utils/message-extraction/message-extraction.utils';
+import { parseMessage } from '../utils/message-parser/message-parser.utils';
 import { translateAtRuntime } from '../utils/runtime-translation/runtime-translation.utils';
+import { writeTemplateLiteral } from '../utils/template-literal/template-literal.utils';
 import { assertNoTemplateMsg } from '../utils/template-msg/template-msg.utils';
 import { findTranslation, parseTranslation, readText } from '../utils/translation-lookup/translation-lookup.utils';
 import { buildTranslationNodes } from '../utils/translation-nodes/translation-nodes.utils';
@@ -18,7 +21,8 @@ import { buildTranslationNodes } from '../utils/translation-nodes/translation-no
  *   the template written where the translation puts their `{name}`, and its nested elements, each with its own tag,
  *   attributes, bindings and events, where it puts their `<N>` (the content between the tags being the translation of
  *   what they held);
- * - the static value of an attribute marked with `i18n.<attribute>` is replaced by its translation;
+ * - the value of an attribute marked with `i18n.<attribute>` is replaced by its translation: a static text, or the template
+ *   literal it is bound to, which writes `null` and `undefined` as an empty text, without a translation too;
  * - a `@plural` or `@select` gets the branches its translation writes (the plural categories of a language the source does
  *   not have, a branch of the source dropped), their content built as above from the placeholders of the source; every
  *   `@plural` also gets the locale, which the code selecting its branch names (`pluralCategory(value, { locale })`) instead
@@ -64,13 +68,11 @@ export const transformI18n: ExtensionTransformFunction = (ast, { options, report
       (site.owner as ExtensionNode).data.locale = locale;
     }
 
-    if (!catalog) {
-      continue;
-    }
-
-    const translation = findTranslation(message, { locale, catalog, missing }, 'template', report);
+    const translation = catalog && findTranslation(message, { locale, catalog, missing }, 'template', report);
     if (translation !== undefined) {
       translate(site, translation, locale);
+    } else if (message.kind === 'attribute') {
+      writeAttribute(site, parseMessage(site.source));
     }
   }
 
@@ -89,8 +91,7 @@ function translate(site: MessageSite, translation: string, locale: string): void
   const { message, owner, nodes } = site;
   const parsed = parseTranslation(message, translation, locale, message.kind === 'attribute' ? (owner as ElementNode).tagName : undefined);
   if (message.kind === 'attribute') {
-    // The source holds no placeholder, so neither does the translation: its texts are the value
-    findMarkedAttribute(owner as ElementNode, message.attribute!).value = readText(parsed);
+    writeAttribute(site, parsed);
   } else if (message.kind === 'text') {
     const element = owner as ElementNode;
     const { children } = element;
@@ -98,6 +99,18 @@ function translate(site: MessageSite, translation: string, locale: string): void
   } else {
     translateBlock(owner as ExtensionNode, parsed[0] as MessageChoice, nodes);
   }
+}
+
+/**
+ * Gives a marked attribute the value its message is.
+ *
+ * @param site - The message and what holds it.
+ * @param parts - The parts of the message, or of its translation.
+ */
+function writeAttribute({ message, owner, nodes }: MessageSite, parts: readonly MessageNode[]): void {
+  const attribute = findMarkedAttribute(owner as ElementNode, message.attribute!);
+  // A static value holds no placeholder, so neither does its translation
+  attribute.value = typeof attribute.value === 'string' ? readText(parts) : writeTemplateLiteral(parts, nodes, attribute.value);
 }
 
 /**
