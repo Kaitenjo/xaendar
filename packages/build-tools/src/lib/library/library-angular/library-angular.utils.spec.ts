@@ -72,11 +72,12 @@ describe('createAngularDirective()', () => {
     expect(js).toContain('import * as i0 from \'@angular/core\';\nimport \'#xaendar-elements/ui-card\';\nimport { discard, start } from \'../lifecycle.js\';\nimport { outputOf } from \'./runtime.js\';\n');
     expect(js).toContain('  set heading(value) {\n    this.nativeElement.heading = value;\n  }');
     expect(js).toContain('  set closable(value) {\n    this.nativeElement.closable = value === \'\' || value;\n  }');
+    expect(js).toContain('  constructor() {\n    // Angular leaves on the element the static attribute it gives an input: a screen reader would read it there too\n    this.nativeElement.removeAttribute(\'aria-label\');\n  }');
     expect(js).toContain('  set "aria-label"(value) {\n    this.nativeElement["aria-label"] = value;\n  }');
     expect(js).toContain('  get closed() {\n    return outputOf(this.nativeElement, "closed");\n  }');
     expect(js).toContain('selector: "ui-card", inputs: { heading: "heading", closable: "closable", "aria-label": "aria-label" }, host: { attributes: { "data-xd-wrapped": "" } }, ngImport: i0 });');
     expect(js).not.toContain('@angular/forms');
-    expect(js).not.toContain('constructor');
+    expect(js).not.toContain('onChanges');
   });
 
   it('types the directive for the compiler of Angular, its required inputs and its outputs', () => {

@@ -119,8 +119,18 @@ function writeDirective({ selector, name, inputs, events, form, formInitial, for
     lines.push(`  ${toKey(toModelChangeEvent(model.name))} = new i0.EventEmitter();`);
   }
 
+  const ariaInputs = inputs.filter(input => input.name.startsWith('aria-'));
+  if (models.length || ariaInputs.length) {
+    lines.push('', '  constructor() {');
+  }
+
+  if (ariaInputs.length) {
+    lines.push('    // Angular leaves on the element the static attribute it gives an input: a screen reader would read it there too');
+    lines.push(...ariaInputs.map(input => `    this.nativeElement.removeAttribute('${input.name}');`));
+  }
+
   if (models.length) {
-    lines.push('', '  constructor() {', '    onChanges(this.nativeElement, {');
+    lines.push('    onChanges(this.nativeElement, {');
     for (const model of models) {
       const output = `this${toAccess(toModelChangeEvent(model.name))}`;
       lines.push(`      ${toKey(model.change!)}: value => ${model === form ? `{\n        this._changed?.(value);\n        ${output}.emit(value);\n      }` : `${output}.emit(value)`}${model === models.at(-1) ? '' : ','}`);
@@ -131,7 +141,9 @@ function writeDirective({ selector, name, inputs, events, form, formInitial, for
       // Added once: a form directive registers a callback again for each control it is given
       lines.push('    this.nativeElement.addEventListener(\'focusout\', () => this._touched?.());');
     }
+  }
 
+  if (models.length || ariaInputs.length) {
     lines.push('  }');
   }
 
